@@ -319,6 +319,38 @@ var HELPER_CATEGORIES = [
   'emergency', 'general'
 ];
 
+/** The category row's DATA: one glyph and one place in the row per category.
+ *  The panel used to draw the row from first-seen order in the trip's records,
+ *  which meant the pills changed order with the trip and carried no icons —
+ *  the one filter row that could not be scanned at a glance. Declared here,
+ *  next to the categories themselves, so the row is stable and a category
+ *  added to the catalogue cannot ship without its glyph.
+ *
+ *  Order is safety-first, then conditions, then the topic categories. The
+ *  glyphs deliberately avoid the ISSUE chips' emoji where the two ideas are
+ *  close (category Cold is ice, the Cold issue chip is a snowflake; category
+ *  Navigation is a map, Lost/Nav is a compass) — the spec warns that two
+ *  controls sharing a glyph is a collision no emoji audit can see.
+ *
+ *  `all` is a control, not a record category: it is the reset pill, and its
+ *  glyph lives here so the whole row (reset included) comes from one table. */
+var HELPER_CATEGORY_META = [
+  { id: 'all', emoji: '\uD83D\uDDC2\uFE0F' },
+  { id: 'emergency', emoji: '\uD83C\uDD98' },
+  { id: 'injury', emoji: '\uD83E\uDE79' },
+  { id: 'cold', emoji: '\uD83E\uDDCA' },
+  { id: 'heat', emoji: '\uD83E\uDD75' },
+  { id: 'storm', emoji: '\u26C8\uFE0F' },
+  { id: 'rain', emoji: '\u2614' },
+  { id: 'wind', emoji: '\uD83D\uDCA8' },
+  { id: 'navigation', emoji: '\uD83D\uDDFA\uFE0F' },
+  { id: 'hydration', emoji: '\uD83D\uDCA6' },
+  { id: 'animal', emoji: '\uD83D\uDC3E' },
+  { id: 'gear', emoji: '\uD83E\uDDF0' },
+  { id: 'first-aid', emoji: '\u26D1\uFE0F' },
+  { id: 'general', emoji: '\uD83D\uDCCB' }
+];
+
 var HELPER_ITEMS = [
   // ── Weather: Rain ──────────────────────────────────────────────
   // The card renders via the bridge's readFirstAidKit; the "Add to Closet"
@@ -5112,21 +5144,12 @@ var HELPER_ITEMS = [
   },
 ];
 
-function pickHelperAdviceForTrip(draft, context) {
-  var ctx = resolveHelperContext();
-  if (context && typeof context === 'object') {
-    for (var k in context) { ctx[k] = context[k]; }
-  }
-  if (draft && typeof draft === 'object') {
-    for (var k2 in draft) { ctx[k2] = draft[k2]; }
-  }
-
-  var applicable = [];
-  for (var i = 0; i < HELPER_ITEMS.length; i++) {
-    if (helperAdviceApplies(HELPER_ITEMS[i], ctx)) applicable.push(HELPER_ITEMS[i]);
-  }
-
-  applicable.sort(function (a, b) {
+/** ONE ordering + ONE split for both advice scopes, so "All advice" and
+ *  "For this trip" can never disagree about which band a record belongs in or
+ *  what the list order is. Priority first (emergency band 1–30, tips 35–70),
+ *  then id as the stable tiebreak. */
+function _sortAndSplitAdvice(records) {
+  var sorted = (records || []).slice().sort(function (a, b) {
     var pa = a.priority !== undefined ? a.priority : 999;
     var pb = b.priority !== undefined ? b.priority : 999;
     if (pa !== pb) return pa - pb;
@@ -5135,8 +5158,8 @@ function pickHelperAdviceForTrip(draft, context) {
 
   var tips = [];
   var emergency = [];
-  for (var j = 0; j < applicable.length; j++) {
-    var rec = applicable[j];
+  for (var j = 0; j < sorted.length; j++) {
+    var rec = sorted[j];
     if (rec.escalate && rec.escalate.sos) {
       emergency.push(rec);
     } else {
@@ -5145,6 +5168,37 @@ function pickHelperAdviceForTrip(draft, context) {
   }
 
   return { tips: tips, emergency: emergency };
+}
+
+function _mergeHelperContext(draft, context) {
+  var ctx = resolveHelperContext();
+  if (context && typeof context === 'object') {
+    for (var k in context) { ctx[k] = context[k]; }
+  }
+  if (draft && typeof draft === 'object') {
+    for (var k2 in draft) { ctx[k2] = draft[k2]; }
+  }
+  return ctx;
+}
+
+function pickHelperAdviceForTrip(draft, context) {
+  var ctx = _mergeHelperContext(draft, context);
+
+  var applicable = [];
+  for (var i = 0; i < HELPER_ITEMS.length; i++) {
+    if (helperAdviceApplies(HELPER_ITEMS[i], ctx)) applicable.push(HELPER_ITEMS[i]);
+  }
+
+  return _sortAndSplitAdvice(applicable);
+}
+
+/** EVERY record, ungated. This is what the panel's "All advice" scope shows.
+ *  It exists because the trip picker above FILTERS: a reader who chooses
+ *  "All advice" over "For this trip" is asking for the records the trip's
+ *  conditions excluded (winter advice on a summer hike, dog advice on a solo
+ *  trip), and no amount of re-filtering the trip set can produce them. */
+function pickAllHelperAdvice() {
+  return _sortAndSplitAdvice(HELPER_ITEMS);
 }
 
 // ── Issue chips + urgency (spec §15.2) ───────────────────────────────────
@@ -5576,16 +5630,18 @@ if (typeof window !== 'undefined') {
     helperAdviceIsUrgent: helperAdviceIsUrgent,
     helperAdvicePasses: helperAdvicePasses,
     HELPER_CATEGORIES: HELPER_CATEGORIES,
+    HELPER_CATEGORY_META: HELPER_CATEGORY_META,
     HELPER_ITEMS: HELPER_ITEMS,
-    pickHelperAdviceForTrip: pickHelperAdviceForTrip,
-    resolveHelperContext: resolveHelperContext,
+  pickHelperAdviceForTrip: pickHelperAdviceForTrip,
+  pickAllHelperAdvice: pickAllHelperAdvice,
+  resolveHelperContext: resolveHelperContext,
     helperAdviceApplies: helperAdviceApplies
   };
 }
 
 export {
-  helperAdviceApplies, resolveHelperContext, pickHelperAdviceForTrip,
-  CATALOGUE_OFFLINE, HELPER_CATEGORIES, HELPER_ITEMS, HELPER_APPLIES_KEYS,
+  helperAdviceApplies, resolveHelperContext, pickHelperAdviceForTrip, pickAllHelperAdvice,
+  CATALOGUE_OFFLINE, HELPER_CATEGORIES, HELPER_CATEGORY_META, HELPER_ITEMS, HELPER_APPLIES_KEYS,
   HELPER_ISSUES, HELPER_TAGS, helperAdviceMatchesIssue, helperAdviceIsUrgent, helperAdvicePasses,
   HELPER_ACTIVITIES, helperActivityKeys, helperAdviceMatchesActivity,
   HELPER_TRIAGE, triageLocation, triageSymptom, triageLeafIds, triageMatch, triageCatalogRecords, triageLocationAnswers,

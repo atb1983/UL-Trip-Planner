@@ -183,6 +183,46 @@ function tipsCtx(opts) {
     t.assert(urgentFirst, 'tips are ordered by priority (lowest number first)');
   }
 
+  // ── 4b. "All advice" is a real second list ──────────────────────────────
+  // The panel's scope pill was decorative: both choices read the trip picker,
+  // so "All advice" and "For this trip" showed the same 161 records (audit
+  // 2026-10-17). The two scopes are two SOURCES: the gated picker and the whole
+  // catalogue. A test of the picker alone cannot see that difference.
+  console.log('\nadvice: pickAllHelperAdvice is the whole catalogue, ungated');
+  {
+    const { api, ctx } = adviceCtx({ draft: DRAFT, phase: 'active' });
+    const all = api.pickAllHelperAdvice();
+    const trip = api.pickHelperAdviceForTrip(ctx);
+    const total = all.tips.length + all.emergency.length;
+    t.assert(total === api.HELPER_ITEMS.length,
+      'every catalogue record is present exactly once (' + total + ' of ' + api.HELPER_ITEMS.length + ')');
+    const byId = {};
+    all.tips.concat(all.emergency).forEach((r) => { byId[r.id] = (byId[r.id] || 0) + 1; });
+    const dupes = Object.keys(byId).filter((id) => byId[id] > 1);
+    t.assert(dupes.length === 0, 'no record appears in both sections (dupes: ' + (dupes.join(', ') || 'none') + ')');
+    const tripIds = trip.tips.concat(trip.emergency).map((r) => r.id);
+    const missing = tripIds.filter((id) => !byId[id]);
+    t.assert(missing.length === 0,
+      'the trip set is a SUBSET of it (' + missing.length + ' missing) — the parent list cannot lose a record the child shows');
+    t.assert(total > tripIds.length,
+      'and it is STRICTLY larger on a real trip (' + total + ' vs ' + tripIds.length + '), so the pill changes what is on screen');
+    const sos = all.emergency.every((r) => r.escalate && r.escalate.sos);
+    const noSos = all.tips.every((r) => !(r.escalate && r.escalate.sos));
+    t.assert(sos && noSos, 'both scopes split emergency from tips by the same SOS rule');
+    const ordered = all.tips.every((item, i, arr) => i === 0 || (arr[i - 1].priority || 999) <= (item.priority || 999));
+    t.assert(ordered, 'and both order by priority, lowest first');
+    // It takes NO context: the second scope exists because the trip's own
+    // conditions excluded records, so re-applying them would rebuild the very
+    // list it is meant to widen.
+    t.assert(api.pickAllHelperAdvice.length === 0,
+      'it takes no context — ungated by construction, not by argument');
+    // Every category the pill row can draw has at least one record here, so the
+    // category row under "All advice" cannot offer a pill that reaches nothing.
+    const list = all.tips.concat(all.emergency);
+    const cats = api.HELPER_CATEGORIES.filter((c) => !list.some((r) => r.category === c));
+    t.assert(cats.length === 0, 'every category has a record in the all-list (empty: ' + (cats.join(', ') || 'none') + ')');
+  }
+
   // ── 5. ONE meaning of "a trip" across the app's contexts ─────────────────
   // The invariant that would have caught this: the same fixture must produce
   // the same answer wherever the app asks "does this user have a trip?".
