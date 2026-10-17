@@ -783,21 +783,63 @@
     var v = _formDraft[key];
     return v == null ? '' : String(v);
   }
-  /** One labelled text input. The label is a real `<label for>` with visible text
-   *  — never a placeholder standing in for a name (§5.2). */
+  /** The tracks the numeric fields share.
+   *
+   *  Wide enough for anything the product can describe — and wider than the
+   *  fixtures already in the suites — while still landing where a drag aims:
+   *  each track is ~200 positions, because a 0–100,000 km drag (the stored
+   *  limit) is a control nobody can use. The TEXT field beside each track is
+   *  what expresses anything past its end, and what keeps an already-stored
+   *  41.5 km (or a 3,000 km tour) reachable and saveable. */
+  var FIELD_RANGES = {
+    durationDays: { min: 1, max: 60, step: 1 },
+    distanceKm: { min: 0, max: 2000, step: 10 },
+    elevationGain: { min: 0, max: 10000, step: 50 },
+  };
+  /** Where the thumb sits for the draft's own value: the value when the track
+   *  can show it, else the nearest end. A stored record may hold more than the
+   *  track spans, and the browser snaps a `range` value to its step — so a
+   *  41.5 km thumb sits at 40 while the text field still says 41.5. */
+  function _thumbValue(key, range) {
+    var raw = String(_fieldValue(key)).trim();
+    if (!raw) return range.min;
+    var n = Number(raw);
+    if (!isFinite(n)) return range.min;
+    return String(Math.min(range.max, Math.max(range.min, n)));
+  }
+  /** One labelled field. The label is a real `<label for>` with visible text
+   *  — never a placeholder standing in for a name (§5.2).
+   *
+   *  `opts.range` adds the slider beside the input. They are ONE field with two
+   *  controls on ONE draft value (`_onFormInput`): the track is what a finger
+   *  drags, the text field is what types 41.5 — and emptying the text field is
+   *  still how the field is cleared, which a lone slider could not express
+   *  (every track position is a value). */
   function _fieldHtml(key, labelKey, fallback, opts) {
     opts = opts || {};
     var id = 'cp-f-' + key;
     var label = _t(labelKey, fallback);
-    return '<label class="cp-field" for="' + id + '">'
-      + '<span class="cp-field-l">' + _esc(label) + '</span>'
-      + '<input class="cp-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
+    var input = '<input class="cp-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
       + ' data-cp-field="' + key + '" value="' + _escAttr(_fieldValue(key)) + '"'
       + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
       + (opts.maxlength ? ' maxlength="' + opts.maxlength + '"' : '')
       + (opts.placeholder ? ' placeholder="' + _escAttr(opts.placeholder) + '"' : '')
       + (opts.required ? ' required aria-required="true"' : '')
-      + ' /></label>';
+      + ' />';
+    if (!opts.range) return '<label class="cp-field" for="' + id + '">'
+      + '<span class="cp-field-l">' + _esc(label) + '</span>' + input + '</label>';
+    // The track carries the field's own name as its accessible name: the label
+    // element names the TEXT field, and a slider with no name is the worse half
+    // of the pair to leave unnamed.
+    return '<label class="cp-field cp-field--num" for="' + id + '">'
+      + '<span class="cp-field-l">' + _esc(label) + '</span>'
+      + '<span class="cp-range-row">'
+      + '<input class="cp-range" type="range" data-cp-range="' + key + '"'
+      + ' min="' + opts.range.min + '" max="' + opts.range.max + '" step="' + opts.range.step + '"'
+      + ' value="' + _escAttr(_thumbValue(key, opts.range)) + '"'
+      + ' aria-label="' + _escAttr(label) + '" />'
+      + input
+      + '</span></label>';
   }
   /** The dialog's own title: the modal header carries the icon and the title, so
    *  the form body does not repeat them (§5.1 — one surface, one voice). */
@@ -834,9 +876,9 @@
       + (_formDetails ? '\u2212 ' : '+ ') + _esc(_t('panel.calendar.futureTripDetails', 'Add details')) + '</button>';
     if (_formDetails) {
       html += '<div class="cp-form-grid cp-form-grid--more" id="' + detailsId + '">'
-        + _fieldHtml('durationDays', 'panel.calendar.fieldDays', 'Days', { inputmode: 'decimal', maxlength: 4 })
-        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8 })
-        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7 })
+        + _fieldHtml('durationDays', 'panel.calendar.fieldDays', 'Days', { inputmode: 'decimal', maxlength: 4, range: FIELD_RANGES.durationDays })
+        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm })
+        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain })
         + _fieldHtml('location', 'panel.calendar.fieldLocation', 'Place', { maxlength: 200 })
         + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000 })
         + '</div>';
@@ -1473,12 +1515,41 @@
   }
   function _onFormInput(e) {
     var target = (e && e.target) || null;
-    if (!target || typeof target.hasAttribute !== 'function' || !target.hasAttribute('data-cp-field')) return;
-    var key = target.getAttribute('data-cp-field');
-    // Keep the typed value in the draft, and do NOT repaint: the repaint is what
-    // would drop the caret mid-word; the draft is what makes the next repaint
-    // (a toggle, a save error) lossless.
-    if (key) _formDraft[key] = String(target.value == null ? '' : target.value);
+    if (!target || typeof target.hasAttribute !== 'function') return;
+    var fromRange = target.hasAttribute('data-cp-range');
+    var fromField = target.hasAttribute('data-cp-field');
+    if (!fromRange && !fromField) return;
+    var key = target.getAttribute(fromRange ? 'data-cp-range' : 'data-cp-field');
+    if (!key) return;
+    var raw = String(target.value == null ? '' : target.value);
+    // Keep the value in the draft, and do NOT repaint: the repaint is what would
+    // drop the caret mid-word; the draft is what makes the next repaint (a
+    // toggle, a save error) lossless.
+    _formDraft[key] = raw;
+    // The slider and the text field are one field with two controls, so the other
+    // one follows — never the one being used, which would move a caret to the
+    // end of what the user is typing.
+    if (fromRange) _setFormField(key, raw);
+    else _syncFormRange(key, raw);
+  }
+  /** Write the draft's value into the field's TEXT control (the slider was used). */
+  function _setFormField(key, raw) {
+    var field = _find(_formOverlay, '[data-cp-field="' + key + '"]');
+    try { if (field) field.value = raw; } catch (_) { /* a stub field ignores it */ }
+  }
+  /** Move the field's SLIDER onto the typed value. A typed value can sit outside
+   *  the track (the store and the server both allow a longer trip than the track
+   *  spans): the thumb goes to the nearest end and the TYPED value — not the
+   *  clamped one — stays in the draft. An emptied field parks the thumb at the
+   *  start, which is how "not set" looks. */
+  function _syncFormRange(key, raw) {
+    var range = _find(_formOverlay, '[data-cp-range="' + key + '"]');
+    if (!range || typeof range.min === 'undefined') return;
+    var min = Number(range.min);
+    var max = Number(range.max);
+    var n = Number(String(raw).trim());
+    var at = (String(raw).trim() === '' || !isFinite(n)) ? min : Math.min(max, Math.max(min, n));
+    try { range.value = String(at); } catch (_) { /* a stub range ignores it */ }
   }
   /** The form is a real `<form>`, so the save is a `submit` — which is what gives
    *  Enter in any field the same meaning as pressing Save, rather than the
