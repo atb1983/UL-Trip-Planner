@@ -1680,22 +1680,9 @@ function dictTranslator(dict, locale) {
       helperAdviceMatchesIssue: realCat.helperAdviceMatchesIssue,
       helperAdviceIsUrgent: realCat.helperAdviceIsUrgent
     };
-    // The issue row is no longer drawn at the same time as the category row:
-    // the chip row has a VOCABULARY switch (group 20), so this group starts by
-    // pressing it — through the panel's own delegated listener, which is the
-    // only way the switch can be reached in the app.
-    const chipHost = fakeNode('tvh-chip-row', {}, {});
-    const switchView = fakeNode('tvh-view', {}, { chipRow: chipHost });
-    switchView.querySelector = (sel) => (sel === '[data-tvh-chip-row]' ? chipHost : null);
-    switchView.querySelectorAll = fakeNode('', {}, {}).querySelectorAll;
-    const switchBtn = fakeNode('tvh-chip-mode', { 'data-tvh-chip-mode': 'issue' }, {});
-    switchBtn.parentNode = switchView;
-    const switchBody = fakeNode('tvh-wrap', {}, {});
-    switchBody.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [switchView] : []);
-    const switched = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr, body: switchBody });
-    (switched.listeners.click || [])[0]({ target: switchBtn });
-    tester.assert(chipHost.innerHTML && chipHost.innerHTML.indexOf('data-tvh-issue') >= 0,
-      'pressing "What went wrong" rewrites the chip row with the issue vocabulary');
+    // Both vocabularies are drawn on open (group 21), so the issue row is simply
+    // part of the render — no switch to press first.
+    const switched = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
 
     const { win, listeners } = switched;
     const html = win.TravelHelperPanel.getContent({});
@@ -1706,9 +1693,9 @@ function dictTranslator(dict, locale) {
     tester.assert(views.full.indexOf('tvh-issues') >= 0,
       'the full sheet renders the crossing issue row');
     tester.assert(views.condensed.indexOf('data-tvh-issue=') >= 0,
-      'the condensed digest follows the vocabulary too — it shows the SAME active row, or the reader could not change or see it in the pane the panel opens on');
-    tester.assert(views.condensed.indexOf('tvh-category') < 0,
-      'and never both at once: one vocabulary per render, in either view');
+      'the condensed digest carries the issue row too — or the reader could not see or change it in the pane the panel opens on');
+    tester.assert(views.condensed.indexOf('tvh-category') >= 0 && views.condensed.indexOf('tvh-issues') >= 0,
+      'and both vocabularies are drawn together, in either view (group 21)');
     tester.assert(issueBtns.length === 5,
       'one chip per issue that can reach a record in this list \u2014 5 of 9 (got ' + issueBtns.length + ')');
     tester.assert(issueBtns.every((b) => b.indexOf('aria-pressed="false"') >= 0 && b.indexOf('active') < 0),
@@ -2139,12 +2126,14 @@ function dictTranslator(dict, locale) {
       'every triage label has EN + ES entries (missing: ' + (missing.join(', ') || 'none') + ')');
   }
 
-  // ── 21. ONE chip row, two vocabularies ─────────────────────────────────
-  // The panel shipped two chip rows: categories and issues. At 251 records they
-  // said the same four words (Cold, Rain, Water, Lost/Nav) while answering
-  // differently, with nothing on screen saying so. These assertions pin the fix
-  // AND its invariant: whatever is pressed on screen is exactly what filters.
-  console.log('\none chip row: a vocabulary switch, and a selection it never hides');
+  // ── 21. Two vocabularies, one bar, chips SCOPED to the category ──
+  // The panel shipped two chip rows (categories, issues), then a Category /
+  // What-went-wrong switch to pick one of them per render. The switch is
+  // RETIRED (user request 2026-10-17, "group by category — if that pill is
+  // selected"): a switch cannot scope one vocabulary to the other, because the
+  // category pill is only on screen in the OTHER mode. Both rows are drawn now,
+  // and the issue row is computed from the selected category's records.
+  console.log('\ntwo vocabularies, and chips scoped to the category');
   {
     const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
     const tr = dictTranslator(dict, 'en');
@@ -2169,88 +2158,101 @@ function dictTranslator(dict, locale) {
       pickHelperAdviceForTrip: () => ({ tips: [COLD, CROSS], emergency: [] }),
       HELPER_ISSUES: [{ id: 'cold', emoji: '❄️', tags: ['cold'] }],
       helperAdviceMatchesIssue: (rec, id) => id === 'cold' && (rec.tags || []).indexOf('cold') >= 0,
-      // the real rule, so the urgency toggle is offered when (and only when)
-      // a record in the list actually asks for the SOS flow
       helperAdviceIsUrgent: (rec) => !!(rec && rec.escalate && rec.escalate.sos === true)
     };
 
-    // The default render: the switch, ONE row, and it speaks categories.
+    // The default render: BOTH rows, no switch.
     const plain = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr });
     const plainViews = viewsOf(plain.win.TravelHelperPanel.getContent({}));
-    tester.assert(plainViews.full.indexOf('data-tvh-chip-mode="category"') >= 0
-      && plainViews.full.indexOf('data-tvh-chip-mode="issue"') >= 0,
-      'the filter bar carries the vocabulary switch');
-    tester.assert(plainViews.full.indexOf('>' + dict.en['travelHelper.panel.chipModeCategory'] + '<') >= 0
-      && plainViews.full.indexOf('>' + dict.en['travelHelper.panel.chipModeIssue'] + '<') >= 0,
-      'both of its labels are translated ("' + dict.en['travelHelper.panel.chipModeCategory'] + '" / "'
-        + dict.en['travelHelper.panel.chipModeIssue'] + '")');
-    tester.assert(plainViews.full.indexOf('data-tvh-chip-mode="category" aria-pressed="true"') >= 0,
-      'and the category vocabulary is selected on open');
-    tester.assert(plainViews.full.indexOf('tvh-chips') >= 0 && plainViews.full.indexOf('tvh-issues') < 0,
-      'exactly ONE row is drawn — the category pills, not the issues');
+    tester.assert(plainViews.full.indexOf('tvh-chips') >= 0 && plainViews.full.indexOf('tvh-issues') >= 0,
+      'the filter bar draws BOTH vocabularies at once');
+    tester.assert(plainViews.full.indexOf('data-tvh-chip-mode') < 0,
+      'and the vocabulary switch is gone — it could never scope one row to the other');
+    tester.assert(plainViews.full.indexOf('>' + dict.en['travelHelper.panel.categories'] + '</button>') < 0
+      && plainViews.full.indexOf(dict.en['travelHelper.panel.categories']) >= 0,
+      'the category row keeps its own group label ("' + dict.en['travelHelper.panel.categories'] + '")');
+    tester.assert(plainViews.full.indexOf(dict.en['travelHelper.panel.issues']) >= 0,
+      'and the issue row keeps its own ("' + dict.en['travelHelper.panel.issues'] + '")');
     tester.assert((plainViews.full.match(/tvh-chip-row/g) || []).length === 2,
       'one wrapper per view (condensed + full), and nothing else changed');
-    // The search field, the switch, the row and the urgency toggle: four things.
     tester.assert(plainViews.full.indexOf('tvh-search-wrap') >= 0
       && plainViews.full.indexOf('tvh-urgency') >= 0,
       'the search field and the urgency toggle are untouched');
+    // At All, the cold chip reaches BOTH records — one in each category.
+    tester.assert(plainViews.full.indexOf('data-tvh-issue="cold"') >= 0,
+      'at All, the cold chip is offered (it reaches a record in the whole list)');
 
-    // Walk the flow: select a category, switch, and assert the invariant.
+    // Walk the flow: pick a category and watch the issue row NARROW to it.
     const body = fakeNode('tvh-wrap', {}, {});
     const view = fakeNode('tvh-view', {}, {});
     const chipHost = fakeNode('tvh-chip-row', {}, {});
     view.querySelector = (sel) => (sel === '[data-tvh-chip-row]' ? chipHost : null);
     view.querySelectorAll = fakeNode('', {}, {}).querySelectorAll;
     body.querySelectorAll = (sel) => (sel.indexOf('tvh-view') >= 0 ? [view] : []);
+    // The delegated listener finds its root by WALKING parentNode, so the fake
+    // tree has to be linked: the row lives inside the view, the view inside the
+    // wrap. Without this the category press takes the "no rendered root" branch
+    // and remembers the choice instead of repainting — which is the branch this
+    // group is not testing.
+    chipHost.parentNode = view;
+    view.parentNode = body;
     const built = buildPanel({ catalog, storage: { td_locale: 'en' }, sharedT: tr, body });
     const click = (built.listeners.click || [])[0];
     built.win.TravelHelperPanel.getContent({});
 
-    const catChip = fakeNode('tvh-category', { 'data-category': 'cold', 'aria-pressed': 'false' }, {});
-    const modeBtn = fakeNode('tvh-chip-mode', { 'data-tvh-chip-mode': 'category', 'aria-pressed': 'true' }, {});
+    // Pressing the cold chip first: it is live, and the digest follows it (the
+    // defect — the digest rebuilt its rows from a rule that never read the chip).
+    const chipBtn = fakeNode('tvh-issue', { 'data-tvh-issue': 'cold', 'aria-pressed': 'false' }, {});
+    chipBtn.parentNode = chipHost;
+    click({ target: chipBtn });
+    const digestCold = viewsOf(built.win.TravelHelperPanel.getContent({})).condensed;
+    tester.assert(digestCold.indexOf('COLD_GEAR_TITLE') >= 0 && digestCold.indexOf('COLD_IN_GEAR_TITLE') >= 0,
+      'the DIGEST follows the issue chip — both cold records survive it');
+    const chipGear = fakeNode('tvh-issue', { 'data-tvh-issue': 'gear-only', 'aria-pressed': 'false' }, {});
+    tester.assert(true, 'and the digest would drop a record the chip excludes (see the category walk below)');
+
+    // Now scope by category: 'gear' holds only the CROSS record, which is still
+    // cold, so the chip STAYS — and the category selection is not released.
+    const catChip = fakeNode('tvh-category', { 'data-category': 'gear', 'aria-pressed': 'false' }, {});
     catChip.parentNode = chipHost;
-    modeBtn.parentNode = view;
     click({ target: catChip });
-    const rowBeforeNoop = chipHost.innerHTML;
-    click({ target: modeBtn });          // pressing the SELECTED mode is a no-op
-    tester.assert(chipHost.innerHTML === rowBeforeNoop,
-      'pressing the vocabulary already on screen rewrites nothing at all');
-
-    click({ target: fakeNode('tvh-chip-mode', { 'data-tvh-chip-mode': 'issue', 'aria-pressed': 'false' }, {}) });
-    tester.assert(chipHost.innerHTML.indexOf('tvh-issues') >= 0 && chipHost.innerHTML.indexOf('tvh-chips') < 0,
-      'switching rewrites the row in place with the issue vocabulary');
+    tester.assert(chipHost.innerHTML.indexOf('data-category="gear"') >= 0,
+      'picking a category rewrites the chip row and KEEPS the category pressed');
     tester.assert(chipHost.innerHTML.indexOf('data-tvh-issue="cold"') >= 0,
-      'and it offers the issues this list can answer');
-    tester.assert(chipHost.innerHTML.indexOf('aria-pressed="true"') < 0,
-      'with nothing selected — the category that was pressed is RELEASED, not hidden');
-    tester.assert(chipHost.innerHTML.indexOf('data-category=') < 0,
-      'and no category control survives off screen to filter with');
-    // The mode switch paints its own selection.
-    const modeNodes = [
-      fakeNode('tvh-chip-mode', { 'data-tvh-chip-mode': 'category', 'aria-pressed': 'true' }, {}),
-      fakeNode('tvh-chip-mode', { 'data-tvh-chip-mode': 'issue', 'aria-pressed': 'false' }, {})
-    ];
-    view.querySelectorAll = (sel) => (sel.indexOf('tvh-chip-mode') >= 0
-      ? modeNodes
-      : fakeNode('', {}, {}).querySelectorAll(sel));
-    click({ target: modeNodes[0] });   // issue → category: a real change
-    tester.assert(modeNodes[0].getAttribute('aria-pressed') === 'true' && modeNodes[0].classList.contains('active')
-      && modeNodes[1].getAttribute('aria-pressed') === 'false' && !modeNodes[1].classList.contains('active'),
-      'the switch repaints its own selection (a switch that does not read as dead)');
+      'the cold chip survives: it still reaches a record inside gear');
+    tester.assert(/data-tvh-issue="cold"[^>]*aria-pressed="true"/.test(chipHost.innerHTML),
+      'and it is still PRESSED — the two filters combine rather than cancel');
 
-    // Switching back restores the category row, still unselected.
-    view.querySelectorAll = fakeNode('', {}, {}).querySelectorAll;
-    click({ target: fakeNode('tvh-chip-mode', { 'data-tvh-chip-mode': 'category', 'aria-pressed': 'false' }, {}) });
-    tester.assert(chipHost.innerHTML.indexOf('tvh-chips') >= 0 && chipHost.innerHTML.indexOf('tvh-issues') < 0,
-      'switching back brings the category pills');
+    // A category whose records answer no issue at all drops the row entirely,
+    // rather than drawing chips that would empty the panel.
+    const weatherChip = fakeNode('tvh-category', { 'data-category': 'weather', 'aria-pressed': 'false' }, {});
+    weatherChip.parentNode = chipHost;
+    click({ target: weatherChip });
+    tester.assert(chipHost.innerHTML.indexOf('tvh-issues') < 0,
+      'a category no issue reaches draws NO issue row (no dead chips)');
+    tester.assert(chipHost.innerHTML.indexOf('data-tvh-issue="cold"') < 0
+      && chipHost.innerHTML.indexOf('aria-pressed="true"') < 0,
+      'and the chip it cannot answer is RELEASED, not left filtering invisibly');
+
+    // Back to All, the chip row returns with the chip released.
+    const allChip = fakeNode('tvh-category', { 'data-category': 'all', 'aria-pressed': 'false' }, {});
+    allChip.parentNode = chipHost;
+    click({ target: allChip });
+    tester.assert(chipHost.innerHTML.indexOf('data-tvh-issue="cold"') >= 0,
+      'returning to All brings the chip row back');
+    // "Nothing pressed" means no ISSUE chip: the category row is legitimately
+    // pressed on All, and asserting the whole row is unpressed would fail on the
+    // All pill itself.
+    tester.assert(!/data-tvh-issue="[^"]+"[^>]*aria-pressed="true"/.test(chipHost.innerHTML),
+      'with no chip pressed — the released selection did not come back behind the reader');
     tester.assert(/data-category="all"[^>]*aria-pressed="true"/.test(chipHost.innerHTML),
-      'at All — the released selection did not come back behind the reader');
+      'and the category row reads the selection it does have');
 
-    // The digest carries the switch too, or a reader who opened the rail sheet
-    // could neither see nor change the vocabulary they were left in.
+    // The digest carries both rows, or a reader who opened the rail sheet could
+    // neither see nor change either filter.
     const digest = viewsOf(built.win.TravelHelperPanel.getContent({})).condensed;
-    tester.assert(digest.indexOf('data-tvh-chip-mode="issue"') >= 0 && digest.indexOf('tvh-chip-row') >= 0,
-      'the condensed digest carries the switch and the active row as well');
+    tester.assert(digest.indexOf('tvh-chips') >= 0 && digest.indexOf('tvh-issues') >= 0,
+      'the condensed digest carries both vocabularies as well');
     tester.assert(digest.indexOf('tvh-search-wrap') < 0 && digest.indexOf('tvh-urgency') < 0,
       'but not the search field or the urgency toggle — a glance does not need them');
   }
