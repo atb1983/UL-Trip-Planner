@@ -5,7 +5,7 @@
 **Target shells:** Active Trip rail sidebar (quick access) + full panel/modal (browse + filter + detailed steps)
 **Offline posture:** Offline-first. The panel must be useful with no network. Any external data (weather, guides, provider content) is optional enhancement and must degrade to local content.
 **Related surfaces:** existing SOS feature in `ActiveTripView.mjs`, trip state/draft, live forecast window, gear state, activity/duration/overnight signals.
-**Catalog:** 52 items across 11 categories (rain, wind, storm, cold, heat, injury, navigation, animal, gear, emergency, general) in `src/services/TravelHelperCatalog.mjs`.
+**Catalog:** **224 records across 13 categories** (rain, wind, storm, cold, heat, injury, navigation, animal, gear, emergency, general, hydration, first-aid) in `src/services/TravelHelperCatalog.mjs` — 53 v1 records + 24 closet-coverage records (§14 row 16) + 147 activity records (§14 row 21). Served as its own module: 313 KB raw / 94 KB gzipped..
 
 ---
 
@@ -152,9 +152,11 @@ This proposal adds two related things:
 
 **`applies` may only use implemented keys.** The engine reads exactly `rain`, `wind`, `cold`, `heat`, `overnight`, `activity`, `storm`, `phase`, `dogComing`, `days` — exported as `HELPER_APPLIES_KEYS`, one probe per key in the test. Any other key is **silently ignored**, which is worse than no predicate: the record reads as condition-gated while it fires unconditionally. Three keys in this catalogue shipped that way (`isOvernight` — a CONTEXT field name, not a predicate; `remote`/`insects`/`ticks` — no context field supplies them) and `days` was declared but unimplemented until the audit; all four are fixed. `activity` accepts the label the app stores (`'Hiking 🏔️'`, lower-cased whole) as well as a bare token, through `ACTIVITY_ALIASES` — the old substring comparison meant `applies.activity: ['hike']` never matched 'hiking 🏔️'.
 
+**`applies.activity` is a STEM, and the alias table makes one reach another.** `ACTIVITY_ALIASES` maps the label the Trip Designer stores ('Hiking 🏔️', 'Cycling 🚵', 'Walking 🚶', 'Running 🏃', lower-cased whole) onto a stem, and `walk` is deliberately an alias of `hike` — walking is a subset of hiking, so a walking trip also gets the hiking records. Measured reach of the four stems the catalogue uses: `hike` → hiking + walking; `run` → running only; `walk` → walking + hiking; `bike` → cycling only. This is what makes the activity tranches safe to ship in one file: a record's reach is decided by the stem it declares, and the test asserts the negative half too (a hike-only record must not appear on a cycling trip).
+
 **`covers` is a coverage claim, not a comment.** The token is `Category>Sub` in the gear taxonomy's own vocabulary ([GearTaxonomy.mjs](src/services/GearTaxonomy.mjs), 34 subs), and the test walks that taxonomy and fails unless **every sub is covered by at least two records**. That is what makes "the advice reaches the whole pack" checkable instead of aspirational.
 
-**`tags` come from the frozen vocabulary** (`HELPER_TAGS`): the nine chip sets in §15.2 plus honest metadata with no chip of its own (`sun`, `sleep`, `food`, `gear`, `repair`, `bike`, `night`, `wildlife`). A tag outside the list is a record no chip can reach — which looks exactly like "there is no advice for that".
+**`tags` come from the frozen vocabulary** (`HELPER_TAGS`): the nine chip sets in §15.2 plus honest metadata with no chip of its own (`sun`, `sleep`, `food`, `gear`, `repair`, `bike`, `night`, `wildlife`, and — added with the activity tranches — `storm`, `wind`). The last two have no chip of their own: a storm record is reached from the Shelter or Rain/Wet chip by its other tags, but the SEARCH field matches on them, and calling a lightning record "shelter" because that was the only tag available would describe the wrong thing.. A tag outside the list is a record no chip can reach — which looks exactly like "there is no advice for that".
 
 **`offline` is a property of the CATALOGUE, not of a record.** It is declared once, as `CATALOGUE_OFFLINE` (`window.TravelHelperCatalog.offline`), rather than 100+ copies of one constant. `warnings: []` is **dropped**: nothing renders a per-record caveat, so the field would be data no surface reads. A future surface that has a caveat to show adds the field together with its renderer.
 
@@ -235,7 +237,7 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 - Wired offline catalog browse + filter.
 
 ### 10.3 Third: emergency/issue advice ✅ DONE
-- Added structured emergency advice records (52 items across 11 categories).
+- Added structured emergency advice records (52 items across 11 categories — the v1 count; see the header for today’s 224).
 - Added problem selector + step rendering in TravelHelperPanel.
 - Added escalation/SOS linkage via `window.runEmergencySosAction` where appropriate.
 
@@ -258,6 +260,7 @@ Prefer reusing existing threshold/advisory math where possible so advice does no
 | 6 | i18n keys for any panel chrome strings missing EN/ES | `js/i18n-dict.mjs` | ✅ including all nine issue labels + the urgency toggle; the panel test walks the catalogue's own chip list |
 | 7 | Test coverage for `helperAdviceApplies` / `pickHelperAdviceForTrip` | `TravelHelperCatalog.tests.js` | ✅ extended (not a new file): record shape, tag vocabulary, taxonomy coverage, one probe per predicate key |
 | 8 | Dead dictionary keys | `js/i18n-dict.mjs` | ✅ `read_more`, `sos_note` and `escalate_sos` retired WITH their surfaces, and guarded by the panel test |
+| 9 | Record volume beyond the closet floor | `TravelHelperCatalog.mjs` | ✅ 147 activity records landed in five tables (cycling · hiking/running/walking · pitch · overnight · weather & wildlife) — see §14 rows 21–22. Catalogue: **224 records**, 313 KB raw / 94 KB gzipped |
 
 ---
 
@@ -322,6 +325,8 @@ The following gaps were identified and completed during v1 implementation:
 | 18 | Missing-signal sentence (`travelHelper.panel.noLiveConditions`) in the condensed context line; compact `(no live forecast)` reserved for the hero stat chip | `src/panels/TravelHelperPanel.mjs`, `js/i18n-dict.mjs` | ✅ Done |
 | 19 | Triage assistant: `HELPER_TRIAGE` pointer table + resolvers, hero "I have a problem" entry point, WHERE → WHAT → HOW BAD flow with the first step marked, SOS pinned on every step | `src/services/TravelHelperCatalog.mjs`, `src/services/TravelHelperCatalog.tests.js`, `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
 | 20 | First Aid Kit **modal**: the list carries one entry (never filtered), the detail opens in the shared modal with the lines + each line’s own note + the plan notes + Add to Closet (which closes the kit modal first); kit category dropped from the pill row; `firstAidSection` retired | `src/panels/TravelHelperPanel.mjs`, `src/panels/TravelHelperPanel.css`, `js/i18n-dict.mjs` | ✅ Done |
+| 21 | **Activity records** — the five "Activity-specific records" tables, 147 records: CYCLING 66 (what broke · the field procedure for each · head/body/heat · the bag), HIKING/RUNNING/WALKING 45 (terrain · repetitive-motion injury · foot care · altitude · ticks · stream crossings · dog-on-trail), and PITCH + OVERNIGHT + WEATHER & WILDLIFE 36 in one tranche (they are one shape: "the thing you do in camp"). Gated by `applies.activity` stems (`bike` / `hike` / `run` / `walk`) plus `overnight`, so a cycling trip sees none of the walking set. Two tags joined the vocabulary (`storm`, `wind`) | `src/services/TravelHelperCatalog.mjs`, `src/services/TravelHelperCatalog.tests.js`, `js/i18n-dict.mjs` | ✅ Done |
+| 22 | Triage **BIKE** location (no brakes / tyre / chain / crashed, with a shaken-up vs not-right severity) — the tree could not reach any of the 147 activity records, which is the defect the assistant exists to avoid | `src/services/TravelHelperCatalog.mjs`, `src/panels/TravelHelperPanel.tests.js`, `js/i18n-dict.mjs` | ✅ Done |
 
 ### Tips added to Trail Tips (`trailTipsData.mjs`)
 | Emoji | Title | `when(ctx)` |
@@ -355,7 +360,7 @@ The following gaps were identified and completed during v1 implementation:
 ## 15. Enhancement ideas (post-v1)
 
 ### 15.1 Expand Advice Catalog Further
-The catalog has 52 items across 11 categories. High-value additions:
+The catalog had 52 items across 11 categories when this section was written. **Most of this table has since shipped** — the closet, gear and injury rows are covered by the closet-coverage tranche (§14 row 16) and the terrain / heat / foot-care rows by the activity tranches (§14 row 21, 147 records). The rows below are kept as the record of what was proposed; the catalogue is the record of what exists. High-value additions:
 
 | Category | Suggested New Items |
 |----------|---------------------|
