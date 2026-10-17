@@ -1072,7 +1072,7 @@ async function runNavTests(t) {
   t.assert(/function _refocusNav\(slot, selector\)/.test(mjs),
     'the panel has ONE focus-return seam for nav actions');
   const returns = [
-    "_refocusNav(slot, '[data-cp-picker]')",
+    "_settleNav(slot, '[data-cp-picker]')",
     "_goMonth(slot, -1, '[data-cp-prev]')",
     "_goMonth(slot, 1, '[data-cp-next]')",
     "_goToday(slot, '[data-cp-today]')",
@@ -1080,6 +1080,52 @@ async function runNavTests(t) {
   for (const call of returns) {
     t.assert(mjs.indexOf(call) !== -1, 'a nav action hands focus back: ' + call);
   }
+  t.assert(/function _settleNav\(slot, refocus\) \{\s*_refocusNav\(slot, refocus\);\s*_jumpAgendaToCursor\(slot\);/.test(mjs),
+    '_settleNav is the ONE post-repaint seam (focus back + agenda jump), so an action cannot do half of it');
+
+  // ── the bar is in BOTH views ─────────────────────────────────────────────
+  // In agenda mode the list is one run of month SECTIONS, so the same bar is a
+  // jump between them, and the section it jumps to carries its own `YYYY-MM`
+  // key (the rendered month name is localized and cannot be compared as text).
+  t.assert(mjs.indexOf("data-cp-agenda-month=\"'") !== -1,
+    'each agenda month section is keyed by `YYYY-MM` for the jump to match on');
+  t.assert(/function _agendaHtml\(list\) \{[\s\S]{0,400}var nav = _events\.length \? _monthNavHtml\(\) : '';/.test(mjs),
+    'agenda mode paints the same month bar (and keeps it when a filter matches nothing)');
+  t.assert(mjs.indexOf('return nav + _emptyHtml();') !== -1,
+    'a filtered-to-nothing agenda still shows the bar — as the month grid does');
+  t.assert(mjs.indexOf('_jumpAgendaToCursor(slot);') !== -1
+    && mjs.indexOf('if (_view !== \'agenda\') return;') !== -1,
+    'the jump is agenda-only and is wired into the view switch too');
+
+  // The jump is behaviour, not markup: mount the panel in agenda mode and read
+  // what it painted. `scrollIntoView` does not exist in this sandbox, which is
+  // also the check that the jump is guarded rather than assumed.
+  const agendaWin = buildSandbox({
+    storage: {
+      td_trips: JSON.stringify([
+        { tripName: 'Alpine ascent', startDate: '2099-06-01', durationDays: 2, activity: 'alpine' },
+        { tripName: 'Desert trek', startDate: '2099-08-20', durationDays: 3, activity: 'desert' },
+      ]),
+      'calendar.state': { view: 'agenda', status: 'all' },
+    },
+    tripCalendar: {},
+    overrides: { fixedToday: new Date('2099-06-02') },
+  });
+  agendaWin.win.CalendarPanel.readEvents();
+  const agendaSlot = buildSlot();
+  agendaWin.win.CalendarPanel.mount(agendaSlot);
+  const agendaBody = agendaSlot.querySelector('[data-cp-body]')._html;
+  t.assert(agendaBody.indexOf('class="cp-nav"') !== -1,
+    'the mounted agenda paints the month bar');
+  t.assert(agendaBody.indexOf('data-cp-prev') !== -1 && agendaBody.indexOf('data-cp-next') !== -1,
+    'with the month steppers on it');
+  t.assert(agendaBody.indexOf('data-cp-today') !== -1 && agendaBody.indexOf('data-cp-picker') !== -1,
+    'and the label button + Today it always had');
+  t.assert(agendaBody.indexOf('data-cp-agenda-month="2099-06"') !== -1
+    && agendaBody.indexOf('data-cp-agenda-month="2099-08"') !== -1,
+    'each painted month section carries its own numeric key');
+  t.assert(agendaBody.indexOf('cp-agenda-row') !== -1,
+    'and the agenda itself is still there below the bar');
 
   // The 44×44 floor (AGENTS.md §5.2) is met by GROWING these three controls on
   // a coarse pointer, not by an invisible ::after overlay: they sit 4px apart,

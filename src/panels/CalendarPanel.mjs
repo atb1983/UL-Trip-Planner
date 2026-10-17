@@ -626,16 +626,26 @@
     return _monthNavHtml() + html;
   }
   function _agendaHtml(list) {
-    if (!list.length) return _emptyHtml();
+    // The month bar is in BOTH views. Here the list is one run of month
+    // sections rather than a grid, so a month step is a JUMP between those
+    // sections (`_jumpAgendaToCursor`) and never a filter: no trip the step
+    // passed leaves the list. A filtered-to-nothing list keeps the bar as well
+    // — the month grid keeps it in exactly that case.
+    var nav = _events.length ? _monthNavHtml() : '';
+    if (!list.length) return nav + _emptyHtml();
     var html = '<ul class="cp-agenda">';
     var lastMonth = '';
     var today = _todayMs();
     for (var i = 0; i < list.length; i++) {
       var ev = list[i];
-      var mk = _monthLabel(new Date(ev.startMs).getFullYear(), new Date(ev.startMs).getMonth());
+      var em = new Date(ev.startMs);
+      var mk = _monthLabel(em.getFullYear(), em.getMonth());
       if (mk !== lastMonth) {
         lastMonth = mk;
-        html += '<li class="cp-agenda-month"><span>' + _esc(mk) + '</span></li>';
+        // The section carries its own `YYYY-MM` key: that is what the jump
+        // matches on, instead of the rendered month name (which is localized
+        // and would have to be compared as text).
+        html += '<li class="cp-agenda-month" data-cp-agenda-month="' + em.getFullYear() + '-' + _pad2(em.getMonth() + 1) + '"><span>' + _esc(mk) + '</span></li>';
       }
       var st = _classify(ev, today);
       var days = Math.max(1, Math.round((ev.endMs - ev.startMs) / 86400000) + 1);
@@ -659,7 +669,7 @@
         + '</li>';
     }
     html += '</ul>';
-    return html;
+    return nav + html;
   }
   /**
    * A row's second control. WHICH action depends on what the row IS:
@@ -1245,6 +1255,35 @@
     var el = _find(slot, selector);
     try { if (el && typeof el.focus === 'function') el.focus(); } catch (_) { /* focus is best-effort */ }
   }
+  /** Bring the cursor's own month section of the AGENDA into view. In this view
+   *  the trips are one long run of month sections, so a step is a jump between
+   *  them: the list keeps every trip. The cursor month can hold no trip at all —
+   *  the jump then lands on the next section ahead of it, or on the last one
+   *  when every trip is behind the cursor, so the step always moves somewhere. */
+  function _jumpAgendaToCursor(slot) {
+    if (_view !== 'agenda') return;
+    var sections = null;
+    try { sections = (slot && slot.querySelectorAll) ? slot.querySelectorAll('[data-cp-agenda-month]') : null; } catch (_) { sections = null; }
+    if (!sections || !sections.length) return;
+    var key = _cursor.y + '-' + _pad2(_cursor.m + 1);
+    var target = null;
+    for (var i = 0; i < sections.length; i++) {
+      // Zero-padded `YYYY-MM` keys compare as strings, which is also the order
+      // the list is already painted in (soonest first).
+      if ((sections[i].getAttribute('data-cp-agenda-month') || '') >= key) { target = sections[i]; break; }
+    }
+    if (!target) target = sections[sections.length - 1];
+    try { target.scrollIntoView({ block: 'start', inline: 'nearest' }); }
+    catch (_) { try { target.scrollIntoView(); } catch (_) { /* no scrolling available */ } }
+  }
+  /** Everything a nav action owes the user once the repaint is done: the control
+   *  they pressed keeps focus, and in agenda mode the month they moved to comes
+   *  into view. ONE seam, so a new nav action cannot remember one and forget the
+   *  other. */
+  function _settleNav(slot, refocus) {
+    _refocusNav(slot, refocus);
+    _jumpAgendaToCursor(slot);
+  }
   /** Jump the grid to a month of the browsed year and close the picker. The
    *  picked day is cleared: it belonged to the month the user just left. */
   function _pickMonth(slot, m) {
@@ -1256,7 +1295,7 @@
     _paint(slot);
     // The picker's cell is gone with the dialog: focus returns to the button
     // that opened it, the same control Escape hands back.
-    _refocusNav(slot, '[data-cp-picker]');
+    _settleNav(slot, '[data-cp-picker]');
   }
   function _goMonth(slot, delta, refocus) {
     var y = _cursor.y, m = _cursor.m + delta;
@@ -1267,7 +1306,7 @@
     _selDay = '';
     _writeState();
     _paint(slot);
-    _refocusNav(slot, refocus);
+    _settleNav(slot, refocus);
   }
   function _goToday(slot, refocus) {
     var now = new Date();
@@ -1277,13 +1316,16 @@
     _selDay = _dayKey(_todayMs());
     _writeState();
     _paint(slot);
-    _refocusNav(slot, refocus);
+    _settleNav(slot, refocus);
   }
   function _toggleView(slot) {
     _closePopovers();
     _view = (_view === 'month') ? 'agenda' : 'month';
     _writeState();
     _paint(slot);
+    // Switching INTO the agenda lands on the month the grid was showing, rather
+    // than at the top of a list that may start years earlier.
+    _jumpAgendaToCursor(slot);
   }
   function _setStatus(slot, status) {
     _closePopovers();
