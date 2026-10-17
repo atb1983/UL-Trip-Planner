@@ -202,6 +202,10 @@
   .tvh-filter-bar:not(.tvh-filter-bar--open) .tvh-filter-row--secondary { display: none; }
   .tvh-row-label { width: 52px; }
 }
+/* 44px on a coarse pointer, like every other control in the bar. */
+@media (pointer: coarse) {
+  .tvh-filters-toggle { min-height: 44px; }
+}
 
 /* ── Issue chips + urgency toggle ─────────────────────────────────────── */
 /* The crossing issues (spec §15.2): a second chip row under the categories
