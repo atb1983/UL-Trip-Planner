@@ -21,6 +21,8 @@
     S.buildPanelHeader(opts)
     S.buildTripDetailHtml(trip)
     S.openTripDetail(trip)
+    S.tripDesignerSeed(record)        // trip record → designer draft
+    S.planTripFromRecord(record, o)   // …and the pre-filled designer handoff
 
     // Wiring (attach event listeners)
     S.wireViewToggle(container, onChange)
@@ -1451,80 +1453,222 @@ function _tripDetailNum(trip, keys) {
       : t('panel.history.calendarOpened', '📅 Opening your calendar…'), 'success');
   }
 
+  // ═════════════════════════════════════════════════════════════════════
+  // Trip record → Trip Designer handoff — ONE implementation
+  // ═════════════════════════════════════════════════════════════════════
+
   /**
-   * Open the shared trip-detail subpanel for a trip object.
-   * No-op (returns null) when globalRightInspector is unavailable.
+   * Parse a raw "lat, lon" label — through the ONE owner of that parse
+   * (`js/route-ui-helpers.mjs` → coordinatePair, AGENTS §4.1). A private regex
+   * here would be the second coordinate-pair parser in this file, which
+   * `audit:coordinate-pair-ownership` exists to stop.
    */
-  // PR-TF.20 — Replan: seed the Trip Designer from an archived trip's
-  // saved mission params so the user can re-plan (or tweak) a past trip
-  // without starting from scratch. Mirrors the "Plan your first trip" CTA
-  // exit sequence (close inspector → designing mode → mount designer).
-  function _tripDetailReplan(trip) {
-    if (!trip || typeof window === 'undefined') return;
+  function _seedCoordPair(value) {
+    var api = (typeof window !== 'undefined' && window.RouteUiHelpers) ? window.RouteUiHelpers
+      : ((typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers) ? globalThis.RouteUiHelpers : null);
+    if (!api || typeof api.coordinatePair !== 'function') return null;
+    return api.coordinatePair(value);
+  }
+
+  /**
+   * The designer DRAFT a trip record translates into.
+   *
+   * A "record" is any trip-shaped object these surfaces hand over: the live
+   * designer draft, an archived History entry, or the trip object behind the
+   * detail view. They do NOT share one schema — the planner's original inputs
+   * live under `missionParams`, an archived entry carries the same facts at the
+   * top level — so every field is read through a fallback chain covering both
+   * instead of assuming one shape.
+   *
+   * The shape is what `tdHydrateInspirationDraft` restores: both WHERE ends
+   * with their positions, WHAT, the length and the distance. Only keys with a
+   * real value are written: a draft that says `destination: ''` restores
+   * nothing, but it does read as "set" to anything counting keys.
+   *
+   * Deliberately NOT carried:
+   *   - the ROUTE: a route is its own record with its own association and
+   *     staleness rules (`RouteUiHelpers.resolveActiveRoute`), the hydrator
+   *     restores no routeId, and "Load a route" from Saved Routes is the flow
+   *     that owns it — and the offline window it warms.
+   *   - the DATES: the designer's default start is deliberate; re-planning
+   *     last spring's trip must not schedule the new one in the past.
+   *   - the NAME: a re-planned trip is a new trip and gets its own.
+   */
+  function tripDesignerSeed(record) {
+    var seed = {};
+    if (!record || typeof record !== 'object') return seed;
+    var mp = (record.missionParams && typeof record.missionParams === 'object') ? record.missionParams : {};
+    function str() {
+      for (var i = 0; i < arguments.length; i++) {
+        var v = arguments[i];
+        if (typeof v === 'string' && v.trim()) return v.trim();
+      }
+      return '';
+    }
+    function num() {
+      for (var i = 0; i < arguments.length; i++) {
+        var v = arguments[i];
+        if (typeof v === 'number' && isFinite(v)) return v;
+      }
+      return null;
+    }
+    // WHERE — label + position per end, together where possible: a label with
+    // no position comes back pinned at the home coords the mount seeded
+    // (`tdRestorePointCoords` needs a pair), so a pair hidden inside the label
+    // is read out of it.
+    var origin = str(record.origin, record.originName, record.locationName, record.location,
+      record.region, mp.origin, mp.cityInput, mp.locationLabel, mp.originName);
+    if (origin) {
+      seed.origin = origin;
+      var oName = str(record.originName, mp.originName, mp.locationLabel);
+      if (oName && oName !== origin) seed.originName = oName;
+      var oLat = num(record.originLat, record.lat, mp.originLat, mp.lat);
+      var oLon = num(record.originLon, record.lon, mp.originLon, mp.lon);
+      var oPair = _seedCoordPair(origin);
+      if ((oLat === null || oLon === null) && oPair) { oLat = oPair.lat; oLon = oPair.lon; }
+      if (oLat !== null && oLon !== null) { seed.originLat = oLat; seed.originLon = oLon; }
+    }
+    var destination = str(record.destination, record.destinationName, mp.destination, mp.destinationName);
+    if (destination) {
+      seed.destination = destination;
+      var dName = str(record.destinationName, mp.destinationName);
+      if (dName && dName !== destination) seed.destinationName = dName;
+      var dLat = num(record.destinationLat, mp.destinationLat);
+      var dLon = num(record.destinationLon, mp.destinationLon);
+      var dPair = _seedCoordPair(destination);
+      if ((dLat === null || dLon === null) && dPair) { dLat = dPair.lat; dLon = dPair.lon; }
+      if (dLat !== null && dLon !== null) { seed.destinationLat = dLat; seed.destinationLon = dLon; }
+    }
+    // WHAT — a canonical id or a display name; `tdMapInspirationActivity`
+    // reads both.
+    var activity = str(record.activity, mp.activity);
+    if (activity) seed.activity = activity;
+    // WHEN — the length. A record that only knows its hours (a day hike the
+    // journal logged as 5.5 hrs) rounds to the designer's whole-day grid, with
+    // a floor of one: a plan that says "0 days" is not a plan.
+    var days = num(record.durationDays, mp.durationDays);
+    if (days === null) {
+      var hrs = num(record.durationHrs, record.hours, mp.durationHrs);
+      if (hrs !== null && hrs > 0) days = Math.max(1, Math.round(hrs / 24));
+    }
+    if (days !== null && days > 0) seed.durationDays = Math.round(days);
+    // Distance — through the ONE resolver (js/trip-distance.mjs), so a seed
+    // agrees with the stat cards. Its alias family already covers `km`,
+    // `distanceKm`, `distance`, `estimatedDistance` and the missionParams pair;
+    // `missionParams.estimatedDistance` is the one alias it does not read, and
+    // no local chain is re-declared here (that fallback is the defect the
+    // resolver exists to retire).
+    var km = _spTripKm(record, null);
+    if (km === null) km = num(mp.estimatedDistance);
+    if (km !== null && km > 0) seed.estimatedDistance = km;
+    return seed;
+  }
+
+  /**
+   * Hand a trip over to the Trip Designer, PRE-FILLED — the one handoff.
+   *
+   * Two surfaces offer it: the journal summary's "Plan similar trip" and the
+   * trip-detail view's "Replan Trip". Both MUST write the designer draft and
+   * raise the prefill flag, because that is the seam the next designer mount
+   * consumes (`tdHydrateInspirationDraft`). Replan used to write
+   * `last_mission_params` — the retired planner wizard's input store, which no
+   * live surface reads — so it said "replan" and mounted a blank designer for
+   * the trip the user was looking at. One implementation, so the two entry
+   * points cannot drift apart again.
+   *
+   * `opts`:
+   *   mountCanvas — mount the designer OURSELVES when the mode flip does not
+   *     (the flip to an unchanged mode fires no change event, so a designer
+   *     already on screen would keep showing the previous trip). When the mode
+   *     DOES change, the designer's own mode subscriber mounts, and mounting a
+   *     second time is a FRESH mount — the flag is already consumed, so the
+   *     second mount paints a blank form over the prefill. That double mount
+   *     was the second half of this bug.
+   *   toast / toastKind — a confirmation, already resolved by the caller.
+   *
+   * The seed is built BEFORE the create-trip gate runs: that gate's canonical
+   * teardown clears the very draft a live trip's subject lives on, so a subject
+   * read inside the callback would seed from nothing mid-trip. Callers that
+   * pass the live draft resolve it before calling here.
+   */
+  function planTripFromRecord(record, opts) {
+    if (typeof window === 'undefined') return;
+    opts = opts || {};
     try {
-      // Preferred seed: the archived entry's full missionParams (the
-      // original planner inputs: cityInput/origin, activity, startDate,
-      // durationDays, sleepMode, dogComing, ulTarget, userCount, …).
-      // Fallback: derive the common params from the archived fields so
-      // legacy entries (pre-missionParams) still replan.
-      var seed = (trip.missionParams && typeof trip.missionParams === 'object')
-        ? Object.assign({}, trip.missionParams)
-        : {};
-      if (!seed.cityInput && !seed.origin) {
-        seed.origin = trip.origin || trip.locationName || trip.cityInput || seed.cityInput || '';
-        seed.cityInput = seed.cityInput || seed.origin;
-      }
-      if (!seed.activity) seed.activity = trip.activity || '';
-      if (!seed.startDate) {
-        var st = trip.startTs || trip.startDate;
-        if (typeof st === 'number') seed.startDate = new Date(st).toISOString();
-        else if (typeof st === 'string') seed.startDate = st;
-        else if (st && st.toISOString) seed.startDate = st.toISOString();
-      }
-      if (!seed.durationDays && trip.durationDays) seed.durationDays = trip.durationDays;
-      if (seed.sleepMode === undefined && trip.sleepMode !== undefined) seed.sleepMode = trip.sleepMode;
-      if (seed.dogComing === undefined && trip.dogComing !== undefined) seed.dogComing = trip.dogComing;
-      if (seed.ulTarget === undefined && trip.ulTarget !== undefined) seed.ulTarget = trip.ulTarget;
-
-      // Persist the seed as the next mission's params, then unlock the
-      // current mission so the designer treats it as a fresh plan.
-      var doPlan = function () {
-        if (typeof window.globalPreferenceManager === 'object' &&
-            window.globalPreferenceManager.set &&
-            window.globalPreferenceManager.KEYS) {
-          window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, seed);
-          window.globalPreferenceManager.clearMissionContext();
-        }
-
-        // Close the inspector overlay(s) and open the designer, mirroring
-        // the empty-state "Plan your first trip" CTA in HistoryPanel.
-        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-          try { window.globalRightInspector.close(); } catch (_) {}
-        }
-        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-          try { window.globalShellMode.set('designing'); } catch (_) {}
-        }
-        setTimeout(function () {
-          var canvas = document.getElementById('shell-canvas');
-          if (canvas && typeof window.globalMountTripDesignerView === 'function') {
-            try { window.globalMountTripDesignerView(canvas); } catch (_) {}
+      var seed = tripDesignerSeed(record);
+      var proceed = function () {
+        try {
+          // The draft key's ONE reader (tdDraftKey in mount.mjs); the literal
+          // is only the pre-module fallback the designer itself uses.
+          var draftKey = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : 'td_shell_designer_draft';
+          if (window.localStorage && Object.keys(seed).length) {
+            window.localStorage.setItem(draftKey, JSON.stringify(seed));
           }
-        }, 50);
-        if (typeof window.globalShowToast === 'function') {
-          try {
-            window.globalShowToast(t('panel.history.replanToast', 'Trip details loaded — review and replan.'), 'info', 3200);
-          } catch (_) {}
-        }
+          // Prefill seam: the next mount HYDRATES this draft instead of
+          // mounting blank. The mount consumes + clears the flag on the same
+          // tick it reads it, so nothing async may sit between this and the
+          // mode flip below.
+          window.__tdInspirationDraft = true;
+          // Unlock the mission context the designer would otherwise inherit
+          // (PR-TF.20). `last_mission_params` is deliberately NOT written —
+          // no live surface reads it, and a stale copy of it was the reason
+          // this handoff looked like it worked while seeding nothing.
+          if (window.globalPreferenceManager && typeof window.globalPreferenceManager.clearMissionContext === 'function') {
+            try { window.globalPreferenceManager.clearMissionContext(); } catch (_) {}
+          }
+          // Drawers (Trip Details, the journal summary subpanel) sit over the
+          // canvas the designer is about to own — close them, exactly like the
+          // other Plan-Trip exits (HistoryPanel's CTA).
+          if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+            try { window.globalRightInspector.close(); } catch (_) {}
+          }
+          // The flip mounts the designer through its own ShellMode subscriber
+          // (`onChange('designing')` in mount.mjs), consuming the flag and
+          // hydrating. It returns false when the mode did not change — then
+          // nothing mounted, and the mount is ours.
+          var modeChanged = false;
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            try { modeChanged = window.globalShellMode.set('designing') === true; } catch (_) {}
+          }
+          if (opts.mountCanvas && !modeChanged) {
+            setTimeout(function () {
+              var canvas = document.getElementById('shell-canvas');
+              if (canvas && typeof window.globalMountTripDesignerView === 'function') {
+                try { window.globalMountTripDesignerView(canvas); } catch (_) {}
+              }
+            }, 50);
+          }
+          if (opts.toast && typeof window.globalShowToast === 'function') {
+            try { window.globalShowToast(opts.toast, opts.toastKind || 'info', 3200); } catch (_) {}
+          }
+        } catch (_) { /* a failed handoff must not break the detail view */ }
       };
-      // Shared create-trip gate: confirm discard of an active trip first.
+      // Shared create-trip gate: confirm discarding an active trip first.
       if (typeof window.globalConfirmTripCreation === 'function') {
-        window.globalConfirmTripCreation(doPlan);
+        window.globalConfirmTripCreation(proceed);
       } else {
-        doPlan();
+        proceed();
       }
     } catch (_) { /* best-effort — never break the detail view */ }
   }
 
+  /**
+   * Replan: hand the archived trip to the Trip Designer, pre-filled, through
+   * the shared handoff above (so the designer opens on THIS trip's WHERE /
+   * WHAT / WHEN / distance rather than blank).
+   */
+  function _tripDetailReplan(trip) {
+    if (!trip || typeof window === 'undefined') return;
+    planTripFromRecord(trip, {
+      mountCanvas: true,
+      toast: t('panel.history.replanToast', 'Trip details loaded — review and replan.')
+    });
+  }
+
+  /**
+   * Open the shared trip-detail subpanel for a trip object.
+   * No-op (returns null) when globalRightInspector is unavailable.
+   */
   function openTripDetail(trip) {
     if (!trip || typeof window === 'undefined') return null;
     var html = buildTripDetailHtml(trip);
@@ -1609,6 +1753,10 @@ function _tripDetailNum(trip, keys) {
     // ── Shared trip-detail view (HistoryPanel) ──
     buildTripDetailHtml: buildTripDetailHtml,
     openTripDetail: openTripDetail,
+    // Trip record → designer handoff (journal "Plan similar trip" + trip-detail
+    // "Replan Trip"). Exported so no surface keeps a private second copy.
+    tripDesignerSeed: tripDesignerSeed,
+    planTripFromRecord: planTripFromRecord,
     tripDisplayName: tripDisplayName,
     tripLocationLabel: tripLocationLabel,
     tripStatSummary: tripStatSummary,

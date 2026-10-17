@@ -2749,6 +2749,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // Trip Details summary footer: hands the trip being read to the Trip
     // Designer, pre-seeded from it (replaces the duplicate Copy CTA).
     'widget.journal.planSimilar': 'Plan similar trip',
+    // The handoff lives in the shared panel module; if that module is missing
+    // (a build-order defect) the button must say so instead of doing nothing.
+    'widget.journal.planSimilarUnavailable': 'Could not open the Trip Designer — reload and try again.',
     // Trip Details → Gear Packed card: the card's own copy, including the line
     // that says when its rows came from the live checklist. The counts carry
     // `{n}` (filled by the caller through the shared `{var}` substitution).
@@ -10027,6 +10030,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.quickLog.ringOpen': 'Abrir el diario',
     'widget.activeTrip.quickLog.momentsGroup': 'Momentos',
     'widget.journal.planSimilar': 'Planificar viaje similar',
+    'widget.journal.planSimilarUnavailable': 'No se pudo abrir el Diseñador de viajes — recarga e inténtalo de nuevo.',
     'widget.journal.gear.title': '🎒 Equipo empacado',
     'widget.journal.gear.empty': 'No hay lista de equipo registrada para este viaje.',
     'widget.journal.gear.count': '{n} objetos',

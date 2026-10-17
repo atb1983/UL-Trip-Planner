@@ -1516,18 +1516,17 @@ function _jfDeleteHistoricalTrip(trip) {
  * tdMapInspirationActivity accepts a canonical id OR a display name), the
  * length, the distance and the name, and expands the roadmap.
  *
- * Deliberately NOT carried: the route. A route is its own record with its own
- * association + staleness rules (RouteUiHelpers.resolveActiveRoute), the draft
- * it lives on is a record of the trip that just ended, and the draft hydrator
- * restores no routeId — "Load a route" from Saved Routes is the flow that
- * exists for that, and it also owns the offline window it warms.
- *
- * The seed is read BEFORE the create-trip gate runs: that gate's canonical
- * teardown (atClearActiveTripState) clears this very draft key when an active
- * trip is discarded, so a subject read inside the proceed callback would seed
- * from nothing whenever the user is mid-trip. The gate itself is not optional:
- * planning a similar trip over an ACTIVE one must confirm first (and it is the
- * same gate every other Plan-Trip entry point uses).
+ * The seed builder and the exit sequence live in ONE place — `tripDesignerSeed`
+ * / `planTripFromRecord` on window._sharedPanel — because the trip-detail view's
+ * "Replan Trip" is the same handoff. It used to keep a private copy here and
+ * its own in _shared-panel, and the panel's copy wrote `last_mission_params`
+ * (a key no live surface reads) instead of the draft: Replan said "replan" and
+ * the designer came up blank. This widget still owns the SUBJECT (a live summary
+ * is about the draft on screen) and resolves it BEFORE the gate, whose teardown
+ * (atClearActiveTripState) clears that very draft when an active trip is
+ * discarded. The gate itself is not optional: planning a similar trip over an
+ * ACTIVE one must confirm first, and it is the same gate every Plan-Trip entry
+ * point uses.
  */
 
 /**
@@ -1562,74 +1561,15 @@ function _jfTF(key, fallback, vars) {
   return out;
 }
 
-/**
- * Build a Trip Designer draft from the trip a summary describes. The subject
- * is draft-shaped for a live trip (props.trip = atResolveTripSummaryDraft) and
- * entry-shaped for an archived one (props.trip from History), so every field
- * is read through a fallback chain covering both. Only keys with a real value
- * are written: a draft that says destination="" would restore nothing anyway
- * but would also read as "set" to anything counting keys.
- */
-function _jfSimilarTripSeed(subject) {
-  var seed = {};
-  if (!subject || typeof subject !== 'object') return seed;
-  var mp = (subject.missionParams && typeof subject.missionParams === 'object') ? subject.missionParams : {};
-  function str() {
-    for (var i = 0; i < arguments.length; i++) {
-      var v = arguments[i];
-      if (typeof v === 'string' && v.trim()) return v.trim();
-    }
-    return '';
-  }
-  function num() {
-    for (var i = 0; i < arguments.length; i++) {
-      var v = arguments[i];
-      if (typeof v === 'number' && isFinite(v)) return v;
-    }
-    return null;
-  }
-  // WHERE — label + position per end. The designer's mount already seeded the
-  // home location, so a label without its position would come back pinned at
-  // home (see tdRestorePointCoords).
-  var origin = str(subject.origin, subject.originName, mp.origin, mp.cityInput, mp.locationLabel, mp.originName);
-  if (origin) {
-    seed.origin = origin;
-    var oName = str(subject.originName, mp.originName, mp.locationLabel);
-    if (oName) seed.originName = oName;
-    var oLat = num(subject.originLat, subject.lat, mp.originLat, mp.lat);
-    var oLon = num(subject.originLon, subject.lon, mp.originLon, mp.lon);
-    if (oLat !== null && oLon !== null) { seed.originLat = oLat; seed.originLon = oLon; }
-  }
-  var destination = str(subject.destination, subject.destinationName, mp.destination, mp.destinationName);
-  if (destination) {
-    seed.destination = destination;
-    var dName = str(subject.destinationName, mp.destinationName);
-    if (dName) seed.destinationName = dName;
-    var dLat = num(subject.destinationLat, mp.destinationLat);
-    var dLon = num(subject.destinationLon, mp.destinationLon);
-    if (dLat !== null && dLon !== null) { seed.destinationLat = dLat; seed.destinationLon = dLon; }
-  }
-  // WHAT — a canonical id or a display name; tdMapInspirationActivity reads both.
-  var activity = str(subject.activity, mp.activity);
-  if (activity) seed.activity = activity;
-  // WHEN — the length, never the dates: a similar trip is planned for the
-  // user's own window, and the designer's default start is deliberate
-  // (tdDefaultStartISO).
-  var days = num(subject.durationDays, mp.durationDays);
-  if (days !== null && days > 0) seed.durationDays = days;
-  // Distance — the same chain the journal editor seeds a day with
-  // (estimatedDistance for a planner draft, distance for an archived entry).
-  var km = num(subject.estimatedDistance, subject.distance, subject.distanceKm, subject.km,
-    mp.distanceKm, mp.estimatedDistance, mp.distance);
-  if (km !== null && km > 0) seed.estimatedDistance = km;
-  return seed;
-}
-
 /** The live designer draft (the trip this widget's live summary is about). */
 function _jfLiveTripDraft() {
   try {
+    // The draft key's ONE reader (tdDraftKey in mount.mjs); the literal is the
+    // pre-module fallback the designer itself uses.
+    var key = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+      ? window.tdDraftKey() : 'td_shell_designer_draft';
     var raw = (typeof window !== 'undefined' && window.localStorage)
-      ? window.localStorage.getItem('td_shell_designer_draft') : null;
+      ? window.localStorage.getItem(key) : null;
     if (!raw) return null;
     var parsed = JSON.parse(raw);
     return (parsed && typeof parsed === 'object') ? parsed : null;
@@ -1638,42 +1578,28 @@ function _jfLiveTripDraft() {
 
 /**
  * Open the Trip Designer seeded from `trip` (null = the live trip's draft).
+ *
+ * The seed builder and the handoff itself are `window._sharedPanel`'s — the SAME
+ * implementation the trip-detail view's "Replan Trip" uses. A private copy here
+ * is exactly how Replan came to write a key no mount reads: two
+ * implementations of one seam, only one of them exercised. This widget still
+ * owns the SUBJECT resolution (a live summary is about the draft on screen) and
+ * resolves it BEFORE the gate, whose teardown clears that very draft.
  */
 function _jfPlanSimilarTrip(trip) {
   if (typeof window === 'undefined') return;
-  // Read the subject FIRST — the gate below may clear the draft it lives on.
   var subject = trip || _jfLiveTripDraft();
-  var seed = _jfSimilarTripSeed(subject);
-  var proceed = function () {
-    try {
-      if (window.localStorage && Object.keys(seed).length) {
-        window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(seed));
-      }
-      // Prefill seam: the next designer mount hydrates this draft (including
-      // activity/distance/name) instead of mounting a blank form. The mount
-      // consumes + clears the flag on the same tick it reads it, so nothing
-      // async may sit between setting it and the mode flip below.
-      window.__tdInspirationDraft = true;
-      // Drawer mounts (Trip Details / the journal summary subpanel) sit over
-      // the canvas the designer is about to own — close them, exactly like the
-      // other two Plan-Trip exits (HistoryPanel's CTA, _sharedPanel's replan).
-      if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-        try { window.globalRightInspector.close(); } catch (_) {}
-      }
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        window.globalShellMode.set('designing');
-      }
-    } catch (_) { /* best-effort — a failed handoff must not break the summary */ }
-  };
-  // Single source of truth: the shared create-trip gate (globalConfirmTripCreation)
-  // shows the discard confirmation when an active trip exists, then runs
-  // proceed() AFTER the canonical teardown. Falls back to proceeding directly
-  // when the gate is unavailable (pre-gate sandboxes).
-  if (typeof window.globalConfirmTripCreation === 'function') {
-    window.globalConfirmTripCreation(proceed);
-  } else {
-    proceed();
+  var S = window._sharedPanel;
+  // No local fallback: a second seed builder would be a second definition of
+  // this seam, and the missing module is a build-order defect that must show up
+  // as a dead button (and a failing suite), not as a different draft.
+  if (!S || typeof S.planTripFromRecord !== 'function') {
+    if (typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast(_jfT('widget.journal.planSimilarUnavailable', 'Could not open the Trip Designer — reload and try again.'), 'error'); } catch (_) {}
+    }
+    return;
   }
+  S.planTripFromRecord(subject, {});
 }
 
 // Print-isolated stylesheet for the trip-details summary (Export PDF).
