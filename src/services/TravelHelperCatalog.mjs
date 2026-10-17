@@ -186,6 +186,31 @@ function helperAdviceApplies(advice, ctx) {
   return true;
 }
 
+/** Is a dog on THIS trip? ONE answer, from every place the app has kept it.
+ *
+ *  The dog flag is not stored in one field. The Adventure Team roster writes
+ *  `lastApiResult.dogComing` (the deployed mission result, which is also what
+ *  `globalSetDogComing` sets and what GearPackCore and the journal read), the
+ *  trip briefing carries `briefing.group.dogComing` (what TripCommonCard
+ *  renders), and the designer draft can carry `dogComing` — plus the
+ *  `hasDog` / `companionPet` / `hasPet` / `petCount` spellings that older
+ *  drafts and the gear pack still produce. Reading ONLY the draft is how the
+ *  panel answered "no dog" on a live trip whose dog was set from the mission
+ *  result: every `applies.dogComing` record was filtered out, and with it the
+ *  whole DOG branch of "I have a problem" (user report 2026-10-17).
+ *
+ *  Absent stays absent: a missing flag is not a dog, and a `false` anywhere
+ *  does not cancel a `true` elsewhere (the sources describe the same trip, and
+ *  the one that says "a dog is coming" is the one that saw the roster). */
+function helperDogComing(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  var flags = [draft.dogComing, draft.hasDog, draft.companionPet, draft.hasPet];
+  for (var i = 0; i < flags.length; i++) {
+    if (flags[i] === true || flags[i] === 'true') return true;
+  }
+  return Number(draft.petCount) > 0;
+}
+
 function resolveHelperContext() {
   try {
     var ctx = {
@@ -247,7 +272,7 @@ function resolveHelperContext() {
           ctx.distance = Number(d.distance) || 0;
           ctx.packWeight = Number(d.packWeight) || 0;
           ctx.startDate = d.startDate || null;
-          ctx.dogComing = (d.dogComing === true || d.dogComing === 'true');
+          ctx.dogComing = helperDogComing(d);
           if (ctx.startDate) {
             var m = new Date(ctx.startDate).getMonth();
             if (!isNaN(m)) {
@@ -260,9 +285,14 @@ function resolveHelperContext() {
       } catch (_) {}
     }
 
-    // Live weather from the hydrated mission result (best-effort)
+    // Live weather from the hydrated mission result (best-effort), and the dog
+    // flag from the same record — see helperDogComing() for why the draft alone
+    // is not the answer.
     if (typeof window !== 'undefined' && window.lastApiResult && typeof window.lastApiResult === 'object') {
       try {
+        if (helperDogComing({ dogComing: window.lastApiResult.dogComing })) ctx.dogComing = true;
+        var grp = window.lastApiResult.briefing && window.lastApiResult.briefing.group;
+        if (grp && helperDogComing({ dogComing: grp.dogComing, petCount: grp.petCount })) ctx.dogComing = true;
         var wx = window.lastApiResult.weather;
         if (wx && wx.current) {
           if (typeof wx.current.temp === 'number') {
@@ -4541,7 +4571,10 @@ var HELPER_ITEMS = [
     priority: 24,
     title: { en: 'Bitten By A Dog', es: 'Mordido por un perro' },
     emoji: '🚨',
-    applies: { dogComing: true },
+    // NOT gated on `dogComing`: this is the HIKER being bitten, by someone
+    // else's dog or a guard dog. The gate meant a reader without a dog was
+    // never shown the advice for the bite they had just taken (the record's
+    // covers still list the dog gear, because the kit answers it too).
     covers: ['Essentials>First Aid', 'Companion>Dog Gear'],
     tags: ['bite', 'dog', 'bleeding'],
     summary: { en: 'The bite itself is the easy part; the wound is what can kill you.', es: 'La mordedura es lo fácil; la herida es lo que puede matarte.' },
@@ -5389,11 +5422,24 @@ var HELPER_TRIAGE = [
       },
       {
         id: 'headache',
-        records: ['advice-heat-exhaustion', 'advice-cold-hypothermia', 'advice-hydration-shortage']
+        // Altitude joins the dehydration/heat answers: at height the headache IS
+        // the first symptom, and both altitude records were unreachable.
+        records: ['advice-heat-exhaustion', 'advice-cold-hypothermia', 'advice-hydration-shortage',
+          'activity-hike-altitude-headache']
       },
       {
         id: 'confused',
-        records: ['advice-heat-exhaustion', 'advice-heat-shade-rest', 'advice-hydration-shortage']
+        // Confusion is the escalation, so heat stroke and altitude sickness lead
+        // this leaf — they are the two "this is now an emergency" versions of the
+        // ordinary heat/dehydration answers.
+        records: ['activity-hike-heat-stroke', 'advice-heat-exhaustion', 'advice-heat-shade-rest',
+          'advice-hydration-shortage', 'activity-hike-altitude-sickness']
+      },
+      // Sunburnt face and neck: the catalogue has a sunburn record, and it was
+      // reachable from no question at all.
+      {
+        id: 'sunburn',
+        records: ['advice-heat-sunburn-treatment', 'advice-heat-shade-rest']
       }
     ]
   },
@@ -5403,7 +5449,10 @@ var HELPER_TRIAGE = [
     symptoms: [
       { id: 'chestPain', records: ['advice-emergency-sos'] },
       { id: 'nausea', records: ['advice-heat-exhaustion', 'advice-hydration-shortage'] },
-      { id: 'stomach', records: ['advice-hydration-contaminated', 'advice-hydration-shortage'] }
+      {
+        id: 'stomach',
+        records: ['advice-hydration-contaminated', 'advice-hydration-shortage', 'advice-injury-side-stitch']
+      }
     ]
   },
   {
@@ -5415,8 +5464,18 @@ var HELPER_TRIAGE = [
         id: 'cantWalk',
         records: ['advice-emergency-sos', 'advice-injury-sprain-ankle', 'advice-emergency-unplanned-overnight']
       },
-      { id: 'cut', records: ['advice-injury-cut'] },
-      { id: 'bite', records: ['advice-animal-snake-bite'] }
+      // A splinter is a puncture, not a graze, but it is the same "something
+      // broke my skin" question and its record had no question at all.
+      { id: 'cut', records: ['advice-injury-cut', 'advice-injury-splinter'] },
+      // `bite` covers the whole "teeth or stinger" family, not just snakes: a
+      // bee sting and a dog bite both present as "something bit me", and both
+      // records existed with no question pointing at them.
+      {
+        id: 'bite',
+        records: ['advice-animal-snake-bite', 'activity-wildlife-dog-attack', 'advice-injury-bee-sting',
+          'activity-wildlife-guard-dogs']
+      },
+      { id: 'cramp', records: ['advice-injury-cramps', 'advice-hydration-shortage'] }
     ]
   },
   {
@@ -5431,10 +5490,25 @@ var HELPER_TRIAGE = [
   {
     id: 'dog',
     emoji: '\uD83D\uDC15',
+    // The dog's five original answers (vomiting, bitten/bleeding, limping,
+    // separated, overheating) covered the emergencies and none of the ordinary
+    // ones: the catalogue has records for a dog's diarrhoea, ticks, porcupine
+    // quills and a distressed night, and NO question reached any of them
+    // (measured 2026-10-17: 11 of the 16 dog records were unreachable). Shape
+    // follows the dog's day, not the record list: gut → wound → legs → coat →
+    // night → lost → heat.
     symptoms: [
       { id: 'vomit', records: ['advice-animal-dog-vomit'] },
-      { id: 'wound', records: ['advice-animal-dog-snake'] },
+      { id: 'diarrhea', records: ['advice-animal-dog-diarrhea'] },
+      // Bitten by a snake, or hurt on the trail. The paw record stays on `lame`,
+      // where the limping reader looks for it, and the plain `advice-injury-cut`
+      // stays on the human limbs question — a dog leaf that pointed at human
+      // advice would make this location answerable on a trip with NO dog, which
+      // is exactly how a dead-end "Dog" button gets offered.
+      { id: 'wound', records: ['advice-animal-dog-snake', 'activity-hike-dog-injury-trail'] },
       { id: 'lame', records: ['advice-animal-dog-paw'] },
+      { id: 'tick', records: ['advice-animal-dog-tick'] },
+      { id: 'night', records: ['activity-night-dog-distress', 'closet-companion-dog-sleep-2'] },
       // Dog leaves point at DOG records only. A human-navigability fallback
       // here would answer "my dog is separated" on a trip with no dog, and the
       // panel would then offer a "Dog" question it cannot really answer.
@@ -5449,17 +5523,44 @@ var HELPER_TRIAGE = [
       { id: 'leak', records: ['advice-rain-tent-leakage', 'advice-gear-tent-sleep-leak', 'advice-rain'] },
       { id: 'pole', records: ['advice-gear-tent-pole', 'advice-wind-guyline'] },
       { id: 'wind', records: ['advice-wind-shelter', 'advice-wind-guyline', 'advice-storm-lightning'] },
-      { id: 'noShelter', records: ['advice-storm-shelter', 'advice-wind-shelter', 'advice-emergency-unplanned-overnight'] }
+      { id: 'noShelter', records: ['advice-storm-shelter', 'advice-wind-shelter', 'advice-emergency-unplanned-overnight'] },
+      // Something with teeth got into the food. The wildlife-in-camp records
+      // existed with no question pointing at them (porcupine quills, a bear at
+      // the food, a skunk) — and this is the location a camper already picks.
+      {
+        id: 'animal',
+        records: ['advice-animal-bear-storage', 'activity-wildlife-bear-food', 'advice-general-bear-bag',
+          'advice-animal-porcupine', 'advice-animal-skunk']
+      },
+      // The coldest night of a trip had no question either: the record set is
+      // about the SLEEPING system (bag boost, tent insulation, a frozen bottle),
+      // which is what a camper can still fix at 2am.
+      {
+        id: 'cold',
+        records: ['advice-cold-tent-insulation', 'advice-cold-sleeping-bag-boost', 'advice-hydration-frozen-bottle']
+      }
     ]
   },
   {
     id: 'nav',
     emoji: '\uD83E\uDDED',
     symptoms: [
-      { id: 'lost', records: ['advice-navigation-lost', 'advice-navigation-wrong-turn'] },
+      {
+        id: 'lost',
+        records: ['advice-navigation-lost', 'advice-navigation-wrong-turn', 'advice-navigation-false-trail',
+          'advice-navigation-blocked', 'advice-navigation-cairn-confusion']
+      },
       { id: 'gps', records: ['advice-navigation-gps-dead', 'advice-navigation-lost'] },
-      { id: 'whiteout', records: ['advice-navigation-lost', 'advice-wind-ridges', 'advice-navigation-overgrown'] },
-      { id: 'atNight', records: ['advice-emergency-lost-at-night', 'advice-night-headlamp'] }
+      {
+        id: 'whiteout',
+        records: ['advice-navigation-lost', 'advice-wind-ridges', 'advice-navigation-overgrown',
+          'advice-navigation-whiteout']
+      },
+      { id: 'atNight', records: ['advice-emergency-lost-at-night', 'advice-night-headlamp', 'activity-night-no-light'] },
+      // Two holes a panicking reader falls into and no question covered: no way
+      // to call for help, and a group that has come apart.
+      { id: 'signal', records: ['advice-emergency-phone-signal', 'advice-emergency-signal-fire'] },
+      { id: 'separated', records: ['advice-emergency-party-separation', 'advice-emergency-signal-fire'] }
     ]
   },
   {
@@ -5467,8 +5568,18 @@ var HELPER_TRIAGE = [
     emoji: '\uD83D\uDCA7',
     symptoms: [
       { id: 'runningOut', records: ['advice-hydration-shortage', 'advice-heat-extra-water', 'advice-hydration-finding-water'] },
-      { id: 'suspect', records: ['advice-hydration-contaminated', 'advice-gear-filter-clog'] },
-      { id: 'filter', records: ['advice-gear-filter-clog', 'advice-hydration-contaminated', 'advice-hydration-finding-water'] }
+      // "Water looks bad" answers the taste/appearance question too (tannins,
+      // giardia), which had no route into the tree.
+      {
+        id: 'suspect',
+        records: ['advice-hydration-contaminated', 'advice-gear-filter-clog', 'advice-hydration-tannins',
+          'advice-hydration-giardia']
+      },
+      {
+        id: 'filter',
+        records: ['advice-gear-filter-clog', 'advice-hydration-bladder-leak', 'advice-hydration-contaminated',
+          'advice-hydration-finding-water']
+      }
     ]
   },
   // The BIKE location arrived with the cycling tranche, and it is the triage

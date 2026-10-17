@@ -583,6 +583,58 @@ test('the condensed digest is a glance: triage above SOS above Open Full', async
   expect(pageErrors, 'no page errors').toEqual([]);
 });
 
+test('a dog on the MISSION RESULT still gets its own branch in I have a problem', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  // The draft carries NO dog here on purpose. The app's dog flag for a live trip
+  // is `lastApiResult.dogComing` (the Adventure Team roster writes it there), and
+  // the panel used to read the draft alone: every `applies.dogComing` record was
+  // filtered out, and with them the whole DOG branch of "I have a problem" —
+  // user report 2026-10-17. This test is the composed proof of the fix.
+  await page.addInitScript((draft) => {
+    try {
+      window.localStorage.setItem('td_locale', 'en');
+      window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    } catch (_) { /* ignore */ }
+  }, DRAFT);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.globalShowPanel === 'function', null, { timeout: 20000 });
+  await page.evaluate(() => {
+    // The store's own setter, so the write is the app's (the legacy mirror is
+    // part of its contract); the raw assignment is the fallback for a harness
+    // where the store is not up yet.
+    if (window.ApiResults && typeof window.ApiResults.set === 'function') window.ApiResults.set({ dogComing: true });
+    else window.lastApiResult = { dogComing: true };
+  });
+  await page.evaluate(() => window.globalShowPanel('travelHelper', {}));
+  await expect(page.locator('.tvh-condensed'), 'the sheet opens').toBeVisible({ timeout: 20000 });
+
+  expect(await press(page, '.tvh-condensed .tvh-condensed-triage'), 'pressing I have a problem').toBe(true);
+  await expect(page.locator('.tvh-triage'), 'the flow opens').toBeVisible();
+
+  // The location is offered: without the flag fix this list was 7 long and the
+  // dog was the one missing entry.
+  const dog = page.locator('.tvh-triage [data-tvh-triage-loc="dog"]');
+  await expect(dog, 'the Dog branch is offered when the mission result has a dog').toHaveCount(1);
+  expect(await press(page, '.tvh-triage [data-tvh-triage-loc="dog"]'), 'choosing Dog').toBe(true);
+
+  // ...and it asks the dog's OWN questions, including the ones the catalogue had
+  // records for with no question pointing at them.
+  const syms = await page.evaluate(() => Array.from(
+    document.querySelectorAll('.tvh-triage [data-tvh-triage-sym]')
+  ).map((b) => b.getAttribute('data-tvh-triage-sym')));
+  expect(syms, 'the dog branch asks about the dog\u2019s ticks').toContain('tick');
+  expect(syms, 'and its digestion, and the wound it can take on the trail')
+    .toEqual(expect.arrayContaining(['diarrhea', 'wound']));
+
+  expect(await press(page, '.tvh-triage [data-tvh-triage-sym="tick"]'), 'answering Ticks on the dog').toBe(true);
+  await expect(page.locator('.tvh-triage').getByText('Ticks On The Dog'), 'the tick record answers').toBeVisible();
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
 test('the advice-scope pill lives in the full sheet only', async ({ page }) => {
   test.setTimeout(90_000);
   const pageErrors = [];
