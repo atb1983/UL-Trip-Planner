@@ -325,20 +325,21 @@
     return '';
   }
 
-  /** Stable order: the catalogue's table first, unknown categories after it
-   *  (alphabetical), so a category the table has not heard of is still reachable
-   *  rather than dropped. */
+  /** ALPHABETICAL by the reader's own label (user request 2026-10-17).
+   *
+   *  The row used to follow `HELPER_CATEGORY_META`'s safety-first ranking
+   *  (emergency, injury, cold…), which meant the order was a decision the
+   *  reader could not see: "why is Animal after Hydration?". A filtering row is
+   *  something people scan by name, so it is sorted by name — and by the
+   *  TRANSLATED name, because a Spanish reader looks for "Frío" under F, not
+   *  where English puts "Cold". The catalogue table still owns the GLYPHS.
+   *  `All` is not in this list: it is the reset pill and `_renderCategoryChips`
+   *  pins it first. */
   function _orderedCategories(categories) {
-    var meta = _categoryMeta();
-    var rank = {};
-    for (var i = 0; i < meta.length; i++) {
-      if (meta[i] && meta[i].id) rank[meta[i].id] = i;
-    }
     return (categories || []).slice().sort(function (a, b) {
-      var ra = rank[a] === undefined ? 999 : rank[a];
-      var rb = rank[b] === undefined ? 999 : rank[b];
-      if (ra !== rb) return ra - rb;
-      return String(a).localeCompare(String(b));
+      var la = _t('travelHelper.category.' + a, a);
+      var lb = _t('travelHelper.category.' + b, b);
+      return String(la).localeCompare(String(lb), undefined, { sensitivity: 'base' });
     });
   }
 
@@ -481,26 +482,35 @@
       _esc(_t('travelHelper.panel.issues', 'Issues')) + '">' + html + '</div>';
   }
 
-  /** The urgency toggle. Drawn only when the trip's list actually holds an
-   *  urgent record — a toggle that can only ever show an empty panel is a dead
-   *  end, not a filter. */
+  /** The urgency toggle, as a pill in the SCOPE GROUP (user request
+   *  2026-10-17: "urgent only should be put in the tvhcontext-pill"). It sits
+   *  beside All advice / For this trip because it answers the same kind of
+   *  question — which list am I reading — and it is therefore always visible,
+   *  never inside the `Filters` disclosure.
+   *
+   *  Drawn only when the trip's list actually holds an urgent record: a toggle
+   *  that can only ever show an empty panel is a dead end, not a filter. */
   function _renderUrgencyToggle(data, urgentOnly) {
-    var records = _allRecords(data);
-    var hasUrgent = false;
-    for (var i = 0; i < records.length; i++) {
-      if (_recordIsUrgent(records[i])) { hasUrgent = true; break; }
-    }
-    if (!hasUrgent) return '';
+    if (!_hasUrgentRecords(data)) return '';
     var on = !!urgentOnly;
-    return '<div class="tvh-urgency">' +
-      '<button type="button" class="tvh-urgent' + (on ? ' active' : '') + '"' +
-        ' data-tvh-urgent-only="1"' +
-        ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
-        ' title="' + _esc(_t('travelHelper.panel.urgentHelp', 'Advice that calls emergency services')) + '">' +
-        '<span class="tvh-urgent-emoji" aria-hidden="true">🚨</span>' +
-        _esc(_t('travelHelper.panel.urgentOnly', 'Urgent only')) +
-      '</button>' +
-    '</div>';
+    return '<button type="button" class="tvh-context tvh-urgent' + (on ? ' active' : '') + '"' +
+      ' data-tvh-urgent-only="1"' +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
+      ' title="' + _esc(_t('travelHelper.panel.urgentHelp', 'Advice that calls emergency services')) + '">' +
+      '<span class="tvh-urgent-emoji" aria-hidden="true">🚨</span>' +
+      _esc(_t('travelHelper.panel.urgentOnly', 'Urgent only')) +
+    '</button>';
+  }
+
+  /** Does the list on screen hold any urgent record? One reader for the two
+   *  places that need the answer (the toggle's existence and the `_refreshView`
+   *  repaint), so they cannot disagree. */
+  function _hasUrgentRecords(data) {
+    var records = _allRecords(data || {});
+    for (var i = 0; i < records.length; i++) {
+      if (_recordIsUrgent(records[i])) return true;
+    }
+    return false;
   }
 
   function _renderCategoryChips(categories, activeCat) {
@@ -1504,22 +1514,23 @@
     // disclosure (see _renderFilterBar), because four wrapped pill rows were
     // 455px on a 375px phone — two thirds of the viewport before one card.
     //
-    // Urgency rides BESIDE the activity pills: it is one chip, and it was the
-    // only filter with a row to itself.
+    // Urgency is NOT here: it sits with the advice scope, because both answer
+    // "which list am I looking at" rather than "which cards inside it" (user
+    // request 2026-10-17).
     return _filterRowHtml('travelHelper.panel.categoryRow', 'Category',
         _renderChips(_categoriesIn(data), cat)) +
       _filterRowHtml('travelHelper.panel.issueRow', 'What went wrong',
         _renderIssueChips(data, _activeIssue, cat), 'tvh-filter-row--secondary') +
       _filterRowHtml('travelHelper.panel.activities', 'Activity',
-        _renderActivityPills(data, cat, _activeActivity) +
-        _renderUrgencyToggle(data, _urgentOnly), 'tvh-filter-row--secondary');
+        _renderActivityPills(data, cat, _activeActivity), 'tvh-filter-row--secondary');
   }
 
   /** How many of the SECOND-TIER filters are on. Drives the `Filters · N`
    *  label, so a collapsed row can never hide the fact that it is narrowing
-   *  the list. */
+   *  the list. Urgency is not counted: it is visible in the scope group, so it
+   *  is never behind the disclosure. */
   function _filtersCount() {
-    return (_activeIssue ? 1 : 0) + (_activeActivity ? 1 : 0) + (_urgentOnly ? 1 : 0);
+    return (_activeIssue ? 1 : 0) + (_activeActivity ? 1 : 0);
   }
 
   /** The `Filters` disclosure's label: the word, plus the count when one is on
@@ -1606,9 +1617,10 @@
         (_searchRaw ? '' : ' hidden') +
         ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">✕</button>' +
     '</div>';
-    // The advice scope sits with the search field it belongs with, not on a row
-    // of its own (it is a VALUE — trip vs catalogue — not a vocabulary).
-    html += _renderContextModePill(data.ctx);
+    // The scope group (advice scope + urgency) sits with the search field it
+    // belongs with, not on a row of its own: both pills answer "which list am I
+    // reading", which is a VALUE, not a vocabulary.
+    html += _renderContextModePill(data);
     html += '</div>';
     html += _filtersToggleHtml(open);
     html += _renderActiveChips(data, cat);
@@ -1635,15 +1647,14 @@
    *  sheet above its filter bar, and by the full-widget list — never by the
    *  condensed digest (user request 2026-10-17: the pill belongs with the full
    *  list, not in the pane that opens on a glance). */
-  function _renderContextModePill(ctx) {
+  function _renderContextModePill(data) {
+    var ctx = (data && data.ctx) || {};
     var forTrip = _tripScope;
-    var hasTrip = !!(ctx && ctx.hasTrip);
-    var showForTrip = _canTripScope(ctx);
-    if (!hasTrip || !showForTrip) return '';
+    var scope = '';
     var on = forTrip ? ' active' : '';
-    return '<div class="tvhcontext-pill" role="group" aria-label="' +
-      _esc(_t('travelHelper.panel.contextMode', 'Advice scope')) + '">' +
-      '<button type="button" class="tvh-context tvh-context--all' + (on ? '' : ' active') + '"' +        'data-tvh-context="all" aria-pressed="' + (on ? 'false' : 'true') + '">' +
+    if (ctx.hasTrip && _canTripScope(ctx)) scope =
+      '<button type="button" class="tvh-context tvh-context--all' + (on ? '' : ' active') + '"' +
+        ' data-tvh-context="all" aria-pressed="' + (on ? 'false' : 'true') + '">' +
         '<span class="tvh-context-ico" aria-hidden="true">📚</span>' +
         _esc(_t('travelHelper.panel.contextAll', 'All advice')) +
       '</button>' +
@@ -1652,7 +1663,12 @@
       '>' +
         '<span class="tvh-context-ico" aria-hidden="true">📅</span>' +
         _esc(_t('travelHelper.panel.contextForTrip', 'For this trip')) +
-      '</button>' +
+      '</button>';
+    var urgent = _renderUrgencyToggle(data || {}, _urgentOnly);
+    if (!scope && !urgent) return '';
+    return '<div class="tvhcontext-pill" role="group" aria-label="' +
+      _esc(_t('travelHelper.panel.scopeGroup', 'Advice scope and urgency')) + '">' +
+      scope + urgent +
     '</div>';
   }
 

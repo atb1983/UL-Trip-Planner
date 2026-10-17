@@ -6786,6 +6786,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // full sheet above the filter bar. These labels were rendered from literals
     // before the keys existed, so Spanish readers saw English.
     'travelHelper.panel.contextMode': 'Advice scope',
+    // The group's accessible name: it holds the scope pair AND the urgency
+    // toggle (2026-10-17), so "Advice scope" alone would misdescribe it.
+    'travelHelper.panel.scopeGroup': 'Advice scope and urgency',
     'travelHelper.panel.contextAll': 'All advice',
     'travelHelper.panel.contextForTrip': 'For this trip',
     // The condensed digest's active-filter strip: names only the filters that
@@ -7006,6 +7009,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // La píldora de ALCANCE (Todos los consejos / Para este viaje), que vive en
     // la hoja completa sobre la barra de filtros.
     'travelHelper.panel.contextMode': 'Alcance del consejo',
+    'travelHelper.panel.scopeGroup': 'Alcance del consejo y urgencia',
     'travelHelper.panel.contextAll': 'Todos los consejos',
     'travelHelper.panel.contextForTrip': 'Para este viaje',
     // La franja de filtros activos del resumen: nombra solo los filtros que

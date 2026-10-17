@@ -142,6 +142,79 @@ test('both vocabularies are on screen, and the switch is gone', async ({ page })
   expect(pageErrors, 'no page errors').toEqual([]);
 });
 
+test('category pills read alphabetically, with room after the glyph', async ({ page }) => {
+  test.setTimeout(90_000);
+  const full = await openFullPanel(page);
+
+  const measured = await page.evaluate(() => {
+    const pills = [...document.querySelectorAll('.tvh-full .tvh-category')];
+    // The glyph is a child span, so read only the label's own text node.
+    const labels = pills.map((p) => (p.textContent || '').replace((p.querySelector('.tvh-chip-emoji')?.textContent) || '', '').trim());
+    const glyph = pills[1] && pills[1].querySelector('.tvh-chip-emoji');
+    const pill = pills[1];
+    return {
+      ids: pills.map((p) => p.dataset.category),
+      labels,
+      // The emoji is its own flex item; the gap is what keeps it off the word.
+      glyphGap: pill ? parseFloat(getComputedStyle(pill).columnGap || '0') : -1,
+      glyphBox: glyph ? Math.round(glyph.getBoundingClientRect().width) : 0
+    };
+  });
+  console.log('[travel-helper-filters] category row:', JSON.stringify(measured));
+
+  expect(measured.ids[0], 'All stays the first, reset pill').toBe('all');
+  const rest = measured.labels.slice(1);
+  const sorted = rest.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  expect(rest, 'the pills are sorted by their own label').toEqual(sorted);
+  expect(measured.glyphBox, 'the glyph is drawn').toBeGreaterThan(0);
+  expect(measured.glyphGap, 'and there is a gap between the glyph and the label').toBeGreaterThanOrEqual(4);
+});
+
+test('the urgency toggle sits in the scope group, not behind Filters', async ({ page }) => {
+  test.setTimeout(90_000);
+  const full = await openFullPanel(page);
+
+  const toggle = full.locator('[data-tvh-urgent-only]');
+  await expect(toggle, 'one urgency toggle').toHaveCount(1);
+  await expect(full.locator('.tvhcontext-pill [data-tvh-urgent-only]'),
+    'drawn inside .tvhcontext-pill').toHaveCount(1);
+  await expect(full.locator('.tvh-activities [data-tvh-urgent-only]'),
+    'and not inside the collapsible activity row').toHaveCount(0);
+
+  // Whatever hides the second tier must never hide it: it answers the same
+  // question the scope pair does ("which list am I reading").
+  const visible = await page.evaluate(() => {
+    const el = document.querySelector('.tvh-full .tvhcontext-pill [data-tvh-urgent-only]');
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    const row = el.closest('.tvh-filter-row--secondary');
+    return {
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+      inSecondary: !!row,
+      // Amber, not the scope pair's accent — the warning colour is the point.
+      color: getComputedStyle(el).color
+    };
+  });
+  console.log('[travel-helper-filters] urgency pill:', JSON.stringify(visible));
+  expect(visible && visible.inSecondary, 'not a second-tier row member').toBe(false);
+  expect(visible && visible.h, 'the pill has a real target').toBeGreaterThanOrEqual(32);
+  expect(visible && visible.w, 'with a real label').toBeGreaterThan(60);
+  expect(visible.color, 'painted amber, not the accent').toMatch(/245,\s*158,\s*11/);
+
+  // The class change must not have unwired it: a press narrows the list and
+  // paints the pill.
+  const before = await visibleCards(full).count();
+  expect(await press(page, '.tvh-full .tvhcontext-pill [data-tvh-urgent-only]'),
+    'pressing Urgent only').toBe(true);
+  await expect(full.locator('.tvhcontext-pill [data-tvh-urgent-only][aria-pressed="true"]'),
+    'the pressed pill paints itself').toHaveCount(1);
+  const after = await visibleCards(full).count();
+  console.log('[travel-helper-filters] urgent cards', before, '->', after);
+  expect(after, 'urgent only narrows the list').toBeLessThan(before);
+  expect(after, 'and still shows the urgent advice').toBeGreaterThan(0);
+});
+
 test('eleven chips wrap instead of being clipped', async ({ page }) => {
   test.setTimeout(90_000);
   const full = await openFullPanel(page);
