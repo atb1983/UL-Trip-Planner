@@ -123,24 +123,84 @@
 .tvh-chip-row {
   display: flex;
   flex-direction: column;
+  margin-top: 8px;
 }
+/* Captions sit INLINE with their row (a leading cell) rather than on a line
+   above it: three captions above three rows cost ~42px of height for four
+   words, and the label still reads as the row's name. */
 .tvh-filter-row {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 8px;
 }
 .tvh-row-label {
-  margin: 6px 0 0 2px;
+  flex: 0 0 auto;
+  width: 62px;
+  padding-top: 8px;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
   color: var(--text-tertiary, #64748b);
 }
-/* The rows keep their own bottom margin; the caption supplies the top one. */
-.tvh-filter-row > .tvh-chips,
-.tvh-filter-row > .tvh-issues,
-.tvh-filter-row > .tvh-activities {
-  margin: 4px 0 8px;
+.tvh-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+/* Inside a row the vocabularies and the urgency chip drop their own block
+   margins: the row owns the spacing. */
+.tvh-row-body > .tvh-chips,
+.tvh-row-body > .tvh-issues,
+.tvh-row-body > .tvh-activities,
+.tvh-row-body > .tvh-urgency {
+  margin: 0;
+}
+/* The `Filters` disclosure: a narrow-sheet control that opens the second-tier
+   rows (issue, activity + urgency). Hidden where the rows are always shown. */
+.tvh-filters-toggle {
+  display: none;
+  width: auto;
+  min-height: 32px;
+  margin: 0 0 8px;
+  padding: 0 12px;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+}
+.tvh-filters-toggle:hover {
+  border-color: var(--accent, #7c9cff);
+  color: var(--text-primary, #f8fafc);
+}
+.tvh-filters-toggle:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+.tvh-filters-toggle[aria-expanded="true"] {
+  background: rgba(124, 156, 255, 0.15);
+  border-color: var(--accent, #7c9cff);
+  color: var(--accent, #7c9cff);
+}
+.tvh-filters-count { font-weight: 800; }
+.tvh-filters-count[hidden] { display: none; }
+/* A narrow sheet shows the primary category row and keeps the second tier one
+   tap away; two more wrapped pill rows were the bulk of a 455px filter bar on a
+   375px phone. */
+@media (max-width: 760px) {
+  .tvh-filters-toggle { display: inline-flex; }
+  .tvh-filter-bar:not(.tvh-filter-bar--open) .tvh-filter-row--secondary { display: none; }
+  .tvh-row-label { width: 52px; }
 }
 
 /* ── Issue chips + urgency toggle ─────────────────────────────────────── */
@@ -1024,6 +1084,21 @@
   flex-direction: column;
   gap: 0;
 }
+/* ONE top line: the search field and the advice scope. The scope is a VALUE
+   (trip vs catalogue), not a vocabulary, so it does not get a row. */
+.tvh-filter-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tvh-filter-top .tvh-search-wrap {
+  flex: 1 1 220px;
+}
+.tvh-filter-top .tvhcontext-pill {
+  margin: 0;
+  flex-wrap: nowrap;
+}
 .tvh-search-wrap {
   display: flex;
   align-items: center;
@@ -1098,10 +1173,10 @@
 
 .tvhcontext-pill {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0;
 }
 
 .tvhcontext-pill .tvh-context {

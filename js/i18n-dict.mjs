@@ -6799,6 +6799,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // The full sheet's emergency block shows the first five cards; this is the
     // control that opens the rest.
     'travelHelper.panel.showAllEmergency': 'Show all {n} emergency',
+    // The narrow-sheet "Filters" disclosure that opens the second-tier rows
+    // (issue / activity+urgency). The count that follows it is language-neutral.
+    'travelHelper.panel.filters': 'Filters',
     // The controls every advice card carries: the step checklist and the "…"
     // actions (search the issue off-device, copy the steps, print the card).
     'travelHelper.card.stepDone': 'Mark step {n} done',
@@ -7013,6 +7016,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // El bloque de emergencia de la hoja completa muestra las cinco primeras
     // tarjetas; este botón abre el resto.
     'travelHelper.panel.showAllEmergency': 'Ver las {n} de emergencia',
+    // El desplegable «Filtros» de la hoja estrecha, que abre las filas de
+    // segundo nivel (problema / actividad+urgencia).
+    'travelHelper.panel.filters': 'Filtros',
     // Los controles de cada tarjeta de consejo: la lista de pasos y el menú
     // «…» (buscar el problema fuera de la app, copiar los pasos, imprimir).
     'travelHelper.card.stepDone': 'Marcar el paso {n} como hecho',

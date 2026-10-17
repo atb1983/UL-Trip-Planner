@@ -517,11 +517,11 @@
   /** A filter row with a VISIBLE caption. The three vocabularies answer three
    *  different questions (category / what went wrong / activity), and without a
    *  caption they read as one wall of pills that repeats words like "Cold". */
-  function _filterRowHtml(labelKey, labelFallback, inner) {
+  function _filterRowHtml(labelKey, labelFallback, inner, modifier) {
     if (!inner) return '';
-    return '<div class="tvh-filter-row">' +
+    return '<div class="tvh-filter-row' + (modifier ? ' ' + modifier : '') + '">' +
       '<span class="tvh-row-label">' + _esc(_t(labelKey, labelFallback)) + '</span>' +
-      inner +
+      '<div class="tvh-row-body">' + inner + '</div>' +
     '</div>';
   }
 
@@ -1152,6 +1152,11 @@
   // Whether the reader pressed "Show all" on this mount. Reset with the panel,
   // like `_tripScope`: a fresh open is a fresh glance.
   var _emergencyExpanded = false;
+  // Whether the second-tier filter rows (issue / activity+urgency) are open on
+  // a NARROW sheet, where they live behind one `Filters` control. Desktop always
+  // shows them; the state is remembered so a filter press does not collapse the
+  // row the reader is using.
+  var _filtersExpanded = false;
 
   /** One section's cards at the requested density, plus what the filter did to
    *  them: `kept` is every card the filter keeps (whether or not the digest has
@@ -1475,12 +1480,42 @@
    *  initial render and the in-place chip rewrite so a category press cannot
    *  strip the captions. */
   function _renderFilterRows(data, cat) {
+    // The CATEGORY row is the primary partition and stays on screen. The other
+    // two are SECOND TIER: on a narrow sheet they live behind the `Filters`
+    // disclosure (see _renderFilterBar), because four wrapped pill rows were
+    // 455px on a 375px phone — two thirds of the viewport before one card.
+    //
+    // Urgency rides BESIDE the activity pills: it is one chip, and it was the
+    // only filter with a row to itself.
     return _filterRowHtml('travelHelper.panel.categoryRow', 'Category',
         _renderChips(_categoriesIn(data), cat)) +
       _filterRowHtml('travelHelper.panel.issueRow', 'What went wrong',
-        _renderIssueChips(data, _activeIssue, cat)) +
+        _renderIssueChips(data, _activeIssue, cat), 'tvh-filter-row--secondary') +
       _filterRowHtml('travelHelper.panel.activities', 'Activity',
-        _renderActivityPills(data, cat, _activeActivity));
+        _renderActivityPills(data, cat, _activeActivity) +
+        _renderUrgencyToggle(data, _urgentOnly), 'tvh-filter-row--secondary');
+  }
+
+  /** How many of the SECOND-TIER filters are on. Drives the `Filters · N`
+   *  label, so a collapsed row can never hide the fact that it is narrowing
+   *  the list. */
+  function _filtersCount() {
+    return (_activeIssue ? 1 : 0) + (_activeActivity ? 1 : 0) + (_urgentOnly ? 1 : 0);
+  }
+
+  /** The `Filters` disclosure's label: the word, plus the count when one is on
+   *  (language-neutral ` · N`). One builder for the render and the in-place
+   *  repaint. */
+  function _filtersToggleHtml(open) {
+    var n = _filtersCount();
+    return '<button type="button" class="tvh-filters-toggle" data-tvh-filters-toggle' +
+      ' aria-expanded="' + (open ? 'true' : 'false') + '">' +
+      '<span class="tvh-filters-toggle-ico" aria-hidden="true">\u2699\uFE0F</span> ' +
+      _esc(_t('travelHelper.panel.filters', 'Filters')) +
+      '<span class="tvh-filters-count"' + (n > 0 ? '' : ' hidden') + '>' +
+        ' \u00b7 ' + n +
+      '</span>' +
+    '</button>';
   }
 
   function _renderActiveChips(data, cat) {
@@ -1533,7 +1568,14 @@
   }
 
   function _renderFilterBar(data, cat) {
-    var html = '<div class="tvh-filter-bar">';
+    // ONE line for what the reader always needs — the text field and the advice
+    // scope — then the primary category row, then the second-tier rows (issue /
+    // activity+urgency) behind `Filters` on a narrow sheet. Open state is
+    // remembered on the panel and forced open while a second-tier filter is on,
+    // so a narrowing control is never hidden behind a closed disclosure.
+    var open = !!_filtersExpanded || _filtersCount() > 0;
+    var html = '<div class="tvh-filter-bar' + (open ? ' tvh-filter-bar--open' : '') + '">';
+    html += '<div class="tvh-filter-top">';
     html += '<div class="tvh-search-wrap">' +
       '<span class="tvh-search-ico" aria-hidden="true">🔎</span>' +
       '<input type="search" class="tvh-search" data-tvh-search' +
@@ -1545,18 +1587,22 @@
         (_searchRaw ? '' : ' hidden') +
         ' aria-label="' + _esc(_t('travelHelper.panel.searchClear', 'Clear search')) + '">✕</button>' +
     '</div>';
+    // The advice scope sits with the search field it belongs with, not on a row
+    // of its own (it is a VALUE — trip vs catalogue — not a vocabulary).
+    html += _renderContextModePill(data.ctx);
+    html += '</div>';
+    html += _filtersToggleHtml(open);
     html += _renderActiveChips(data, cat);
-    html += _renderUrgencyToggle(data, _urgentOnly);
     return html + '</div>';
   }
 
   function _renderFull(data, cat) {
     var html = '<div class="sheet-full-only tvh-full tvh-view">';
     html += _renderHero(data);
-    // The advice-scope pill sits with the full list's other controls, directly
-    // above the filter bar (user request 2026-10-17). It renders nothing when
-    // this host has no trip or no trip-scopable advice.
-    html += _renderContextModePill(data.ctx);
+    // The advice-scope pill now lives INSIDE the filter bar's top row, beside
+    // the search field (2026-10-17 layout pass: it was a row of its own, and a
+    // two-state value does not deserve one). It renders nothing when this host
+    // has no trip or no trip-scopable advice.
     html += _renderFilterBar(data, cat);
     html += _renderSections(data, cat, false);
     // No bottom SOS bar here: the hero owns the action in this view (asserted in
@@ -2199,7 +2245,6 @@
     var cat = _normalizedCat(data);
     _lastData = data;
     var html = '<div class="tvh-wrap tvh-embed">';
-    html += _renderContextModePill(data.ctx);
     html += _renderFilterBar(data, cat) +
       // Full density: this host (TravelHelperFullWidget) is the expanded read,
       // and it has no digest container, so its cards toggle in place.
@@ -2586,6 +2631,23 @@
     }
     _paintContextPill(view);
     _paintActivityPills(view);
+    // The second-tier disclosure: its count has to follow the filters it holds,
+    // and it OPENS whenever one of them is on — a narrowing control hidden
+    // behind a closed disclosure is a trap.
+    var filterBar = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-filter-bar') : null;
+    if (filterBar) {
+      var fCount = _filtersCount();
+      var fOpen = !!_filtersExpanded || fCount > 0;
+      _toggleClass(filterBar, 'tvh-filter-bar--open', fOpen);
+      var fToggle = (typeof filterBar.querySelector === 'function')
+        ? filterBar.querySelector('[data-tvh-filters-toggle]') : null;
+      if (fToggle) {
+        if (typeof fToggle.setAttribute === 'function') fToggle.setAttribute('aria-expanded', fOpen ? 'true' : 'false');
+        var fBadge = (typeof fToggle.querySelector === 'function')
+          ? fToggle.querySelector('.tvh-filters-count') : null;
+        if (fBadge) { fBadge.textContent = ' \u00b7 ' + fCount; fBadge.hidden = fCount === 0; }
+      }
+    }
 
     // The digest view: re-render its list from the records the last render
     // drew. Toggling cannot work here — it lists at most DIGEST_CAP cards per
@@ -2961,6 +3023,17 @@
       var ctxMode = _attr(el, 'data-tvh-context');
       if (ctxMode !== null && String(el.className == null ? '' : el.className).indexOf('tvh-context') >= 0) {
         _applyContextScope(el, ctxMode);
+        return;
+      }
+
+      if (_attr(el, 'data-tvh-filters-toggle') !== null
+          && String(el.className == null ? '' : el.className).indexOf('tvh-filters-toggle') >= 0) {
+        var barNode = _closestByClass(el, 'tvh-filter-bar');
+        _filtersExpanded = !_filtersExpanded;
+        if (barNode) _toggleClass(barNode, 'tvh-filter-bar--open', _filtersExpanded);
+        if (typeof el.setAttribute === 'function') {
+          el.setAttribute('aria-expanded', _filtersExpanded ? 'true' : 'false');
+        }
         return;
       }
 
