@@ -2020,12 +2020,11 @@
     import '/js/widgets/LifetimeStatsWidget.mjs';
     import '/js/widgets/TipsWidget.mjs';
     import '/js/widgets/TipsFullWidget.mjs';
-    // Travel Helper (basic `travelHelper` plugin) — the advice panel's dashboard
-    // digest and its expanded inspector list. Both read through
-    // window.TravelHelperPanel (readAdvice / describe / renderAdviceList), so the
-    // card, the widget, the inspector and the rail sheet answer with one list.
-    import '/js/widgets/TravelHelperWidget.mjs';
-    import '/js/widgets/TravelHelperFullWidget.mjs';
+    // Travel Helper has no widget module (user request 2026-10-17: "remove the
+    // travelhelperwidget it is not in used"). Its card and the expanded widget
+    // list are retired; the plugin is the rail sheet
+    // (src/panels/TravelHelperPanel.mjs), which owns the advice list, SOS and
+    // triage. Do not re-add an import here without a slot to mount it in.
     import '/js/widgets/TripDialerWidget.mjs';
     import '/js/widgets/TripDialerFullWidget.mjs';
 

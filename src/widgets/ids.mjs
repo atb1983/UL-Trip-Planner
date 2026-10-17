@@ -36,7 +36,7 @@
       'slot-forecast', 'slot-saved-routes', 'slot-skyline',
       'slot-stats', 'slot-inspiration',
       'slot-trip-dialer', 'slot-notes',
-      'slot-tips', 'slot-travel-helper', 'slot-history',
+      'slot-tips', 'slot-history',
       'slot-lunar-phase', 'slot-gear-closet',
       'slot-hydration',
       'slot-support', 'slot-sponsor', 'slot-achievements', 'slot-map',
@@ -54,8 +54,6 @@
       'slot-water-radar-at', 'slot-debrief-at', 'slot-lunar-at', 'slot-celestial-at',
       'slot-mission-tips-at', 'slot-trip-dialer-at', 'slot-journal-at', 'slot-notes-at',
       'slot-briefing-notes-at',
-      // The Travel Helper card's Active Trip surface (user request 2026-10-17).
-      'slot-travel-helper-at',
     ];
 
     /** Check if an ID is a known canonical widget slot. */

@@ -1154,11 +1154,14 @@ function dictTranslator(dict, locale) {
       'a Spanish user reads "Ayuda en viaje"\u00a0\u2014 in the same panel, from the same keys');
   }
 
-  // ── 13. The seams the two widget surfaces read ───────────────────────────
-  // TravelHelperWidget (dashboard digest) and TravelHelperFullWidget both read
-  // the panel through these three methods instead of re-deriving anything, so
-  // they are part of the panel's contract now: a change here changes what the
-  // card and the inspector show, and nothing else would notice.
+  // ── 13. The seams a host reads ──────────────────────────────────────────
+  // These three methods are the panel's CONTRACT for any host that draws its
+  // own frame instead of mounting the panel: `readAdvice` / `describe` / and
+  // `renderAdviceList`. The Travel Helper widget card (and its inspector
+  // variant) used to be the callers; they were retired on 2026-10-17, and the
+  // Active Trip panel footer's triage button is the caller that remains
+  // (`runAction`). A change here still changes what a host shows, and nothing
+  // else would notice — which is why the seams stay pinned.
   console.log('\nwidget seams: readAdvice / describe / renderAdviceList are the ONE reader and ONE renderer');
   {
     const CAT = catalogWith(
@@ -1210,8 +1213,8 @@ function dictTranslator(dict, locale) {
     tester.assert(es.title === 'Estrategia de lluvia' && es.summary === 'Lleva una funda.',
       'describe() answers in Spanish for an ES reader \u2014 one locale rule, in the panel');
 
-    // renderAdviceList() — the list WITHOUT the sheet's chrome, for the host
-    // that brings its own frame (TravelHelperFullWidget).
+    // renderAdviceList() — the list WITHOUT the sheet's chrome, for a host that
+    // brings its own frame (the retired full widget was the last one).
     const list = panel.renderAdviceList();
     tester.assert(list.indexOf('tvh-wrap tvh-embed') >= 0,
       'renderAdviceList() is marked as the embedded list (its own root class)');

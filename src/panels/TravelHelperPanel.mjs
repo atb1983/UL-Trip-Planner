@@ -1200,8 +1200,8 @@
 
   /** How many cards the DIGEST lists per section before it says "+N more in the
    *  full view". Three and three: the digest is the glance, the full sheet is
-   *  the read. The dashboard card (TravelHelperWidget) caps the same way, at 2
-   *  + 3, and for the same reason. */
+   *  the read. (The retired dashboard card used to cap the same way, at 2 + 3,
+   *  for the same reason.) */
   var DIGEST_EMERGENCY_CAP = 2;
   var DIGEST_TIPS_CAP = 3;
 
@@ -2320,14 +2320,16 @@
   var _AND_GOING_FORWARD_MARKER = 'and going forward';
 
   /** The filtered advice list — the filter bar plus the emergency/tips sections
-   *  — for a host that brings its OWN chrome: TravelHelperFullWidget, which
-   *  mounts it inside the inspector's `at-insp-panel` frame.
+   *  — for a host that brings its OWN chrome and mounts this inside its frame.
    *
    *  It renders the panel's own classes and `data-tvh-*` hooks rather than a
-   *  second list, so the widget's pills, its search field and the sheet's are
-   *  ONE filter (the delegated listener is document-level and `_findRoot`
-   *  matches this root), and a category picked in the widget is the one the
-   *  sheet opens on. */
+   *  second list, so any host's pills, its search field and the sheet's are ONE
+   *  filter (the delegated listener is document-level and `_findRoot` matches
+   *  this root), and a category picked there is the one the sheet opens on.
+   *
+   *  No widget uses it today (the card that did was retired 2026-10-17); it
+   *  stays as the panel's contract for the next host, because the alternative is
+   *  a second renderer that can disagree with this list. */
   function _renderAdviceList(data) {
     // Same reason as _renderPanel: the locale is re-read once per render.
     _localeCache = null;
@@ -2338,8 +2340,8 @@
     _lastData = data;
     var html = '<div class="tvh-wrap tvh-embed">';
     html += _renderFilterBar(data, cat) +
-      // Full density: this host (TravelHelperFullWidget) is the expanded read,
-      // and it has no digest container, so its cards toggle in place.
+      // Full density: this host IS the expanded read and has no digest
+      // container, so its cards toggle in place.
       _renderSections(data, cat, false) +
       // The disclaimer travels with the advice, so the expanded widget states it
       // too — it is a surface that lists every card.
@@ -2393,12 +2395,12 @@
       return this.mount(slotEl, props);
     },
 
-    // ── Seams for the two widget surfaces ─────────────────────────────────
-    // ONE reader, ONE renderer (AGENTS.md §4.3). TravelHelperWidget (the
-    // dashboard digest) reads the records and the locale-resolved text through
-    // these; TravelHelperFullWidget renders the list above. Neither re-reads the
-    // catalogue, so the card, the widget and the sheet cannot disagree about
-    // what this trip's advice is.
+    // ── Seams for a host surface ──────────────────────────────────────────
+    // ONE reader, ONE renderer (AGENTS.md §4.3): a host reads the records and
+    // the locale-resolved text through these, and renders the list above
+    // (`renderAdviceList`). Nothing re-reads the catalogue, so two surfaces
+    // cannot disagree about what this trip's advice is. The Active Trip panel
+    // footer's triage button is the caller that remains.
     /** `{ ctx, tips, emergency, available }` — `available: false` means the
      *  catalogue has not loaded, NOT that this trip needs no advice. */
     readAdvice: function () {

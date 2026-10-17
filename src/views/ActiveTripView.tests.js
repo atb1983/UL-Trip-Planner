@@ -19671,194 +19671,49 @@ tester.group('Group 48 — advisory/score verify weather payload covers the trip
     'a coordinate-keyed start point accepts the payload fetched for it (got ' + advCoords.length + ')');
 });
 
-// ── Travel Helper card on the Active Trip canvas (user request 2026-10-17) ──
-// "we need to make it more condensed … also it is missing in the active trip
-// canvas". The card's own condensation is pinned in
-// src/views/widgets/TravelHelperWidget.tests.js; this group pins the SURFACE it
-// was missing from: the slot in the canvas template, its place in every live
-// step's Focus list, its absence on the finished step, the plugin gate, and the
-// fact that the layout pass actually renders it.
-tester.group('Travel Helper card joins the Active Trip canvas', function () {
+// ── Travel Helper card RETIRED from the Active Trip canvas (2026-10-17) ────
+// The card shipped, then got condensed, then moved its two actions into the
+// Active Trip panel footer, then was hidden by default — and finally removed
+// outright (user request 2026-10-17: "remove the travelhelperwidget it is not in
+// used"). This group pins the RETIREMENT, not the placement: the slot, its step
+// tables, its plugin gate and its mount profile are gone, and the surface it
+// stood in for is still reachable on this screen.
+//
+// "Gone" is asserted against EVERY list that could resurrect it — the template,
+// the Focus/secondary/hidden step tables, the template order, the mount profiles
+// and the plugin gate. A slot removed from one list but left in another renders
+// an empty (or worse, unmounted) tile, which is the exact failure mode the
+// original group was written to catch.
+tester.group('the Travel Helper card is retired from the Active Trip canvas', function () {
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
 
-  /** Parse one `var NAME = { 'step': [ ... ] };` table out of the source, the
-   *  same way the Focus/Secondary group does — the tables are the contract, and
-   *  reading them from the file is what keeps this group honest about which
-   *  table a step consults. */
-  function table(name) {
-    const at = src.indexOf('var ' + name + ' = {');
-    tester.assert(at !== -1, name + ' is declared');
-    const body = src.slice(at, src.indexOf('\n};', at));
-    const out = {};
-    const re = /'([A-Za-z0-9-]+)':\s*\[([^\]]*)\]/g;
-    let m;
-    while ((m = re.exec(body))) {
-      out[m[1]] = m[2].split(',').map(function (s) { return s.trim().replace(/^'|'$/g, ''); }).filter(Boolean);
-    }
-    return out;
-  }
+  // 1. Nothing anywhere in the view names the slot or the widget it mounted.
+  tester.assert(src.indexOf('slot-travel-helper-at') === -1,
+    'no AT list, table, gate or order names the retired slot any more');
+  tester.assert(!/data-widget="TravelHelper"|"TravelHelper"/.test(src),
+    'and no mount profile still asks WidgetRegistry for the retired widget');
+  tester.assert(!/atIsPluginEnabled\('travelHelper'\)/.test(src),
+    'the plugin gate that hid the slot is gone with it (the panel gates itself)');
 
-  // 1. The canvas template ships the slot, with the widget name the registry
-  //    mounts by (`WidgetRegistry.register('TravelHelper', …)`).
-  tester.assert(/<div id="slot-travel-helper-at" data-widget="TravelHelper" data-widget-cat="planning" data-widget-tint="amber-light"><\/div>/.test(src),
-    'the AT canvas renders #slot-travel-helper-at as a TravelHelper card in the Focus grid');
-  tester.assert(src.indexOf('id="slot-travel-helper-at"') < src.indexOf('id="slot-weather-at"'),
-    'and it sits near the top of the Focus template \u2014 it is a safety card, not a leftover');
+  // 2. The fixture and the gallery agree: the plugin declares no widget
+  //    surface, so nothing offers a toggle that would mount nothing.
+  const fixtureSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'plugin-surfaces.json5'), 'utf8');
+  tester.assert(fixtureSrc.indexOf('slot-travel-helper') === -1,
+    'fixtures/plugin-surfaces.json5 declares no Travel Helper widget slot');
+  const catalogueSrc = fs.readFileSync(path.join(__dirname, '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
+  tester.assert(catalogueSrc.indexOf('slot-travel-helper') === -1,
+    'the widget gallery has no card for it either');
+  const idsSrc = fs.readFileSync(path.join(__dirname, '..', 'widgets', 'ids.mjs'), 'utf8');
+  tester.assert(idsSrc.indexOf('slot-travel-helper') === -1,
+    'and no canonical id survives for a slot that cannot mount');
 
-  // 2. Every step a trip is LIVE on keeps it in Focus.
-  const FOCUS = table('AT_STEP_FOCUS_SLOTS');
-  const SECONDARY = table('AT_STEP_SECONDARY_SLOTS');
-  const HIDDEN = table('AT_STEP_HIDDEN_SLOTS');
-  const steps = Object.keys(FOCUS);
-  tester.assert(steps.length >= 5, 'the Focus table parsed its steps (got ' + steps.join(', ') + ')');
-  ['weather', 'gear', 'start', 'ontrail', 'trail'].forEach(function (step) {
-    tester.assert(FOCUS[step] && FOCUS[step].indexOf('slot-travel-helper-at') !== -1,
-      step + ': the Travel Helper card is in the step\u2019s Focus list');
-  });
-  tester.assert(FOCUS['summary'].indexOf('slot-travel-helper-at') === -1,
-    'summary: the finished step does not keep it in Focus (the recap owns the canvas)');
-  tester.assert((HIDDEN['summary'] || []).indexOf('slot-travel-helper-at') !== -1,
-    'summary: it is HIDDEN there, not left to float into Everything Else');
-  steps.forEach(function (step) {
-    const both = (FOCUS[step] || []).filter(function (id) {
-      return (SECONDARY[step] || []).indexOf(id) !== -1;
-    });
-    tester.assert(both.length === 0,
-      step + ': no slot is in both tables (got ' + both.join(', ') + ')');
-  });
-  const ORDER = src.slice(src.indexOf('var AT_FOCUS_TEMPLATE_ORDER'), src.indexOf('];', src.indexOf('var AT_FOCUS_TEMPLATE_ORDER')));
-  tester.assert(ORDER.indexOf('slot-travel-helper-at') !== -1,
-    'the Focus TEMPLATE order names it (it is restored to its place when a step releases it)');
-
-  // 2b. The MOUNT profile names the widget. `mountProfile` clears every slot
-  //     whose widget is not in the active profile, so a step that places the
-  //     card in Focus still rendered an EMPTY slot when the profile omitted it
-  //     (measured in the built app: slot present, shown, unmounted). The two
-  //     live profiles are asserted here; at-complete deliberately omits it,
-  //     because the finished step hides the slot altogether.
-  ['at-pre-deploy', 'at-active'].forEach(function (profile) {
-    const at = src.indexOf("wr.setProfile('" + profile + "', [");
-    tester.assert(at !== -1, profile + ' profile is declared');
-    const body = src.slice(at, src.indexOf(']);', at));
-    tester.assert(/'TravelHelper'/.test(body),
-      profile + ' mounts TravelHelper (an omitted widget clears its slot, however well the step placed it)');
-  });
-
-  // 3. The plugin gate: the same toggle that hides the rail tab and the
-  //    dashboard card clears this slot, in the layout AND the arrange pass
-  //    (they share `atSlotPluginHidden`).
-  const winOn = makeDefaultSandboxWindow();
-  const sbOn = runOrchestratorInSandbox(winOn);
-  tester.assert(sbOn.window.atSlotPluginHidden('slot-travel-helper-at', {}) === false,
-    'with the plugin on the slot is not force-hidden');
-  const winOff = makeDefaultSandboxWindow();
-  winOff.localStorage.setItem('plugin_travelHelper', 'false');
-  const sbOff = runOrchestratorInSandbox(winOff);
-  tester.assert(sbOff.window.atSlotPluginHidden('slot-travel-helper-at', {}) === true,
-    'with the plugin OFF the slot is force-hidden (one gate, every pass)');
-
-  // 3b. User request 2026-10-17: the card starts HIDDEN on the canvas — its two
-  //     actions (Emergency SOS + "I have a problem") moved to the Active Trip
-  //     panel footer. ONE list owns that default, so the three passes that can
-  //     hide a slot cannot disagree about it.
-  tester.assert(/var AT_DEFAULT_HIDDEN_SLOTS = \['slot-travel-helper-at'\];/.test(src),
-    'AT_DEFAULT_HIDDEN_SLOTS names the card, as the one owner of "starts hidden"');
-
-  // 4. The real layout pass: the slot keeps its Focus seat on a live step but
-  //    is display:none by default; a Customize show pin is the way back; the
-  //    finished step hides it even when pinned.
-  function mkSlot(id) {
-    return {
-      id: id, parentNode: null, style: {},
-      innerHTML: '',
-      _attrs: { 'data-widget': id.replace(/^slot-/, '').replace(/-at$/, '') },
-      getAttribute: function (n) { return this._attrs[n] != null ? this._attrs[n] : null; },
-      setAttribute: function (n, v) { this._attrs[n] = String(v); },
-      removeAttribute: function (n) { delete this._attrs[n]; },
-      querySelector: function () { return null; },
-      querySelectorAll: function () { return []; },
-      addEventListener: function () {},
-      classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
-    };
-  }
-  function mkGrid(id) {
-    const children = [];
-    return {
-      id: id,
-      _children: children,
-      querySelectorAll: function (sel) { return sel === '[data-widget]' ? children.slice() : []; },
-      appendChild: function (el) {
-        if (el.parentNode) {
-          const i = el.parentNode._children.indexOf(el);
-          if (i !== -1) el.parentNode._children.splice(i, 1);
-        }
-        el.parentNode = this;
-        children.push(el);
-      },
-      querySelector: function (sel) {
-        const m = /^#([\w-]+)$/.exec(sel);
-        if (!m) return null;
-        for (let i = 0; i < children.length; i++) if (children[i].id === m[1]) return children[i];
-        return null;
-      },
-    };
-  }
-  const focusGrid = mkGrid('ov-focus-grid');
-  const secGrid = mkGrid('ov-secondary-grid');
-  const slotIds = ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-travel-helper-at', 'slot-weather-at',
-    'slot-insights-at', 'slot-score-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
-    'slot-journal-at', 'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at'];
-  const slots = {};
-  slotIds.forEach(function (id) { const s = mkSlot(id); slots[id] = s; focusGrid.appendChild(s); });
-  const canvas = {
-    querySelector: function (sel) {
-      const m = /^#([\w-]+)$/.exec(sel);
-      if (!m) return null;
-      if (m[1] === 'ov-focus-grid') return focusGrid;
-      if (m[1] === 'ov-secondary-grid') return secGrid;
-      return slots[m[1]] || null;
-    },
-  };
-  const winLayout = makeDefaultSandboxWindow();
-  winLayout.__document__ = {
-    getElementById: function (id) {
-      if (id === 'ov-focus-grid') return focusGrid;
-      if (id === 'ov-secondary-grid') return secGrid;
-      return null;
-    },
-    addEventListener: function () {}, body: {}, head: {},
-  };
-  const sbLayout = runOrchestratorInSandbox(winLayout);
-  sbLayout.window.atApplyStepWidgetLayout(canvas, 'ontrail');
-  tester.assert(focusGrid._children.some(function (s) { return s.id === 'slot-travel-helper-at'; }),
-    'the live step\u2019s layout keeps the card\u2019s Focus SEAT (got '
-      + JSON.stringify(focusGrid._children.map(function (s) { return s.id; })) + ')');
-  tester.assert(slots['slot-travel-helper-at'].style.display === 'none',
-    'but the card starts HIDDEN there (default-hidden slot, user request)');
-
-  // …and the explicit pin is the way back: hiding it is a DEFAULT, not a
-  // retirement, so Customize → show returns it to the Focus grid it kept a seat
-  // in.
-  const winPinned = makeDefaultSandboxWindow();
-  winPinned.localStorage.setItem('td_widget_visibility', JSON.stringify({ 'slot-travel-helper-at': true }));
-  winPinned.__document__ = winLayout.__document__;
-  const sbPinned = runOrchestratorInSandbox(winPinned);
-  slots['slot-travel-helper-at'].style.display = 'none'; // the state the default pass leaves behind
-  sbPinned.window.atApplyStepWidgetLayout(canvas, 'ontrail');
-  tester.assert(slots['slot-travel-helper-at'].style.display === '',
-    'a Customize show pin puts the card back on the canvas');
-  tester.assert(focusGrid._children.some(function (s) { return s.id === 'slot-travel-helper-at'; }),
-    'in the Focus grid, not demoted to Everything Else');
-
-  const winSummary = makeDefaultSandboxWindow();
-  // A Customize → show pin must not resurrect it either: the finished step\u2019s
-  // hidden list is what it is for.
-  winSummary.localStorage.setItem('td_widget_visibility', JSON.stringify({ 'slot-travel-helper-at': true }));
-  winSummary.__document__ = winLayout.__document__;
-  const sbSummary = runOrchestratorInSandbox(winSummary);
-  sbSummary.window.atApplyStepWidgetLayout(canvas, 'summary');
-  tester.assert(slots['slot-travel-helper-at'].style.display === 'none',
-    'the finished Summary step hides it even with an explicit show pin');
+  // 3. The surface is still reachable on this screen — that is the whole point
+  //    of retiring the card: the two actions live in the panel footer.
+  const fullWidgetSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'ActiveTripFullWidget.mjs'), 'utf8');
+  tester.assert(/id="atf-sos-btn"/.test(fullWidgetSrc) && /id="atf-problem-btn"/.test(fullWidgetSrc),
+    'the Active Trip panel footer still ships both safety actions (SOS + I have a problem)');
+  tester.assert(/runAction\('triage'\)/.test(fullWidgetSrc),
+    'and the triage button still runs the panel\u2019s own flow');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register

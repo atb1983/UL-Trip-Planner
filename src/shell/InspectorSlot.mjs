@@ -574,13 +574,12 @@ export class InspectorSlot {
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
         'space-invaders': '👾',
-        // One surface, one mark: these two name the Travel Helper plugin's own
-        // faces (its panel and the widget's inspector head), so they wear the
-        // same 🆘 its rail tab and its Extensions card do. `TipsFull` stays 💡 —
-        // that is the Travel Tips plugin, a different feature.
+        // One surface, one mark: the Travel Helper panel wears the same 🆘 its
+        // rail tab and its Extensions card do. Its widget's inspector head is
+        // gone (`TravelHelperFull` retired 2026-10-17 with the card). `TipsFull`
+        // stays 💡 — that is the Travel Tips plugin, a different feature.
         'travelHelper': '🆘',
         'TipsFull': '💡',
-        'TravelHelperFull': '🆘',
         'TripRouteFull': '🗺️',
       };
 
@@ -588,10 +587,6 @@ export class InspectorSlot {
       // WidgetRegistry name. Falls back to the prettified panelId.
       const TITLES = {
         'TipsFull': "Today's Tips",
-        // Travel Helper full panel (opened by the dashboard card's expand) —
-        // the raw registry name would read "Travel Helper Full" in the sheet
-        // head, beside a widget that already says "Travel Helper".
-        'TravelHelperFull': 'Travel Helper',
         // Canonical short name (user request): the rail + panel headers
         // already say "Routes"; the sheet head must match, not echo the
         // legacy "Saved routes" wording.
