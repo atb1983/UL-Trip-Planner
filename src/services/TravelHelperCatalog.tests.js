@@ -488,6 +488,73 @@ function tipsCtx(opts) {
     t.assert(cat.triageLocationAnswers(withDog.tips.concat(withDog.emergency), 'dog') === true,
       'it IS offered once the dog records are in the list — the hiding is data-driven, not hardcoded');
     t.assert(cat.triageLocationAnswers(pool, 'nope') === false, 'an unknown location answers nothing');
+
+    // THE REACH GATE. A chip that matches nothing is a dead control, and a RECORD
+    // that no chip can match is invisible: reachable by typing its title or
+    // nothing else. Measured before the bike/camp chips, a 3-day cold cycling trip
+    // carried 160 records of which 71 (44%) no chip reached — the whole cycling
+    // set among them, which is how 66 records shipped and 49 of them stayed
+    // hidden in the one surface that is supposed to list them.
+    //
+    // So reach is now a CONTRACT, measured on a trip that exercises the widest
+    // spread (cold + camping + cycling): at most REACH_ALLOWANCE records may be
+    // unreachable, and the stragglers are named in the failure so a new tranche
+    // that goes invisible says WHICH records.
+    const REACH_ALLOWANCE = 10;
+    const wide = cat.pickHelperAdviceForTrip({}, {
+      hasTrip: true, phase: 'active', activity: 'Cycling 🚴',
+      durationDays: 3, season: 'summer', cold: 2, overnight: true
+    });
+    const widePool = wide.tips.concat(wide.emergency);
+    const reached = {};
+    cat.HELPER_ISSUES.forEach((i) => widePool.forEach((rec) => {
+      if (cat.helperAdviceMatchesIssue(rec, i.id)) reached[rec.id] = true;
+    }));
+    const unreachable = widePool.filter((rec) => !reached[rec.id]);
+    t.assert(unreachable.length <= REACH_ALLOWANCE,
+      'at most ' + REACH_ALLOWANCE + ' of a wide trip records are reachable by no chip ('
+        + unreachable.length + ' of ' + widePool.length + ' — '
+        + (unreachable.map((r) => r.id).join(', ') || 'none') + ')');
+    // And the two chips that closed the gap have to keep reaching something.
+    t.assert(widePool.some((rec) => cat.helperAdviceMatchesIssue(rec, 'bike')),
+      'the bike chip reaches the cycling records it was added for');
+    t.assert(widePool.some((rec) => cat.helperAdviceMatchesIssue(rec, 'camp')),
+      'the camp chip reaches the overnight records it was added for');
+
+    // THE COVERAGE RULE (the defect a user reported): an answer must never be
+    // permission-dependent. A reader whose tent is leaking on a dry night was
+    // told "no advice in the catalogue covers this" because the leak records are
+    // gated on `rain` and the forecast had not mentioned rain — 14 of 35 leaves
+    // were empty for a plain dry active trip.
+    //
+    // So the tree is checked against the CATALOGUE, not the trip: every leaf of
+    // every location (at every declared severity) must name at least one record
+    // the catalogue actually holds. If this ever fails, some question in the
+    // assistant leads to an empty screen.
+    const leaves = [];
+    tree.forEach((loc) => (loc.symptoms || []).forEach((sym) => {
+      const sevs = (sym.severity && sym.severity.length) ? sym.severity : [''];
+      sevs.forEach((sev) => leaves.push({ loc: loc.id, sym: sym.id, sev: sev, label: loc.id + '/' + sym.id + (sev ? '@' + sev : '') }));
+    }));
+    const uncoverable = [];
+    leaves.forEach((leaf) => {
+      const got = cat.triageCatalogRecords({ location: leaf.loc, symptom: leaf.sym, severity: leaf.sev });
+      const ids = cat.triageLeafIds(leaf.loc, leaf.sym, leaf.sev);
+      if (!got.length || got.length !== ids.length) uncoverable.push(leaf.label + ' (' + ids.length + ' ids → ' + got.length + ' found)');
+    });
+    t.assert(leaves.length >= 35, 'the tree carries every leaf it claims (' + leaves.length + ')');
+    t.assert(uncoverable.length === 0,
+      'EVERY leaf names a record the catalogue holds, so no question can dead-end (uncoverable: ' + (uncoverable.join(', ') || 'none') + ')');
+    // And the shape of the resolver itself: it returns the leaf in order.
+    const leak = cat.triageCatalogRecords({ location: 'camp', symptom: 'leak' });
+    t.assert(leak.length > 0 && leak[0].id === 'advice-rain-tent-leakage',
+      'triageCatalogRecords resolves a leaf in leaf order (camp/leak leads with the leak record)');
+    t.assert(cat.triageCatalogRecords({ location: 'camp', symptom: 'leak' })[0].steps.length > 0,
+      'and the record it resolves is the real one, with its steps');
+    // The panel's answer prefers the TRIP's record, then the catalogue's.
+    t.assert(cat.triageMatch(pool, { location: 'camp', symptom: 'leak' }).length === 0
+      && cat.triageCatalogRecords({ location: 'camp', symptom: 'leak' }).length > 0,
+      'a dry trip carries no leak record and still has one available from the catalogue — the case the fix exists for');
   }
 
   const ok = t.report();

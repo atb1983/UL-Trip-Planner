@@ -107,17 +107,21 @@
  * re-render that mount() and refresh() each perform, and it covers either host
  * AND either view.
  *
-* THE FIRST AID KIT IS A MODAL, NOT A CARD. The kit is COMPOSED per trip
+ * THE FIRST AID KIT IS A MODAL, NOT A CARD. The kit is COMPOSED per trip
  * (duration x conditions x companions) by FirstAidKit.mjs, so it cannot come from
  * the catalogue; it reaches the panel through
  * src/services/travel-helper-first-aid-bridge.mjs as ONE card whose `lines` are
  * the plan's own rows (item, count, packed grams, why), listed by `_kitItemsHtml`
- * under a "What to bring" head that repeats the totals. Reading a dozen packing
- * lines inside the advice list is what made the pane feel long, so the list
- * carries a single ENTRY (`_kitEntryHtml`: the kit's name + its own totals) and
- * the detail opens in the app's shared modal (`_openKitModal`), which lists the
- * lines, the plan's read-first notes and one action. Two guards keep that link
- * honest:
+ * under a "What to bring" head that repeats the totals.
+ *
+ * Reading a dozen packing lines inside the advice list is what made the pane feel
+ * long, and a packing plan is not advice — so the LIST carries nothing for the
+ * kit at all (user request 2026-10-16). The HERO's kit button opens the app's
+ * shared modal (`_openKitModal`), which lists the lines, the plan's read-first
+ * notes and the one action. ONE control for the whole feature, in the one surface
+ * that already pinned it.
+ *
+ * Two guards keep that honest:
  *   • The catalogue ALSO lists a `first-aid-kit-plan` placeholder (a static
  *     one-line summary, no steps) written as the seam for this feature. When the
  *     bridge answers with the real card, `_getContextAndItems` drops the
@@ -127,12 +131,10 @@
  *     dependency rather than a crash. The include of the bridge module in
  *     index-shell.html is what makes the real card arrive at all — the panel has
  *     always been a classic include, so it reads the bridge off `window`.
- *   • The entry is chrome, not a card: it carries no filter hooks, is never
- *     hidden, and its category is deliberately NOT fed to the pill row (there
- *     would be nothing for a `first-aid` pill to filter to). The HERO keeps its
- *     own "Add to Closet" action beside the pinned SOS button (user request:
- *     "first aid kit should be part of banner hero"), so filing the kit never
- *     needs the modal — the modal is for READING it.
+ *   • The kit is not a card, so its category is deliberately NOT fed to the pill
+ *     row: there would be nothing for a `first-aid` pill to filter to. The HERO is
+ *     where the kit lives — one button beside the pinned SOS button that opens the
+ *     modal, and the modal carries the Add to Closet action.
  *
  * CSS lives in src/panels/TravelHelperPanel.css (included by index-shell.html), not
  * in an injected `<style>` string — the extraction migration described there.
@@ -268,11 +270,23 @@
 
   /** The same trip facts as plain text, for the full hero's stat row — a stat
    *  chip cannot carry the condensed line's `<br><em>` note. */
+  /** The hero's third stat: WHEN this trip is, in words a reader can use.
+   *
+   *  It used to print the two internal facts bare — `Planned • Fall` — under a
+   *  compass glyph, which is the Lost/Nav issue chip's own emoji: the same glyph
+   *  meaning "your trip" in the hero and "you are lost" in the chip row. And
+   *  "Planned" is the trip state machine's `pre-deploy` renamed, which means
+   *  nothing to a reader who does not know the machine exists.
+   *
+   *  So: one string that names the subject ("Trip: …"), filled from the SAME two
+   *  phase/season values, with a glyph that is not already spoken for.
+   */
   function _contextStat(ctx) {
     if (!ctx || !ctx.hasTrip) return _t('travelHelper.panel.noTrip', 'No active trip — general advice only');
     var parts = _contextParts(ctx);
     if (!parts.length) return _t('travelHelper.panel.noWeather', '(no live forecast)');
-    return parts.join(' • ');
+    return _t('travelHelper.panel.tripState', 'Trip: {facts}')
+      .replace('{facts}', parts.join(' · '));
   }
 
   // ── Category pills ──────────────────────────────────────────────────────
@@ -650,32 +664,6 @@
     '</div>';
   }
 
-  /** The kit's ONE entry in the list, where the inline section used to be (spec
-   *  §5.5, user direction 2026-10-16: the detail moves into a modal).
-   *
-   *  It is a button, not a card: it opens the kit's own view rather than
-   *  filtering anything, so it carries no `data-tvh-*` filter hooks and is never
-   *  hidden by a category, an issue chip or the search field. Labelled with the
-   *  kit's glyph, its name and its OWN totals — the same `_kitFacts` the hero
-   *  button quotes, so the two can never disagree about the number. */
-  function _kitEntryHtml(rec) {
-    var name = _t('travelHelper.panel.firstAidEntry', 'Your First Aid Kit');
-    var meta = _kitFacts(rec && rec.kit);
-    var open = _t('travelHelper.panel.firstAidOpen', 'Open the kit: what to bring, and how to add it to your closet');
-    // No aria-label: the button's own visible text IS its accessible name, and
-    // composing one from the name + the totals + the affordance would mean a
-    // text attribute built from concatenated values (AGENTS.md §3.6). The hint is
-    // `title`, one escaped dictionary string.
-    return '<button type="button" class="tvh-kit-entry" data-tvh-kit-open' +
-      ' title="' + _esc(open) + '">' +
-      '<span class="tvh-kit-entry-ico" aria-hidden="true">' + _emojiGlyph(rec && rec.emoji) + '</span>' +
-      '<span class="tvh-kit-entry-txt">' +
-        '<span class="tvh-kit-entry-label">' + _esc(name) + '</span>' +
-        '<span class="tvh-kit-entry-meta">' + _esc(meta) + '</span>' +
-      '</span>' +
-    '</button>';
-  }
-
   /** The kit modal's body: the totals, the CONTENTS line by line (each with the
    *  kit's own note on why it is in the plan), the plan's read-first notes, and
    *  the one action that files it.
@@ -736,17 +724,21 @@
    *  2.5.3 label-in-name), which adds the closet destination the visible line
    *  cannot fit. */
   function _kitHeroActionHtml(kitCard) {
-    var label = _t('travelHelper.panel.firstAidAddToCloset', 'Add to Closet');
-    var name = (kitCard.title && kitCard.title.en) ? kitCard.title.en : _str(kitCard.title);
+    var name = _t('travelHelper.panel.firstAidEntry', 'Your First Aid Kit');
     var facts = _kitFacts(kitCard.kit);
-    var meta = name + (facts ? ' · ' + facts : '');
-    var a11y = meta + ' — ' + label;
-    return '<button type="button" class="tvh-hero-kit"' + _kitActionAttrs(kitCard) +
-      ' aria-label="' + _esc(a11y) + '" title="' + _esc(a11y) + '">' +
+    // ONE kit control, and it lives in the hero (user request 2026-10-16). The
+    // advice list carries nothing for the kit: a packing plan is not advice, and
+    // the row it used to hold was the one thing in that list a reader could not
+    // act on. This button opens the modal, which lists what to bring and carries
+    // the Add to Closet action — so the hero is both the entry point and the
+    // place the action is filed from, with no second control to learn.
+    var open = _t('travelHelper.panel.firstAidOpen', 'What to bring, and how to add it to your closet');
+    return '<button type="button" class="tvh-hero-kit" data-tvh-kit-open' +
+      ' title="' + _esc(open) + '">' +
       '<span class="tvh-hero-kit-ico" aria-hidden="true">' + _emojiGlyph(kitCard.emoji) + '</span>' +
       '<span class="tvh-hero-kit-txt">' +
-        '<span class="tvh-hero-kit-label">' + _esc(label) + '</span>' +
-        '<span class="tvh-hero-kit-meta">' + _esc(meta) + '</span>' +
+        '<span class="tvh-hero-kit-label">' + _esc(name) + '</span>' +
+        '<span class="tvh-hero-kit-meta">' + _esc(facts) + '</span>' +
       '</span>' +
     '</button>';
   }
@@ -947,13 +939,11 @@
 
     var em = _sectionCards(emergency, 'emergency', cat, compact);
     var tp = _sectionCards(tips, 'tips', cat, compact);
-    // The First Aid Kit is a MODAL, not a card (spec §5.5, user direction
-    // 2026-10): it is a packing plan, not a piece of advice, and reading a dozen
-    // line items inside the advice list was what made the pane feel long. So the
-    // list carries ONE entry — the kit's name and its own totals — and the detail
-    // opens in the shared modal. The entry is CHROME, not a row: it is never
-    // filtered, so it does not enter the "+N more" arithmetic either.
-    var kitCards = (data.firstAidKit && data.firstAidKit.cards) || [];
+    // The First Aid Kit is not in this list at all (spec §5.5, user request
+    // 2026-10-16): it is a packing plan, not a piece of advice, and the row that
+    // used to sit here was the one control in the list a reader could not act on.
+    // The HERO owns it — one button that opens the modal, which lists the contents
+    // and carries Add to Closet. Nothing below counts it, because it is not here.
     // The note answers "did the filter leave anything?", so it counts EVERY card
     // the filter kept — all groups, since a category can match an emergency
     // card (a 'cold' selection keeps the hypothermia card) and the note must not
@@ -971,9 +961,6 @@
         _esc(_t('travelHelper.panel.emergency', 'Emergency')) + '</div>';
       html += em.html;
     }
-
-    if (kitCards.length) html += _kitEntryHtml(kitCards[0]);
-
     // The "nothing matches" note stays in the DOM with its `hidden` state set
     // from the render, so the filter flips an attribute instead of re-rendering.
     html += '<div class="tvh-empty"' + (visibleCards > 0 ? ' hidden' : '') + '>' +
@@ -1062,7 +1049,7 @@
           '<span class="tvh-hero-stat">🚨 <strong>' + emergency.length + '</strong> ' +
             _esc(_t('travelHelper.panel.statEmergency', 'emergency')) + '</span>' +
           '<span class="tvh-hero-sep" aria-hidden="true">•</span>' +
-          '<span class="tvh-hero-stat">🧭 ' + _esc(_contextStat(ctx)) + '</span>' +
+          '<span class="tvh-hero-stat">📅 ' + _esc(_contextStat(ctx)) + '</span>' +
         '</div>' +
       '</div>' +
       _renderHeroActions(data) +
@@ -1087,11 +1074,14 @@
   function _renderHeroActions(data) {
     var kitCards = (data.firstAidKit && data.firstAidKit.cards) || [];
     var html = '<div class="tvh-hero-actions">';
-    if (kitCards.length) html += _kitHeroActionHtml(kitCards[0]);
-    // Drawn only when the catalogue publishes the TREE: same rule the issue chips
-    // follow. A button whose every question is missing is a dead control, and the
-    // hero is the one row that must not carry one.
+    // URGENCY LEADS, then the kit, then SOS last (user request 2026-10-16).
+    // "I have a problem" is someone who needs help NOW; filing a kit is a
+    // planning task for later. The order used to lead with the kit, because that
+    // was the action this row was built for — which ranked a planning button
+    // above the safety one, in the row the sheet pins above everything else.
+    // SOS keeps the rightmost slot it has always owned.
     if (_triageApi()) html += _triageHeroActionHtml();
+    if (kitCards.length) html += _kitHeroActionHtml(kitCards[0]);
     html += '<button type="button" class="tvh-sos-btn tvh-sos-btn--hero" data-tvh-sos>' +
         _esc(_sosLabel()) +
       '</button>';
@@ -1117,13 +1107,18 @@
    *  pressed on screen is exactly what is filtering the cards.
    */
   function _renderChipSwitch() {
+    // BOTH buttons always carry aria-pressed. Rendering it only on the selected
+    // one (as this first did) leaves the unselected button with no state at all,
+    // which a screen reader announces as a plain button — a toggle whose pressed
+    // state is invisible until you press it. Found by the browser spec; the unit
+    // suite asserted the class and missed the missing attribute.
     return '<div class="tvh-chip-switch" role="group" aria-label="' +
       _esc(_t('travelHelper.panel.chipMode', 'What the advice chips answer')) + '">' +
       '<button type="button" class="tvh-chip-mode" data-tvh-chip-mode="category"' +
-        (_chipMode === 'issue' ? '' : ' aria-pressed="true"') + '>' +
+        (_chipMode === 'category' ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' +
         _esc(_t('travelHelper.panel.chipModeCategory', 'Category')) + '</button>' +
       '<button type="button" class="tvh-chip-mode" data-tvh-chip-mode="issue"' +
-        (_chipMode === 'issue' ? ' aria-pressed="true"' : '') + '>' +
+        (_chipMode === 'issue' ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' +
         _esc(_t('travelHelper.panel.chipModeIssue', 'What went wrong')) + '</button>' +
       '</div>';
   }
@@ -1241,6 +1236,30 @@
     return html;
   }
 
+  /** The records a triage answer is drawn from, in preference order: the trip's
+   *  own list first, then the catalogue's.
+   *
+   *  These are two different questions and they were being answered from one pool,
+   *  which is why a dry night could offer "The tent is leaking" and then say the
+   *  catalogue had nothing for it: the leak records are gated on `rain`, the
+   *  forecast did not mention rain, and the answer came back empty. Measured on
+   *  the shipped tree: 14 of 35 leaves were empty for a plain dry active trip.
+   *
+   *  - WHICH question to ask is a property of the TRIP. `triageLocationAnswers`
+   *    still decides that from the trip's records, so a reader with no dog is
+   *    never asked about their dog.
+   *  - WHAT TO DO about it is a property of the CATALOGUE. Their tent is leaking
+   *    now, and the advice exists; the fact that this trip's digest never
+   *    surfaced it is a ranking problem, not an answer.
+   */
+  function _triageAnswer(state, data) {
+    var api = _triageApi();
+    if (!api) return [];
+    var fromTrip = api.triageMatch(_triageRecords(data), state);
+    if (fromTrip.length) return fromTrip;
+    return api.triageCatalogRecords ? api.triageCatalogRecords(state) : [];
+  }
+
   /** The triage view's body. Split out from the view wrapper so a press can
    *  repaint ONE container: the surrounding sheet, its scroll position and the
    *  reader's place in it all survive, which an `innerHTML` rewrite of the whole
@@ -1286,7 +1305,7 @@
           _t('travelHelper.triage.severity.' + sevs[v], sevs[v]));
       }
     } else {
-      var matched = api.triageMatch(records, state);
+      var matched = _triageAnswer(state, data);
       question = _t('travelHelper.triage.answer', 'Do this first');
       if (matched.length) {
         options = '<div class="tvh-triage-answer">' + _triageAnswerHtml(matched) + '</div>';

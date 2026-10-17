@@ -430,44 +430,7 @@
   white-space: nowrap;
 }
 
-/* ── First Aid Kit card action ────────────────────────────────────────── */
-/* The kit's ENTRY in the list (see _kitEntryHtml): one row that opens the kit's
-   modal. It is a control, not a card — no filter hooks, never hidden — so it is
-   drawn as a full-width row between the emergency block and the tips, with the
-   kit's own totals beside its name. Same amber as the action it leads to, so the
-   two read as one feature. */
-.tvh-kit-entry {
-  width: 100%;
-  min-width: 0;
-  margin: 0 0 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
-  text-align: left;
-  font-family: inherit;
-  color: var(--warning, #f59e0b);
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  border-radius: 10px;
-  cursor: pointer;
-}
-.tvh-kit-entry:hover {
-  background: rgba(245, 158, 11, 0.16);
-  color: var(--text-primary, #f8fafc);
-}
-.tvh-kit-entry:focus-visible {
-  outline: 2px solid var(--warning, #f59e0b);
-  outline-offset: 2px;
-}
-.tvh-kit-entry-ico { font-size: 16px; line-height: 1; }
-.tvh-kit-entry-txt { display: flex; flex-direction: column; min-width: 0; }
-.tvh-kit-entry-label { font-size: 12px; font-weight: 700; }
-.tvh-kit-entry-meta {
-  font-size: 10px;
-  color: var(--text-tertiary, #64748b);
-}
+/* ── First Aid Kit: the modal body + its action ─────────────────────── */
 /* The kit MODAL's body (see _kitModalHtml): the contents list, the plan's
    read-first notes, then the one action. */
 .tvh-kit-modal .tvh-kit-items { margin-bottom: 10px; }
@@ -479,10 +442,9 @@
   color: var(--text-secondary, #94a3b8);
 }
 
-/* "Add to Closet" (see _kitActionHtml + _addKitToCloset). A pill-shaped text
-   button at the card's type scale — the .ul-btn-* primitives are built for
-   panel toolbars, not for the inside of an advice card, and this is the only
-   card action the panel has. Reachable by keyboard (it is a real <button>), with
+/* "Add to Closet", inside the kit modal (see _kitActionHtml + _addKitToCloset).
+   A pill-shaped text button at the panel's type scale — the .ul-btn-* primitives
+   are built for panel toolbars, not for the inside of a dialog. Reachable by keyboard (it is a real <button>), with
    the visible focus ring and the 44px touch target the other controls here use. */
 .tvh-kit-actions { margin-top: 8px; }
 .tvh-kit-add {
