@@ -5220,6 +5220,65 @@ function helperAdviceMatchesIssue(advice, issueId) {
   return false;
 }
 
+// ── Activity pills ───────────────────────────────────────────────────────
+// The filter bar's THIRD vocabulary, and the only one that speaks the app's own
+// activity words instead of the advice's: "which activity am I doing?" answered
+// from the canonical four (`GearKit.ACT_ID_LABELS` — hiking / walk / running /
+// cycling, the ids the Trip Designer stores).
+//
+// `keys` are the RECORD stems each pill answers for, and that mapping is the
+// whole reason this table lives HERE and not in the panel. The records are
+// written in stems (`applies.activity: ['hike']`, `['bike']`) while the app's
+// vocabulary is ids, and the first draft of this row asked for `hiking` and
+// `cycling` against records declaring `hike` and `bike` — so three of the four
+// pills could never match a record, and the fourth ("Walk") matched only the 12
+// walk-stem records while hiding every other activity. Two vocabularies, one
+// translation table, declared next to the records it reads.
+//
+// The glyphs are `GearKit.ACT_BASE_ICONS` — the same four the rest of the app
+// draws for these activities — carried as data rather than looked up, so the
+// row renders the same in a host that has not loaded the gear engine.
+//
+// `keys` MAY carry extra spellings ('hike' and 'hiking'), and the test refuses a
+// record token that no pill claims, or that two pills claim: the mapping is a
+// partition, so a pill cannot be dead and a record cannot be unreachable.
+var HELPER_ACTIVITIES = [
+  { id: 'hiking', emoji: '\uD83C\uDFD4\uFE0F', keys: ['hike', 'hiking'] },
+  { id: 'walk', emoji: '\uD83D\uDEB6', keys: ['walk', 'walking'] },
+  { id: 'running', emoji: '\uD83C\uDFC3', keys: ['run', 'running'] },
+  { id: 'cycling', emoji: '\uD83D\uDEB4', keys: ['bike', 'cycling'] }
+];
+
+/** The record stems one activity pill answers for, or null for an id this table
+ *  does not publish (fail closed, like the panel's `_issueTags`). */
+function helperActivityKeys(activityId) {
+  for (var i = 0; i < HELPER_ACTIVITIES.length; i++) {
+    if (HELPER_ACTIVITIES[i].id === activityId) return HELPER_ACTIVITIES[i].keys || [];
+  }
+  return null;
+}
+
+/** Does a record survive the selected activity pill? `''` / `'all'` keeps
+ *  everything; an unknown id keeps NOTHING (a pill whose id drifted must show an
+ *  empty list the test catches, not the whole catalogue).
+ *
+ *  An exact token match against `keys` — deliberately NOT `helperActivityMatches`,
+ *  which runs the OTHER direction: it asks whether a TRIP's label satisfies a
+ *  record, and it resolves 'walk' to the `hike` key (walking is one of hiking's
+ *  aliases). Used here it would make the Walk pill claim every hike record. */
+function helperAdviceMatchesActivity(advice, activityId) {
+  if (!activityId || activityId === 'all') return true;
+  var keys = helperActivityKeys(activityId);
+  if (!keys) return false;
+  if (!advice) return false;
+  var have = (advice.applies && advice.applies.activity) || [];
+  if (!Array.isArray(have)) return false;
+  for (var i = 0; i < have.length; i++) {
+    if (keys.indexOf(String(have[i] == null ? '' : have[i]).toLowerCase()) >= 0) return true;
+  }
+  return false;
+}
+
 /** Urgency is the SOS claim the escalation chain already trusts — NOT a second
  *  reading of `priority`, which stays a ranking. Only a record that asks for
  *  the SOS flow is "urgent". */
@@ -5228,12 +5287,14 @@ function helperAdviceIsUrgent(advice) {
 }
 
 /** The ONE filter predicate, shared by the panel and its tests: category (the
- *  existing pill row), issue chip, and the urgency toggle. Search stays in the
- *  panel because it matches RENDERED text, which is a locale question. */
+ *  existing pill row), issue chip, the activity pill and the urgency toggle.
+ *  Search stays in the panel because it matches RENDERED text, which is a locale
+ *  question. */
 function helperAdvicePasses(advice, filters) {
   filters = filters || {};
   if (filters.category && filters.category !== 'all' && advice.category !== filters.category) return false;
   if (filters.issue && !helperAdviceMatchesIssue(advice, filters.issue)) return false;
+  if (filters.activity && !helperAdviceMatchesActivity(advice, filters.activity)) return false;
   if (filters.urgentOnly && !helperAdviceIsUrgent(advice)) return false;
   return true;
 }
@@ -5509,6 +5570,9 @@ if (typeof window !== 'undefined') {
     triageLocationAnswers: triageLocationAnswers,
     HELPER_TAGS: HELPER_TAGS,
     helperAdviceMatchesIssue: helperAdviceMatchesIssue,
+    HELPER_ACTIVITIES: HELPER_ACTIVITIES,
+    helperActivityKeys: helperActivityKeys,
+    helperAdviceMatchesActivity: helperAdviceMatchesActivity,
     helperAdviceIsUrgent: helperAdviceIsUrgent,
     helperAdvicePasses: helperAdvicePasses,
     HELPER_CATEGORIES: HELPER_CATEGORIES,
@@ -5523,6 +5587,7 @@ export {
   helperAdviceApplies, resolveHelperContext, pickHelperAdviceForTrip,
   CATALOGUE_OFFLINE, HELPER_CATEGORIES, HELPER_ITEMS, HELPER_APPLIES_KEYS,
   HELPER_ISSUES, HELPER_TAGS, helperAdviceMatchesIssue, helperAdviceIsUrgent, helperAdvicePasses,
+  HELPER_ACTIVITIES, helperActivityKeys, helperAdviceMatchesActivity,
   HELPER_TRIAGE, triageLocation, triageSymptom, triageLeafIds, triageMatch, triageCatalogRecords, triageLocationAnswers,
   helperActivityMatches, ACTIVITY_ALIASES
 };

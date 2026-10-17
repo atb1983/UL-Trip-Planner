@@ -557,6 +557,113 @@ function tipsCtx(opts) {
       'a dry trip carries no leak record and still has one available from the catalogue — the case the fix exists for');
   }
 
+  // ── 8. The activity pill vocabulary ──────────────────────────────────────
+  // The filter bar's activity row asks "which activity am I doing?" in the APP's
+  // ids (hiking / walk / running / cycling, from GearKit.ACT_ID_LABELS) while
+  // the records declare STEMS (`applies.activity: ['hike']`, `['bike']`).
+  // HELPER_ACTIVITIES is the translation, and it is the piece that was wrong
+  // when the row was first written: pills keyed on `hiking`/`cycling` against
+  // `hike`/`bike` records mean three of four pills could never match anything and
+  // the fourth hid every other activity. These assertions make the mapping a
+  // contract rather than a comment:
+  console.log('\nactivity pills: the app\'s ids map onto the records\' stems, both ways');
+  {
+    const cat = adviceCtx({ draft: DRAFT, phase: 'pre-deploy' }).api;
+    const items = cat.HELPER_ITEMS;
+    const acts = cat.HELPER_ACTIVITIES;
+
+    t.assert(Array.isArray(acts) && acts.length === 4,
+      'the vocabulary publishes the four canonical activities (got ' + (acts ? acts.length : 0) + ')');
+    const APP_IDS = ['hiking', 'walk', 'running', 'cycling'];
+    t.assert(acts.map((a) => a.id).join(',') === APP_IDS.join(','),
+      'and they are GearKit.ACT_ID_LABELS\' own ids, in its order (got '
+        + acts.map((a) => a.id).join(',') + ')');
+    t.assert(acts.every((a) => a.emoji && a.emoji.indexOf('\uFFFD') < 0),
+      'every pill carries a glyph the renderer can print');
+    t.assert(acts.every((a) => Array.isArray(a.keys) && a.keys.length),
+      'every pill declares the record stems it answers for');
+
+    // The partition: every stem a record actually declares is claimed by exactly
+    // ONE pill. Zero is a pill that cannot reach the record; two is a pill that
+    // reaches records it does not answer for. Either way the row lies.
+    const claims = {};
+    acts.forEach((a) => (a.keys || []).forEach((k) => {
+      claims[k] = (claims[k] || 0) + 1;
+    }));
+    const doubleClaimed = Object.keys(claims).filter((k) => claims[k] > 1);
+    t.assert(doubleClaimed.length === 0,
+      'no stem is claimed by two pills (double: ' + (doubleClaimed.join(', ') || 'none') + ')');
+    const unclaimed = [];
+    const used = {};
+    items.forEach((r) => {
+      const list = (r.applies && r.applies.activity) || [];
+      list.forEach((tok) => {
+        const k = String(tok).toLowerCase();
+        if (used[k]) return;
+        used[k] = true;
+        if (!claims[k]) unclaimed.push(k + ' (' + r.id + ')');
+      });
+    });
+    t.assert(unclaimed.length === 0,
+      'every stem a record declares is claimed by a pill (unclaimed: ' + (unclaimed.join(', ') || 'none') + ')');
+
+    // Every pill reaches records — a pill that matches nothing is a dead control.
+    const dead = acts.filter((a) => !items.some((r) => cat.helperAdviceMatchesActivity(r, a.id)));
+    t.assert(dead.length === 0,
+      'every activity pill matches at least one record (dead: ' + (dead.map((a) => a.id).join(', ') || 'none') + ')');
+    // …and the counts are the ones the record tranches actually shipped. A pill
+    // that quietly reached 1 record would be a row of dead-looking controls over
+    // the whole cycling tranche, so the floor is measured, not assumed.
+    const counts = {};
+    acts.forEach((a) => { counts[a.id] = items.filter((r) => cat.helperAdviceMatchesActivity(r, a.id)).length; });
+    t.assert(counts.cycling >= 60 && counts.hiking >= 30 && counts.running >= 15 && counts.walk >= 10,
+      'each pill reaches its tranche (cycling=' + counts.cycling + ', hiking=' + counts.hiking
+        + ', running=' + counts.running + ', walk=' + counts.walk + ')');
+
+    // The stem translation itself, stated as behaviour: a cycling pill keeps the
+    // bike-stem records and drops the hike-only ones, and the two never overlap
+    // by accident.
+    const bikeRec = items.find((r) => (r.applies.activity || []).indexOf('bike') >= 0);
+    const hikeRec = items.find((r) => {
+      const a = r.applies.activity || [];
+      return a.indexOf('hike') >= 0 && a.indexOf('bike') < 0;
+    });
+    t.assert(!!bikeRec && cat.helperAdviceMatchesActivity(bikeRec, 'cycling') === true
+      && cat.helperAdviceMatchesActivity(bikeRec, 'hiking') === false,
+      "a record declaring ['bike'] answers the cycling pill and not the hiking one");
+    t.assert(!!hikeRec && cat.helperAdviceMatchesActivity(hikeRec, 'hiking') === true
+      && cat.helperAdviceMatchesActivity(hikeRec, 'cycling') === false,
+      "and a record declaring ['hike'] the other way round");
+    const both = items.find((r) => {
+      const a = r.applies.activity || [];
+      return a.indexOf('hike') >= 0 && a.indexOf('bike') >= 0;
+    });
+    t.assert(!both || (cat.helperAdviceMatchesActivity(both, 'hiking')
+      && cat.helperAdviceMatchesActivity(both, 'cycling')),
+      'a record declaring BOTH stems answers both pills (' + (both ? both.id : 'none to check') + ')');
+
+    // Fail-closed edges, because the row's state survives re-renders.
+    t.assert(items.every((r) => cat.helperAdviceMatchesActivity(r, 'all')),
+      "'all' keeps every record (the row's no-selection state)");
+    t.assert(items.every((r) => cat.helperAdviceMatchesActivity(r, '')),
+      'and so does an empty selection');
+    t.assert(items.every((r) => cat.helperAdviceMatchesActivity(r, 'skiing') === false),
+      "an id the vocabulary does not publish keeps NOTHING (it is not 'the whole list')");
+    t.assert(cat.helperAdviceMatchesActivity({ applies: {} }, 'hiking') === false,
+      'a record that declares no activity is not "hiking advice"');
+    t.assert(cat.helperAdviceMatchesActivity(null, 'hiking') === false, 'a missing record matches nothing');
+    t.assert(cat.helperActivityKeys('cycling').indexOf('bike') >= 0
+      && cat.helperActivityKeys('skiing') === null,
+      'helperActivityKeys publishes the stems for a known id and null for an unknown one');
+
+    // The predicate and the shared filter predicate agree — the panel has ONE
+    // rule for "does this card survive", and the exported one is that rule.
+    const sample = items.filter((r) => cat.helperAdviceMatchesActivity(r, 'cycling')).slice(0, 20);
+    t.assert(sample.every((r) => cat.helperAdvicePasses(r, { activity: 'cycling' }))
+      && sample.every((r) => cat.helperAdvicePasses(r, {})),
+      'helperAdvicePasses reads the activity pill like the rest of the filters');
+  }
+
   const ok = t.report();
   process.exit(ok ? 0 : 1);
 })();

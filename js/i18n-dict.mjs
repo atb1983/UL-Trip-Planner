@@ -6782,26 +6782,36 @@ const TD_ATTR_BRIDGE_DICT = {
     // (the SOS claim, not a priority number).
     'travelHelper.panel.urgentOnly': 'Urgent only',
     'travelHelper.panel.urgentHelp': 'Advice that calls emergency services',
+    // The ADVICE-SCOPE pill (All advice / For this trip), which lives in the
+    // full sheet above the filter bar. These labels were rendered from literals
+    // before the keys existed, so Spanish readers saw English.
+    'travelHelper.panel.contextMode': 'Advice scope',
+    'travelHelper.panel.contextAll': 'All advice',
+    'travelHelper.panel.contextForTrip': 'For this trip',
+    // The condensed digest's active-filter strip: names only the filters that
+    // are on, each a button that clears itself.
+    'travelHelper.panel.activeFilters': 'Filters applied',
+    'travelHelper.panel.clearFilter': 'Clear {name} filter',
+
+    // The ACTIVITY pills: the filter bar's third vocabulary, "which activity am
+    // I doing?", in the app's own canonical four (GearKit.ACT_ID_LABELS) rather
+    // than an invented travel-helper one. Resolved from `travelHelper.activity.<id>`
+    // — the same shape as the issue chips above, because both rows are vocabularies
+    // the catalogue publishes (`HELPER_ISSUES`, `HELPER_ACTIVITIES`) and the panel
+    // renders. The ids are the app's, so the labels match every other activity
+    // picker in the app, and they are translated here because GearKit's own
+    // ACT_ID_LABELS are English-only.
+    'travelHelper.activity.hiking': 'Hiking',
+    'travelHelper.activity.walk': 'Walk',
+    'travelHelper.activity.running': 'Running',
+    'travelHelper.activity.cycling': 'Cycling',
+    'travelHelper.panel.activities': 'Activity',
 
     // The TRIAGE assistant (spec §15.4): the hero's "I have a problem" flow.
     // The tree itself is a pointer table in the catalogue — ids only, no prose
     // — so every label below is resolved from `travelHelper.triage.<…>` by the
     // same prefix as the issue chips (`travelHelper.issue.<id>`).
-        // The activity pill row (spec §21): a labelled filter row below the category /
-    // issue rows. It is the one place the panel speaks the app's own activity
-    // vocabulary (hiking / walk / running / cycling) — the same set the
-    // TravelHelper catalogue names in `applies.activity` — so the row is "which
-    // activity am I doing?" answered from the canonical set, not an invented
-    // travel-helper vocabulary. Labels are the panel's own strings so the row
-    // renders in both hosts without depending on the catalogue's
-    // `actMeta(...).label` seam (which is the full widget's, not the panel's).
-    'travelHelper.pill.activity.all': 'All activities',
-    'travelHelper.pill.activity.hiking': 'Hiking',
-    'travelHelper.pill.activity.walk': 'Walk',
-    'travelHelper.pill.activity.running': 'Running',
-    'travelHelper.pill.activity.cycling': 'Cycling',
-    'travelHelper.pill.activity.row': 'Activity',
-'travelHelper.panel.triageStart': 'I have a problem',
+    'travelHelper.panel.triageStart': 'I have a problem',
     'travelHelper.panel.triageStartHelp': 'Answer two or three questions and we will show you what to do',
     'travelHelper.panel.triageStartA11y': 'I have a problem — answer two or three questions and we will show you what to do',
     'travelHelper.triage.lead': 'Answer two or three questions and we will show you the advice that fits this trip.',
@@ -6970,16 +6980,27 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.issue.camp': 'Campamento',
     'travelHelper.panel.urgentOnly': 'Solo urgente',
     'travelHelper.panel.urgentHelp': 'Consejos que llaman a los servicios de emergencia',
+    // La píldora de ALCANCE (Todos los consejos / Para este viaje), que vive en
+    // la hoja completa sobre la barra de filtros.
+    'travelHelper.panel.contextMode': 'Alcance del consejo',
+    'travelHelper.panel.contextAll': 'Todos los consejos',
+    'travelHelper.panel.contextForTrip': 'Para este viaje',
+    // La franja de filtros activos del resumen: nombra solo los filtros que
+    // están puestos, y cada uno se quita con su propio botón.
+    'travelHelper.panel.activeFilters': 'Filtros aplicados',
+    'travelHelper.panel.clearFilter': 'Quitar el filtro {name}',
+    // Las píldoras de ACTIVIDAD: el tercer vocabulario de la barra de filtros,
+    // «¿qué actividad hago?», en las cuatro canónicas de la app
+    // (GearKit.ACT_ID_LABELS) y no en un vocabulario inventado aquí.
+    'travelHelper.activity.hiking': 'Senderismo',
+    'travelHelper.activity.walk': 'Caminata',
+    'travelHelper.activity.running': 'Carrera',
+    'travelHelper.activity.cycling': 'Ciclismo',
+    'travelHelper.panel.activities': 'Actividad',
     // El asistente de TRIAJE (spec §15.4): el flujo «Tengo un problema» del
     // hero. El árbol es una tabla de punteros en el catálogo —solo ids, sin
     // prosa— así que cada etiqueta se resuelve desde `travelHelper.triage.<…>`.
-        'travelHelper.pill.activity.all': 'Todas las actividades',
-    'travelHelper.pill.activity.hiking': 'Senderismo',
-    'travelHelper.pill.activity.walk': 'Caminata',
-    'travelHelper.pill.activity.running': 'Carrera',
-    'travelHelper.pill.activity.cycling': 'Ciclismo',
-    'travelHelper.pill.activity.row': 'Actividad',
-'travelHelper.panel.triageStart': 'Tengo un problema',
+    'travelHelper.panel.triageStart': 'Tengo un problema',
     'travelHelper.panel.triageStartHelp': 'Responde dos o tres preguntas y te mostraremos qué hacer',
     'travelHelper.panel.triageStartA11y': 'Tengo un problema: responde dos o tres preguntas y te mostraremos qué hacer',
     'travelHelper.triage.lead': 'Responde dos o tres preguntas y te mostraremos el consejo que encaja con este viaje.',

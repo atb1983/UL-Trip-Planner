@@ -812,7 +812,20 @@
     location: 'plugin',
     surfaces: {
       sidebar: [
-        { mode: 'deployed', tab: 'travelHelper', label: 'Travel Helper' }
+        { mode: 'deployed', tab: 'travelHelper', label: 'Travel Helper' },
+        // The DASHBOARD rail too (user request 2026-10-17: the same button,
+        // the same place — "just above the preferences button"). It is a
+        // footer-pinned tab in both modes: `DASHBOARD_FOOTER_TOOL_TAB_IDS` in
+        // src/shell/chrome/RailMounts.mjs paints it in the rail's pinned footer
+        // above Preferences and marks it pinned, so the ⋯ menu cannot offer a
+        // reorder or a hide for a button whose position is fixed.
+        //
+        // Declared on BOTH modes because the two rails read different lists:
+        // `renderRail` only paints what `buildDashboardTabs()` returns for
+        // dashboard mode and what DEPLOYED_TABS holds for deployed mode, so a
+        // `deployed`-only declaration is invisible on the dashboard (the
+        // `insights` case in deployed-rail-declared-tabs.tests.js).
+        { mode: 'dashboard', tab: 'travelHelper', label: 'Travel Helper' }
       ],
       widget: [
         // One grid column, like every sibling card (user request 2026-10): the

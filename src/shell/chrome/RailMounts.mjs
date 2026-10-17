@@ -45,6 +45,22 @@ const PINNED_TOP = [
 const PINNED_BOTTOM = [
   { id: 'preferences', icon: '⚙️', label: 'Preferences', separator: true },
 ];
+
+// Dashboard tabs that paint in the FIXED footer block instead of a scrollable
+// category group — the same decision the deployed rail already makes, and for
+// the same reason: Travel Helper is the SAFETY surface, and as one entry among
+// plugin-category groups it was the button a long list could push out of reach.
+//
+// The tab itself is not declared here. It comes from the plugin catalogue like
+// every other dashboard tab (fixtures/plugin-surfaces.json5 declares
+// `{ mode: 'dashboard', tab: 'travelHelper' }`), so switching the plugin off
+// removes the button — the same ownership rule the deployed rail's plugin gate
+// already enforces. This list only says WHERE it is painted.
+//
+// The tab is marked `pinned` in `applyVisibility` below, because a footer-pinned
+// tab cannot honour what the customize menu offers it: a drag handle or a hide
+// toggle for a button whose position is fixed is a control that does nothing.
+const DASHBOARD_FOOTER_TOOL_TAB_IDS = ['travelHelper'];
 const FALLBACK_DASHBOARD_TABS = [
   // Last-resort boot/test fallback. When plugin metadata is available,
   // buildDashboardTabs() uses the owning plugin.category instead. These
@@ -174,7 +190,12 @@ function buildDashboardTabs(includeHidden) {
   // filtered out of the rendered rail.
   function applyVisibility(list) {
     const marked = list.map(function (t) {
-      const pinned = t.id === 'overview' || t.id === 'preferences';
+      // Pinned = "this tab keeps its place": the two structural controls plus
+      // whatever the footer paints (DASHBOARD_FOOTER_TOOL_TAB_IDS). A pinned tab
+      // is never hidden and carries no reorder affordance in the customize menu,
+      // which is the contract that menu's pin / aria-disabled state promises.
+      const pinned = t.id === 'overview' || t.id === 'preferences'
+        || DASHBOARD_FOOTER_TOOL_TAB_IDS.indexOf(t.id) !== -1;
       return Object.assign({}, t, {
         label: _railTabLabel(t),
         pinned: pinned,
@@ -952,8 +973,15 @@ function globalMountRail(container) {
       return '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>';
     };
 
-    const tabHtmlFor = (tab) => {
-      const subtext = _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
+    // `opts.footerSlot` renders the COPY WITHOUT the subtext: the footer's items
+    // are a fixed 48/52px tall (see the bottomHtml comments), so a two-line copy
+    // would be clipped by that height rather than fit it. The label keeps its
+    // data-i18n hook, so the locale walker reaches it exactly as before. Same
+    // shape as the deployed rail's footer button — the two rails share this
+    // renderer on purpose.
+    const tabHtmlFor = (tab, opts) => {
+      const footerSlot = !!(opts && opts.footerSlot);
+      const subtext = footerSlot ? '' : _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
       const labelHtml = escapeRailText(_railTabLabel(tab));
       const subtextHtml = escapeRailText(subtext);
       // Visual divider rendered BEFORE tabs marked with separator:true.
@@ -1001,8 +1029,16 @@ function globalMountRail(container) {
       const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
       const dashboardTab = tabList.find(function (tab) { return tab.id === 'overview'; });
       const preferencesTab = tabList.find(function (tab) { return tab.id === 'preferences'; });
+      // The footer-pinned tool tabs (Travel Helper) paint in the footer block,
+      // so they are kept OUT of the scrollable category groups — the same
+      // subtraction the deployed rail makes against DEPLOYED_FOOTER_TOOL_TAB_IDS,
+      // and for the same reason: a tab in both lists renders twice.
+      const footerToolTabs = tabList.filter(function (tab) {
+        return DASHBOARD_FOOTER_TOOL_TAB_IDS.indexOf(tab.id) !== -1;
+      });
       const middleTabs = tabList.filter(function (tab) {
-        return tab.id !== 'overview' && tab.id !== 'preferences';
+        return tab.id !== 'overview' && tab.id !== 'preferences'
+          && DASHBOARD_FOOTER_TOOL_TAB_IDS.indexOf(tab.id) === -1;
       });
 
       pinnedTopHtml = (dashboardTab ? tabHtmlFor(dashboardTab) : '');
@@ -1010,7 +1046,11 @@ function globalMountRail(container) {
       dashboardNavLabel = _railT('sidebar.list.dashboardNav', 'Dashboard navigation') + ': ' + Array.from(new Set(middleTabs.map(function (tab) {
         return tab.category || 'Other';
       }))).join(' · ');
+      // The footer reads "… Travel Helper ⚙ Preferences" from the top: the same
+      // order the deployed rail's footer paints, and the same reason — an
+      // emergency surface must not be the entry a long list scrolls away.
       bottomHtml = sepMarker
+        + footerToolTabs.map(function (tab) { return tabHtmlFor(tab, { footerSlot: true }); }).join('')
         + (preferencesTab ? tabHtmlFor(Object.assign({}, preferencesTab, { separator: false })) : '');
     } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';

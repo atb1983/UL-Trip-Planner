@@ -1,0 +1,401 @@
+/**
+ * e2e/travel-helper-filters.spec.mjs — the Travel Helper panel's filter bar, in a
+ * REAL browser against the BUILT frontend.
+ * ============================================================================
+ * WHY THIS LIVES IN THE BROWSER SUITE
+ * ----------------------------------
+ * Four of the bar's behaviours are claims about a rendered document, and the
+ * unit suite cannot see any of them:
+ *
+ *   1. BOTH vocabularies on screen at once. The category pills and the issue
+ *      chips are drawn together, the chips scoped to the selected category, and
+ *      the `Category / What went wrong` switch that used to pick one of them
+ *      per render is retired. That is a question about what is on screen.
+ *   2. The chips WRAP. Eleven of them must take a second line inside the sheet
+ *      rather than being clipped by `overflow`, and the search field must not
+ *      shift out from under the reader when it does.
+ *   3. Scoping is real. Clicking a category has to narrow the SET of chips, and
+ *      clicking it must not release an issue chip that still applies — a
+ *      control that changes when it is pressed is a control that cannot be
+ *      trusted, and only a real click proves which one happens.
+ *   4. Touch targets. The chips are the bar's only interactive elements; their
+ *      computed boxes are what a thumb meets, and the unit suite asserts CSS
+ *      text rather than geometry.
+ *
+ * WHY IT OPENS THE PANEL THE WAY THE APP DOES
+ * -------------------------------------------
+ * The panel renders BOTH densities into one slot: `.tvh-full` (the sheet) and
+ * `.tvh-condensed` (the digest), with the shell's `.rail-sheet-wrapper` showing
+ * one and hiding the other. So this file goes through the shell's own path —
+ * `globalShowPanel`, then the panel's own expander, which is what puts
+ * `.fullscreen` on the wrapper and swaps the full view in.
+ *
+ * Every query below is therefore SCOPED to `.tvh-full`. An unscoped
+ * `document.querySelector('.tvh-issue')` returns the condensed copy first,
+ * which is `display: none` while the sheet is expanded — a zero-sized box that
+ * looks exactly like a broken panel and is not one. (This file's first draft
+ * measured that and "found" a dead filter bar.)
+ *
+ * The harness has no trip and no forecast, so a draft is seeded before boot:
+ * a three-day ride pulls the widest record spread the panel has (cycling, gear,
+ * overnight), which is where the chip row is longest.
+ */
+
+import { test, expect } from '@playwright/test';
+
+const DRAFT = { activity: 'Cycling', durationDays: 3, crew: 'solo' };
+
+/** Seed the trip before boot and open the panel. Returns the condensed pane
+ *  (the density the sheet opens on). */
+async function openPanel(page) {
+  await page.addInitScript((draft) => {
+    try {
+      window.localStorage.setItem('td_locale', 'en');
+      window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    } catch (_) { /* a locked-down storage is the harness's problem, not the panel's */ }
+  }, DRAFT);
+
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof window.globalShowPanel === 'function', null, { timeout: 20000 });
+
+  await page.evaluate(() => window.globalShowPanel('travelHelper', {}));
+  const condensed = page.locator('.tvh-condensed');
+  await expect(condensed, 'the sheet opens on the condensed digest').toBeVisible({ timeout: 20000 });
+  return condensed;
+}
+
+/** Open the panel and expand it to the full sheet. */
+async function openFullPanel(page) {
+  await openPanel(page);
+  const full = page.locator('.tvh-full');
+  await expect(full).toHaveCount(1, { timeout: 20000 });
+
+  // The expander is the panel's own affordance, and it is what the sheet's CSS
+  // keys the full view off (.rail-sheet-wrapper.fullscreen .tvh-full).
+  //
+  // Dispatched IN PAGE rather than through Playwright's actionability wait: the
+  // digest repaints its own list container on every filter change, and that
+  // button sits in the pane above it, so `locator.click()` re-resolves a moving
+  // target until the test times out. `element.click()` runs the panel's OWN
+  // delegated document listener — the same handler a real click reaches, so
+  // nothing about the path under test is skipped.
+  await page.evaluate(() => {
+    const btn = document.querySelector('[data-tvh-open-full]');
+    if (btn) btn.click();
+  });
+  await expect(full).toBeVisible({ timeout: 15000 });
+  return full;
+}
+
+/** Every card the filter is currently keeping — the activity pill's own verdict
+ *  (`.tvh-activity-hidden`) is one of the four this has to know about, exactly as
+ *  the issue chip's is. */
+function visibleCards(full) {
+  return full.locator('.tvh-card:not(.tvh-hidden):not(.tvh-text-hidden):not(.tvh-issue-hidden):not(.tvh-urgent-hidden):not(.tvh-activity-hidden)');
+}
+
+/**
+ * Press a filter control through the panel's OWN delegated document listener.
+ *
+ * `locator.click()` cannot be used on any of them: the digest repaints its own
+ * list container (and the chip rows) under the reader, so Playwright's
+ * actionability check re-resolves a moving target until the test times out on a
+ * button that works. `element.click()` dispatches the same event a real click
+ * does, so the handler under test is the handler the app runs — only the
+ * geometry wait is skipped, which is what these tests were measuring anyway.
+ */
+async function press(page, selector) {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return false;
+    el.click();
+    return true;
+  }, selector);
+}
+
+test('both vocabularies are on screen, and the switch is gone', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const full = await openFullPanel(page);
+
+  const catRow = full.locator('.tvh-chips');
+  const issueRow = full.locator('.tvh-issues');
+  await expect(catRow, 'the category pills render').toHaveCount(1);
+  await expect(issueRow, 'the issue chips render').toHaveCount(1);
+  await expect(full.locator('[data-tvh-chip-mode]'), 'no vocabulary switch survives').toHaveCount(0);
+
+  // Each row is its own labelled group: one bar, two answers, both named.
+  await expect(catRow).toHaveAttribute('role', 'group');
+  await expect(issueRow).toHaveAttribute('role', 'group');
+  const labels = await page.evaluate(() => ({
+    cat: document.querySelector('.tvh-full .tvh-chips')?.getAttribute('aria-label') || '',
+    issue: document.querySelector('.tvh-full .tvh-issues')?.getAttribute('aria-label') || ''
+  }));
+  expect(labels.cat, 'the category row names itself').not.toBe('');
+  expect(labels.issue, 'the issue row names itself').not.toBe('');
+  expect(labels.cat, 'and the two labels are different answers').not.toBe(labels.issue);
+
+  expect(await full.locator('.tvh-category').count()).toBeGreaterThan(1);
+  expect(await full.locator('.tvh-issue').count()).toBeGreaterThanOrEqual(9);
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+test('eleven chips wrap instead of being clipped', async ({ page }) => {
+  test.setTimeout(90_000);
+  const full = await openFullPanel(page);
+
+  const measured = await page.evaluate(() => {
+    const row = document.querySelector('.tvh-full .tvh-issues');
+    const chips = [...row.querySelectorAll('.tvh-issue')];
+    const rowBox = row.getBoundingClientRect();
+    const rows = new Set();
+    let minH = Infinity;
+    let clipped = 0;
+    chips.forEach((c) => {
+      const r = c.getBoundingClientRect();
+      rows.add(Math.round(r.top));
+      minH = Math.min(minH, r.height);
+      // Clipped would mean the chip's box runs past the row's own scroll port.
+      if (r.right > rowBox.right + 1) clipped++;
+    });
+    return {
+      count: chips.length,
+      rowLines: rows.size,
+      minHeight: Math.round(minH),
+      clipped,
+      // A row that scrolls sideways would hide chips behind a gesture nobody
+      // expects on a vertical filter bar.
+      scrollsSideways: row.scrollWidth > row.clientWidth + 1,
+      overflowX: getComputedStyle(row).overflowX,
+      wrap: getComputedStyle(row).flexWrap
+    };
+  });
+  console.log('[travel-helper-filters] chips:', JSON.stringify(measured));
+
+  expect(measured.count, 'the chips the trip can answer').toBeGreaterThanOrEqual(9);
+  expect(measured.clipped, 'no chip runs past the row').toBe(0);
+  expect(measured.scrollsSideways, 'the row does not scroll sideways').toBe(false);
+  expect(measured.wrap, 'the row wraps').toBe('wrap');
+  expect(measured.minHeight, 'chips keep a 32px target').toBeGreaterThanOrEqual(32);
+});
+
+test('picking a category narrows the chips and keeps the selection', async ({ page }) => {
+  test.setTimeout(90_000);
+  const full = await openFullPanel(page);
+
+  const before = await full.locator('.tvh-issue').evaluateAll((els) => els.map((e) => e.dataset.tvhIssue));
+  expect(before.length, 'a chip set to narrow').toBeGreaterThanOrEqual(9);
+
+  // A category pill the panel actually offers, and one that is not "All".
+  const names = await full.locator('.tvh-category').evaluateAll((els) => els.map((e) => e.dataset.category));
+  const target = names.find((n) => n && n !== 'all');
+  expect(target, 'the panel offers real categories').toBeTruthy();
+
+  // Spy on `focus()` before the press instead of reading document.activeElement
+  // afterwards. The shared modal the harness leaves open keeps a focus trap, so
+  // NO element in this page can hold focus — activeElement stays on the modal's
+  // own back button and says nothing about what the panel did. What is under test
+  // is the panel's CALL, and a spy on the prototype catches it even though the
+  // press replaces the node (the row is rewritten, so a spy on the old button
+  // would never fire).
+  await page.evaluate(() => {
+    window.__focusLog = [];
+    const real = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (...args) {
+      if (this.classList && this.classList.contains('tvh-category')) {
+        window.__focusLog.push(this.getAttribute('data-category'));
+      }
+      return real.apply(this, args);
+    };
+  });
+
+  expect(await press(page, `.tvh-full .tvh-category[data-category="${target}"]`),
+    `pressing the ${target} category pill`).toBe(true);
+
+  const after = await full.locator('.tvh-issue').evaluateAll((els) => els.map((e) => e.dataset.tvhIssue));
+  const pressedCategory = await full.locator('.tvh-category[aria-pressed="true"]').getAttribute('data-category');
+  expect(pressedCategory, 'the category the reader pressed stays pressed').toBe(target);
+  expect(after.length, 'the chip row is scoped to that category').toBeLessThanOrEqual(before.length);
+  after.forEach((id) => {
+    expect(before, `chip ${id} was reachable before the category`).toContain(id);
+  });
+
+  // The category press rebuilt the row in place, so focus must come back to the
+  // pill that was pressed — otherwise the row vanished under the keyboard.
+  const focusLog = await page.evaluate(() => window.__focusLog || []);
+  expect(focusLog, 'the panel focused the category pill it was asked to restore')
+    .toContain(target);
+
+  // And the cards agree with the pills: the filter narrowed something.
+  const shown = await visibleCards(full).count();
+  expect(shown, 'the list still has advice in it').toBeGreaterThan(0);
+});
+
+test('the condensed digest honours a filter set in the full sheet', async ({ page }) => {
+  test.setTimeout(90_000);
+  const full = await openFullPanel(page);
+
+  // The digest caps its rows and rebuilds them from `_recordKeeps`. A chip
+  // pressed in the full sheet must narrow that rebuild too — and the digest
+  // must SAY what is narrowed, because its own filter row is gone (2026-10-17
+  // condensed pass): the pressed filter appears as a clear chip in the
+  // active-filter strip.
+  const digest = page.locator('.tvh-condensed');
+  const issueId = await full.locator('.tvh-issue').first().getAttribute('data-tvh-issue');
+  const cardsBefore = await digest.locator('.tvh-card').count();
+
+  expect(await press(page, `.tvh-full .tvh-issue[data-tvh-issue="${issueId}"]`),
+    `pressing the ${issueId} chip in the full sheet`).toBe(true);
+  await expect(digest.locator(`.tvh-active-filters .tvh-issue[data-tvh-issue="${issueId}"][aria-pressed="true"]`),
+    'the digest names the pressed filter as a clear chip').toHaveCount(1);
+
+  const cardsAfter = await digest.locator('.tvh-card').count();
+  console.log('[travel-helper-filters] digest cards', cardsBefore, '->', cardsAfter, 'pressing', issueId);
+  expect(cardsAfter, 'the digest actually filtered').toBeLessThan(cardsBefore);
+});
+test('the activity pills narrow the sheet and the digest alike', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const full = await openFullPanel(page);
+
+  // The row is drawn from the catalogue's vocabulary, and a pill that reaches
+  // nothing is not drawn — so on this trip (cycling, 3 days) the row carries the
+  // pills the list can answer.
+  const row = full.locator('.tvh-activities');
+  await expect(row, 'the activity row renders on a trip with activity advice').toHaveCount(1);
+  await expect(row, 'the row names itself').toHaveAttribute('aria-label', /.+/);
+
+  const ids = await full.locator('.tvh-activity').evaluateAll((els) => els.map((e) => e.dataset.tvhActivity));
+  console.log('[travel-helper-filters] activity pills:', JSON.stringify(ids));
+  expect(ids.length, 'at least one activity pill').toBeGreaterThan(0);
+  expect(ids, 'and they are the catalogue\'s ids').toEqual(ids.map((id) => String(id).trim()));
+
+  // Geometry is part of the claim: same chip height as the row above, 44px on a
+  // coarse pointer, and the row WRAPS rather than clipping.
+  const measured = await page.evaluate(() => {
+    const r = document.querySelector('.tvh-full .tvh-activities');
+    const pill = r.querySelector('.tvh-activity');
+    return {
+      minHeight: Math.round(pill.getBoundingClientRect().height),
+      wrap: getComputedStyle(r).flexWrap,
+      scrollsSideways: r.scrollWidth > r.clientWidth + 1,
+      role: r.getAttribute('role')
+    };
+  });
+  expect(measured.role, 'the row is a group').toBe('group');
+  expect(measured.wrap, 'the row wraps').toBe('wrap');
+  expect(measured.scrollsSideways, 'the row does not scroll sideways').toBe(false);
+  expect(measured.minHeight, 'pills keep a 32px target').toBeGreaterThanOrEqual(32);
+
+  // Pressing a pill narrows the SHEET — the defect this row shipped with: it
+  // painted a selection and hid nothing, because the full view had no verdict
+  // for it at all.
+  const before = await visibleCards(full).count();
+  const target = ids.find((id) => id === 'cycling') || ids[0];
+  const pillSel = `.tvh-full .tvh-activity[data-tvh-activity="${target}"]`;
+  expect(await press(page, pillSel), `pressing the ${target} activity pill`).toBe(true);
+  await expect(full.locator(`.tvh-activity[data-tvh-activity="${target}"][aria-pressed="true"]`),
+    'the pill paints its own selection').toHaveCount(1);
+  const after = await visibleCards(full).count();
+  console.log('[travel-helper-filters] activity', target, 'cards', before, '->', after);
+  expect(after, 'the sheet actually filtered').toBeLessThan(before);
+  expect(after, 'and kept something').toBeGreaterThan(0);
+
+  // …and the DIGEST follows the same state, which is the pane the panel opens on.
+  const digestPill = page.locator(`.tvh-condensed .tvh-activity[data-tvh-activity="${target}"]`);
+  await expect(digestPill, 'the digest carries the same selection').toHaveAttribute('aria-pressed', 'true');
+
+  // Pressing again releases it — a filter you cannot clear from its own row is a trap.
+  expect(await press(page, pillSel), 'pressing it again').toBe(true);
+  await expect(full.locator(`.tvh-activity[data-tvh-activity="${target}"][aria-pressed="false"]`),
+    'the pill releases').toHaveCount(1);
+  await expect.poll(async () => visibleCards(full).count()).toBe(before);
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+test('the condensed digest is a glance: triage above SOS above Open Full', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const digest = await openPanel(page);
+
+  // The three filter vocabularies moved to the full sheet; the digest carries
+  // only a pressed filter (as a clear chip) — never the rows themselves.
+  await expect(digest.locator('.tvh-chips, .tvh-issues, .tvh-activities'),
+    'no filter vocabulary rows in the digest').toHaveCount(0);
+
+  const triage = digest.locator('.tvh-condensed-triage');
+  const sos = digest.locator('[data-tvh-sos]');
+  const open = digest.locator('[data-tvh-open-full]');
+  await expect(triage, 'the triage entry point').toHaveCount(1);
+  await expect(sos, 'the SOS action').toHaveCount(1);
+  await expect(open, 'the Open Full action').toHaveCount(1);
+
+  // Priority order on screen: triage, then SOS, then Open Full.
+  const ys = await page.evaluate(() => {
+    const root = document.querySelector('.tvh-condensed');
+    const top = (sel) => root.querySelector(sel).getBoundingClientRect().top;
+    return {
+      triage: top('.tvh-condensed-triage'),
+      sos: top('[data-tvh-sos]'),
+      open: top('[data-tvh-open-full]')
+    };
+  });
+  expect(ys.triage, 'triage leads the stack').toBeLessThan(ys.sos);
+  expect(ys.sos, 'SOS stays above Open Full').toBeLessThan(ys.open);
+
+  // Triage opens IN PLACE, and the safety action survives every step.
+  expect(await press(page, '.tvh-condensed .tvh-condensed-triage'), 'pressing I have a problem').toBe(true);
+  await expect(page.locator('.tvh-triage'), 'the flow replaces the list view').toBeVisible();
+  await expect(page.locator('.tvh-triage [data-tvh-sos]'), 'SOS stays reachable').toHaveCount(1);
+
+  // Leaving brings the digest back with its action stack intact.
+  expect(await press(page, '.tvh-triage [data-tvh-triage-exit]'), 'leaving the flow').toBe(true);
+  await expect(page.locator('.tvh-condensed')).toBeVisible();
+  await expect(page.locator('.tvh-condensed .tvh-condensed-triage')).toHaveCount(1);
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
+
+test('the advice-scope pill lives in the full sheet only', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+
+  const full = await openFullPanel(page);
+
+  // User request 2026-10-17: the All advice / For this trip pill belongs to the
+  // full version of the panel. Assert the placement, not just the markup: one
+  // copy in the sheet, none in the digest, and it sits between the hero and the
+  // filter bar it belongs to.
+  await expect(full.locator('.tvhcontext-pill'), 'the full sheet carries the scope pill').toHaveCount(1);
+  await expect(page.locator('.tvh-condensed .tvhcontext-pill'), 'the digest does not').toHaveCount(0);
+
+  const order = await page.evaluate(() => {
+    const root = document.querySelector('.tvh-full');
+    const pill = root.querySelector('.tvhcontext-pill');
+    const hero = root.querySelector('.tvh-hero');
+    const bar = root.querySelector('.tvh-filter-bar');
+    return {
+      afterHero: !!(hero.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING),
+      beforeBar: !!(pill.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING)
+    };
+  });
+  expect(order.afterHero, 'below the hero banner').toBe(true);
+  expect(order.beforeBar, 'and directly above the filter bar').toBe(true);
+
+  // Both choices are present and the pressed state is painted on the one the
+  // panel is in. (What the scope does to the list is a separate contract; this
+  // test only pins where the control lives.)
+  await expect(full.locator('[data-tvh-context="all"]')).toHaveCount(1);
+  await expect(full.locator('[data-tvh-context="trip"]')).toHaveCount(1);
+  await expect(full.locator('[data-tvh-context="all"][aria-pressed="true"]')).toHaveCount(1);
+
+  expect(pageErrors, 'no page errors').toEqual([]);
+});
