@@ -6787,7 +6787,21 @@ const TD_ATTR_BRIDGE_DICT = {
     // The tree itself is a pointer table in the catalogue — ids only, no prose
     // — so every label below is resolved from `travelHelper.triage.<…>` by the
     // same prefix as the issue chips (`travelHelper.issue.<id>`).
-    'travelHelper.panel.triageStart': 'I have a problem',
+        // The activity pill row (spec §21): a labelled filter row below the category /
+    // issue rows. It is the one place the panel speaks the app's own activity
+    // vocabulary (hiking / walk / running / cycling) — the same set the
+    // TravelHelper catalogue names in `applies.activity` — so the row is "which
+    // activity am I doing?" answered from the canonical set, not an invented
+    // travel-helper vocabulary. Labels are the panel's own strings so the row
+    // renders in both hosts without depending on the catalogue's
+    // `actMeta(...).label` seam (which is the full widget's, not the panel's).
+    'travelHelper.pill.activity.all': 'All activities',
+    'travelHelper.pill.activity.hiking': 'Hiking',
+    'travelHelper.pill.activity.walk': 'Walk',
+    'travelHelper.pill.activity.running': 'Running',
+    'travelHelper.pill.activity.cycling': 'Cycling',
+    'travelHelper.pill.activity.row': 'Activity',
+'travelHelper.panel.triageStart': 'I have a problem',
     'travelHelper.panel.triageStartHelp': 'Answer two or three questions and we will show you what to do',
     'travelHelper.panel.triageStartA11y': 'I have a problem — answer two or three questions and we will show you what to do',
     'travelHelper.triage.lead': 'Answer two or three questions and we will show you the advice that fits this trip.',
@@ -6959,7 +6973,13 @@ const TD_ATTR_BRIDGE_DICT = {
     // El asistente de TRIAJE (spec §15.4): el flujo «Tengo un problema» del
     // hero. El árbol es una tabla de punteros en el catálogo —solo ids, sin
     // prosa— así que cada etiqueta se resuelve desde `travelHelper.triage.<…>`.
-    'travelHelper.panel.triageStart': 'Tengo un problema',
+        'travelHelper.pill.activity.all': 'Todas las actividades',
+    'travelHelper.pill.activity.hiking': 'Senderismo',
+    'travelHelper.pill.activity.walk': 'Caminata',
+    'travelHelper.pill.activity.running': 'Carrera',
+    'travelHelper.pill.activity.cycling': 'Ciclismo',
+    'travelHelper.pill.activity.row': 'Actividad',
+'travelHelper.panel.triageStart': 'Tengo un problema',
     'travelHelper.panel.triageStartHelp': 'Responde dos o tres preguntas y te mostraremos qué hacer',
     'travelHelper.panel.triageStartA11y': 'Tengo un problema: responde dos o tres preguntas y te mostraremos qué hacer',
     'travelHelper.triage.lead': 'Responde dos o tres preguntas y te mostraremos el consejo que encaja con este viaje.',

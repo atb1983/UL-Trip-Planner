@@ -875,6 +875,85 @@
   flex-shrink: 0;
 }
 
+/* ── The advice-scope pill (All advice / For this trip) ───────────────── */
+/* The panel renders this as one labelled pair row with two buttons, only when the
+   host has a trip whose advice can be trip-scoped. It lives in the condensed
+   digest (above the header) and the full sheet (above the filter bar), so it
+   is one surface, not two.
+   Geometry matches the other pill rows, but the group is laid out as a
+   labelled pair rather than a wrap, because it is exactly two choices and
+   should not wrap like a filter vocabulary that can grow.
+   The trip button carries a calendar glyph (.tvh-context-ico); the label is
+   translated (`travelHelper.panel.contextAll` / `contextForTrip`). */
+
+
+/* ── Activity pill row ────────────────────────────────────────────────────── */
+/* A labelled pill row under the category / issue rows. It appears only when
+   the advice list contains records gated on activity (`applies.activity` is
+   non-empty for at least one record), and otherwise the row is not rendered at
+   all — same visibility rule as the issue row: a filter with no possible
+   selection in the current list is a dead control. */
+.tvhactivity-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.tvhactivity-pill-row .tvhactivity-label {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #94a3b8);
+  margin-right: 2px;
+}
+
+.tvhactivity-pill-row .tvh-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tvhactivity-pill-row .tvh-activity:hover {
+  border-color: var(--accent, #7c9cff);
+  color: var(--text-primary, #f8fafc);
+}
+
+.tvhactivity-pill-row .tvh-activity:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+}
+
+.tvhactivity-pill-row .tvh-activity.active,
+.tvhactivity-pill-row .tvh-activity[aria-pressed="true"] {
+  background: rgba(124, 156, 255, 0.15);
+  border-color: var(--accent, #7c9cff);
+  color: var(--accent, #7c9cff);
+}
+
+/* Each activity pill gets its own canonical hue on the active state, mirroring
+   the app's per-activity tints (GearKit ACT_BASE_COLORS / the optimizer's
+   .gop-ab-* badges). The hue is taken from the pill's own `data-tvh-act` token
+   through the shared `act-c` custom property convention, so a host that loads
+   this CSS without the panel JS still paints a neutral active state. */
+.tvhactivity-pill-row .tvh-activity[data-tvh-act] {
+  --act-c: var(--accent, #7c9cff);
+}
+
 @media (pointer: coarse) {
-  .tvhcontext-pill .tvh-context { min-height: 44px; }
+  .tvhactivity-pill-row .tvh-activity { min-height: 44px; }
 }
