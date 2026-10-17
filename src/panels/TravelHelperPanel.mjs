@@ -1711,12 +1711,14 @@
     _normalizedUrgency(data);
     var cat = _normalizedCat(data);
     _lastData = data;
-    return '<div class="tvh-wrap tvh-embed">' +
-      _renderFilterBar(data, cat) +
+    var html = '<div class="tvh-wrap tvh-embed">';
+    html += _renderContextModePill(data.ctx);
+    html += _renderFilterBar(data, cat) +
       // Full density: this host (TravelHelperFullWidget) is the expanded read,
       // and it has no digest container, so its cards toggle in place.
       _renderSections(data, cat, false) +
     '</div>';
+    return html;
   }
 
   // ── Public panel API ────────────────────────────────────────────────────
@@ -1919,6 +1921,7 @@
         urgent[u].setAttribute('aria-pressed', _urgentOnly ? 'true' : 'false');
       }
     }
+    _paintContextPill(view);
 
     // The digest view: re-render its list from the records the last render
     // drew. Toggling cannot work here — it lists at most DIGEST_CAP cards per
@@ -1956,6 +1959,27 @@
     var clear = (typeof view.querySelector === 'function') ? view.querySelector('.tvh-search-clear') : null;
     if (clear) clear.hidden = !_searchNorm();
 
+    return true;
+  }
+
+  /** Paint the advice-scope pill's active state from _tripScope, for the
+   *  widget chrome and the sheet. It is a button row, not a card, so the
+   *  class toggle path is the one that keeps scroll/focus in place. */
+  function _paintContextPill(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return false;
+    var on = !!_tripScope;
+    var all = root.querySelectorAll('.tvh-context--all');
+    var trip = root.querySelectorAll('.tvh-context--trip');
+    for (var i = 0; i < all.length; i++) {
+      var b = all[i];
+      _toggleClass(b, 'active', !on);
+      if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', on ? 'false' : 'true');
+    }
+    for (var j = 0; j < trip.length; j++) {
+      var t = trip[j];
+      _toggleClass(t, 'active', on);
+      if (typeof t.setAttribute === 'function') t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
     return true;
   }
 
@@ -2193,6 +2217,15 @@
         var urgentRoot = _findRoot(el);
         if (urgentRoot) _applyUrgencyFilter(urgentRoot);
         else _urgentOnly = !_urgentOnly;
+        return;
+      }
+
+      var ctxMode = _attr(el, 'data-tvh-context');
+      if (ctxMode !== null && String(el.className == null ? '' : el.className).indexOf('tvh-context') >= 0) {
+        _tripScope = (ctxMode === 'trip');
+        var ctxRoot = _findRoot(el);
+        if (ctxRoot) _paintContextPill(ctxRoot);
+        _refreshAll(ctxRoot);
         return;
       }
 
