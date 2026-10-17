@@ -390,8 +390,14 @@ async function runTests() {
       "fixtures/plugin-surfaces.json5 declares the card's tint (audit:widget-tints owner)");
     t.assert(catalogueSrc.includes("id: 'slot-travel-helper'"),
       'the widget catalogue carries the slot (gallery card exists)');
-    t.assert(catalogueSrc.includes("'slot-travel-helper': 'assets/svg/plugins/travel tips.svg'"),
-      "the card's brand SVG is registered for the gallery");
+    // NO SVG override: the card wears the plugin's own 🆘 mark (user report
+    // 2026-10-17 \u2014 it drew the Travel TIPS lightbulb while the rail tab,
+    // Extensions card and sheet head all wore 🆘). With no entry the gallery
+    // falls through to `__WIDGET_PLUGIN_ICONS.travelHelper`.
+    t.assert(!catalogueSrc.includes("'slot-travel-helper': '"),
+      'the Travel Helper card registers no brand SVG \u2014 it uses the plugin icon');
+    t.assert(/'travelHelper': '\uD83C\uDD98'/.test(catalogueSrc),
+      "and that icon is the plugin's own \uD83C\uDD98, not the Travel Tips lightbulb");
   });
 
   return tester.report();

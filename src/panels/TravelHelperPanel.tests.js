@@ -879,8 +879,13 @@ function dictTranslator(dict, locale) {
       'the tip section header reads the dictionary\u2019s "' + dict.en['travelHelper.panel.tipsSection'] + '"');
     tester.assert(/tvh-section-title">\ud83d\udea8/.test(views.full),
       'the emergency section keeps its own header (the two sections are named apart)');
-    tester.assert(/<img class="tvh-hero-ico-img" src="assets\/svg\/plugins\/travel%20tips\.svg"/.test(views.full),
-      'the hero draws the plugin\u2019s brand SVG (the fallback when the shell catalogue has not published its seam)');
+    // The plugin's OWN mark, not the Travel TIPS artwork (user report
+    // 2026-10-17): one feature, one mark \u2014 the same \ud83c\udd98 its rail tab and
+    // Extensions card wear. The lightbulb asset belongs to the Tips plugin.
+    tester.assert(/tvh-hero-ico-glyph" aria-hidden="true">\ud83c\udd98</.test(views.full),
+      'the hero draws the plugin\u2019s own \ud83c\udd98 mark (the fallback when the shell catalogue has not published its seam)');
+    tester.assert(views.full.indexOf('travel%20tips.svg') < 0,
+      'and NOT the Travel Tips lightbulb \u2014 a different feature\u2019s artwork');
 
     // The canonical seam wins when it exists (the shell publishes it).
     const { win: iconWin } = buildPanel({
@@ -2801,6 +2806,19 @@ function dictTranslator(dict, locale) {
     hosted.listeners.click[0]({ target: trigger });
     tester.assert(menu.hidden === true && trigger.getAttribute('aria-expanded') === 'false',
       'pressing it again closes it \u2014 the trigger is a toggle, not a one-way switch');
+
+    // Low in the sheet there is no room below the trigger, so the menu opens
+    // UPWARD instead of hanging out of the scroll port.
+    hosted.win.innerHeight = 700;
+    trigger.getBoundingClientRect = () => ({ top: 690, bottom: 700 });
+    hosted.listeners.click[0]({ target: trigger });
+    tester.assert(menu.classList.contains('tvh-actions-menu--up'),
+      'a menu with no room below flips above its trigger');
+    trigger.getBoundingClientRect = () => ({ top: 40, bottom: 66 });
+    hosted.listeners.click[0]({ target: trigger });
+    hosted.listeners.click[0]({ target: trigger });
+    tester.assert(!menu.classList.contains('tvh-actions-menu--up'),
+      'and one with room below opens downward, even after a previous flip');
 
     // ── EN + ES labels come from the dictionary ──
     const esViews = viewsOf(buildPanel({

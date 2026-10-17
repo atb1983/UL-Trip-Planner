@@ -309,10 +309,12 @@
       'slot-water-radar-at': 'assets/svg/plugins/hidratation.svg',
       'HydrationTrackerFull': 'assets/svg/plugins/hidratation.svg',
       'NearbyTrailsFull': 'assets/svg/plugins/hidratation.svg',
-      // The Travel Helper card and its Full widget share the plugin's brand SVG
-      // (a widget-level override so a future distinct asset lands in ONE place).
-      'slot-travel-helper': 'assets/svg/plugins/travel tips.svg',
-      'TravelHelperFull': 'assets/svg/plugins/travel tips.svg'
+      // Travel Helper deliberately has NO entry here (user report 2026-10-17):
+      // the card drew the Travel TIPS artwork — a lightbulb — while the rail
+      // tab, the Extensions card and the sheet head all wear the plugin's own
+      // 🆘. With no override, `_pluginIconHtml` falls through to
+      // `__WIDGET_PLUGIN_ICONS.travelHelper` ('🆘'), so one feature has one
+      // mark. `tips` keeps its lightbulb: that is a different plugin.
     };
     window.__WIDGET_ICON_SVG = WIDGET_ICON_SVG;
 
@@ -352,11 +354,11 @@
       'trip-history': 'assets/svg/plugins/history.svg',
       'tips': 'assets/svg/plugins/travel tips.svg',
       'TipsFull': 'assets/svg/plugins/travel tips.svg',
-      'travelHelper': 'assets/svg/plugins/travel tips.svg',
-      // The Full widget the inspector mounts (`GlobalShowPanel`/registry id);
-      // without this key the sheet head would draw the 💡 emoji while the panel
-      // behind it draws the brand SVG.
-      'TravelHelperFull': 'assets/svg/plugins/travel tips.svg'
+      // Travel Helper has no SVG here either (user report 2026-10-17): the
+      // panel hero, the sheet head and the full-widget inspector head all fall
+      // through to the 🆘 in `ICONS` (InspectorSlot) / `_heroIcon`, the same mark
+      // the rail tab and the Extensions card wear. `tips` keeps the lightbulb
+      // asset — that is the Travel Tips plugin, a different feature.
     };
     window.__PANEL_ICON_SVG = PANEL_ICON_SVG;
     window.__renderPanelIcon = function (id, fallback) {

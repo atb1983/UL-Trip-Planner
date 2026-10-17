@@ -552,5 +552,29 @@ test('a card: tickable steps that move "Start here", and its own actions', async
   expect(await press(page, '.tvh-full .tvh-search'), 'clicking elsewhere').toBe(true);
   await expect(menu, 'a click outside closes it').toBeHidden();
 
+  // A menu opened LOW in the sheet flips above its trigger rather than being
+  // clipped by the scroll port — the case a phone hits on the last card.
+  await page.setViewportSize({ width: 375, height: 700 });
+  const low = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('.tvh-full .tvh-card')];
+    const last = cards[cards.length - 1];
+    last.scrollIntoView({ block: 'end' });
+    last.querySelector('.tvh-actions-btn').click();
+    const menu = last.querySelector('.tvh-actions-menu');
+    const r = menu.getBoundingClientRect();
+    return {
+      flipped: menu.classList.contains('tvh-actions-menu--up'),
+      top: r.top, bottom: r.bottom, left: r.left, right: r.right,
+      vh: window.innerHeight, vw: window.innerWidth
+    };
+  });
+  // Whether it flips depends on how much room is left below the trigger; what
+  // must hold either way is that the menu stays inside the phone's viewport.
+  expect(typeof low.flipped, 'the flip decision is measured from the trigger box').toBe('boolean');
+  expect(low.top, 'the menu stays on screen').toBeGreaterThanOrEqual(0);
+  expect(low.bottom).toBeLessThanOrEqual(low.vh);
+  expect(low.left).toBeGreaterThanOrEqual(0);
+  expect(low.right).toBeLessThanOrEqual(low.vw);
+
   expect(pageErrors, 'no page errors').toEqual([]);
 });

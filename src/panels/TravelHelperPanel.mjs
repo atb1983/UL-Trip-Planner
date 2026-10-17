@@ -1376,14 +1376,18 @@
    *  has published it (window.__renderPanelIcon), with the same asset as the
    *  direct fallback — the panel can mount before/without that catalogue. */
   function _heroIcon() {
-    var fallback = '<img class="tvh-hero-ico-img" src="assets/svg/plugins/travel%20tips.svg"' +
-      ' alt="" aria-hidden="true" draggable="false">';
+    // The plugin's OWN mark: 🆘, the same glyph its rail tab, its Extensions
+    // card and the sheet head wear (user report 2026-10-17: the hero drew the
+    // Travel TIPS artwork instead — a lightbulb for a safety surface, and a
+    // second mark for a feature that already had one). No SVG is registered for
+    // this plugin any more, so the canonical seam returns this fallback.
+    var fallback = '<span class="tvh-hero-ico-glyph" aria-hidden="true">\uD83C\uDD98</span>';
     try {
       if (typeof window !== 'undefined' && typeof window.__renderPanelIcon === 'function') {
         var rendered = window.__renderPanelIcon('travelHelper', fallback);
         if (rendered) return rendered;
       }
-    } catch (_) { /* best-effort — the inline <img> is the same asset */ }
+    } catch (_) { /* best-effort — the glyph above is the same mark */ }
     return fallback;
   }
 
@@ -2391,6 +2395,17 @@
     var open = !!menu.hidden;
     menu.hidden = !open;
     if (typeof el.setAttribute === 'function') el.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // A menu opened low in the sheet would hang below the scroll port and get
+    // clipped, so it flips ABOVE the trigger when there is not room for it
+    // below. Measured from the TRIGGER's box, not the menu's: the menu is still
+    // hidden at this point, and the trigger's geometry is always available.
+    // 160px is the menu's own height (4 rows) plus its 30px offset.
+    if (open && typeof el.getBoundingClientRect === 'function' && typeof window !== 'undefined'
+        && window.innerHeight) {
+      var box = el.getBoundingClientRect();
+      var roomBelow = window.innerHeight - (box ? box.bottom : 0);
+      _toggleClass(menu, 'tvh-actions-menu--up', roomBelow < 160);
+    }
     return open;
   }
 
