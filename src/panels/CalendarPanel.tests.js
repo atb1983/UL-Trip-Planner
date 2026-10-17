@@ -1014,8 +1014,12 @@ async function runHeroInsetTests(t) {
   // with that list (user request: "card outset all around").
   t.assert(hero.indexOf('margin: 0 18px;') !== -1,
     'the hero card is outset 18px each side, matching `.cp-body`');
-  t.assert(rule('.cp-body').indexOf('padding: 0 18px 18px') !== -1,
-    'PRECONDITION: `.cp-body` is the 18px the card lines up with');
+  // The HORIZONTAL inset is the part the card lines up with; the body also
+  // carries a top gap now (user request: "add some top gap") — the hero and the
+  // body are plain siblings, so nothing above supplied one and the grid started
+  // flush against the card. 16px is `.cp-panel`'s own stack gap.
+  t.assert(rule('.cp-body').indexOf('padding: 16px 18px 18px') !== -1,
+    'PRECONDITION: `.cp-body` is the 18px the card lines up with, plus a 16px top gap');
   t.assert(rule('.cp-hero-main').indexOf('padding: 18px 18px 12px') !== -1,
     'the hero main block carries the inset');
   t.assert(rule('.cp-hero-bar').indexOf('padding: 0 18px 16px') !== -1,

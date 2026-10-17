@@ -20027,8 +20027,8 @@ async function runTests() {
       'fullscreen shows the full pane and hides the digest (the shell swap, made explicit)');
     t.assert(/\.cp-cond-item:focus-visible/.test(css),
       'a digest row carries a visible focus ring (it is a keyboard target)');
-    t.assert(/\.cp-body \{[^}]*padding: 0 18px 18px/.test(css),
-      'the sheet body is inset like the hero above it (the fullscreen sheet adds none)');
+    t.assert(/\.cp-body \{[^}]*padding: 16px 18px 18px/.test(css),
+      'the sheet body is inset like the hero above it, with a top gap of its own (the fullscreen sheet adds none)');
     t.assert(/\.cp-add \{[^}]*linear-gradient\(135deg, var\(--accent/.test(css),
       'the Add Trip button wears the accent family, not a flat chip');
     t.assert(/\.cp-agenda-open \{[^}]*flex: 1/.test(css) && /\.cp-daypanel-open \{[^}]*flex: 1/.test(css),
