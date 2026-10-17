@@ -1336,6 +1336,29 @@
 
   // ── View 1: the condensed digest ────────────────────────────────────────
 
+  /** The panel's footer disclaimer (user request 2026-10-17: "add a disclaimer
+   *  in the footer. we take no responsibility").
+   *
+   *  This panel hands out safety advice, so the boundary has to be stated in the
+   *  surface that gives it — not only in Terms somewhere else. It is a VISIBLE
+   *  line rather than a collapsed disclosure: a disclaimer the reader has to
+   *  open is not a disclaimer, and this costs two muted lines.
+   *
+   *  ONE builder, because the advice is read in three surfaces (the condensed
+   *  digest, the full sheet, the full-widget list) and a second hand-written
+   *  copy is exactly how one of them would ship without it. Translated like any
+   *  other panel copy (`travelHelper.panel.disclaimer`), and `role="note"` so a
+   *  screen reader announces it as an aside rather than as body copy. */
+  function _renderFooter() {
+    return '<div class="tvh-footer">' +
+      '<p class="tvh-disclaimer" role="note">' +
+        '<span class="tvh-disclaimer-ico" aria-hidden="true">\u26a0\ufe0f</span>' +
+        '<span class="tvh-disclaimer-text">' + _esc(_t('travelHelper.panel.disclaimer',
+          'Advice here is general guidance, not professional or medical instruction. We take no responsibility for decisions made from it \u2014 use your own judgement and, in an emergency, contact local emergency services.')) + '</span>' +
+      '</p>' +
+    '</div>';
+  }
+
   function _renderCondensed(data, cat) {
     var html = '<div class="sheet-condensed tvh-condensed tvh-view">';
     // One line of chrome, then the digest, then the actions. The three filter
@@ -1350,6 +1373,8 @@
     // filter strip lives INSIDE it so a press rebuilds both together.
     html += '<div class="tvh-digest-list">' + _renderDigestBody(data, cat) + '</div>';
     html += _renderCondensedActions();
+    // Last thing in the pane, under the actions it qualifies.
+    html += _renderFooter();
     html += '</div>';
     return html;
   }
@@ -1665,7 +1690,9 @@
     html += _renderSections(data, cat, false);
     // No bottom SOS bar here: the hero owns the action in this view (asserted in
     // the tests as exactly ONE SOS button in the full view, so the action can
-    // never be duplicated or lost).
+    // never be duplicated or lost). The disclaimer IS repeated here: this is the
+    // sheet the reader browses the whole advice set in.
+    html += _renderFooter();
     html += '</div>';
     return html;
   }
@@ -2311,6 +2338,9 @@
       // Full density: this host (TravelHelperFullWidget) is the expanded read,
       // and it has no digest container, so its cards toggle in place.
       _renderSections(data, cat, false) +
+      // The disclaimer travels with the advice, so the expanded widget states it
+      // too — it is a surface that lists every card.
+      _renderFooter() +
     '</div>';
     return html;
   }

@@ -142,6 +142,92 @@ test('both vocabularies are on screen, and the switch is gone', async ({ page })
   expect(pageErrors, 'no page errors').toEqual([]);
 });
 
+test('the footer disclaimer is on screen, readable, and below the advice', async ({ page }) => {
+  test.setTimeout(90_000);
+  const full = await openFullPanel(page);
+
+  const footer = full.locator('.tvh-footer .tvh-disclaimer');
+  await expect(footer, 'the full sheet carries one disclaimer').toHaveCount(1);
+  await expect(footer).toHaveAttribute('role', 'note');
+  await expect(footer).toContainText('We take no responsibility');
+
+  const measured = await page.evaluate(() => {
+    const el = document.querySelector('.tvh-full .tvh-disclaimer');
+    const box = el.getBoundingClientRect();
+    const cards = [...document.querySelectorAll('.tvh-full .tvh-card')];
+    const last = cards.length ? cards[cards.length - 1].getBoundingClientRect() : null;
+    const cs = getComputedStyle(el);
+    return {
+      h: Math.round(box.height),
+      w: Math.round(box.width),
+      // Readable, not decoration: the panel's own 10px body floor and a colour
+      // that is not transparent.
+      fontSize: parseFloat(cs.fontSize),
+      color: cs.color,
+      belowCards: last ? box.top >= last.bottom - 1 : false,
+      // A truncated disclaimer is the same as no disclaimer: the box must hold
+      // its own text.
+      clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+      // The disclaimer must not push the sheet sideways on a phone.
+      overflowX: document.querySelector('.tvh-full').scrollWidth
+        - document.querySelector('.tvh-full').clientWidth
+    };
+  });
+  console.log('[travel-helper-filters] disclaimer:', JSON.stringify(measured));
+  expect(measured.h, 'the disclaimer occupies real space').toBeGreaterThanOrEqual(12);
+  expect(measured.clipped, 'and its text is not clipped').toBe(false);
+  expect(measured.fontSize, 'and is not below the panel\u2019s body floor').toBeGreaterThanOrEqual(10);
+  expect(measured.color, 'painted, not transparent').not.toBe('rgba(0, 0, 0, 0)');
+  expect(measured.belowCards, 'the advice comes first, the boundary after it').toBe(true);
+  expect(measured.overflowX, 'and it does not push the sheet sideways').toBeLessThanOrEqual(1);
+
+  // On a phone the sentence has to WRAP, not shrink or scroll away.
+  await page.setViewportSize({ width: 375, height: 700 });
+  const narrow = await page.evaluate(() => {
+    const el = document.querySelector('.tvh-full .tvh-disclaimer');
+    const box = el.getBoundingClientRect();
+    const pane = document.querySelector('.tvh-full');
+    const paneRight = pane.getBoundingClientRect().right;
+    return {
+      h: Math.round(box.height),
+      w: Math.round(box.width),
+      fontSize: parseFloat(getComputedStyle(el).fontSize),
+      clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+      viewport: window.innerWidth,
+      // The disclaimer's OWN box, not the pane's: the sheet has a pre-existing
+      // horizontal overflow from .tvh-hero-actions at this width (the hero
+      // action row is 433px wide and does not wrap — measured 2026-10-17,
+      // unrelated to the footer), so a pane-level assertion here would fail for
+      // a reason this test does not own.
+      insidePane: box.right <= paneRight + 1
+    };
+  });
+  console.log('[travel-helper-filters] disclaimer at 375:', JSON.stringify(narrow));
+  expect(narrow.h, 'it wraps onto several lines on a phone').toBeGreaterThan(30);
+  expect(narrow.clipped, 'without clipping a line').toBe(false);
+  expect(narrow.fontSize, 'and at the same readable size').toBeGreaterThanOrEqual(10);
+  expect(narrow.insidePane, 'and stays inside the sheet').toBe(true);
+});
+
+test('the condensed digest states the disclaimer too', async ({ page }) => {
+  test.setTimeout(90_000);
+  const condensed = await openPanel(page);
+  const footer = condensed.locator('.tvh-footer .tvh-disclaimer');
+  await expect(footer, 'the glance pane carries it as well').toHaveCount(1);
+  await expect(footer).toContainText('We take no responsibility');
+  // It is the pane most readers see and never expand, so the text is present in
+  // the DOM and rendered — not a hidden copy kept only for the sheet.
+  const rendered = await page.evaluate(() => {
+    const el = document.querySelector('.tvh-condensed .tvh-disclaimer');
+    const cs = getComputedStyle(el);
+    return { display: cs.display, visibility: cs.visibility, text: (el.textContent || '').length };
+  });
+  console.log('[travel-helper-filters] condensed disclaimer:', JSON.stringify(rendered));
+  expect(rendered.display).not.toBe('none');
+  expect(rendered.visibility).toBe('visible');
+  expect(rendered.text, 'with the whole sentence, not a tooltip').toBeGreaterThan(60);
+});
+
 test('filing the first aid kit carries “what to bring” into the item\u2019s notes', async ({ page }) => {
   test.setTimeout(90_000);
   const full = await openFullPanel(page);

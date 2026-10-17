@@ -2999,6 +2999,69 @@ function dictTranslator(dict, locale) {
       'the disclosure is translated ("' + dict.es['travelHelper.panel.filters'] + '")');
   }
 
+  // ── 23. The footer disclaimer ───────────────────────────────────────────
+  // User request 2026-10-17: "add a disclaimer in the footer. we take no
+  // responsibility". This panel hands out SAFETY advice, so the boundary belongs
+  // in the surface that gives it — and in all three of them: the condensed
+  // digest, the full sheet and the expanded widget list. A second hand-written
+  // copy is exactly how one of the three would ship without it.
+  console.log('\nfooter: the disclaimer travels with the advice');
+  {
+    const dict = (await import(pathToFileURL(path.join(ROOT, 'js', 'i18n-dict.mjs')).href)).default;
+    const tr = dictTranslator(dict, 'en');
+    const build = (t) => buildPanel({ catalog: catalogWith([RAIN_ITEM], [], { hasTrip: true }), storage: { td_locale: 'en' }, sharedT: t });
+    const built = build(tr);
+    const html = built.win.TravelHelperPanel.getContent({});
+    const views = viewsOf(html);
+    const EN = dict.en['travelHelper.panel.disclaimer'];
+    tester.assert(typeof EN === 'string' && EN.length > 60,
+      'the dictionary carries the disclaimer (EN + ES, audit:i18n-parity)');
+
+    // Both densities of the sheet.
+    tester.assert(views.full.indexOf('tvh-footer') >= 0 && views.full.indexOf(EN) >= 0,
+      'the full sheet closes with the disclaimer in its footer');
+    tester.assert(views.condensed.indexOf('tvh-footer') >= 0 && views.condensed.indexOf(EN) >= 0,
+      'and so does the condensed digest \u2014 the pane most readers actually see');
+    tester.assert(views.full.indexOf(EN) > views.full.indexOf('tvh-filter-bar')
+      && views.full.indexOf(EN) > views.full.indexOf('tvh-card'),
+      'it sits BELOW the advice it qualifies, not above it');
+
+    // The expanded widget list is the third surface that renders the cards.
+    const embed = built.win.TravelHelperPanel.renderAdviceList();
+    tester.assert(embed.indexOf('tvh-footer') >= 0 && embed.indexOf(EN) >= 0,
+      'the expanded widget list states it too (it lists every card)');
+
+    // A note, not body copy: announced as an aside, and readable rather than
+    // decorative \u2014 the glyph is aria-hidden and the TEXT is what carries it.
+    const footer = (views.full.match(/<div class="tvh-footer">[\s\S]*?<\/div>/) || [])[0] || '';
+    tester.assert(/<p class="tvh-disclaimer" role="note">/.test(footer),
+      'it is a role="note" aside, so a screen reader does not read it as a card');
+    tester.assert(/<span class="tvh-disclaimer-ico" aria-hidden="true">/.test(footer),
+      'the warning glyph is decorative \u2014 the meaning is in the text, never colour or glyph alone');
+    tester.assert((views.full.match(/class="tvh-footer"/g) || []).length === 1,
+      'and exactly once per view (no stacked copies)');
+
+    // ES: translated, not the English string with a Spanish card above it.
+    const es = buildPanel({ catalog: catalogWith([RAIN_ITEM], [], { hasTrip: true }),
+      storage: { td_locale: 'es' }, sharedT: dictTranslator(dict, 'es') });
+    const esFull = es.win.TravelHelperPanel.getContent({});
+    tester.assert(esFull.indexOf(dict.es['travelHelper.panel.disclaimer']) >= 0
+      && esFull.indexOf(EN) < 0,
+      'a Spanish reader gets the Spanish disclaimer ("' + dict.es['travelHelper.panel.disclaimer'].slice(0, 40) + '\u2026")');
+
+    // The claim the user asked for has to survive in both locales: this is the
+    // one sentence a later copy edit must not soften away. Checked per locale
+    // with the sentence itself rather than one shared regex — "responsibility"
+    // and "responsabilidad" do not share a stem, so a single pattern would be a
+    // check that only ever proved the English half.
+    const NO_RESP = { en: 'We take no responsibility', es: 'No asumimos responsabilidad' };
+    ['en', 'es'].forEach((loc) => {
+      const text = dict[loc]['travelHelper.panel.disclaimer'] || '';
+      tester.assert(text.indexOf(NO_RESP[loc]) >= 0,
+        'the ' + loc + ' disclaimer states it outright ("' + NO_RESP[loc] + '")');
+    });
+  }
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 })().catch((err) => {

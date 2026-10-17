@@ -6805,6 +6805,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // The narrow-sheet "Filters" disclosure that opens the second-tier rows
     // (issue / activity+urgency). The count that follows it is language-neutral.
     'travelHelper.panel.filters': 'Filters',
+    // The footer disclaimer. Safety advice needs its boundary in the surface
+    // that gives it, not only in Terms somewhere else.
+    'travelHelper.panel.disclaimer': 'Advice here is general guidance, not professional or medical instruction. We take no responsibility for decisions made from it — use your own judgement and, in an emergency, contact local emergency services.',
     // The controls every advice card carries: the step checklist and the "…"
     // actions (search the issue off-device, copy the steps, print the card).
     'travelHelper.card.stepDone': 'Mark step {n} done',
@@ -7025,6 +7028,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // El desplegable «Filtros» de la hoja estrecha, que abre las filas de
     // segundo nivel (problema / actividad+urgencia).
     'travelHelper.panel.filters': 'Filtros',
+    // El descargo de responsabilidad del pie. Los consejos de seguridad deben
+    // llevar su límite en la propia pantalla que los da.
+    'travelHelper.panel.disclaimer': 'Los consejos de esta sección son orientación general, no instrucción profesional ni médica. No asumimos responsabilidad por las decisiones que tomes a partir de ellos: usa tu propio criterio y, en una emergencia, contacta con los servicios de emergencia locales.',
     // Los controles de cada tarjeta de consejo: la lista de pasos y el menú
     // «…» (buscar el problema fuera de la app, copiar los pasos, imprimir).
     'travelHelper.card.stepDone': 'Marcar el paso {n} como hecho',
