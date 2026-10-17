@@ -1263,3 +1263,32 @@
   .tvhcontext-pill .tvh-context { min-height: 44px; }
   .tvh-active-filter { min-height: 44px; }
 }
+
+/* ── Footer disclaimer ────────────────────────────────────────────────── */
+/* The boundary that comes with safety advice, stated where the advice is read
+   (user request 2026-10-17). Quiet by design — it qualifies the page, it does
+   not compete with the cards — but never colour-only and never below the 10px
+   body floor this panel already uses, so it stays readable at 200% zoom. */
+.tvh-footer {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+}
+.tvh-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--text-tertiary, #64748b);
+}
+.tvh-disclaimer-ico {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.tvh-disclaimer-text { min-width: 0; }
+/* In the condensed pane the footer closes a glance, so it does not need the
+   full sheet's breathing room above it. */
+.tvh-condensed .tvh-footer { margin-top: 14px; }
