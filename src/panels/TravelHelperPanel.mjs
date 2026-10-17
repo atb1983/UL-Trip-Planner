@@ -697,10 +697,6 @@
           '<span class="tvh-step-num" aria-hidden="true">' + (i + 1) + '</span>' +
           '<span class="tvh-step-text">' + _esc(_str(steps[i])) + '</span>' +
         '</label>' +
-        (isFirst
-          ? '<span class="tvh-step-badge">' +
-            _esc(_t('travelHelper.triage.firstStep', 'Start here')) + '</span>'
-          : '') +
       '</li>';
     }
     return html;
@@ -724,9 +720,26 @@
     return null;
   }
 
-  /** What the reader would copy, and what the off-device searches search for.
+  /** The query one off-device search sends. SHORT on purpose: the card's title,
+   *  in the reader's locale, plus (for YouTube) the how-to intent.
+   *
+   *  It deliberately does NOT include the summary or the steps. Those made the
+   *  query the whole card, and a 300-character "query" returns nothing — the
+   *  title is the phrase a person would actually type. Capped at 80 characters
+   *  so a long catalogue title cannot turn into a paragraph either. */
+  function _cardSearchQuery(rec, channel) {
+    var q = _str(rec && rec.title);
+    if (!q) q = _str(rec && rec.summary);
+    if (channel === 'youtube') {
+      q = _t('travelHelper.card.youtubeQuery', '{q} how to').replace('{q}', q);
+    }
+    q = String(q || '').replace(/\s+/g, ' ').trim();
+    return q.length > 80 ? q.slice(0, 80).trim() : q;
+  }
+
+  /** What "Copy the steps" copies: the card's text, steps included.
    *  Built from the LOCALE-RESOLVED text (`_str`), so a Spanish reader copies
-   *  Spanish and does not get taken to an English search for their own card. */
+   *  Spanish. */
   function _cardPlainText(rec) {
     var out = [_str(rec && rec.title), _str(rec && rec.summary)];
     var steps = (rec && rec.steps) || [];
@@ -746,9 +759,15 @@
    *  the record controls. */
   function _cardToolsHtml(rec) {
     var title = _str(rec && rec.title);
-    var q = encodeURIComponent(_cardPlainText(rec) || title);
-    var google = 'https://www.google.com/search?q=' + q;
-    var youtube = 'https://www.youtube.com/results?search_query=' + q;
+    // A SEARCH QUERY, not the card: sending the title plus every step produced
+    // a 300-character query that matches nothing (user report 2026-10-17).
+    // Google gets the title (what the reader would have typed); YouTube gets
+    // the title plus a how-to intent, because a bare "Tent Leakage" there is a
+    // product listing, not a video.
+    var googleQ = encodeURIComponent(_cardSearchQuery(rec, 'google'));
+    var youtubeQ = encodeURIComponent(_cardSearchQuery(rec, 'youtube'));
+    var google = 'https://www.google.com/search?q=' + googleQ;
+    var youtube = 'https://www.youtube.com/results?search_query=' + youtubeQ;
     var id = _esc((rec && rec.id) || '');
     return '<div class="tvh-actions">' +
       '<button type="button" class="tvh-actions-btn" data-tvh-actions-menu aria-haspopup="true" aria-expanded="false"' +

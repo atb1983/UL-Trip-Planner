@@ -2044,10 +2044,11 @@ function dictTranslator(dict, locale) {
     const trickled = host.press({ 'data-tvh-triage-sev': 'trickle' });
     tester.assert(trickled.indexOf('data-tvh-id="advice-injury-cut"') >= 0,
       'a trickle answers with the cut record');
-    tester.assert(trickled.indexOf('tvh-step--first') >= 0 &&
-      trickled.indexOf('tvh-step-badge') > trickled.indexOf('CUT_STEP_ONE') &&
-      (trickled.match(/tvh-step-badge/g) || []).length === 1 &&
-      trickled.indexOf(dict.en['travelHelper.triage.firstStep']) >= 0,
+    // The marker is the highlight, not a badge (user request 2026-10-17: the
+    // pill sat under the line and read as a second, competing label).
+    tester.assert(trickled.indexOf('tvh-step--first') >= 0
+      && trickled.indexOf('tvh-step-badge') < 0
+      && trickled.indexOf('tvh-step tvh-step--first\"') < trickled.indexOf('CUT_STEP_ONE'),
       'and its FIRST step is the marked one \u2014 the reader asked what to do, so the first line is the answer');
     tester.assert(trickled.indexOf('tvh-hidden') < 0 && trickled.indexOf('tvh-text-hidden') < 0 &&
       trickled.indexOf('tvh-issue-hidden') < 0 && trickled.indexOf('tvh-urgent-hidden') < 0,
@@ -2159,7 +2160,7 @@ function dictTranslator(dict, locale) {
       });
     });
     ['panel.triageStart', 'panel.triageStartHelp', 'panel.triageStartA11y', 'triage.lead', 'triage.askLocation', 'triage.askSymptom',
-      'triage.askSeverity', 'triage.back', 'triage.exit', 'triage.answer', 'triage.firstStep',
+      'triage.askSeverity', 'triage.back', 'triage.exit', 'triage.answer',
       'triage.noMatch', 'triage.noMatchHint'].forEach((k) => {
       const key = 'travelHelper.' + k;
       if (!dict.en[key] || !dict.es[key]) missing.push(key);
@@ -2729,9 +2730,10 @@ function dictTranslator(dict, locale) {
       'the steps are native checkboxes inside the list');
     tester.assert(views.full.indexOf('tvh-step--done') < 0 && views.full.indexOf('checked') < 0,
       'no step starts ticked \u2014 a fresh list is a fresh checklist');
-    tester.assert((views.full.match(/tvh-step-badge/g) || []).length === 1
-      && /tvh-step tvh-step--first"[\s\S]*STEP_ONE/.test(views.full),
-      '"Start here" marks the FIRST step in the ordinary list \u2014 not only in the triage answer');
+    tester.assert((views.full.match(/tvh-step--first/g) || []).length === 1
+      && /tvh-step tvh-step--first"[\s\S]*STEP_ONE/.test(views.full)
+      && views.full.indexOf('tvh-step-badge') < 0,
+      'the FIRST step is marked in the ordinary list \u2014 by the highlight alone, no badge');
     tester.assert(views.full.indexOf(dict.en['travelHelper.card.stepDone'].replace('{n}', '2')) >= 0,
       'each checkbox has a translated accessible name naming its position');
 
@@ -2745,9 +2747,15 @@ function dictTranslator(dict, locale) {
     tester.assert((views.full.match(/href="https:\/\/www\.google\.com\/search\?q=/g) || []).length === 1
       && (views.full.match(/href="https:\/\/www\.youtube\.com\/results\?search_query=/g) || []).length === 1,
       'Google and YouTube searches are links to known https origins');
-    tester.assert(views.full.indexOf('STEP_ONE') >= 0
-      && /search\?q=[^"]*%20/.test(views.full),
-      'the query is built from the card and percent-encoded (steps included)');
+    // A SHORT query (user report 2026-10-17: title + every step matched
+    // nothing). Google gets the title; YouTube gets the title plus intent.
+    tester.assert(views.full.indexOf('q=Navigation%20Failure"') >= 0,
+      'the Google query is the card title, percent-encoded \u2014 not the whole card');
+    tester.assert(views.full.indexOf('search_query=Navigation%20Failure%20how%20to') >= 0,
+      'and YouTube adds a how-to intent to it');
+    tester.assert(views.full.indexOf('q=Navigation%20Failure%20STEP') < 0
+      && views.full.indexOf('STEP_ONE%20') < 0,
+      'no step text leaks into either query');
     tester.assert(/<a class="tvh-actions-item"[^>]*target="_blank" rel="noopener noreferrer"/.test(views.full),
       'and both open in a new tab with noopener noreferrer');
     tester.assert(views.full.indexOf('data-tvh-copy="advice-nav"') >= 0
@@ -2769,7 +2777,7 @@ function dictTranslator(dict, locale) {
       'a ticked step renders struck-through and checked');
     tester.assert(/tvh-step tvh-step--first"[\s\S]*STEP_TWO/.test(list.innerHTML)
       && !/tvh-step tvh-step--first"[\s\S]*STEP_ONE/.test(list.innerHTML),
-      'and "Start here" moves to the NEXT unfinished step');
+      'and the marker moves to the NEXT unfinished step');
 
     // ── copy: the steps reach the clipboard ──
     const copied = [];
@@ -2837,7 +2845,7 @@ function dictTranslator(dict, locale) {
     tester.assert(esViews.full.indexOf(dict.es['travelHelper.card.searchGoogle']) >= 0
       && esViews.full.indexOf(dict.es['travelHelper.card.pdf']) >= 0,
       'the menu is translated into Spanish');
-    tester.assert(esViews.full.indexOf('PASO_UNO') >= 0,
+    tester.assert(esViews.full.indexOf('q=Fallo%20de%20navegaci%C3%B3n') >= 0,
       'and the search query is built from the reader\'s own language');
   }
 

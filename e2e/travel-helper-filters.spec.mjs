@@ -486,7 +486,7 @@ test('the emergency block is capped with a show-all, and a filter opens it', asy
   expect(pageErrors, 'no page errors').toEqual([]);
 });
 
-test('a card: tickable steps that move "Start here", and its own actions', async ({ page }) => {
+test('a card: tickable steps with a moving marker, and its own actions', async ({ page }) => {
   test.setTimeout(90_000);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(String(e)));
@@ -500,8 +500,8 @@ test('a card: tickable steps that move "Start here", and its own actions', async
   const steps = card.locator('.tvh-step');
   expect(await steps.count(), 'the card renders its steps').toBeGreaterThan(1);
   await expect(steps.first(), 'the FIRST step is marked').toHaveClass(/tvh-step--first/);
-  await expect(steps.first().locator('.tvh-step-badge'), 'with the Start here badge').toHaveCount(1);
-  await expect(steps.nth(1).locator('.tvh-step-badge'), 'and only on the first').toHaveCount(0);
+  await expect(steps.nth(1), 'and only the first').not.toHaveClass(/tvh-step--first/);
+  await expect(card.locator('.tvh-step-badge'), 'the badge is gone from the card').toHaveCount(0);
 
   // Ticking it strikes it through and moves the marker to the next unfinished
   // line — the checklist repaints itself, so the nodes below are re-queried.
@@ -513,7 +513,6 @@ test('a card: tickable steps that move "Start here", and its own actions', async
   await expect(steps.first().locator('.tvh-step-text'), 'the ticked line is struck through')
     .toHaveCSS('text-decoration-line', 'line-through');
   await expect(steps.nth(1), 'the marker moved to the next line').toHaveClass(/tvh-step--first/);
-  await expect(steps.nth(1).locator('.tvh-step-badge'), 'badge and all').toHaveCount(1);
   await expect(steps.first().locator('input[type="checkbox"]'), 'and the tick is remembered').toBeChecked();
 
   // The card's "…" actions, on screen and correctly wired.
@@ -531,12 +530,17 @@ test('a card: tickable steps that move "Start here", and its own actions', async
   const youtube = menu.locator('a[href*="youtube.com/results"]');
   await expect(google, 'a Google search link').toHaveCount(1);
   await expect(youtube, 'a YouTube search link').toHaveCount(1);
+  const title = (await card.locator('.tvh-title').first().textContent()).trim();
   for (const link of [google, youtube]) {
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     const href = await link.getAttribute('href');
     expect(href.startsWith('https://')).toBe(true);
     expect(href, 'the query is encoded, never raw markup').toContain('%20');
+    // A SHORT query: the card's title, not the card (user report 2026-10-17).
+    const query = decodeURIComponent(href.split(/[?&](?:q|search_query)=/)[1] || '');
+    expect(query.length, 'the query is a search phrase, not the whole card').toBeLessThan(title.length + 12);
+    expect(query.startsWith(title), `the query starts with the card title ("${query}")`).toBe(true);
   }
 
   // Export to PDF prints THIS card through the app's print owner.

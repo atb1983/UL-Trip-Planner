@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "2611f18b21982eaa",
+      "dest": "0b787f634e529cf4",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -152,8 +152,8 @@
         "src/panels/SpaceInvadersPanel.mjs": "15ee91b8dcdca9be",
         "src/panels/StatsPanel.css": "1f8d4b1617a0b811",
         "src/panels/StatsPanel.mjs": "ef1d44e3d2f6c424",
-        "src/panels/TravelHelperPanel.css": "3b10171a86ae9cf3",
-        "src/panels/TravelHelperPanel.mjs": "061601160e2fc40e",
+        "src/panels/TravelHelperPanel.css": "a7ac8f28e91e9afb",
+        "src/panels/TravelHelperPanel.mjs": "c3d85fe56bf159eb",
         "src/panels/UnitsPanel.css": "fdfbc0b359e1ce52",
         "src/panels/UnitsPanel.mjs": "99922221393d9bf8",
         "src/panels/WeatherConfigPanel.css": "3ccb518201719514",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "354cd5630e356ff7",
+      "dest": "624438d9baea5f41",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }

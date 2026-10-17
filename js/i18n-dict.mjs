@@ -6813,6 +6813,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.card.copied': 'Copied to the clipboard',
     'travelHelper.card.copyFailed': 'Could not copy',
     'travelHelper.card.pdfUnavailable': 'Print export is not available here',
+    // YouTube gets the card's title plus a how-to intent: a bare "Tent Leakage"
+    // there is a product listing, not a video.
+    'travelHelper.card.youtubeQuery': '{q} how to',
 
     // The ACTIVITY pills: the filter bar's third vocabulary, "which activity am
     // I doing?", in the app's own canonical four (GearKit.ACT_ID_LABELS) rather
@@ -6842,7 +6845,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.triage.back': 'Back',
     'travelHelper.triage.exit': 'Back to all advice',
     'travelHelper.triage.answer': 'Do this first',
-    'travelHelper.triage.firstStep': 'Start here',
     'travelHelper.triage.noMatch': 'No advice in the catalogue covers this for this trip.',
     'travelHelper.triage.noMatchHint': 'Browse every category instead — or use the SOS button if it cannot wait.',
     'travelHelper.triage.loc.head': 'Head',
@@ -7030,6 +7032,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.card.copied': 'Copiado al portapapeles',
     'travelHelper.card.copyFailed': 'No se pudo copiar',
     'travelHelper.card.pdfUnavailable': 'La exportación a PDF no está disponible aquí',
+    'travelHelper.card.youtubeQuery': '{q} cómo hacerlo',
     // Las píldoras de ACTIVIDAD: el tercer vocabulario de la barra de filtros,
     // «¿qué actividad hago?», en las cuatro canónicas de la app
     // (GearKit.ACT_ID_LABELS) y no en un vocabulario inventado aquí.
@@ -7051,7 +7054,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.triage.back': 'Atrás',
     'travelHelper.triage.exit': 'Volver a todos los consejos',
     'travelHelper.triage.answer': 'Haz esto primero',
-    'travelHelper.triage.firstStep': 'Empieza aquí',
     'travelHelper.triage.noMatch': 'Ningún consejo del catálogo cubre esto para este viaje.',
     'travelHelper.triage.noMatchHint': 'Revisa todas las categorías — o usa el botón SOS si no puede esperar.',
     'travelHelper.triage.loc.head': 'Cabeza',
