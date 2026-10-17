@@ -797,10 +797,13 @@
     // "more like a HELP or SOS and easy to see"). It is deliberately the same
     // glyph the rail tab paints (DEPLOYED_TABS in RailMounts.mjs), so the
     // Extensions card and the tab cannot introduce two marks for one feature.
-    // The brand SVG (assets/svg/plugins/travel tips.svg) stays as it is: it is
-    // the plugin's artwork, drawn by the widget card and the panel hero, and a
-    // glyph swap is not a rebrand. ⚠️ If the brand mark is ever redrawn, this
-    // comment is the pair to update.
+    // NO brand SVG (user report 2026-10-17): the panel hero and the widget card
+    // used to draw `assets/svg/plugins/travel tips.svg` — the Travel TIPS
+    // artwork — while the tab, this card and the sheet head all wore 🆘. That
+    // made one feature carry two marks, and the lightbulb read as "advice" for a
+    // surface whose other half is the SOS path. The SVG keys were removed from
+    // PANEL_ICON_SVG / WIDGET_ICON_SVG, so every Travel Helper surface falls
+    // through to this icon. The Travel Tips plugin keeps the lightbulb asset.
     id: 'travelHelper',
     tier: 'basic',
     category: 'Planning Utilities',

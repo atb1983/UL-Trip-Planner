@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "c90497d5a2774aba",
+      "dest": "2ab400640802f7eb",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -21,7 +21,7 @@
         "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "161f3f906e3258c8",
+        "fixtures/plugin-surfaces.json5": "2166ade8fc445bdd",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -152,8 +152,8 @@
         "src/panels/SpaceInvadersPanel.mjs": "15ee91b8dcdca9be",
         "src/panels/StatsPanel.css": "1f8d4b1617a0b811",
         "src/panels/StatsPanel.mjs": "ef1d44e3d2f6c424",
-        "src/panels/TravelHelperPanel.css": "19a99b72803a2d45",
-        "src/panels/TravelHelperPanel.mjs": "40e60f1247ccd7a8",
+        "src/panels/TravelHelperPanel.css": "807835ebdc1ab4b3",
+        "src/panels/TravelHelperPanel.mjs": "22132483cc0fedc5",
         "src/panels/UnitsPanel.css": "fdfbc0b359e1ce52",
         "src/panels/UnitsPanel.mjs": "99922221393d9bf8",
         "src/panels/WeatherConfigPanel.css": "3ccb518201719514",
@@ -249,7 +249,7 @@
         "src/views/index-shell.html": "10fa1fbb696f75c5",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "87fb85bb6afce98c",
-        "src/widgets/widget-catalogue.mjs": "fe2f70a08752236a",
+        "src/widgets/widget-catalogue.mjs": "63a468b7e25a843f",
         "src/widgets/widget-persistence.mjs": "04d77d259b53e889",
         "src/widgets/widget-renderer.mjs": "936d9f643eed3f7d"
       }
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "21599cd621c0221d",
+      "dest": "6c13a2c806932598",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }
@@ -273,7 +273,7 @@
         "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "161f3f906e3258c8",
+        "fixtures/plugin-surfaces.json5": "2166ade8fc445bdd",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -291,7 +291,7 @@
         "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "161f3f906e3258c8",
+        "fixtures/plugin-surfaces.json5": "2166ade8fc445bdd",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -309,7 +309,7 @@
         "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
-        "fixtures/plugin-surfaces.json5": "161f3f906e3258c8",
+        "fixtures/plugin-surfaces.json5": "2166ade8fc445bdd",
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "e2ef5c5de742c7ec",
+      "dest": "3f48ccc1a4374c06",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -376,7 +376,7 @@
       "fix": "npm run build:plugins",
       "dest": "7f5efd4d5039a966",
       "inputs": {
-        "fixtures/plugin-surfaces.json5": "161f3f906e3258c8",
+        "fixtures/plugin-surfaces.json5": "2166ade8fc445bdd",
         "scripts/build-plugin-catalog.mjs": "68cbdf5069ce0934"
       }
     }

@@ -388,6 +388,12 @@
   border-radius: 10px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
 }
+/* Low in the sheet there is no room below the trigger, so the menu opens
+   upward instead of being clipped by the scroll port (_toggleCardMenu). */
+.tvh-actions-menu--up {
+  top: auto;
+  bottom: 30px;
+}
 .tvh-actions-menu[hidden] { display: none; }
 .tvh-actions-item {
   display: flex;
@@ -916,6 +922,15 @@
   display: block;
   width: 34px;
   height: 34px;
+}
+/* The plugin's OWN mark (🆘), drawn as a glyph rather than an SVG: the same one
+   its rail tab, its Extensions card and the sheet head wear. */
+.tvh-hero-ico-glyph {
+  display: block;
+  width: 34px;
+  font-size: 30px;
+  line-height: 34px;
+  text-align: center;
 }
 .tvh-hero-body { flex: 1; min-width: 0; }
 .tvh-hero-title {
