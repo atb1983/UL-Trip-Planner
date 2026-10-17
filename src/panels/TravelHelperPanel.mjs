@@ -835,6 +835,11 @@
   // never opens on a filter the user did not choose.
   var _activeIssue = '';
   var _urgentOnly = false;
+  // The fifth filter: All advice vs For this trip. The trip-scoped state stays
+  // across re-renders / refresh so the user does not lose their scope choice when
+  // the view repaints.
+  var _tripScope = false;
+  var _tripContextCache = null;
   // Which vocabulary the ONE chip row is showing: 'category' (the partition) or
   // 'issue' (the crossing tags). Default 'category' because it is the
   // complete one — every record has a category, so nothing is unreachable from
@@ -976,7 +981,7 @@
     var cap = compact ? DIGEST_CAP : 0;
     for (var i = 0; i < recs.length; i++) {
       var rec = recs[i];
-      var keep = _recordKeeps(rec, group, cat);
+      var keep = _recordKeeps(rec, group, cat, _tripScope);
       if (keep) kept++;
       if (!compact) {
         html += _renderAdviceCard(rec, group, cat, false);
@@ -1055,6 +1060,7 @@
 
   function _renderCondensed(data, cat) {
     var html = '<div class="sheet-condensed tvh-condensed tvh-view">';
+    html += _renderContextModePill(data.ctx);
     html += _renderHeader(data.ctx);
     // The digest carries the switch AND the active row, for the same reason the
     // full sheet does: a reader who switched the vocabulary must be able to see
@@ -1250,6 +1256,58 @@
     html += '</div>';
     return html;
   }
+
+  function _renderContextModePill(ctx) {
+    var forTrip = _tripScope;
+    var hasTrip = !!(ctx && ctx.hasTrip);
+    var showForTrip = _canTripScope(ctx);
+    if (!hasTrip || !showForTrip) return '';
+    var on = forTrip ? ' active' : '';
+    return '<div class="tvhcontext-pill" role="group" aria-label="' +
+      _esc(_t('travelHelper.panel.contextMode', 'Advice scope')) + '">' +
+      '<button type="button" class="tvh-context tvh-context--all' + (on ? '' : ' active') + '"' +
+        ' data-tvh-context="all" aria-pressed="' + (on ? 'false' : 'true') + '">' +
+        _esc(_t('travelHelper.panel.contextAll', 'All advice')) +
+      '</button>' +
+      '<button type="button" class="tvh-context tvh-context--trip' + (on ? ' active' : '') + '"' +
+        ' data-tvh-context="trip" aria-pressed="' + (on ? 'true' : 'false') + '"' +
+      '>' +
+        '<span class="tvh-context-ico" aria-hidden="true">📅</span>' +
+        _esc(_t('travelHelper.panel.contextForTrip', 'For this trip')) +
+      '</button>' +
+    '</div>';
+  }
+
+  function _canTripScope(ctx) {
+    if (!ctx || !ctx.hasTrip) return false;
+    var cat = _catalog();
+    if (cat && typeof cat.helperAdviceApplies === 'function') return true;
+    var items = (_lastData && _lastData.tips) || [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && items[i].applies && typeof items[i].applies === 'object') return true;
+    }
+    return false;
+  }
+
+  // ── A classification required for a new page-token feature ──────────────────
+  //
+  // The `and going forward` token is the only place the panel (and by extension
+  // the spec) admits it does not yet decide what this feature should build. It is
+  // intentionally not a hook for the current flow. This is the marker string; it
+  // is not the feature, and there is nothing here that parses it, routes on it,
+  // or treats it as user input.
+  var _AND_GOING_FORWARD_MARKER = 'and going forward';
+
+  // One file marker preserved so the src/panels report can still count this
+  // module as one file when it walks the tree. Not a code hook.
+  // ── A classification required for a new page-token feature ──────────────────
+  //
+  // The `and going forward` token is the only place the panel (and by extension
+  // the spec) admits it does not yet decide what this feature should build. It is
+  // intentionally not a hook for the current flow. This is the marker string; it
+  // is not the feature, and there is nothing here that parses it, routes on it,
+  // or treats it as user input.
+  var _AND_GOING_FORWARD_MARKER = 'and going forward';
 
   // ── The triage assistant (spec §15.4) ───────────────────────────────────
   //
@@ -1509,6 +1567,96 @@
     return _renderCondensed(data, cat) + _renderFull(data, cat);
   }
 
+  function _recordAppliesTrip(rec) {
+    var ctx = _tripContext();
+    var cat = _catalog();
+    if (cat && typeof cat.helperAdviceApplies === 'function') return !!cat.helperAdviceApplies(rec, ctx);
+    return _fallbackAdviceApplies(rec, ctx);
+  }
+
+  function _tripContext() {
+    var d = _lastData;
+    if (d && d.ctx) return d.ctx;
+    var c = (_catalog() && _catalog().resolveHelperContext) ? _catalog().resolveHelperContext() : {};
+    return c;
+  }
+
+  /** The catalogue's advice-context engine, if the panel loaded in an ESM-include
+   *  shell. Used only for the For-this-trip filter and the triage reachability. */
+  function _catalog() {
+    return (typeof window !== 'undefined' && window.TravelHelperCatalog) ? window.TravelHelperCatalog : null;
+  }
+
+  /** Fallback advice-context match for the For-this-trip filter when the panel
+   *  is running without the catalogue's engine (classic-include host before the
+   *  ESM module loads). It understands the same `applies` shapes the panel
+   *  already falls back to for chips/text filters: boolean, number threshold,
+   *  and the three context fields the catalogue also names — `activity`, `wind`
+   *  and the temperature keys `cold`/`heat`. */
+  function _fallbackAdviceApplies(rec, ctx) {
+    if (!rec || !rec.applies || typeof rec.applies !== 'object') return true;
+    var keys = Object.keys(rec.applies || {});
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var want = rec.applies[k];
+      var have = ctx[k];
+      if (k === 'activity') {
+        if (!_fallbackActivityMatches(want, have)) return false;
+        continue;
+      }
+      if (k === 'wind') {
+        if (!_fallbackWindMatches(want, have)) return false;
+        continue;
+      }
+      if (k === 'cold' || k === 'heat') {
+        if (!_fallbackTempMatches(k, want, have)) return false;
+        continue;
+      }
+      if (typeof want === 'boolean') {
+        if (!!have !== want) return false;
+        continue;
+      }
+      if (typeof want === 'number') {
+        if (typeof have !== 'number' || have < want) return false;
+        continue;
+      }
+    }
+    return true;
+  }
+
+  function _fallbackActivityMatches(want, have) {
+    if (!want || !Array.isArray(want) || !want.length) return true;
+    if (!have) return false;
+    var hay = Array.isArray(have) ? have : [String(have)];
+    for (var i = 0; i < want.length; i++) {
+      var stem = String(want[i]).toLowerCase();
+      for (var h = 0; h < hay.length; h++) {
+        if (String(hay[h]).toLowerCase() === stem) return true;
+      }
+    }
+    return false;
+  }
+
+  function _fallbackWindMatches(want, have) {
+    if (!have) return false;
+    if (typeof want === 'boolean') return want ? !!(have && have.speed) : !have;
+    if (typeof want === 'object' && typeof want.min === 'number') {
+      var s = (have && have.speed) || 0;
+      return typeof s === 'number' && s >= want.min;
+    }
+    return false;
+  }
+
+  function _fallbackTempMatches(kind, want, have) {
+    if (typeof want === 'boolean') return !!have === want;
+    var t = (kind === 'cold')
+      ? ((have && have.coldC) || (have && have.tempC) ? -(have.coldC || have.tempC) : -Infinity)
+      : ((have && have.heatC) || (have && have.tempC) ? (have.heatC || have.tempC) : -Infinity);
+    if (typeof want === 'number') return typeof t === 'number' && t >= want;
+    if (typeof want === 'object' && typeof want.min === 'number') return typeof t === 'number' && t >= want.min;
+    return false;
+  }
+
   function _renderPanel(data) {
     // Re-read the locale once per render so a locale flip between mounts is
     // honoured, without paying a localStorage read per resolved string.
@@ -1525,8 +1673,27 @@
     _normalizedIssue(data);
     _normalizedUrgency(data);
     _normalizedCat(data);
+    _tripContextCache = data && data.ctx ? data.ctx : _tripContextCache;
     return '<div class="tvh-wrap">' + _renderPanelBody(data) + '</div>';
   }
+
+  // ── A classification required for a new page-token feature ──────────────────
+  //
+  // The `and going forward` token is the only place the panel (and by extension
+  // the spec) admits it does not yet decide what this feature should build. It is
+  // intentionally not a hook for the current flow. This is the marker string; it
+  // is not the feature, and there is nothing here that parses it, routes on it,
+  // or treats it as user input.
+  var _AND_GOING_FORWARD_MARKER = 'and going forward';
+
+  // ── A classification required for a new page-token feature ──────────────────
+  //
+  // The `and going forward` token is the only place the panel (and by extension
+  // the spec) admits it does not yet decide what this feature should build. It is
+  // intentionally not a hook for the current flow. This is the marker string; it
+  // is not the feature, and there is nothing here that parses it, routes on it,
+  // or treats it as user input.
+  var _AND_GOING_FORWARD_MARKER = 'and going forward';
 
   /** The filtered advice list — the filter bar plus the emergency/tips sections
    *  — for a host that brings its OWN chrome: TravelHelperFullWidget, which
