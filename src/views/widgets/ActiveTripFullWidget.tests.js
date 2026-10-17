@@ -227,6 +227,11 @@ function buildSandbox(opts) {
     // hydration bridge never look at it, and the one that drives the REAL
     // engine needs it.
     NUTRITION_CONFIG: Object.prototype.hasOwnProperty.call(opts, 'nutritionConfig') ? opts.nutritionConfig : NUTRITION_CONFIG,
+    // The Active Trip footer's triage button asks the Travel Helper panel for
+    // the flow (the panel owns the questions), so a group that drives that
+    // button injects the seam here — as a harness stand-in, not a window write
+    // of a global that belongs to another module.
+    TravelHelperPanel: opts.travelHelperPanel,
     console: console,
   };
   const sb = {
@@ -331,6 +336,17 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'Share Plan button removed from the footer');
     t.assert(mjsSrc.indexOf('atf-sos-btn') !== -1,
       'Emergency SOS button stays in the footer');
+    // User request 2026-10-17: the Travel Helper card starts HIDDEN on the
+    // Active Trip canvas, so the two actions it carried move onto this footer —
+    // "I have a problem" beside the existing SOS.
+    t.assert(/id="atf-problem-btn"/.test(mjsSrc),
+      'the footer carries the "I have a problem" action beside SOS');
+    t.assert(/problemBtn\.addEventListener\('click', _runTriageAction\)/.test(mjsSrc),
+      'and it is wired to the shared triage action');
+    t.assert(/panel\.runAction\('triage'\)/.test(mjsSrc),
+      'which asks the Travel Helper panel for the questionnaire (one owner, not a copy)');
+    t.assert(/travelHelper\.panel\.triageStartA11y/.test(mjsSrc),
+      'with the panel\u2019s accessible label, so both surfaces announce the same thing');
     // Reskin (user request: match conditions card .td-insp-card deep glass aesthetic).
     // The widget now uses the deep slate conditions palette (rgba(15, 23, 42) / rgba(8, 14, 28))
     // instead of flat near-black fills, and the legacy markers are gone.
@@ -2492,6 +2508,77 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     sosBtn3.fire();
     t.assert(toasts.length === 1 && toasts[0].msg.indexOf('Maria') !== -1 && toasts[0].msg.indexOf('911') !== -1,
       'no dialog helper → toast fallback still shows the contact');
+  });
+
+  // User request 2026-10-17: the Travel Helper card is hidden on the canvas by
+  // default, and its triage action moves into this panel's footer. The footer
+  // must RUN the panel's flow (not a private questionnaire) and must REVEAL the
+  // sheet the flow renders in — otherwise the button does nothing visible.
+  await tester.group('footer "I have a problem" runs the Travel Helper triage and opens its sheet', (t) => {
+    function makeBtn() {
+      return {
+        _handler: null,
+        addEventListener(type, fn) { if (type === 'click') this._handler = fn; },
+        fire() { if (this._handler) this._handler(); },
+      };
+    }
+
+    // 1. Panel present: one call asks for the flow, one call reveals the sheet.
+    const calls = [];
+    const mounts = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop' }) },
+      travelHelperPanel: { runAction: function (action) { calls.push(action); return true; } },
+    });
+    sb.sandbox.window.globalRightInspector = {
+      mountPanel: function (id) { mounts.push(id); return true; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    slot._els['#atf-problem-btn'] = makeBtn();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const btn = slot._els['#atf-problem-btn'];
+    t.assert(typeof btn._handler === 'function', 'the problem button is wired on mount');
+    btn.fire();
+    t.assert(calls.length === 1 && calls[0] === 'triage',
+      'clicking it asks the panel for the TRIAGE flow (got ' + JSON.stringify(calls) + ')');
+    t.assert(mounts.length === 1 && mounts[0] === 'travelHelper',
+      'and opens the sheet the questionnaire renders in (got ' + JSON.stringify(mounts) + ')');
+
+    // 2. Catalogue not loaded (`runAction` returns false): the sheet still
+    //    opens — its advice list / empty state is a real answer, and a button
+    //    that silently does nothing is the failure this guards.
+    const mounts2 = [];
+    const sb2 = buildSandbox({
+      storage: {},
+      travelHelperPanel: { runAction: function () { return false; } },
+    });
+    sb2.sandbox.window.globalRightInspector = {
+      mountPanel: function (id) { mounts2.push(id); return true; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    const slot2 = buildMockSlot();
+    slot2._els['#atf-problem-btn'] = makeBtn();
+    sb2.sandbox.window.mountActiveTripFull(slot2, { state: 'active' });
+    slot2._els['#atf-problem-btn'].fire();
+    t.assert(mounts2.length === 1 && mounts2[0] === 'travelHelper',
+      'without a loaded catalogue the sheet still opens (no dead button)');
+
+    // 3. No inspector (bare sandbox): the generic panel route is the fallback
+    //    rather than a no-op.
+    const sb3 = buildSandbox({
+      storage: {},
+      travelHelperPanel: { runAction: function () { return true; } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const slot3 = buildMockSlot();
+    slot3._els['#atf-problem-btn'] = makeBtn();
+    sb3.sandbox.window.mountActiveTripFull(slot3, { state: 'active' });
+    slot3._els['#atf-problem-btn'].fire();
+    const shown = sb3.panelCalls.filter(function (id) { return id === 'travelHelper'; });
+    t.assert(shown.length === 1,
+      'no right inspector → the generic showPanel seam opens it instead (got '
+        + JSON.stringify(sb3.panelCalls) + ')');
   });
 
   await tester.group('active trip: gear tab renders dead weight audit view', (t) => {

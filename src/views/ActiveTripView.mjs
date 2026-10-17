@@ -5702,6 +5702,27 @@ function atSlotPluginHidden(slotId, vis) {
   return false;
 }
 
+// ── Slots that start HIDDEN on the Active Trip (user request 2026-10-17) ────
+// The Travel Helper card is off by default on the canvas. Its two actions —
+// Emergency SOS and "I have a problem" — now sit in the Active Trip panel's
+// footer (`#atf-sos-btn` / `#atf-problem-btn`), and that panel is the surface
+// already open on the live steps (AT_STEP_PANEL_DEFAULTS), so the canvas keeps
+// the space for the trip itself instead of repeating the same pair of buttons.
+//
+// This is a DEFAULT, not a retirement. The slot stays in the Focus template
+// AND in every live step's Focus list, so a Customize → show pin
+// (`td_widget_visibility[slotId] === true`) restores the card to its place;
+// all three passes that can hide a slot consult `atSlotDefaultHidden` and let
+// the explicit pin win. That is what separates this list from
+// AT_STEP_HIDDEN_SLOTS: a step's hidden list says what that step is FOR (the
+// finished Summary step owns the canvas) and outranks the pin, while this one
+// only describes where the card starts.
+var AT_DEFAULT_HIDDEN_SLOTS = ['slot-travel-helper-at'];
+
+function atSlotDefaultHidden(slotId) {
+  return AT_DEFAULT_HIDDEN_SLOTS.indexOf(slotId) !== -1;
+}
+
 function globalArrangeActiveTripWidgets(layoutStep) {
   if (typeof document === 'undefined') return;
   var focusGrid = document.getElementById('ov-focus-grid');
@@ -5818,8 +5839,9 @@ function globalArrangeActiveTripWidgets(layoutStep) {
           // Plugin on: restore the slot to its visibility state — a
           // previous plugin-off pass may have left display:none, and the
           // generic vis branch below would never touch it (no override
-          // key). User hide still wins.
-          slot.style.display = vis[id] === false ? 'none' : '';
+          // key). User hide still wins, and a default-hidden card
+          // (AT_DEFAULT_HIDDEN_SLOTS) stays down unless it was pinned on.
+          slot.style.display = (vis[id] === false || (vis[id] !== true && atSlotDefaultHidden(id))) ? 'none' : '';
         }
         continue;
       }
@@ -6252,7 +6274,10 @@ function atApplyStepWidgetLayout(canvas, step) {
     // toggle from the live steps, and hiding it left the finished Focus
     // section empty (see AT_STEP_REQUIRED_SLOTS).
     var fForcedHidden = atSlotPluginHidden(fId, vis);
-    if (!atSlotRequiredByStep(activeStep, fId) && (fForcedHidden || vis[fId] === false)) {
+    // Default-hidden cards (see AT_DEFAULT_HIDDEN_SLOTS) open as `display:none`
+    // unless the user pinned them on — the pin is the ONE way back.
+    var fDefaultHidden = atSlotDefaultHidden(fId) && vis[fId] !== true;
+    if (!atSlotRequiredByStep(activeStep, fId) && (fForcedHidden || fDefaultHidden || vis[fId] === false)) {
       if (fSlot.style) fSlot.style.display = 'none';
     } else {
       if (fSlot.style) fSlot.style.display = '';
@@ -6299,7 +6324,7 @@ function atApplyStepWidgetLayout(canvas, step) {
       if (secSlot.style) secSlot.style.display = 'none';
     } else if (vis[slotId] === true) {
       if (secSlot.style) secSlot.style.display = '';
-    } else if (hiddenList.indexOf(slotId) !== -1) {
+    } else if (hiddenList.indexOf(slotId) !== -1 || atSlotDefaultHidden(slotId)) {
       if (secSlot.style) secSlot.style.display = 'none';
     } else {
       if (secSlot.style) secSlot.style.display = '';

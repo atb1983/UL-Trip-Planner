@@ -973,13 +973,22 @@ function _injectActiveTripStyles() {
     // Review state (user request): START TRIP with outstanding pre-flight
     // warnings keeps amber but with a pulsing glow.
     '.atf-launch-btn.atf-launch-btn--review { background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border:1px solid #fbbf24; box-shadow:0 0 20px rgba(245, 158, 11, 0.35); }' +
-    '.atf-sub-btn { flex:1; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; margin:0; width:auto; }' +
+    // 44px minimum height: both of these are safety controls, and the shared
+    // row stretches so SOS keeps the same target as the new triage button.
+    '.atf-sub-btn { flex:1; min-height:44px; padding:7px 10px; border-radius:6px; font-size:11px; font-weight:700; background:rgba(255, 255, 255, 0.05); border:1px solid rgba(255, 255, 255, 0.08); color:var(--text-secondary, #94a3b8); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px; margin:0; width:auto; }' +
     '.atf-sub-btn:hover { background:rgba(255, 255, 255, 0.1); color:#fff; }' +
     // Emergency SOS (user request): the footer SOS button is RED — the
     // emergency affordance must read as danger at a glance, distinct from
     // the neutral secondary sub-buttons.
     '.atf-sub-btn#atf-sos-btn { background:rgba(239, 68, 68, 0.14); border:1px solid rgba(248, 113, 113, 0.45); color:#fecaca; }' +
     '.atf-sub-btn#atf-sos-btn:hover { background:rgba(239, 68, 68, 0.24); border-color:#f87171; color:#fee2e2; }' +
+    // "I have a problem" (user request 2026-10-17): the Travel Helper card is
+    // hidden on the canvas by default, so the triage flow moves here — right
+    // beside SOS, in the panel that is open on every live step. Amber, the
+    // Travel Helper's own accent, keeps it distinct from the red emergency
+    // affordance while still reading as the second safety action.
+    '.atf-sub-btn#atf-problem-btn { background:rgba(251, 191, 36, 0.12); border:1px solid rgba(251, 191, 36, 0.42); color:#fde68a; }' +
+    '.atf-sub-btn#atf-problem-btn:hover { background:rgba(251, 191, 36, 0.22); border-color:#fbbf24; color:#fef3c7; }' +
 
     // Emergency SOS dialog body lives in src/styles/styles/_active-trip-sos.css
     // (composed into Styles.html) so the dashboard hero chip's fallback —
@@ -3096,6 +3105,48 @@ var _runSosAction = function () {
   }
 };
 
+// "I have a problem" — the Travel Helper triage flow, reached from this
+// panel's footer (user request 2026-10-17: the Travel Helper card now starts
+// hidden on the Active Trip canvas, so its two actions move onto the panel that
+// is already open on the live steps).
+//
+// ONE OWNER: `TravelHelperPanel.runAction('triage')` holds the questionnaire
+// state and renders it on the sheet's next mount, so this footer asks for the
+// flow and then reveals the sheet — exactly what the Travel Helper card's own
+// triage button does. A questionnaire copied into this widget would be the
+// second place the questions could disagree with each other.
+//
+// `runAction('triage')` returns false when the catalogue has not loaded (an
+// empty questionnaire is a dead end); the sheet still opens, because its advice
+// list and its own empty state are real answers, and the reader is never left
+// with a button that did nothing.
+var _runTriageAction = function () {
+  var opened = false;
+  try {
+    var panel = (typeof window !== 'undefined' && window.TravelHelperPanel) || null;
+    if (panel && typeof panel.runAction === 'function') opened = panel.runAction('triage') === true;
+  } catch (_) { opened = false; }
+
+  var mounted = false;
+  try {
+    if (typeof window !== 'undefined' && window.globalRightInspector &&
+        typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('travelHelper');
+      mounted = true;
+    } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('travelHelper');
+      mounted = true;
+    }
+  } catch (_) { /* the inspector reports its own failures */ }
+
+  // Nothing to show and no sheet opened is the one state that would read as a
+  // dead button — say so instead of failing silently.
+  if (!mounted && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    window.globalShowToast(_t('travelHelper.widget.unavailable', 'Advice is unavailable right now.'), 'error');
+  }
+  return opened;
+};
+
 // BOTH HALVES ARE PUBLISHED AT LOAD, NOT IN mountActiveTripFull.
 //
 // They used to be assigned inside the mount body, which made a SAFETY action
@@ -4437,6 +4488,16 @@ function mountActiveTripFull(slotEl, props) {
       // complete → hidden (the trip is over).
       '<div class="atf-footer">' +
         '<div style="display:flex; gap:8px;">' +
+          // Two safety actions (user request 2026-10-17): the Travel Helper
+          // card's own pair, moved here now that the card starts hidden on
+          // the canvas. "I have a problem" is the panel's triage flow
+          // (`TravelHelperPanel.runAction('triage')`), not a second
+          // questionnaire; SOS is the shared `_runSosAction` chain.
+          '<button type="button" class="atf-sub-btn" id="atf-problem-btn"' +
+            ' aria-label="' + _esc(_t('travelHelper.panel.triageStartA11y', 'I have a problem — answer two or three questions and we will show you what to do')) + '">' +
+            '<span aria-hidden="true">🩺</span>' +
+            '<span data-i18n="travelHelper.panel.triageStart">' + _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</span>' +
+          '</button>' +
           '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button>' +
         '</div>' +
         '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
@@ -5109,6 +5170,15 @@ function mountActiveTripFull(slotEl, props) {
   var sosBtn = slotEl.querySelector('#atf-sos-btn');
   if (sosBtn) {
     sosBtn.addEventListener('click', _runSosAction);
+  }
+
+  // "I have a problem" (user request 2026-10-17): runs the Travel Helper
+  // panel's triage flow and reveals the sheet it renders in. The card that
+  // used to carry this sits hidden on the canvas now, so the panel footer is
+  // the surface that has to offer it.
+  var problemBtn = slotEl.querySelector('#atf-problem-btn');
+  if (problemBtn) {
+    problemBtn.addEventListener('click', _runTriageAction);
   }
 
   // Live status ticker (user request): the countdown (pre-deploy) / elapsed

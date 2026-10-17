@@ -470,11 +470,13 @@ flow that asks instead of filtering.
 | Triage assistant | triage | the user has a problem and **cannot** name it — panicking, hurt, or unsure |
 
 **Where it lives: the full sheet's hero, beside the pinned SOS button** ("I have
-a problem", `travelHelper.panel.triageStart`) — and, since the card's digest
-was retired (2026-10-17), it is also one of the card's TWO actions. The card does
-not re-implement the flow: it asks `TravelHelperPanel.runAction('triage')` for
-the flow's state and then opens the panel, which is where the questions live
-(there is nowhere to put a questionnaire on a widget-sized card). Same for SOS:
+a problem", `travelHelper.panel.triageStart`) — and it is also one of the
+Travel Helper card's TWO actions, plus a footer button on the **Active Trip
+panel** (`#atf-problem-btn`, 2026-10-17, because the Active Trip card now starts
+hidden there). No surface re-implements the flow: each asks
+`TravelHelperPanel.runAction('triage')` for the flow's state and then opens the
+panel, which is where the questions live (there is nowhere to put a
+questionnaire on a widget-sized card or a footer row). Same for SOS:
 `runAction('sos')` owns the escalation chain, with a direct app-global fallback
 only for a host where the panel module did not load, so a safety action is never
 dead.
@@ -604,7 +606,8 @@ advice is the regression this section exists to name.
 |---|---|---|---|
 | Rail sheet + shared panel | `src/panels/TravelHelperPanel.mjs` | panel contract (`mount`/`refresh`/`unmount`), `_isBridge: true` so `globalShowPanel` opens the sheet | hero banner (phase/season, counts, pinned SOS), filter bar (category pills + search), emergency + tip sections |
 | Dashboard card | `src/views/widgets/TravelHelperWidget.mjs` | `window.mountTravelHelperWidget(slotEl, props)` → `WidgetRegistry.register('TravelHelper', …)`, slot `slot-travel-helper` | header (title, counts meta — the ⛶ is the SHARED chrome's; the card draws none) + BODY OF TWO ACTIONS: 🩺 I have a problem → 🚨 Emergency SOS. No advice rows (user request 2026-10-17: "we need to make it more condensed, let's have just the emergency SOS button and the I have a problem feature there") |
-| Active Trip canvas card | same module, slot alias | `window.mountTravelHelperWidget` in `slot-travel-helper-at` (`data-widget="TravelHelper"`), declared as the catalogue's `tripSlot` and listed in the `at-pre-deploy` / `at-active` mount profiles | identical card, in the Focus grid of every live step (`AT_STEP_FOCUS_SLOTS`) and hidden on the finished Summary step |
+| Active Trip canvas card | same module, slot alias | `window.mountTravelHelperWidget` in `slot-travel-helper-at` (`data-widget="TravelHelper"`), declared as the catalogue's `tripSlot` and listed in the `at-pre-deploy` / `at-active` mount profiles | identical card, in the Focus grid of every live step (`AT_STEP_FOCUS_SLOTS`) and hidden on the finished Summary step — and **hidden by default on every step** (`AT_DEFAULT_HIDDEN_SLOTS`, user request 2026-10-17). A Customize → show pin restores it to its Focus seat |
+| Active Trip panel footer | `src/views/widgets/ActiveTripFullWidget.mjs` | the `activetrip` inspector panel's `.atf-footer` | the card's two actions moved here when the card started hidden: `#atf-problem-btn` ("I have a problem", `travelHelper.panel.triageStart`) → `TravelHelperPanel.runAction('triage')` then `globalRightInspector.mountPanel('travelHelper')`, beside the existing `#atf-sos-btn` → `runEmergencySosAction`. Same owner, no second questionnaire |
 | Expanded inspector list | `src/views/widgets/TravelHelperFullWidget.mjs` | `window.mountTravelHelperFull(slotEl, props)` → `WidgetRegistry.register('TravelHelperFull', …)`, reached by the SHARED header ⛶ (`WidgetActionMenu`'s `.wam-expand`, which calls `globalOpenWidgetFullPanel('TravelHelper')`) | `at-insp-panel` chrome, counts badge, and the panel's own filtered list |
 
 **The seams (`TravelHelperPanel` public API).** One reader, one renderer —
@@ -650,8 +653,10 @@ their order, no rows, counts meta, NO card-drawn ⛶ (the shared chrome owns the
 the panel seam) and `src/views/widgets/TravelHelperFullWidget.tests.js`
 (chrome, single renderer, empty body without a panel, text-not-markup badge,
 EN+ES). The composed result — the card mounted in the served build, both actions
-measured at 44px, triage landing on the questionnaire, and the Active Trip
-slot in the Focus grid — is pinned in `e2e/travel-helper-widget.spec.mjs`.
+measured at 44px, triage landing on the questionnaire, the Active Trip slot
+hidden by default and restored by the Customize pin, and the Active Trip panel
+footer running the same triage flow — is pinned in
+`e2e/travel-helper-widget.spec.mjs`.
 
 **Window bridges are allowlisted.** The panel is a classic include, so the
 module-side widgets reach it through `window.TravelHelperPanel` /
