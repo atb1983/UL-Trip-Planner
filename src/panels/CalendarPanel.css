@@ -361,6 +361,25 @@
 }
 .cp-input::placeholder { color: var(--text-tertiary, #64748b); }
 .cp-input:hover { border-color: var(--border-strong, rgba(255, 255, 255, 0.16)); }
+
+/* ── The numbers: a track and an exact field, ONE value ────────────────── */
+/* A numeric field takes the whole row: the track is what a finger drags and it
+   needs the room, while the text field beside it keeps its own width for the
+   precise entry (41.5 km) the track cannot express. `1 / -1` spans however many
+   columns the auto-fit grid laid out — it never invents an implicit one. */
+.cp-field--num { grid-column: 1 / -1; }
+.cp-range-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.cp-range {
+  flex: 1 1 auto; min-width: 0; height: 20px; margin: 0; cursor: pointer;
+  /* The one property every engine honours for a native range, and the accent
+     the Crew panel's own weight slider uses — not a hand-painted thumb. */
+  accent-color: var(--accent, #06b6d4);
+}
+/* Tabular figures so the number does not shuffle sideways as the thumb moves. */
+.cp-field--num .cp-input { flex: 0 0 78px; width: 78px; text-align: right; font-variant-numeric: tabular-nums; }
+/* A thumb gets the 44px band around the track, not just the 20px groove it can
+   see (AGENTS.md §5.2). */
+@media (pointer: coarse) { .cp-range { height: 44px; } }
 .cp-form-more {
   align-self: flex-start; min-height: 32px; padding: 0 6px; cursor: pointer;
   background: transparent; border: 0; border-radius: var(--radius-sm, 8px);
@@ -442,6 +461,7 @@
 .cp-agenda-open:focus-visible,
 .cp-daypanel-open:focus-visible,
 .cp-input:focus-visible,
+.cp-range:focus-visible,
 .cp-form-more:focus-visible,
 .cp-form-btn:focus-visible,
 .cp-cond-item:focus-visible {

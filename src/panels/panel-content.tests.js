@@ -480,10 +480,52 @@ function makeSharedModalStub() {
       if (sel === '.smc-body') return body;
       // The only elements the panel focuses after a re-render.
       if (FOCUSABLE_FORM_SELECTORS.indexOf(sel) !== -1) return { focus() {} };
+      // A numeric field is ONE value with TWO controls, so the panel looks the
+      // partner up by attribute (`[data-cp-field=…]` / `[data-cp-range=…]`). A
+      // stub that could not answer would leave that path untested.
+      const partner = /^\[data-cp-(field|range)="([^"]+)"\]$/.exec(sel);
+      if (partner) return controlFor(partner[1], partner[2]);
       return null;
     },
   };
   const focusables = {};
+  /** `input[type=range]` snaps whatever you assign to its own track (the HTML
+   *  spec's value sanitiser): a typed 41.5 km on a 10 km grid leaves the thumb at
+   *  40. A stub that stored 41.5 would let the panel "pass" a snap it cannot
+   *  actually perform in a browser — the exact trap the browser suite exists for. */
+  function snapRange(raw, ctl) {
+    const lo = Number(ctl.min);
+    const hi = Number(ctl.max);
+    const step = Number(ctl.step);
+    const n = Number(String(raw === undefined || raw === null ? '' : raw).trim());
+    if (!isFinite(n) || String(raw).trim() === '') return String(lo);
+    const clamped = Math.min(hi, Math.max(lo, n));
+    if (!isFinite(step) || step <= 0) return String(clamped);
+    return String(Math.min(hi, Math.max(lo, lo + Math.round((clamped - lo) / step) * step)));
+  }
+  /** The live control the browser would hand back, carrying the numbers it
+   *  parsed out of the markup the panel just rendered. */
+  function controlFor(kind, key) {
+    const id = kind + ':' + key;
+    if (!state.controls[id]) {
+      const tag = new RegExp('data-cp-' + kind + '="' + key + '"([^>]*)').exec(body._html);
+      const attr = (name) => {
+        const m = tag ? new RegExp('\\b' + name + '="([^"]*)"').exec(tag[1]) : null;
+        return m ? m[1] : undefined;
+      };
+      const ctl = { min: attr('min'), max: attr('max'), step: attr('step'), value: '', focus() {} };
+      if (kind === 'range') {
+        let v = '';
+        Object.defineProperty(ctl, 'value', {
+          get: () => v,
+          set: (next) => { v = snapRange(next, ctl); },
+        });
+      }
+      ctl.value = attr('value');
+      state.controls[id] = ctl;
+    }
+    return state.controls[id];
+  }
 
   const win = {
     globalShowSharedModal(opts) {
@@ -498,6 +540,9 @@ function makeSharedModalStub() {
       focusables.input = [];
       focusables.change = [];
       focusables.submit = [];
+      // A new open renders NEW controls in the real DOM; the stub follows suit so
+      // a value read after a re-open cannot be a leftover from the last one.
+      state.controls = {};
       state.opened.push(opts);
       return overlay;
     },
@@ -521,6 +566,7 @@ function makeSharedModalStub() {
   state.opened = [];
   state.closed = false;
   state.observerTargets = [];
+  state.controls = {};
 
   const fire = (type, target) => (overlay._listeners[type] || []).slice()
     .forEach((fn) => fn.call(overlay, { target, preventDefault() {} }));
@@ -544,6 +590,18 @@ function makeSharedModalStub() {
       fire('input', target);
       fire('change', target);
     },
+    /** A slider event, exactly as the browser sends it (the target knows the
+     *  range it belongs to and carries the track's value). */
+    range(key, value) {
+      const target = {
+        hasAttribute: (a) => a === 'data-cp-range',
+        getAttribute: () => key,
+        value,
+      };
+      fire('input', target);
+      fire('change', target);
+    },
+    control(kind, key) { return controlFor(kind, key); },
     submit() {
       fire('submit', { hasAttribute: (a) => a === 'data-cp-form' });
     },
@@ -20171,6 +20229,41 @@ async function runTests() {
       'and reports that it is open');
     t.assert(open.indexOf('value="Picos traverse"') !== -1,
       'a repaint keeps what the user already typed (the draft is the source, not the DOM)');
+
+    // ── the numbers: a track and an exact field, ONE value ───────────────
+    // The track is the finger control and the text field is the precise one, so
+    // each has to move the other — and a typed value the track cannot show
+    // (41.5 km on a 10 km grid, or 3,200 km past its end) must stay saveable.
+    t.assert(/data-cp-range="durationDays"[^>]*min="1"[^>]*max="60"[^>]*step="1"/.test(open),
+      'Days has a slider on the panel’s documented track (1–60, a day a step)');
+    t.assert(/data-cp-range="distanceKm"[^>]*min="0"[^>]*max="2000"[^>]*step="10"/.test(open),
+      'Distance has its own track (0–2,000 km)');
+    t.assert(/data-cp-range="elevationGain"[^>]*min="0"[^>]*max="10000"[^>]*step="50"/.test(open),
+      'Elevation gain has its own track (0–10,000 m)');
+    t.assert(/<input class="cp-range" type="range" data-cp-range="distanceKm"[^>]*aria-label="Distance \(km\)"/.test(open),
+      'the track is named — the <label for> names the text field, so a nameless slider is the half left over');
+    t.assert(open.indexOf('data-cp-range="location"') === -1 && open.indexOf('data-cp-range="notes"') === -1,
+      'Place and Notes stay text fields: a slider cannot express them');
+    // An unset optional field must not acquire a value just by rendering.
+    t.assert(/data-cp-range="durationDays"[^>]*value="1"/.test(open)
+      && /data-cp-range="distanceKm"[^>]*value="0"/.test(open),
+      'an unset field parks its thumb at the start rather than inventing a number');
+
+    modal.range('distanceKm', '150');
+    t.assert(modal.control('field', 'distanceKm').value === '150',
+      'dragging the track fills the exact field in');
+    modal.input('distanceKm', '41.5');
+    t.assert(modal.control('range', 'distanceKm').value === '40',
+      'typing moves the thumb to the nearest step the track can show (40, not 41.5)');
+    modal.input('distanceKm', '3200');
+    t.assert(modal.control('range', 'distanceKm').value === '2000',
+      'a value past the track parks the thumb at its end (it is still what gets saved)');
+    modal.input('durationDays', '');
+    t.assert(modal.control('range', 'durationDays').value === '1',
+      'and emptying the field is still how the value is cleared');
+    // Leave the draft as this group's later steps expect to find it.
+    modal.input('distanceKm', '');
+    modal.input('durationDays', '');
 
     // ── validation: the form says what is wrong, and saves nothing ───────
     type('name', '');

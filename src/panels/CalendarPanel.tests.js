@@ -1150,6 +1150,40 @@ async function runNavTests(t) {
     'the single-glyph arrows are drawn a step larger (one arrow each side now)');
 }
 
+async function runNumericFieldTests(t) {
+  const css = fs.readFileSync(path.join(__dirname, 'CalendarPanel.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const rule = (selector) => {
+    const at = css.indexOf(selector + ' {');
+    return at === -1 ? '' : css.slice(at, css.indexOf('}', at));
+  };
+
+  // The numbers live on a track AND in a text field; the track is what a finger
+  // drags, so it must not be squeezed into a 150px grid cell beside the field.
+  t.assert(rule('.cp-field--num').indexOf('grid-column: 1 / -1') !== -1,
+    'a numeric field spans the grid row (and `1 / -1` never invents an implicit column)');
+  t.assert(rule('.cp-range-row').indexOf('display: flex') !== -1
+    && rule('.cp-range-row').indexOf('min-width: 0') !== -1,
+    'the track and the exact field sit on one shrinkable row');
+  t.assert(rule('.cp-range').indexOf('accent-color: var(--accent, #06b6d4)') !== -1,
+    'the track is painted with the design-system accent, like the Crew weight slider');
+  t.assert(rule('.cp-range').indexOf('flex: 1 1 auto') !== -1,
+    'the track is the part that grows; the exact field keeps its own width');
+  t.assert(css.indexOf('.cp-range:focus-visible,') !== -1,
+    'and it rides the panel’s ONE focus-ring list, not a ring of its own');
+
+  // A thumb gets the 44px band, and the rule must win the cascade: the base
+  // `.cp-range` is written ABOVE this query, so an equal-specificity tie goes to
+  // the query. (The nav’s coarse block had to name `.cp-picker` for exactly this
+  // reason — a base rule written after it took the tie.)
+  const coarseAt = css.indexOf('@media (pointer: coarse) { .cp-range');
+  t.assert(coarseAt !== -1, 'the track grows on a coarse pointer');
+  t.assert(css.indexOf('.cp-range { height: 44px; }', coarseAt) !== -1,
+    'to the 44px floor (AGENTS.md §5.2)');
+  t.assert(coarseAt > css.indexOf('.cp-range {'),
+    'and the query is written after the base rule, so the tie goes to 44px');
+}
+
 async function runNoEsmTests(t) {
   // CalendarPanel.mjs is a classic include (no ESM) whose public API is
   // window.CalendarPanel. Test that contract against a REAL evaluation.
@@ -1195,6 +1229,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
   await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
+  await tester.group('CalendarPanel.css: the numeric fields are a track and an exact field', runNumericFieldTests);
 
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
