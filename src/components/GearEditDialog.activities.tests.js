@@ -358,6 +358,33 @@ function hiddenActivityValue(bodyHtml) {
     /class="cat-pill active"[^>]*data-cat="Backpack 🎒"/.test(backpack),
     'Backpack prefill canonicalizes to the Backpack 🎒 pill (bare tax key mapped)'
   );
+
+  // NOTES prefill (user report 2026-10-17: filing the Travel Helper's first aid
+  // kit left the item's Notes field empty, so the kit's "what to bring" plan was
+  // lost). The seam used to drop it — every non-name field it did not know about
+  // was simply not read here.
+  const NO_NOTES = /<textarea[^>]*id="edit-gear-desc"[^>]*><\/textarea>/;
+  const noted = openPrefilled({
+    name: 'First Aid Kit', category: 'Essentials', subcategory: 'First Aid',
+    desc: 'What to bring\n\u2022 Sterile Gauze Pads (2-pack) \u00d72\n\u2022 Tape'
+  });
+  assert.ok(
+    /<textarea[^>]*id="edit-gear-desc"[^>]*>What to bring\n\u2022 Sterile Gauze Pads \(2-pack\) \u00d72\n\u2022 Tape<\/textarea>/.test(noted),
+    'a desc prefill lands in the Notes field, line breaks and all'
+  );
+  assert.ok(!NO_NOTES.test(noted), 'so the Notes field is not left empty when the caller supplied notes');
+  // A prefill that carries no notes still opens with an empty field — the new
+  // branch must not invent one.
+  assert.ok(NO_NOTES.test(openPrefilled({ name: 'No Notes Item', category: 'Shelter' })),
+    'and a prefill without notes leaves the Notes field empty');
+  // Markup in a caller-supplied note is TEXT: the textarea escapes it, so a
+  // stray tag can never break out of the field.
+  const hostile = openPrefilled({
+    name: 'XSS Probe', category: 'Shelter', desc: '</textarea><img src=x onerror=alert(1)>'
+  });
+  assert.ok(hostile.indexOf('&lt;/textarea&gt;&lt;img src=x onerror=alert(1)&gt;') >= 0,
+    'and markup in a note is escaped into the textarea, not rendered');
+  assert.ok(hostile.indexOf('<img src=x') < 0, 'so no tag from the note survives as markup');
 }
 
 // ── CASE 9: a fresh Create defaults to the FIRST main category (user

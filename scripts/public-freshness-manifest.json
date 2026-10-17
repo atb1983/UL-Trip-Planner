@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "236af9e364ee6d94",
+      "dest": "2cda93c0a8ca83f2",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -32,7 +32,7 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
-        "src/components/GearEditDialog.html": "0d819c26397726c0",
+        "src/components/GearEditDialog.html": "ac0363eb24b2b15f",
         "src/components/GearItemDetail.mjs": "1b2f5fb2864ec3d8",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "a36ea631064ddb0f",
@@ -153,7 +153,7 @@
         "src/panels/StatsPanel.css": "1f8d4b1617a0b811",
         "src/panels/StatsPanel.mjs": "ef1d44e3d2f6c424",
         "src/panels/TravelHelperPanel.css": "8d657d7e656d17b8",
-        "src/panels/TravelHelperPanel.mjs": "d511d358095d11b3",
+        "src/panels/TravelHelperPanel.mjs": "140d8f6ee6840c07",
         "src/panels/UnitsPanel.css": "fdfbc0b359e1ce52",
         "src/panels/UnitsPanel.mjs": "99922221393d9bf8",
         "src/panels/WeatherConfigPanel.css": "3ccb518201719514",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "db0bc7fbe60ed375",
+      "dest": "d4384e97f04b3ceb",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "2fa3ffb4938b9c97",
+      "dest": "40de417566fbcc65",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
