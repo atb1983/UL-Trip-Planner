@@ -298,6 +298,18 @@ test.describe('Travel Helper card', () => {
     await page.waitForSelector('#atf-problem-btn', { timeout: 20_000 });
     await dismissOverlays(page);
 
+    // The hero's red SOS pill is gone (user request 2026-10-17): it was the
+    // SECOND SOS on the same screen now that this footer has one. The canvas
+    // (hero included) must not draw or bind it any more.
+    const heroSos = await page.evaluate(() => ({
+      chips: document.querySelectorAll('#shell-canvas .sos-chip').length,
+      binds: document.querySelectorAll('[data-bind="at-hero-sos"]').length,
+      wired: document.querySelectorAll('[data-wired-sos-chip]').length
+    }));
+    expect(heroSos.chips, 'the Active Trip hero draws no SOS pill').toBe(0);
+    expect(heroSos.binds, 'and nothing is left for atHydrateHeroSos to fill').toBe(0);
+    expect(heroSos.wired, 'and no stale wired-SOS chip survives').toBe(0);
+
     const footer = await page.evaluate(() => {
       const problem = document.getElementById('atf-problem-btn');
       const sos = document.getElementById('atf-sos-btn');

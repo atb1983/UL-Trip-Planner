@@ -1024,15 +1024,14 @@ var AT_HERO_TEMPLATE = `
   <!-- Mission score + ⋯ menu (far-right, centered against the combined
        title/chip block). -->
   <div class="ha-row1-end">
-    <!-- Emergency SOS chip: the contact set in the User Profile full panel
-         (td_user_profile → emergencyName/emergencyPhone). Red SOS pill,
-         hidden when no contact is configured. Hydrated by atHydrateHeroSos.
-         It used to sit in the chip row, which is HOVER-REVEALED on pointer
-         devices — an emergency contact one hover away is the wrong thing to
-         hide, and it was the only chip whose absence nobody would notice until
-         it mattered. It lives here instead, beside the score and the ⋯ menu,
-         which are always on screen. -->
-    <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
+    <!-- No SOS chip here (user request 2026-10-17: the hero's red SOS pill is
+         removed). It only appeared on a live trip with an emergency contact,
+         and after the Active Trip panel's footer gained its own SOS button it
+         was the SECOND SOS on the same screen — the panel is open on every live
+         step, so the pill duplicated a control that is always visible. SOS
+         stays reachable from the panel's #atf-sos-btn and from the Travel
+         Helper sheet. The dashboard hero keeps its own SOS stat, which
+         atHydrateHeroSos / atWireHeroSosChip still serve. -->
     <!-- Mission score: canonical circular HeroRing (same ring as the Trip
          Designer hero — shared SVG + dashoffset). Score-driven color is
          applied inline by atHydrateOverview. -->
@@ -10127,9 +10126,6 @@ function globalActiveTripOnModeChange(mode) {
       }
     } catch (_) { /* best-effort — fetch must never break mount */ }
   }
-  // Wire the hero SOS chip → the Active Trip widget's shared emergency flow
-  // (window.runEmergencySosAction). Guarded so mode transitions can't double-wire.
-  atWireHeroSosChip(canvas);
   // Put the hero's gear surfaces in the gear-mutation chain. GearPackCore
   // announces every checklist write as `td:gear-closet-changed` (the same
   // announcement BriefingPanel already listens to), and the AT did not — so a
@@ -10705,8 +10701,6 @@ function atHydrateHeaderFromDraft(canvas) {
   // Gear packed chip: packed/total from the live checklist (same read as
   // the sc-gear tool chip) — hidden when the gearManager plugin is off.
   atHydrateHeroGearPacked(canvas);
-  // Emergency SOS chip: the profile's emergency contact — hidden when unset.
-  atHydrateHeroSos(canvas);
   // Day + Time badge beside the trip name (Trip Designer hero reuse — the
   // same formatStartBadge formatter + draft.startDate the designer badge
   // uses). Hidden when the start is unset or the shared component is absent.
@@ -12245,18 +12239,17 @@ function atComputeBpwG() {
   return bpwG;
 }
 
-// Hero SOS chip: the emergency contact configured in the User Profile full
-// panel (td_user_profile → emergencyName / emergencyPhone). Renders as a
-// red SOS pill on the hero chip row — visible at a glance on the active
-// trip card — and hides when no contact is set (no placeholder dashes).
+// SOS stat on the DASHBOARD hero (DashboardView.mjs calls this with its own
+// hero root): the emergency contact configured in the User Profile full panel
+// (td_user_profile → emergencyName / emergencyPhone), shown while a trip is
+// live and hidden otherwise (no placeholder dashes).
 //
-// User request: the SOS chip only surfaces once the trip has started
-// (state === 'active'). Before departure — pre-deploy confirm, deploy
-// setup, or post-trip wrap — the chip stays hidden even when a contact
-// is configured, so the hero doesn't surface an emergency CTA the user
-// can't act on yet. The chip's click handler (atWireHeroSosChip) is still
-// wired so the moment state flips to 'active' the chip becomes both
-// visible AND keyboard-operable on the very next refresh.
+// The Active Trip hero's own SOS pill was removed (user request 2026-10-17) —
+// the panel footer's #atf-sos-btn is the one SOS on that screen — so this seam's
+// only caller is the dashboard hero's `.sos-chip` stat. It stays exported
+// because that stat is a real surface: the dashboard mirrors the AT's badges
+// when a trip is active. The chip's click handler (atWireHeroSosChip) is wired
+// by the same caller, so a chip that becomes visible is already operable.
 function atHydrateHeroSos(canvas) {
   if (!canvas) return;
   // Gate on trip state — the SOS chip is only meaningful while the user
@@ -12455,6 +12448,11 @@ function atWireHeroGearSync(canvas) {
   });
 }
 
+// Click/keyboard wiring for the `.sos-chip` stat — the dashboard hero's (see
+// atHydrateHeroSos; the Active Trip hero no longer draws one). Promotes the
+// plain span to a button and runs the app's shared SOS chain, with a
+// self-contained dialog fallback because the dashboard hero can render before
+// the Active Trip widget that owns `runEmergencySosAction` has mounted.
 function atWireHeroSosChip(canvas) {
   if (!canvas) return;
   var sosChip = canvas.querySelector('.ha-stat[data-stat="sos"]');

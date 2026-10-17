@@ -5909,19 +5909,10 @@
      shared neutral .trip-chip chrome. The old green td-rng-type tint was
      removed (user request: don't tint the duration chip green) — the
      neutral pill matches the Dashboard's canonical chip row. */
-  /* Emergency SOS chip (profile → emergency contact): red pill so the
-     contact is visible at a glance on the active trip card. Hidden when no
-     contact is configured (atHydrateHeroSos / atHydrateHeroStat). */
-  .at-hero .trip-chip.sos-chip {
-    background: rgba(239, 68, 68, 0.14);
-    border-color: rgba(239, 68, 68, 0.45);
-    color: #fca5a5;
-  }
-  .at-hero .trip-chip.sos-chip:hover {
-    background: rgba(239, 68, 68, 0.22);
-    border-color: var(--critical, #ef4444);
-    color: #fecaca;
-  }
+  /* No `.at-hero .trip-chip.sos-chip` rule: the Active Trip hero's SOS pill is
+     removed (user request 2026-10-17) and SOS now lives in the panel footer's
+     #atf-sos-btn. The dashboard hero's own `.sos-chip` stat is scoped under
+     .dashboard-hero, so it never used these rules. */
 
   /* ── Row 3: compact three-phase roadmap ────────────────────────────────
      The connectors are explicit flex items, not pseudo-elements. Their
