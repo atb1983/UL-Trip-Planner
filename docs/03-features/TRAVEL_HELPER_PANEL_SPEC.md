@@ -114,7 +114,7 @@ This proposal adds two related things:
 - **Sorting / grouping of the LIST is deliberately NOT added.** The list is already relevance-sorted by `priority` (emergency band first), `Sort by urgency` would duplicate the `Urgent only` toggle, `A–Z` is what the search field is for, and `Group by category` would duplicate the category pills. (The category PILLS themselves are alphabetical — see the captioned rows above.) If sorting is ever added, one native `<select>` beside the search field — Relevance / A–Z / Category — not a fourth pill row.
 - Should make the most relevant advice easy to reach quickly on a small screen.
 - **The filter filters the WHOLE list (implemented 2026-10).** The category pills and the search field apply to every card, the emergency section included: a card is kept when the selected category is `All` or is the card's own category, and the text filter reads each card's own haystack. The emergency section used to be exempt (it stayed in view whatever the pills said), so nine of the panel's ~23 cards never moved and choosing a category barely changed the screen — the user reported the filters as broken.
-- **The condensed pane is a DIGEST, not the list (implemented 2026-10; condensed again 2026-10-17).** User request: *"we need to make this more concise — see gear closet full widget for reference."* It now opens on ONE line of chrome (title + trip context), an active-filter strip only when a filter is pressed, the top **2 emergency** cards and the top **3 tips** as compact rows (glyph + title + summary + priority — no numbered steps), one `+N more in the full view` line, then the action stack: **🩺 I have a problem → 🚨 SOS → ⛶ Open Full Travel Helper** (the last demoted to a quiet control). The three filter vocabularies live in the full sheet only; a pressed filter appears in the digest as a clear chip, so the pane can never hide why its list is short. Before the first pass, the condensed pane rendered every card *with* its steps and the full pane rendered all of them again: ~46 card nodes for one 23-item panel, and the CTA sat below all of it. Gear Closet's condensed pane is the reference shape (its "Top 3 Heaviest" rows plus its CTA, never its table); the dashboard card caps the same way at 2 + 3.
+- **The condensed pane is a DIGEST, not the list (implemented 2026-10; condensed again 2026-10-17).** User request: *"we need to make this more concise — see gear closet full widget for reference."* It now opens on ONE line of chrome (title + trip context), an active-filter strip only when a filter is pressed, the top **2 emergency** cards and the top **3 tips** as compact rows (glyph + title + summary + priority — no numbered steps), one `+N more in the full view` line, then the action stack: **🩺 I have a problem → 🚨 SOS → ⛶ Open Full Travel Helper** (the last demoted to a quiet control). The three filter vocabularies live in the full sheet only; a pressed filter appears in the digest as a clear chip, so the pane can never hide why its list is short. Before the first pass, the condensed pane rendered every card *with* its steps and the full pane rendered all of them again: ~46 card nodes for one 23-item panel, and the CTA sat below all of it. Gear Closet's condensed pane is the reference shape (its "Top 3 Heaviest" rows plus its CTA, never its table). The CARD does not digest at all any more — its body is the two actions (§15b).
 - **The two panes repaint differently, on purpose.** The full pane holds every card and repaints by toggling the two hidden classes, so scroll position and the pressed pill's focus survive. The digest holds a capped subset, so a toggle cannot express its verdict (select `Cold` and the three rows it happens to hold are the wrong three) — it re-renders its own list container, which sits *outside* the pill row for exactly that reason (`_refreshView`).
 - **The PINNED SOS button replaces the always-visible emergency block as the safety net.** Because a category selection can now filter an emergency card away, the full view's hero banner carries the SOS button on its right, outside the filtered list, in every filter state; the condensed digest keeps its own SOS bar. Both buttons carry the same `data-tvh-sos` hook and run the same chain (§8.3) — the action is never behind a filter, only the cards are.
 - **Both sections are named.** `💡 Tips` (`travelHelper.panel.tipsSection`) labels the tip list beside the emergency block's `🚨 Emergency` header, so the two halves are distinguishable at a glance.
@@ -187,7 +187,7 @@ This proposal adds two related things:
 - Keeps the panel maintainable and testable.
 
 ### 6.3 Content ownership
-- **Plugin ownership.** The panel is the `travelHelper` plugin's deployed `advice` rail tab, declared in `fixtures/plugin-surfaces.json5`. It was originally declared under the `tips` (Travel Tips) plugin, which also owns the two rotating-tips widgets; that plugin is an onboarding carousel ("Go Pro", "Add an API key") while this panel is the **safety** surface — its emergency half carries the SOS escalation path. One toggle therefore covered both, so switching off the carousel deleted the emergency advice panel with it. They are now separate plugins, both `tier: 'basic'` (a split is never an occasion to move free safety content behind a tier), and `travelHelper` declares no widget surface so no widget toggle can reach the panel. `RailMounts._deployedTabPluginId('travelHelper')` names the owner, and `src/shell/deployed-rail-declared-tabs.tests.js` fails if the gate and the fixture declaration ever disagree again.
+- **Plugin ownership.** The panel is the `travelHelper` plugin's deployed `advice` rail tab, declared in `fixtures/plugin-surfaces.json5`. It was originally declared under the `tips` (Travel Tips) plugin, which also owns the two rotating-tips widgets; that plugin is an onboarding carousel ("Go Pro", "Add an API key") while this panel is the **safety** surface — its emergency half carries the SOS escalation path. One toggle therefore covered both, so switching off the carousel deleted the emergency advice panel with it. They are now separate plugins, both `tier: 'basic'` (a split is never an occasion to move free safety content behind a tier). `travelHelper` DOES declare widget surfaces — the dashboard card and its Active Trip alias (§15b) — because both are the same safety feature reached from a card, and one toggle should not delete the panel while leaving its emergency card behind; the declared surfaces and the panel share the single `travelHelper` gate (`atSlotPluginHidden`, `RailMounts._deployedTabPluginId`). `src/shell/deployed-rail-declared-tabs.tests.js` fails if the gate and the fixture declaration ever disagree again.
 - v1 content is **local and owned by the app**, not fetched live from a provider.
 - If later enriched by server/provider content, that enrichment is optional and must degrade to the local catalog.
 - The catalog exports `helperAdviceApplies(item, ctx)`, `resolveHelperContext(draft, weather)`, and `pickHelperAdviceForTrip(draft, weather)` from [`src/services/TravelHelperCatalog.mjs`](src/services/TravelHelperCatalog.mjs).
@@ -470,11 +470,14 @@ flow that asks instead of filtering.
 | Triage assistant | triage | the user has a problem and **cannot** name it — panicking, hurt, or unsure |
 
 **Where it lives: the full sheet's hero, beside the pinned SOS button** ("I have
-a problem", `travelHelper.panel.triageStart`). Not the dashboard widget — that
-card deliberately carries no SOS button, because a card the user can toggle off
-is not a safety surface, and a diagnostic questionnaire has nowhere to put its
-questions on a collapsed card. The widget's existing "Open Travel Helper" CTA
-lands the reader in the panel, which is where the flow is.
+a problem", `travelHelper.panel.triageStart`) — and, since the card's digest
+was retired (2026-10-17), it is also one of the card's TWO actions. The card does
+not re-implement the flow: it asks `TravelHelperPanel.runAction('triage')` for
+the flow's state and then opens the panel, which is where the questions live
+(there is nowhere to put a questionnaire on a widget-sized card). Same for SOS:
+`runAction('sos')` owns the escalation chain, with a direct app-global fallback
+only for a host where the panel module did not load, so a safety action is never
+dead.
 
 **The flow.** `WHERE is the problem` (8 locations) → `WHAT is happening` (2–5
 symptoms, that location's only) → `HOW BAD` (only where the answer changes) →
@@ -533,14 +536,15 @@ EN + ES coverage of the whole tree).
 
 ## 15b. Surfaces, and the seams they share (implemented)
 
-The plugin owns three surfaces, and each one reads the panel rather than the
-catalogue. That is the contract; a surface that re-derives the advice is the
-regression this section exists to name.
+The plugin owns four surfaces (three modules), and each one reads the panel
+rather than the catalogue. That is the contract; a surface that re-derives the
+advice is the regression this section exists to name.
 
 | Surface | Module | Mount contract | What it shows |
 |---|---|---|---|
 | Rail sheet + shared panel | `src/panels/TravelHelperPanel.mjs` | panel contract (`mount`/`refresh`/`unmount`), `_isBridge: true` so `globalShowPanel` opens the sheet | hero banner (phase/season, counts, pinned SOS), filter bar (category pills + search), emergency + tip sections |
-| Dashboard digest | `src/views/widgets/TravelHelperWidget.mjs` | `window.mountTravelHelperWidget(slotEl, props)` → `WidgetRegistry.register('TravelHelper', …)`, slot `slot-travel-helper` | emergency rows first (cap 2), then tips (cap 3), an honest "+N more", one tap into the panel. No SOS button |
+| Dashboard card | `src/views/widgets/TravelHelperWidget.mjs` | `window.mountTravelHelperWidget(slotEl, props)` → `WidgetRegistry.register('TravelHelper', …)`, slot `slot-travel-helper` | header (title, counts meta, ⛶) + BODY OF TWO ACTIONS: 🩺 I have a problem → 🚨 Emergency SOS. No advice rows (user request 2026-10-17: "we need to make it more condensed, let's have just the emergency SOS button and the I have a problem feature there") |
+| Active Trip canvas card | same module, slot alias | `window.mountTravelHelperWidget` in `slot-travel-helper-at` (`data-widget="TravelHelper"`), declared as the catalogue's `tripSlot` and listed in the `at-pre-deploy` / `at-active` mount profiles | identical card, in the Focus grid of every live step (`AT_STEP_FOCUS_SLOTS`) and hidden on the finished Summary step |
 | Expanded inspector list | `src/views/widgets/TravelHelperFullWidget.mjs` | `window.mountTravelHelperFull(slotEl, props)` → `WidgetRegistry.register('TravelHelperFull', …)`, reached by the card's ⛶ via `globalOpenWidgetFullPanel('TravelHelper')` | `at-insp-panel` chrome, counts badge, and the panel's own filtered list |
 
 **The seams (`TravelHelperPanel` public API).** One reader, one renderer —
@@ -562,19 +566,32 @@ neither widget re-reads the draft, the weather or the catalogue:
   `_findRoot` matches the widget's root), not a parallel one.
 
 **Slot wiring.** `slot-travel-helper` is declared once per surface: fixture
-`surfaces.widget` (the tint owner, `amber-light`), `src/widgets/ids.mjs`,
-`DW_ALL_SLOTS` and the `data-widget-tint` attribute in `DashboardView.mjs`;
-`widget-catalogue.mjs` carries the gallery card plus its label/desc keys
+`surfaces.widget` (the tint owner, `amber-light`) alongside its Active Trip
+alias `slot-travel-helper-at`, `src/widgets/ids.mjs`, `DW_ALL_SLOTS` and the
+`data-widget-tint` attribute in `DashboardView.mjs`; `widget-catalogue.mjs`'s
+`tripSlot` makes the gallery's ONE card toggle both; the catalogue also carries
+the gallery card's label/desc keys
 (`widget.gallery.w.slot-travel-helper.*`, EN+ES) and the brand SVG;
 `WidgetsPanel.html`'s `_SLOT_TO_WIDGET_NAME` maps the slot to `TravelHelper`
 (also what enables the gallery's Full/Compact toggle); `InspectorSlot`'s
 `TITLES`/`ICONS` map `TravelHelperFull` to "Travel Helper" so the sheet head
 never reads the raw registry name.
 
-**Tests.** `src/views/widgets/TravelHelperWidget.tests.js` (caps, ordering,
-empty state, counts, one delegated listener, no SOS in the card) and
-`src/views/widgets/TravelHelperFullWidget.tests.js` (chrome, single renderer,
-empty body without a panel, text-not-markup badge, EN+ES).
+**Mount profiles are part of the contract.** `WidgetRegistry.mountProfile`
+CLEARS every slot whose widget is not in the active profile, so a slot placed
+by the step layout still renders EMPTY when the profile omits the widget — which
+is how the Active Trip card first shipped "missing" (user report: *it is
+missing in the active trip canvas*). `TravelHelper` is therefore named in
+`at-pre-deploy` and `at-active`, and `ActiveTripView.tests.js` asserts both
+profiles by name rather than trusting the step tables alone.
+
+**Tests.** `src/views/widgets/TravelHelperWidget.tests.js` (two actions and
+their order, no rows, counts meta, the ⛶ gate, one delegated listener, EN+ES,
+the panel seam) and `src/views/widgets/TravelHelperFullWidget.tests.js`
+(chrome, single renderer, empty body without a panel, text-not-markup badge,
+EN+ES). The composed result — the card mounted in the served build, both actions
+measured at 44px, triage landing on the questionnaire, and the Active Trip
+slot in the Focus grid — is pinned in `e2e/travel-helper-widget.spec.mjs`.
 
 **Window bridges are allowlisted.** The panel is a classic include, so the
 module-side widgets reach it through `window.TravelHelperPanel` /
