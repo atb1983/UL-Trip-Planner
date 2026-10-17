@@ -820,8 +820,12 @@ function dictTranslator(dict, locale) {
       'the hero counts the trip\u2019s tips (2)');
     tester.assert(/<strong>1<\/strong> emergency/.test(views.full),
       'the hero counts the emergency items (1)');
-    tester.assert(views.full.indexOf('Planned \u2022 Summer') >= 0,
-      'the hero states the trip context with human labels');
+    tester.assert(views.full.indexOf(dict.en['travelHelper.panel.tripState'].replace('{facts}', 'Planned · Summer')) >= 0,
+      'the hero NAMES the trip and then states its context with human labels ("'
+        + dict.en['travelHelper.panel.tripState'] + '")');
+    tester.assert(views.full.indexOf('🧭 ') < 0,
+      'and no longer wears the COMPASS glyph there — that is the Lost/Nav chip’s emoji, three inches away');
+    tester.assert(views.full.indexOf('📅 ') >= 0, 'it wears a calendar instead');
 
     // ── the hero's PINNED SOS action (user request: "we need a SOS button at
     //    the hero banner (right side)") ──
@@ -1410,21 +1414,22 @@ function dictTranslator(dict, locale) {
     const clickFns = listeners.click || [];
     tester.assert(clickFns.length === 1, 'precondition: the one delegated click listener');
 
-    // ONE entry per view, and it is a real button (the detail opens by click).
-    const entries = html.match(/<button type="button" class="tvh-kit-entry"[^>]*>[\s\S]*?<\/button>/g) || [];
-    tester.assert(entries.length === 2,
-      'the kit renders ONE entry per view (got ' + entries.length + ')');
-    tester.assert(entries.every((e) => e.indexOf('data-tvh-kit-open') >= 0),
-      'and it is a focusable button carrying the open hook');
-    tester.assert(views.full.indexOf('tvh-chips') < views.full.indexOf('data-tvh-kit-open'),
-      'the entry sits BELOW the pill row');
-    tester.assert(entries.every((e) => e.indexOf('tvh-hidden') < 0 && e.indexOf('tvh-issue-hidden') < 0),
-      'the entry carries no hidden verdict class — it is chrome, not a row, so no filter can hide it');
+    // ONE kit control, and it is in the HERO (user request 2026-10-16): the
+    // advice list carries nothing at all for a packing plan.
+    const entries = html.match(/<button type="button" class="tvh-hero-kit"[^>]*>[\s\S]*?<\/button>/g) || [];
+    tester.assert(entries.length === 1,
+      'exactly ONE kit control on the panel, in the hero (got ' + entries.length + ')');
+    tester.assert(entries[0].indexOf('data-tvh-kit-open') >= 0,
+      'and it OPENS the kit modal — not a second Add-to-Closet button');
     tester.assert(entries[0].indexOf(dict.en['travelHelper.panel.firstAidEntry']) >= 0,
-      'the entry is labelled from the dictionary ("' + dict.en['travelHelper.panel.firstAidEntry'] + '")');
-    tester.assert(entries[0].indexOf('>\u{1FA79}<') >= 0, 'with the kit\u2019s own glyph');
-    tester.assert(entries[0].indexOf('40 g \u00b7 2 lines<') >= 0,
-      'and the plan\u2019s own totals, from the same builder the hero button quotes');
+      'labelled from the dictionary ("' + dict.en['travelHelper.panel.firstAidEntry'] + '")');
+    tester.assert(entries[0].indexOf('>🩹<') >= 0, 'with the kit’s own glyph');
+    tester.assert(entries[0].indexOf('40 g · 2 lines<') >= 0,
+      'and the plan’s own totals');
+    tester.assert(html.indexOf('tvh-kit-entry') < 0,
+      'the list has NO kit row at all — a packing plan is not advice (user request)');
+    tester.assert(views.full.indexOf('data-tvh-sos') > views.full.indexOf('tvh-hero-kit'),
+      'the kit control sits in the hero band, before the pinned SOS button');
 
     // The kit is NOT a card any more, so the placeholder is dropped for the same
     // reason as before and NOTHING renders the kit's summary in the list.
@@ -1505,28 +1510,33 @@ function dictTranslator(dict, locale) {
     tester.assert(closed.length === 1 && closed[0] === 'travel-helper-first-aid-kit',
       'and closes the kit modal behind it, so the reader is not left with two stacked dialogs');
 
-    // ── (c) the hero banner still files the kit (user request: "first aid kit
-    //    should be part of banner hero") — one action, no modal needed ──
+    // ── (c) the hero row owns the kit (user request 2026-10-16): ONE control
+    //    that opens the modal, which is where the action lives. ──
     const heroRow = (views.full.match(/<div class="tvh-hero-actions">[\s\S]*?<\/div>/) || [])[0] || '';
     const heroKit = (heroRow.match(/<button type="button" class="tvh-hero-kit"[^>]*>[\s\S]*?<\/button>/) || [])[0] || '';
     tester.assert(!!heroKit, 'the hero action row carries the kit alongside the pinned SOS button');
     tester.assert(heroRow.indexOf('tvh-hero-kit') < heroRow.indexOf('data-tvh-sos'),
       'the kit sits BEFORE the SOS button (SOS keeps the rightmost slot it already owned)');
-    tester.assert(heroKit.indexOf('data-gp-action="open-gear-closet"') >= 0
-      && heroKit.indexOf('data-gp-add-closet-name="First Aid Kit"') >= 0
-      && heroKit.indexOf('data-gp-add-closet-cat="Essentials"') >= 0
-      && heroKit.indexOf('data-gp-add-closet-sub="First Aid"') >= 0,
-      'and it is the SAME action (the kit\u2019s own data-gp-* attributes, not a second wiring)');
-    tester.assert(heroKit.indexOf('>\u{1FA79}<') >= 0,
-      'the hero button is labelled with the kit\u2019s glyph');
-    tester.assert(heroKit.indexOf(dict.en['travelHelper.panel.firstAidAddToCloset']) >= 0,
-      'and names the action ("' + dict.en['travelHelper.panel.firstAidAddToCloset'] + '")');
-    tester.assert(heroKit.indexOf('First Aid Kit \u00b7 40 g \u00b7 2 lines<') >= 0,
-      'and the plan\u2019s own facts');
-    tester.assert(/aria-label="First Aid Kit \u00b7 40 g \u00b7 2 lines \u2014 Add to Closet"/.test(heroKit),
-      'the accessible name carries the visible text plus what the click does (label-in-name)');
+    tester.assert(heroKit.indexOf('data-tvh-kit-open') >= 0,
+      'and it opens the kit modal — the list has no kit control at all');
+    tester.assert(heroKit.indexOf('data-gp-action') < 0,
+      'with NO Add-to-Closet wiring of its own: that action lives inside the modal, so there is one of each, not two of both');
+    tester.assert(heroKit.indexOf('>🩹<') >= 0,
+      'the hero button is labelled with the kit’s own glyph');
+    tester.assert(heroKit.indexOf(dict.en['travelHelper.panel.firstAidEntry']) >= 0,
+      'and names the kit ("' + dict.en['travelHelper.panel.firstAidEntry'] + '")');
+    tester.assert(heroKit.indexOf('40 g · 2 lines<') >= 0,
+      'with the plan’s own totals, so the reader knows what they are about to open');
     tester.assert((views.full.match(/class="tvh-hero-kit"/g) || []).length === 1,
-      'exactly one kit action in the hero');
+      'exactly one kit control in the hero');
+
+    // Clicking the hero control runs the SAME handler the old list entry did:
+    // it opens the shared modal with the plan in it.
+    let heroModal = null;
+    win.globalShowSharedModal = (opts) => { heroModal = opts; };
+    clickFns[0]({ target: fakeNode('tvh-hero-kit', { 'data-tvh-kit-open': '1' }, {}) });
+    tester.assert(!!heroModal && heroModal.bodyHtml.indexOf('KIT_LINE_ONE_GAUZE') >= 0,
+      'and it opens the shared modal carrying the plan’s contents');
     // The hero button runs the same handler, so it must not close a kit modal
     // that was never opened.
     closed = [];
@@ -2054,15 +2064,47 @@ function dictTranslator(dict, locale) {
     const answered = dogHost.view.innerHTML;
     tester.assert(answered.indexOf('data-tvh-id="advice-animal-dog-vomit"') >= 0,
       'the dog question answers with the dog record on a trip that carries it');
-    // `hot` maps to advice-animal-dog-heat, which needs a hot day: the leaf's
-    // records are all excluded here, so the flow must say so rather than invent.
+    // `hot` maps to advice-animal-dog-heat, which needs a hot day, so this
+    // trip's own list does NOT carry it. The reader is asking about an overheated
+    // dog right now; the honest answer is the record, not a refusal.
     dogHost.press({ 'data-tvh-triage-back': '1' });
     dogHost.press({ 'data-tvh-triage-back': '1' });
     dogHost.press({ 'data-tvh-triage-loc': 'dog' });
     dogHost.press({ 'data-tvh-triage-sym': 'hot' });
-    const noMatch = dogHost.view.innerHTML;
+    const offTrip = dogHost.view.innerHTML;
+    tester.assert(offTrip.indexOf('data-tvh-id="advice-animal-dog-heat"') >= 0,
+      'a symptom this trip does not carry STILL answers from the catalogue (their tent is leaking whether or not the forecast said rain)');
+    tester.assert(offTrip.indexOf('tvh-empty') < 0,
+      'and does not claim the catalogue has nothing — that claim was the defect');
+
+    // The honest empty survives as the SAFETY NET it should be: a tree that
+    // names a record the catalogue does not hold (a stale mirror between the
+    // served catalogue and the served panel) must say so, not render a blank
+    // screen. Simulated by pointing the tree at an id that is not in the items.
+    const diverged = triageHost(Object.assign({}, realCat, {
+      resolveHelperContext: () => ({ hasTrip: true, phase: 'active' }),
+      pickHelperAdviceForTrip: () => ({ tips: [CUT], emergency: [] }),
+      HELPER_TRIAGE: [{ id: 'head', emoji: '\uD83E\uDDE0', symptoms: [{ id: 'bleeding', records: ['advice-that-was-renamed'] }] }],
+      // Neither source can produce a record for this leaf: the trip's list has
+      // none, and the catalogue's resolver comes back empty — which is what a
+      // stale mirror between the two served modules actually looks like.
+      triageMatch: () => [],
+      triageLeafIds: () => ['advice-that-was-renamed'],
+      triageCatalogRecords: () => [],
+      // The location/symptom lookups must read the DIVERGED tree too, or the flow
+      // would walk the real one and never reach this leaf.
+      triageLocation: (id) => (id === 'head' ? { id: 'head', symptoms: [{ id: 'bleeding' }] } : null),
+      triageSymptom: (loc, sym) => (loc === 'head' && sym === 'bleeding'
+        ? { id: 'bleeding', records: ['advice-that-was-renamed'] }
+        : null),
+      triageLocationAnswers: () => true
+    }));
+    diverged.start();
+    diverged.press({ 'data-tvh-triage-loc': 'head' });
+    diverged.press({ 'data-tvh-triage-sym': 'bleeding' });
+    const noMatch = diverged.view.innerHTML;
     tester.assert(noMatch.indexOf('tvh-empty') >= 0 && noMatch.indexOf(dict.en['travelHelper.triage.noMatch']) >= 0,
-      'a symptom whose advice this trip does not carry says so, in the honest empty state');
+      'a tree naming a record the catalogue does not hold says so, in the honest empty state');
     tester.assert(noMatch.indexOf(dict.en['travelHelper.triage.noMatchHint']) >= 0,
       'and names the next step instead of leaving a blank screen');
     tester.assert(noMatch.indexOf('data-tvh-sos') >= 0, 'the SOS action is on that path too');

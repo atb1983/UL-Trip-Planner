@@ -6777,6 +6777,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.issue.rain': 'Rain/Wet',
     'travelHelper.issue.cold': 'Cold',
     'travelHelper.issue.water': 'Water',
+    // Added with the activity tranches: 64 of a 3-day cycling trip's records were
+    // reachable by no chip at all, the whole cycling set among them.
+    'travelHelper.issue.bike': 'Bike',
+    'travelHelper.issue.camp': 'Camping',
     // The urgency toggle, and the title that says what "urgent" means here
     // (the SOS claim, not a priority number).
     'travelHelper.panel.urgentOnly': 'Urgent only',
@@ -6863,18 +6867,19 @@ const TD_ATTR_BRIDGE_DICT = {
     // The plan's own facts (packed grams + line count), printed beside the kit's
     // action in the hero banner. `…FactsOne` is the singular form, following the
     // dictionary's `…One` convention (see widget.gearpack.modal.deadweight).
-    // The kit's MODAL entry (spec §5.5): the list carries one entry, the detail
-    // opens in the shared modal. 'travelHelper.panel.firstAidSection' was retired
+    // The kit's MODAL (spec §5.5): the hero carries ONE control that opens it, and
+    // the list carries nothing for the kit. 'travelHelper.panel.firstAidSection' was retired
     // with the inline section header it named — the placeholder card the kit
     // module's absence leaves behind renders as an ordinary tip.
     'travelHelper.panel.firstAidEntry': 'Your First Aid Kit',
-    'travelHelper.panel.firstAidOpen': 'Open the kit: what to bring, and how to add it to your closet',
+    'travelHelper.panel.firstAidOpen': 'What to bring, and how to add it to your closet',
     'travelHelper.panel.firstAidModalTitle': 'Your First Aid Kit',
     'travelHelper.panel.firstAidModalUnavailable': 'The kit dialog is unavailable in this view',
     'travelHelper.panel.firstAidFacts': '{g} g · {n} lines',
     'travelHelper.panel.firstAidFactsOne': '{g} g · {n} line',
     'travelHelper.panel.firstAidClosetUnavailable': 'Gear Closet unavailable in this view',
     'travelHelper.panel.noTrip': 'No active trip — general advice only',
+    'travelHelper.panel.tripState': 'Trip: {facts}',
     'travelHelper.panel.noWeather': '(no live forecast)',
     // The condensed line's FULL version of that state (spec §10b #5): a trip the
     // forecast has no facts for still gets this trip shape's advice, and the
@@ -6953,6 +6958,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.issue.rain': 'Lluvia/Mojado',
     'travelHelper.issue.cold': 'Frío',
     'travelHelper.issue.water': 'Agua',
+    'travelHelper.issue.bike': 'Bici',
+    'travelHelper.issue.camp': 'Campamento',
     'travelHelper.panel.urgentOnly': 'Solo urgente',
     'travelHelper.panel.urgentHelp': 'Consejos que llaman a los servicios de emergencia',
     // El asistente de TRIAJE (spec §15.4): el flujo «Tengo un problema» del
@@ -7022,13 +7029,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.panel.firstAidItemsLabel': 'Qué llevar',
     'travelHelper.panel.firstAidAddToCloset': 'Añadir al armario',
     'travelHelper.panel.firstAidEntry': 'Tu botiquín de primeros auxilios',
-    'travelHelper.panel.firstAidOpen': 'Abrir el botiquín: qué llevar y cómo añadirlo al armario',
+    'travelHelper.panel.firstAidOpen': 'Qué llevar y cómo añadirlo al armario',
     'travelHelper.panel.firstAidModalTitle': 'Tu botiquín de primeros auxilios',
     'travelHelper.panel.firstAidModalUnavailable': 'El diálogo del botiquín no está disponible en esta vista',
     'travelHelper.panel.firstAidFacts': '{g} g · {n} artículos',
     'travelHelper.panel.firstAidFactsOne': '{g} g · {n} artículo',
     'travelHelper.panel.firstAidClosetUnavailable': 'El armario de equipo no está disponible en esta vista',
     'travelHelper.panel.noTrip': 'Sin viaje activo — solo consejos generales',
+    'travelHelper.panel.tripState': 'Viaje: {facts}',
     'travelHelper.panel.noWeather': '(sin pronóstico en vivo)',
     'travelHelper.panel.noLiveConditions': 'No hay condiciones en vivo — mostrando consejos generales para la forma de este viaje',
     'travelHelper.panel.noMatchingAdvice': 'Ningún consejo coincide con este filtro para tu viaje.',

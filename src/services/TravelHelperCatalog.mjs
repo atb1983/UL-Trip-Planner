@@ -5163,7 +5163,21 @@ var HELPER_ISSUES = [
   { id: 'nav', emoji: '🧭', tags: ['lost', 'gps', 'map', 'compass', 'trail'] },
   { id: 'rain', emoji: '🌧️', tags: ['rain', 'wet', 'stream', 'river'] },
   { id: 'cold', emoji: '❄️', tags: ['cold', 'freeze', 'hypothermia', 'ice'] },
-  { id: 'water', emoji: '💧', tags: ['water', 'hydration', 'filter', 'bottle'] }
+  { id: 'water', emoji: '💧', tags: ['water', 'hydration', 'filter', 'bottle'] },
+  // Two chips the activity tranches made necessary. Measured on a 3-day cold
+  // cycling trip (160 records): 71 of them — 44% — were reachable by NO chip,
+  // and 47 of those were `gear`, which is to say the entire cycling set. The
+  // crossing chips answered "what went wrong" but nothing answered "what broke",
+  // so a flat tyre or a tacoed wheel was reachable only by typing. `bike` and
+  // `camp` between them add 64 records the row could not reach before.
+  //
+  // `camp` is `sleep` + `night` rather than a new tag: those are the tags the
+  // overnight records already carried, and a chip that matches nothing is worse
+  // than no chip. The glyph is a bed, not the tent glyph — ⛺ belongs to
+  // `shelter`, and two chips sharing a glyph is the collision the emoji audit
+  // cannot see.
+  { id: 'bike', emoji: '\uD83D\uDEB2', tags: ['bike'] },
+  { id: 'camp', emoji: '\uD83D\uDECC', tags: ['sleep', 'night'] }
 ];
 
 // Every tag a record may carry. The chip tags above are the crossing ISSUES;
@@ -5434,6 +5448,34 @@ function triageMatch(records, path) {
   return out;
 }
 
+/** The catalogue records a leaf names, regardless of what the trip's own gates
+ *  admit.
+ *
+ *  This exists because of a defect the first version of the triage tree shipped:
+ *  `triageMatch` answered out of the TRIP's filtered list, so a reader whose tent
+ *  was leaking on a dry night got "no advice in the catalogue covers this" —
+ *  while the tent advice sat in the catalogue, gated on `rain` that the forecast
+ *  happened not to mention. Measured: 14 of 35 leaves were empty for a plain dry
+ *  active trip, and the whole `camp` location was a dead end except one leaf.
+ *
+ *  The split is the point, and it is the only correct split:
+ *  - WHICH question to ask is a property of the TRIP (don't ask about a dog you
+ *    do not have) → that keeps using `triageMatch` over the trip's records.
+ *  - WHAT TO DO about it is a property of the CATALOGUE (the tent is leaking
+ *    whether or not it was going to rain) → that uses this.
+ */
+function triageCatalogRecords(path) {
+  path = path || {};
+  var ids = triageLeafIds(path.location, path.symptom, path.severity);
+  var out = [];
+  for (var i = 0; i < ids.length; i++) {
+    for (var j = 0; j < HELPER_ITEMS.length; j++) {
+      if (HELPER_ITEMS[j].id === ids[i]) { out.push(HELPER_ITEMS[j]); break; }
+    }
+  }
+  return out;
+}
+
 /** Can this location be answered at all by the records on offer? The panel hides
  *  a location nothing can answer (no dog on this trip → no "Dog" question), so
  *  the first question never offers a dead end. */
@@ -5463,6 +5505,7 @@ if (typeof window !== 'undefined') {
     triageSymptom: triageSymptom,
     triageLeafIds: triageLeafIds,
     triageMatch: triageMatch,
+    triageCatalogRecords: triageCatalogRecords,
     triageLocationAnswers: triageLocationAnswers,
     HELPER_TAGS: HELPER_TAGS,
     helperAdviceMatchesIssue: helperAdviceMatchesIssue,
@@ -5480,7 +5523,7 @@ export {
   helperAdviceApplies, resolveHelperContext, pickHelperAdviceForTrip,
   CATALOGUE_OFFLINE, HELPER_CATEGORIES, HELPER_ITEMS, HELPER_APPLIES_KEYS,
   HELPER_ISSUES, HELPER_TAGS, helperAdviceMatchesIssue, helperAdviceIsUrgent, helperAdvicePasses,
-  HELPER_TRIAGE, triageLocation, triageSymptom, triageLeafIds, triageMatch, triageLocationAnswers,
+  HELPER_TRIAGE, triageLocation, triageSymptom, triageLeafIds, triageMatch, triageCatalogRecords, triageLocationAnswers,
   helperActivityMatches, ACTIVITY_ALIASES
 };
 
