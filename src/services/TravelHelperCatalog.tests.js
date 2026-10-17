@@ -681,6 +681,47 @@ function tipsCtx(opts) {
     t.assert(widePool.some((rec) => cat.helperAdviceMatchesIssue(rec, 'camp')),
       'the camp chip reaches the overnight records it was added for');
 
+    // NOTHING IS BROWSE-ONLY (user request 2026-10-17). The tree's contract used
+    // to be "every leaf is answerable", which said nothing about the records no
+    // leaf NAMED: 168 of 251 records could not be reached by answering questions
+    // at all — the entire maintenance/prevention half of the catalogue (gears,
+    // chains, stakes, shoe fit, layering), the person-side tick illness, and the
+    // remote/stranded emergency variants. The filter rows and the search field
+    // could reach them, and the triage path could not, which is a difference a
+    // reader in a hurry feels immediately.
+    //
+    // Reachability is now the contract: every record the catalogue ships is the
+    // answer to at least one question a reader can answer.
+    const namedByTree = {};
+    tree.forEach((loc) => (loc.symptoms || []).forEach((sym) => {
+      cat.triageLeafIds(loc.id, sym.id).forEach((id) => { namedByTree[id] = true; });
+      (sym.severity || []).forEach((sev) => {
+        cat.triageLeafIds(loc.id, sym.id, sev).forEach((id) => { namedByTree[id] = true; });
+      });
+    }));
+    // ONE deliberate exception: `first-aid-kit-plan` is the PLACEHOLDER for the
+    // kit MODAL (the panel drops it the moment the bridge composes the real
+    // plan), so it is not advice a leaf should point at.
+    const orphans = items.filter((r) => r.id !== 'first-aid-kit-plan' && !namedByTree[r.id]);
+    t.assert(orphans.length === 0,
+      'every catalogue record is the answer to at least one triage question (orphans: '
+        + (orphans.map((r) => r.id).join(', ') || 'none') + ')');
+
+    // The three groups the reported limitation named, pinned individually so a
+    // future trim cannot quietly re-orphan them.
+    t.assert(cat.triageLeafIds('bike', 'drivetrain').indexOf('activity-bike-shifting-issues') >= 0,
+      'the bike branch answers a gearing/chain question \u2014 the maintenance records were browse-only');
+    t.assert(cat.triageLeafIds('bike', 'stranded').indexOf('activity-bike-stranded') >= 0,
+      'a bike broken far from anywhere has its own answer');
+    t.assert(cat.triageLeafIds('head', 'fever').indexOf('activity-hike-tick-illness') >= 0,
+      'a fever after a tick reaches the tick-borne illness record (a PERSON, not the dog)');
+    t.assert(cat.triageLeafIds('limbs', 'cantWalk').indexOf('activity-walk-stranded') >= 0,
+      'cannot-walk answers the remote walking variants');
+    t.assert(cat.triageLeafIds('feet', 'fit').indexOf('activity-run-shoe-width') >= 0,
+      'shoe fit is a question, not only a filter');
+    t.assert(cat.triageLeafIds('gear', 'tools').indexOf('advice-gear-repair-kit') >= 0,
+      'and the repair kit is reachable by asking about the tools');
+
     // THE COVERAGE RULE (the defect a user reported): an answer must never be
     // permission-dependent. A reader whose tent is leaking on a dry night was
     // told "no advice in the catalogue covers this" because the leak records are

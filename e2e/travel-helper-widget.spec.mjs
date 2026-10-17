@@ -151,7 +151,12 @@ function probeCard(sel) {
     // The retired digest: rows, section headers and the "+N more" line.
     rows: card.querySelectorAll('[class*="tvhw-row"], .tvhw-group-title, .tvhw-more, .tvhw-cta').length,
     meta: (card.querySelector('.w-meta') || {}).textContent,
-    expand: !!card.querySelector('[data-tvhw-action="full"]'),
+    // The expand affordance is the SHARED chrome's (WidgetActionMenu), not the
+    // card's: the card used to draw a second ⛶ from the same predicate, so the
+    // header showed two identical buttons (user report 2026-10-17). Count the
+    // whole header's expand controls, so a duplicate fails here.
+    expandCount: card.querySelectorAll('.wam-expand, [data-tvhw-action="full"]').length,
+    expand: !!card.querySelector('.wam-expand'),
     preview: String((card.querySelector('.tvhw-mini-txt') || {}).textContent || '').trim(),
     sosColour: (() => {
       const b = card.querySelector('.tvhw-action--sos');
@@ -176,6 +181,7 @@ test.describe('Travel Helper card', () => {
     expect(card.actions[1].label, 'the SOS action is labelled').toContain('Emergency SOS');
     expect(card.rows, 'the advice digest is gone (user request)').toBe(0);
     expect(card.expand, 'the header still offers the way into the full view').toBe(true);
+    expect(card.expandCount, 'exactly ONE expand control in the header — the chrome draws it').toBe(1);
     expect(card.meta, 'the counts stay in the header').toMatch(/tips|emergency/);
     expect(card.preview, 'the collapsed preview says something real').not.toBe('');
     for (const a of card.actions) {

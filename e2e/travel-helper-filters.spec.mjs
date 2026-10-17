@@ -287,7 +287,11 @@ test('category pills read alphabetically, with room after the glyph', async ({ p
   console.log('[travel-helper-filters] category row:', JSON.stringify(measured));
 
   expect(measured.ids[0], 'All stays the first, reset pill').toBe('all');
-  const rest = measured.labels.slice(1);
+  // Emergency is pinned second on purpose (user request 2026-10-17): the one
+  // pill a panicking reader must not have to find by scanning, and the one the
+  // alphabet parks between Cold and Gear.
+  expect(measured.ids[1], 'Emergency follows All, outside the alphabetical run').toBe('emergency');
+  const rest = measured.labels.slice(2);
   const sorted = rest.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   expect(rest, 'the pills are sorted by their own label').toEqual(sorted);
   expect(measured.glyphBox, 'the glyph is drawn').toBeGreaterThan(0);

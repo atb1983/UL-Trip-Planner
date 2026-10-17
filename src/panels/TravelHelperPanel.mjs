@@ -325,7 +325,8 @@
     return '';
   }
 
-  /** ALPHABETICAL by the reader's own label (user request 2026-10-17).
+  /** ALPHABETICAL by the reader's own label, with TWO pinned pills (user
+   *  request 2026-10-17).
    *
    *  The row used to follow `HELPER_CATEGORY_META`'s safety-first ranking
    *  (emergency, injury, cold…), which meant the order was a decision the
@@ -333,10 +334,17 @@
    *  something people scan by name, so it is sorted by name — and by the
    *  TRANSLATED name, because a Spanish reader looks for "Frío" under F, not
    *  where English puts "Cold". The catalogue table still owns the GLYPHS.
-   *  `All` is not in this list: it is the reset pill and `_renderCategoryChips`
-   *  pins it first. */
+   *
+   *  EMERGENCY is the deliberate exception (user request 2026-10-17): it is not
+   *  found by scanning an alphabet, it is the one pill a panicking reader may
+   *  need before reading anything else, and "Emergency" lands mid-row between
+   *  "Cold" and "Gear" when sorted. So All is first (the reset pill,
+   *  `_renderCategoryChips` pins it) and Emergency is second, in every locale;
+   *  everything after that is alphabetical. */
   function _orderedCategories(categories) {
     return (categories || []).slice().sort(function (a, b) {
+      if (a === 'emergency') return -1;
+      if (b === 'emergency') return 1;
       var la = _t('travelHelper.category.' + a, a);
       var lb = _t('travelHelper.category.' + b, b);
       return String(la).localeCompare(String(lb), undefined, { sensitivity: 'base' });
