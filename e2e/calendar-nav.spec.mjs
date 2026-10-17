@@ -34,12 +34,55 @@
 
 import { test, expect } from '@playwright/test';
 
-const SEED = {
-  // One trip, so the panel paints the month grid (its empty state has no nav).
-  trips: [
-    { id: 'p1', name: 'Dolomites Ride', activity: 'Cycling', startDate: '2026-10-20', durationDays: 3 },
-  ],
-};
+/**
+ * Trip fixtures are RELATIVE to the real clock — a fixed date would silently
+ * become "in the past" and change what the status filters match.
+ *
+ * Five months starting two months out, three trips in each. Two things need
+ * that shape: the month grid has no nav at all without a trip, and the agenda
+ * jump needs more than a viewport of sections to jump through — a short list
+ * cannot scroll, so it could not tell a real jump from a no-op. Starting in the
+ * future also keeps every trip out of the "Past" filter's match set.
+ */
+const MONTHS = (() => {
+  const base = new Date();
+  base.setDate(1);
+  const out = [];
+  for (let i = 2; i <= 6; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  return out;
+})();
+
+const TRIPS = (() => {
+  const out = [];
+  MONTHS.forEach((ym, mi) => {
+    for (let n = 1; n <= 3; n++) {
+      out.push({
+        id: `p${mi}${n}`,
+        name: `${mi === 0 && n === 1 ? 'Dolomites Ride' : 'Ride'} ${ym}-${n}`,
+        activity: n === 2 ? 'Hiking' : 'Cycling',
+        startDate: `${ym}-${String(n * 6).padStart(2, '0')}`,
+        durationDays: n,
+      });
+    }
+  });
+  return out;
+})();
+
+const SEED = { trips: TRIPS };
+
+/** Where the agenda's `key` month section sits relative to the scrollport. */
+function sectionOffset(page, key) {
+  return page.evaluate((k) => {
+    const wrapper = document.querySelector('#calendar-nav-probe');
+    const section = wrapper.querySelector(`[data-cp-agenda-month="${k}"]`);
+    const r = section.getBoundingClientRect();
+    const w = wrapper.getBoundingClientRect();
+    return { scrollTop: Math.round(wrapper.scrollTop), top: Math.round(r.top - w.top) };
+  }, key);
+}
 
 /** Seed a trip, boot, and mount the panel into a fullscreen sheet. */
 async function mountPanel(page) {
@@ -188,6 +231,56 @@ test.describe('calendar nav', () => {
     await page.keyboard.press('Enter');
     const afterToday = await active(page);
     expect(afterToday.mark, 'Today hands focus back to Today').toBe('cpToday');
+  });
+
+  test('the same bar is in the AGENDA view, and a step jumps to that month section', async ({ page }) => {
+    await mountPanel(page);
+    // The view toggle lives in the panel's own toolbar.
+    await page.locator('#calendar-nav-probe [data-cp-toggle]').click();
+    await expect(page.locator('#calendar-nav-probe .cp-agenda')).toBeVisible();
+
+    // The bar is a SIBLING of the list (both inside the view wrapper), not a
+    // child of it: `.cp-agenda` is the `<ul>`.
+    await expect(page.locator('#calendar-nav-probe [data-cp-view="agenda"] .cp-nav'),
+      'the month bar is in agenda mode too').toBeVisible();
+    const sections = await page.locator('#calendar-nav-probe [data-cp-agenda-month]').evaluateAll(
+      (els) => els.map((e) => e.getAttribute('data-cp-agenda-month'))
+    );
+    expect(sections).toEqual(MONTHS);
+
+    const rowsBefore = await page.locator('#calendar-nav-probe .cp-agenda-row').count();
+    await page.locator('#calendar-nav-probe [data-cp-next]').focus();
+
+    // The cursor opens on THIS month, which holds no trip — the rule is "the
+    // first section at or after the cursor", so one step lands on the list's
+    // first month. The jump is a real scroll: the list is taller than the sheet.
+    await page.keyboard.press('Enter');
+    const first = await sectionOffset(page, MONTHS[0]);
+    expect(first.scrollTop, 'the agenda scrolled to that section').toBeGreaterThan(0);
+    expect(Math.abs(first.top), 'and landed it at the top of the scrollport').toBeLessThanOrEqual(4);
+    expect((await active(page)).mark, 'focus stayed on the arrow that stepped').toBe('cpNext');
+
+    // Two more steps walk to the SECOND month section; the sheet scrolls on.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    const second = await sectionOffset(page, MONTHS[1]);
+    expect(Math.abs(second.top), 'the second section is at the top too').toBeLessThanOrEqual(4);
+    expect(second.scrollTop, 'and the sheet moved on from the first').toBeGreaterThan(first.scrollTop);
+    expect(await page.locator('#calendar-nav-probe .cp-agenda-row').count(),
+      'the jump HIDES nothing — every trip is still listed').toBe(rowsBefore);
+  });
+
+  test('a filtered-to-nothing agenda keeps the bar, as the month grid does', async ({ page }) => {
+    await mountPanel(page);
+    await page.locator('#calendar-nav-probe [data-cp-toggle]').click();
+    // Every seeded trip is two months or more ahead of today, so "Past" matches
+    // none of them: this is the empty-result path, not an empty agenda.
+    await page.locator('#calendar-nav-probe [data-cp-status="past"]').click();
+
+    await expect(page.locator('#calendar-nav-probe .cp-agenda-row')).toHaveCount(0);
+    await expect(page.locator('#calendar-nav-probe .cp-empty')).toBeVisible();
+    await expect(page.locator('#calendar-nav-probe [data-cp-view="agenda"] .cp-nav'),
+      'an empty filter result must not also take the month bar away').toBeVisible();
   });
 
   test('returns focus to the label button after a month is picked', async ({ page }) => {
