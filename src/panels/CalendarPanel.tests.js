@@ -1041,6 +1041,69 @@ async function runHeroInsetTests(t) {
     '…and tightens the two blocks to the same 12px');
 }
 
+async function runNavTests(t) {
+  // Comments stripped: the prose beside these rules names the controls it talks
+  // about, and neither a markup nor a declaration check may read the prose.
+  const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ');
+  const css = strip(fs.readFileSync(path.join(__dirname, 'CalendarPanel.css'), 'utf8'));
+  const mjs = strip(MJS_SRC);
+  const rule = (selector) => {
+    const at = css.indexOf(selector + ' {');
+    return at === -1 ? '' : css.slice(at, css.indexOf('}', at));
+  };
+
+  // The year steps moved INTO the month/year picker: the nav row carries three
+  // targets (month back, the label button, month forward) plus Today. That is
+  // what leaves the row enough width for the 44px thumb targets below, and it
+  // retires the `«`/`‹` pair users mis-hit (both read as "previous").
+  t.assert(mjs.indexOf('data-cp-prev-year') === -1 && mjs.indexOf('data-cp-next-year') === -1,
+    'no year step is wired in the nav row any more (the picker owns the year path)');
+  t.assert(mjs.indexOf('data-cp-pick-year') !== -1,
+    '…and the year step still exists, as the picker\'s own control');
+  t.assert(/class="cp-nav-step" role="group" aria-label="/.test(mjs),
+    'the stepper is a labelled group, so its arrows are announced as one control');
+  t.assert(/data-cp-prev aria-label="[^"]+" title="[^"]+"/.test(mjs)
+    && /data-cp-next aria-label="[^"]+" title="[^"]+"/.test(mjs),
+    'each arrow carries a title as well as an aria-label — the glyph alone does not say which unit it steps');
+
+  // A focus-return call after EVERY repaint the nav triggers: the repaint
+  // replaces the buttons that live in the body, which is how a keyboard user
+  // used to be dropped on <body> mid-nav.
+  t.assert(/function _refocusNav\(slot, selector\)/.test(mjs),
+    'the panel has ONE focus-return seam for nav actions');
+  const returns = [
+    "_refocusNav(slot, '[data-cp-picker]')",
+    "_goMonth(slot, -1, '[data-cp-prev]')",
+    "_goMonth(slot, 1, '[data-cp-next]')",
+    "_goToday(slot, '[data-cp-today]')",
+  ];
+  for (const call of returns) {
+    t.assert(mjs.indexOf(call) !== -1, 'a nav action hands focus back: ' + call);
+  }
+
+  // The 44×44 floor (AGENTS.md §5.2) is met by GROWING these three controls on
+  // a coarse pointer, not by an invisible ::after overlay: they sit 4px apart,
+  // so overlapping hit areas would put a "next year" miss on "next month".
+  const coarseAt = css.indexOf('@media (pointer: coarse)');
+  t.assert(coarseAt !== -1, 'the nav has a coarse-pointer block');
+  // Sliced to the end of the block (the closing brace on its own line): the
+  // query holds four rules, and the first two braces would cut it in half.
+  const coarse = css.slice(coarseAt, css.indexOf('\n}', coarseAt) + 2);
+  t.assert(coarse.indexOf('.cp-nav-step .cp-icon-btn { min-width: 44px; min-height: 44px; }') !== -1,
+    'the two arrows are 44×44 on a coarse pointer');
+  t.assert(/\.cp-nav-lbl, \.cp-nav-today \{ min-height: 44px; \}/.test(coarse),
+    'the label button and Today are 44px tall on a coarse pointer');
+  // The year path moved into the picker, so the picker owes the same floor —
+  // and its selectors name `.cp-picker`, because the base `.cp-picker-today`
+  // rule is written BELOW this query and would win an equal-specificity tie.
+  t.assert(coarse.indexOf('.cp-picker .cp-icon-btn { min-width: 44px; min-height: 44px; }') !== -1,
+    "the picker's year arrows are 44px on a coarse pointer");
+  t.assert(coarse.indexOf('.cp-picker .cp-picker-today { min-height: 44px; }') !== -1,
+    "the picker's own Today is 44px tall on a coarse pointer");
+  t.assert(rule('.cp-nav-step .cp-icon-btn').indexOf('font-size: 17px') !== -1,
+    'the single-glyph arrows are drawn a step larger (one arrow each side now)');
+}
+
 async function runNoEsmTests(t) {
   // CalendarPanel.mjs is a classic include (no ESM) whose public API is
   // window.CalendarPanel. Test that contract against a REAL evaluation.
@@ -1085,6 +1148,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: guest widget contract', runGuestWidgetTests);
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
+  await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
 
   const ok = tester.report();
   process.exit(ok ? 0 : 1);

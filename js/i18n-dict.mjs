@@ -6656,7 +6656,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.more': 'More options',
     'panel.calendar.prevMonth': 'Previous month',
     'panel.calendar.nextMonth': 'Next month',
-    // The nav's year steps and the month/year picker behind the nav label.
+    // The stepper's group name; the year steps live in the picker.
+    'panel.calendar.navGroup': 'Month navigation',
+    // The month/year picker behind the nav label (its year steps).
     'panel.calendar.prevYear': 'Previous year',
     'panel.calendar.nextYear': 'Next year',
     'panel.calendar.todayBtn': 'Today',
@@ -7250,6 +7252,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.more': 'Más opciones',
     'panel.calendar.prevMonth': 'Mes anterior',
     'panel.calendar.nextMonth': 'Mes siguiente',
+    'panel.calendar.navGroup': 'Navegación por meses',
     'panel.calendar.prevYear': 'Año anterior',
     'panel.calendar.nextYear': 'Año siguiente',
     'panel.calendar.todayBtn': 'Hoy',

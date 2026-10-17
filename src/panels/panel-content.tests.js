@@ -19916,10 +19916,12 @@ async function runTests() {
     t.assert(classes.indexOf('fullscreen') !== -1,
       'the open-full CTA expands the sheet even when the shared wiring is absent');
 
-    // ── reaching a distant month: the year steps, the label's picker, Today ─
+    // ── reaching a distant month: the label's picker, Today ─────────────────
     // The complaint this answers: a month 18 steps away (or any month in
     // another year) used to cost one click per month, and the label was a dead
-    // span. These drive the real handlers and read the repainted grid.
+    // span. These drive the real handlers and read the repainted grid. The
+    // YEAR steps live in the picker now, not in the nav row — the nav carries
+    // three targets so each one fits a 44px thumb at 320px.
     const monthLabelOf = (y, m) => new Date(y, m, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const now = new Date();
     const curY = now.getFullYear();
@@ -19942,9 +19944,28 @@ async function runTests() {
     t.assert(panes.body.innerHTML.indexOf('data-cp-picker-box') === -1,
       'Escape closes the picker (a dialog must not strand the keyboard)');
 
-    fire('[data-cp-next-year]');
-    t.assert(panes.body.innerHTML.indexOf(monthLabelOf(curY + 1, curM)) !== -1,
-      'the guillemet steps a whole YEAR — the year on screen moves by one');
+    // The nav row is three step targets + Today. The year guillemets are gone
+    // from it (the picker owns `data-cp-pick-year`), which is what leaves the
+    // row room for 44px thumb targets at 320px.
+    const nav = panes.body.innerHTML.slice(panes.body.innerHTML.indexOf('class="cp-nav"'));
+    t.assert(panes.body.innerHTML.indexOf('data-cp-prev-year') === -1
+      && panes.body.innerHTML.indexOf('data-cp-next-year') === -1,
+      'no year step sits in the nav row — the picker is the year path');
+    t.assert(/data-cp-prev[\s"]/.test(nav) && /data-cp-next[\s"]/.test(nav),
+      'the nav still steps one month each way');
+    t.assert(/role="group" aria-label="[^"]+"/.test(nav),
+      'the stepper is a labelled group, so its arrows are announced as one control');
+    t.assert(/data-cp-prev[^>]*title="[^"]+"/.test(nav) && /data-cp-next[^>]*title="[^"]+"/.test(nav),
+      'each arrow carries a title — the glyph alone does not say which unit it steps');
+
+    // The grid is on the tapped trip's month here, not the current one, so the
+    // step is read from that month (and December rolls into the next year).
+    // `iso()` is 1-based, `monthLabelOf()` is 0-based.
+    const tMonth = tm - 1;
+    const nextMonth = (tMonth === 11) ? monthLabelOf(ty + 1, 0) : monthLabelOf(ty, tMonth + 1);
+    fire('[data-cp-next]');
+    t.assert(panes.body.innerHTML.indexOf(nextMonth) !== -1,
+      'the arrow steps one MONTH (' + nextMonth + ')');
 
     fire('[data-cp-today]');
     t.assert(panes.body.innerHTML.indexOf(monthLabelOf(curY, curM)) !== -1,
