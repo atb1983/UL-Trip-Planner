@@ -342,4 +342,56 @@ function makeSandbox(store, catalogue) {
   }
 }
 
+// ── 3c. v2 → v3: the retired `tips` plugin's switch becomes the widget's own ──
+//
+// The `tips` plugin was retired into `travelHelper` (user decision 2026-10-18),
+// so `slot-tips` is now gated by `plugin_travelHelper`. A user who had switched
+// the dashboard carousel OFF at the plugin level keeps it off — but the stale
+// value must NOT be copied onto the surviving plugin's switch, because that
+// plugin's other surface is the emergency advice sheet: a carousel preference
+// must never delete the safety panel (the defect the 2026-10 fixture split was
+// created to fix).
+{
+  // Hidden at the plugin level → the widget is hidden, and the orphan key goes.
+  {
+    const store = makeStore({ plugin_tips: 'false' });
+    const win = makeSandbox(store, []);
+    const vis = win.WidgetPersistence.load();
+    assert(vis['slot-tips'] === false, 'v2→v3: a hidden tips plugin hides the carousel widget');
+    assert(store.getItem('plugin_tips') === null, 'v2→v3: the orphan plugin_tips key is removed');
+    assert(store.getItem('plugin_travelHelper') === null,
+      'v2→v3: the value is NEVER written onto the surviving safety plugin\'s switch');
+    const saved = JSON.parse(store.getItem('td_widget_visibility'));
+    assert(saved['slot-tips'] === false, 'v2→v3: the hidden carousel persists (converged storage)');
+  }
+
+  // An explicit widget toggle is a newer, more specific answer — it wins.
+  {
+    const store = makeStore({
+      plugin_tips: 'false',
+      td_widget_visibility: JSON.stringify({ 'slot-tips': true }),
+    });
+    const win = makeSandbox(store, []);
+    assert(win.WidgetPersistence.load()['slot-tips'] === true,
+      'v2→v3: an explicit slot-tips toggle is not clobbered by the retired plugin switch');
+    assert(store.getItem('plugin_tips') === null, 'v2→v3: the orphan key is still removed');
+  }
+
+  // Enabled at the plugin level (or absent) → nothing to carry over.
+  {
+    const store = makeStore({ plugin_tips: 'true' });
+    const win = makeSandbox(store, []);
+    assert(win.WidgetPersistence.load()['slot-tips'] === true,
+      'v2→v3: an enabled retired plugin leaves the carousel visible');
+    assert(store.getItem('plugin_tips') === null, 'v2→v3: its key is cleaned up either way');
+  }
+  {
+    const store = makeStore();
+    const win = makeSandbox(store, []);
+    win.WidgetPersistence.load();
+    assert(store.getItem('plugin_tips') === null, 'v2→v3: no stale key is created');
+    assert(store.getItem('td_widget_visibility_version') === '3', 'the store version is 3');
+  }
+}
+
 console.log('ids.tests.js: canonical WidgetPersistence adapter contracts passed');

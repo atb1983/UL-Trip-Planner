@@ -801,7 +801,11 @@
       // enables it (the simulator is a Pro surface); basic leaves it off.
       plugin_pitch: isPro ? 'true' : 'false',
       plugin_sky: isPro ? 'true' : 'false',
-      plugin_tips: 'true',
+      // Travel Tips and the advice sheet are ONE plugin now (`travelHelper`): the
+      // `tips` plugin was retired into it (user decision 2026-10-18), so the
+      // onboarding preset seeds the surviving id. Seeding `plugin_tips` would
+      // write a key no plugin reads.
+      plugin_travelHelper: 'true',
       plugin_locations: isPro ? 'true' : 'false',
       plugin_packwizard: isPro ? 'true' : 'false',
       plugin_mock: (isPro && isDevUser) ? 'true' : 'false',

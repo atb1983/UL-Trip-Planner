@@ -316,17 +316,20 @@ test('the gate exceptions are still exceptions (no stale entries)', () => {
     assert.ok(GATES.some((g) => g.tab === tab),
       `"${tab}" is listed as a gate exception but the rail no longer gates it — remove the entry`);
   }
-});
-
-test('the advice panel is not gated behind the Travel Tips carousel (the plugin split)', () => {
-  // User request: Travel Helper (the 💡 advice panel) was split out of the
-  // `tips` plugin. It used to share one toggle with the rotating-tips widgets,
-  // so switching off the carousel deleted the emergency advice panel — the
-  // safety surface riding an onboarding kill switch. Both halves of that
-  // decision are pinned here, because either one alone regresses silently:
-  //   - the panel is owned by its own plugin
-  //   - that plugin carries NO widgets, and `tips` carries no sidebar surface,
-  //     so the two can never again be switched together
+});test('the advice surfaces all belong to `travelHelper` (the plugin split, then the merge)', () => {
+  // History this pins, in one place, because each step silently regresses the
+  // previous one if only half of it is kept:
+  //   1. 2026-10-17 — the advice panel was split out of `tips`, so switching off
+  //      the tips carousel stopped deleting the emergency advice panel (the
+  //      safety surface riding an onboarding kill switch).
+  //   2. 2026-10-18 — the two rotating-tips widgets followed the panel: them, the
+  //      rail sheet and the AT panel footer are one content domain, and a user
+  //      decision retired `tips` rather than leave it owning nothing.
+  // The property that must hold either way: the advice tab is gated by ONE
+  // plugin, that plugin is the one that DECLARES the surface, and the retired id
+  // is gone from the fixture (a leftover `tips` id fails closed in every reader —
+  // `globalIsPluginEnabled('tips')` is false, so a surviving gate hides its
+  // surface without a trace).
   assert.deepEqual(OWNERS_DEPLOYED.get('travelHelper'), ['travelHelper'],
     'the advice tab is a DEPLOYED surface declared by exactly one plugin, `travelHelper` (got ' +
     JSON.stringify(OWNERS_DEPLOYED.get('travelHelper') || []) + ')');
@@ -336,24 +339,22 @@ test('the advice panel is not gated behind the Travel Tips carousel (the plugin 
 
   const blocks = FIXTURE.split(/\n  \{\n/).slice(1);
   const blockFor = (id) => blocks.find((b) => new RegExp('^\\s*id:\\s*\'' + id + '\'', 'm').test(b));
-  const tipsBlock = blockFor('tips');
   const helperBlock = blockFor('travelHelper');
-  assert.ok(tipsBlock && helperBlock, 'both plugins are declared in the fixture');
-  assert.ok(!/mode:\s*'deployed'/.test(tipsBlock),
-    '`tips` declares no deployed sidebar surface — the advice tab is not its surface any more');
-  assert.ok(/slot-tips/.test(tipsBlock) && /slot-mission-tips-at/.test(tipsBlock),
-    '`tips` still owns both rotating-tips widgets');
-  // The split's real rule is ownership: the advice surface is `travelHelper`'s,
-  // never the tips carousel's. The plugin's own widget card used to be the thing
-  // that proved it; the card is retired (user request 2026-10-17), so the
-  // property is pinned the other way round — neither plugin carries a
-  // travel-helper WIDGET slot, and the surface that remains is the tab above.
+  assert.ok(helperBlock, '`travelHelper` is declared in the fixture');
+  assert.ok(!blockFor('tips'),
+    'the retired `tips` plugin is GONE from the fixture (a declared id with no surfaces is a card '
+    + 'that promises a toggle nothing answers)');
+  assert.ok(/slot-tips/.test(helperBlock),
+    '`travelHelper` owns the dashboard Travel Tips carousel (slot-tips)');
+  assert.ok(/slot-mission-tips-at/.test(helperBlock),
+    'and the Active-Trip Trail Tips widget (slot-mission-tips-at)');
+  // The retired DASHBOARD widget card (user request 2026-10-17, "remove the
+  // travelhelperwidget it is not in used") stays retired: the two widget slots
+  // above are the tips carousels, which have modules, data and gallery entries.
   assert.ok(!/slot-travel-helper/.test(helperBlock),
-    '`travelHelper` no longer declares a widget card — its surfaces are the tab and the sheet');
-  assert.ok(!/slot-travel-helper/.test(tipsBlock),
-    '`tips` owns no travel-helper surface either — the advice tab is not on the carousel toggle');
+    'the retired travel-helper card slot is NOT re-declared — no module mounts it');
   assert.ok(/tier:\s*'basic'/.test(helperBlock),
-    '`travelHelper` is a basic (free) plugin — a split must not move free safety content behind a tier');
+    '`travelHelper` is a basic (free) plugin — a merge must not move free safety content behind a tier');
 });
 
 test('a plugin-gated deployed tab is gated by the rail, not shown unconditionally', () => {

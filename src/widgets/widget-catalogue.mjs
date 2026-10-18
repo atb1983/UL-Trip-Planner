@@ -18,7 +18,12 @@
       // ── Dashboard grid widgets ──
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
       { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f97316', category: 'planning', type: 'grid', pluginId: 'discovery', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
-      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', desc: 'Rotating preparation and planning tips for the dashboard and the trail.' },
+      // Travel Tips (dashboard carousel) — owned by `travelHelper` since the
+      // `tips` plugin was retired into it (user decision 2026-10-18). Slot id,
+      // label and description are unchanged; the accent follows the plugin's
+      // declared tint (`amber-light`, #fbbf24) because
+      // panel-content.tests.js holds every catalogue accent to its fixture tint.
+      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', desc: 'Rotating preparation and planning tips for the dashboard.' },
       // Travel Helper has NO gallery entry (user request 2026-10-17: "remove the
       // travelhelperwidget it is not in used"). Its card surfaces — the
       // dashboard slot and the Active Trip alias — are retired with the module,
@@ -61,11 +66,22 @@
       // ONLY — no dashboard slot, so no gallery entries here (the AT mounts
       // them in slot-gearpack-at / at-insp-pack-weight via its own profiles,
       // not the dashboard catalogue).
-      // User request: Trail Tips is an Active-Trip widget ONLY — no
-      // dashboard slot, so the gallery entry uses its AT slot so the toggle
-      // writes td_widget_visibility for slot-mission-tips-at, which the AT
-      // arrange honors. When the tips plugin is disabled the slot clears.
-      { id: 'slot-mission-tips-at', label: 'Trail Tips', icon: '💡', accent: '#eab308', category: 'planning', type: 'grid', pluginId: 'tips', dashboardSlot: null, tripSlot: 'slot-mission-tips-at', desc: 'Rotating ultralight backpacking tips and advice.' },
+      // Trail Tips is an Active-Trip widget ONLY — no dashboard slot, so the
+      // gallery entry uses its AT slot so the toggle writes td_widget_visibility
+      // for slot-mission-tips-at, which the AT arrange honors.
+      //
+      // OWNER: `travelHelper`, MOVED from `tips` (user decision 2026-10-18).
+      // Trail tips are trip advice, which is what the advice plugin already
+      // models with condition-gated records; the carousel's own job is
+      // onboarding the APP. One toggle therefore covers trail advice end to end
+      // — and switching off the product carousel no longer takes the trail tips
+      // with it. When the `travelHelper` plugin is disabled the slot clears.
+      //
+      // ACCENT: the plugin's own amber-light tint (#fbbf24, declared in
+      // fixtures/plugin-surfaces.json5 and painted by [data-widget-tint]), NOT
+      // the carousel's gold — panel-content.tests.js holds every catalogue
+      // accent to its declared tint.
+      { id: 'slot-mission-tips-at', label: 'Trail Tips', icon: '💡', accent: '#fbbf24', category: 'planning', type: 'grid', pluginId: 'travelHelper', dashboardSlot: null, tripSlot: 'slot-mission-tips-at', desc: 'Rotating ultralight backpacking tips and advice.' },
       { id: 'slot-support', label: 'Support the App', icon: '☕', accent: '#64748b', category: 'discovery', type: 'grid', pluginId: 'system', desc: 'Support the Trip Dialed project with a coffee donation.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
       { id: 'slot-celestial-outlook', label: 'Celestial Outlook', icon: '🔭', accent: '#8b5cf6', category: 'celestial', type: 'grid', pluginId: 'celestial', tier: 'pro', tripSlot: 'slot-celestial-outlook-at', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
@@ -196,7 +212,9 @@
       'history': 'History',
       'lifetime': 'Lifetime Stats',
       'discovery': 'Discovery',
-      'tips': 'Travel Tips',
+      // `tips` is GONE from this map: the plugin was retired into `travelHelper`
+      // (2026-10-18), and a key that names no declared plugin is unreachable
+      // data that reads as coverage (audit-widget-plugins check 7).
       'travelHelper': 'Travel Helper',
       'locations': 'Locations',
       'celestial': 'Celestial',
@@ -227,12 +245,10 @@
       'mock': '🧪',
       'insights': '🛡️',
       'discovery': '🧭',
-      'tips': '💡',
-      // Travel Helper is the advice plugin split out of `tips` (2026-10). It
-      // owns no gallery widget, so it is here only because this map is a copy
-      // of every plugin's `icon` — the fixture stays the owner. 🆘 since the
-      // HELP/emergency icon swap (2026-10, user request); the fixture and the
-      // generated `pluginList` carry the same value, and
+      // Travel Helper is the advice plugin split out of `tips` (2026-10) and
+      // the merged owner of both rotating-tips widgets (2026-10-18). 🆘 since
+      // the HELP/emergency icon swap (2026-10, user request); the fixture and
+      // the generated `pluginList` carry the same value, and
       // audit-widget-plugin-mappings.tests.js fails on any drift between them.
       'travelHelper': '🆘',
       'adventureTeam': '👥',
@@ -272,11 +288,11 @@
       'journal': 'journal.svg',
       'gearManager': 'gear closet.svg',
       'achievements': 'achivements.svg',
-      'tips': 'travel tips.svg',
-      // The advice plugin split out of `tips` draws the same brand asset — it is
-      // the glyph the rail tab, the gallery tile, the widget, the panel hero and
-      // the Full widget all paint (user request 2026-10; a distinct asset is a
-      // design follow-up).
+      // The advice plugin draws the travel-tips brand asset — it is the glyph
+      // the rail tab, the gallery tile, both tip widgets and the panel hero all
+      // paint (user request 2026-10; a distinct asset is a design follow-up).
+      // It inherited this asset when `tips` was retired into it (2026-10-18),
+      // which is why both plugin ids used to name it.
       'travelHelper': 'travel tips.svg',
       'adventureTeam': 'adventure crew.svg',
       'activities': 'activities customization.svg',
@@ -355,8 +371,12 @@
       // Travel Helper has no SVG here either (user report 2026-10-17): the
       // panel hero, the sheet head and the full-widget inspector head all fall
       // through to the 🆘 in `ICONS` (InspectorSlot) / `_heroIcon`, the same mark
-      // the rail tab and the Extensions card wear. `tips` keeps the lightbulb
-      // asset — that is the Travel Tips plugin, a different feature.
+      // the rail tab and the Extensions card wear. The `tips` / `TipsFull` keys
+      // above are TIPS-SURFACE ids (the carousel's panels and their own artwork),
+      // not this plugin's — since the `tips` PLUGIN was retired into
+      // `travelHelper` (2026-10-18), the widgets it owns still open those
+      // panels, so the lightbulb asset stays for them while the advice surfaces
+      // never pick it up.
     };
     window.__PANEL_ICON_SVG = PANEL_ICON_SVG;
     window.__renderPanelIcon = function (id, fallback) {

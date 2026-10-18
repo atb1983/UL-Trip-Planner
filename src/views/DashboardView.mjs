@@ -573,11 +573,17 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-1" data-widget-cat="planning" data-widget-tint="orange"></div>
-      <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="gold"></div>
+      <!-- Travel Tips belongs to the travelHelper plugin (the retired tips
+           plugin was merged into it, user decision 2026-10-18), so the tint is
+           that plugin's amber-light — audit:widget-tints holds this attribute
+           to fixtures/plugin-surfaces.json5. The slot id is unchanged, so saved
+           td_widget_visibility and every dashboard layout list keep working. -->
+      <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber-light"></div>
       <!-- No Travel Helper card (user request 2026-10-17: "remove the
-           travelhelperwidget it is not in used"). The plugin declares an EMPTY
-           widget surface now: its surfaces are the rail tab and the sheet,
-           which already carry both actions (Emergency SOS and "I have a
+           travelhelperwidget it is not in used"). The plugin's own card slot
+           (slot-travel-helper) stays retired: its surfaces are the rail tab,
+           the sheet and (since 2026-10-18) the two rotating-tips widgets, and
+           the panel already carries both actions (Emergency SOS and "I have a
            problem") in the panel hero. -->
       <!-- User request: My Notes lives in "Everything else" (dw-secondary-grid),
            not the Focus grid. -->
@@ -675,7 +681,9 @@ var WIDGET_PLUGIN_MAP = {
   'slot-skyline': 'sky',
   'slot-stats': 'lifetime',
   'slot-inspiration': 'discovery',
-  'slot-tips': 'tips',
+  // Trail Tips' plugin was retired into travelHelper (2026-10-18) — the slot
+  // keeps its id, but its owner is the advice plugin now.
+  'slot-tips': 'travelHelper',
   'slot-notes': 'system',
   'slot-history': 'history',
   'slot-support': 'system',
@@ -697,7 +705,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Skyline': 'sky',
   'LifetimeStats': 'lifetime',
   'Inspiration': 'discovery',
-  'Tips': 'tips',
+  'Tips': 'travelHelper',
   'TravelHelper': 'travelHelper',
   'Notes': 'system',
   'TripHistory': 'history',
