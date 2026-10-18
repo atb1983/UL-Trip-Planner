@@ -5834,6 +5834,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.lunar.open': 'Open lunar forecast',
     'designer.env.lunar.closeAria': 'Close lunar forecast',
     'designer.env.rain': 'Rain',
+    // Precipitation AMOUNT (mm per 3h block), the second half of the rain
+    // reading: the Conditions tile reads "60% · 8 mm", the risk rows and the
+    // whole-trip strip reuse the same unit string so one amount is never
+    // written two ways.
+    'designer.env.mm': '{mm} mm',
+    'designer.env.rain.amountTitle': 'Peak {mm} per 3-hour forecast block',
     'designer.env.recArriveLabel': 'Recommended return',
     // The live-trip counterpart of the pair below/above: once the user has
     // departed, the same two pills state what is still ahead.
@@ -5863,6 +5869,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.risk.envHeat': 'High heat on the route',
     'designer.env.risk.envWind': 'High wind on the route',
     'designer.env.risk.envRain': 'Heavy rain on the route',
+    'designer.env.risk.envPrecip': 'Heavy rain volume on the route',
+    // Amount-only rain row: a block whose CHANCE stays under the heavy-rain
+    // threshold but whose volume is high still soaks a route.
+    'designer.env.risk.precipVol': 'Heavy rain volume up to {mm} around {t}',
     // Canonical trip-summary chip labels (TripSummaryChips.formatters): the
     // crew chip used to print the raw lowercase state value 'solo'.
     'designer.chip.crewSolo': 'Solo',
@@ -12877,6 +12887,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.lunar.open': 'Abrir pronóstico lunar',
     'designer.env.lunar.closeAria': 'Cerrar pronóstico lunar',
     'designer.env.rain': 'Lluvia',
+    'designer.env.mm': '{mm} mm',
+    'designer.env.rain.amountTitle': 'Máximo de {mm} por bloque de 3 horas',
     'designer.env.recArriveLabel': 'Regreso recomendado',
     'designer.env.recCampLabel': 'Acampada recomendada',
     'designer.env.recDepartLabel': 'Salida recomendada',
@@ -12898,6 +12910,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.risk.envHeat': 'Calor intenso en la ruta',
     'designer.env.risk.envWind': 'Viento fuerte en la ruta',
     'designer.env.risk.envRain': 'Lluvia intensa en la ruta',
+    'designer.env.risk.envPrecip': 'Volumen de lluvia intensa en la ruta',
+    'designer.env.risk.precipVol': 'Volumen de lluvia intensa de hasta {mm} sobre las {t}',
     'designer.chip.crewSolo': 'En solitario',
     'designer.chip.crewPeople': '{n} personas',
     'designer.chip.crewPerson': '1 persona',

@@ -1076,6 +1076,12 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       // already a probability on demo/seasonal payloads. An OWM-style
       // current.rain OBJECT (mm buckets) has no place here — num() rejects it.
       rain: num(main.pop != null ? main.pop * 100 : (typeof cur.rain === 'number' ? cur.rain : null)),
+      // Precipitation AMOUNT (mm per 3h block), the second half of the rain
+      // reading: the conditions tile states it beside the probability because
+      // "80%" and "8 mm" answer different questions. Null when the provider
+      // does not measure it — never 0, which would read as a dry hour.
+      precipMm: num(cur.precipMm),
+      snowMm: num(cur.snowMm),
       uvi: num(cur.uvi != null ? cur.uvi : (main.uvi != null ? main.uvi : null)),
       clouds: num(cur.clouds != null ? cur.clouds : (cur.clouds && cur.clouds.all)),
       condition: String(cur.condition || (cur.weather && cur.weather[0] && cur.weather[0].main) || ''),
@@ -1325,9 +1331,38 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
           + ' km/h' + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
       }
     }
-    setText('env-rain', scopeAgg && scopeAgg.rainLo != null && scopeAgg.rainHi != null
-      ? scopeAgg.rainLo + '–' + scopeAgg.rainHi + '%'
-      : (rainProb !== null ? Math.round(rainProb) + '%' : na));
+    // Rain tile: chance LEADS and the amount follows (user decision) —
+    // "60–80% · 8 mm", not a second reading competing with it. The scope's own
+    // peak amount is used (window, selected day, or the current slot on Now);
+    // a 3h block with no measured amount appends nothing rather than "0 mm".
+    var _rainAmt = (scopeAgg && scopeAgg.precipMm != null) ? scopeAgg.precipMm
+      : (subDayAgg && subDayAgg.precipMm != null) ? subDayAgg.precipMm
+      : (wxAll.precipMm != null ? wxAll.precipMm : null);
+    var _rainAmtTxt = (typeof _rainAmt === 'number' && _rainAmt > 0)
+      ? tdI18nFmt('designer.env.mm', '{mm} mm', {
+        mm: String(_rainAmt >= 10 ? Math.round(_rainAmt) : Math.round(_rainAmt * 10) / 10)
+      })
+      : '';
+    // A range that does not vary is noise, not information (the banner's own
+    // rule for "18–18°C") — one day usually holds ONE probability, so "20–20%"
+    // would read like a mistake beside the amount.
+    var _rainProbTxt = scopeAgg && scopeAgg.rainLo != null && scopeAgg.rainHi != null
+      ? (scopeAgg.rainLo === scopeAgg.rainHi
+        ? scopeAgg.rainLo + '%'
+        : scopeAgg.rainLo + '–' + scopeAgg.rainHi + '%')
+      : (rainProb !== null ? Math.round(rainProb) + '%' : na);
+    setText('env-rain', _rainProbTxt + (_rainAmtTxt ? ' \u00B7 ' + _rainAmtTxt : ''));
+    // The tile's own tooltip states WHICH block the amount covers — the value
+    // beside a % would otherwise read as the total for the whole trip.
+    var _rainTileEl = q('[data-bind="env-rain"]');
+    if (_rainTileEl && typeof _rainTileEl.setAttribute === 'function') {
+      if (_rainAmtTxt) {
+        _rainTileEl.setAttribute('title', tdI18nFmt('designer.env.rain.amountTitle',
+          'Peak {mm} per 3-hour block', { mm: _rainAmtTxt }));
+      } else {
+        _rainTileEl.removeAttribute('title');
+      }
+    }
     setGrad('env-wind', 'wind', windVal != null ? windColor(windVal) : null);
     setGrad('env-rain', 'rain', rainVal != null ? rainColor(rainVal) : null);
   } else {
@@ -1335,6 +1370,10 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setText('env-temp-now', '\u2014');
     setText('env-wind', '\u2014');
     setText('env-rain', '\u2014');
+    var _rainTileNoData = q('[data-bind="env-rain"]');
+    if (_rainTileNoData && typeof _rainTileNoData.removeAttribute === 'function') {
+      _rainTileNoData.removeAttribute('title');
+    }
     setText('env-feel', '');
     setText('env-cond', '');
     setText('env-cond-ico', '🌡️');
@@ -1597,7 +1636,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // The range line is independent of weather availability — the card's
   // top row shows when the trip runs even before a forecast exists.
   if (typeof tdEnvRenderTripRange === 'function') tdEnvRenderTripRange(card, state);
-  tdEnvRenderDayStrip(card, state);
+  // The payload is passed so each day chip can state that day's own rain in its
+  // accessible name (its visible one-line label never depends on it).
+  tdEnvRenderDayStrip(card, state, _aggRaw);
   tdEnvRenderBestTimes(card, state, sun, canvasEl);
   tdEnvRenderFreshness(card, state, wx);
   tdEnvRenderDemoBadge(card);

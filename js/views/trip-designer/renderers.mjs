@@ -440,7 +440,15 @@ globalThis.tdCurrentReturnLabel = function tdCurrentReturnLabel(s) {
   } catch (_) { return ''; }
 };
 
-globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
+/**
+ * @param {Element} card the Conditions card instance
+ * @param {object} state trip state
+ * @param {object|null} wxRaw the env payload the card was rendered from, so a
+ *   day chip can state that day's own rain (chance + amount) in its accessible
+ *   name without a second read of the payload. Optional: the visible one-line
+ *   label never depends on it.
+ */
+globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state, wxRaw) {
   var strip = card.querySelector('#td-env-day-strip');
   if (!strip) return;
   // The chip tap re-renders THIS card (not the document's #td-canvas-env,
@@ -565,7 +573,28 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state) {
     // restores the month context the removed date label used to carry).
     chip.className = 'td-env-day-chip wt-mn-tab' + (scopeIdx === i ? ' active' : '');
     chip.setAttribute('data-date', dateStr);
-    chip.setAttribute('aria-label', TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate());
+    // The chip's VISIBLE label stays one line ("D1 WED", user decision), so
+    // the day's own rain rides its accessible name and tooltip: chance first,
+    // amount second — the same order the Conditions tile uses. Read from the
+    // payload this card was rendered from; a day the payload cannot describe
+    // leaves the name at the date alone rather than borrowing another day's
+    // numbers.
+    var _dayWx = '';
+    if (wxRaw && typeof globalThis.tdEnvDayAggregate === 'function') {
+      try {
+        var _dAgg = globalThis.tdEnvDayAggregate(state, wxRaw, null, i);
+        if (_dAgg && _dAgg.rainHi != null) _dayWx += Math.round(_dAgg.rainHi) + '%';
+        if (_dAgg && typeof _dAgg.precipMm === 'number' && _dAgg.precipMm > 0) {
+          var _mmVal = String(_dAgg.precipMm >= 10
+            ? Math.round(_dAgg.precipMm) : Math.round(_dAgg.precipMm * 10) / 10);
+          _dayWx += (_dayWx ? ' \u00B7 ' : '') + tdI18nText('designer.env.mm', '{mm} mm').replace('{mm}', _mmVal);
+        }
+      } catch (_) { _dayWx = ''; }
+    }
+    var _dayAria = TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate()
+      + (_dayWx ? ' \u00B7 ' + _dayWx : '');
+    chip.setAttribute('aria-label', _dayAria);
+    chip.setAttribute('title', _dayAria);
     // ONE line, day index + weekday (user request: "for the days just show
     // D1 WED or D2 THU etc in 1 line" — the month-name + date chips were wide
     // enough that the row needed more height than the selector earns). The

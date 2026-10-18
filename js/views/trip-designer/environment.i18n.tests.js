@@ -105,6 +105,30 @@ function wxRain() {
     }],
   };
 }
+// The same 14:00 block, with the amount measured: the chance row now states
+// its volume after the percentage.
+function wxRainAmount() {
+  const dt = Math.floor(new Date(START + 'T14:00:00').getTime() / 1000);
+  return {
+    temp: 12, isDemo: true,
+    days: [{
+      dt,
+      hourly: [{ time: '14:00', slot: { temp: 12, rain: 85, wind: 5, precipMm: 8 } }],
+    }],
+  };
+}
+// An UNLIKELY but heavy block: 20% chance, 12 mm — the chance row must not
+// claim it (below the 60% threshold), and the volume row must.
+function wxRainVolumeOnly() {
+  const dt = Math.floor(new Date(START + 'T14:00:00').getTime() / 1000);
+  return {
+    temp: 12, isDemo: true,
+    days: [{
+      dt,
+      hourly: [{ time: '14:00', slot: { temp: 12, rain: 20, wind: 5, precipMm: 12 } }],
+    }],
+  };
+}
 // A hot day for the heatwave branch (36°+ = severe).
 function wxHeat() {
   const dt = Math.floor(new Date(START + 'T14:00:00').getTime() / 1000);
@@ -136,6 +160,27 @@ assert(Array.isArray(enRain) && enRain.length > 0, 'en: the rainy day yields wea
 const enRainText = (enRain || []).map((r) => r.label).join(' | ');
 assert(/Heavy rain up to 85% around 14:00/.test(enRainText), 'en: heavy-rain row is English (got ' + enRainText + ')');
 assert(/High gusts to 55 km\/h around 14:00/.test(enRainText), 'en: high-wind row is English');
+
+// The amount rides the SAME heavy-rain row (one statement of one block), after
+// the percentage — chance first, volume second, the order the tile uses.
+const enRainAmtText = (rowsFor('en', wxRainAmount()) || []).map((r) => r.label).join(' | ');
+assert(/Heavy rain up to 85% around 14:00 \u00B7 8 mm/.test(enRainAmtText),
+  'en: the heavy-rain row states its amount after the chance (got ' + enRainAmtText + ')');
+const esRainAmtText = (rowsFor('es', wxRainAmount()) || []).map((r) => r.label).join(' | ');
+assert(/Lluvia intensa de hasta 85% sobre las 14:00 \u00B7 8 mm/.test(esRainAmtText),
+  'es: the amount suffix is locale-independent mm (got ' + esRainAmtText + ')');
+assert(!/\bmm\b/.test(enRainText),
+  'a block that measured no amount states none (no "0 mm") (got ' + enRainText + ')');
+
+// Chance below the heavy-rain threshold, volume above it: its own row.
+const enVolText = (rowsFor('en', wxRainVolumeOnly()) || []).map((r) => r.label).join(' | ');
+assert(/Heavy rain volume up to 12 mm around 14:00/.test(enVolText),
+  'en: an unlikely but heavy block is reported as VOLUME (got ' + enVolText + ')');
+assert(!/Heavy rain up to/.test(enVolText),
+  'en: the chance row is not claimed for a 20% block (got ' + enVolText + ')');
+const esVolText = (rowsFor('es', wxRainVolumeOnly()) || []).map((r) => r.label).join(' | ');
+assert(/Volumen de lluvia intensa de hasta 12 mm/.test(esVolText),
+  'es: the volume row is Spanish (got ' + esVolText + ')');
 
 const esRain = rowsFor('es', wxRain());
 const esRainText = (esRain || []).map((r) => r.label).join(' | ');

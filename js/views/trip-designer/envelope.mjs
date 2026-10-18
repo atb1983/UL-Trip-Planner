@@ -335,9 +335,12 @@ globalThis.tdTripEnvelopeHazards = function tdTripEnvelopeHazards(reading, thres
     out.push({ key: 'rain', icon: '🌧️', level: reading.rain >= th.rainSevere ? 'severe' : 'high', value: reading.rain });
   }
   // The amount half: its own hazard ('precip'), not a second 'rain' row — the
-  // reader needs to know WHICH question the route fails, chance or volume.
+  // reader needs to know WHICH question the route fails, chance or volume. Its
+  // glyph is the DROPLET, not the rain cloud the chance row already spends:
+  // a card that renders hazards as bare icons (the Active Trip envelope chip)
+  // would otherwise print the same 🌧️ twice for one route.
   if (_tdEnvNum(reading.precipMm) != null && reading.precipMm >= th.precipMm) {
-    out.push({ key: 'precip', icon: '🌧️', level: reading.precipMm >= th.precipMmSevere ? 'severe' : 'high', value: reading.precipMm });
+    out.push({ key: 'precip', icon: '💧', level: reading.precipMm >= th.precipMmSevere ? 'severe' : 'high', value: reading.precipMm });
   }
   return out;
 };
@@ -543,6 +546,14 @@ globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
   var tempText = (env.lo != null && env.hi != null)
     ? (Math.round(env.lo) + '–' + Math.round(env.hi) + '°C') : '—';
   var windText = (env.wind != null) ? (Math.round(env.wind) + ' km/h') : '—';
+  // Peak precipitation amount across the route's readings (mm per 3h block).
+  // '' — not "0 mm" — when no reading states one: an unmeasured amount is not
+  // a dry route, and the strip omits the part rather than claiming it.
+  var _precipMm = _tdEnvNum(env.precipHi);
+  var precipText = (_precipMm != null && _precipMm > 0)
+    ? t('designer.env.mm', '{mm} mm').replace('{mm}',
+      String(_precipMm >= 10 ? Math.round(_precipMm) : Math.round(_precipMm * 10) / 10))
+    : '';
   var labels = { freeze: 'Freezing', heat: 'Heat', wind: 'Wind', rain: 'Rain', precip: 'Heavy rain' };
   var hazards = (env.hazards || []).map(function (h) {
     return {
@@ -571,6 +582,7 @@ globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
   return {
     tempText: tempText,
     windText: windText,
+    precipText: precipText,
     hazards: hazards,
     basis: basis,
     basisLabel: t('designer.env.envelope.basis.' + basis, basisFallback[basis] || basisFallback.forecast),
