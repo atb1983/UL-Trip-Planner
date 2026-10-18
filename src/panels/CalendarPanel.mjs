@@ -907,8 +907,14 @@
 
     // The optional REAL fields, behind one disclosure. They are the fields the
     // shared trip-detail view and the calendar event already read (`durationDays`
-    // sets the span, `distanceKm`/`elevationGain` are its stat cards, `location`
-    // is its LOCATION line and the .ics LOCATION) — not a new vocabulary.
+    // sets the span, `distanceKm`/`elevationGain` are its stat cards) — not a new
+    // vocabulary.
+    //
+    // There is no PLACE input. A trip's place is the trip DESIGner's business (it
+    // is the route's own `origin`/`destination`), and a second text box here
+    // wrote a `location` nothing on this panel could verify. `location` still
+    // ROUND-TRIPS on the draft below so editing a trip written before this field
+    // was removed cannot silently drop the place the user already stored.
     var detailsId = 'cp-f-details';
     html += '<button type="button" class="cp-form-more" data-cp-form-more aria-expanded="'
       + (_formDetails ? 'true' : 'false') + '" aria-controls="' + detailsId + '">'
@@ -918,7 +924,6 @@
         + _fieldHtml('durationDays', 'panel.calendar.fieldDays', 'Days', { inputmode: 'decimal', maxlength: 4, range: FIELD_RANGES.durationDays })
         + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm })
         + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain })
-        + _fieldHtml('location', 'panel.calendar.fieldLocation', 'Place', { maxlength: 200 })
         + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000 })
         + '</div>';
     }
@@ -929,13 +934,18 @@
       html += '<p class="cp-form-err" role="alert" data-cp-form-err>'
         + _esc(_t(_formError, FORM_ERRORS[_formError] || '')) + '</p>';
     }
+    // ORDER IS THE LAYOUT. `.cp-form-acts` is a plain wrapping flex row
+    // (`CalendarPanel.css`), so DOM order IS visual order — there is no
+    // `order:`/`row-reverse` anywhere to override this. Save is LAST so it lands
+    // at the far RIGHT of the row, which is also what puts the destructive
+    // Delete furthest from the primary action instead of between it and Cancel.
     html += '<div class="cp-form-acts">'
-      + '<button type="submit" class="cp-add" data-cp-form-save>' + _esc(_t('panel.calendar.futureTripSave', 'Save trip')) + '</button>'
       + '<button type="button" class="cp-form-btn" data-cp-form-cancel>' + _esc(_t('panel.calendar.futureTripCancel', 'Cancel')) + '</button>'
       + (editing
         ? '<button type="button" class="cp-form-btn cp-form-btn--danger" data-cp-form-delete>'
           + _esc(_t('panel.calendar.futureTripDelete', 'Delete trip')) + '</button>'
         : '')
+      + '<button type="submit" class="cp-add" data-cp-form-save>' + _esc(_t('panel.calendar.futureTripSave', 'Save trip')) + '</button>'
       + '</div>'
       + '</form>';
     return html;
@@ -959,6 +969,11 @@
     for (var i = 0; i < nums.length; i++) {
       if (typeof rec[nums[i]] === 'number') draft[nums[i]] = String(rec[nums[i]]);
     }
+    // `location` has NO input on this form any more (see the details block above),
+    // but it still round-trips through the draft: `save()` REPLACES the stored
+    // record, so a record that stops carrying the value here would lose the
+    // place the user already stored the first time they edited the name. Do not
+    // "clean this up" — a new trip simply never sets it.
     draft.location = String(rec.location || '');
     draft.notes = String(rec.notes || '');
     return draft;
@@ -1172,6 +1187,10 @@
     if (days !== null) record.durationDays = days;
     if (km !== null) record.distanceKm = km;
     if (elev !== null) record.elevationGain = elev;
+    // Carried from the record, not typed: the form has no Place input, and
+    // `save()` overwrites the stored record — so this is what keeps an
+    // already-stored place from being erased by an unrelated edit. A NEW trip
+    // pre-fills it as '' and so never writes the key.
     var place = String(_fieldValue('location')).trim();
     if (place) record.location = place;
     var notes = String(_fieldValue('notes')).trim();
