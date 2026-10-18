@@ -201,6 +201,39 @@
     d.setHours(0, 0, 0, 0);
     return d.getTime();
   }
+  // ── The EXCLUSIVE end ──────────────────────────────────────────────────
+  //
+  // `TripCalendar.planEvent` ends an event where the NEXT one starts: `endMs` is
+  // the day AFTER the last day the trip covers, because that is what RFC 5545
+  // requires of an all-day `DTEND`, and the .ics this panel exports has to be
+  // right on the user's own calendar. So for a 1-day trip on the 31st:
+  //
+  //     startMs = Oct 31 00:00     endMs = Nov  1 00:00
+  //     covers   = Oct 31           (ONE day — not two)
+  //
+  // Every reader below therefore answers "which days does this cover" through
+  // these TWO helpers. They exist because reading `endMs` as if it were the last
+  // covered day is an off-by-one that reports a 1-day trip as 2, paints it on the
+  // day after it ended, and keeps it "Current" for a second day. Deriving the
+  // count as `days + 1` (the old formula) is that bug, not a rounding.
+  //
+  // The last day covered, as local midnight. Subtracting a LOCAL calendar day
+  // (rather than 86400000 ms) keeps the answer on the right day across a DST
+  // boundary, where a fixed ms offset lands at 23:00 or 01:00.
+  function _lastDayMs(ev) {
+    var e = new Date(ev.endMs);
+    return new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1).getTime();
+  }
+  /** How many calendar days a trip covers — the ONE answer for the panel and
+   *  both widget surfaces. `planEvent` already answers it (`spanDays`); the
+   *  derivation is the fallback for an event owner that does not report one, and
+   *  it subtracts nothing because `endMs` is already exclusive. */
+  function _spanDays(ev) {
+    var own = Number(ev.spanDays);
+    if (isFinite(own) && own > 0) return Math.round(own);
+    var days = Math.round((_startOfDayMs(ev.endMs) - _startOfDayMs(ev.startMs)) / 86400000);
+    return days > 0 ? days : 1;
+  }
   /** A trip is PAST / CURRENT / FUTURE against the DAYS it covers — a trip that
    *  started yesterday and ends tomorrow is CURRENT, not past, which is the
    *  whole reason a calendar needs the plan's end date.
@@ -213,7 +246,10 @@
    *  the same trip was painted on today.
    */
   function _classify(ev, todayMs) {
-    if (_startOfDayMs(ev.endMs) < todayMs) return 'past';
+    // `_lastDayMs(ev)`, not `ev.endMs`: the end is exclusive, so a 1-day trip
+    // must stop being "Current" the moment its ONE day is over rather than
+    // staying current through the day after it.
+    if (_lastDayMs(ev) < todayMs) return 'past';
     if (_startOfDayMs(ev.startMs) <= todayMs) return 'current';
     return 'future';
   }
@@ -318,6 +354,7 @@
       destination: String((TC.tripDestination ? TC.tripDestination(trip) : '') || trip.destination || ''),
       startMs: startMs,
       endMs: endMs,
+      spanDays: Number(plan.spanDays) > 0 ? Number(plan.spanDays) : 0,
       allDay: !!plan.allDay,
     };
     if (seen[ev.id]) return;
@@ -408,7 +445,9 @@
       var ev = list[i];
       var start = new Date(ev.startMs); start.setHours(0, 0, 0, 0);
       var end = new Date(ev.endMs); end.setHours(0, 0, 0, 0);
-      if (dayMs >= start.getTime() && dayMs <= end.getTime()) out.push(ev);
+      // `endMs` is EXCLUSIVE, so the last cell is `< end`. `<=` painted every
+      // trip on one extra day — a 1-day trip showed on the 31st AND the 1st.
+      if (dayMs >= start.getTime() && dayMs < end.getTime()) out.push(ev);
     }
     return out;
   }
@@ -648,7 +687,7 @@
         html += '<li class="cp-agenda-month" data-cp-agenda-month="' + em.getFullYear() + '-' + _pad2(em.getMonth() + 1) + '"><span>' + _esc(mk) + '</span></li>';
       }
       var st = _classify(ev, today);
-      var days = Math.max(1, Math.round((ev.endMs - ev.startMs) / 86400000) + 1);
+      var days = _spanDays(ev);
       // Composed first, escaped ONCE — the row's spoken name is that ONE value
       // rather than a sentence assembled inside the attribute.
       var openLabel = ev.name + ' — ' + _dayLabel(ev.startMs) + ' — ' + _statusLabel(st);
@@ -1772,7 +1811,7 @@
    *  `role="button"` + tabindex here, Enter/Space in `_onKeydown`. */
   function _digestRowHtml(ev) {
     var st = _classify(ev, _todayMs());
-    var days = Math.max(1, Math.round((ev.endMs - ev.startMs) / 86400000) + 1);
+    var days = _spanDays(ev);
     var meta = [_esc(_statusLabel(st))];
     if (ev.activity) meta.push(_esc(ev.activity));
     meta.push(_esc(days + ' ' + _t(days === 1 ? 'panel.calendar.day' : 'panel.calendar.days', days === 1 ? 'day' : 'days')));
@@ -1918,6 +1957,13 @@
       return _events;
     },
     statusOf: function (ev) { return _classify(ev, _todayMs()); },
+    // The event owner's `endMs` is EXCLUSIVE (RFC 5545 DTEND — see the helpers
+    // above), so "how many days does this trip cover" and "what day does it end
+    // on" are questions the widgets would otherwise each answer with their own
+    // off-by-one. They ask here instead, for the same reason `statusOf` exists:
+    // one owner per question, so the card cannot contradict the grid.
+    spanOf: function (ev) { return _spanDays(ev); },
+    lastDayOf: function (ev) { return _lastDayMs(ev); },
     // The full widget's per-row "Add to calendar" routes through this, so the
     // export action (and its toast copy) has ONE owner. It reads `_events`,
     // which `readEvents()` above keeps populated.

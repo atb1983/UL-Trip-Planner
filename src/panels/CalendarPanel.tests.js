@@ -622,7 +622,9 @@ async function runMonthGridTests(t) {
       const m = btn.match(/data-cp-day-pick="(\d{4}-\d{2}-\d{2})"/);
       if (m && m[1]) {
         const dayMs = new Date(m[1] + 'T00:00:00').getTime();
-        if (dayMs >= ev.startMs && dayMs <= ev.endMs) {
+        // `< endMs`, not `<=`: the event end is EXCLUSIVE, so this mirrors the
+        // panel's own coverage rule rather than re-deriving an inclusive one.
+        if (dayMs >= ev.startMs && dayMs < ev.endMs) {
           coveredDays.add(m[1]);
         }
       }
@@ -632,6 +634,187 @@ async function runMonthGridTests(t) {
       'the grid shows at least one pill on a day the trip actually covers (coverage property)'
     );
   }
+}
+
+// ── the exclusive end: a 1-day trip is ONE day ──────────────────────────────
+
+/**
+ * The reported bug, and the whole family it belongs to.
+ *
+ * `TripCalendar.planEvent` ends an event where the NEXT one starts — `endMs` is
+ * EXCLUSIVE, because RFC 5545 defines an all-day `DTEND` as the day AFTER the
+ * last one covered. So a trip the form gave 1 day on the 31st is:
+ *
+ *     startMs = Oct 31 00:00      endMs = Nov 1 00:00
+ *
+ * which is ONE day. Readers that added `+ 1` (or compared `<= endMs`) read that
+ * as two, and the user saw "2 days" for a 1-day future trip.
+ *
+ * These assertions pin all three faces of the contract: the COUNT the row states,
+ * the DAY the grid paints, and the DAY the status turns over.
+ */
+async function runExclusiveEndTests(t) {
+  // A 1-day future trip, exactly as the form writes it (date-only start date).
+  const ONE_DAY = [{
+    tripName: 'ny trip the 31 oct',
+    startDate: '2099-10-31',
+    durationDays: 1,
+  }];
+  const build = (opts) => buildSandbox(Object.assign({
+    storage: { td_trips: JSON.stringify(ONE_DAY) },
+    tripCalendar: {},
+  }, opts || {}));
+
+  // ── 1. the COUNT the agenda and digest rows state ──────────────────────
+  const { win } = build({
+    storage: {
+      td_trips: JSON.stringify(ONE_DAY),
+      'calendar.state': { view: 'agenda', status: 'all' },
+    },
+  });
+  const panel = win.CalendarPanel;
+  const ev = panel.readEvents()[0];
+  t.assert(!!ev, 'the 1-day future trip is collected as an event');
+  t.assert(
+    panel.spanOf(ev) === 1,
+    'a trip the form gave 1 day spans ONE day, not two (the exclusive end)'
+  );
+
+  const slot = buildSlot();
+  panel.mount(slot);
+  const body = slot.querySelector('[data-cp-body]')._html;
+  t.assert(
+    /class="cp-agenda-row[\s\S]*?cp-agenda-meta[^>]*>(?:(?!cp-agenda-badge)[\s\S])*?1 day/.test(body)
+      && body.indexOf('2 days') === -1,
+    'the agenda row states "1 day" and never "2 days" for a 1-day trip'
+  );
+
+  // The digest row states it from the same helper — pinned because it is a
+  // second copy of the count, and a second copy is how the two disagree.
+  // `getContent()` renders the whole shell, condensed digest included.
+  const shellHtml = String(panel.getContent() || '');
+  t.assert(
+    shellHtml.indexOf('2 days') === -1,
+    'no surface in the panel states "2 days" for a 1-day trip (agenda + digest)'
+  );
+  t.assert(
+    /class="panel-featured-cat"[^>]*>(?:(?!<\/div>)[\s\S])*?1 day/.test(shellHtml),
+    'the condensed digest row states "1 day"'
+  );
+
+  // ── 2. the DAYS the month grid paints ──────────────────────────────────
+  // The grid shows the CURSOR's month, so point it at the trip's own month
+  // (October 2099) through the panel's persisted state — the same seam a
+  // returning user's last viewed month comes from.
+  const { win: winGrid } = build({
+    storage: {
+      td_trips: JSON.stringify(ONE_DAY),
+      'calendar.state': { view: 'month', month: '2099-10', status: 'all' },
+    },
+  });
+  const gridPanel = winGrid.CalendarPanel;
+  const gridEv = gridPanel.readEvents()[0];
+  const gridSlot = buildSlot();
+  gridPanel.mount(gridSlot);
+  const gridHtml = gridSlot.querySelector('[data-cp-body]')._html;
+  // Split the grid into its day cells and ask which ones actually PAINT the trip.
+  // Split on `role="gridcell"` rather than the `cp-day` class PREFIX: the inner
+  // `cp-day-list` wrapper shares that prefix, so a class-based split orphans
+  // every pill into a chunk that carries no day key.
+  const paintedDays = new Set();
+  for (const cell of gridHtml.split('role="gridcell"').slice(1)) {
+    const key = (cell.match(/data-cp-day="(\d{4}-\d{2}-\d{2})"/) || [])[1];
+    if (key && cell.indexOf('class="cp-pill') !== -1) paintedDays.add(key);
+  }
+  t.assert(
+    paintedDays.has('2099-10-31') && !paintedDays.has('2099-11-01'),
+    'the grid paints the trip on Oct 31 and NOT on Nov 1 — the exclusive end is one day (painted: '
+      + Array.from(paintedDays).join(',') + ')'
+  );
+  t.assert(
+    gridPanel.spanOf(gridEv) === 1,
+    'and the grid event agrees it is a 1-day span'
+  );
+
+  // ── 3. the DAY the status turns over ───────────────────────────────────
+  // CURRENT on its one day, PAST the moment that day is over — not still
+  // "Current" through the following day.
+  const onTheDay = build({ overrides: { fixedToday: new Date('2099-10-31') } });
+  const theDayEv = onTheDay.win.CalendarPanel.readEvents()[0];
+  t.assert(
+    onTheDay.win.CalendarPanel.statusOf(theDayEv) === 'current',
+    'on Oct 31 the 1-day trip is CURRENT'
+  );
+  const theNextDay = build({ overrides: { fixedToday: new Date('2099-11-01') } });
+  const nextEv = theNextDay.win.CalendarPanel.readEvents()[0];
+  t.assert(
+    theNextDay.win.CalendarPanel.statusOf(nextEv) === 'past',
+    'on Nov 1 it is already PAST — a 1-day trip is not current for two days'
+  );
+
+  // ── 4. the seam the widgets ask, and its fallback ──────────────────────
+  t.assert(
+    typeof panel.spanOf === 'function' && typeof panel.lastDayOf === 'function',
+    'the read seam publishes spanOf/lastDayOf so the widgets cannot re-derive the count'
+  );
+  const lastDay = new Date(panel.lastDayOf(ev));
+  t.assert(
+    lastDay.getFullYear() === 2099 && lastDay.getMonth() === 9 && lastDay.getDate() === 31,
+    'lastDayOf reports the day the trip actually ENDS (Oct 31), not the exclusive end (Nov 1)'
+  );
+
+  // A 3-day trip still spans three: the fix is the off-by-one, not a clamp.
+  const { win: win3 } = buildSandbox({
+    storage: {
+      td_trips: JSON.stringify([{ tripName: 'Three', startDate: '2099-10-31', durationDays: 3 }]),
+    },
+    tripCalendar: {},
+  });
+  t.assert(
+    win3.CalendarPanel.spanOf(win3.CalendarPanel.readEvents()[0]) === 3,
+    'a 3-day trip still spans 3 days (the count was an off-by-one, not a shrink)'
+  );
+
+  // The DERIVATION, exercised directly through the seam on a hand-built event
+  // that carries no `spanDays`.
+  //
+  // Not a `tripCalendar.planEvent` stub: this harness runs the REAL
+  // `js/trip-calendar.mjs` into the sandbox AFTER installing `win.TripCalendar`,
+  // so the real module overwrites every stub passed to `buildSandbox` — a stub
+  // here would be silently inert and the assertion would prove nothing. Calling
+  // `spanOf` with a bare `{startMs, endMs}` is the only way to reach the
+  // fallback for real.
+  const localMidnight = (y, mo, d) => new Date(y, mo, d).getTime();
+  t.assert(
+    panel.spanOf({ startMs: localMidnight(2099, 9, 31), endMs: localMidnight(2099, 10, 1) }) === 1,
+    'an event with no spanDays is derived from the exclusive end — still 1 day, not 2'
+  );
+  t.assert(
+    panel.spanOf({ startMs: localMidnight(2099, 9, 31), endMs: localMidnight(2099, 10, 3) }) === 3,
+    'and a 3-day event with no spanDays derives as 3 (not 4)'
+  );
+  t.assert(
+    panel.spanOf({ startMs: localMidnight(2099, 9, 31), endMs: localMidnight(2099, 9, 31) }) === 1,
+    'a degenerate zero-length event still reads as 1 day rather than 0'
+  );
+  t.assert(
+    panel.spanOf({ startMs: localMidnight(2099, 9, 31), spanDays: 5, endMs: localMidnight(2099, 10, 5) }) === 5,
+    "the planner's own spanDays wins when it reports one (the ONE owner of the count)"
+  );
+
+  // A DST boundary: a fixed 86400000 ms step lands on the wrong day twice a year,
+  // which is why the last covered day is stepped in LOCAL days.
+  const dstStart = new Date(2026, 2, 28, 12, 0, 0).getTime();   // CET→CEST in the EU
+  const dstNextDay = new Date(2026, 2, 29, 12, 0, 0).getTime();
+  t.assert(
+    panel.spanOf({ startMs: dstStart, endMs: dstNextDay }) === 1,
+    'a 1-day span across a DST boundary is still 1 day (23 real hours)'
+  );
+  const dstLast = new Date(panel.lastDayOf({ startMs: dstStart, endMs: dstNextDay }));
+  t.assert(
+    dstLast.getDate() === 28 && dstLast.getMonth() === 2,
+    'and lastDayOf stays on the covered day across that boundary (Mar 28, not Mar 29)'
+  );
 }
 
 // ── status filter and search tests ──────────────────────────────────────────
@@ -1222,6 +1405,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: trip reader (shared storage seam)', runTripReaderTests);
   await tester.group('CalendarPanel.mjs: status classification', runStatusTests);
   await tester.group('CalendarPanel.mjs: month-grid multi-day coverage', runMonthGridTests);
+  await tester.group('CalendarPanel.mjs: the exclusive end (a 1-day trip is one day)', runExclusiveEndTests);
   await tester.group('CalendarPanel.mjs: status filter and search', runFilterTests);
   await tester.group('CalendarPanel.mjs: empty state and offline notice', runEmptyStateTests);
   await tester.group('CalendarPanel.mjs: dual-locale parity', runLocaleTests);

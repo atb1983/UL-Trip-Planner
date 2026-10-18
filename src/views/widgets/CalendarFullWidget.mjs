@@ -98,9 +98,35 @@ function _status(ev) {
   }
   var d = new Date();
   var today = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  if (ev.endMs < today) return 'past';
+  // `_lastDay(ev)`, not `endMs`: the event end is EXCLUSIVE, so a trip is past
+  // once its last COVERED day is behind us.
+  if (_lastDay(ev) < today) return 'past';
   if (ev.startMs <= today) return 'current';
   return 'future';
+}
+
+/** The last day the trip covers, as local midnight. `TripCalendar.planEvent`
+ *  ends an event where the next one begins (RFC 5545 DTEND), so a 1-day trip on
+ *  the 31st has `endMs` = Nov 1 — printing that as "the day it ends" reads a
+ *  1-day trip as 2. Asked of the panel, which owns the event shape; derived here
+ *  only if the panel does not answer. */
+function _lastDay(ev) {
+  var p = _panel();
+  if (p && typeof p.lastDayOf === 'function') {
+    try { return Number(p.lastDayOf(ev)); } catch (_) { /* fall through */ }
+  }
+  var e = new Date(ev.endMs);
+  return new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1).getTime();
+}
+
+/** "Oct 31" or, when the trip covers more than one day, the range it covers. */
+function _when(ev) {
+  var start = _fmtDate(ev.startMs);
+  var end = _lastDay(ev);
+  // Same local day as the start → a one-day trip states one date, not a range
+  // whose two ends are the same day.
+  if (end <= ev.startMs) return start;
+  return start + ' \u2013 ' + _fmtDate(end);
 }
 
 function _setBind(slotEl, key, value) {
@@ -112,7 +138,7 @@ function _setBind(slotEl, key, value) {
 }
 
 function _rowHtml(ev, status) {
-  var when = _fmtDate(ev.startMs) + ' \u2013 ' + _fmtDate(ev.endMs);
+  var when = _when(ev);
   return '<div class="cal-row" data-cal-row="' + _esc(ev.id) + '">'
     + '<span class="cal-row-dot cal-row-dot--' + _esc(status) + '" aria-hidden="true"></span>'
     + '<span class="cal-row-main">'
@@ -134,7 +160,7 @@ function _currentHtml(list) {
     return '<div class="cal-current">'
       + '<span class="cal-current-pill">' + _esc(_t('panel.calendar.current', 'Current')) + '</span>'
       + '<span class="cal-current-name">' + _esc(ev.name) + '</span>'
-      + '<span class="cal-current-when">' + _esc(_fmtDate(ev.startMs) + ' \u2013 ' + _fmtDate(ev.endMs)) + '</span>'
+      + '<span class="cal-current-when">' + _esc(_when(ev)) + '</span>'
       + '</div>';
   }
   return '';
