@@ -400,7 +400,8 @@ async function runTripReaderTests(t) {
   t.assert(dayOnly.length === 1 && dayOnly[0].allDay === true,
     'a date-only startDate is an all-day event (the ICS anchor)');
 
-  // A trip WITHOUT a usable start date is DROPPED, not placed on today.
+  // A trip WITHOUT a usable start date is kept as UNDATED (not dropped), so it
+  // can surface in the agenda's "Undated" section and the `undated` search scope.
   const { win: win2, sandbox: sb2 } = buildSandbox({
     storage: {
       td_trips: JSON.stringify([
@@ -417,9 +418,10 @@ async function runTripReaderTests(t) {
   });
   const events2 = win2.CalendarPanel.readEvents();
   t.assert(
-    events2.length === 1 &&
-      events2[0].name === 'Usable',
-    'a trip with no usable start date is dropped (planEvent returned null), not placed on today'
+    events2.length === 2 &&
+      events2.some((e) => e.name === 'No Dates' && e.undated === true && e.startMs == null) &&
+      events2.some((e) => e.name === 'Usable' && e.undated !== true),
+    'a trip with no usable start date is kept as undated (startMs null, undated flag), not dropped'
   );
 
   // Duplicates from two stored keys are dropped by id.

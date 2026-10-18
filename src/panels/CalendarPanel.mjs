@@ -100,6 +100,10 @@
   var _cursorDay = null;
   var _status = 'all';        // 'all' | 'past' | 'current' | 'future'
   var _search = '';           // live search text
+  /** Search scope: 'all' = every matching trip, 'thisMonth' = only trips whose
+   *  start falls inside the cursor month, 'undated' = only trips without a
+   *  readable start date. Scope is independent of the status filter. */
+  var _searchScope = 'all';   // 'all' | 'thisMonth' | 'undated'
   var _selDay = '';           // 'YYYY-MM-DD' the user last picked, '' = none
   var _menuOpen = false;
   var _pickerOpen = false;    // the month/year picker behind the nav label
@@ -156,6 +160,7 @@
           // the user was reading rather than snapping back to today.
           week: _view === 'week' ? _dayKey(_weekStartMs(_cursorDay)) : '',
           status: _status,
+          scope: _searchScope,
         });
       }
     } catch (_) { /* private mode / quota — the panel still renders from memory */ }
@@ -164,6 +169,7 @@
     var s = _readState();
     if (s.view === 'agenda' || s.view === 'month' || s.view === 'week') _view = s.view;
     if (s.status === 'past' || s.status === 'current' || s.status === 'future' || s.status === 'all') _status = s.status;
+    if (s.scope === 'all' || s.scope === 'thisMonth' || s.scope === 'undated') _searchScope = s.scope;
     var m = /^(\d{4})-(\d{2})$/.exec(String(s.month || ''));
     if (m) _cursor = { y: Number(m[1]), m: Number(m[2]) - 1 };
     var wk = _dayKeyToMs(s.week);
@@ -245,6 +251,8 @@
    *  derivation is the fallback for an event owner that does not report one, and
    *  it subtracts nothing because `endMs` is already exclusive. */
   function _spanDays(ev) {
+    // Undated trips have no span.
+    if (ev.undated || ev.startMs == null || ev.endMs == null) return 0;
     var own = Number(ev.spanDays);
     if (isFinite(own) && own > 0) return Math.round(own);
     var days = Math.round((_startOfDayMs(ev.endMs) - _startOfDayMs(ev.startMs)) / 86400000);
@@ -262,6 +270,14 @@
    *  the same trip was painted on today.
    */
   function _classify(ev, todayMs) {
+    // An EXPLICIT status on the record overrides date classification — a
+    // cancelled trip never shows as upcoming even if its start date is ahead.
+    // History sources never carry this field, so date classification is the fallback.
+    if (ev.status === 'cancelled') return 'cancelled';
+    if (ev.status === 'completed') return 'completed';
+    if (ev.status === 'inProgress') return 'current';
+    // Undated trips have no date to classify against.
+    if (ev.undated || ev.startMs == null) return 'undated';
     // `_lastDayMs(ev)`, not `ev.endMs`: the end is exclusive, so a 1-day trip
     // must stop being "Current" the moment its ONE day is over rather than
     // staying current through the day after it.
@@ -273,7 +289,18 @@
     if (status === 'past') return _t('panel.calendar.past', 'Past');
     if (status === 'current') return _t('panel.calendar.current', 'Current');
     if (status === 'future') return _t('panel.calendar.future', 'Upcoming');
+    if (status === 'completed') return _t('panel.calendar.statusCompleted', 'Completed');
+    if (status === 'cancelled') return _t('panel.calendar.statusCancelled', 'Cancelled');
     return _t('panel.calendar.all', 'All');
+  }
+  /** A reminder badge on a row. Delivery is the shell's business — this only
+   *  surfaces the user's stored choice as text (never a colour-only claim). */
+  function _remindBadge(ev) {
+    if (!ev.remind) return '';
+    var label = ev.remind === 'dayBefore' ? _t('panel.calendar.remindDayBefore', 'Reminder: day before')
+      : ev.remind === 'morningOf' ? _t('panel.calendar.remindMorningOf', 'Reminder: morning of')
+      : _t('panel.calendar.remindSet', 'Reminder set');
+    return '<span class="cp-agenda-badge cp-badge--remind" aria-label="' + _escAttr(label) + '">' + _esc(label) + '</span>';
   }
 
   // ═══ Reading the trips ══════════════════════════════════════════════════
@@ -341,13 +368,13 @@
   function _tripId(trip, ev) {
     var id = (trip && (trip.id || trip.tripId || trip._id)) || '';
     if (id) return String(id);
-    return String(trip && (trip.tripName || trip.title || trip.name) || '') + '@' + _dayKey(ev.startMs);
+    return String(trip && (trip.tripName || trip.title || trip.name) || '') + '@' + (ev.startMs ? _dayKey(ev.startMs) : 'undated');
   }
   /**
    * One normalized EVENT per trip, through the shared event owner. A trip the
-   * event owner cannot plan (no usable start date) is DROPPED rather than
-   * placed on today: `TripCalendar.canExport` is the same guard the export
-   * buttons use, so the grid and the buttons agree about what is plannable.
+   * event owner cannot plan (no usable start date) is kept as UNDATED rather
+   * than dropped: it has no day to paint on the grid, but it still surfaces in
+   * the agenda under an "Undated" section and in search scope `undated`.
    *
    * `planned` marks a row the user still intends to TAKE (the future-trip store),
    * which is what decides whether the row's second control edits it or exports it.
@@ -355,23 +382,36 @@
   function _planRecord(trip, planned, TC, out, seen) {
     var plan = null;
     try { plan = TC.planEvent(trip); } catch (_) { plan = null; }
-    if (!plan) return;
-    var startMs = Number(plan.startMs);
-    var endMs = Number(plan.endMs);
-    if (!isFinite(startMs) || !isFinite(endMs)) return;
-    if (endMs < startMs) endMs = startMs;
+    var startMs = null;
+    var endMs = null;
+    var spanDays = 0;
+    var allDay = false;
+    var undated = false;
+    if (plan) {
+      startMs = Number(plan.startMs);
+      endMs = Number(plan.endMs);
+      if (!isFinite(startMs) || !isFinite(endMs)) { startMs = null; endMs = null; undated = true; }
+      else { if (endMs < startMs) endMs = startMs; spanDays = Number(plan.spanDays) > 0 ? Number(plan.spanDays) : 0; allDay = !!plan.allDay; }
+    } else {
+      undated = true;
+    }
     var ev = {
-      id: _tripId(trip, { startMs: startMs }),
+      id: _tripId(trip, { startMs: startMs || 0 }),
       trip: trip,
       planned: !!planned,
+      undated: undated,
+      color: String(trip.color || '').trim(),
+      remind: String(trip.remind || '').trim(),
+      status: String(trip.status || '').trim(),
+      recurrence: trip.recurrence || null,
       name: String((TC.tripName ? TC.tripName(trip) : '') || trip.tripName || trip.title || trip.name || _t('panel.calendar.untitled', 'Untitled trip')),
       activity: String((TC.tripActivity ? TC.tripActivity(trip) : '') || trip.activity || ''),
       origin: String((TC.tripOrigin ? TC.tripOrigin(trip) : '') || trip.origin || trip.location || ''),
       destination: String((TC.tripDestination ? TC.tripDestination(trip) : '') || trip.destination || ''),
       startMs: startMs,
       endMs: endMs,
-      spanDays: Number(plan.spanDays) > 0 ? Number(plan.spanDays) : 0,
-      allDay: !!plan.allDay,
+      spanDays: spanDays,
+      allDay: allDay,
     };
     if (seen[ev.id]) return;
     seen[ev.id] = true;
@@ -390,7 +430,13 @@
     for (var i = 0; i < trips.length; i++) _planRecord(trips[i], false, TC, out, seen);
     var future = _plannedRecords();
     for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen);
-    out.sort(function (a, b) { return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name)); });
+    out.sort(function (a, b) {
+      // Undated trips (null startMs) sort after dated trips.
+      if (a.startMs == null && b.startMs == null) return 0;
+      if (a.startMs == null) return 1;
+      if (b.startMs == null) return -1;
+      return a.startMs - b.startMs || String(a.name).localeCompare(String(b.name));
+    });
     return out;
   }
   /**
@@ -442,23 +488,37 @@
     var hay = (ev.name + ' ' + ev.activity + ' ' + ev.origin + ' ' + ev.destination).toLowerCase();
     return hay.indexOf(_search) !== -1;
   }
+  /** In-cursor-month check: the trip's start day falls inside the month shown
+   *  by the cursor. Undated trips never match a month scope. */
+  function _inCursorMonth(ev) {
+    if (ev.undated || ev.startMs == null) return false;
+    var d = new Date(ev.startMs);
+    return d.getFullYear() === _cursor.y && d.getMonth() === _cursor.m;
+  }
   function _visibleEvents() {
     var today = _todayMs();
     var out = [];
     for (var i = 0; i < _events.length; i++) {
       var ev = _events[i];
+      // Status filter: undated trips only appear when status is 'all' (they have
+      // no date to classify as past/current/future).
       if (_status !== 'all' && _classify(ev, today) !== _status) continue;
+      // Search scope.
+      if (_searchScope === 'thisMonth' && !_inCursorMonth(ev)) continue;
+      if (_searchScope === 'undated' && !ev.undated) continue;
       if (!_searchHit(ev)) continue;
       out.push(ev);
     }
     return out;
   }
   /** The events covering one day. A multi-day trip paints on every day it
-   *  covers — that is the difference between a calendar and a list. */
+   *  covers — that is the difference between a calendar and a list. Undated
+   *  trips have no day to paint on. */
   function _eventsOnDay(dayMs, list) {
     var out = [];
     for (var i = 0; i < list.length; i++) {
       var ev = list[i];
+      if (ev.undated || ev.startMs == null) continue;
       var start = new Date(ev.startMs); start.setHours(0, 0, 0, 0);
       var end = new Date(ev.endMs); end.setHours(0, 0, 0, 0);
       // `endMs` is EXCLUSIVE, so the last cell is `< end`. `<=` painted every
@@ -469,8 +529,12 @@
   }
   function _counts() {
     var today = _todayMs();
-    var c = { all: _events.length, past: 0, current: 0, future: 0 };
-    for (var i = 0; i < _events.length; i++) c[_classify(_events[i], today)]++;
+    var c = { all: _events.length, past: 0, current: 0, future: 0, undated: 0, thisMonth: 0 };
+    for (var i = 0; i < _events.length; i++) {
+      var ev = _events[i];
+      c[_classify(ev, today)]++;
+      if (_inCursorMonth(ev)) c.thisMonth++;
+    }
     return c;
   }
   function _isOffline() {
@@ -491,6 +555,7 @@
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
           + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-print>' + _ico('map') + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
           + '</div>'
         : '')
@@ -524,6 +589,53 @@
   /** The three trip states get the map's own glyphs: 🏁 finished, 🚀 the trip you
    *  are on (the map's "active trip"), ✈️ what is still ahead. */
   var STATUS_ICON = { all: 'calendar', past: 'flag', current: 'rocket', future: 'plane' };
+  var SCOPE_ICON = { all: 'calendar', thisMonth: 'map', undated: 'pin' };
+  /** A trip's color key maps to a CSS class. The palette is fixed (see
+   *  COLOR_PALETTE in js/planned-trips.mjs) — colour is never the only meaning. */
+  var COLOR_CLASS = {
+    accent: 'cp-color--accent',
+    success: 'cp-color--success',
+    warning: 'cp-color--warning',
+    critical: 'cp-color--critical',
+    indigo: 'cp-color--indigo',
+    purple: 'cp-color--purple',
+  };
+  function _colorClass(ev) {
+    return ev.color && COLOR_CLASS[ev.color] ? COLOR_CLASS[ev.color] : '';
+  }
+  /** A search-scope chip. Scope is independent of the status filter. */
+  function _scopeChip(scope, count) {
+    var on = _searchScope === scope;
+    return '<button type="button" class="cp-chip' + (on ? ' is-on' : '') + '" data-cp-scope="' + scope + '"'
+      + ' aria-pressed="' + (on ? 'true' : 'false') + '">'
+      + _ico(SCOPE_ICON[scope]) + _esc(_scopeLabel(scope)) + (scope === 'undated' ? '<span class="cp-chip-n">' + count + '</span>' : '')
+      + '</button>';
+  }
+  function _scopeLabel(scope) {
+    if (scope === 'thisMonth') return _t('panel.calendar.scopeThisMonth', 'This month');
+    if (scope === 'undated') return _t('panel.calendar.scopeUndated', 'Undated');
+    return _t('panel.calendar.scopeAll', 'All');
+  }
+  /** The color swatch options for the future-trip form — one `<option>` per
+   *  palette key, none selected by default (the trip keeps its state color). */
+  function _colorOptionsHtml(selected) {
+    var out = '';
+    for (var k = 0; k < COLOR_PALETTE.length; k++) {
+      var key = COLOR_PALETTE[k];
+      out += '<option value="' + _escAttr(key) + '"' + (selected === key ? ' selected' : '') + '>'
+        + _esc(_colorLabel(key)) + '</option>';
+    }
+    return out;
+  }
+  function _colorLabel(key) {
+    if (key === 'accent') return _t('panel.calendar.colorAccent', 'Cyan');
+    if (key === 'success') return _t('panel.calendar.colorSuccess', 'Green');
+    if (key === 'warning') return _t('panel.calendar.colorWarning', 'Amber');
+    if (key === 'critical') return _t('panel.calendar.colorCritical', 'Red');
+    if (key === 'indigo') return _t('panel.calendar.colorIndigo', 'Indigo');
+    if (key === 'purple') return _t('panel.calendar.colorPurple', 'Purple');
+    return key;
+  }
   /** The glyph for a trip's activity, read from the shared activity metadata
    *  (`window.GearKit.actMeta`, the same map the optimizer's chips use) so the
    *  calendar cannot invent a second activity vocabulary. Named `actMeta`, never
@@ -554,6 +666,7 @@
       + '<div class="cp-hero-bar">'
       + '<div class="cp-chips">'
       + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current) + _statusChip('future', c.future)
+      + _scopeChip('all', c.all) + _scopeChip('thisMonth', c.thisMonth) + _scopeChip('undated', c.undated)
       + '</div>'
       + '<div class="cp-hero-tools">'
       + '<input type="search" class="cp-search" data-cp-search value="' + _escAttr(_search) + '"'
@@ -642,7 +755,7 @@
       + '</div>';
   }
   function _pillHtml(ev) {
-    return '<button type="button" class="cp-pill cp-st--' + _classify(ev, _todayMs()) + '" data-cp-trip="' + _escAttr(ev.id) + '"'
+    return '<button type="button" class="cp-pill cp-st--' + _classify(ev, _todayMs()) + ' ' + _colorClass(ev) + '" data-cp-trip="' + _escAttr(ev.id) + '"'
       + ' title="' + _escAttr(ev.name + (ev.activity ? ' · ' + ev.activity : '')) + '">'
       + '<span class="cp-pill-dot" aria-hidden="true"></span><span class="cp-pill-nm">' + _esc(ev.name) + '</span></button>';
   }
@@ -766,7 +879,7 @@
           if (c < sp.to) cls += ' joins-r';
           if (sp.contL && c === sp.from) cls += ' is-cut-l';
           if (sp.contR && c === sp.to) cls += ' is-cut-r';
-          segs += '<span class="' + cls + ' cp-st--' + _classify(sp.ev, _todayMs()) + '">'
+          segs += '<span class="' + cls + ' ' + _colorClass(sp.ev) + ' cp-st--' + _classify(sp.ev, _todayMs()) + '">'
             + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';
         }
         html += '<div class="cp-span-col">' + segs + '</div>';
@@ -881,26 +994,29 @@
     // — the month grid keeps it in exactly that case.
     var nav = _events.length ? _monthNavHtml() : '';
     if (!list.length) return nav + _emptyHtml();
+    // Split dated vs undated: undated trips have no start date, so they can't
+    // paint in a month section. They surface in their own "Undated" section.
+    var dated = [];
+    var undated = [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].undated || list[i].startMs == null) undated.push(list[i]);
+      else dated.push(list[i]);
+    }
     var html = '<ul class="cp-agenda">';
     var lastMonth = '';
     var today = _todayMs();
-    for (var i = 0; i < list.length; i++) {
-      var ev = list[i];
+    for (var i = 0; i < dated.length; i++) {
+      var ev = dated[i];
       var em = new Date(ev.startMs);
       var mk = _monthLabel(em.getFullYear(), em.getMonth());
       if (mk !== lastMonth) {
         lastMonth = mk;
-        // The section carries its own `YYYY-MM` key: that is what the jump
-        // matches on, instead of the rendered month name (which is localized
-        // and would have to be compared as text).
         html += '<li class="cp-agenda-month" data-cp-agenda-month="' + em.getFullYear() + '-' + _pad2(em.getMonth() + 1) + '"><span>' + _esc(mk) + '</span></li>';
       }
       var st = _classify(ev, today);
       var days = _spanDays(ev);
-      // Composed first, escaped ONCE — the row's spoken name is that ONE value
-      // rather than a sentence assembled inside the attribute.
       var openLabel = ev.name + ' — ' + _dayLabel(ev.startMs) + ' — ' + _statusLabel(st);
-      html += '<li class="cp-agenda-row cp-st--' + st + '">'
+      html += '<li class="cp-agenda-row cp-st--' + st + ' ' + _colorClass(ev) + '">'
         + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
         + ' aria-label="' + _escAttr(openLabel) + '">'
         + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</span>'
@@ -912,9 +1028,32 @@
         + (ev.origin ? ' · ' + _esc(ev.origin) : '')
         + '</span></span>'
         + '<span class="cp-agenda-badge cp-badge--' + st + '">' + _esc(_statusLabel(st)) + '</span>'
+        + _remindBadge(ev)
         + '</button>'
         + _rowActionHtml(ev, 'cp-agenda-exp')
         + '</li>';
+    }
+    // Undated section at the end.
+    if (undated.length) {
+      html += '<li class="cp-agenda-month"><span>' + _esc(_t('panel.calendar.undated', 'Undated')) + '</span></li>';
+      for (var u = 0; u < undated.length; u++) {
+        var ev = undated[u];
+        var openLabel = ev.name + ' — ' + _t('panel.calendar.undated', 'Undated');
+        html += '<li class="cp-agenda-row cp-st--all">'
+          + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
+          + ' aria-label="' + _escAttr(openLabel) + '">'
+          + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_t('panel.calendar.noDate', 'No date set')) + '</span>'
+          + '<span class="cp-agenda-main">'
+          + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
+          + '<span class="cp-agenda-meta">'
+          + (ev.activity ? _esc(ev.activity) + ' · ' : '')
+          + _esc(_t('panel.calendar.noDate', 'No date set'))
+          + '</span></span>'
+          + '<span class="cp-agenda-badge cp-badge--all">' + _esc(_t('panel.calendar.undated', 'Undated')) + '</span>'
+          + '</button>'
+          + _rowActionHtml(ev, 'cp-agenda-exp')
+          + '</li>';
+      }
     }
     html += '</ul>';
     return nav + html;
@@ -986,9 +1125,10 @@
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
           + _actIco(ev.activity)
-          + '<span class="cp-pill-dot cp-st--' + st + '" aria-hidden="true"></span>'
+          + '<span class="cp-pill-dot cp-st--' + st + ' ' + _colorClass(ev) + '" aria-hidden="true"></span>'
           + '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
           + (ev.origin ? '<span class="cp-daypanel-loc">' + _esc(ev.origin) + '</span>' : '')
+          + _remindBadge(ev)
           + '</button>'
           + _rowActionHtml(ev, '')
           + '</div>';
@@ -1075,6 +1215,7 @@
     distanceKm: '\u{1F4CF}', // 📏 straight ruler
     elevationGain: '\u{1F97E}', // 🥾 hiking boot — the climb, not a mountain glyph
     notes: '\u{1F4DD}',      // 📝 memo
+    color: '\u{1F308}',      // 🌈 rainbow — a colour label for the trip
   };
   /** Where the thumb sits for the draft's own value: the value when the track
    *  can show it, else the nearest end. A stored record may hold more than the
@@ -1149,6 +1290,20 @@
       + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
       + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
       + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true, ico: FIELD_ICO.startDate })
+      // Trip color: a fixed palette swatch, stored on the planned-trip record.
+      + '<label class="cp-field" for="cp-f-color">'
+      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldColor', 'Color')) + '</span>'
+      + '<select class="cp-input" id="cp-f-color" name="cp-f-color" data-cp-field="color">'
+      + '<option value=""' + (_fieldValue('color') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.colorDefault', 'Default')) + '</option>'
+      + _colorOptionsHtml(_fieldValue('color')) + '</select></label>'
+      // Reminder: stored on the record and shown as a badge; delivery is the shell's business.
+      + '<label class="cp-field" for="cp-f-remind">'
+      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
+      + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
+      + '<option value=""' + (_fieldValue('remind') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.remindNone', 'None')) + '</option>'
+      + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
+      + '<option value="morningOf"' + (_fieldValue('remind') === 'morningOf' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindMorningOf', 'Morning of')) + '</option>'
+      + '</select></label>'
       + '</div>';
 
     // The optional REAL fields, behind one disclosure. They are the fields the
@@ -1171,6 +1326,24 @@
         + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
         + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
         + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000, ico: FIELD_ICO.notes })
+        // Explicit status: overrides date classification.
+        + '<label class="cp-field" for="cp-f-status">'
+        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldStatus', 'Status')) + '</span>'
+        + '<select class="cp-input" id="cp-f-status" name="cp-f-status" data-cp-field="status">'
+        + '<option value=""' + (_fieldValue('status') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.statusPlanned', 'Planned')) + '</option>'
+        + '<option value="inProgress"' + (_fieldValue('status') === 'inProgress' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusInProgress', 'In progress')) + '</option>'
+        + '<option value="completed"' + (_fieldValue('status') === 'completed' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusCompleted', 'Completed')) + '</option>'
+        + '<option value="cancelled"' + (_fieldValue('status') === 'cancelled' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusCancelled', 'Cancelled')) + '</option>'
+        + '</select></label>'
+        // Recurrence rule: stored on the record; occurrence expansion is a follow-up lift.
+        + '<label class="cp-field" for="cp-f-recurrence">'
+        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
+        + '<select class="cp-input" id="cp-f-recurrence" name="cp-f-recurrence" data-cp-field="recurrence">'
+        + '<option value=""' + (_fieldValue('recurrence') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.recurrenceNone', 'Never')) + '</option>'
+        + '<option value="daily"' + (_fieldValue('recurrence') === 'daily' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceDaily', 'Daily')) + '</option>'
+        + '<option value="weekly"' + (_fieldValue('recurrence') === 'weekly' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceWeekly', 'Weekly')) + '</option>'
+        + '<option value="monthly"' + (_fieldValue('recurrence') === 'monthly' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceMonthly', 'Monthly')) + '</option>'
+        + '</select></label>'
         + '</div>';
     }
 
@@ -1202,7 +1375,7 @@
       // The day the user picked, else today: planning "some time far away" starts
       // from what is already on screen rather than from an empty field.
       startDate: _selDay || _dayKey(_todayMs()),
-      durationDays: '', distanceKm: '', elevationGain: '', location: '', notes: '',
+      durationDays: '', distanceKm: '', elevationGain: '', location: '', notes: '', color: '', remind: '', status: '', recurrence: null,
     };
   }
   function _draftFromRecord(rec) {
@@ -1211,6 +1384,10 @@
     draft.name = String(rec.name || '');
     draft.activity = String(rec.activity || '');
     draft.startDate = String(rec.startDate || draft.startDate);
+    draft.color = String(rec.color || '');
+    draft.remind = String(rec.remind || '');
+    draft.status = String(rec.status || '');
+    draft.recurrence = rec.recurrence || null;
     var nums = ['durationDays', 'distanceKm', 'elevationGain'];
     for (var i = 0; i < nums.length; i++) {
       if (typeof rec[nums[i]] === 'number') draft[nums[i]] = String(rec[nums[i]]);
@@ -1433,6 +1610,14 @@
     if (days !== null) record.durationDays = days;
     if (km !== null) record.distanceKm = km;
     if (elev !== null) record.elevationGain = elev;
+    var color = String(_fieldValue('color')).trim();
+    if (color) record.color = color;
+    var remind = String(_fieldValue('remind')).trim();
+    if (remind) record.remind = remind;
+    var status = String(_fieldValue('status')).trim();
+    if (status) record.status = status;
+    var freq = String(_fieldValue('recurrence')).trim();
+    if (freq) record.recurrence = { freq: freq };
     // Carried from the record, not typed: the form has no Place input, and
     // `save()` overwrites the stored record — so this is what keeps an
     // already-stored place from being erased by an unrelated edit. A NEW trip
@@ -1719,6 +1904,15 @@
     _writeState();
     _paint(slot);
   }
+  function _setScope(slot, scope) {
+    _closePopovers();
+    _searchScope = scope;
+    // Clearing the search text when switching to a scope keeps the result set
+    // predictable: scope + leftover search text could otherwise show nothing.
+    _search = '';
+    _writeState();
+    _paint(slot);
+  }
   function _eventById(id) {
     for (var i = 0; i < _events.length; i++) if (_events[i].id === id) return _events[i];
     return null;
@@ -1822,10 +2016,25 @@
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
     if (hit('[data-cp-today]')) { _goToday(slot, '[data-cp-today]'); return; }
     if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
+    if (hit('[data-cp-print]')) { _menuOpen = false; _paint(slot); if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); return; }
     if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }
     if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1, '[data-cp-next]'); return; }
     if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
-    if ((el = hit('[data-cp-day-pick]'))) { _selectDay(slot, el.getAttribute('data-cp-day-pick')); return; }
+    if ((el = hit('[data-cp-scope]'))) { _setScope(slot, el.getAttribute('data-cp-scope')); return; }
+    if ((el = hit('[data-cp-day-pick]'))) {
+      // Quick-add: tapping an EMPTY day cell (no visible trips that day) opens
+      // the future-trip form pre-filled with the tapped date. A cell that holds
+      // trips still selects the day so the day panel lists them.
+      var dayKey = el.getAttribute('data-cp-day-pick');
+      var dayMs = _dayKeyToMs(dayKey);
+      if (_plannedAvailable() && _eventsOnDay(dayMs, _visibleEvents()).length === 0) {
+        _selDay = dayKey;
+        _openForm(slot, '');
+        return;
+      }
+      _selectDay(slot, dayKey);
+      return;
+    }
     if ((el = hit('[data-cp-export-trip]'))) { _exportTrip(el.getAttribute('data-cp-export-trip')); return; }
     // A listed trip (agenda row, day-panel row) opens the SHARED trip detail.
     if ((el = hit('[data-cp-open-trip]'))) { _openTripDetail(_eventById(el.getAttribute('data-cp-open-trip'))); return; }
@@ -2123,15 +2332,17 @@
     var meta = [_esc(_statusLabel(st))];
     if (ev.activity) meta.push(_esc(ev.activity));
     meta.push(_esc(days + ' ' + _t(days === 1 ? 'panel.calendar.day' : 'panel.calendar.days', days === 1 ? 'day' : 'days')));
+    // Undated trips have no start date to show.
+    var dist = ev.undated ? _esc(_t('panel.calendar.noDate', 'No date set')) : _esc(_dayLabel(ev.startMs));
     return '<div class="panel-featured-item cp-cond-item" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
       // The shared 34px icon box draws the state glyph; the meta line still
       // STATES the state in words, so nothing here is glyph- or colour-only.
-      + '<div class="panel-featured-ico' + (st === 'current' ? ' cp-cond-ico--now' : '') + '">' + _ico(STATUS_ICON[st]) + '</div>'
+      + '<div class="panel-featured-ico' + (st === 'current' ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _ico(STATUS_ICON[st]) + '</div>'
       + '<div class="panel-featured-body">'
       + '<div class="panel-featured-name">' + _esc(ev.name) + '</div>'
       + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'
       + '</div>'
-      + '<div class="panel-featured-dist">' + _esc(_dayLabel(ev.startMs)) + '</div>'
+      + '<div class="panel-featured-dist">' + dist + '</div>'
       + '</div>';
   }
 
