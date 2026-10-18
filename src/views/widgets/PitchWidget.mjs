@@ -243,6 +243,32 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       container.innerHTML = modalHtml;
       document.body.appendChild(container);
 
+      // The dialog's rules ride the <style> block this widget writes into its
+      // own slot, so they are exactly as durable as that slot: a render path
+      // that clears the slot's markup takes the rules with it. Without them
+      // `.cc-modal-backdrop{position:fixed;inset:0;...}` never applies, the
+      // dialog mounts as plain text at the end of <body> — behind the fixed
+      // shell and scrolled out of sight — and the button reads as dead even
+      // though the click ran. Re-inject the same rules into <head> in that
+      // case, so the dialog is a real, visible layer whenever the click lands.
+      // Only acts on a MEASURED missing layer: when computed style is not
+      // available (vm harnesses, exotic embeddings) nothing is touched.
+      if (typeof document.getElementById === 'function' &&
+          typeof document.createElement === 'function' &&
+          typeof window.getComputedStyle === 'function' &&
+          !document.getElementById('cc-modal-css')) {
+        try {
+          var ccLayer = container.querySelector('#cc-modal-backdrop');
+          if (ccLayer && window.getComputedStyle(ccLayer).position !== 'fixed') {
+            var ccStyle = document.createElement('style');
+            ccStyle.id = 'cc-modal-css';
+            ccStyle.textContent = PITCH_CSS;
+            var ccHead = document.head || document.body || document.documentElement;
+            if (ccHead && typeof ccHead.appendChild === 'function') ccHead.appendChild(ccStyle);
+          }
+        } catch (_) { /* the dialog still mounts — only its layer styling is at risk */ }
+      }
+
     var backdrop = container.querySelector('#cc-modal-backdrop');
     var closeBtn = container.querySelector('#cc-modal-close');
     var resetBtn = container.querySelector('#cc-reset');
