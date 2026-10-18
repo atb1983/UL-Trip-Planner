@@ -67,12 +67,20 @@
       + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   };
 
-  /** Fractional days from start to end (ISO datetimes). */
+  /**
+   * Fractional days from start to end (ISO datetimes), to 3 dp.
+   *
+   * 3 dp is 1.44-minute granularity; 2 dp (14.4 minutes) cannot express this
+   * picker's OWN minimum span. A 1-hour range is 0.0417 d, which rounds to
+   * 0.04 = 57.6 min at 2 dp — BELOW both the 60-minute handle gap below and
+   * the designer's 1-hour duration floor, so the confirmed plan would be
+   * shorter than the one the readout just stated.
+   */
   window._tripRangeDurationDays = function (startISO, endISO) {
     var a = new Date(startISO).getTime();
     var b = new Date(endISO).getTime();
     if (isNaN(a) || isNaN(b) || b <= a) return 0;
-    return Math.round(((b - a) / 86400000) * 100) / 100;
+    return Math.round(((b - a) / 86400000) * 1000) / 1000;
   };
 
   /** 'Today 06:10' / 'Tomorrow 08:00' / '+2d 08:00' for an ISO datetime. */
