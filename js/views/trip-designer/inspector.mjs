@@ -630,6 +630,12 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   if (!card || typeof card.querySelector !== 'function') return;
   // Use fresh state when none was passed (async callback may have stale ref).
   if (!state && typeof tdGetState === 'function') state = tdGetState();
+  // Remember the state THIS card was rendered from: the trip envelope resolves
+  // asynchronously and repaints the score card (tdEnvRenderEnvelope), which
+  // needs this card's own source — the designer's live state or the Briefing
+  // clone's derived-from-draft state. Never tdGetState() there: a Briefing
+  // card beside a live designer would then grade the designer's scratch trip.
+  try { card.__tdEnvState = state; } catch (_) { /* frozen card — repaint skips */ }
 
   var fmt = function (mins) {
     var h = Math.floor(mins / 60);
@@ -1163,23 +1169,23 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // with none — the All chip — it is the whole trip window. Both aggregates
   // return the SAME shape, so every reader below switches scope without
   // switching code (`scopeAgg.days` is the scope's own day count).
-  var _aggRaw = (hasReal && hasForLoc) ? wx : wxDemo;
-  var _scopeDayIdx = (typeof tdEnvPreviewDayIndex === 'function') ? tdEnvPreviewDayIndex(state) : -1;
+  // ONE resolver for the scope (NOW / one day / the trip window / a window
+  // inside one calendar day) — the Details condition strip reads the SAME
+  // scope from this function, so its Min/Max pills cannot quote a different
+  // moment than this banner (user report 2026-10-18).
+  var _scope = (typeof globalThis.tdEnvScopeAggregate === 'function')
+    ? globalThis.tdEnvScopeAggregate(state, (hasReal && hasForLoc) ? wx : wxDemo, wxAll)
+    : null;
+  var _aggRaw = _scope ? _scope.wxRaw : ((hasReal && hasForLoc) ? wx : wxDemo);
+  var _scopeDayIdx = _scope ? _scope.dayIdx
+    : ((typeof tdEnvPreviewDayIndex === 'function') ? tdEnvPreviewDayIndex(state) : -1);
   // NOW scope: no aggregate at all. The banner states the live current reading
   // and the tiles their single values — a current observation has no min/max,
   // so a window or day range here would be a fact about other moments wearing
   // this one's label.
-  var _isNowScope = (typeof globalThis.tdEnvPreviewIsNow === 'function')
-    ? globalThis.tdEnvPreviewIsNow(state) : false;
-  var scopeAgg = null;
-  if (wxAll && !_isNowScope) {
-    scopeAgg = (_scopeDayIdx >= 0)
-      ? tdEnvDayAggregate(state, _aggRaw, wxAll, _scopeDayIdx)
-      : tdEnvWindowAggregate(state, _aggRaw, wxAll);
-    // A selected day the payload cannot describe leaves the card UN-narrowed
-    // (the caller's wxAll values) rather than borrowing another day's numbers
-    // or a window range that would be mislabelled as this day's.
-  }
+  var _isNowScope = _scope ? _scope.isNow
+    : ((typeof globalThis.tdEnvPreviewIsNow === 'function') ? globalThis.tdEnvPreviewIsNow(state) : false);
+  var scopeAgg = _scope ? _scope.scopeAgg : null;
   // ONE-CALENDAR-DAY trip window scoping: the TRIP scope states the WINDOW's own
   // coldest→warmest from the hours INSIDE it, rather than whole-day peaks or
   // out-of-window extremes.
@@ -1196,38 +1202,10 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // (tdTripEndDate: sunset-aware for a 1-day plan, the overnight end for an
   // overnight one), NOT start + durationDays — for durationDays 1 that formula
   // runs a full 24h into the next morning and would summarise the night.
-  var subDayAgg = null;
-  if (!scopeAgg && state && state.startDate && wxAll
-      && typeof globalThis.tdTripEndDate === 'function'
-      && typeof globalThis.tdEnvPayloadDayFor === 'function') {
-    var _whH = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
-    var _wStart = new Date(state.startDate);
-    var _wEnd = globalThis.tdTripEndDate(state);
-    if (_whH && _wEnd && !isNaN(_wStart.getTime()) && !isNaN(_wEnd.getTime())
-        && _wEnd.getTime() > _wStart.getTime()
-        && globalThis.tdEnvDateKey(_wStart) === globalThis.tdEnvDateKey(_wEnd)) {
-      var _tWin = {
-        startMs: _wStart.getTime(),
-        endMs: _wEnd.getTime(),
-        startKey: globalThis.tdEnvDateKey(_wStart),
-        endKey: globalThis.tdEnvDateKey(_wEnd),
-        subDay: true,
-      };
-      var _wxRawPayload = (hasReal && hasForLoc) ? wx : wxDemo;
-      // Resolved BY DATE: payload days[0] is TODAY, so a trip starting tomorrow
-      // would otherwise filter tomorrow's window against today's hours and drop
-      // back to the live reading (the same defect the window aggregate had).
-      var _wDay = globalThis.tdEnvPayloadDayFor(_wxRawPayload, _tWin.startKey, 0);
-      if (_wDay && Array.isArray(_wDay.hourly) && _wDay.hourly.length
-          && typeof _whH.filterHourlySlotsInWindow === 'function'
-          && typeof _whH.aggregateSubDayWeather === 'function') {
-        var _inSlots = _whH.filterHourlySlotsInWindow(_wDay.hourly, _tWin, _tWin.startKey);
-        if (_inSlots && _inSlots.length) {
-          subDayAgg = _whH.aggregateSubDayWeather(_inSlots);
-        }
-      }
-    }
-  }
+  // The window-inside-one-calendar-day aggregate, resolved by the SAME scope
+  // helper as the day/window aggregates above (tdEnvScopeAggregate).
+  var subDayAgg = _scope ? _scope.subDayAgg : null;
+
 
   if (wxAll && wxAll.temp !== null) {
     var condTxt = wxAll.condition;
@@ -1661,6 +1639,18 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   // secondary line holds anything, and the scope the caption attributes the
   // numbers to.
   if (typeof tdEnvSyncBands === 'function') tdEnvSyncBands(card, state);
+  // The Details condition strip states the SAME scope: its Min/Max/Wind pills
+  // resolve the preview day or trip window through tdEnvScopeAggregate, so a
+  // day-chip (or Now/Trip-chip) tap that repaints only this card left the strip
+  // on the previous day's numbers — pills that never moved (user report
+  // 2026-10-18). Re-render it here, in the ONE pipeline every scope change and
+  // every weather landing runs through.
+  try {
+    if (typeof tdRefreshDetailConditions === 'function' && typeof document !== 'undefined') {
+      var _detailRoot = document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null;
+      if (_detailRoot) tdRefreshDetailConditions(_detailRoot, state);
+    }
+  } catch (_) { /* the conditions card itself already rendered */ }
 };
 
 globalThis.tdRefreshInspector = function tdRefreshInspector(canvasEl) {

@@ -821,7 +821,13 @@ if (typeof window !== 'undefined') {
     _readDraft: function () {
       try {
         if (typeof window === 'undefined' || !window.localStorage) return null;
-        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        // The canonical draft key (window.tdDraftKey) — never a hardcoded
+        // literal, so a caller that repoints the key (and the widgets that
+        // read it) cannot resolve a different trip than this card.
+        var key = (typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey()
+          : 'td_shell_designer_draft';
+        var raw = window.localStorage.getItem(key);
         if (!raw) return null;
         var d = JSON.parse(raw);
         return (d && typeof d === 'object') ? d : null;
@@ -848,6 +854,17 @@ if (typeof window !== 'undefined') {
         } catch (_) { /* fall through */ }
       }
       var d = this._readDraft() || {};
+      // Route distance through its ONE owner (js/trip-distance.mjs): never a
+      // hand-rolled alias chain here (audit D26 — the gate fails on a second
+      // resolver). Missing distance answers 0 for the score only.
+      var distKm = 0;
+      try {
+        var tdDist = (typeof window !== 'undefined' && window.TripDistance) || null;
+        if (tdDist && typeof tdDist.km === 'function') {
+          var km = tdDist.km(d, { fallback: 0 });
+          if (typeof km === 'number' && isFinite(km)) distKm = km;
+        }
+      } catch (_) { /* distance is optional */ }
       var st = {
         origin: d.origin || null,
         originName: d.originName || d.origin || null,
@@ -860,6 +877,19 @@ if (typeof window !== 'undefined') {
         destinationLon: (typeof d.destinationLon === 'number') ? d.destinationLon : null,
         startDate: d.startDate || null,
         durationDays: (typeof d.durationDays === 'number') ? d.durationDays : null,
+        // The score inputs the draft owns (user report 2026-10-18: the
+        // briefing/AT Conditions card scored differently from the Score
+        // widget for one trip). Without these, tdEnvScoreDraft(state) graded
+        // the trip as a default hike at the default effort with no route
+        // pacing, while the widget graded the draft's real activity/distance.
+        activity: d.activity || '',
+        intensity: d.intensity || '',
+        customActivityName: d.customActivityName || '',
+        customIntensity: d.customIntensity || '',
+        distance: distKm,
+        // Destination labels drive tdEnvSelectedLocLabel for a
+        // destination-<n> forecast selection (same as the live state).
+        destinations: Array.isArray(d.destinations) ? d.destinations.slice() : [],
         forecastSource: d.forecastSource || 'live',
         envForecastLoc: d.envForecastLoc || null,
       };

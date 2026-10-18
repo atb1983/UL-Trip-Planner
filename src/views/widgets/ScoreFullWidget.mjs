@@ -298,12 +298,24 @@
     }
     if (!draft && typeof window !== 'undefined' && window.localStorage) {
       try {
-        var dRaw = window.localStorage.getItem('td_shell_designer_draft');
+        var _draftKey = (typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey() : 'td_shell_designer_draft';
+        var dRaw = window.localStorage.getItem(_draftKey);
         if (dRaw) {
           var dd = JSON.parse(dRaw);
           if (dd && typeof dd === 'object') draft = dd;
         }
       } catch (_) {}
+    }
+    // ONE shape for the canonical scorer (same tdEnvScoreDraft resolver the
+    // Conditions card and the Score widget use). A raw trip draft here carried
+    // route distance/effort the card did not, so the full panel could show a
+    // third number for the same trip (user report 2026-10-18).
+    if (draft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+      try {
+        var _normDraft = window.tdEnvScoreDraft(draft);
+        if (_normDraft) draft = _normDraft;
+      } catch (_) { /* keep the draft as resolved */ }
     }
     if (!draft) {
       setBind(slotEl, 'at-insp-score-value', '--');

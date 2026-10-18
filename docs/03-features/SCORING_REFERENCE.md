@@ -247,6 +247,14 @@ The pitch score uses different thresholds because campsite quality has different
 | Journal widget (`JournalFullWidget`) | `window.atComputeWeatherScore` | Trip score in journal entry |
 | Summary widget (`SummaryFullWidget`) | `window.atComputeWeatherScore` | Score in trip summary |
 
+**One draft, every surface.** `tdEnvScoreDraft(source)` (js/views/trip-designer/renderers.mjs) is the only
+place that builds the input for `atComputeTripScore`. It accepts either the designer's LIVE state or a persisted
+trip draft and normalizes both to the same shape — canonical forecast-location label, `startDate`, `durationDays`,
+canonical effort (`intensity` + `activity`), route `distance` (a deployed draft's `estimatedDistance` counts), and
+the trip envelope. The Conditions card, the Score widget and the Score full panel all resolve through it; a
+surface that hands the scorer a raw draft will grade route pacing / effort differently for the same trip and
+show a different number.
+
 ---
 
 ## 5. Shared constants

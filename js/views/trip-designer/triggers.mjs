@@ -648,46 +648,68 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
   // and stay silent when there is nothing cached yet, because a strip that claims
   // Cold / Rainy / Windy / UV about a trip nobody measured is the bug this is
   // closing (user report: condition pills showed on a trip with no forecast).
+  // Live weather — the SAME payload and the SAME SCOPE the Conditions card
+  // states. `window.__tdLastWeatherData` is the payload that card was rendered
+  // from, and tdEnvScopeAggregate resolves NOW / one day / the trip window / a
+  // window inside one calendar day exactly as its banner does.
+  //
+  // This used to read `getWeatherData().current` directly: ONE live
+  // observation, unrelated to the trip's day, which printed Min 19 / Max 20
+  // under a banner that said 12–19 — and the pills never moved when the day
+  // chip or the start date changed, because a current reading depends on
+  // neither (user report 2026-10-18).
   var ws = (typeof window !== 'undefined')
     ? (window.__tdWeatherService || window.WeatherInteractor || null)
     : null;
-  if (!ws || typeof ws.getWeatherData !== 'function') return pills;
-  var wx = null;
-  try {
-    wx = ws.getWeatherData(
-      (state.origin || state.originName || state.destination || '') || '',
-      false,
-      (state.forecastSource || 'live')
-    );
-  } catch (_) { wx = null; }
+  var wx = (typeof window !== 'undefined' && window.__tdLastWeatherData)
+    ? window.__tdLastWeatherData : null;
+  if (!wx && ws && typeof ws.getWeatherData === 'function') {
+    try {
+      wx = ws.getWeatherData(
+        (state.origin || state.originName || state.destination || '') || '',
+        false,
+        (state.forecastSource || 'live')
+      );
+    } catch (_) { wx = null; }
+  }
   if (!wx || typeof wx !== 'object') return pills;
   var cur = (wx.current && typeof wx.current === 'object') ? wx.current : null;
-  if (!cur) return pills;
+  // No current reading AND no per-day payload: there is nothing to state.
+  if (!cur && !Array.isArray(wx.days)) return pills;
 
-  var tempLow = (typeof cur.tempMin === 'number' && isFinite(cur.tempMin)) ? cur.tempMin
-    : ((typeof cur.temp === 'number' && isFinite(cur.temp)) ? cur.temp : NaN);
-  var tempHigh = (typeof cur.tempMax === 'number' && isFinite(cur.tempMax)) ? cur.tempMax
-    : ((typeof cur.temp === 'number' && isFinite(cur.temp)) ? cur.temp : NaN);
-  var wind = parseFloat(cur.wind || cur.windSpeed || '');
-  var rain = parseFloat(cur.rain || cur.pop || '');
-  var feel = (typeof cur.feel === 'number' && isFinite(cur.feel)) ? cur.feel
-    : (typeof cur.feelsLike === 'number' && isFinite(cur.feelsLike)) ? cur.feelsLike : NaN;
-  var uvi = parseFloat(cur.uvi || '');
+  // The scope's own figures. wxAll is the card's fallback when a payload
+  // carries no per-day numbers, so hand the scope resolver that same shape.
+  var _wxAllShim = cur ? { temp: (typeof cur.temp === 'number' ? cur.temp : null) } : null;
+  var _scope = (typeof globalThis.tdEnvScopeAggregate === 'function')
+    ? globalThis.tdEnvScopeAggregate(state, wx, _wxAllShim)
+    : null;
+  var _agg = _scope ? _scope.scopeAgg : null;
+  var _sub = _scope ? _scope.subDayAgg : null;
+  var _curNum = function (value) {
+    return (typeof value === 'number' && isFinite(value)) ? value : NaN;
+  };
 
-  // The thresholds come from GearKit — the ONE owner of the numbers a badge
-  // claims (src/services/GearKit.mjs triggerThresholds, which reads the
-  // engine's config). It attaches to `window.GearKit`, so a bare `GearKit`
-  // reference is what had to go: `typeof GearKit !== 'undefined'` was false for
-  // a window-attached global in every context that does not leak it, so this
-  // silently fell through to the hardcoded literals below — a private copy of
-  // the thresholds wearing GearKit's name, which is exactly what the badges
-  // must never disagree about. `tdThresholds` was named first here and is
-  // defined NOWHERE in the repo, so that branch was dead on top of it.
-  //
-  // The literals that remain are the pre-boot fallback for the one pass that
-  // runs before GearKit has loaded, not a second set of thresholds: they are
-  // GearKit's own defaults (triggerThresholds falls back to the same
-  // 30 / 15 / 20), so the two cannot drift apart in value.
+  // Coldest / warmest of the SCOPE (never of one arbitrary moment), in the
+  // SAME precedence the banner uses: window or day aggregate, then the
+  // window-inside-one-day aggregate, then the single current reading.
+  var tempLow = (_agg && typeof _agg.lo === 'number') ? _agg.lo
+    : (_sub && typeof _sub.tempMin === 'number') ? _sub.tempMin
+    : (cur ? _curNum(cur.tempMin) : NaN);
+  if (!isFinite(tempLow) && cur) tempLow = _curNum(cur.temp);
+  var tempHigh = (_agg && typeof _agg.hi === 'number') ? _agg.hi
+    : (_sub && typeof _sub.tempMax === 'number') ? _sub.tempMax
+    : (cur ? _curNum(cur.tempMax) : NaN);
+  if (!isFinite(tempHigh) && cur) tempHigh = _curNum(cur.temp);
+  // Wind and rain are the scope's PEAK (the hazard question the pills ask).
+  var wind = (_agg && typeof _agg.windHi === 'number') ? _agg.windHi
+    : (cur ? parseFloat(cur.wind || cur.windSpeed || '') : NaN);
+  var rain = (_agg && typeof _agg.rainHi === 'number') ? _agg.rainHi
+    : (cur ? parseFloat(cur.rain || cur.pop || '') : NaN);
+  var feel = (cur && isFinite(_curNum(cur.feel))) ? _curNum(cur.feel)
+    : ((cur && isFinite(_curNum(cur.feelsLike))) ? _curNum(cur.feelsLike)
+      : ((_sub && typeof _sub.feel === 'number') ? _sub.feel : NaN));
+  var uvi = cur ? parseFloat(cur.uvi || '') : NaN;
+
   var _gkTh = (typeof window !== 'undefined' && window.GearKit
     && typeof window.GearKit.triggerThresholds === 'function') ? window.GearKit : null;
   var TH = _gkTh ? _gkTh.triggerThresholds() : null;

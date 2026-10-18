@@ -1402,7 +1402,8 @@
     50% { transform: translateY(-1.5px) rotate(2deg); }
   }
   .td-env-wx-main {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -1438,50 +1439,46 @@
     text-transform: uppercase;
     letter-spacing: 0.4px;
   }
-  /* Right side of the banner: the hover-revealed lo/hi pair followed by the
-     condition text (user request). A ROW, not the column the removed window
-     summary line used to sit under — the pair belongs to the LEFT of the
-     caption. It wraps rather than squeezing a long caption off the edge. */
-  .td-env-wx-side {
-    flex: 1;
-    min-width: 0;
+  /* Wind + rain, UNDER the temperature reading (user request 2026-10-18: the
+     right-hand inline pair made the banner busy). COLLAPSED at rest — no
+     height, no opacity — so the resting banner is icon + temperature +
+     feels-like and the hidden row leaves no gap; hovering (or focusing inside)
+     the CARD expands it beneath the temperature. The reveal target is the same
+     card trigger every other hidden line in this card rides.
+
+     The nodes stay in the accessibility tree while collapsed: this is a
+     disclosure, not a removal. A pointerless device states them instead of
+     waiting for a hover it cannot perform. */
+  .td-env-wx-metrics {
     display: flex;
-    flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
-    gap: 2px 8px;
-  }
-  /* Hover-revealed secondary readings: the two inline metrics (wind + rain).
-     Hidden by OPACITY — never display/visibility — so the row keeps its box and
-     revealing them shifts nothing (the same rule the hero chip slot and the
-     band hover lines follow), and so the nodes stay in the accessibility tree
-     instead of existing only for pointer users.
-
-     The reveal target is the CARD, with every other hidden line in it (see the
-     disclosure block above): the grid used to own this trigger, so the card
-     showed its detail one strip at a time depending on where the pointer
-     happened to be. The min/max pair that used to ride this same reveal is
-     RETIRED (user request): the banner temp already states the window
-     range, so the pair only repeated it. */
-  .td-env-wx-metrics {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
     gap: 6px;
+    width: 100%;
+    min-width: 0;
+    max-height: 0;
+    margin-top: 0;
     opacity: 0;
-    transition: opacity 0.18s ease;
+    overflow: hidden;
+    transition: max-height 0.18s ease, opacity 0.18s ease, margin-top 0.18s ease;
     pointer-events: none;
   }
   .td-canvas-env-card:hover .td-env-wx-metrics,
   .td-canvas-env-card:focus-within .td-env-wx-metrics {
+    max-height: 200px;
+    margin-top: 6px;
     opacity: 1;
     pointer-events: auto;
   }
-  /* No pointer to hover with: state it rather than hiding it — a touch device
-     must not lose a reading the desktop gets for free. */
+  /* No pointer to hover with: state the readings rather than hiding them behind
+     a gesture the device cannot make. */
   @media (hover: none) {
-    .td-env-wx-metrics { opacity: 1; pointer-events: auto; }
+    .td-env-wx-metrics {
+      max-height: 200px;
+      margin-top: 6px;
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .td-env-wx-metrics { transition: none; }

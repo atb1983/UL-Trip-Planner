@@ -295,6 +295,44 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '62', 'panel shows the live-range score (62)');
   });
 
+  // User report 2026-10-18: one trip, different scores between the Score
+  // widget and the Conditions card. Those surfaces resolve tdEnvScoreDraft;
+  // this panel used to hand atComputeTripScore the RAW trip draft (route
+  // distance and effort included), so it could show a third number. It must
+  // normalize through the same resolver.
+  await tester.group('AT/designer draft resolves through the shared score-draft resolver', (t) => {
+    const seen = [];
+    const sb = buildSandbox({
+      atReadTripDraft: function () {
+        return {
+          origin: 'Trip City', startDate: '2026-08-10T06:00', durationDays: 3,
+          activity: 'bike', intensity: 'high', estimatedDistance: 60
+        };
+      },
+      atComputeWeatherScore: function (draft) { seen.push(draft); return 61; },
+      atComputeTripScore: function (draft) {
+        seen.push(draft);
+        return { score: 61, deductions: [] };
+      },
+    });
+    sb.sandbox.window.tdEnvScoreDraft = function (source) {
+      if (!source) return null;
+      return {
+        origin: source.origin, startDate: source.startDate, durationDays: source.durationDays,
+        activity: source.activity, intensity: source.intensity,
+        distance: Number(source.distance || source.estimatedDistance) || 0,
+        forecastSource: 'live'
+      };
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(seen.length >= 1 && seen[0] && seen[0].distance === 60 && seen[0].activity === 'bike',
+      'the panel scores the RESOLVED draft (distance + effort), not the raw trip draft');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '61',
+      'and shows the canonical score');
+  });
+
   await tester.group('no draft anywhere: stays in the empty state', (t) => {
     const sb = buildSandbox({ atReadTripDraft: function() { return null; } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
