@@ -566,10 +566,12 @@ const replanCanvas = { tagName: 'DIV' };
   delete win.globalRightInspector;
   assert.ok(/Start trip/.test(labels.html),
     'the trip-detail primary action is labelled "Start trip"');
-  assert.ok(/Add to Google calendar/.test(labels.html),
+  assert.ok(/Add to Google Calendar/.test(labels.html),
     'the calendar action names Google, which is where the export actually goes');
   assert.ok(!/>\s*Replan Trip\s*</.test(labels.html),
     'and the old "Replan Trip" label is gone from the rendered button');
+  assert.ok(!/📅 Add to calendar/.test(labels.html),
+    'the old "Add to calendar" label is gone too (the export goes to Google)');
   // The HOOK keeps its original spelling deliberately — it is what the
   // stylesheet and the e2e suite bind to.
   assert.ok(/data-trip-detail-replan="1"/.test(labels.html) && /trip-detail-replan"/.test(labels.html),
