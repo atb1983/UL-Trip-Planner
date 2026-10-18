@@ -48,9 +48,24 @@
 (function () {
   'use strict';
 
-  var MEALS = (typeof window !== 'undefined' && window.MealLibrary) ? window.MealLibrary : null;
-  var PLAN = (typeof window !== 'undefined' && window.MealPlanner) ? window.MealPlanner : null;
   var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
+
+  // ── The two bridges are read AT CALL TIME, never captured at include time ──
+  // This panel is a CLASSIC include, so its IIFE runs BEFORE the shell's module
+  // block — and `window.MealLibrary` / `window.MealPlanner` are published at the
+  // END of that block (src/views/index-shell.html). A `var MEALS =
+  // window.MealLibrary` up here therefore froze null for the whole session, and
+  // the panel told the user "The meal planner engine has not loaded yet. Reload
+  // the page and try again." on every visit — measured in the served app with
+  // BOTH modules present and `deriveMealPlan` returning a full 3-slot plan.
+  // Reloading could never help: the include order repeats. Read them through
+  // these two seams instead.
+  function _meals() {
+    try { return (typeof window !== 'undefined' && window.MealLibrary) || null; } catch (_) { return null; }
+  }
+  function _planner() {
+    try { return (typeof window !== 'undefined' && window.MealPlanner) || null; } catch (_) { return null; }
+  }
 
   function _t(key, fallback) {
     try { return _S.t(key, fallback); } catch (_) { return fallback || key; }
@@ -84,7 +99,20 @@
   }
 
   function _tripKey() {
-    try { return MEALS ? MEALS.mealTripKey(_draft()) : 'draft:current'; } catch (_) { return 'draft:current'; }
+    var M = _meals();
+    try { return M ? M.mealTripKey(_draft()) : 'draft:current'; } catch (_) { return 'draft:current'; }
+  }
+
+  /**
+   * Is there a trip to plan for? The designer's own required field is the date,
+   * and this panel's copy promises the targets fill in once a trip's destination
+   * and DATES are set — so a date is what "a trip" means here. Without one the
+   * scenario behind the numbers is the DEFAULTS scenario, and presenting default
+   * targets next to "No trip plan yet" is the contradiction this predicate ends.
+   */
+  function _hasTrip() {
+    var d = _draft() || {};
+    return !!(d.startDate || d.endDate);
   }
 
   /**
@@ -115,31 +143,45 @@
     return true;
   }
 
-  function _plan() {
-    if (!PLAN || typeof PLAN.deriveMealPlan !== 'function' || !MEALS) return null;
+  /**
+   * The plan, or null together with WHY it is null. The two reasons are
+   * different problems for the user and must never be told the same way:
+   *   'engine-missing' — the planner/library never arrived on this page;
+   *   'derive-failed'  — the planner is here but threw on this trip's inputs.
+   * Both used to be reported as "the engine has not loaded yet, reload", which
+   * was wrong for the second case and unfixable by reloading in either.
+   */
+  function _planResult() {
+    var M = _meals();
+    var P = _planner();
+    if (!P || typeof P.deriveMealPlan !== 'function' || !M) return { plan: null, reason: 'engine-missing' };
     var scen = _scenario();
     try {
-      return PLAN.deriveMealPlan({
+      var plan = P.deriveMealPlan({
         totalCalories: scen && scen.totalCalories,
         protein: scen && scen.protein,
         tripDays: (scen && scen.tripDays) || 1,
-        library: MEALS.listLibrary(),
-        chosen: MEALS.getSelection(_tripKey()),
+        library: M.listLibrary(),
+        chosen: M.getSelection(_tripKey()),
         hotAvailable: _hotAvailable(),
         limit: 5
       });
-    } catch (_) { return null; }
+      if (!plan) return { plan: null, reason: 'derive-failed' };
+      return { plan: plan, reason: null };
+    } catch (_) { return { plan: null, reason: 'derive-failed' }; }
   }
 
   function _mealById(id) {
-    var library = MEALS ? MEALS.listLibrary() : [];
+    var M = _meals();
+    var library = M ? M.listLibrary() : [];
     for (var i = 0; i < library.length; i++) { if (library[i] && library[i].id === id) return library[i]; }
     return null;
   }
 
   function _mealName(meal) {
     if (!meal) return '';
-    try { return PLAN.mealText(meal, _locale(), 'name'); } catch (_) { return ''; }
+    var P = _planner();
+    try { return P ? P.mealText(meal, _locale(), 'name') : ''; } catch (_) { return ''; }
   }
 
   /**
@@ -148,6 +190,8 @@
    * reads breakfast → trail → dinner rather than in library order.
    */
   function _shopItems(chosen) {
+    var M = _meals();
+    var P = _planner();
     var out = [];
     var seen = {};
     var ids = Object.keys(chosen || {});
@@ -155,12 +199,12 @@
       var meal = _mealById(ids[i]);
       if (!meal) continue;
       var lines = [];
-      try { lines = PLAN.mealText(meal, _locale(), 'ingredients') || []; } catch (_) { lines = []; }
+      try { lines = (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { lines = []; }
       for (var j = 0; j < lines.length; j++) {
         var label = String(lines[j] || '').trim();
         if (!label) continue;
         var key = '';
-        try { key = MEALS.normalizeItemKey(label); } catch (_) { key = label.toLowerCase(); }
+        try { key = M.normalizeItemKey(label); } catch (_) { key = label.toLowerCase(); }
         if (!key || seen[key]) continue;
         seen[key] = true;
         out.push({ key: key, label: label, meal: _mealName(meal) });
@@ -279,8 +323,9 @@
       // JS listener or inline handler (AGENTS.md §3.6).
       var ingredients = [];
       var steps = [];
-      try { ingredients = PLAN.mealText(meal, _locale(), 'ingredients') || []; } catch (_) { ingredients = []; }
-      try { steps = PLAN.mealText(meal, _locale(), 'steps') || []; } catch (_) { steps = []; }
+      var P = _planner();
+      try { ingredients = (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { ingredients = []; }
+      try { steps = (P ? P.mealText(meal, _locale(), 'steps') : null) || []; } catch (_) { steps = []; }
       if (ingredients.length || steps.length) {
         h += '<details class="hnp-recipe"><summary>📋 ' + _esc(_t('panel.hydrationNutrition.recipe', 'Recipe')) + '</summary><div class="hnp-recipe-body">';
         if (ingredients.length) {
@@ -348,32 +393,75 @@
     if (need.length) h += need.map(function (it) { return row(it, 'need'); }).join('');
     if (got.length) h += got.map(function (it) { return row(it, 'got'); }).join('');
     if (owned.length) h += owned.map(function (it) { return row(it, 'owned'); }).join('');
-    h += '<div class="hnp-footnote" style="margin-top:8px">' + _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) + '</div>';
+    h += '<div class="hnp-footnote hnp-footnote--inset">' + _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) + '</div>';
     return h + '</div>';
   }
 
+  /**
+   * The panel body. The FOUR states the panel can be in are decided here, once,
+   * and each says one thing:
+   *   no trip   — the header line explains what to set, and the targets are "—"
+   *               (the numbers behind them are the DEFAULTS scenario, not this
+   *               trip's, so printing them would be inventing data);
+   *   no engine — the engine's own line, and no claim about a trip;
+   *   no plan   — the planner is here but could not build one for this trip;
+   *   planned   — the meal plan, this trip's picks and the shopping list.
+   * Before this split the panel printed "No trip plan yet" AND "the engine has
+   * not loaded yet — reload" AT THE SAME TIME, with the engine loaded and a full
+   * plan available: two contradicting statements, one of them false.
+   */
   function _bodyHtml(slot) {
+    var hasTrip = _hasTrip();
     var scen = _scenario();
-    var plan = _plan();
+    var result = _planResult();
+    var plan = result.plan;
     var tripKey = _tripKey();
-    var chosen = MEALS ? MEALS.getSelection(tripKey) : {};
-    var pantry = MEALS ? MEALS.getPantry(tripKey) : {};
-    var shopping = MEALS ? MEALS.getShopping(tripKey) : {};
+    var M = _meals();
+    var chosen = M ? M.getSelection(tripKey) : {};
+    var pantry = M ? M.getPantry(tripKey) : {};
+    var shopping = M ? M.getShopping(tripKey) : {};
+    // The sub-line speaks ONLY about the trip, and the TRIP is the first
+    // question: without one there is no basis to state, whatever the defaults
+    // scenario happens to compute.
+    var sub = '';
+    if (!hasTrip) {
+      sub = _t('panel.hydrationNutrition.basisNoTrip', 'No trip plan yet — set a destination and dates in the Trip Designer and these targets fill in.');
+    } else if (plan && plan.kcalPerDay > 0) {
+      sub = _t('panel.hydrationNutrition.basis', 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.').replace('{kcal}', String(plan.kcalPerDay));
+    }
     var h = '<div class="hnp-head"><div class="hnp-head-ico" aria-hidden="true">🥤</div><div class="hnp-head-copy">' +
       '<div class="hnp-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
-      '<div class="hnp-sub">' + _esc(plan && plan.kcalPerDay > 0
-        ? _t('panel.hydrationNutrition.basis', 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.').replace('{kcal}', String(plan.kcalPerDay))
-        : _t('panel.hydrationNutrition.basisNoTrip', 'No trip plan yet — set a destination and dates in the Trip Designer and these targets fill in.')) + '</div>' +
+      (sub ? '<div class="hnp-sub">' + _esc(sub) + '</div>' : '') +
       '</div></div>';
-    h += _needsHtml(scen);
+    // Targets come from THIS trip's scenario or they are not targets at all.
+    h += _needsHtml(hasTrip ? scen : null);
+    // State A stops here: a plan derived from the DEFAULTS scenario is a day of
+    // food for a trip that does not exist, and printing it under "No trip plan
+    // yet" was the contradiction. There is nothing to plan and nothing to shop.
+    if (!hasTrip) return h + _footHtml(slot, chosen);
+
+    var shopItems = _shopItems(chosen);
     if (!plan) {
-      h += '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.engineMissing', 'The meal planner engine has not loaded yet. Reload the page and try again.')) + '</div>';
+      var why = result.reason === 'engine-missing'
+        ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner has not loaded on this screen, so meal ideas are hidden. Reload the page and try again.')
+        : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
+      h += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
     } else {
       h += '<div class="hnp-card"><div class="hnp-card-label"><span>' + _esc(_t('panel.hydrationNutrition.planTitle', 'Meal plan')) + '</span></div>' +
         _slotsHtml(plan) + '</div>';
       h += _chosenHtml(plan, chosen);
     }
-    h += _shopHtml(_shopItems(chosen), pantry, shopping);
+    // The shopping card appears when it can say something: it has lines, or a
+    // plan exists and its "pick a few meals" guidance is the next step. With a
+    // broken planner and nothing picked it was a second empty box under the
+    // first (two stacked boxes, one of them redundant).
+    if (shopItems.length || plan) h += _shopHtml(shopItems, pantry, shopping);
+    return h + _footHtml(slot, chosen);
+  }
+
+  /** The bottom of the panel: this trip's clear action, then the full-sheet CTA. */
+  function _footHtml(slot, chosen) {
+    var h = '';
     if (Object.keys(chosen || {}).length) {
       h += '<div class="hnp-foot"><button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-clear="1">' +
         _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) + '</button></div>';
@@ -465,22 +553,25 @@
       var addBtn = target.closest('[data-hnp-add]');
       if (addBtn) {
         var addId = addBtn.getAttribute('data-hnp-add');
-        var cur = MEALS ? Number(MEALS.getSelection(tripKey)[addId] || 0) : 0;
-        withStore(function () { MEALS.setSelectionCount(tripKey, addId, cur + 1); });
+        var addStore = _meals();
+        var cur = addStore ? Number(addStore.getSelection(tripKey)[addId] || 0) : 0;
+        withStore(function () { addStore.setSelectionCount(tripKey, addId, cur + 1); });
         refresh();
         return;
       }
       var incBtn = target.closest('[data-hnp-inc]');
       if (incBtn) {
         var incId = incBtn.getAttribute('data-hnp-inc');
-        withStore(function () { MEALS.setSelectionCount(tripKey, incId, Number(MEALS.getSelection(tripKey)[incId] || 0) + 1); });
+        var incStore = _meals();
+        withStore(function () { incStore.setSelectionCount(tripKey, incId, Number(incStore.getSelection(tripKey)[incId] || 0) + 1); });
         refresh();
         return;
       }
       var decBtn = target.closest('[data-hnp-dec]');
       if (decBtn) {
         var decId = decBtn.getAttribute('data-hnp-dec');
-        withStore(function () { MEALS.setSelectionCount(tripKey, decId, Math.max(0, Number(MEALS.getSelection(tripKey)[decId] || 0) - 1)); });
+        var decStore = _meals();
+        withStore(function () { decStore.setSelectionCount(tripKey, decId, Math.max(0, Number(decStore.getSelection(tripKey)[decId] || 0) - 1)); });
         refresh();
         return;
       }
@@ -488,7 +579,8 @@
       if (packBtn) {
         var packId = packBtn.getAttribute('data-hnp-pack');
         var meal = _mealById(packId);
-        var count = MEALS ? Number(MEALS.getSelection(tripKey)[packId] || 1) : 1;
+        var packStore = _meals();
+        var count = packStore ? Number(packStore.getSelection(tripKey)[packId] || 1) : 1;
         if (meal && _addToPack(meal, count)) {
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.packToast', 'Added to your gear checklist'), 'success');
@@ -501,7 +593,8 @@
       if (gotBtn) {
         var gotKey = gotBtn.getAttribute('data-hnp-got');
         var isGot = gotBtn.getAttribute('aria-pressed') === 'true';
-        withStore(function () { MEALS.setShoppingItem(tripKey, gotKey, isGot ? 'need' : 'got'); });
+        var gotStore = _meals();
+        withStore(function () { gotStore.setShoppingItem(tripKey, gotKey, isGot ? 'need' : 'got'); });
         refresh();
         return;
       }
@@ -509,13 +602,15 @@
       if (ownBtn) {
         var ownKey = ownBtn.getAttribute('data-hnp-own');
         var isOwned = ownBtn.getAttribute('aria-pressed') === 'true';
-        withStore(function () { MEALS.setPantryItem(tripKey, ownKey, !isOwned); });
+        var ownStore = _meals();
+        withStore(function () { ownStore.setPantryItem(tripKey, ownKey, !isOwned); });
         refresh();
         return;
       }
       var clearBtn = target.closest('[data-hnp-clear]');
       if (clearBtn) {
-        withStore(function () { MEALS.clearTrip(tripKey); });
+        var clearStore = _meals();
+        withStore(function () { clearStore.clearTrip(tripKey); });
         refresh();
         return;
       }
