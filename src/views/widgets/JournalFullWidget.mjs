@@ -1518,7 +1518,7 @@ function _jfDeleteHistoricalTrip(trip) {
  *
  * The seed builder and the exit sequence live in ONE place — `tripDesignerSeed`
  * / `planTripFromRecord` on window._sharedPanel — because the trip-detail view's
- * "Replan Trip" is the same handoff. It used to keep a private copy here and
+ * "Start trip" is the same handoff. It used to keep a private copy here and
  * its own in _shared-panel, and the panel's copy wrote `last_mission_params`
  * (a key no live surface reads) instead of the draft: Replan said "replan" and
  * the designer came up blank. This widget still owns the SUBJECT (a live summary
@@ -1580,7 +1580,7 @@ function _jfLiveTripDraft() {
  * Open the Trip Designer seeded from `trip` (null = the live trip's draft).
  *
  * The seed builder and the handoff itself are `window._sharedPanel`'s — the SAME
- * implementation the trip-detail view's "Replan Trip" uses. A private copy here
+ * implementation the trip-detail view's "Start trip" uses. A private copy here
  * is exactly how Replan came to write a key no mount reads: two
  * implementations of one seam, only one of them exercised. This widget still
  * owns the SUBJECT resolution (a live summary is about the draft on screen) and

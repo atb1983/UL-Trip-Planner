@@ -90,7 +90,7 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       // writes a designer draft + sets this flag before flipping to
       // 'designing', and THIS mount hydrates it instead of mounting blank.
       // Writers: the Inspiration widget's "Create plan", and the journal
-      // summary's "Plan similar trip" + the trip-detail view's "Replan Trip"
+      // summary's "Plan similar trip" + the trip-detail view's "Start trip"
       // (both through window._sharedPanel.planTripFromRecord) — so the flag
       // means "hydrate the draft I just wrote", not "Inspiration". Consumed
       // here so a later fresh mount never inherits it (same pattern as

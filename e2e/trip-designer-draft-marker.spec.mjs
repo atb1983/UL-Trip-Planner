@@ -20,7 +20,7 @@
  *
  * The prefill is driven through the app's own seam
  * (window._sharedPanel.planTripFromRecord), the one the journal's "Plan similar
- * trip" and the trip-detail "Replan Trip" both call.
+ * trip" and the trip-detail "Start trip" both call.
  */
 
 import { test, expect } from '@playwright/test';
@@ -174,7 +174,7 @@ test.describe('Trip Designer draft: a trip exists only once CREATE TRIP is press
   test('the prefill hand-off seeds the form without writing a trip key', async ({ page }) => {
     // The ark between "the user asked to replan" and "the user pressed CREATE
     // TRIP": the seed must reach the FORM and nothing else. This is the seam the
-    // journal's "Plan similar trip" and the trip-detail "Replan Trip" share.
+    // journal's "Plan similar trip" and the trip-detail "Start trip" share.
     await page.evaluate(() => {
       window._sharedPanel.planTripFromRecord({
         title: 'Chamonix Traverse',

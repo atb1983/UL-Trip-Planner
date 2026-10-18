@@ -1591,7 +1591,7 @@ function _tripDetailNum(trip, keys) {
    * Hand a trip over to the Trip Designer, PRE-FILLED — the one handoff.
    *
    * Two surfaces offer it: the journal summary's "Plan similar trip" and the
-   * trip-detail view's "Replan Trip". Both raise the prefill flag with the SEED
+   * trip-detail view's "Start trip". Both raise the prefill flag with the SEED
    * itself, because that is the seam the next designer mount consumes
    * (`tdHydrateInspirationDraft`). Replan used to write `last_mission_params` —
    * the retired planner wizard's input store, which no live surface reads — so
@@ -1679,12 +1679,107 @@ function _tripDetailNum(trip, keys) {
   }
 
   /**
-   * Replan: hand the archived trip to the Trip Designer, pre-filled, through
-   * the shared handoff above (so the designer opens on THIS trip's WHERE /
-   * WHAT / WHEN / distance rather than blank).
+   * How far ahead a trip may sit and still be STARTED.
+   *
+   * The forecast the app can show reaches a few days ahead, so starting a trip
+   * months out would drop the user on a departure screen with nothing to plan
+   * against. This is the rule as ONE number — the gate below and its copy are
+   * the only things that state it.
+   */
+  var START_TRIP_MAX_DAYS = 5;
+
+  /**
+   * How many days PAST the start window this trip is, or 0 when it may start.
+   *
+   * The date is read through `_tripDetailTs`, the SAME resolver the detail view
+   * labels this trip with, so the gate and the heading can never disagree about
+   * which day the trip is on (it reads a date-only `startDate` as local
+   * midnight, matching `js/trip-calendar.mjs`).
+   *
+   * A trip with no readable date is NOT blocked. The designer asks for a window
+   * anyway, and refusing to plan a trip nobody has dated would be inventing a
+   * constraint the user never met.
+   */
+  function _tripStartTooSoonBy(trip) {
+    var ts = _tripDetailTs(trip);
+    if (ts === null) return 0;
+    var start = new Date(ts);
+    if (isNaN(start.getTime())) return 0;
+    start.setHours(0, 0, 0, 0);
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    // `Math.round`, not `Math.floor`: the span between two local midnights is 23
+    // or 25 real hours twice a year, and flooring reads a 6-day-old trip as 6
+    // days away on the wrong side of a DST boundary.
+    var days = Math.round((start.getTime() - today) / 86400000);
+    return days > START_TRIP_MAX_DAYS ? days : 0;
+  }
+
+  /**
+   * The refusal for a trip too far out to start.
+   *
+   * A MODAL, not a toast: the user asked to start a trip and was told no, and a
+   * toast a click can outrun states a refusal as a passing notice (§5.3). The
+   * shared modal also brings the focus trap, Escape and focus restoration with
+   * it, which a toast has no way to offer.
+   */
+  function _tripStartTooSoonDialog(trip, days) {
+    var msg = t('panel.history.startTripTooSoon',
+      'This trip starts in {n} days{date}. You can only start a trip within 5 days of its start date — that is how far the forecast reaches.');
+    // Function replacers, not string arguments: a `$&`-shaped value in the
+    // substituted text would otherwise be re-expanded by String.replace.
+    msg = msg
+      .replace('{n}', function () { return String(days); })
+      .replace('{date}', function () {
+        var label = _tripDetailDateLabel(trip);
+        return label ? ' (' + label + ')' : '';
+      });
+    var name = String((trip && (trip.name || trip.title || trip.tripName)) || '').trim();
+    var body = '<div class="trip-start-gate">'
+      + (name ? '<p class="trip-start-gate-name">' + _esc(name) + '</p>' : '')
+      + '<p class="trip-start-gate-msg">' + _esc(msg) + '</p>'
+      + '</div>';
+    var opened = false;
+    try {
+      if (typeof window.globalShowSharedModal === 'function') {
+        window.globalShowSharedModal({
+          id: 'trip-start-too-soon',
+          icon: '📅',
+          title: t('panel.history.startTripTooSoonTitle', 'Too far out to start'),
+          localMount: true,
+          bodyHtml: body,
+        });
+        opened = true;
+      }
+    } catch (_) { opened = false; }
+    // A missing modal must NOT swallow the refusal — silence here reads as "it
+    // started". Say it the only other way the app can.
+    if (!opened && typeof window.globalShowToast === 'function') {
+      try { window.globalShowToast(msg, 'error', 5200); } catch (_) { /* nothing left to say it with */ }
+    }
+    return opened;
+  }
+
+  /**
+   * "Start trip": hand this trip to the Trip Designer, pre-filled, through the
+   * shared handoff above (so the designer opens on THIS trip's WHERE / WHAT /
+   * WHEN / distance rather than blank).
+   *
+   * The LABEL says "Start trip"; the ACTION is the designer hand-off, which is
+   * what this button has always done. The class (`.trip-detail-replan`), the
+   * `data-trip-detail-replan` hook and this function's name keep their original
+   * spelling deliberately: they are the stable selector the stylesheet and the
+   * e2e suite bind to, and renaming them buys nothing but a broken hook. Note
+   * that this label is NOT the app's Start Trip — that one lives on the Active
+   * Trip hero (`at.cta.startTrip`) and flips the trip to active on trail.
    */
   function _tripDetailReplan(trip) {
     if (!trip || typeof window === 'undefined') return;
+    // THE GATE. Beyond the forecast window there is nothing to start a trip
+    // against, so refuse in words rather than opening a designer for a departure
+    // no forecast can describe.
+    var tooSoonBy = _tripStartTooSoonBy(trip);
+    if (tooSoonBy > 0) { _tripStartTooSoonDialog(trip, tooSoonBy); return; }
     planTripFromRecord(trip, {
       mountCanvas: true,
       toast: t('panel.history.replanToast', 'Trip details loaded — review and replan.')
@@ -1700,9 +1795,9 @@ function _tripDetailNum(trip, keys) {
     var html = buildTripDetailHtml(trip);
     if (!html) return null;
     html += '<div class="trip-detail-actions">'
-      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-calendar" data-trip-detail-calendar="1">📅 ' + t('panel.history.calendar', 'Add to calendar') + '</button>'
+      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-calendar" data-trip-detail-calendar="1">📅 ' + t('panel.history.calendar', 'Add to Google calendar') + '</button>'
       + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 ' + t('panel.history.share', 'Share') + '</button>'
-      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">🔁 ' + t('panel.history.replan', 'Replan Trip') + '</button>'
+      + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">🔁 ' + t('panel.history.replan', 'Start trip') + '</button>'
       + '</div>';
     var inspector = window.globalRightInspector;
     if (!inspector || typeof inspector.openSubPanel !== 'function') return null;
@@ -1780,9 +1875,13 @@ function _tripDetailNum(trip, keys) {
     buildTripDetailHtml: buildTripDetailHtml,
     openTripDetail: openTripDetail,
     // Trip record → designer handoff (journal "Plan similar trip" + trip-detail
-    // "Replan Trip"). Exported so no surface keeps a private second copy.
+    // "Start trip"). Exported so no surface keeps a private second copy.
     tripDesignerSeed: tripDesignerSeed,
     planTripFromRecord: planTripFromRecord,
+    // The start gate: exported so the rule is driven from ONE place and a test
+    // can assert the boundary (today, +5, +6) without clicking a button.
+    START_TRIP_MAX_DAYS: START_TRIP_MAX_DAYS,
+    tripStartTooSoonBy: _tripStartTooSoonBy,
     tripDisplayName: tripDisplayName,
     tripLocationLabel: tripLocationLabel,
     tripStatSummary: tripStatSummary,
