@@ -133,8 +133,11 @@ function loadPanel(opts) {
   if (bridges.GearPackCore) win.GearPackCore = bridges.GearPackCore;
   if (bridges.globalIsPluginEnabled) win.globalIsPluginEnabled = bridges.globalIsPluginEnabled;
 
+  // `Promise` is required since the panel loads its own engine copy: without it
+  // the loader's own try/catch would report a failure that is the harness's.
   const sb = { window: win, console: console, JSON: JSON, Object: Object, Array: Array,
-    Math: Math, Number: Number, String: String, Date: Date, isFinite: isFinite, parseInt: parseInt };
+    Math: Math, Number: Number, String: String, Date: Date, isFinite: isFinite, parseInt: parseInt,
+    Promise: Promise, setTimeout: setTimeout };
   sb.globalThis = sb;
   vm.createContext(sb);
   vm.runInContext(MJS_SRC, sb, { filename: 'HydrationAndNutritionTrackerPanel.mjs' });
@@ -221,14 +224,19 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
 });
 
 // ── 3. Trip + no engine: exactly one honest line, and no trip claim ─────────
-tester.group('trip with no engine: the engine line, and nothing about the trip', (t) => {
+tester.group('trip with no engine: the loading line, and nothing about the trip', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: { HydrationScenarioCalculator: scenarioBridge() },   // no planner, no library
   });
   const html = api.getContent();
 
-  t.assert(html.indexOf('meal planner has not loaded') !== -1, 'the engine line is printed');
+  // The panel now loads its own copy, so an absent bridge is a load IN FLIGHT,
+  // not the end of the story: "reload the page" was advice that replayed the
+  // same include order. The failure line is only for a load that gave up (tested
+  // in group 7).
+  t.assert(html.indexOf('Loading the meal planner') !== -1, 'the loading line is printed');
+  t.assert(html.indexOf('could not load') === -1, 'a load still in flight is not reported as a failure');
   t.assert(html.indexOf('No trip plan yet') === -1, 'and the no-trip line is not');
   t.assert(emptyStates(html) === 1, 'exactly one empty box (got ' + emptyStates(html) + ')');
   // The trip's own targets are still real: only the MEAL side is unavailable.
@@ -251,8 +259,8 @@ tester.group('trip with a throwing planner: its own line, not the reload advice'
 
   t.assert(html.indexOf('Could not build a meal plan for this trip') !== -1,
     'the derivation failure is stated as such');
-  t.assert(html.indexOf('meal planner has not loaded') === -1,
-    'and it is NOT reported as a missing engine (the old lie)');
+  t.assert(html.indexOf('Loading the meal planner') === -1 && html.indexOf('could not load') === -1,
+    'and it is NOT reported as a loading/missing engine (the old lie)');
   t.assert(emptyStates(html) === 1, 'one empty box, not two');
 });
 
@@ -327,4 +335,48 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   t.assert(unscoped.length === 0, 'no rule in this sheet is unscoped (got ' + unscoped.length + ')');
 });
 
-process.exit(tester.report() ? 0 : 1);
+// ── 7. The engine is loaded by the panel when nothing else provides it ──────
+// A vm context cannot run a dynamic `import()`, so the load always FAILS here —
+// which is exactly the branch worth pinning in a unit test: the panel must say
+// so once, keep the trip's own numbers, write no global, and not retry forever.
+// The SUCCESS path is covered end-to-end by e2e/hydration-meal-bridge.spec.mjs.
+(async () => {
+  const { api, win } = loadPanel({ storage: withTrip() });   // no bridges at all
+  const first = api.getContent();
+  tester.group('no bridges: the panel attempts the load instead of telling the user to reload', (t) => {
+    t.assert(first.indexOf('Loading the meal planner') !== -1,
+      'the first paint says the planner is loading');
+    t.assert(first.indexOf('could not load') === -1, 'the failure line waits for an actual failure');
+    t.assert(first.indexOf('No trip plan yet') === -1, 'the trip is still recognised (draft only)');
+  });
+
+  // Let the loader settle. In a vm context the import rejects immediately.
+  await new Promise((resolve) => setTimeout(resolve, 25));
+
+  tester.group('a load that failed: the honest line, once, with no global written', (t) => {
+    const after = api.getContent();
+    t.assert(after.indexOf('could not load') !== -1, 'the failure is stated as a failure');
+    t.assert(after.indexOf('Loading the meal planner') === -1, 'and not left on "loading" for ever');
+    t.assert(emptyStates(after) === 1, 'one state box, not two (got ' + emptyStates(after) + ')');
+    t.assert(after.indexOf('Shopping list<') === -1, 'no shopping list under a plan that does not exist');
+    // The panel loads its copy into module locals — the baselined single-writer
+    // bridges stay the shell's to publish (AGENTS.md §8 global ownership).
+    t.assert(win.MealLibrary === undefined && win.MealPlanner === undefined
+      && win.HydrationScenarioCalculator === undefined,
+      'the panel wrote none of the three bridge globals');
+    t.assert(api.getContent().indexOf('could not load') !== -1, 'a re-render keeps the same honest state');
+  });
+
+  // A bridge that arrives AFTER a failed attempt still wins: the accessors read
+  // the window first, so a late publish heals the panel without a reload.
+  tester.group('a late bridge heals a failed load (no reload needed)', (t) => {
+    win.MealLibrary = mkMealLibrary();
+    win.MealPlanner = mkMealPlanner();
+    win.HydrationScenarioCalculator = scenarioBridge();
+    const healed = api.getContent();
+    t.assert(healed.indexOf('Meal plan<') !== -1, 'the plan card renders once the bridges exist');
+    t.assert(healed.indexOf('could not load') === -1, 'and the failure line is gone');
+  });
+
+  process.exit(tester.report() ? 0 : 1);
+})();
