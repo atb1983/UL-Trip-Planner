@@ -285,6 +285,89 @@ async function runTests() {
       're-mount keeps the one handler (no stacked listeners)');
   });
 
+  await tester.group('the camp dialog re-injects its rules when the slot lost them', (t) => {
+    // The dialog mounts on <body>, but its rules ship inside the <style> block
+    // the widget writes into its OWN slot. A render path that clears the slot
+    // (WidgetRegistry.unmountSlots) takes the rules with it, so the dialog is
+    // appended unstyled at the end of the document — behind the fixed shell and
+    // scrolled out of sight, which is exactly the recurring "this button shows
+    // nothing" report. The mount now measures the layer it just appended and
+    // re-injects the rules into <head> when they are missing.
+    const headStyles = [];
+    const bodyAppended = [];
+    function makeDocument() {
+      return {
+        getElementById: function (id) {
+          if (id === 'cc-modal-css') return headStyles[0] || null;
+          return null;
+        },
+        head: { appendChild: function (n) { headStyles.push(n); } },
+        body: { appendChild: function (n) { bodyAppended.push(n); } },
+        addEventListener: function () {},
+        createElement: function (tag) {
+          if (tag === 'style') return { id: '', textContent: '' };
+          return {
+            id: '',
+            innerHTML: '',
+            parentNode: { removeChild: function () {} },
+            querySelector: function (sel) {
+              if (sel === '#cc-list') return { innerHTML: '', querySelectorAll: function () { return []; } };
+              if (sel === '#cc-modal-backdrop') {
+                // The real node takes the backdrop-click/Escape close wiring;
+                // the mock answers it so the open runs to completion (a throw
+                // here would land in the catch and log a spurious error).
+                return { id: 'cc-modal-backdrop', addEventListener: function () {} };
+              }
+              return null;
+            },
+            querySelectorAll: function () { return []; },
+          };
+        },
+      };
+    }
+    function mountAndTakeClick(sb) {
+      sb.sandbox.document = makeDocument();
+      sb.sandbox.window.atReadTripDraft = function () { return { tripType: 'overnight', durationDays: 2 }; };
+      vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountPitchWidget(slot);
+      return slot._clickHandlers['slot-click'];
+    }
+    const ccClick = function () {
+      return {
+        target: { closest: function (sel) { return sel === '#pwBtnCampChecklist' ? {} : null; } },
+        stopPropagation: function () {},
+      };
+    };
+
+    // 1. The layer measurably did not take → the rules are re-injected.
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+    });
+    sb.sandbox.window.getComputedStyle = function () { return { position: 'static' }; };
+    const clickFn = mountAndTakeClick(sb);
+    clickFn(ccClick());
+    t.assert(bodyAppended.length === 1, 'the dialog still mounts on <body>');
+    t.assert(headStyles.length === 1 && headStyles[0].id === 'cc-modal-css',
+      'a #cc-modal-css block is injected into <head> (got ' + headStyles.length + ')');
+    t.assert(String(headStyles[0].textContent).indexOf('.cc-modal-backdrop{position:fixed') !== -1 &&
+             String(headStyles[0].textContent).indexOf('var(--z-camp-modal,100039)') !== -1,
+      'the injected block carries the fixed layer and its z-band');
+
+    // 2. Opening again must not stack a second block.
+    clickFn(ccClick());
+    t.assert(headStyles.length === 1, 'the injection is idempotent (one block, not ' + headStyles.length + ')');
+
+    // 3. A layer that DID take is left exactly as it is.
+    const sbOk = buildSandbox({
+      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+    });
+    sbOk.sandbox.window.getComputedStyle = function () { return { position: 'fixed' }; };
+    mountAndTakeClick(sbOk)(ccClick());
+    t.assert(headStyles.length === 1, 'a layer that took is not touched (no duplicate rules)');
+  });
+
   await tester.group('demo/API-key strategy: missing weather key labels badge Demo data + CTA', (t) => {
     const sb = buildSandbox({
       pluginKeyAvailability: { computeStatus: function () { return { available: false }; } }
