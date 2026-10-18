@@ -1,6 +1,7 @@
 /**
- * e2e/trip-detail-replan.spec.mjs — "Replan Trip" opens the designer ON that
- * trip, not blank
+ * e2e/trip-detail-replan.spec.mjs — the trip-detail "Start trip" button (whose
+ * class/hook are still `trip-detail-replan`) opens the designer ON that trip,
+ * not blank
  * =========================================================================
  *
  * WHY THIS LIVES IN THE BROWSER SUITE
@@ -8,10 +9,15 @@
  * The bug this pins was invisible to the unit suites: both halves existed and
  * both passed. The trip-detail view seeded `last_mission_params` (the retired
  * planner wizard's input store) while the designer's mount hydrates the
- * designerdraft behind `window.__tdInspirationDraft`. Two writers, one seam,
- * no reader of the key the button actually wrote — so Replan said "replan",
- * flipped to the designer, and the form came up empty for the trip the user
- * was looking at.
+ * designer draft behind `window.__tdInspirationDraft`. Two writers, one seam,
+ * no reader of the key the button actually wrote — so the button said it was
+ * replanning, flipped to the designer, and the form came up empty for the trip
+ * the user was looking at.
+ *
+ * Both fixtures are dated in the PAST, so the button's forecast gate (a trip
+ * more than 5 days out cannot be started) does not refuse them — that rule is
+ * unit-tested in src/panels/_shared-panel.tests.js, which drives the exported
+ * `tripStartTooSoonBy` across today/+5/+6/past/undated.
  *
  * Only the real page can prove the three links together:
  *   1. the draft is WRITTEN by the button (localStorage),
@@ -82,7 +88,7 @@ async function freshShell(page) {
   });
 }
 
-/** Open the shared trip-detail view for `record` and press Replan. */
+/** Open the shared trip-detail view for `record` and press Start trip. */
 async function replan(page, record) {
   await page.evaluate((trip) => { window._sharedPanel.openTripDetail(trip); }, record);
   // A late diagnostic (the harness answers most RPCs with an error) can land on
@@ -134,7 +140,7 @@ function readDesigner(page) {
   });
 }
 
-test.describe('Replan Trip hands the trip to the designer', () => {
+test.describe('Start trip hands the trip to the designer', () => {
   test.beforeEach(async ({ page }) => { await freshShell(page); });
 
   test('the designer opens prefilled with the trip\'s WHERE / WHAT / WHEN / distance', async ({ page }) => {

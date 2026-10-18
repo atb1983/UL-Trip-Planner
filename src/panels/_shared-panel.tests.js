@@ -437,7 +437,144 @@ const replanCanvas = { tagName: 'DIV' };
   // the handler's 50ms mount deferral runs after this block and needs it.
 }
 
-// ─── wireOpenFullBtn: the CTA survives the panel repainting its body ───
+// ─── Start trip: the forecast-window gate ───
+// The trip-detail button is labelled "Start trip", so it is refused for a trip
+// the forecast cannot reach. The rule is ONE number (`START_TRIP_MAX_DAYS`)
+// and ONE date reader (`tripStartTooSoonBy`, which shares `_tripDetailTs` with
+// the heading), so the boundary is asserted directly: today, +5 allowed, +6
+// refused. Both sides are pinned — a gate that never opens is as broken as one
+// that never closes.
+{
+  const MAX = S.START_TRIP_MAX_DAYS;
+  assert.strictEqual(MAX, 5, 'the start window is 5 days (how far the forecast reaches)');
+  assert.strictEqual(typeof S.tripStartTooSoonBy, 'function',
+    'the gate is exported, so no surface keeps a private second copy of the rule');
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  // LOCAL calendar arithmetic (`new Date(y, m, d + n)`), NOT `today + n*86400000`:
+  // adding a fixed 24h to a local midnight lands on 23:00/01:00 across a DST
+  // boundary, which would make this helper name the wrong DAY — the very
+  // off-by-one the gate is being tested for.
+  const dayIso = (offset) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  };
+
+  assert.strictEqual(S.tripStartTooSoonBy({ startDate: dayIso(0) }), 0,
+    'a trip starting today may start');
+  assert.strictEqual(S.tripStartTooSoonBy({ startDate: dayIso(MAX) }), 0,
+    'a trip starting exactly ' + MAX + ' days out is INSIDE the window — the boundary is inclusive');
+  assert.strictEqual(S.tripStartTooSoonBy({ startDate: dayIso(MAX + 1) }), MAX + 1,
+    'a trip ' + (MAX + 1) + ' days out is refused, and the refusal says HOW far');
+  assert.strictEqual(S.tripStartTooSoonBy({ startDate: dayIso(60) }), 60,
+    'a trip two months out is refused too');
+  assert.strictEqual(S.tripStartTooSoonBy({ startDate: dayIso(-30) }), 0,
+    'an ARCHIVED trip (in the past) is never refused — replanning history is not starting a trip');
+  assert.strictEqual(S.tripStartTooSoonBy({ startTs: today + 3 * 86400000 }), 0,
+    'the gate reads the same instant fields the detail view labels from, not only startDate');
+  assert.strictEqual(S.tripStartTooSoonBy({}), 0,
+    'a trip with NO readable date is not blocked — refusing to plan an undated trip would invent a constraint');
+}
+
+// ─── Start trip: a refused start says why, in a dialog ───
+// A toast a click can outrun states a refusal as a passing notice, so this is a
+// MODAL. And a refusal that silently does nothing reads to the user as "it
+// started" — so the no-modal path must still say it.
+{
+  const modals = [];
+  const toasts = [];
+  win.globalShowSharedModal = (opts) => { modals.push(opts); return {}; };
+  win.globalShowToast = (m, k) => { toasts.push([m, k]); };
+
+  const openStartBtn = (trip) => {
+    let btn = null;
+    win.globalRightInspector = {
+      close() {},
+      openSubPanel: () => ({
+        querySelector: (sel) => (sel === '.trip-detail-replan'
+          ? (btn = { addEventListener(t2, f) { this._fn = f; } }) : null),
+      }),
+    };
+    S.openTripDetail(trip);
+    btn._fn();
+    return btn;
+  };
+
+  const far = new Date();
+  const farIso = (() => {
+    const d = new Date(far.getFullYear(), far.getMonth(), far.getDate() + 30);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  })();
+
+  // ── refused ──
+  modals.length = 0; toasts.length = 0;
+  let seedBefore = win.__tdInspirationDraft;
+  let modeFlips = 0;
+  win.globalShellMode = { set() { modeFlips++; return true; } };
+  openStartBtn({ name: 'Far Ridge', startDate: farIso });
+  assert.strictEqual(modals.length, 1,
+    'starting a trip beyond the forecast window opens an ERROR DIALOG, not the designer');
+  assert.ok(modals[0].id && modals[0].title,
+    'the dialog is identified and titled (it is a dismissible surface, not a bare toast)');
+  assert.ok(/\b30\b/.test(modals[0].bodyHtml),
+    'the dialog states HOW far out the trip is, so "no" is not a dead end');
+  assert.ok(/far|Far/i.test(modals[0].bodyHtml), 'and it names the trip the refusal is about');
+  assert.ok(/<script|onclick=|javascript:/i.test(modals[0].bodyHtml) === false,
+    'the dialog body carries no inline script or event handler');
+  assert.strictEqual(win.__tdInspirationDraft, seedBefore,
+    'and NOTHING was handed to the designer — the refusal is a refusal');
+  assert.strictEqual(modeFlips, 0,
+    'the shell never flips to designing, so a refused start cannot half-open the designer');
+
+  // ── allowed: inside the window still reaches the designer ──
+  modals.length = 0; toasts.length = 0;
+  const soon = new Date();
+  const soonIso = (() => {
+    const d = new Date(soon.getFullYear(), soon.getMonth(), soon.getDate() + 2);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  })();
+  const allowedBtn = openStartBtn({ name: 'Near Ridge', startDate: soonIso });
+  assert.ok(typeof allowedBtn._fn === 'function', 'a trip inside the window still gets its handler');
+  assert.strictEqual(modals.length, 0, 'and is NOT refused — no dialog for a startable trip');
+
+  // ── no modal helper: the refusal must still be stated ──
+  delete win.globalShowSharedModal;
+  toasts.length = 0;
+  openStartBtn({ name: 'Far Ridge', startDate: farIso });
+  assert.ok(toasts.length >= 1 && /error/i.test(String(toasts[toasts.length - 1][1])),
+    'with no shared modal available the refusal falls back to an ERROR toast rather than vanishing');
+  assert.ok(toasts.length >= 1 && /\b30\b/.test(String(toasts[toasts.length - 1][0])),
+    'and the fallback still states how far out the trip is');
+  delete win.globalRightInspector;
+}
+
+// ─── The trip-detail action labels ───
+// "Add to calendar" became "Add to Google calendar" (the seam opens the Google
+// page) and "Replan Trip" became "Start trip". Pinned because a label is
+// invisible in a diff and a reverted translation is silent.
+{
+  const labels = {};
+  win.globalRightInspector = {
+    close() {},
+    openSubPanel: (id, opts) => { labels.html = opts.props.html; return { querySelector: () => null }; },
+  };
+  S.openTripDetail({ name: 'Label Check', startDate: '2026-08-23' });
+  delete win.globalRightInspector;
+  assert.ok(/Start trip/.test(labels.html),
+    'the trip-detail primary action is labelled "Start trip"');
+  assert.ok(/Add to Google calendar/.test(labels.html),
+    'the calendar action names Google, which is where the export actually goes');
+  assert.ok(!/>\s*Replan Trip\s*</.test(labels.html),
+    'and the old "Replan Trip" label is gone from the rendered button');
+  // The HOOK keeps its original spelling deliberately — it is what the
+  // stylesheet and the e2e suite bind to.
+  assert.ok(/data-trip-detail-replan="1"/.test(labels.html) && /trip-detail-replan"/.test(labels.html),
+    'the data hook and class keep their original spelling so the CSS + e2e selectors do not break');
+}
 // User report: the Hydration & Nutrition planner's "Open full planner" did
 // nothing. Its body is rebuilt on every refresh (`root.innerHTML = …`), which
 // discarded the button the one-shot listener was attached to. The seam now
