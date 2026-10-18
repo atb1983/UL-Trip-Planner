@@ -1375,8 +1375,7 @@
     // "what now?", not to browse vocabularies. A filter that IS pressed still
     // shows here (see _renderActiveFilters), so the reader can always see and
     // clear what narrowed the list — they just do not choose a new filter here.
-    html += _renderHeader(data.ctx);
-    // The digest's own list container. The filter repaints this ONE node (a
+    // The digest's own list container — header removed per user request. The filter repaints this ONE node (a
     // capped subset cannot be repainted by toggling classes), and the active
     // filter strip lives INSIDE it so a press rebuilds both together.
     html += '<div class="tvh-digest-list">' + _renderDigestBody(data, cat) + '</div>';
