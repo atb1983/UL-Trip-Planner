@@ -210,6 +210,19 @@ const plannedTrip = z.strictObject({
   elevationGain: z.number().finite().min(0).max(30000).optional(),
   location: z.string().trim().max(200).optional(),
   notes: z.string().max(2000).optional(),
+  // A fixed palette key, not a free colour — colour is never the only meaning.
+  color: z.enum(['accent', 'success', 'warning', 'critical', 'indigo', 'purple']).optional(),
+  // Reminder lead time — stored and surfaced; delivery is the shell's business.
+  remind: z.enum(['dayBefore', 'morningOf']).optional(),
+  // Explicit status — overrides date classification. History sources never carry
+  // it, so date classification stays the fallback.
+  status: z.enum(['planned', 'inProgress', 'completed', 'cancelled']).optional(),
+  // Recurrence rule — stored on the record; occurrence expansion is a follow-up.
+  recurrence: z.object({
+    freq: z.enum(['daily', 'weekly', 'monthly']),
+    until: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    count: z.number().int().min(1).max(365).optional(),
+  }).optional(),
 });
 const savePlannedTrip = z.tuple([plannedTrip]);
 const deletePlannedTrip = z.tuple([plannedTripId]);

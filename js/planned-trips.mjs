@@ -78,6 +78,64 @@ const TEXT_FIELDS = [
   { key: 'notes', max: 2000 },
 ];
 
+/** Fixed color palette for trip labels — drawn from the existing design-token
+ *  family so no new colours are invented and colour is never the only meaning
+ *  (§5.2). A trip record's `color` is one of these keys; the panel maps it to
+ *  a CSS class that reads the canonical `--accent/--success/--warning/--critical`
+ *  tokens plus two additional hues. */
+const COLOR_PALETTE = ['accent', 'success', 'warning', 'critical', 'indigo', 'purple'];
+function cleanColor(value) {
+  if (value == null) return '';
+  const c = String(value).trim();
+  return COLOR_PALETTE.indexOf(c) !== -1 ? c : '';
+}
+
+/** Reminder lead times offered on the future-trip form. Stored as a key on the
+ *  planned-trip record; the panel shows it as a badge. Actual delivery (push,
+ *  alarm, toast) is the shell's NotificationCenter business — this module only
+ *  stores and surfaces the user's choice (§3.6: no ad-hoc notification types). */
+const REMIND_LEAD_TIMES = ['dayBefore', 'morningOf'];
+function cleanRemind(value) {
+  if (value == null) return '';
+  const r = String(value).trim();
+  return REMIND_LEAD_TIMES.indexOf(r) !== -1 ? r : '';
+}
+
+/** Explicit trip status on a planned record. Overrides date classification:
+ *  a cancelled trip never shows as upcoming even if its start date is ahead.
+ *  History sources (past logs) never carry this field — they fall back to
+ *  date classification — so `status` is additive, not a migration. */
+const STATUS_VALUES = ['planned', 'inProgress', 'completed', 'cancelled'];
+function cleanStatus(value) {
+  if (value == null) return '';
+  const s = String(value).trim();
+  return STATUS_VALUES.indexOf(s) !== -1 ? s : '';
+}
+
+/** A recurrence rule on a planned-trip record: how often it repeats and when
+ *  it stops. Stored as a nested object (`{ freq, until?, count? }`) on the
+ *  record; the panel expands occurrences at read time in a follow-up pass.
+ *  Without expansion, a recurring trip paints once on its start date — the
+ *  data model is in place, the expansion is the next lift. */
+const RECURRENCE_FREQS = ['daily', 'weekly', 'monthly'];
+function cleanRecurrence(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const freq = cleanRecurrenceFreq(raw.freq);
+  if (!freq) return null;
+  const out = { freq: freq };
+  if (raw.until && ISO_DATE.test(String(raw.until))) out.until = String(raw.until);
+  if (raw.count != null) {
+    const n = Number(raw.count);
+    if (isFinite(n) && n >= 1 && n <= 365) out.count = n;
+  }
+  return out;
+}
+function cleanRecurrenceFreq(value) {
+  if (value == null) return '';
+  const f = String(value).trim();
+  return RECURRENCE_FREQS.indexOf(f) !== -1 ? f : '';
+}
+
 function storage() {
   if (typeof window === 'undefined') return null;
   return window.TripDialedStorage || null;
@@ -138,6 +196,10 @@ function normalize(raw) {
     name: name,
     activity: cleanText(raw.activity, 60),
     startDate: startDate,
+    color: cleanColor(raw.color),
+    remind: cleanRemind(raw.remind),
+    status: cleanStatus(raw.status),
+    recurrence: cleanRecurrence(raw.recurrence),
   };
   for (const field of NUMERIC_FIELDS) {
     const n = cleanNumber(raw[field.key], field);

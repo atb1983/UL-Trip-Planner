@@ -52,6 +52,10 @@ function toPlannedTripDto(doc) {
     name: doc.name || '',
     activity: doc.activity || '',
     startDate: doc.startDate || '',
+    color: doc.color || '',
+    remind: doc.remind || '',
+    status: doc.status || '',
+    recurrence: doc.recurrence || null,
   };
   // Optional real fields: present only when the record actually carries them,
   // so "not stated" stays distinguishable from a measured zero.
@@ -76,6 +80,10 @@ function toDocument(trip, userId, now) {
     name: String(trip.name).trim(),
     activity: trip.activity ? String(trip.activity).trim() : '',
     startDate: String(trip.startDate).trim(),
+    color: trip.color ? String(trip.color).trim() : '',
+    remind: trip.remind ? String(trip.remind).trim() : '',
+    status: trip.status ? String(trip.status).trim() : '',
+    recurrence: trip.recurrence ? { freq: trip.recurrence.freq, until: trip.recurrence.until, count: trip.recurrence.count } : null,
     updatedAt: now,
     createdAt: now,
   };
