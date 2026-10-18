@@ -20182,12 +20182,17 @@ async function runTests() {
     const type = (field, value) => modal.input(field, value);
     const submit = () => modal.submit();
 
-    // Two controls, two jobs: Add Trip still mounts the designer, Future trip
-    // writes a record. Neither is hidden behind the other.
-    t.assert(own.indexOf('data-cp-add') !== -1 && own.indexOf('data-cp-future') !== -1,
-      'the hero offers Add Trip AND Future trip as separate controls');
+    // ONE create control on the calendar: Add Future Trip writes a record. The
+    // sibling "Add Trip" button (which only mounted the designer) is gone — two
+    // buttons whose names both read as "create something" is one too many.
+    t.assert(own.indexOf('data-cp-future') !== -1,
+      'the hero offers Add Future Trip as its one create control');
+    t.assert(own.indexOf('data-cp-add') === -1,
+      'and the sibling "Add Trip" button is gone from the hero');
     t.assert(!/data-cp-future[^>]*disabled/.test(own),
-      'with the store loaded, the Future trip control is live');
+      'with the store loaded, the Add Future Trip control is live');
+    t.assert(/Add Future Trip/.test(own),
+      'and the control is NAMED "Add Future Trip", not "Future trip"');
 
     // ── opening the form ─────────────────────────────────────────────────
     fire('[data-cp-future]');
@@ -20235,6 +20240,34 @@ async function runTests() {
       'and reports that it is open');
     t.assert(open.indexOf('value="Picos traverse"') !== -1,
       'a repaint keeps what the user already typed (the draft is the source, not the DOM)');
+
+    // ── the label glyphs: decoration that never reaches a name ─────────────
+    // Every field leads with an emoji so the form reads at a glance. It is
+    // CHROME, and the contract is that assistive tech never sees it: the span is
+    // aria-hidden, so the wrapping <label for> yields a plain name for the text
+    // input, and the slider keeps its own glyph-free aria-label. A glyph read
+    // aloud as "calendar" before every field is the kind of thing that makes a
+    // screen-reader user turn the control off.
+    const glyphs = open.match(/<span class="cp-field-ico" aria-hidden="true">/g) || [];
+    t.assert(glyphs.length >= 7,
+      'every field label leads with an aria-hidden glyph (' + glyphs.length + ' of them)');
+    t.assert(/<label class="cp-field" for="cp-f-name"><span class="cp-field-l">/.test(open)
+      && /aria-hidden="true">[^<]+<\/span>Trip name/.test(open),
+      'Trip name leads with one');
+    t.assert(/aria-hidden="true">[^<]+<\/span>Activity/.test(open),
+      'and so does the Activity select, which is hand-written rather than built by _fieldHtml');
+    // The slider names itself with the PLAIN label. This is the assertion that
+    // catches a glyph leaking into an accessible name.
+    for (const [range, plain] of [['durationDays', 'Days'], ['distanceKm', 'Distance (km)'],
+      ['elevationGain', 'Elevation gain (m)']]) {
+      const m = new RegExp('data-cp-range="' + range + '"[^>]*aria-label="([^"]*)"').exec(open);
+      t.assert(!!m && m[1] === plain,
+        'the ' + plain + ' track is named "' + plain + '" with no glyph (got "' + (m ? m[1] : 'none') + '")');
+    }
+    // No accessible name anywhere in the form may contain a pictograph.
+    const names = open.match(/(?:aria-label|aria-labelledby|title)="[^"]*"/g) || [];
+    t.assert(!names.some((a) => /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(a)),
+      'no aria-label / title in the form carries an emoji (' + names.length + ' attributes checked)');
 
     // ── the numbers: a track and an exact field, ONE value ───────────────
     // The track is the finger control and the text field is the precise one, so

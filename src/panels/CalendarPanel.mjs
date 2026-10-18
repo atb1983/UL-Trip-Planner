@@ -16,8 +16,11 @@
  *      copy of "my trips" is how two surfaces start disagreeing about the same
  *      closet-less data.
  *
- *      The "Future trip" control below is the ONE surface that CREATES a trip
- *      record, and it still owns nothing: `PlannedTrips.save/remove` is the
+ *      The "Add Future Trip" control below is the ONE surface that CREATES a trip
+ *      record — this panel used to offer a second "Add Trip" button beside it
+ *      that only mounted the Trip Designer, and two buttons whose names both
+ *      read as "create something" is one too many. It still owns nothing:
+ *      `PlannedTrips.save/remove` is the
  *      writer, `planned_trips` is the server's collection, and this panel asks
  *      the store. It exists because those other sources are trips that HAPPENED
  *      (or the single draft being edited) — so "Upcoming" could only ever hold
@@ -531,7 +534,6 @@
       + '<div class="cp-hero-sub">' + _esc(_t('panel.calendar.desc', 'Past, current, and future trips')) + '</div>'
       + '</div>'
       + '<div class="cp-hero-acts">'
-      + '<button type="button" class="cp-add" data-cp-add>' + _ico('plus') + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
       + _futureBtnHtml('')
       + _menuHtml()
       + '</div>'
@@ -738,17 +740,19 @@
       ? _t('panel.calendar.noMatch', 'No trip matches this filter.')
       : _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
     return '<div class="cp-empty"><span class="cp-empty-ico" aria-hidden="true">' + _panelIcon() + '</span><p>' + _esc(msg) + '</p>'
-      + '<button type="button" class="cp-add cp-add--ghost" data-cp-add>' + _esc(_t('panel.calendar.addTrip', 'Add Trip')) + '</button>'
-      // The empty state is exactly where "something far away, later" belongs, so
-      // both roads out of it are one press away.
+      // ONE road out of the empty state, and it is the same control the hero
+      // offers: write the trip down here. The designer is reached from the
+      // dashboard's own "Add Trip" and from the widget's empty-state CTA, not
+      // from a second button beside this one.
       + _futureBtnHtml('cp-add--ghost')
       + '</div>';
   }
-  /** The "Future trip" control. It is DISABLED (with the reason in its title)
-   *  when the store bridge is absent rather than opening a form that could not
-   *  save — a control must not be able to lie about what it did. */
+  /** The ONE create control on this panel — the future-trip form. It is DISABLED
+   *  (with the reason in its title) when the store bridge is absent rather than
+   *  opening a form that could not save — a control must not be able to lie
+   *  about what it did. */
   function _futureBtnHtml(extraClass) {
-    var label = _t('panel.calendar.addFutureTrip', 'Future trip');
+    var label = _t('panel.calendar.addFutureTrip', 'Add Future Trip');
     var ok = _plannedAvailable();
     return '<button type="button" class="cp-add' + (extraClass ? ' ' + extraClass : '') + '" data-cp-future'
       + (ok ? '' : ' disabled aria-disabled="true"')
@@ -835,6 +839,34 @@
     distanceKm: { min: 0, max: 2000, step: 10 },
     elevationGain: { min: 0, max: 10000, step: 50 },
   };
+
+  /**
+   * The leading glyph on each form label.
+   *
+   * CHROME, not copy — every one is rendered inside `<span class="cp-field-ico"
+   * aria-hidden="true">`, so it is invisible to assistive tech and never lands in
+   * an accessible name. They are decoration, which is why they are NOT in the
+   * i18n dictionary: a glyph a translator has to keep in step with the copy is a
+   * glyph that will drift.
+   *
+   * The codepoints are deliberately chosen OUTSIDE the text-default pictographic
+   * families (`scripts/audit-emoji-presentation.mjs`), because a text-default
+   * glyph standing alone between `>` and `<` is an ICON POSITION, and that audit
+   * requires an icon position to be inline SVG (`ul-ico-svg`) — a font glyph
+   * there is the "boxed hex code" bug it exists to block. These are
+   * Emoji_Presentation=Yes, so they need no U+FE0F either: adding the selector
+   * would put each codepoint into the audit's DERIVED selector set, which then
+   * demands the selector on every other bare occurrence in the app.
+   */
+  var FIELD_ICO = {
+    name: '\u{1F3AF}',        // 🎯 direct hit — what this trip is
+    activity: '\u{1F3C3}',   // 🏃 person running — what the body does
+    startDate: '\u{1F4C5}',  // 📅 calendar
+    durationDays: '\u{1F4C6}', // 📆 tear-off calendar — the span
+    distanceKm: '\u{1F4CF}', // 📏 straight ruler
+    elevationGain: '\u{1F97E}', // 🥾 hiking boot — the climb, not a mountain glyph
+    notes: '\u{1F4DD}',      // 📝 memo
+  };
   /** Where the thumb sits for the draft's own value: the value when the track
    *  can show it, else the nearest end. A stored record may hold more than the
    *  track spans, and the browser snaps a `range` value to its step — so a
@@ -858,6 +890,10 @@
     opts = opts || {};
     var id = 'cp-f-' + key;
     var label = _t(labelKey, fallback);
+    // The leading glyph is CHROME, not copy: it is `aria-hidden`, so neither the
+    // text input's name (from the wrapping <label for>) nor the slider's
+    // `aria-label` below ever carries a glyph a screen reader would announce.
+    var ico = opts.ico ? '<span class="cp-field-ico" aria-hidden="true">' + _esc(opts.ico) + '</span>' : '';
     var input = '<input class="cp-input" id="' + id + '" name="' + id + '" type="' + (opts.type || 'text') + '"'
       + ' data-cp-field="' + key + '" value="' + _escAttr(_fieldValue(key)) + '"'
       + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
@@ -866,12 +902,13 @@
       + (opts.required ? ' required aria-required="true"' : '')
       + ' />';
     if (!opts.range) return '<label class="cp-field" for="' + id + '">'
-      + '<span class="cp-field-l">' + _esc(label) + '</span>' + input + '</label>';
+      + '<span class="cp-field-l">' + ico + _esc(label) + '</span>' + input + '</label>';
     // The track carries the field's own name as its accessible name: the label
     // element names the TEXT field, and a slider with no name is the worse half
-    // of the pair to leave unnamed.
+    // of the pair to leave unnamed. It gets the PLAIN label — the glyph above is
+    // hidden from assistive tech, and this string is read out.
     return '<label class="cp-field cp-field--num" for="' + id + '">'
-      + '<span class="cp-field-l">' + _esc(label) + '</span>'
+      + '<span class="cp-field-l">' + ico + _esc(label) + '</span>'
       + '<span class="cp-range-row">'
       + '<input class="cp-range" type="range" data-cp-range="' + key + '"'
       + ' min="' + opts.range.min + '" max="' + opts.range.max + '" step="' + opts.range.step + '"'
@@ -897,12 +934,12 @@
       + '<span class="cp-form-title" id="cp-form-title">' + _esc(_t('panel.calendar.futureTripFields', 'Trip details')) + '</span>'
       + '<p class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Just the basics — enough to put it on your calendar.')) + '</p>'
       + '<div class="cp-form-grid">'
-      + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true })
+      + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true, ico: FIELD_ICO.name })
       + '<label class="cp-field" for="cp-f-activity">'
-      + '<span class="cp-field-l">' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
+      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.activity) + '</span>' + _esc(_t('panel.calendar.fieldActivity', 'Activity')) + '</span>'
       + '<select class="cp-input" id="cp-f-activity" name="cp-f-activity" data-cp-field="activity">'
       + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
-      + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true })
+      + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true, ico: FIELD_ICO.startDate })
       + '</div>';
 
     // The optional REAL fields, behind one disclosure. They are the fields the
@@ -921,10 +958,10 @@
       + (_formDetails ? '\u2212 ' : '+ ') + _esc(_t('panel.calendar.futureTripDetails', 'Add details')) + '</button>';
     if (_formDetails) {
       html += '<div class="cp-form-grid cp-form-grid--more" id="' + detailsId + '">'
-        + _fieldHtml('durationDays', 'panel.calendar.fieldDays', 'Days', { inputmode: 'decimal', maxlength: 4, range: FIELD_RANGES.durationDays })
-        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm })
-        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain })
-        + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000 })
+        + _fieldHtml('durationDays', 'panel.calendar.fieldDays', 'Days', { inputmode: 'decimal', maxlength: 4, range: FIELD_RANGES.durationDays, ico: FIELD_ICO.durationDays })
+        + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
+        + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
+        + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000, ico: FIELD_ICO.notes })
         + '</div>';
     }
 
@@ -1551,10 +1588,10 @@
       if (cell) _selectDay(slot, cell.getAttribute('data-cp-day'));
       return;
     }
-    if ((el = hit('[data-cp-add]'))) {
-      _planTrip(_selDay || '');
-      return;
-    }
+    // NOTE: there is no `[data-cp-add]` target any more — the hero and the empty
+    // state offer ONE create control (the future-trip form). The designer is
+    // still reachable through `props.openAdd` below, which is how the widget's
+    // "Add Trip" CTA mounts this panel with the add flow already running.
     // The future-trip form: open it (new or editing), toggle its optional
     // fields, close it, or delete the plan it is showing.
     if (hit('[data-cp-future]')) { _openForm(slot, ''); return; }

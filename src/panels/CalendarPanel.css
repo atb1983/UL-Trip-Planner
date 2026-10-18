@@ -351,6 +351,12 @@
 .cp-form-grid--more { margin-top: 2px; }
 .cp-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cp-field-l { font-size: 11px; font-weight: 700; letter-spacing: 0.2px; color: var(--text-secondary, #9aa7b8); }
+/* The label's leading glyph. Inline (not a block) so it sits on the label's
+   baseline; `margin-right` rather than a `gap`, because `.cp-field-l` is not a
+   flex container and a gap there would do nothing. It inherits the label's
+   colour, so it reads as part of the label rather than as an icon floating
+   beside it — and at 200% zoom the label simply wraps, glyph included. */
+.cp-field-ico { margin-right: 4px; font-size: 1.05em; line-height: 1; }
 .cp-input {
   width: 100%; min-height: 40px; padding: 0 10px;
   background: var(--surface-1, rgba(255, 255, 255, 0.04));

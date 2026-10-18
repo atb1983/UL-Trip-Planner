@@ -3097,7 +3097,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.heroSub': 'Your complete adventure log — every trail, peak & journey',
     'panel.history.replan': 'Start trip',
     'panel.history.startTripTooSoonTitle': 'Too far out to start',
-    'panel.history.startTripTooSoon': 'This trip starts in {n} days{date}. You can only start a trip within 5 days of its start date — that is how far the forecast reaches.',
+    'panel.history.startTripWhen': 'Starts in {n} days · {date}',
+    'panel.history.startTripTooSoon': 'You can only start a trip within 5 days of its start date — that is how far the forecast reaches.',
+    'panel.history.startTripForecast': 'Forecast conditions fill in as the date gets closer.',
     'panel.history.calendar': 'Add to Google Calendar',
     'panel.history.calendarOpened': '📅 Opening your calendar…',
     'panel.history.calendarSaved': '📅 Calendar event downloaded',
@@ -6729,9 +6731,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportNothing': 'No upcoming trip to export.',
     'panel.calendar.noMatch': 'No trip matches this filter.',
     'panel.calendar.noTripsThatDay': 'Nothing planned that day.',
-    // The FUTURE-trip form (the calendar's own planned-trip writer). "Future
-    // trip" is a separate control from "Add Trip", which opens the designer.
-    'panel.calendar.addFutureTrip': 'Future trip',
+    // The FUTURE-trip form (the calendar's own planned-trip writer), and now the
+    // calendar's ONLY create control — the sibling "Add Trip" button was removed.
+    'panel.calendar.addFutureTrip': 'Add Future Trip',
     'panel.calendar.futureTripTitle': 'Plan a future trip',
     'panel.calendar.futureTripEditTitle': 'Edit future trip',
     'panel.calendar.futureTripFields': 'Trip details',
@@ -7319,7 +7321,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.exportNothing': 'No hay viajes próximos para exportar.',
     'panel.calendar.noMatch': 'Ningún viaje coincide con este filtro.',
     'panel.calendar.noTripsThatDay': 'Nada planificado ese día.',
-    'panel.calendar.addFutureTrip': 'Viaje futuro',
+    'panel.calendar.addFutureTrip': 'Añadir viaje futuro',
     'panel.calendar.futureTripTitle': 'Planificar un viaje futuro',
     'panel.calendar.futureTripEditTitle': 'Editar viaje futuro',
     'panel.calendar.futureTripFields': 'Detalles del viaje',
@@ -10412,7 +10414,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.heroSub': 'Tu registro completo de aventuras — cada sendero, cima y travesía',
     'panel.history.replan': 'Iniciar viaje',
     'panel.history.startTripTooSoonTitle': 'Demasiado lejos para iniciar',
-    'panel.history.startTripTooSoon': 'Este viaje empieza en {n} días{date}. Solo puedes iniciar un viaje dentro de los 5 días previos a su fecha de inicio: hasta ahí llega el pronóstico.',
+    'panel.history.startTripWhen': 'Empieza en {n} días · {date}',
+    'panel.history.startTripTooSoon': 'Solo puedes iniciar un viaje dentro de los 5 días previos a su fecha de inicio: hasta ahí llega el pronóstico.',
+    'panel.history.startTripForecast': 'Las condiciones del pronóstico se completan a medida que se acerca la fecha.',
     'panel.history.calendar': 'Añadir a Google Calendar',
     'panel.history.calendarOpened': '📅 Abriendo tu calendario…',
     'panel.history.calendarSaved': '📅 Evento de calendario descargado',
