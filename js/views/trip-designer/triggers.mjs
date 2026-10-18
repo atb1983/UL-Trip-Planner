@@ -727,17 +727,43 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
   // report 2026-10-18). A flat payload is LIFTED into the shaped form —
   // including tempMin/tempMax, the band the pack reads — instead of growing a
   // second copy of the metric rules below.
+  // A payload must be able to STATE something. "Has a current object" is not the
+  // same question as "can answer with a number": a pending or other-place
+  // payload arrives as `{ current: {}, days: [] }` / `{ current: { temp: null } }`,
+  // and accepting it by shape alone made it the answer, blanked every weather
+  // pill, and — because it counted as a source — stopped the chain before the
+  // payloads that COULD answer (user report 2026-10-18: Min/Max/Windy/Rainy gone
+  // while the gear pack beside it stated 16°/20°/17 km/h/100%). `num` is the one
+  // question every metric below asks, so it is the one the shape test asks too.
+  var _wxNum = function (v) {
+    var n = (typeof v === 'number') ? v : parseFloat(v);
+    return (typeof n === 'number' && isFinite(n)) ? n : null;
+  };
+  var _wxStatesReading = function (c) {
+    if (!c || typeof c !== 'object') return false;
+    return _wxNum(c.temp) !== null || _wxNum(c.tempMin) !== null || _wxNum(c.tempMax) !== null
+      || _wxNum(c.wind) !== null || _wxNum(c.rain) !== null || _wxNum(c.uvi) !== null
+      || _wxNum(c.feel) !== null || _wxNum(c.feelsLike) !== null;
+  };
   var _wxShaped = function (p) {
     if (!p || typeof p !== 'object') return null;
-    if (p.current && typeof p.current === 'object') return p;
-    if (Array.isArray(p.days) && p.days.length) return p;
-    if (typeof p.temp !== 'number') return null;
+    // A shaped payload with usable DAY rows can answer through the scope
+    // aggregates even when its current block is empty.
+    var shaped = (p.current && typeof p.current === 'object');
+    var flatTemp = _wxNum(p.temp) !== null || _wxNum(p.tempMin) !== null || _wxNum(p.tempMax) !== null;
+    var flatOther = _wxNum(p.wind) !== null || _wxNum(p.rain) !== null || _wxNum(p.uvi) !== null;
+    var hasDays = Array.isArray(p.days) && p.days.length > 0;
+    if (shaped) {
+      return (_wxStatesReading(p.current) || hasDays) ? p : null;
+    }
+    if (hasDays) return p;
+    if (!flatTemp && !flatOther) return null;
     return {
       current: {
-        temp: p.temp,
-        tempMin: (typeof p.tempMin === 'number') ? p.tempMin : null,
-        tempMax: (typeof p.tempMax === 'number') ? p.tempMax : null,
-        feel: (typeof p.feel === 'number') ? p.feel : null,
+        temp: _wxNum(p.temp),
+        tempMin: _wxNum(p.tempMin),
+        tempMax: _wxNum(p.tempMax),
+        feel: _wxNum(p.feel),
         wind: p.wind,
         rain: p.rain,
         uvi: p.uvi,
@@ -746,57 +772,17 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       days: [],
     };
   };
-  // The payload the Conditions card was rendered from, when the caller passes
-  // it: the strip must state what the card states, so a card showing numbers
-  // can never sit above a strip that has none.
-  var wx = _wxShaped(_wxIn.wx)
-    || _wxShaped((typeof window !== 'undefined') ? window.__tdLastWeatherData : null);
-  if (!wx && ws && typeof ws.getWeatherData === 'function') {
-    try {
-      wx = _wxShaped(ws.getWeatherData(
-        (state.origin || state.originName || state.destination || '') || '',
-        false,
-        (state.forecastSource || 'live')
-      ));
-    } catch (_) { wx = null; }
-  }
-  // LAST, and only when NOTHING place-scoped answered: the trip's own ENVELOPE.
-  // It is the route-wide reading the gear pack and the Trip Score are built
-  // from (coldest low, warmest high, peak wind, peak rain), so a trip with an
-  // envelope painted a pack strip with weather while this strip had none — the
-  // surface beside it was the only one stating the conditions (user report
-  // 2026-10-18). Precedence is deliberate: a payload that EXISTS always wins,
-  // because an envelope covers the whole route while the card states one place,
-  // and the strip must never contradict the card above it.
-  if (!wx) {
-    var _env = (typeof window !== 'undefined' && window.__tdTripEnvelope
-      && typeof window.__tdTripEnvelope === 'object') ? window.__tdTripEnvelope : null;
-    // The ACTIONABLE tier when the envelope states one: far days stay in the
-    // card's advisory range but are deliberately not what a pack is built for.
-    var _envA = (_env && _env.actionable && typeof _env.actionable === 'object')
-      ? _env.actionable : _env;
-    if (_envA && (typeof _envA.lo === 'number' || typeof _envA.hi === 'number')) {
-      wx = {
-        current: {
-          temp: (typeof _envA.hi === 'number') ? _envA.hi : _envA.lo,
-          tempMin: (typeof _envA.lo === 'number') ? _envA.lo : null,
-          tempMax: (typeof _envA.hi === 'number') ? _envA.hi : null,
-          wind: (typeof _envA.wind === 'number') ? _envA.wind : null,
-          rain: (typeof _envA.rain === 'number') ? _envA.rain
-            : ((typeof _envA.rainHi === 'number') ? _envA.rainHi : null),
-          uvi: null,
-        },
-        days: [],
-      };
-    }
-  }
-  // A payload with no `current` block is not the only possible source: the card
-  // can hand over a unified reading (wxAll) that carries temp/feel/wind/rain/uvi
-  // and no payload at all. That reading is a complete answer on its own — the
-  // banner states it — so it must not be discarded here.
-  var _allOkay = !!(_cardWxAll && typeof _cardWxAll.temp === 'number');
-  if (!wx && !_allOkay) return pills;
+
+  // ONE candidate source -> the weather pills it can state. The order of the
+  // sources is decided by the driver below; this function never looks at a
+  // second one, so "which reading is this" stays answerable in one place.
+  var _weatherPillsFor = function (wx) {
+  var out = [];
   var cur = (wx && wx.current && typeof wx.current === 'object') ? wx.current : null;
+  // The card's unified reading is a complete answer with no payload at all: the
+  // banner states it, so a source-less call still answers from it.
+  var _allOkay = !!(_cardWxAll && _wxNum(_cardWxAll.temp) !== null);
+  if (!wx && !_allOkay) return out;
 
   // The scope's own figures. wxAll is the card's fallback when a payload
   // carries no per-day numbers, so hand the scope resolver that same shape.
@@ -848,7 +834,7 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
   var rainPct = TH ? TH.rainPct : 20;
 
   if (isFinite(tempLow) && isFinite(tempHigh)) {
-    pills.push({
+    out.push({
       icon: '&#10052;&#65039;',
       label: esc((typeof tdI18nText === 'function')
         ? tdI18nText('designer.conditions.minTemp', 'Min Temp')
@@ -857,7 +843,7 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       color: _tdTempBadgeColor(tempLow) || '#60a5fa'
     });
     if (!(isFinite(tempHigh) && tempHigh >= (TH ? TH.hotC : 30))) {
-      pills.push({
+      out.push({
         icon: '&#9728;&#65039;',
         label: esc((typeof tdI18nText === 'function')
           ? tdI18nText('designer.conditions.maxTemp', 'Max Temp')
@@ -867,7 +853,7 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       });
     }
     if (isFinite(feel) && feel <= coldC) {
-      pills.push({
+      out.push({
         icon: '&#129398;',
         label: esc((typeof tdI18nText === 'function')
           ? tdI18nText('designer.conditions.cold', 'Cold')
@@ -876,7 +862,7 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
         color: _tdTempBadgeColor(feel) || '#fca5a5'
       });
     } else if (isFinite(feel) && feel < coldC - 2) {
-      pills.push({
+      out.push({
         icon: '&#129482;',
         label: esc((typeof tdI18nText === 'function')
           ? tdI18nText('designer.conditions.veryCold', 'Very Cold')
@@ -887,7 +873,7 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
     }
   }
   if (isFinite(wind) && wind >= windKmh) {
-    pills.push({
+    out.push({
       icon: '&#128168;',
       label: esc((typeof tdI18nText === 'function')
         ? tdI18nText('designer.conditions.windy', 'Windy')
@@ -897,7 +883,7 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
     });
   }
   if (isFinite(rain) && rain >= rainPct) {
-    pills.push({
+    out.push({
       icon: '&#127783;&#65039;',
       label: esc((typeof tdI18nText === 'function')
         ? tdI18nText('designer.conditions.rainy', 'Rainy')
@@ -907,7 +893,7 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
     });
   }
   if (isFinite(uvi) && uvi >= 3) {
-    pills.push({
+    out.push({
       icon: '&#128374;&#65039;',
       label: esc((typeof tdI18nText === 'function')
         ? tdI18nText('designer.conditions.uv', 'UV')
@@ -916,6 +902,86 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       color: '#fcd34d'
     });
   }
+  return out;
+  };
+
+  // ── Which source answers ───────────────────────────────────────────────────
+  // Ordered by how close each one is to what the card above states, and the
+  // FIRST one that can state a reading wins. Two rules are load-bearing:
+  //   • a candidate that answers is used whole (never merged with the next), so
+  //     the strip still cannot quote two places in one row;
+  //   • a candidate that CANNOT answer does not end the search. A pending or
+  //     other-place payload used to be chosen by shape alone, blanked every
+  //     weather pill and — because it counted as a source — stopped the chain
+  //     before the payloads that could answer (user report 2026-10-18: the
+  //     gear pack beside it stated 16°/20°/17 km/h/100% while the strip had no
+  //     weather pills at all).
+  // Every entry is a THUNK: the later sources must not be read at all when an
+  // earlier one answers (the service read can cost a provider call on a cold
+  // cache), and a payload is deduped by identity so the same object handed over
+  // twice is asked once.
+  var _seen = [];
+  var _sources = [];
+  var _consider = function (p) {
+    if (!p || _seen.indexOf(p) !== -1) return;
+    _seen.push(p);
+    _sources.push(function () { return p; });
+  };
+  // 1 + 2: the card's own payload, then the seam the designer itself writes.
+  _consider(_wxShaped(_wxIn.wx));
+  _consider(_wxShaped((typeof window !== 'undefined') ? window.__tdLastWeatherData : null));
+  // 3: the weather service's answer for the selected place — ASKED LAZILY, and
+  // only from here on, because on a cold cache the call is not free.
+  // 4: the card's unified reading on its own (no payload at all).
+  // 5: the trip's own ENVELOPE, the route-wide band the gear pack and the Trip
+  //    Score are built from (coldest low, warmest high, peak wind, peak rain).
+  //    Last on purpose: an envelope covers the whole route while the card states
+  //    one place, so it may only answer where nothing place-scoped could.
+  _sources.push(function () {
+    if (!ws || typeof ws.getWeatherData !== 'function') return null;
+    try {
+      return _wxShaped(ws.getWeatherData(
+        (state.origin || state.originName || state.destination || '') || '',
+        false,
+        (state.forecastSource || 'live')
+      ));
+    } catch (_) { return null; }
+  });
+  _sources.push(function () { return null; });   // wxAll-only (see _allOkay above)
+  _sources.push(function () {
+    var env = (typeof window !== 'undefined' && window.__tdTripEnvelope
+      && typeof window.__tdTripEnvelope === 'object') ? window.__tdTripEnvelope : null;
+    // The ACTIONABLE tier when the envelope states one: far days stay in the
+    // card's advisory range but are deliberately not what a pack is built for.
+    var a = (env && env.actionable && typeof env.actionable === 'object') ? env.actionable : env;
+    if (!a) return null;
+    var lo = _wxNum(a.lo), hi = _wxNum(a.hi);
+    if (lo === null && hi === null) return null;
+    return {
+      current: {
+        temp: (hi !== null) ? hi : lo,
+        tempMin: lo,
+        tempMax: hi,
+        wind: _wxNum(a.wind),
+        rain: (_wxNum(a.rain) !== null) ? _wxNum(a.rain) : _wxNum(a.rainHi),
+        uvi: null,
+      },
+      days: [],
+    };
+  });
+
+  var weather = [];
+  for (var _si = 0; _si < _sources.length && !weather.length; _si++) {
+    var _src = null;
+    try { _src = _sources[_si](); } catch (_) { _src = null; }
+    weather = _weatherPillsFor(_src);
+  }
+  for (var _pi = 0; _pi < weather.length; _pi++) pills.push(weather[_pi]);
+  // A payload with no `current` block is not the only possible source: the card
+  // can hand over a unified reading (wxAll) that carries temp/feel/wind/rain/uvi
+  // and no payload at all. That reading is a complete answer on its own — the
+  // banner states it — so it must not be discarded here.
+
 
   return pills;
 };
