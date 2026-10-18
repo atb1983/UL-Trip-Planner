@@ -59,12 +59,93 @@
   // the page and try again." on every visit — measured in the served app with
   // BOTH modules present and `deriveMealPlan` returning a full 3-slot plan.
   // Reloading could never help: the include order repeats. Read them through
-  // these two seams instead.
+  // these seams instead — each resolves the shell's bridge first and the
+  // panel's own import second (`_ensureBridges`, below).
+  //
+  // The locals are declared before the accessors that read them so no call path
+  // can ever see `undefined` here.
+  var _loaded = { meals: null, planner: null, scenario: null };
+  var _engineLoad = 'idle';   // idle | loading | ready | failed
+
   function _meals() {
-    try { return (typeof window !== 'undefined' && window.MealLibrary) || null; } catch (_) { return null; }
+    try { return (typeof window !== 'undefined' && window.MealLibrary) || _loaded.meals; } catch (_) { return _loaded.meals; }
   }
   function _planner() {
-    try { return (typeof window !== 'undefined' && window.MealPlanner) || null; } catch (_) { return null; }
+    try { return (typeof window !== 'undefined' && window.MealPlanner) || _loaded.planner; } catch (_) { return _loaded.planner; }
+  }
+  function _scenarioBridge() {
+    try {
+      if (typeof window !== 'undefined' && window.HydrationScenarioCalculator) return window.HydrationScenarioCalculator;
+    } catch (_) { /* no bridge → the locally loaded copy */ }
+    return _loaded.scenario;
+  }
+
+  // ── Self-healing engine load ─────────────────────────────────────────────
+  // Reading the bridges at call time fixed the include-ORDER race, but it left
+  // one case unfixable and visible: a page where the module block never
+  // publishes them (an early throw, a stale service-worker copy of the shell,
+  // a browser that skipped a chunk). The panel then told the user to reload —
+  // which replays the same failure — and hid meal ideas that the planner, one
+  // dynamic import away, could derive. So the panel loads what it needs for
+  // ITSELF and keeps the result in these locals: `window.MealLibrary` etc. are
+  // baselined single-writer bridges (§8 global ownership) and the panel adds
+  // no second writer to them.
+  /**
+   * Resolve the meal library, planner and scenario bridge, from the shell's
+   * globals when they are already there and from a dynamic import otherwise.
+   * Idempotent: one attempt per page, re-entrant calls return immediately.
+   * NOTE: the `import(...)` calls are expressions, never statements — this file
+   * is stripped as classic script (§1.3), where a leading `import` is a syntax
+   * error but `import(...)` is not.
+   */
+  function _ensureBridges() {
+    if (_meals() && _planner() && _scenarioBridge()) return;
+    if (_engineLoad !== 'idle') return;
+    _engineLoad = 'loading';
+    var done = function (ok) {
+      _engineLoad = ok ? 'ready' : 'failed';
+      // The panel repaints through its own store listener; a mounted panel that
+      // is not listening for that event would stay on the "loading" line for
+      // ever, so announce on a channel the panel already subscribes to.
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof window.Event === 'function') {
+          window.dispatchEvent(new window.Event('td:meals-changed'));
+        }
+      } catch (_) { /* the next mount repaints anyway */ }
+    };
+    try {
+      Promise.resolve()
+        .then(function () {
+          return _meals() ? null : import('/js/stores/mealLibraryStore.mjs');
+        })
+        .then(function (mod) {
+          if (mod) _loaded.meals = mod;
+          return _planner() ? null : import('/js/services/MealPlanner.mjs');
+        })
+        .then(function (mod) {
+          if (mod) _loaded.planner = mod;
+          return _scenarioBridge() ? null : import('/js/services/HydrationScenario.mjs');
+        })
+        .then(function (mod) {
+          if (mod) {
+            _loaded.scenario = {
+              calculate: mod.calculateScenario,
+              normalizeScenario: mod.normalizeScenario,
+              tripDraftScenario: mod.tripDraftScenario,
+              readTripDraftScenario: mod.readTripDraftScenario,
+              activities: mod.ACTIVITIES,
+              intensities: mod.INTENSITIES,
+              temperatures: mod.TEMPERATURES
+            };
+          }
+          done(true);
+        })
+        .catch(function () { done(false); });
+    } catch (_) {
+      // No dynamic import in this host (a vm harness, an old embed): report the
+      // honest failure line instead of throwing out of mount().
+      done(false);
+    }
   }
 
   function _t(key, fallback) {
@@ -122,7 +203,7 @@
    */
   function _scenario() {
     try {
-      var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      var calc = _scenarioBridge();
       if (!calc || typeof calc.calculate !== 'function') return null;
       var scenario = (typeof calc.readTripDraftScenario === 'function')
         ? calc.readTripDraftScenario()
@@ -442,8 +523,12 @@
 
     var shopItems = _shopItems(chosen);
     if (!plan) {
+      // The engine case has two truths now that the panel loads its own copy:
+      // still arriving is "loading", only a failed load earns the reload line.
       var why = result.reason === 'engine-missing'
-        ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner has not loaded on this screen, so meal ideas are hidden. Reload the page and try again.')
+        ? (_engineLoad === 'failed'
+            ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
+            : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
         : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
       h += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
     } else {
@@ -517,6 +602,9 @@
 
   function mount(slotEl, props) {
     if (!slotEl) return false;
+    // Fire-and-forget: the first paint is honest ("Loading the meal planner…")
+    // and the load's completion repaints through the store listener below.
+    _ensureBridges();
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
 
@@ -660,6 +748,9 @@
       return mount(slotEl, props);
     },
     getContent: function () {
+      // Same loader `mount` starts: a pre-rendered (inspector/modal fallback)
+      // panel must not print a "loading" line that nothing is going to resolve.
+      _ensureBridges();
       return '<div class="hnp">' + _bodyHtml(null) + '</div>';
     }
   };

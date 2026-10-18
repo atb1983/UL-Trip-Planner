@@ -820,7 +820,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // build a plan for THIS trip are different problems, and the third (no
     // trip yet) is the panel's own summary line.
     'panel.hydrationNutrition.basisNoTrip': 'No trip plan yet — set a destination and dates in the Trip Designer and these targets fill in.',
-    'panel.hydrationNutrition.engineMissing': 'The meal planner has not loaded on this screen, so meal ideas are hidden. Reload the page and try again.',
+    'panel.hydrationNutrition.engineMissing': 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.',
+    'panel.hydrationNutrition.engineLoading': 'Loading the meal planner…',
     'panel.hydrationNutrition.planFailed': 'Could not build a meal plan for this trip — check its dates in the Trip Designer.',
     'panel.spaceInvaders.title': 'TRAIL INVADERS',
     'panel.spaceInvaders.aria': 'Trail Invaders arcade game',
@@ -8249,7 +8250,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.colorTint.invaders.credit': 'CRÉDITO',
     'preferences.colorTint.invaders.play': 'Jugar a Trail Invaders',
     'panel.hydrationNutrition.basisNoTrip': 'Todavía no hay un plan de viaje: define un destino y unas fechas en el Diseñador de Viajes y estos objetivos se completarán.',
-    'panel.hydrationNutrition.engineMissing': 'El planificador de comidas no se ha cargado en esta pantalla, así que las ideas de comidas quedan ocultas. Recarga la página e inténtalo de nuevo.',
+    'panel.hydrationNutrition.engineMissing': 'El planificador de comidas no se pudo cargar en esta pantalla, así que las ideas de comidas quedan ocultas. Comprueba tu conexión y recarga.',
+    'panel.hydrationNutrition.engineLoading': 'Cargando el planificador de comidas…',
     'panel.hydrationNutrition.planFailed': 'No se pudo crear un plan de comidas para este viaje: revisa sus fechas en el Diseñador de Viajes.',
     'panel.spaceInvaders.title': 'TRAIL INVADERS',
     'panel.spaceInvaders.aria': 'Juego arcade Trail Invaders',
