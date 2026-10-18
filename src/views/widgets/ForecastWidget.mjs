@@ -328,6 +328,44 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return cond.charAt(0).toUpperCase() + cond.slice(1).toLowerCase();
   }
 
+  /**
+   * Precipitation AMOUNT as renderable text: '5.6 mm', '12 mm', '' when the
+   * payload states none.
+   *
+   * Providers carry `precipMm` as millimetres per 3h block and use `null` (not
+   * 0) for "not measured", so a missing reading must print NOTHING — a "0 mm"
+   * would claim a dry block nobody measured. The app's rain convention is
+   * chance FIRST, amount after ('100% rain chance · 5.6 mm' — same order as the
+   * Conditions card's '60–80% · 8 mm'), which is why this returns the amount
+   * alone for the caller to append rather than a whole sentence.
+   *
+   * One decimal below 10 mm, whole numbers above: a 3h forecast block does not
+   * have 0.1 mm precision at 12 mm. Mirrors the Trip Designer's conditions
+   * tiles (renderers.mjs / environment.mjs) so the two surfaces cannot print a
+   * different amount for one block.
+   */
+  function precipMmText(mm) {
+    var v = Number(mm);
+    if (!isFinite(v) || v <= 0) return '';
+    return (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' mm';
+  }
+
+  /** The day's heaviest 3h precipitation AMOUNT (mm), or null when no slot
+   *  states one. Reads the day's own start/peak/cold slots AND its hourly
+   *  blocks — the same slots every other rain read on this card uses. */
+  function dayPrecipPeak(day) {
+    if (!day || typeof day !== 'object') return null;
+    var peak = null;
+    var take = function (slot) {
+      if (slot && typeof slot.precipMm === 'number' && isFinite(slot.precipMm)
+          && (peak === null || slot.precipMm > peak)) peak = slot.precipMm;
+    };
+    take(day.start); take(day.peak); take(day.cold);
+    var hours = Array.isArray(day.hourly) ? day.hourly : [];
+    for (var i = 0; i < hours.length; i++) take(hours[i] && hours[i].slot);
+    return peak;
+  }
+
   // Relative "last synced" label for the stale hint (offline-app step 5).
   // `ts` is the cached entry's store time (epoch ms) from the stale-data event.
   function _staleAgoLabel(ts) {
@@ -747,7 +785,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   function _dayStats(day) {
-    var stats = { rain: null, wind: null, humidity: null, clouds: null };
+    var stats = { rain: null, wind: null, humidity: null, clouds: null, precipMm: null };
+    stats.precipMm = dayPrecipPeak(day);
     var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
     for (var i = 0; i < hours.length; i++) {
       var slot = hours[i] && hours[i].slot;
@@ -948,7 +987,20 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       setText('fc-hero-cond', _shortCondition(hCond) || '--');
       var grade = _tempGradeClass(temp);
       setAttr('fc-hero-cond', 'class', 'fc-hero-cond fc-grade-' + grade);
-      setText('fc-hero-sub', hRain > 0 ? Math.round(hRain) + '% rain chance' : (hCond ? 'Mostly ' + _shortCondition(hCond) : ''));
+      // Chance leads, AMOUNT follows (same order as the Conditions card): the
+      // hero used to state rain as a probability alone, so a 5.6 mm block and a
+      // trace read identically (user report: "we are missing rain mm"). The
+      // amount comes from the day's own slots, then the live current block.
+      var hMm = dayPrecipPeak(hero);
+      if (hMm === null && weather.current && typeof weather.current.precipMm === 'number') {
+        hMm = weather.current.precipMm;
+      }
+      var hMmText = precipMmText(hMm);
+      var heroSubParts = [];
+      if (hRain > 0) heroSubParts.push(Math.round(hRain) + '% rain chance');
+      else if (hCond) heroSubParts.push('Mostly ' + _shortCondition(hCond));
+      if (hMmText) heroSubParts.push(hMmText);
+      setText('fc-hero-sub', heroSubParts.join(' · '));
       setText('fc-hero-temp', temp != null ? Math.round(temp) + '°' : '--');
       // Theme color grading: the big hero temp tints with the temperature
       // (freezing → cold blue … hot → red), same grade scale as the day cards.
@@ -1176,7 +1228,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               '<span class="fc-hc-time">' + _esc(hTime) + '</span>' +
               '<span class="fc-hc-ico" aria-hidden="true">' + _conditionIcon(hCond, 16) + '</span>' +
               '<span class="fc-hc-temp">' + _esc(hTemp) + '</span>' +
-              '<span class="fc-hc-rain" title="Precipitation chance"><span class="ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>' + _esc(hRain) + '</span>' +
+              // The chip is 66px wide and nowrap, so the amount rides in the
+              // tooltip here (the hero and the day cards state it visibly).
+              '<span class="fc-hc-rain" title="' + _esc('Precipitation chance' + (precipMmText(hSlot.precipMm) ? ' · ' + precipMmText(hSlot.precipMm) : '')) + '"><span class="ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>' + _esc(hRain) + '</span>' +
               '<span class="fc-hc-wind" title="Wind speed"><span class="ico" aria-hidden="true">💨</span>' + _esc(hWind) + '</span>' +
             '</div>';
           }
@@ -1211,6 +1265,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (typeof day.actualLow === 'number') low = day.actualLow;
 
       var maxRain = 0;
+      var maxMm = null;
       var middayCond = '';
       if (day.hourly && day.hourly.length > 0) {
         for (var hi = 0; hi < day.hourly.length; hi++) {
@@ -1222,6 +1277,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             }
             if (typeof hs2.slot.rain === 'number' && hs2.slot.rain > maxRain) {
               maxRain = hs2.slot.rain;
+            }
+            if (typeof hs2.slot.precipMm === 'number' && isFinite(hs2.slot.precipMm)
+                && (maxMm === null || hs2.slot.precipMm > maxMm)) {
+              maxMm = hs2.slot.precipMm;
             }
             if (hi >= 11 && hi <= 13 && hs2.slot && hs2.slot.condition && !middayCond) {
               middayCond = hs2.slot.condition;
@@ -1265,7 +1324,22 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       setAttr('fc-high-' + di, 'class', 'fc-day-high fc-grade-' + grade2);
       setText('fc-low-' + di, low != null ? Math.round(low) + '°' : '--');
       setAttr('fc-low-' + di, 'class', 'fc-day-low fc-grade-' + _tempGradeClass(low));
+      // The day cards stay ONE line (a 5-column grid, 8px type): the chance
+      // keeps the visible label and the amount travels in the title, which is
+      // where a narrow card can state it without wrapping the strip.
+      var dayMm = precipMmText(maxMm);
       setText('fc-rain-' + di, maxRain > 0 ? Math.round(maxRain) + '% rain' : '');
+      var rainEl = slotEl.querySelector('[data-bind="fc-rain-' + di + '"]');
+      if (rainEl) {
+        if (dayMm && maxRain > 0) {
+          var rainTip = Math.round(maxRain) + '% rain chance · ' + dayMm;
+          rainEl.setAttribute('title', rainTip);
+          rainEl.setAttribute('aria-label', rainTip);
+        } else if (rainEl.removeAttribute) {
+          rainEl.removeAttribute('title');
+          rainEl.removeAttribute('aria-label');
+        }
+      }
       // Color-grade the rain read with the day's hazard severity (user
       // request): red for severe, yellow for medium — the rain element is
       // the one affected by the warning.
@@ -2295,4 +2369,4 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
+export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, precipMmText, dayPrecipPeak, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };

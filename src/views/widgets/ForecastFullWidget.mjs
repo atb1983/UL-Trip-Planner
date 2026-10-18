@@ -29,7 +29,7 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, FORECAST_DAYS_SHOWN } from '/js/widgets/ForecastWidget.mjs';
+import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, precipMmText, dayPrecipPeak, FORECAST_DAYS_SHOWN } from '/js/widgets/ForecastWidget.mjs';
 import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 // Shared hazard ACTION CARD kit (user request): markup + styles + Remind /
 // Add-to-calendar wiring live in one module consumed by BOTH forecast
@@ -193,6 +193,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-h-temp{font-family:var(--font-heading,Sora);font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;}'
     + '.fcf-h-details{font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);display:flex;flex-direction:column;gap:1px;margin-top:2px;}'
     + '.fcf-h-details .rain{color:var(--text-accent,#22d3ee);}'
+    + '.fcf-h-details .rain-mm{color:#60a5fa;}'
     + '.fcf-h-details .wind{color:#8494a8;}'
     // margin:0 — neutralize the legacy unscoped _forms.css
     // `button { margin-top:25px }` leak (AGENTS.md §5.2): the chevron is
@@ -420,7 +421,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // return uvi, and pressure is not part of the normalized payload, so a
   // truthful grid shows exactly these four.
   function _dayMaxStats(day) {
-    var stats = { rain: null, wind: null, gust: null, humidity: null, clouds: null };
+    // `precipMm` is the day's heaviest 3h AMOUNT (mm) — a different question
+    // from the probability beside it, and the one that says whether a 100%
+    // chance is a soak or a trace. Read through the compact widget's ONE peak
+    // resolver so both surfaces state the same millimetres.
+    var stats = { rain: null, wind: null, gust: null, humidity: null, clouds: null, precipMm: dayPrecipPeak(day) };
     var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
     for (var i = 0; i < hours.length; i++) {
       var slot = hours[i] && hours[i].slot;
@@ -642,6 +647,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var rain = typeof cur.rain === 'number' ? cur.rain : stats.rain;
     var wind = typeof cur.wind === 'number' ? cur.wind : stats.wind;
     var humidity = typeof cur.humidity === 'number' ? cur.humidity : stats.humidity;
+    // The NOW reading's own amount, then the day's peak: the live block and
+    // the day are different statements, so the live one wins when it exists.
+    var nowMm = precipMmText(typeof cur.precipMm === 'number' ? cur.precipMm : stats.precipMm);
     var main = '<span class="fcf-hero-now-live" aria-hidden="true"></span>' +
       '<span class="fcf-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
       (cond ? '<span class="fcf-hero-now-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' : '') +
@@ -650,7 +658,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var cells = '';
     if (rain != null || wind != null || humidity != null) {
       cells = '<span class="fcf-hero-now-cells">' +
-        (rain != null ? '<span class="fcf-hero-now-cell">🌧️ ' + _esc(Math.round(rain) + '%') + '</span>' : '') +
+        (rain != null ? '<span class="fcf-hero-now-cell">🌧️ ' + _esc(Math.round(rain) + '%' + (nowMm ? ' · ' + nowMm : '')) + '</span>' : '') +
         (wind != null ? '<span class="fcf-hero-now-cell">💨 ' + _esc(Math.round(wind) + ' km/h') + '</span>' : '') +
         (humidity != null ? '<span class="fcf-hero-now-cell">💧 ' + _esc(Math.round(humidity) + '%') + '</span>' : '') +
       '</span>';
@@ -731,7 +739,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var windVal = stats.wind != null ? Math.round(stats.wind) + ' km/h' : '--';
     var humVal = stats.humidity != null ? Math.round(stats.humidity) + '%' : '--';
     var cloudVal = stats.clouds != null ? Math.round(stats.clouds) + '%' : '--';
-    var rainSub = stats.rain != null ? _rainWord(stats.rain) : '';
+    // Chance leads, AMOUNT follows — the sub line is where the peak amount
+    // belongs, so a 100% soak and a 100% trace stop reading the same (user
+    // report: "we are missing rain mm").
+    var rainMmText = precipMmText(stats.precipMm);
+    // A stated amount needs no "Dry" caption (the two would contradict each
+    // other); a probability keeps the word and the amount follows it.
+    var rainWord = (stats.rain != null && (stats.rain > 0 || !rainMmText)) ? _rainWord(stats.rain) : '';
+    var rainSub = rainWord + (rainMmText ? (rainWord ? ' · ' : '') + rainMmText : '');
     var humSub = stats.humidity != null ? _humidityWord(stats.humidity) : '';
     var cloudSub = stats.clouds != null ? _cloudWord(stats.clouds) : '';
     var grid = '<div class="fcf-metrics-grid">' +
@@ -765,12 +780,17 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var temp = typeof slot.temp === 'number' ? Math.round(slot.temp) + '°' : '--';
       var rain = typeof slot.rain === 'number' ? Math.round(slot.rain) + '%' : '--';
       var wind = typeof slot.wind === 'number' ? Math.round(slot.wind) + ' km/h' : '--';
+      // The hour's own 3h amount, on its own detail row: the chance alone made
+      // every wet hour look alike, and the row only exists when the payload
+      // states an amount (never "0 mm").
+      var hourMm = precipMmText(slot.precipMm);
       cards += '<div class="fcf-hour-card">' +
         '<span class="fcf-h-time">' + _esc(time) + '</span>' +
         '<span class="fcf-h-ico" aria-hidden="true">' + _condEmoji(slot.condition) + '</span>' +
         '<span class="fcf-h-temp fcf-grade-' + _tempGrade(slot.temp) + '">' + _esc(temp) + '</span>' +
         '<span class="fcf-h-details">' +
           '<span class="rain">🌧️ ' + _esc(rain) + '</span>' +
+          (hourMm ? '<span class="rain-mm">💧 ' + _esc(hourMm) + '</span>' : '') +
           '<span class="wind">💨 ' + _esc(wind) + '</span>' +
         '</span>' +
       '</div>';
