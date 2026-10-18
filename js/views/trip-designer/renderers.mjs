@@ -1475,23 +1475,49 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
   }
 };
 
-// Shared score-draft resolver (user request 2026-09): normalizes the
-// designer's LIVE state into the exact draft shape atComputeTripScore
-// expects — origin label + canonical effort + trip RANGE (startDate +
-// durationDays). Returns null when the range isn't set yet (no start date),
-// mirroring the env score card's visibility gate. Exposed on window so the
-// dashboard Score widget and the Score full panel resolve the SAME draft.
+// Shared score-draft resolver (user request 2026-09): normalizes a trip into
+// the exact draft shape atComputeTripScore expects — origin label + canonical
+// effort + trip RANGE (startDate + durationDays) + route distance. Returns
+// null when the range isn't set yet (no start date), mirroring the env score
+// card's visibility gate. Exposed on window so every score surface (env card,
+// Active Trip Score widget, Score full panel) resolves the SAME draft.
+//
+// ONE resolver, TWO sources: the argument may be the designer's LIVE state
+// (the env card) or a persisted TRIP DRAFT (the widgets/panels, which have no
+// live state on a cold page load). Both carry these values under the same
+// names — the difference that used to remain was `estimatedDistance` — so the
+// surfaces can no longer feed atComputeTripScore two different shapes and
+// show two different scores for one trip (user report 2026-10-18: "again
+// showing different scores").
 globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
   state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
   if (!state || !state.startDate) return null;
+  // Route distance (km). Route pacing is a real atComputeTripScore deduction,
+  // so omitting it here made the env card score higher than the widget for the
+  // same trip. The alias family has ONE owner (js/trip-distance.mjs): the
+  // designer state carries `distance`, but a deployed draft may carry `km`,
+  // `distanceKm`, `estimatedDistance` or a nested missionParams value — this
+  // call reads them in the canonical precedence instead of re-declaring it.
+  var dist = 0;
+  try {
+    var _tdDist = (typeof window !== 'undefined' && window.TripDistance) ||
+      (typeof globalThis !== 'undefined' && globalThis.TripDistance) || null;
+    if (_tdDist && typeof _tdDist.km === 'function') {
+      var _km = _tdDist.km(state, { fallback: 0 });
+      if (typeof _km === 'number' && isFinite(_km)) dist = _km;
+    }
+  } catch (_) { /* distance is optional; the scorer then charges no pacing */ }
+  var origin = (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : '';
+  if (!origin) origin = state.originName || state.origin || '';
   return {
-    origin: (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : (state.origin || ''),
+    origin: origin,
     startDate: state.startDate,
     durationDays: state.durationDays || 1,
     // Canonical effort derivation (custom-aware) so the activity-adjusted
     // heat/cold ladders grade this trip right (user decision 2026-09).
     intensity: (typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : (state.intensity || 'mod'),
     activity: state.activity || 'hike',
+    distance: dist,
     forecastSource: state.forecastSource || 'live',
     // Trip Weather Envelope (docs/weather-providers.md): the trip-wide
     // weather the score must also weigh — the base branch of the canonical
@@ -1525,6 +1551,13 @@ function _tdOpenScoreFullPanel() {
 globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxRaw) {
   var scoreCard = card.querySelector('#td-env-score-card');
   if (!scoreCard) return;
+  // Which envelope this number was computed with — the guard that lets the
+  // envelope repaint (tdEnvRenderEnvelope) re-render the score exactly ONCE per
+  // landing envelope instead of on every render pass (the pipeline repaints
+  // the score itself right after the envelope strip).
+  try {
+    card.__tdEnvScoreEnvelope = (typeof window !== 'undefined' && window.__tdTripEnvelope) ? window.__tdTripEnvelope : null;
+  } catch (_) { /* frozen card — the repaint guard simply never matches */ }
   if (!state || !state.startDate) {
     scoreCard.hidden = true;
     return;

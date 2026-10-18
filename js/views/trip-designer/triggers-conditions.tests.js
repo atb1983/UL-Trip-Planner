@@ -234,7 +234,128 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'and the pill owner no longer ships the double-escaping entity');
 }
 
-// ─── 6. Source: the strip derives risks and escapes through the one owner ──
+// ─── 6. Min/Max follow the Conditions card's SCOPE, not one live reading ───
+//
+// User report 2026-10-18: the banner said "12–19°C" while this strip's pills
+// said Min 19 / Max 20 — the pills read `getWeatherData().current` (one live
+// observation that does not depend on the trip's day) instead of the SCOPE the
+// card states, so they also never moved when the day chip or the start date
+// changed. They now resolve through tdEnvScopeAggregate, the same seam the card
+// uses, from the same payload (window.__tdLastWeatherData).
+{
+  const sb = buildSandbox({}).sandbox;
+  const state = Object.assign(startedTrip(), { startDate: '2026-08-10T09:00', durationDays: 1 });
+  let scopeCalls = 0;
+  let scopeOut = {
+    wxRaw: null, dayIdx: -1, isNow: false,
+    scopeAgg: { lo: 12, hi: 19, windHi: 9, rainHi: 5 },
+    subDayAgg: null,
+  };
+  sb.tdEnvScopeAggregate = function (s, payload) {
+    scopeCalls++;
+    return scopeOut;
+  };
+  // The live service disagrees on purpose: its current reading is what the
+  // pills used to print (19/20). The payload the card rendered from wins.
+  sb.window.__tdWeatherService = {
+    getWeatherData: function () {
+      return { current: { temp: 19, tempMin: 19, tempMax: 20, wind: 3, rain: 0, uvi: 1 } };
+    },
+  };
+  sb.window.__tdLastWeatherData = {
+    current: { temp: 19, tempMin: 19, tempMax: 20, wind: 3, rain: 0, uvi: 1 },
+    days: [{ start: { temp: 12 }, peak: { temp: 19 }, cold: { temp: 14 } }],
+  };
+  let html = refresh(sb, state);
+  assert(scopeCalls === 1,
+    'the pill set resolves its scope through tdEnvScopeAggregate (got ' + scopeCalls + ' calls)');
+  assert(html.indexOf('>Min Temp</span><span class="td-fc-v"') !== -1
+      && html.indexOf('>12°C<') !== -1,
+    'Min Temp states the SCOPE low (12°C), not the live current reading (19°C)');
+  assert(html.indexOf('>19°C<') !== -1, 'Max Temp states the SCOPE high (19°C)');
+  assert(html.indexOf('>20°C<') === -1,
+    'the live current reading (20°C) never reaches a scope pill');
+
+  // A different scope (the user taps D2, or moves the start date) is a
+  // different answer — the pills are derived per render, never frozen.
+  scopeOut = {
+    wxRaw: null, dayIdx: 1, isNow: false,
+    scopeAgg: { lo: 4, hi: 11, windHi: 34, rainHi: 70 },
+    subDayAgg: null,
+  };
+  html = refresh(sb, state);
+  assert(html.indexOf('>4°C<') !== -1 && html.indexOf('>11°C<') !== -1,
+    'a NEW scope re-derives Min/Max (4°C / 11°C), so a day or start-date change moves them');
+  assert(html.indexOf('>34 km/h<') !== -1,
+    'Windy states the scope peak wind (34 km/h), not the live reading');
+  assert(html.indexOf('>70%<') !== -1, 'Rainy states the scope peak probability (70%)');
+
+  // The NOW scope has no aggregate: the single current reading is the honest
+  // answer there (a current observation has no min/max).
+  scopeOut = { wxRaw: null, dayIdx: -1, isNow: true, scopeAgg: null, subDayAgg: null };
+  html = refresh(sb, state);
+  assert(html.indexOf('>Min Temp</span><span class="td-fc-v"') !== -1,
+    'NOW still states a Min/Max pill from the current reading');
+  assert(html.indexOf('>19°C<') !== -1 && html.indexOf('>20°C<') !== -1,
+    'and that pill pair is the current reading itself (19/20) — no scope to measure');
+}
+
+// ─── 6b. The REAL scope resolver drives the pills end to end ───────────────
+//
+// The group above stubs the seam to pin the contract; this one loads the shipped
+// environment.mjs (tdEnvScopeAggregate + the day/window aggregates) and the real
+// WeatherHazards service, then feeds a day-trip payload whose window runs
+// 12–19°C while the live "current" reading is 19°C. The pills must state 12/19 —
+// the banner's own range — not the current reading.
+{
+  const sb = buildSandbox({}).sandbox;
+  vm.runInContext(stripImports(fs.readFileSync(path.join(DESIGNER_DIR, '..', '..', '..', 'src', 'services', 'WeatherHazards.mjs'), 'utf8')), sb);
+  vm.runInContext(stripImports(fs.readFileSync(path.join(DESIGNER_DIR, 'environment.mjs'), 'utf8')), sb);
+  assert(typeof sb.tdEnvScopeAggregate === 'function',
+    'environment.mjs publishes tdEnvScopeAggregate (precondition)');
+  sb.window.WeatherHazards = sb.WeatherHazards || {
+    filterHourlySlotsInWindow: function (hourly, win, key) {
+      return hourly.filter(function (h) { return h.dt * 1000 >= win.startMs && h.dt * 1000 < win.endMs; });
+    },
+    aggregateSubDayWeather: sb.aggregateSubDayWeather,
+  };
+  sb.tdEnvPreviewDayIndex = function () { return -1; };
+  sb.tdEnvPreviewIsNow = function () { return false; };
+  sb.tdEnvCalendarDayCount = function () { return 1; };
+
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  const start = new Date(base.getTime() + 9 * 3600000);
+  const end = new Date(base.getTime() + 18 * 3600000 + 47 * 60000);
+  sb.tdTripEndDate = function () { return end; };
+  const at = function (h) { return Math.floor((base.getTime() + h * 3600000) / 1000); };
+  const hourly = [
+    { dt: at(9), temp: 12, wind: 8, rain: 5, uvi: 1 },
+    { dt: at(12), temp: 15, wind: 12, rain: 5, uvi: 3 },
+    { dt: at(15), temp: 19, wind: 20, rain: 5, uvi: 2 },
+    { dt: at(18), temp: 16, wind: 9, rain: 5, uvi: 1 },
+  ];
+  sb.window.__tdLastWeatherData = {
+    current: { temp: 19, tempMin: 19, tempMax: 20, wind: 3, rain: 0, uvi: 1 },
+    days: [{ dt: Math.floor(base.getTime() / 1000), hourly: hourly }],
+  };
+  const state = Object.assign(startedTrip(), {
+    startDate: start.toISOString().slice(0, 16),
+    durationDays: 1,
+    startTime: '09:00',
+  });
+  const html = refresh(sb, state);
+  const scope = sb.tdEnvScopeAggregate(state, sb.window.__tdLastWeatherData, { temp: 19 });
+  assert(scope && scope.subDayAgg && Math.round(scope.subDayAgg.tempMin) === 12
+      && Math.round(scope.subDayAgg.tempMax) === 19,
+    'the shipped resolver reads the day window as 12–19 (got '
+      + JSON.stringify(scope && scope.subDayAgg && { lo: scope.subDayAgg.tempMin, hi: scope.subDayAgg.tempMax }) + ')');
+  assert(html.indexOf('>12°C<') !== -1, 'the pills state the BANNER range low (12°C)');
+  assert(html.indexOf('>19°C<') !== -1, 'and its high (19°C), not the current reading');
+  assert(html.indexOf('>20°C<') === -1, 'the live current high (20°C) is never a scope pill');
+}
+
+// ─── 7. Source: the strip derives risks and escapes through the one owner ──
 {
   const src = fs.readFileSync(path.join(DESIGNER_DIR, 'triggers.mjs'), 'utf8');
   const fn = src.slice(src.indexOf('globalThis.tdRefreshDetailConditions'));
@@ -244,6 +365,18 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'the strip derives its risk list from the designer seam (tdEnvDeriveRisks)');
   assert(/tdBuildTripTriggers\(state, risks, _tdTriggersCanvasEl\(strip\)\)/.test(fn),
     'and hands that list (plus the canvas) to the ONE trigger builder');
+
+  // The strip states the card's SCOPE, so every scope change must repaint it.
+  // A day/Now/Trip chip tap re-renders only the Conditions card through this
+  // pipeline — without this call the pills kept the previously selected day's
+  // numbers (user report 2026-10-18).
+  const inspectorSrc = fs.readFileSync(path.join(DESIGNER_DIR, 'inspector.mjs'), 'utf8');
+  const envFn = inspectorSrc.slice(inspectorSrc.indexOf('globalThis.tdRefreshEnvironmentPreview'));
+  const envFnBody = envFn.slice(0, envFn.indexOf('\nglobalThis.'));
+  assert(/tdRefreshDetailConditions\(_detailRoot, state\)/.test(envFnBody),
+    'the conditions pipeline also repaints the Details strip, so a day-scope change moves the pills');
+  assert(/tdEnvScopeAggregate\(state,/.test(envFnBody),
+    'and it resolves the card scope through the SAME helper the pills read');
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

@@ -414,11 +414,52 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     slotEl.addEventListener('click', handler);
   }
 
+  // Live sync — the score is computed from data that lands AFTER the first
+  // paint: the trip weather envelope resolves asynchronously, the forecast
+  // arrives, and the deployed draft can be re-saved while this card is on
+  // screen. The Conditions score card repaints on all of those because the
+  // designer render pipeline owns it; this widget painted once at mount and
+  // kept its pre-arrival number, which is how the two surfaces ended up
+  // showing different scores for one trip (user report 2026-10-18:
+  // "slot-score-at and td-env-score-toggle are again showing different
+  // scores"). Same events, same repaint — the widget no longer freezes at its
+  // mount-time inputs.
+  var _SCORE_SYNC_EVENTS = ['td:trip-envelope-updated', 'td:weather-updated', 'weather:updated', 'at:draft_saved'];
+
+  function _cleanupScoreLiveSync(slotEl) {
+    if (!slotEl || typeof window === 'undefined' || typeof window.removeEventListener !== 'function') return;
+    var handler = slotEl.__scoreSyncHandler;
+    if (handler) {
+      for (var i = 0; i < _SCORE_SYNC_EVENTS.length; i++) {
+        try { window.removeEventListener(_SCORE_SYNC_EVENTS[i], handler); } catch (_) {}
+      }
+    }
+    slotEl.__scoreSyncHandler = null;
+  }
+
+  function _wireScoreLiveSync(slotEl, props) {
+    _cleanupScoreLiveSync(slotEl);
+    if (!slotEl || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    var handler = function () {
+      // A slot that has been unmounted (or re-mounted through another slot)
+      // must not paint over whatever replaced it.
+      if (slotEl.isConnected === false) return;
+      mountScoreWidget(slotEl, props);
+    };
+    slotEl.__scoreSyncHandler = handler;
+    for (var i = 0; i < _SCORE_SYNC_EVENTS.length; i++) {
+      try { window.addEventListener(_SCORE_SYNC_EVENTS[i], handler); } catch (_) {}
+    }
+  }
+
   function mountScoreWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
     slotEl.innerHTML = TEMPLATE;
+    // Wired before any branch returns, so the honest "no forecast yet" empty
+    // state is also the FIRST state of a card that later gets a number.
+    _wireScoreLiveSync(slotEl, props);
 
     // Prefer the LIVE designer trip over the persisted draft (user report:
     // the widget showed 82 while the designer's conditions Trip Score card
@@ -442,22 +483,34 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
             durationDays: live.durationDays || 1,
             intensity: effortGrade(live),
             activity: live.activity || 'hike',
+            distance: Number(live.distance) || 0,
             forecastSource: live.forecastSource || 'live'
           };
         }
       } catch (_) { draft = null; }
     }
     if (!draft) {
-      draft = readTripDraft() || {};
-      // Canonical forecast location (unification): a persisted-draft fallback
-      // must grade the SAME place the Conditions card / Forecast widget
-      // forecast — the trip's envForecastLoc selection — not the raw origin
-      // label. Applied to our own parsed copy only (never a caller's draft).
-      if (typeof window !== 'undefined' && typeof window.tdForecastLocForDraft === 'function') {
-        try {
-          var _canon = window.tdForecastLocForDraft(draft);
-          if (_canon && _canon.label) draft.origin = _canon.label;
-        } catch (_) { /* keep the raw origin */ }
+      // The persisted trip draft goes through the SAME resolver the designer's
+      // Conditions score card uses (window.tdEnvScoreDraft, which accepts a
+      // state OR a draft). Handing atComputeTripScore a RAW draft here is what
+      // made this widget charge route pacing / the real effort grade while the
+      // card did not, so one trip read two scores (user report 2026-10-18).
+      var persisted = readTripDraft();
+      if (persisted && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+        try { draft = window.tdEnvScoreDraft(persisted); } catch (_) { draft = null; }
+      }
+      if (!draft) {
+        draft = persisted || {};
+        // Canonical forecast location (unification): a persisted-draft fallback
+        // must grade the SAME place the Conditions card / Forecast widget
+        // forecast — the trip's envForecastLoc selection — not the raw origin
+        // label. Applied to our own parsed copy only (never a caller's draft).
+        if (typeof window !== 'undefined' && typeof window.tdForecastLocForDraft === 'function') {
+          try {
+            var _canon = window.tdForecastLocForDraft(draft);
+            if (_canon && _canon.label) draft.origin = _canon.label;
+          } catch (_) { /* keep the raw origin */ }
+        }
       }
     }
 
@@ -780,6 +833,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 
   function unmountScoreWidget(slotEl) {
     _clearScoreFullTap(slotEl);
+    _cleanupScoreLiveSync(slotEl);
     if (slotEl) slotEl.innerHTML = '';
   }
 

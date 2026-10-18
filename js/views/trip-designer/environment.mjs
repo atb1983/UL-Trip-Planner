@@ -515,8 +515,52 @@ globalThis.tdForecastLocForDraft = function tdForecastLocForDraft(draft) {
 // call), and read at each point's ETA day (so a multi-day trip is not today's
 // weather projected forward).
 
+// ── ONE publisher for the trip envelope ────────────────────────────
+// `window.__tdTripEnvelope` has MORE readers than the card that paints it:
+// the Trip Score charges one bounded deduction per trip-wide hazard and
+// widens its weather band with this value. The envelope resolves
+// ASYNCHRONOUSLY, after the first paint, so assigning the global alone left
+// whichever score surface painted first holding its pre-envelope number for
+// the rest of the session — the designer/briefing Conditions card and the
+// Score widget beside it could then show two numbers for one trip (user
+// report 2026-10-18: "again showing different scores"). Publishing through
+// this ONE seam assigns the global AND announces the change, so every score
+// surface repaints from the same value instead of trusting its mount-time read.
+globalThis.tdPublishTripEnvelope = function tdPublishTripEnvelope(env) {
+  var next = env || null;
+  if (typeof window === 'undefined') return next;
+  var prev = window.__tdTripEnvelope || null;
+  window.__tdTripEnvelope = next;
+  // Announce only a REAL change: the fetch path republishes on every render
+  // pass, and a no-op announcement would re-render every score surface on each
+  // one. Identity is the signal — the value is rebuilt per trip.
+  if (prev === next) return next;
+  try {
+    if (typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('td:trip-envelope-updated'));
+    }
+  } catch (_) { /* a listener fault must never break the publish */ }
+  return next;
+};
+
 globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
   if (!card || typeof card.querySelector !== 'function') return;
+  // The score card reads the SAME envelope (one bounded deduction per
+  // trip-wide hazard). It is painted before the envelope resolves, so this is
+  // the moment that number becomes true — repaint it here, from the state the
+  // render pipeline last used for THIS card, so the Conditions card and the
+  // Score widget cannot show two numbers for one trip.
+  try {
+    var _envNow = (typeof window !== 'undefined' && window.__tdTripEnvelope) ? window.__tdTripEnvelope : null;
+    // Only when the envelope is NEWER than the one the score was painted
+    // with: the render pipeline calls this on every pass, and re-rendering an
+    // unchanged score would run the canonical scorer twice per paint.
+    if (card.__tdEnvState && typeof tdEnvRenderTripScore === 'function' &&
+        card.querySelector('#td-env-score-card') &&
+        (card.__tdEnvScoreEnvelope || null) !== _envNow) {
+      tdEnvRenderTripScore(card, card.__tdEnvState);
+    }
+  } catch (_) { /* the envelope row below still renders */ }
   var row = card.querySelector('#td-env-envelope');
   var list = card.querySelector('#td-env-envelope-list');
   if (!row || !list) return;
@@ -582,7 +626,8 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
   if (typeof tdTripEnvelopeSamples !== 'function') return null;
   var samples = tdTripEnvelopeSamples(state);
   if (!samples.length) {
-    if (typeof window !== 'undefined') window.__tdTripEnvelope = null;
+    if (typeof tdPublishTripEnvelope === 'function') tdPublishTripEnvelope(null);
+    else if (typeof window !== 'undefined') window.__tdTripEnvelope = null;
     return null;
   }
   var total = samples[samples.length - 1].distKm || 0;
@@ -617,8 +662,9 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
   if (_leadDays > _horizon && typeof tdTripEnvelopeSeasonalNormals === 'function') {
     var _nrm = tdTripEnvelopeSeasonalNormals(state, samples);
     var _out = tdTripEnvelopeResolve(null, _nrm);
+    if (typeof tdPublishTripEnvelope === 'function') tdPublishTripEnvelope(_out);
+    else if (typeof window !== 'undefined') window.__tdTripEnvelope = _out;
     if (typeof window !== 'undefined') {
-      window.__tdTripEnvelope = _out;
       window.__tdTripEnvelopePending = false;
     }
     try {
@@ -696,8 +742,9 @@ globalThis.tdEnvFetchTripEnvelope = function tdEnvFetchTripEnvelope(state, opts)
       ? tdTripEnvelopeSeasonalNormals(state, samples) : null;
     var _resolved = (typeof tdTripEnvelopeResolve === 'function')
       ? tdTripEnvelopeResolve(env, _normals) : env;
+    if (typeof tdPublishTripEnvelope === 'function') tdPublishTripEnvelope(_resolved);
+    else if (typeof window !== 'undefined') window.__tdTripEnvelope = _resolved;
     if (typeof window !== 'undefined') {
-      window.__tdTripEnvelope = _resolved;
       window.__tdTripEnvelopePending = false;
     }
     try {
@@ -1063,6 +1110,86 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
     days: 1
   };
 };;
+
+/* ONE resolver for "which slice of the forecast is on screen".
+ *
+ * The Conditions card states a SCOPE — the NOW reading, one selected day, the
+ * whole trip window, or a trip whose window fits inside one calendar day — and
+ * every number on it (banner range, wind/rain tiles, hazards) is that scope's.
+ * Any other surface that quotes the same numbers has to resolve the SAME scope
+ * from the SAME payload, or it quotes a different moment: the Details condition
+ * strip read `getWeatherData().current` directly and printed Min 19 / Max 20
+ * under a banner that said 12–19, and its pills never moved when the day chip or
+ * the start date changed (user report 2026-10-18).
+ *
+ * Returns { wxRaw, dayIdx, isNow, scopeAgg, subDayAgg }. Callers keep their own
+ * payload choice (the card only feeds a payload that covers the selected
+ * location) and pass the unified CURRENT reading as wxAll — it is the last
+ * fallback for a payload that carries no per-day numbers.
+ */
+globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAll) {
+  var out = { wxRaw: wxRaw || null, dayIdx: -1, isNow: false, scopeAgg: null, subDayAgg: null };
+  if (!state) return out;
+  out.dayIdx = (typeof globalThis.tdEnvPreviewDayIndex === 'function')
+    ? globalThis.tdEnvPreviewDayIndex(state) : -1;
+  out.isNow = (typeof globalThis.tdEnvPreviewIsNow === 'function')
+    ? globalThis.tdEnvPreviewIsNow(state) : false;
+  // NOW has no aggregate at all: a current observation has no min/max, so a
+  // window or day range here would be a fact about other moments wearing this
+  // one's label.
+  if (wxAll && !out.isNow && typeof globalThis.tdEnvDayAggregate === 'function'
+      && typeof globalThis.tdEnvWindowAggregate === 'function') {
+    out.scopeAgg = (out.dayIdx >= 0)
+      ? globalThis.tdEnvDayAggregate(state, wxRaw, wxAll, out.dayIdx)
+      : globalThis.tdEnvWindowAggregate(state, wxRaw, wxAll);
+    // A selected day the payload cannot describe leaves the scope UN-narrowed
+    // (the caller's own values) rather than borrowing another day's numbers or
+    // a window range that would be mislabelled as this day's.
+  }
+  // ONE-CALENDAR-DAY trip window scoping: the TRIP scope states the WINDOW's own
+  // coldest→warmest from the hours INSIDE it, rather than whole-day peaks or
+  // out-of-window extremes.
+  //
+  // The gate is the trip's SHAPE — does its own window cross midnight? — not its
+  // stored duration. Keying it on durationDays < 1 excluded a DAY trip
+  // (durationDays 1, ending sunset-ish the SAME day), whose TRIP scope then fell
+  // through to the live current reading while a 2h trip got a range (user report:
+  // "clicking TRIP on a non-overnight trip shows the now").
+  //
+  // The window comes from the SAME end resolver the rest of the app uses
+  // (tdTripEndDate: sunset-aware for a 1-day plan, the overnight end for an
+  // overnight one), NOT start + durationDays — for durationDays 1 that formula
+  // runs a full 24h into the next morning and would summarise the night.
+  if (!out.scopeAgg && state.startDate && wxAll
+      && typeof globalThis.tdTripEndDate === 'function'
+      && typeof globalThis.tdEnvPayloadDayFor === 'function') {
+    var _wh = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+    var _start = new Date(state.startDate);
+    var _end = globalThis.tdTripEndDate(state);
+    if (_wh && _end && !isNaN(_start.getTime()) && !isNaN(_end.getTime())
+        && _end.getTime() > _start.getTime()
+        && globalThis.tdEnvDateKey(_start) === globalThis.tdEnvDateKey(_end)) {
+      var _win = {
+        startMs: _start.getTime(),
+        endMs: _end.getTime(),
+        startKey: globalThis.tdEnvDateKey(_start),
+        endKey: globalThis.tdEnvDateKey(_end),
+        subDay: true,
+      };
+      // Resolved BY DATE: payload days[0] is TODAY, so a trip starting tomorrow
+      // would otherwise filter tomorrow's window against today's hours and drop
+      // back to the live reading.
+      var _day = globalThis.tdEnvPayloadDayFor(wxRaw, _win.startKey, 0);
+      if (_day && Array.isArray(_day.hourly) && _day.hourly.length
+          && typeof _wh.filterHourlySlotsInWindow === 'function'
+          && typeof _wh.aggregateSubDayWeather === 'function') {
+        var _slots = _wh.filterHourlySlotsInWindow(_day.hourly, _win, _win.startKey);
+        if (_slots && _slots.length) out.subDayAgg = _wh.aggregateSubDayWeather(_slots);
+      }
+    }
+  }
+  return out;
+};
 
 /* Day NAME for a date-bearing label (recommended start / return pills). It
  * NAMES the day — '' for today (a bare clock time is unambiguous), "tomorrow"

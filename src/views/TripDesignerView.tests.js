@@ -7381,6 +7381,9 @@ async function runTests() {
   await tester.group('Conditions Preview: empty state clears after a start-date update', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // The distance alias family's ONE owner, as the page loads it: the score
+    // draft reads route distance through this bridge (never a private chain).
+    loadModuleIntoWindow('js/trip-distance.mjs', sb.sandbox.window);
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
@@ -7466,12 +7469,23 @@ async function runTests() {
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
       origin: 'Sierra', originName: 'Sierra', destination: 'Bighorn',
       startDate: '2099-08-14T06:00', durationDays: 2,
+      activity: 'walk', intensity: 'low', distance: 18,
     }));
     const derived = sb.sandbox.window.ConditionsPreview._deriveState();
     t.assert(derived && derived.startDate === '2099-08-14T06:00',
       'derive-state: incomplete scratch (origin, no startDate) falls back to the draft startDate (got ' + (derived && derived.startDate) + ')');
     t.assert(derived && derived.origin === 'Sierra',
       'derive-state: falls back to the draft origin too (got ' + (derived && derived.origin) + ')');
+    // The SCORE inputs must survive the draft→state mapping: without them
+    // tdEnvScoreDraft graded this surface as a default hike at the default
+    // effort with no route pacing, while the Score widget graded the draft's
+    // real values — the same trip, two scores (user report 2026-10-18).
+    t.assert(derived && derived.activity === 'walk' && derived.intensity === 'low'
+      && derived.distance === 18,
+      'derive-state: activity, effort and route distance survive (got '
+        + JSON.stringify({ a: derived && derived.activity, i: derived && derived.intensity, d: derived && derived.distance }) + ')');
+    t.assert(derived && Array.isArray(derived.destinations),
+      'derive-state: destination labels are carried for a destination-<n> forecast selection');
 
     // (h) A COMPLETE live scratch state (origin + startDate) still wins —
     //     the briefing reflects in-progress designer edits (same trip).
@@ -11845,16 +11859,20 @@ async function runTests() {
   // User request: the hover-revealed "Lo … · Hi …" pair is RETIRED from the
   // Conditions banner — the banner temp already states the window range, so the
   // pair only repeated it. What survives is the wind/rain metrics row and the
-  // contracts around it: the reveal target is the whole weather GRID, the hide
-  // is by OPACITY, and a pointerless device states the metrics instead.
-  // Absence is pinned at every layer it could survive in: the template, the
-  // renderer's binding, the stylesheet, and the i18n dictionary.
+  // contracts around it: it sits UNDER the temperature (not beside it), it is
+  // COLLAPSED at rest and disclosed by the CARD hover, and a pointerless device
+  // states the metrics instead. Absence is pinned at every layer it could
+  // survive in: the template, the renderer's binding, the stylesheet, and the
+  // i18n dictionary.
   await tester.group('Conditions banner: the lo/hi pair is gone, the hover reveal is not', (t) => {
     // ── Structural contract (the mock DOM has no CSS engine) ────────────────
-    const sideIdx = mjsSrc.indexOf('class="td-env-wx-side"');
+    const mainIdx = mjsSrc.indexOf('class="td-env-wx-main"');
+    const feelIdx = mjsSrc.indexOf('class="td-env-wx-feel"');
     const metricsIdx = mjsSrc.indexOf('class="td-env-wx-metrics"');
-    t.assert(sideIdx !== -1 && metricsIdx > sideIdx,
-      'the banner right side still holds the metrics row');
+    t.assert(mainIdx !== -1 && feelIdx > mainIdx && metricsIdx > feelIdx,
+      'the wind/rain metrics sit UNDER the temperature reading, inside the main column');
+    t.assert(mjsSrc.indexOf('class="td-env-wx-side"') === -1 && !/\.td-env-wx-side/.test(htmlSrc),
+      'the banner has no right-hand side column any more — the inline pair is what made it busy');
     t.assert(mjsSrc.indexOf('td-env-wx-hilo') === -1 && mjsSrc.indexOf('env-temp-range') === -1,
       'the template ships NEITHER the pair class nor its binding');
     t.assert(!/td-env-wx-hilo/.test(htmlSrc) && !/env-temp-range/.test(htmlSrc),
@@ -11867,19 +11885,21 @@ async function runTests() {
     // inside the banner any more; the banner holds the reading and the band
     // caption scopes it.
     t.assert(mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') !== -1
-      && mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') < sideIdx,
+      && mjsSrc.indexOf('class="td-env-band-cap td-env-cond-cap"') < mainIdx,
       'the caption moved OUT of the banner into the band cap (the scope attribution)');
-    t.assert(/\.td-env-wx-side\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc),
-      'the banner right side is a ROW, so the metrics share one line with the reading');
     // The reveal target is the CARD (user report: "trip condition's card got
     // some hidden and showing elements depending on where we hover over … can we
     // unify them … when we hover over the whole card we show all the hidden
-    // elements at once"), and the wind/rain metrics ride it (user request: "hide
-    // the wind and rain sections unless we hover over"). Hidden by OPACITY, so
-    // the box they occupy is reserved and revealing them shifts nothing.
+    // elements at once"), and the wind/rain metrics ride it (user request: "show
+    // the wind and rain sections under the temperature (and only when we hover
+    // over the card)"). COLLAPSED at rest, so the resting banner reserves no
+    // empty row for a row the reader cannot see.
     t.assert(/\.td-canvas-env-card:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?opacity:\s*1/.test(htmlSrc)
       && /\.td-env-wx-metrics\s*\{[^}]*opacity:\s*0/.test(htmlSrc),
       'hovering the CARD reveals the wind/rain metrics, hidden at rest by OPACITY');
+    t.assert(/\.td-env-wx-metrics\s*\{[^}]*max-height:\s*0/.test(htmlSrc)
+      && /\.td-canvas-env-card:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?max-height:\s*200px/.test(htmlSrc),
+      'and the row is COLLAPSED at rest (max-height 0), expanding beneath the temperature on hover');
     // ONE trigger for every hidden line in the card. Each of the three used to
     // be its own strip's hover, so the card revealed detail one piece at a time
     // depending on where the pointer happened to sit — and a keyboard user had to
@@ -11918,7 +11938,7 @@ async function runTests() {
     t.assert(htmlSrc.indexOf('#td-canvas-env:hover') === -1
       && htmlSrc.indexOf('td-briefing-env') === -1,
       'the card trigger names the CLASS only — both mounts (canvas + Briefing clone) share it');
-    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{\s*opacity:\s*1/.test(htmlSrc),
+    t.assert(/@media\s*\(hover:\s*none\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{[\s\S]{0,120}?opacity:\s*1/.test(htmlSrc),
       'a device with no pointer states the metrics instead of hiding them behind a hover it cannot do');
     t.assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]{0,120}?\.td-env-wx-metrics\s*\{\s*transition:\s*none/.test(htmlSrc),
       'reduced motion drops the reveal transition');
@@ -17171,6 +17191,9 @@ async function runTests() {
   await tester.group('Conditions Preview: tdEnvScoreDraft is the single score-draft source (live state first)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    // Load the real distance owner so the draft's distance comes from the
+    // canonical precedence (js/trip-distance.mjs), exactly as in the page.
+    loadModuleIntoWindow('js/trip-distance.mjs', sb.sandbox.window);
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
@@ -17186,6 +17209,7 @@ async function runTests() {
     st.startDate = '2026-08-10T06:00';
     st.durationDays = 3;
     st.activity = 'hike';
+    st.distance = 12;
     st.forecastSource = 'live';
     const d = sb.sandbox.tdEnvScoreDraft(st);
     t.assert(d && d.startDate === '2026-08-10T06:00' && d.durationDays === 3,
@@ -17199,6 +17223,32 @@ async function runTests() {
     const bridgeDraft = sb.sandbox.window.tdEnvScoreDraft ? sb.sandbox.window.tdEnvScoreDraft() : null;
     t.assert(bridgeDraft && bridgeDraft.startDate === st.startDate && bridgeDraft.durationDays === st.durationDays,
       'window.tdEnvScoreDraft() (widgets) resolves the same live-state draft as the card');
+    t.assert(d && d.distance === 12,
+      'draft carries the route distance — atComputeTripScore charges route pacing, so omitting it made the card score above the widget (got ' + (d && d.distance) + ')');
+
+    // A PERSISTED trip draft (the Active Trip widget / full panel resolve one
+    // when the designer is not mounted) goes through the SAME resolver, which
+    // must produce the same values as the live state for one trip.
+    const tripDraft = {
+      origin: st.origin, originName: st.originName,
+      startDate: st.startDate, durationDays: st.durationDays,
+      activity: 'hike', intensity: 'mod', distance: 12, forecastSource: 'live'
+    };
+    const fromDraft = sb.sandbox.tdEnvScoreDraft(tripDraft);
+    t.assert(fromDraft && d
+      && fromDraft.startDate === d.startDate
+      && fromDraft.durationDays === d.durationDays
+      && fromDraft.activity === d.activity
+      && fromDraft.intensity === d.intensity
+      && fromDraft.distance === d.distance
+      && fromDraft.origin === d.origin,
+      'a persisted trip draft resolves the SAME score draft as the live state (the two surfaces cannot split)');
+    t.assert(sb.sandbox.tdEnvScoreDraft(Object.assign({}, tripDraft, {
+      distance: undefined, estimatedDistance: 9
+    })).distance === 9,
+      'a deployed draft\'s estimatedDistance is the distance the canonical scorer sees');
+    t.assert(sb.sandbox.tdEnvScoreDraft({ origin: 'X', durationDays: 1 }) === null,
+      'a draft without a startDate still resolves to null (no range to score)');
   });
 
   // Group 15b6 — No-forecast empty-strip copy (user report): after picking
@@ -17756,6 +17806,84 @@ async function runTests() {
       'lead tier: the strip says which range the near days asked for (got "'
         + (list && list.textContent) + '")');
     w.window.__tdTripEnvelope = null;
+  });
+
+  // User report 2026-10-18 ("slot-score-at and td-env-score-toggle are again
+  // showing different scores"): the envelope resolves AFTER the first paint and
+  // only the envelope strip was repainted, so whichever score surface painted
+  // first kept its pre-envelope number. The envelope now publishes through ONE
+  // seam that announces the change, and the score card repaints from the state
+  // its own pipeline rendered with.
+  await tester.group('Conditions Preview: the trip envelope announces itself and repaints the score card', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    const w = sb.sandbox;
+    sb.canvas && w.window.globalMountTripDesignerView(sb.canvas);
+    const events = [];
+    w.window.CustomEvent = function (type) { this.type = type; };
+    w.window.dispatchEvent = function (ev) { events.push(ev && ev.type); };
+    const announcements = function () {
+      return events.filter(function (e) { return e === 'td:trip-envelope-updated'; }).length;
+    };
+
+    const env = { basis: 'forecast', samples: 3, hazards: [], entries: [] };
+    w.tdPublishTripEnvelope(env);
+    t.assert(w.window.__tdTripEnvelope === env,
+      'the publisher writes the ONE global every score surface reads');
+    t.assert(announcements() === 1,
+      'a new envelope is announced once (got ' + announcements() + ')');
+    w.tdPublishTripEnvelope(env);
+    t.assert(announcements() === 1,
+      'republishing the same value does not re-render every score surface (got ' + announcements() + ')');
+    w.tdPublishTripEnvelope(null);
+    t.assert(w.window.__tdTripEnvelope === null && announcements() === 2,
+      'clearing the envelope is announced too — its deductions have to come back off');
+
+    const card = sb.canvas.querySelector('#td-canvas-env');
+    const st = w.window.__tripDesignerState;
+    w.window.__tdTripEnvelope = env;
+    w.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(card && card.__tdEnvState === st,
+      'the render pipeline remembers which state THIS card was rendered from');
+
+    // A later envelope change repaints the score from that same state — never
+    // from tdGetState() (a Briefing card beside a live designer would grade a
+    // different trip than the one it is showing).
+    const repaints = [];
+    const realRender = w.tdEnvRenderTripScore;
+    w.tdEnvRenderTripScore = function (c, state) { repaints.push({ card: c, state: state }); };
+    // The SAME envelope must not re-render the score a second time per paint
+    // (the pipeline repaints it itself right after this strip).
+    w.tdEnvRenderEnvelope(card);
+    t.assert(repaints.length === 0,
+      'an unchanged envelope does not re-render the score on every pass (got ' + repaints.length + ')');
+    // A LANDED envelope is a different value — that one must repaint.
+    w.window.__tdTripEnvelope = { basis: 'forecast', samples: 2, hazards: [], entries: [] };
+    w.tdEnvRenderEnvelope(card);
+    t.assert(repaints.length === 1 && repaints[0].card === card && repaints[0].state === st,
+      'a landing envelope re-renders the score card from the card\u2019s own state');
+    w.tdEnvRenderTripScore = realRender;
+
+    // And the fetch path goes through the seam, so a landing envelope reaches
+    // the widget beside the card as well (it listens for the same event).
+    w.window.API = { rpc() { return Promise.resolve({}); } };
+    w.window.cachedRpc = function () {
+      return Promise.resolve({ days: [{ actualLow: 4, actualHigh: 14 }] });
+    };
+    const before = announcements();
+    st.startDate = new Date(Date.now() + 3 * 86400000).toISOString();
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    st.routeWaypoints = [
+      { lat: 54.45, lon: -3.05, name: 'Start' },
+      { lat: 54.60, lon: -3.05, name: 'Base Camp', pointType: 'shelter' },
+    ];
+    return w.tdEnvFetchTripEnvelope(st, { forceRefresh: true }).then((fetched) => {
+      t.assert(fetched && w.window.__tdTripEnvelope === fetched,
+        'the fetch publishes its result through the same seam');
+      t.assert(announcements() === before + 1,
+        'a landing envelope is announced exactly once (got ' + (announcements() - before) + ')');
+    });
   });
 
   // Group — the reuse rule is what the number of calls is made of. The 50 km

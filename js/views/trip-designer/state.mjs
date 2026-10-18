@@ -925,17 +925,18 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
       <div class="td-env-band-body">
     <!-- Weather detail rows (v2 — user request): banner + stat tiles merged
-         into ONE compact hero row. Wind and rain are inline metrics on the
-         right side instead of a separate 3-column tile grid below. -->
+         into ONE compact hero row. Wind and rain sit UNDER the temperature
+         reading (user request 2026-10-18: the right-hand pair made the banner
+         busy), disclosed by the card hover and collapsed to zero height until
+         then, so the resting banner is just icon + temperature + feels-like. -->
     <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid" hidden>
       <div class="td-env-wx-banner td-env-wx-hero" id="td-env-wx-banner">
         <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgThermometer || ''}</span>
         <span class="td-env-wx-main">
           <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
-        </span>
-        <span class="td-env-wx-side">
-          <!-- v2 inline metrics (was .td-env-wx-tiles grid below banner) -->
+          <!-- Wind + rain, revealed under the temperature on card hover. NOT
+               inline on the right: the pair competed with the reading. -->
           <span class="td-env-wx-metrics">
             <span class="td-env-wx-tile">
               <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}</span>

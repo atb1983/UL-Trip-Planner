@@ -138,6 +138,10 @@ function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
+  // The widget now repaints on the SAME window events the Conditions score
+  // card does, so the sandbox records listeners instead of ignoring them —
+  // otherwise "wire" and "wire twice" are indistinguishable here.
+  const winListeners = {};
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
@@ -145,7 +149,13 @@ function buildSandbox(opts) {
       removeItem() {},
     },
     navigator: { language: locale + '-XX' },
-    addEventListener() {},
+    addEventListener(type, fn) {
+      (winListeners[type] = winListeners[type] || []).push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!winListeners[type]) return;
+      winListeners[type] = winListeners[type].filter(function (f) { return f !== fn; });
+    },
     console: console,
     PluginKeyAvailability: opts.pluginKeyAvailability || undefined,
     __tdWeatherService: opts.__tdWeatherService,
@@ -155,6 +165,8 @@ function buildSandbox(opts) {
     tdGetState: opts.tdGetState,
     tdEnvSelectedLocLabel: opts.tdEnvSelectedLocLabel,
     tdIntensityFor: opts.tdIntensityFor,
+    tdEnvScoreDraft: opts.tdEnvScoreDraft,
+    tdDraftKey: opts.tdDraftKey,
     DemoDataDialog: opts.demoDataDialog,
     globalShowSharedModal: opts.globalShowSharedModal,
     globalOpenPreferencesModal: opts.globalOpenPreferencesModal,
@@ -170,7 +182,14 @@ function buildSandbox(opts) {
     Date: Date,
   };
   vm.createContext(sb);
-  return { sandbox: sb };
+  return {
+    sandbox: sb,
+    winListeners: winListeners,
+    dispatch: function (type) {
+      const list = (winListeners[type] || []).slice();
+      list.forEach(function (fn) { fn({ type: type }); });
+    },
+  };
 }
 
 async function runTests() {
@@ -246,6 +265,50 @@ async function runTests() {
       'breakdown renders the canonical deduction rows');
     t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'Demo data',
       'live canonical score is not branded as demo data');
+  });
+
+  // User report 2026-10-18: this widget and the designer's Conditions score
+  // card showed different numbers for ONE trip. The card resolved a live-state
+  // draft (tdEnvScoreDraft), while this widget's fallback handed the canonical
+  // scorer the RAW persisted draft — which carries route distance and the real
+  // effort grade, so only this surface charged route pacing. The persisted
+  // draft must go through the SAME resolver.
+  await tester.group('persisted draft resolves through the shared score-draft resolver', (t) => {
+    const STORED = {
+      origin: 'Test City', startDate: '2026-08-10T06:00', durationDays: 3,
+      activity: 'bike', intensity: 'high', distance: 60
+    };
+    const resolved = [];
+    const received = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': JSON.stringify(STORED) },
+      tdEnvScoreDraft: function (source) {
+        resolved.push(source || null);
+        // The real resolver answers null for the no-argument (live state)
+        // call on a cold page, and normalizes the draft it IS given.
+        if (!source) return null;
+        return {
+          origin: source.origin, startDate: source.startDate, durationDays: source.durationDays,
+          activity: source.activity, intensity: source.intensity,
+          distance: source.distance, forecastSource: 'live'
+        };
+      },
+      atComputeTripScore: function (draft) {
+        received.push(draft);
+        return { score: 64, hasLiveWeather: true, deductions: [] };
+      },
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(resolved.length === 2 && resolved[0] === null && resolved[1] && resolved[1].distance === 60,
+      'the live-state call comes first, then the persisted draft is offered to the resolver');
+    t.assert(received.length === 1 && received[0] && received[0].distance === 60
+      && received[0].activity === 'bike' && received[0].durationDays === 3,
+      'the canonical scorer receives the RESOLVED draft (route distance + real effort), not the raw stored blob');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '64',
+      'and the dial shows the canonical score');
   });
 
   // User report (2026-09): the widget dial read 82 while its own breakdown
@@ -798,6 +861,50 @@ async function runTests() {
       'score unchanged (gear penalty kept)');
     t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '-25',
       'footer total counts the gear penalty (12 + 13)');
+  });
+
+  // User report 2026-10-18 ("slot-score-at and td-env-score-toggle are again
+  // showing different scores"): the Conditions card repaints whenever the trip
+  // weather envelope / forecast / deployed draft changes, because the designer
+  // render pipeline owns it. This widget painted ONCE at mount, so it kept the
+  // number it computed before that data landed. Both surfaces must now answer
+  // the same events.
+  await tester.group('live sync: the dial recomputes when the trip data lands after mount', (t) => {
+    let envelopeLanded = false;
+    let calls = 0;
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","startDate":"2026-08-10T06:00","durationDays":2}' },
+      atComputeTripScore: function () {
+        calls++;
+        return { score: envelopeLanded ? 72 : 90, hasLiveWeather: true, deductions: [] };
+      },
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '90',
+      'first paint scores the data available at mount');
+    t.assert((sb.winListeners['td:trip-envelope-updated'] || []).length === 1,
+      'mount subscribes to the trip-envelope announcement');
+    t.assert((sb.winListeners['at:draft_saved'] || []).length === 1,
+      'mount subscribes to the deployed-draft announcement');
+
+    envelopeLanded = true;
+    sb.dispatch('td:trip-envelope-updated');
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '72',
+      'the dial follows the envelope repaint (was frozen on the mount-time number)');
+    t.assert(calls === 2,
+      'the repaint RE-RAN the canonical scorer instead of reformatting the old number');
+    t.assert((sb.winListeners['td:trip-envelope-updated'] || []).length === 1,
+      'the repaint re-wires WITHOUT stacking a second subscription');
+
+    const before = calls;
+    sb.sandbox.window.unmountScoreWidget(slot);
+    t.assert((sb.winListeners['td:trip-envelope-updated'] || []).length === 0,
+      'unmount detaches the live sync');
+    sb.dispatch('td:trip-envelope-updated');
+    t.assert(calls === before, 'a detached widget does not recompute');
   });
 
   await tester.group('unmount clears the slot', (t) => {
