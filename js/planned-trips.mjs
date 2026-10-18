@@ -473,6 +473,14 @@ if (typeof window !== 'undefined') {
   window.PlannedTrips = Object.freeze({
     KEY: STORE_KEY,
     MAX: MAX,
+    // The fixed colour vocabulary, published so an inlined include can offer
+    // the SAME list the store validates `color` against. It has to cross this
+    // bridge because the store is a module script: a bare `COLOR_PALETTE`
+    // read from the panel resolves in a test sandbox (both files evaluated in
+    // one scope) but is a ReferenceError in the browser, which killed the
+    // future-trip form mount. A FROZEN COPY, not the store's own array: a
+    // consumer must not be able to widen the vocabulary `cleanColor` accepts.
+    palette: Object.freeze(COLOR_PALETTE.slice()),
     list: list,
     get: get,
     refresh: refresh,

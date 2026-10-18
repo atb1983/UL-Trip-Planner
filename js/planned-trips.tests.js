@@ -342,6 +342,13 @@ async function run() {
     t(bridgeShape(bridge), 'the bridge exposes the documented verbs (and the store key)');
     t(bridge.KEY === 'td_planned_trips', 'the bridge names the real device key');
     t(Object.isFrozen(bridge), 'and it is frozen — a consumer cannot replace a verb');
+    // The colour vocabulary crosses this bridge too: the panel is an inlined
+    // include that cannot import the const, and a bare `COLOR_PALETTE` read in
+    // the browser is a ReferenceError that took the future-trip form down with
+    // it. Frozen COPY — a consumer must not widen what cleanColor accepts.
+    t(Array.isArray(bridge.palette) && bridge.palette.join(',') === 'accent,success,warning,critical,indigo,purple',
+      'the palette crosses the bridge (the form\u2019s colour select reads the store\u2019s own list)');
+    t(Object.isFrozen(bridge.palette), 'and the palette is frozen — a consumer cannot widen the vocabulary');
     const off = PT.subscribe(() => {});
     t(typeof off === 'function', 'subscribe answers an unsubscribe function even with no bus events');
   }
