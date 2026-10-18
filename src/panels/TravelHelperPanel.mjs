@@ -1858,6 +1858,21 @@
     return api.triageCatalogRecords ? api.triageCatalogRecords(state) : [];
   }
 
+  /** A COPY of `list`, ordered by the label the reader actually sees.
+   *  Copy rather than in-place: `HELPER_TRIAGE` is the catalogue's own export,
+   *  and sorting it here would reorder the tree for every other reader. The
+   *  order used to be the tree's declaration order, which followed the
+   *  catalogue's own history (head, torso, limbs … camp, storm, nav, water,
+   *  bike, gear) — nothing a reader can predict, so the first question now reads
+   *  alphabetically in the active locale (user request 2026-10-18). */
+  function _triageSortedByLabel(list, labelOf) {
+    return (list || []).slice().sort(function (a, b) {
+      var la = labelOf(a);
+      var lb = labelOf(b);
+      return la < lb ? -1 : (la > lb ? 1 : 0);
+    });
+  }
+
   /** The triage view's body. Split out from the view wrapper so a press can
    *  repaint ONE container: the surrounding sheet, its scroll position and the
    *  reader's place in it all survive, which an `innerHTML` rewrite of the whole
@@ -1871,10 +1886,13 @@
     var question = '';
     var options = '';
     var trail = '';
+    var trailEmoji = '';
 
     if (step === 'location') {
       question = _t('travelHelper.triage.askLocation', 'Where is the problem?');
-      var locations = api.HELPER_TRIAGE;
+      var locations = _triageSortedByLabel(api.HELPER_TRIAGE, function (loc) {
+        return _t('travelHelper.triage.loc.' + loc.id, loc.id);
+      });
       for (var i = 0; i < locations.length; i++) {
         var loc = locations[i];
         // A location nothing on this trip can answer is not offered: the first
@@ -1889,17 +1907,27 @@
       var chosen = api.triageLocation(state.location);
       question = _t('travelHelper.triage.askSymptom', 'What is happening?');
       trail = _t('travelHelper.triage.loc.' + state.location, state.location);
-      var symptoms = (chosen && chosen.symptoms) || [];
+      trailEmoji = (chosen && chosen.emoji) ? _emojiGlyph(chosen.emoji) : '';
+      // The questions are ordered by their labels too: a reader looking for
+      // "Overheating" should not have to know where it sat in the catalogue's
+      // declaration.
+      var symptoms = _triageSortedByLabel((chosen && chosen.symptoms) || [], function (sym) {
+        return _t('travelHelper.triage.symptom.' + sym.id, sym.id);
+      });
       for (var s = 0; s < symptoms.length; s++) {
-        options += _triageOptionHtml('data-tvh-triage-sym', symptoms[s].id, '',
+        options += _triageOptionHtml('data-tvh-triage-sym', symptoms[s].id,
+          api.triageSymptomEmoji ? api.triageSymptomEmoji(state.location, symptoms[s].id) : '',
           _t('travelHelper.triage.symptom.' + symptoms[s].id, symptoms[s].id));
       }
     } else if (step === 'severity') {
       var sym = api.triageSymptom(state.location, state.symptom);
       question = _t('travelHelper.triage.askSeverity', 'How bad is it?');
+      // Severity keeps its DECLARED order (trickle before heavy): it is a scale,
+      // not a list of words, so alphabetising it would only obscure the ramp.
       var sevs = (sym && sym.severity) || [];
       for (var v = 0; v < sevs.length; v++) {
-        options += _triageOptionHtml('data-tvh-triage-sev', sevs[v], '',
+        options += _triageOptionHtml('data-tvh-triage-sev', sevs[v],
+          api.triageSeverityEmoji ? api.triageSeverityEmoji(sevs[v]) : '',
           _t('travelHelper.triage.severity.' + sevs[v], sevs[v]));
       }
     } else {
@@ -1922,7 +1950,9 @@
     var html = '<div class="tvh-triage-head">' +
       '<div class="tvh-triage-title">' +
         _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</div>' +
-      (trail ? '<div class="tvh-triage-trail">' + _esc(trail) + '</div>' : '') +
+      (trail ? '<div class="tvh-triage-trail">' +
+        (trailEmoji ? '<span class="tvh-triage-trail-ico" aria-hidden="true">' + trailEmoji + '</span>' : '') +
+        _esc(trail) + '</div>' : '') +
       '<div class="tvh-triage-q">' + _esc(question) + '</div>' +
       (step === 'location' ? '<div class="tvh-triage-lead">' +
         _esc(_t('travelHelper.triage.lead', 'Answer two or three questions and we will show you the advice that fits this trip.')) +

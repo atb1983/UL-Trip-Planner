@@ -766,6 +766,14 @@
   font-weight: 600;
   color: var(--accent, #7c9cff);
 }
+/* The picked location's glyph, carried into the question it scopes (step 2 only
+   had words before). It is a text glyph, not an image: no box, no baseline
+   jump, and `aria-hidden` because the trail's own label already names it. */
+.tvh-triage-trail-ico {
+  margin-right: 4px;
+  font-size: 11px;
+  line-height: 1;
+}
 .tvh-triage-q {
   margin-top: 6px;
   font-size: 13px;
