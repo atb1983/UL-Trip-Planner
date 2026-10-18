@@ -510,6 +510,66 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'and repaints through the SAME function, handing over the payload that landed');
 }
 
+// ─── 6g. A payload that STATES NOTHING cannot end the chain ────────────────
+//
+// "Has a current object" is not the same question as "can answer with a
+// number". A pending or other-place payload arrives as `{ current: {}, days: [] }`
+// or `{ current: { temp: null } }`; accepting it by shape alone made it the
+// answer, blanked every weather pill, and — because it counted as a source —
+// stopped the search before the payloads that COULD answer. That is the shape
+// the strip was in while the gear pack beside it stated the band (user report
+// 2026-10-18).
+{
+  const state = Object.assign(startedTrip(), { startDate: '2026-08-10T09:00', durationDays: 1 });
+  const nowScope = function () {
+    return { wxRaw: null, dayIdx: -1, isNow: true, scopeAgg: null, subDayAgg: null };
+  };
+
+  // The CARD hands its own pending payload; the seam the designer writes holds
+  // the reading. The junk must lose, not answer with nothing.
+  {
+    const sb = buildSandbox({}).sandbox;
+    sb.tdEnvScopeAggregate = nowScope;
+    sb.window.__tdLastWeatherData = { temp: 20, tempMin: 16, tempMax: 20, wind: 17, rain: 100, days: null };
+    sb.window.__tdWeatherService = null;
+    const strip = fakeStrip();
+    const root = { querySelector: function (sel) { return sel === '#td-detail-conditions' ? strip : null; } };
+    sb.tdRefreshDetailConditions(root, state, { wx: { current: {}, days: [] }, wxAll: null });
+    const html = strip.innerHTML;
+    assert(html.indexOf('>16°C<') !== -1,
+      'a card payload with an empty current + no days falls through to the next source (Min 16\u00b0C)');
+    assert(html.indexOf('>17 km/h<') !== -1 && html.indexOf('>100%<') !== -1,
+      'and the answering source is used whole (Windy 17 km/h, Rainy 100%)');
+  }
+
+  // A pending payload in the SEAM must not shadow the envelope either.
+  {
+    const sb = buildSandbox({}).sandbox;
+    sb.tdEnvScopeAggregate = nowScope;
+    sb.window.__tdLastWeatherData = { current: { temp: null }, days: [] };
+    sb.window.__tdWeatherService = null;
+    sb.window.__tdTripEnvelope = { actionable: { lo: 16, hi: 20, wind: 17, rain: 100 } };
+    const html = refresh(sb, state);
+    assert(html.indexOf('>16°C<') !== -1 && html.indexOf('>20°C<') !== -1,
+      'a `{ current: { temp: null } }` seam falls through to the envelope band (16/20\u00b0C)');
+    assert(html.indexOf('>17 km/h<') !== -1, 'and the envelope wind (17 km/h)');
+  }
+
+  // …and a day-only payload with no reading for the NOW scope is not an answer
+  // either: it must not block the flat payload behind it.
+  {
+    const sb = buildSandbox({}).sandbox;
+    sb.tdEnvScopeAggregate = nowScope;
+    sb.window.__tdLastWeatherData = { temp: 20, tempMin: 16, tempMax: 20, wind: 17, rain: 100, days: null };
+    sb.window.__tdWeatherService = null;
+    const strip = fakeStrip();
+    const root = { querySelector: function (sel) { return sel === '#td-detail-conditions' ? strip : null; } };
+    sb.tdRefreshDetailConditions(root, state, { wx: { current: null, days: [{ start: { temp: 5 } }] }, wxAll: null });
+    assert(strip.innerHTML.indexOf('>16°C<') !== -1,
+      'a days-only card payload that states nothing for NOW does not shadow the flat seam');
+  }
+}
+
 // ─── 7. Source: the strip derives risks and escapes through the one owner ──
 {
   const src = fs.readFileSync(path.join(DESIGNER_DIR, 'triggers.mjs'), 'utf8');
