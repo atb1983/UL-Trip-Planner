@@ -1241,8 +1241,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var subDayRange = (subDayLo != null && subDayHi != null && subDayLo !== subDayHi)
       ? subDayLo + '–' + subDayHi
       : null;
-    var dispTemp = (scopeAgg && scopeAgg.lo != null && scopeAgg.hi != null)
-      ? scopeAgg.lo + '–' + scopeAgg.hi + '°C'
+    // The scope aggregate's own range, with the SAME "a range that does not
+    // vary says so once" rule the sub-day branch below applies: a short window
+    // that crosses midnight is scoped by its own hours, and those can be flat
+    // ("16–16°C" is noise, not information).
+    var _scopeLo = (scopeAgg && scopeAgg.lo != null) ? Math.round(scopeAgg.lo) : null;
+    var _scopeHi = (scopeAgg && scopeAgg.hi != null) ? Math.round(scopeAgg.hi) : null;
+    var dispTemp = (_scopeLo != null && _scopeHi != null)
+      ? (_scopeLo === _scopeHi ? _scopeLo + '°C' : _scopeLo + '–' + _scopeHi + '°C')
       : (subDayRange
         ? subDayRange + '°C'
         : (subDayAgg && subDayAgg.temp != null
@@ -1288,9 +1294,13 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // Direction renders as a rotated arrow so it survives the narrow tile;
     // the exact degrees ride on the tile title (hover).
     var _hasWindDeg = wxAll.windDeg != null && isFinite(Number(wxAll.windDeg));
-    var _windLabel = scopeAgg && scopeAgg.windLo != null && scopeAgg.windHi != null
-      ? scopeAgg.windLo + '–' + scopeAgg.windHi + ' km/h'
-      : (dispWind !== null ? Math.round(dispWind) + ' km/h' : '\u2014');
+    var _scopeWindTxt = (scopeAgg && scopeAgg.windLo != null && scopeAgg.windHi != null)
+      ? (scopeAgg.windLo === scopeAgg.windHi
+        ? scopeAgg.windLo + ' km/h'
+        : scopeAgg.windLo + '–' + scopeAgg.windHi + ' km/h')
+      : null;
+    var _windLabel = _scopeWindTxt
+      || (dispWind !== null ? Math.round(dispWind) + ' km/h' : '\u2014');
     var windTileEl = q('[data-bind="env-wind"]');
     if (windTileEl) {
       windTileEl.textContent = _windLabel;
@@ -1303,9 +1313,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       }
       if (typeof windTileEl.setAttribute === 'function') {
         windTileEl.setAttribute('title',
-          (scopeAgg && scopeAgg.windLo != null && scopeAgg.windHi != null
-            ? scopeAgg.windLo + '–' + scopeAgg.windHi
-            : (dispWind !== null ? Math.round(dispWind) : ''))
+          (_scopeWindTxt
+            ? _scopeWindTxt.replace(' km/h', '')
+            : (dispWind !== null ? String(Math.round(dispWind)) : ''))
           + ' km/h' + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
       }
     }

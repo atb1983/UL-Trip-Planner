@@ -367,6 +367,76 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
   assert(html.indexOf('>25°C<') === -1, 'and never the NOW reading it is showing');
 }
 
+// ─── 6b3. A short window that CROSSES MIDNIGHT is still the window ─────────
+//
+// User report 2026-10-18: a 22:12 → 00:36 trip (2h24m) showed the WHOLE DAY's
+// conditions. The window-hours scope was gated on the trip staying inside one
+// calendar day, so a midnight-crossing plan fell through to the two-day band.
+// Both the card and this strip read the same resolver, so the strip must state
+// the hours too.
+{
+  const sb = buildSandbox({}).sandbox;
+  vm.runInContext(stripImports(fs.readFileSync(path.join(DESIGNER_DIR, '..', '..', '..', 'src', 'services', 'WeatherHazards.mjs'), 'utf8')), sb);
+  vm.runInContext(stripImports(fs.readFileSync(path.join(DESIGNER_DIR, 'environment.mjs'), 'utf8')), sb);
+  sb.window.WeatherHazards = sb.window.WeatherHazards || {
+    filterHourlySlotsInWindow: function (hourly, win) {
+      return hourly.filter(function (h) { return h.dt * 1000 >= win.startMs && h.dt * 1000 < win.endMs; });
+    },
+    aggregateSubDayWeather: sb.aggregateSubDayWeather,
+  };
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  const at = function (ms) { return Math.floor(ms / 1000); };
+  const start = new Date(base.getTime() + 22 * 3600000 + 12 * 60000);
+  const nextMidnight = new Date(base.getTime() + 86400000);
+  // LOCAL "YYYY-MM-DDTHH:MM" (the designer's own convention) — an ISO/UTC
+  // string would shift the window by the zone offset and test the wrong hours.
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+  const localISO = function (d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+      + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  };
+  const state = Object.assign(startedTrip(), {
+    startDate: localISO(start),
+    durationDays: 0.1, // 2.4h → 00:36, the user's own range
+  });
+  sb.tdEnvPreviewDayIndex = function () { return -1; };
+  sb.globalThis._tdEnvPreviewNow = false;
+  // The window's end comes from the app's ONE resolver (when.mjs); state the
+  // same 2.4h span here.
+  sb.tdTripEndDate = function (s) { return new Date(Date.parse(s.startDate) + (s.durationDays * 86400000)); };
+  sb.window.__tdLastWeatherData = {
+    // Both days are 12–20 all day — the band the bug quoted.
+    current: { temp: 20, tempMin: 20, tempMax: 20, wind: 5, rain: 100, uvi: 1, feel: 20 },
+    days: [
+      { dt: at(start.getTime()), actualLow: 12, actualHigh: 20,
+        hourly: [
+          { dt: at(start.getTime() - 3600000), slot: { temp: 9, feel: 9, wind: 4, rain: 0, uvi: 0 } },
+          // In-window peak wind is 18; the 20 km/h slot sits at 06:00, OUTSIDE
+          // the window, so a day-band read would print 20.
+          { dt: at(start.getTime()), slot: { temp: 15, feel: 15, wind: 18, rain: 20, uvi: 1 } },
+        ] },
+      { dt: at(nextMidnight.getTime()), actualLow: 12, actualHigh: 20,
+        hourly: [
+          { dt: at(nextMidnight.getTime()), slot: { temp: 16, feel: 16, wind: 14, rain: 60, uvi: 1 } },
+          { dt: at(nextMidnight.getTime() + 6 * 3600000), slot: { temp: 7, feel: 7, wind: 20, rain: 90, uvi: 0 } },
+        ] },
+    ],
+  };
+  sb.window.__tdWeatherService = null;
+
+  const html = refresh(sb, state);
+  assert(html.indexOf('>Min Temp</span><span class="td-fc-v"') !== -1
+      && html.indexOf('>15°C<') !== -1,
+    'Min Temp states the window\'s own low (15°C), not the days\' 12°C band');
+  assert(html.indexOf('>16°C<') !== -1 && html.indexOf('>20°C<') === -1,
+    'Max Temp states the window\'s own high (16°C), never the day band\'s 20°C');
+  assert(html.indexOf('>18 km/h<') !== -1 && html.indexOf('>60%<') !== -1,
+    'Windy and Rainy are the window\'s own slots (18 km/h, 60%)');
+  assert(html.indexOf('>20 km/h<') === -1 && html.indexOf('>90%<') === -1,
+    'the out-of-window neighbours (20 km/h at 06:00, 90% at 06:00) never reach a pill');
+}
+
 // ─── 6c. The strip states the CARD's own weather ───────────────────────────
 //
 // The card pipeline hands its resolved weather to the strip ({ wx, wxAll }).

@@ -11664,6 +11664,45 @@ async function runTests() {
       'precondition: durationDays 1 is a NON-OVERNIGHT trip (one calendar day, its own evening end)');
     t.assert(p('env-temp-now') === '12–19°C',
       'a DAY trip states its own window range, not the live reading (got ' + p('env-temp-now') + ')');
+
+    // (f) A SHORT window that CROSSES MIDNIGHT — 22:12 → 00:36, the user's own
+    //     range — is still the trip's own hours, not the two calendar days it
+    //     touches. The scope used to be gated on `startKey === endKey`, so this
+    //     plan fell through to the multi-day day band and the card printed the
+    //     whole day's 12–20°C (user report: "the trip's conditions are not
+    //     taking into account the short window we have here").
+    const lateStart = new Date();
+    lateStart.setHours(22, 12, 0, 0);
+    const lT0 = lateStart.getTime();
+    st.origin = 'Mock City';
+    st.durationSource = '';
+    st.startDate = isoOf(lT0);
+    st.durationDays = 0.1; // ~2.4h → 00:36 tomorrow
+    sb.sandbox._tdEnvPreviewNow = false;
+    sb.sandbox._tdEnvPreviewDay = null;
+    const nextMidnight = new Date(lateStart.getFullYear(), lateStart.getMonth(), lateStart.getDate() + 1);
+    const nT0 = nextMidnight.getTime();
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 20,
+      days: [
+        // Today and tomorrow are BOTH 12–20 across the whole day (the band the
+        // bug printed); only the in-window hours differ — 15 at 22:12 and 16 at
+        // 00:00, with the out-of-window neighbours (9 at 21:12, 7 at 06:00) and
+        // the 01:00 slot past the 00:36 end.
+        { dt: Math.floor(lT0 / 1000), actualLow: 12, actualHigh: 20,
+          hourly: [hour(lT0, 15), hour(lT0 - 3600000, 9)] },
+        { dt: Math.floor(nT0 / 1000), actualLow: 12, actualHigh: 20,
+          hourly: [hour(nT0, 16), hour(nT0 + 3600000, 17), hour(nT0 + 6 * 3600000, 7)] },
+      ],
+    };
+    refresh();
+    const lateEnd = sb.sandbox.tdTripEndDate(st);
+    t.assert(sb.sandbox.tdEnvCalendarDayCount(st) === 2
+      && lateEnd && lateEnd.getDate() === nextMidnight.getDate(),
+      'precondition: the trip crosses midnight into the next day (2 calendar days)');
+    t.assert(p('env-temp-now') === '15–16°C',
+      'a short window crossing midnight states ITS OWN hours (15–16°C), not the days\u2019 12–20°C band (got '
+        + p('env-temp-now') + ')');
   });
 
   // The window summary describes the trip's own DATES. The weather call carries
