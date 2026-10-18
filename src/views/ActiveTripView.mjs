@@ -7467,7 +7467,7 @@ function atHydrateStepper(canvas) {
         weatherBadge.className = 'rm-weather-badge ' + (warnCounts.high > 0 && warnCounts.med > 0 ? 'warn-mixed' : (warnCounts.high > 0 ? 'warn-high' : 'warn-caution'));
         var badgeParts = [];
         var splitParts = [];
-        if (warnCounts.high > 0) { badgeParts.push('\uD83C\uDEA9 ' + warnCounts.high); splitParts.push(_atT('at.bell.severe', '{n} severe', { n: warnCounts.high })); }
+        if (warnCounts.high > 0) { badgeParts.push('\uD83D\uDEA8 ' + warnCounts.high); splitParts.push(_atT('at.bell.severe', '{n} severe', { n: warnCounts.high })); }
         if (warnCounts.med > 0) { badgeParts.push('\u26A0\uFE0F ' + warnCounts.med); splitParts.push(_atT('at.bell.caution', '{n} caution', { n: warnCounts.med })); }
         var badgeSplit = splitParts.join(_atT('at.bell.and', ' and '));
         weatherBadge.textContent = badgeParts.join(' · ');
