@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6cf6b7d768d673e1",
+      "dest": "14b58d02f3eb2829",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -97,8 +97,8 @@
         "src/panels/ApiKeysPanel.mjs": "ab6a93fee6f93e49",
         "src/panels/BriefingPanel.css": "d390141a4cca37aa",
         "src/panels/BriefingPanel.mjs": "aab12ef99ac8e73f",
-        "src/panels/CalendarPanel.css": "ca27d9c5e0e533b7",
-        "src/panels/CalendarPanel.mjs": "0625775868b93a48",
+        "src/panels/CalendarPanel.css": "e82266b4263bbb28",
+        "src/panels/CalendarPanel.mjs": "bff2f702c4ba78c2",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "3cbe42fde4215b60",
@@ -160,7 +160,7 @@
         "src/panels/WeatherConfigPanel.mjs": "6dfa07e055ecb5a0",
         "src/panels/WidgetPanel.css": "5ad0f9eca47487be",
         "src/panels/WidgetPanel.mjs": "c009400f662dd4de",
-        "src/panels/_shared-panel.mjs": "0d72c2494a398f48",
+        "src/panels/_shared-panel.mjs": "e04f5e8c90ae6ffb",
         "src/presenters/PluginsPresenter.js": "b7f5630c58137a51",
         "src/repositories/AchievementRepository.mjs": "e86327ccc7033041",
         "src/repositories/UserStatsRepository.mjs": "3fa59e9e7704479d",
@@ -189,7 +189,7 @@
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "7da7ce32f09149ce",
         "src/styles/JournalWidget.css": "6749d1f8ccb5d17f",
-        "src/styles/Styles.html": "599ca0bd03933e72",
+        "src/styles/Styles.html": "9b132695b7c0b6ca",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
         "src/styles/styles/_animations.css": "d98a1e1c22dfd4f9",
         "src/styles/styles/_base.css": "ccb553f8e732410a",
@@ -206,7 +206,7 @@
         "src/styles/styles/_mission-card.css": "6c1a06304cd3d84c",
         "src/styles/styles/_mobile-shell.css": "468cfb0b14c4bc02",
         "src/styles/styles/_overrides.css": "b750d16a6d696359",
-        "src/styles/styles/_panel-primitives.css": "251e5af13b76b52a",
+        "src/styles/styles/_panel-primitives.css": "d424f2e6bbff3d5e",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
         "src/styles/styles/_shared-ui.css": "879710196fa3d963",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "43a49f7fa13f67a1",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "6c287a50a545eea3",
+        "src/utils/ver.html": "45f031aa3b9be2a1",
         "src/views/ActiveTripView.html": "d5744ebbe4cce841",
         "src/views/ActiveTripView.mjs": "446142c07aae5b44",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "897d84ba5526cf72",
+      "dest": "ec5029ce01b65dee",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "5632d733d7d944f3",
+      "dest": "2eb1de31022ce964",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
@@ -336,7 +336,7 @@
     "src/styles/Styles.html": {
       "kind": "generated",
       "fix": "npm run sync:styles",
-      "dest": "599ca0bd03933e72",
+      "dest": "9b132695b7c0b6ca",
       "inputs": {
         "scripts/rebuild-styles.mjs": "7b4c11a8ea3e2dd3",
         "src/styles/styles/_active-trip-sos.css": "0db123db2aa8982b",
@@ -355,7 +355,7 @@
         "src/styles/styles/_mission-card.css": "6c1a06304cd3d84c",
         "src/styles/styles/_mobile-shell.css": "468cfb0b14c4bc02",
         "src/styles/styles/_overrides.css": "b750d16a6d696359",
-        "src/styles/styles/_panel-primitives.css": "251e5af13b76b52a",
+        "src/styles/styles/_panel-primitives.css": "d424f2e6bbff3d5e",
         "src/styles/styles/_preamble.css": "b30d6e3e9bcf6587",
         "src/styles/styles/_settings.css": "378ff6c6b7e1d346",
         "src/styles/styles/_shared-ui.css": "879710196fa3d963",

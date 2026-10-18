@@ -224,7 +224,13 @@
 .cp-picker-today:hover { background: rgba(6, 182, 212, 0.24); }
 
 .cp-grid { display: flex; flex-direction: column; gap: 4px; }
-.cp-dow, .cp-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cp-dow, .cp-week-cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+/* A week row is a COLUMN: the span band(s), then the seven day cells. The band
+   and the cells are separate grids on the SAME template and gap, so a bar
+   segment lands exactly over the day it belongs to. */
+.cp-week { display: flex; flex-direction: column; gap: 3px; }
+.cp-week-cells--tall .cp-day { min-height: 118px; }
+.cp-grid--week .cp-week-cells--tall .cp-day { min-height: 190px; }
 .cp-dow-c {
   text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
   text-transform: uppercase; color: var(--text-tertiary, #64748b); padding: 4px 0;
@@ -280,6 +286,58 @@
 .cp-badge--past { color: var(--text-tertiary, #64748b); border-color: rgba(100, 116, 139, 0.45); }
 .cp-badge--current { color: var(--success, #10b981); border-color: rgba(16, 185, 129, 0.45); }
 .cp-badge--future { color: var(--accent, #06b6d4); border-color: rgba(6, 182, 212, 0.45); }
+
+/* ── Multi-day span bars ───────────────────────────────────────────────────
+ *  ONE bar instead of one pill per covered day. A 5-day trip used to paint five
+ *  identical pills in five cells; that said nothing a single bar does not, and
+ *  it spent the cell's whole height on it.
+ *
+ *  HOW IT IS DRAWN WITHOUT INLINE STYLES: each covered day gets its own SEGMENT
+ *  filling that day's column, and a segment that continues bridges the 4px
+ *  column gap with a negative margin, so neighbours meet exactly. The caps
+ *  (`is-start` / `is-end`) round only where the trip really begins and ends, and
+ *  `is-cut-l` / `is-cut-r` square the edge that continues into the NEXT row —
+ *  that cut is what tells you the trip is longer than this row.
+ *
+ *  The bar is `aria-hidden` (see `_spanBandHtml`): the day cells below and the
+ *  agenda already name every trip in full. It is a reading of the grid, not a
+ *  second source of truth.
+ * ─────────────────────────────────────────────────────────────────────── */
+.cp-spans { display: flex; flex-direction: column; gap: 2px; }
+.cp-span-lane { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cp-span-lane--tall .cp-span { min-height: 20px; }
+.cp-span-col { min-width: 0; display: flex; }
+.cp-span {
+  flex: 1; min-width: 0; height: 15px; display: flex; align-items: center;
+  padding: 0 4px; border-radius: 0;
+  background: rgba(6, 182, 212, 0.20);
+  border: 1px solid transparent;
+  /* The trip name rides on the FIRST segment only: repeating it on all seven
+     would be seven copies of one string in the DOM for no reading gain, and it
+     is clipped to whatever width that one day leaves. */
+  font-size: 10px; font-weight: 700; line-height: 1;
+  color: var(--text-primary, #f8fafc);
+  overflow: hidden; white-space: nowrap;
+}
+.cp-span.is-start { border-top-left-radius: 7px; border-bottom-left-radius: 7px; padding-left: 5px; }
+.cp-span.is-end { border-top-right-radius: 7px; border-bottom-right-radius: 7px; }
+.cp-span.is-cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* `is-cut-r` is what the next row's `is-cut-l` continues from. */
+.cp-span.is-cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Bridge the 4px column gap — exactly the `.cp-span-lane` gap above. */
+.cp-span.joins-l { margin-left: -4px; }
+.cp-span.joins-r { margin-right: -4px; }
+.cp-span-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Only the first segment shows the name; the rest are the bar's body. */
+.cp-span:not(.is-start) .cp-span-nm { display: none; }
+/* The SAME three status tones as the pills, so a bar and a pill of the same
+   trip read alike. */
+.cp-span.cp-st--past { background: rgba(100, 116, 139, 0.26); }
+.cp-span.cp-st--current { background: rgba(16, 185, 129, 0.24); }
+.cp-spans-more {
+  align-self: flex-end; font-size: 9.5px; font-weight: 700;
+  color: var(--text-tertiary, #64748b); padding-right: 2px;
+}
 
 /* ── Day panel (the picked day, under the grid) ────────────────────────── */
 .cp-daypanel { border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)); border-radius: var(--radius, 12px); padding: 12px 14px; background: var(--surface-1, rgba(255, 255, 255, 0.03)); }

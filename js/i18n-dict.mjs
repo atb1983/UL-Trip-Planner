@@ -6677,7 +6677,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.desc': 'Past, current, and future trips',
     'panel.calendar.addTrip': 'Add Trip',
     'panel.calendar.exportUpcoming': 'Export upcoming trips as .ics',
-    'panel.calendar.toggleView': 'Toggle view (Month/Agenda)',
+    'panel.calendar.toggleView': 'Toggle view (Month/Week/Agenda)',
+    // Week view: the same nav arrows and the same month picker, stepping a WEEK.
+    'panel.calendar.prevWeek': 'Previous week',
+    'panel.calendar.nextWeek': 'Next week',
+    'panel.calendar.navGroupWeek': 'Week navigation',
+    'panel.calendar.chooseWeek': 'Choose a week',
     // No leading ⛶: the shared `.panel-open-full-btn` builder already renders
     // one in its own icon span, so the label used to read "⛶ ⛶ Open calendar".
     'panel.calendar.openFull': 'Open calendar',
@@ -7285,7 +7290,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.mealsCtaAria': 'Abrir el planificador de comidas de Hidratación y Nutrición',
     'widget.hydration.mealsCtaOpen': 'Abrir planificador de comidas',
     'panel.calendar.exportUpcoming': 'Exportar viajes próximos como .ics',
-    'panel.calendar.toggleView': 'Cambiar vista (Mes/Agenda)',
+    'panel.calendar.toggleView': 'Cambiar vista (Mes/Semana/Agenda)',
+    'panel.calendar.prevWeek': 'Semana anterior',
+    'panel.calendar.nextWeek': 'Semana siguiente',
+    'panel.calendar.navGroupWeek': 'Navegación por semanas',
+    'panel.calendar.chooseWeek': 'Elegir una semana',
     'panel.calendar.openFull': 'Abrir calendario',
     'panel.calendar.searchPlaceholder': 'Buscar viajes...',
     'panel.calendar.current': 'Actual',

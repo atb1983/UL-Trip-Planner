@@ -636,6 +636,142 @@ async function runMonthGridTests(t) {
   }
 }
 
+// ── multi-day span bars + the week view ─────────────────────────────────────
+
+/**
+ * The span bar and the week view, which are ONE piece of work: the week view is
+ * the month grid's own week row, drawn once. A 5-day trip used to paint five
+ * identical pills in five cells; it now paints one bar.
+ */
+async function runSpanBarTests(t) {
+  // A 4-day trip (Oct 31 → Nov 3, exclusive end Nov 4) and a 1-day trip on the
+  // same month, so both halves of the contract are in one render.
+  const { win } = buildSandbox({
+    storage: {
+      td_trips: JSON.stringify([
+        { tripName: 'Four Day Traverse', startDate: '2099-10-31', durationDays: 4 },
+        { tripName: 'Day Hike', startDate: '2099-10-31', durationDays: 1 },
+      ]),
+      'calendar.state': { view: 'month', month: '2099-11', status: 'all' },
+    },
+    tripCalendar: {},
+    overrides: { fixedToday: new Date('2099-11-10') },
+  });
+  const panel = win.CalendarPanel;
+  const slot = buildSlot();
+  panel.mount(slot);
+  const html = slot.querySelector('[data-cp-body]')._html;
+
+  // ── the bar exists, and it is ONE bar, not four pills ──
+  t.assert(html.indexOf('cp-spans') !== -1, 'a row holding a multi-day trip draws a span band');
+  t.assert(html.indexOf('cp-span-lane') !== -1, 'the band holds a lane');
+  const segments = (html.match(/class="cp-span[^"]*"/g) || []).length;
+  t.assert(segments >= 4,
+    'a 4-day trip draws at least one segment per covered day (' + segments + ' segments)');
+  t.assert(/cp-span[^"]*is-start/.test(html) && /cp-span[^"]*is-end/.test(html),
+    'the bar is capped: one is-start and one is-end segment');
+  t.assert(html.indexOf('Four Day Traverse') !== -1, 'the trip is named on the bar');
+
+  // The WHOLE POINT: the trip is not repeated as a pill in every cell.
+  const pillNames = html.match(/cp-pill-nm">([^<]*)</g) || [];
+  t.assert(!pillNames.some((p) => p.indexOf('Four Day Traverse') !== -1),
+    'the multi-day trip is NOT painted as a pill in each of its cells');
+  t.assert(pillNames.some((p) => p.indexOf('Day Hike') !== -1),
+    'a 1-day trip still paints its own pill (the bar is for multi-day only)');
+
+  // ── the bar is decoration, not a second source of truth ──
+  const band = (html.match(/<div class="cp-spans"[\s\S]*?<\/div>\s*<div class="cp-week-cells"/) || [''])[0];
+  t.assert(band.indexOf('aria-hidden="true"') !== -1,
+    'the band is aria-hidden — the day cells and the agenda already name every trip');
+  t.assert(html.indexOf('style="') === -1,
+    'the bar carries NO inline style (this panel has none; geometry is bridged by CSS)');
+
+  // ── status colour: the same three tones as the pills ──
+  t.assert(/cp-span[^"]*cp-st--past/.test(html),
+    'a bar is toned by the SAME status vocabulary as a pill (cp-st--*)');
+
+  // ── overlapping trips do not draw on top of each other ──
+  const { win: win2 } = buildSandbox({
+    storage: {
+      td_trips: JSON.stringify([
+        { tripName: 'Alpha', startDate: '2099-11-02', durationDays: 5 },
+        { tripName: 'Beta', startDate: '2099-11-03', durationDays: 5 },
+        { tripName: 'Gamma', startDate: '2099-11-04', durationDays: 5 },
+      ]),
+      'calendar.state': { view: 'month', month: '2099-11', status: 'all' },
+    },
+    tripCalendar: {},
+    overrides: { fixedToday: new Date('2099-11-20') },
+  });
+  const slot2 = buildSlot();
+  win2.CalendarPanel.mount(slot2);
+  const lanes = (slot2.querySelector('[data-cp-body]')._html.match(/cp-span-lane/g) || []).length;
+  t.assert(lanes >= 2, 'three overlapping trips use more than one lane, not one pile');
+  t.assert(lanes <= 4, 'and the lanes are CAPPED, so a busy week cannot grow without bound');
+
+  // ── the WEEK view is the same row renderer, drawn once ──
+  const { win: win3 } = buildSandbox({
+    storage: {
+      td_trips: JSON.stringify([{ tripName: 'Week Trip', startDate: '2099-11-01', durationDays: 5 }]),
+      'calendar.state': { view: 'week', week: '2099-11-01', status: 'all' },
+    },
+    tripCalendar: {},
+    overrides: { fixedToday: new Date('2099-11-10') },
+  });
+  const panel3 = win3.CalendarPanel;
+  const slot3 = buildSlot();
+  panel3.mount(slot3);
+  const weekHtml = slot3.querySelector('[data-cp-body]')._html;
+  t.assert(/data-cp-view="week"/.test(weekHtml), 'a persisted view:week mounts the week view');
+  t.assert(/cp-grid--week/.test(weekHtml), 'the week view marks its grid');
+  t.assert((weekHtml.match(/role="gridcell"/g) || []).length === 7,
+    'the week view is exactly seven day columns');
+  t.assert(weekHtml.indexOf('cp-span-lane') !== -1,
+    'and it draws the same span bars the month grid does — one renderer, not two');
+
+  // The nav states the WEEK it is on, and its arrows say they move a week.
+  t.assert(/data-cp-prev[^>]*aria-label="Previous week"/.test(weekHtml),
+    'in the week view the previous arrow says it moves a WEEK, not a month');
+  t.assert(/data-cp-next[^>]*aria-label="Next week"/.test(weekHtml),
+    'and so does the next arrow');
+  t.assert(/cp-nav-lbl[^>]*>[\s\S]*?2099/.test(weekHtml) || /cp-nav-lbl[\s\S]*?2099/.test(weekHtml),
+    'the nav label states the year of the week on screen');
+
+  // ── stepping a week, and the cursor surviving a remount ──
+  // The SAME object is passed to buildSandbox so TripDialedStorage.set writes
+  // to weekStore itself, and the assertion below can read the persisted week.
+  const weekStore = {
+    'calendar.state': { view: 'week', week: '2099-11-01', status: 'all' },
+    td_trips: JSON.stringify([{ tripName: 'Week Trip', startDate: '2099-11-01', durationDays: 5 }]),
+  };
+  const { win: win4 } = buildSandbox({
+    storage: weekStore,
+    tripCalendar: {},
+    overrides: { fixedToday: new Date('2099-11-10') },
+  });
+  const panel4 = win4.CalendarPanel;
+  const slot4 = buildSlot();
+  panel4.mount(slot4);
+  const click = (sel) => {
+    (slot4._slotListeners.click || []).forEach((fn) => fn.call(slot4, {
+      target: { closest: (s) => (s === sel ? { getAttribute: () => null } : null) },
+    }));
+  };
+  const weekKeyNow = () => {
+    const m = slot4.querySelector('[data-cp-body]')._html.match(/data-cp-view="week"[\s\S]*?data-cp-day="(\d{4}-\d{2}-\d{2})"/);
+    return m ? m[1] : '';
+  };
+  const before = weekKeyNow();
+  t.assert(/^2099-10-26$/.test(before),
+    'a persisted week:2099-11-01 mounts the week view on the Monday of that week (Nov 1 2099 is a Sunday, so Monday is Oct 26) (got ' + before + ')');
+  click('[data-cp-next]');
+  const after = weekKeyNow();
+  t.assert(after !== before && /^2099-11-02$/.test(after),
+    'the next arrow advances the whole week by seven days (Oct 26 + 7 = Nov 2) (got ' + after + ')');
+  t.assert(weekStore['calendar.state'] && weekStore['calendar.state'].week === after,
+    'and the new week is written to calendar.state, so a reopened panel keeps it');
+}
+
 // ── the exclusive end: a 1-day trip is ONE day ──────────────────────────────
 
 /**
@@ -1406,6 +1542,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: status classification', runStatusTests);
   await tester.group('CalendarPanel.mjs: month-grid multi-day coverage', runMonthGridTests);
   await tester.group('CalendarPanel.mjs: the exclusive end (a 1-day trip is one day)', runExclusiveEndTests);
+  await tester.group('CalendarPanel.mjs: multi-day span bars + the week view', runSpanBarTests);
   await tester.group('CalendarPanel.mjs: status filter and search', runFilterTests);
   await tester.group('CalendarPanel.mjs: empty state and offline notice', runEmptyStateTests);
   await tester.group('CalendarPanel.mjs: dual-locale parity', runLocaleTests);

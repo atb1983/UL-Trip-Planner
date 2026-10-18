@@ -746,6 +746,33 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
 
 // ─── Test runner ────────────────────────────────────────────────────────────
 
+/**
+ * Press the calendar's view control until the panel is showing `want`.
+ *
+ * The control CYCLES month → week → agenda, so "press it once and you are in the
+ * agenda" stopped being true when the week view landed. Driving to the view the
+ * assertion needs — rather than counting presses — means reordering the cycle
+ * cannot silently turn these rows into tests of nothing.
+ *
+ * @param {function} fire  the group's delegated-click helper
+ * @param {object}  panes  the panel's pane stub (owns `body.innerHTML`)
+ * @param {string}  want   'month' | 'week' | 'agenda'
+ * @returns {boolean} whether the view is now `want`
+ */
+function gotoView(fire, panes, want) {
+  const marker = 'data-cp-view="' + want + '"';
+  if (panes.body.innerHTML.indexOf(marker) !== -1) return true;
+  // Six presses is two full laps of the three-view cycle, so this converges
+  // from any starting view. The check is AFTER each press: the paint lands with
+  // the click, so reading before it tests the previous view and stops one press
+  // early.
+  for (let i = 0; i < 6; i++) {
+    fire('[data-cp-toggle]');
+    if (panes.body.innerHTML.indexOf(marker) !== -1) return true;
+  }
+  return false;
+}
+
 async function runTests() {
   const tester = new SimpleTester();
 
@@ -20078,7 +20105,7 @@ async function runTests() {
     // keyboard reaches it for free.
     const opened = [];
     win3._sharedPanel.openTripDetail = (trip) => { opened.push(trip); return true; };
-    fire('[data-cp-toggle]');                       // month → agenda
+    gotoView(fire, panes, 'agenda');                          // month → week → agenda
     const agendaRow = (panes.body.innerHTML.match(/<li class="cp-agenda-row[\s\S]*?<\/li>/) || [''])[0];
     t.assert(/<button type="button" class="cp-agenda-open" data-cp-open-trip="/.test(agendaRow),
       'an agenda row is a real button that opens the trip');
@@ -20088,7 +20115,7 @@ async function runTests() {
     t.assert(opened.length === 1 && opened[0] && opened[0].tripName === 'Next weekend',
       'the row hands its trip record to the shared detail seam');
 
-    fire('[data-cp-toggle]');                       // agenda → month
+    gotoView(fire, panes, 'month');                           // back to the grid
     fire('[data-cp-day-pick]', iso(-1));
     const dayRow = (panes.body.innerHTML.match(/<div class="cp-daypanel-row">[\s\S]*?<\/div><\/div>/) || [''])[0];
     t.assert(/<button type="button" class="cp-daypanel-open" data-cp-open-trip="/.test(dayRow),
@@ -20358,7 +20385,7 @@ async function runTests() {
       'the span the form asked for is the span the grid paints');
 
     // ── the row edits the plan it owns ───────────────────────────────────
-    fire('[data-cp-toggle]');                       // month → agenda
+    gotoView(fire, panes, 'agenda');                          // month → week → agenda
     const rowHtml = (panes.body.innerHTML.match(/<li class="cp-agenda-row[\s\S]*?<\/li>/) || [''])[0];
     t.assert(rowHtml.indexOf('data-cp-edit-trip="' + mine[0].id + '"') !== -1,
       'a planned trip offers EDIT (this panel is its writer)');
