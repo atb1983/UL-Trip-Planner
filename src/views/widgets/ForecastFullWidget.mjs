@@ -353,6 +353,51 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var r = function (n) { return Math.round(n * 10000) / 10000; };
     return r(location.lat) + ',' + r(lon);
   }
+  // ── The forecast's OWN observation time ──────────────────────
+  // The header badge states WHEN THE SHOWN FORECAST WAS OBSERVED. It used to
+  // be built from `new Date()` at paint time, which made a cache HIT look like
+  // a fresh fetch: a panel opened at 22:15 stamped "Updated 22:15" over a
+  // payload the server had built at 17:00 — whose hourly strip then led with
+  // 17:00 and whose hazard card warned about 17:00 (user report). The
+  // normalized payload carries the reading's epoch (`lastUpdatedRaw`) and, as
+  // a fallback, the provider-formatted location time (`lastUpdated`).
+  function _fcfDataStamp(wx) {
+    var atMs = null;
+    if (wx && typeof wx.lastUpdatedRaw === 'number' && isFinite(wx.lastUpdatedRaw) && wx.lastUpdatedRaw > 0) {
+      atMs = wx.lastUpdatedRaw;
+    } else if (wx && wx.current && typeof wx.current.dt === 'number' && isFinite(wx.current.dt) && wx.current.dt > 0) {
+      atMs = wx.current.dt * 1000;
+    }
+    if (atMs !== null) {
+      var d = new Date(atMs);
+      if (!isNaN(d.getTime())) {
+        var hh = String(d.getHours()), mm = String(d.getMinutes());
+        return { label: (hh.length < 2 ? '0' + hh : hh) + ':' + (mm.length < 2 ? '0' + mm : mm), atMs: atMs };
+      }
+    }
+    if (wx && typeof wx.lastUpdated === 'string' && /^\d{1,2}:\d{2}$/.test(wx.lastUpdated)) {
+      return { label: wx.lastUpdated, atMs: null };
+    }
+    return null;
+  }
+
+  // A cache HIT paints instantly, but `getWeatherForecast` is cached for up to
+  // six hours — a panel opened at 22:15 may be handed the payload built at
+  // 17:00. Past that window the panel asks ONCE for a fresh copy; the content
+  // stays on screen while mountForecastFull swaps the new payload in.
+  var FCF_STALE_AFTER_MS = 60 * 60 * 1000;
+  function _fcfStaleFetchNeeded(slotEl, wx) {
+    if (!slotEl) return false;
+    var stamp = _fcfDataStamp(wx);
+    if (!stamp || stamp.atMs === null) return false;
+    if (Date.now() - stamp.atMs < FCF_STALE_AFTER_MS) return false;
+    // One automatic attempt per distinct stale observation: a provider that
+    // keeps returning the same old reading must not turn this into a fetch loop.
+    if (slotEl.__fcfStaleRefreshFor === stamp.atMs) return false;
+    slotEl.__fcfStaleRefreshFor = stamp.atMs;
+    return true;
+  }
+
   // The header meta badge tells the user WHEN the shown weather was last
   // updated (user request), and switches to an explicit "no forecast for this
   // location" note when the selected location has no weather data (only the
@@ -439,8 +484,36 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return stats;
   }
 
-  function _hazardForDay(day) {
-    try { return forecastDayHazard(day); } catch (_) { return null; }
+  // Today is a moving target: the server builds Today's hourly list from the
+  // payload's own observation time (blocks after `current.dt`), which is
+  // correct AT FETCH — but the forecast is served from a six-hour client
+  // cache, so a panel opened at 22:15 can receive the list built at 17:00,
+  // where 17:00 and 20:00 were "next" then and are the past now. Today's
+  // strip, trend and hazard detection therefore read only slots whose epoch is
+  // still ahead, so no expired hour and no expired warning is presented as a
+  // forecast (user report: "showing hours cells or warnings from the past").
+  // A slot without a `dt` cannot be placed on the clock and is kept.
+  function _futureHours(day) {
+    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    var now = Date.now(), out = [];
+    for (var i = 0; i < hours.length; i++) {
+      var entry = hours[i];
+      // Provider `dt` is epoch SECONDS (the normalized payload contract).
+      if (entry && typeof entry.dt === 'number' && isFinite(entry.dt) && entry.dt * 1000 <= now) continue;
+      out.push(entry);
+    }
+    return out;
+  }
+
+  function _hazardForDay(day, index) {
+    try {
+      // Today's detection reads only the slots still ahead: a hazard whose
+      // hour has passed is history, not a warning.
+      var source = (index === 0 && day && Array.isArray(day.hourly))
+        ? Object.assign({}, day, { hourly: _futureHours(day) })
+        : day;
+      return forecastDayHazard(source);
+    } catch (_) { return null; }
   }
 
   function _hazardBadge(haz, className) {
@@ -577,7 +650,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     for (var i = 0; i < days.length; i++) {
       var day = days[i];
       if (!day) continue;
-      var haz = _hazardForDay(day), inTrip = !!(tripWin && tripWin.hasTrip && tripWin.inTrip(i));
+      var haz = _hazardForDay(day, i), inTrip = !!(tripWin && tripWin.hasTrip && tripWin.inTrip(i));
       var cls = inTrip ? ' trip' : '';
       tabs += '<button type="button" id="fcf-day-tab-' + i + '" class="fcf-day-tab' + cls + '" role="tab" aria-selected="' + (i === 0 ? 'true' : 'false') + '" aria-controls="fcf-day-detail-' + i + '" tabindex="' + (i === 0 ? '0' : '-1') + '" data-fcf-day-tab="' + i + '">' +
         '<span class="fcf-day-tab-name">' + _esc(_dayName(day, i)) + '</span>' +
@@ -605,7 +678,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var high = typeof day.actualHigh === 'number' ? day.actualHigh : null;
     var low = typeof day.actualLow === 'number' ? day.actualLow : null;
     var condition = _dayCondition(day);
-    var haz = _hazardForDay(day);
+    var haz = _hazardForDay(day, index);
     var isToday = index === 0;
     var dateLabel = (day && day.dateLabel) || '';
     var dateHtml = isToday
@@ -762,7 +835,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   // ── Hourly Telemetry module (scrollable strip + chevron) ──────
   function _buildHourly(day, index) {
-    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    var hours = index === 0
+      ? _futureHours(day)
+      : (day && Array.isArray(day.hourly) ? day.hourly : []);
     if (!hours.length) {
       return _moduleShell('fcf-hourly-shell', 'widget.forecastFull.hourlyTitle', 'Hourly Telemetry', '',
         '<div class="fcf-hourly-empty" role="status">' + _esc(_t('widget.forecastFull.hourlyEmpty', 'No hourly forecast is available for this day.')) + '</div>',
@@ -818,7 +893,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // high/low points with their values, and a legend. Geometry mirrors the
   // finalized mockup (viewBox 0 0 420 100).
   function _trendChartSvg(day, index) {
-    var hours = day && Array.isArray(day.hourly) ? day.hourly : [];
+    var hours = index === 0
+      ? _futureHours(day)
+      : (day && Array.isArray(day.hourly) ? day.hourly : []);
     var pts = [];
     for (var i = 0; i < hours.length; i++) {
       var slot = hours[i] && hours[i].slot;
@@ -918,8 +995,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     if (!wx || !wx.days || !wx.days.length) return '';
     var day = wx.days[selectedIndex];
     if (!day) return '';
-    var haz;
-    try { haz = forecastDayHazard(day); } catch (_) { haz = null; }
+    var haz = _hazardForDay(day, selectedIndex);
     if (!haz || !haz.hazards || !haz.hazards.length) return '';
     var tripWin = _tripWindowFor(wx, tripAware);
     if (tripWin && tripWin.hasTrip && tripWin.draft) {
@@ -1204,20 +1280,19 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var hazInfo = null;
     if (!opts.demo && wx && Array.isArray(wx.days) && wx.days.length) {
       try {
-        var fh = forecastDayHazard(wx.days[0]);
+        var fh = _hazardForDay(wx.days[0], 0);
         if (fh && fh.hazards && fh.hazards.length) {
           hazInfo = { count: fh.hazards.length, severity: fh.severity };
         }
       } catch (_) {}
     }
-    // "Updated HH:MM" reflects when the shown forecast was rendered/fetched
-    // (same convention as the compact widget's meta line).
+    // "Updated HH:MM" is the SHOWN FORECAST's own observation time, never the
+    // moment this panel painted (see _fcfDataStamp). A payload that states no
+    // observation time keeps no badge rather than inventing the clock.
     var updAt = null;
     if (!opts.demo) {
-      try {
-        var _now = new Date();
-        updAt = (String(_now.getHours()).padStart(2, '0')) + ':' + (String(_now.getMinutes()).padStart(2, '0'));
-      } catch (_) {}
+      var dataStamp = _fcfDataStamp(wx);
+      updAt = dataStamp ? dataStamp.label : null;
     }
     slotEl.__fcfUpdatedAt = updAt;
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
@@ -1517,6 +1592,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           if (data && data.days && data.days.length > 0 && data.isDemo !== true) {
             _render(slotEl, data, homeLocation);
             slotEl.__fcfRendered = true;
+            // A cache HIT is painted without a request, so a stale payload
+            // must ask for its own replacement (the header now states the
+            // payload's age, see _fcfDataStamp).
+            if (!props.forceRefresh && _fcfStaleFetchNeeded(slotEl, data)) {
+              mountForecastFull(slotEl, { forceRefresh: true });
+            }
           } else {
             // A key is present here (the demo pre-check returned early
             // otherwise), so a failed/empty/silently-mock live fetch shows
@@ -1561,6 +1642,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       }
       slotEl.__fcfRendered = false;
       slotEl.__fcfHomeKey = null;
+      slotEl.__fcfStaleRefreshFor = null;
       // Drop the surface flag with the markup (a re-used slot must not inherit
       // the previous mount's trip context).
       try { delete slotEl.__fcTripAware; } catch (_) { slotEl.__fcTripAware = false; }
