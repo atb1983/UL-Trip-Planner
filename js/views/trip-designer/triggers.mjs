@@ -800,8 +800,14 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
   // UV) and as the wind/rain fallback: the card's unified reading when it was
   // handed over, else the payload's own current block.
   var _all = _cardWxAll || cur;
+  // TRIP scope, always: these pills answer "what will the trip be like?", not
+  // "what is it like at the moment the card is pointed at". Asking for the
+  // card's own scope made the strip re-describe a NOW tap — the live reading,
+  // and no range at all — while the gear pack beside it stated the trip's band
+  // (user request 2026-10-18: "the min and max temp (and the rest of the pills)
+  // should be related to the whole trip, not just NOW").
   var _scope = (typeof globalThis.tdEnvScopeAggregate === 'function')
-    ? globalThis.tdEnvScopeAggregate(state, wx, _wxAllShim)
+    ? globalThis.tdEnvScopeAggregate(state, wx, _wxAllShim, { tripScope: true })
     : null;
   var _agg = _scope ? _scope.scopeAgg : null;
   var _sub = _scope ? _scope.subDayAgg : null;
@@ -829,10 +835,18 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
     : (_all ? parseFloat(_all.wind || _all.windSpeed || '') : NaN);
   var rain = (_agg && typeof _agg.rainHi === 'number') ? _agg.rainHi
     : (_all ? parseFloat(_all.rain || _all.pop || '') : NaN);
-  var feel = (_all && isFinite(_curNum(_all.feel))) ? _curNum(_all.feel)
-    : ((_all && isFinite(_curNum(_all.feelsLike))) ? _curNum(_all.feelsLike)
-      : ((_sub && typeof _sub.feel === 'number') ? _sub.feel : NaN));
-  var uvi = _all ? parseFloat(_all.uvi || '') : NaN;
+  // Feels-like: the SCOPE's coldest (window aggregate, then the window's own
+  // hours) before the single current reading — the Cold / Very Cold pills are
+  // claims about the trip, so a warm moment must not hide the cold dawn.
+  var feel = (_agg && typeof _agg.feelLo === 'number') ? _agg.feelLo
+    : ((_sub && typeof _sub.feel === 'number') ? _sub.feel
+      : ((_all && isFinite(_curNum(_all.feel))) ? _curNum(_all.feel)
+        : ((_all && isFinite(_curNum(_all.feelsLike))) ? _curNum(_all.feelsLike) : NaN)));
+  // UV: the scope's worst index, then the scope's own slots, then the reading.
+  // `_sub.uvi` is 0 when no in-window slot stated one, which never fires the pill.
+  var uvi = (_agg && typeof _agg.uviHi === 'number') ? _agg.uviHi
+    : ((_sub && typeof _sub.uvi === 'number') ? _sub.uvi
+      : (_all ? parseFloat(_all.uvi || '') : NaN));
 
   var _gkTh = (typeof window !== 'undefined' && window.GearKit
     && typeof window.GearKit.triggerThresholds === 'function') ? window.GearKit : null;

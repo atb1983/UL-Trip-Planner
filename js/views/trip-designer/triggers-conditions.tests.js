@@ -251,8 +251,10 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     scopeAgg: { lo: 12, hi: 19, windHi: 9, rainHi: 5 },
     subDayAgg: null,
   };
-  sb.tdEnvScopeAggregate = function (s, payload) {
+  let scopeOpts = null;
+  sb.tdEnvScopeAggregate = function (s, payload, wxAll, opts) {
     scopeCalls++;
+    scopeOpts = opts || null;
     return scopeOut;
   };
   // The live service disagrees on purpose: its current reading is what the
@@ -269,6 +271,8 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
   let html = refresh(sb, state);
   assert(scopeCalls === 1,
     'the pill set resolves its scope through tdEnvScopeAggregate (got ' + scopeCalls + ' calls)');
+  assert(!!(scopeOpts && scopeOpts.tripScope),
+    'and always asks for the WHOLE TRIP scope, never the card\'s selected day / NOW');
   assert(html.indexOf('>Min Temp</span><span class="td-fc-v"') !== -1
       && html.indexOf('>12°C<') !== -1,
     'Min Temp states the SCOPE low (12°C), not the live current reading (19°C)');
@@ -290,14 +294,77 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'Windy states the scope peak wind (34 km/h), not the live reading');
   assert(html.indexOf('>70%<') !== -1, 'Rainy states the scope peak probability (70%)');
 
-  // The NOW scope has no aggregate: the single current reading is the honest
-  // answer there (a current observation has no min/max).
+  // A source that states a range keeps stating it even when nothing else does:
+  // the pills are derived per render from the scope, never frozen to a reading.
   scopeOut = { wxRaw: null, dayIdx: -1, isNow: true, scopeAgg: null, subDayAgg: null };
   html = refresh(sb, state);
   assert(html.indexOf('>Min Temp</span><span class="td-fc-v"') !== -1,
-    'NOW still states a Min/Max pill from the current reading');
-  assert(html.indexOf('>19°C<') !== -1 && html.indexOf('>20°C<') !== -1,
-    'and that pill pair is the current reading itself (19/20) — no scope to measure');
+    'with no scope aggregate the strip still states a Min/Max pill from its payload');
+}
+
+// ─── 6b2. The pills describe the WHOLE TRIP, never the card's NOW tap ──────
+//
+// User request 2026-10-18: "the min and max temp (and the rest of the pills)
+// should be related to the whole trip, not just NOW". The card's day / NOW
+// chips are the CARD's scope; the strip is a statement about the plan, so it
+// asks the resolver for the trip scope and a NOW tap or a selected day cannot
+// narrow it.
+{
+  const sb = buildSandbox({}).sandbox;
+  vm.runInContext(stripImports(fs.readFileSync(path.join(DESIGNER_DIR, '..', '..', '..', 'src', 'services', 'WeatherHazards.mjs'), 'utf8')), sb);
+  vm.runInContext(stripImports(fs.readFileSync(path.join(DESIGNER_DIR, 'environment.mjs'), 'utf8')), sb);
+  sb.window.WeatherHazards = sb.window.WeatherHazards || {
+    filterHourlySlotsInWindow: function (hourly, win) {
+      return hourly.filter(function (h) { return h.dt * 1000 >= win.startMs && h.dt * 1000 < win.endMs; });
+    },
+    aggregateSubDayWeather: sb.aggregateSubDayWeather,
+  };
+  // The trip spans two calendar days: today 09:00 → tomorrow 18:00.
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  const at = function (dayOffset, h) { return Math.floor((base.getTime() + dayOffset * 86400000 + h * 3600000) / 1000); };
+  const startISO = new Date(base.getTime() + 9 * 3600000).toISOString().slice(0, 16);
+  const state = Object.assign(startedTrip(), { startDate: startISO, durationDays: 2 });
+  sb.tdEnvCalendarDayCount = function () { return 2; };
+  sb.tdTripEndDate = function () { return new Date(base.getTime() + 86400000 + 18 * 3600000); };
+  sb.tdEnvPreviewDayIndex = function () { return 0; };   // the card is on D1
+  sb.globalThis._tdEnvPreviewNow = false;
+  // D1 is mild, D2 is the cold one; the live reading is a warm afternoon.
+  sb.window.__tdLastWeatherData = {
+    current: { temp: 25, tempMin: 25, tempMax: 25, wind: 2, rain: 0, uvi: 1, feel: 25 },
+    days: [
+      { dt: at(0, 9), actualLow: 10, actualHigh: 18,
+        start: { temp: 12, feel: 12, wind: 4, rain: 0, uvi: 2 },
+        peak: { temp: 18, feel: 18, wind: 6, rain: 0, uvi: 4 },
+        cold: { temp: 10, feel: 9, wind: 3, rain: 0, uvi: 0 } },
+      { dt: at(1, 9), actualLow: 4, actualHigh: 12,
+        start: { temp: 5, feel: 2, wind: 30, rain: 60, uvi: 3 },
+        peak: { temp: 12, feel: 10, wind: 34, rain: 70, uvi: 7 },
+        cold: { temp: 4, feel: -1, wind: 12, rain: 20, uvi: 0 } },
+    ],
+  };
+  sb.window.__tdWeatherService = null;
+
+  let html = refresh(sb, state);
+  assert(sb.tdEnvScopeAggregate(state, sb.window.__tdLastWeatherData, { temp: 25 })
+      .dayIdx === 0,
+    'precondition: the CARD is on D1 (a narrower scope than the trip)');
+  assert(html.indexOf('>4°C<') !== -1 && html.indexOf('>18°C<') !== -1,
+    'the pills state the TRIP\'s band (4–18°C), not the selected D1 band (10–18°C)');
+  assert(html.indexOf('>10°C<') === -1,
+    'the selected day\'s low (10°C) never stands in for the trip\'s coldest');
+  assert(html.indexOf('>25°C<') === -1, 'the live current reading (25°C) never reaches a pill');
+  assert(html.indexOf('>34 km/h<') !== -1, 'Windy states the trip\'s peak wind (34 km/h)');
+  assert(html.indexOf('>70%<') !== -1, 'Rainy states the trip\'s peak probability (70%)');
+  assert(html.indexOf('>UVI 7<') !== -1, 'UV states the trip\'s worst index (7), not the current 1');
+  assert(html.indexOf('>Cold<') !== -1, 'Cold states the trip\'s coldest feels-like (-1°C)');
+
+  // A NOW tap is the card's own scope: the strip keeps stating the trip.
+  sb.globalThis._tdEnvPreviewNow = true;
+  html = refresh(sb, state);
+  assert(html.indexOf('>4°C<') !== -1 && html.indexOf('>18°C<') !== -1,
+    'with the card on NOW the strip still states the trip band (4–18°C)');
+  assert(html.indexOf('>25°C<') === -1, 'and never the NOW reading it is showing');
 }
 
 // ─── 6c. The strip states the CARD's own weather ───────────────────────────
