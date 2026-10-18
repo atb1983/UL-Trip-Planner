@@ -4311,14 +4311,19 @@ function mountTripDialerWidget(slotEl, props) {
           ? window.tdDraftKey()
           : ((typeof window !== 'undefined' && window.AT_DRAFT_KEY) ? window.AT_DRAFT_KEY : 'td_shell_designer_draft');
           var r = window.localStorage.getItem(draftKey);
-          var dObj = r ? JSON.parse(r) : {};
-          dObj.startDate = nowIso;
-          dObj.startTime = timeStr;
-          dObj.startSource = 'now';
-          window.localStorage.setItem(draftKey, JSON.stringify(dObj));
-          // Keep both keys in sync if alternate key used
-          if (draftKey !== 'td_shell_designer_draft') {
-            window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
+          // NO blob → NO write: this action corrects the start of a trip that
+          // exists, and minting a stub made a trip out of nothing (the
+          // created-trip marker contract, js/views/trip-designer/draft.mjs).
+          if (r) {
+            var dObj = JSON.parse(r);
+            dObj.startDate = nowIso;
+            dObj.startTime = timeStr;
+            dObj.startSource = 'now';
+            window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+            // Keep both keys in sync if alternate key used
+            if (draftKey !== 'td_shell_designer_draft') {
+              window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
+            }
           }
         }
       } catch (_) {}

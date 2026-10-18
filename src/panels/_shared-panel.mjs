@@ -1591,13 +1591,20 @@ function _tripDetailNum(trip, keys) {
    * Hand a trip over to the Trip Designer, PRE-FILLED — the one handoff.
    *
    * Two surfaces offer it: the journal summary's "Plan similar trip" and the
-   * trip-detail view's "Replan Trip". Both MUST write the designer draft and
-   * raise the prefill flag, because that is the seam the next designer mount
-   * consumes (`tdHydrateInspirationDraft`). Replan used to write
-   * `last_mission_params` — the retired planner wizard's input store, which no
-   * live surface reads — so it said "replan" and mounted a blank designer for
-   * the trip the user was looking at. One implementation, so the two entry
-   * points cannot drift apart again.
+   * trip-detail view's "Replan Trip". Both raise the prefill flag with the SEED
+   * itself, because that is the seam the next designer mount consumes
+   * (`tdHydrateInspirationDraft`). Replan used to write `last_mission_params` —
+   * the retired planner wizard's input store, which no live surface reads — so
+   * it said "replan" and mounted a blank designer for the trip the user was
+   * looking at. One implementation, so the two entry points cannot drift apart
+   * again.
+   *
+   * The seed is NEVER written to `td_shell_designer_draft` (user report): a
+   * blob under that key is a trip to every reader, so a prefill the user then
+   * abandoned left a phantom trip behind — offered for resume on the dashboard
+   * and fed to panels as if it had been created. The draft key now holds only
+   * Created trips (the marker contract in js/views/trip-designer/draft.mjs) and
+   * the prefill rides the in-memory flag, which dies with the page.
    *
    * `opts`:
    *   mountCanvas — mount the designer OURSELVES when the mode flip does not
@@ -1621,17 +1628,13 @@ function _tripDetailNum(trip, keys) {
       var seed = tripDesignerSeed(record);
       var proceed = function () {
         try {
-          // The draft key's ONE reader (tdDraftKey in mount.mjs); the literal
-          // is only the pre-module fallback the designer itself uses.
-          var draftKey = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : 'td_shell_designer_draft';
-          if (window.localStorage && Object.keys(seed).length) {
-            window.localStorage.setItem(draftKey, JSON.stringify(seed));
-          }
-          // Prefill seam: the next mount HYDRATES this draft instead of
-          // mounting blank. The mount consumes + clears the flag on the same
-          // tick it reads it, so nothing async may sit between this and the
-          // mode flip below.
-          window.__tdInspirationDraft = true;
+          // Prefill seam: the next mount HYDRATES this seed instead of mounting
+          // blank. The mount consumes + clears the flag on the same tick it
+          // reads it, so nothing async may sit between this and the mode flip
+          // below. The payload IS the seed — an empty one hydrates nothing, a
+          // non-empty one fills the form, and neither can leave a trip behind
+          // (see the marker contract note above).
+          window.__tdInspirationDraft = seed;
           // Unlock the mission context the designer would otherwise inherit
           // (PR-TF.20). `last_mission_params` is deliberately NOT written —
           // no live surface reads it, and a stale copy of it was the reason

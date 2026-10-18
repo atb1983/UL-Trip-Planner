@@ -374,18 +374,26 @@ const replanCanvas = { tagName: 'DIV' };
   S.openTripDetail(archivedTrip);
   replanBtn2._fn();
 
-  // THE regression: Replan writes the DESIGNER DRAFT (the seam the next mount
+  // THE regression: Replan hands the designer the SEED (the seam the next mount
   // hydrates) and raises the prefill flag. It used to write last_mission_params,
   // which no live surface reads — so the designer opened blank for this trip.
-  const seed = draftSeed();
+  //
+  // And the seed travels IN MEMORY (user report): writing it to
+  // `td_shell_designer_draft` made the hand-off read as a CREATED trip to every
+  // reader, so a user who abandoned the designer left a phantom trip behind —
+  // offered for resume and fed to panels. That key now holds created trips only
+  // (the marker contract in js/views/trip-designer/draft.mjs).
+  const seed = win.__tdInspirationDraft;
   assert.strictEqual(prefWrites.length, 0,
     'replan no longer writes last_mission_params (the retired planner input store)');
-  assert.strictEqual(seed.origin, 'Chamonix', 'the designer draft carries the trip\'s place');
+  assert.strictEqual(ls['td_shell_designer_draft'], undefined,
+    'the shared trip key is left UNWRITTEN — a prefill is not a created trip');
+  assert.ok(seed && typeof seed === 'object',
+    'the prefill flag carries the seed itself, so the mount can hydrate it (got ' + JSON.stringify(seed) + ')');
+  assert.strictEqual(seed.origin, 'Chamonix', 'the seed carries the trip\'s place');
   assert.strictEqual(seed.originLat, 45.92, '…with its position');
-  assert.strictEqual(seed.activity, 'Hike', 'the designer draft carries the activity');
-  assert.strictEqual(seed.durationDays, 3, 'the designer draft carries the length');
-  assert.strictEqual(win.__tdInspirationDraft, true,
-    'the prefill flag is raised, so the next mount HYDRATES this draft instead of mounting blank');
+  assert.strictEqual(seed.activity, 'Hike', 'the seed carries the activity');
+  assert.strictEqual(seed.durationDays, 3, 'the seed carries the length');
   assert.strictEqual(seed.startDate, undefined, 'a replan is scheduled for the user\'s next window, not last spring');
 
   // Second scenario: a mode FLIP (dashboard → designing). The designer's own
@@ -396,7 +404,6 @@ const replanCanvas = { tagName: 'DIV' };
 
   // Fallback path: archived entries WITHOUT missionParams derive the seed from
   // the flat archived fields (locationName, activity, durationHrs).
-  delete ls['td_shell_designer_draft'];
   win.__tdInspirationDraft = false;
   const legacyTrip = { title: 'Old Loop', locationName: 'Peaks', activity: 'Run', startTs: 1700000000000, durationHrs: 5.5 };
   const replanBtn3 = { addEventListener(type, fn) { this._fn = fn; } };
@@ -406,11 +413,14 @@ const replanCanvas = { tagName: 'DIV' };
   win.globalRightInspector.openSubPanel = (panelId, opts) => overlay3;
   S.openTripDetail(legacyTrip);
   replanBtn3._fn();
-  const legacySeed = draftSeed();
+  const legacySeed = win.__tdInspirationDraft;
+  assert.ok(legacySeed && typeof legacySeed === 'object',
+    'the fallback path hands the seed over in memory too (got ' + JSON.stringify(legacySeed) + ')');
   assert.strictEqual(legacySeed.origin, 'Peaks', 'fallback seed derives the place from locationName');
   assert.strictEqual(legacySeed.activity, 'Run', 'fallback seed keeps the archived activity');
   assert.strictEqual(legacySeed.durationDays, 1, 'the archived hours still become a plan length');
-  assert.strictEqual(win.__tdInspirationDraft, true, 'the fallback path raises the prefill flag too');
+  assert.strictEqual(ls['td_shell_designer_draft'], undefined,
+    'and the fallback path writes no trip key either');
 
   assert.ok(cleared.length >= 1, 'replan unlocks the current mission via clearMissionContext');
   assert.ok(closed.n >= 1, 'replan closes the inspector');

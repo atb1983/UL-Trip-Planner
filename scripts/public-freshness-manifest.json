@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "91b2909adf688993",
+      "dest": "a373846ab483f867",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -122,7 +122,7 @@
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "373168380f70d4dc",
-        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "4791a1cb22142eb0",
+        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "77772c0bfbaa3006",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
         "src/panels/InspirationConfigPanel.mjs": "4a1bfee053bb1085",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
@@ -160,7 +160,7 @@
         "src/panels/WeatherConfigPanel.mjs": "6dfa07e055ecb5a0",
         "src/panels/WidgetPanel.css": "5ad0f9eca47487be",
         "src/panels/WidgetPanel.mjs": "c009400f662dd4de",
-        "src/panels/_shared-panel.mjs": "4befa9a78063386e",
+        "src/panels/_shared-panel.mjs": "0d72c2494a398f48",
         "src/presenters/PluginsPresenter.js": "b7f5630c58137a51",
         "src/repositories/AchievementRepository.mjs": "e86327ccc7033041",
         "src/repositories/UserStatsRepository.mjs": "3fa59e9e7704479d",
@@ -234,12 +234,12 @@
         "src/utils/UiKit.html": "43a49f7fa13f67a1",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "f828ff3601195efc",
+        "src/utils/ver.html": "7d59c151d4fefe92",
         "src/views/ActiveTripView.html": "d5744ebbe4cce841",
         "src/views/ActiveTripView.mjs": "74b93b7c3df42dc9",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "099de3997747247a",
-        "src/views/DashboardView.mjs": "eea58a0bf8dd166a",
+        "src/views/DashboardView.mjs": "3a11695b92b55b5a",
         "src/views/EnvironmentView.html": "ee471406643407be",
         "src/views/JournalView.html": "d121408b8136ef6e",
         "src/views/PackingView.html": "441112ead5402d17",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "7a310165584500ba",
+      "dest": "0c5bc1ac885b2c18",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "ddb7ac953b5bec98",
+      "dest": "00046a1f0ae1c8be",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

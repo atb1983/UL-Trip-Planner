@@ -53,6 +53,94 @@ globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
   return;
 };
 
+/* ══ The created-trip marker ═══════════════════════════════════════════════
+ * A draft on disk is a TRIP only when the user pressed CREATE TRIP.
+ *
+ * User report: a draft that was never created still read as a trip everywhere —
+ * the dashboard's ⋯ menu offered "Resume draft", the designer could come back
+ * prefilled, and panels derived targets/gear/meal plans for a trip that did not
+ * exist. Nothing in the blob said WHICH kind of draft it was, so each reader
+ * guessed from its own key ("has a startDate" = "has a trip"), and the guesses
+ * disagreed.
+ *
+ * Contract:
+ *   - WRITER: `wiring.mjs` createHandler — the one place that builds the
+ *     deployed blob — stamps `created: true` (+ `createdAt`). No other writer
+ *     may set it, and no writer sets it speculatively: the prefill hand-offs
+ *     (`__tdInspirationDraft`) never touch this key at all, and the "set start
+ *     to now" corrections only patch a blob that already exists.
+ *   - READERS that ask "is there a trip?" test `tdDraftIsCreated`. An
+ *     un-created draft is treated exactly like an absent one: ignored, and
+ *     discarded when the user leaves the designer.
+ *   - MIGRATION: blobs written before the marker existed carry no `created`.
+ *     The deployed writer is the only one that ever wrote `savedAt` (its own
+ *     save timestamp) while a prefill seed carries WHERE/WHAT/WHEN only — so a
+ *     legacy blob WITH a `savedAt` string is a created trip, and a legacy seed
+ *     is not. Nothing is rewritten on read; the next CREATE TRIP stamps it.
+ */
+globalThis.tdDraftIsCreated = function tdDraftIsCreated(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  if (draft.created === true) return true;
+  return draft.created === undefined && typeof draft.savedAt === 'string';
+};
+
+/**
+ * This tab's CREATED trip draft, or null. The one read seam for "is there a
+ * trip?": absent, malformed and un-created all answer null, so a caller can
+ * never mistake scratch state for a trip by reading storage itself.
+ */
+globalThis.tdReadCreatedDraft = function tdReadCreatedDraft() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : DESIGNER_DRAFT_KEY;
+    var raw = key && window.localStorage.getItem(key);
+    if (!raw) return null;
+    var draft = JSON.parse(raw);
+    return tdDraftIsCreated(draft) ? draft : null;
+  } catch (_) { return null; }
+};
+
+/**
+ * Drop an un-created draft — the "looked at the designer, never pressed CREATE
+ * TRIP" scratch state. Called when the designer is left. Returns true when
+ * something was removed. NEVER touches a created trip: that blob is the
+ * deployed trip every other surface reads.
+ */
+globalThis.tdDiscardUncreatedDraft = function tdDiscardUncreatedDraft() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : DESIGNER_DRAFT_KEY;
+    var raw = key && window.localStorage.getItem(key);
+    if (!raw) return false;
+    var draft = null;
+    try { draft = JSON.parse(raw); } catch (_) { draft = null; }
+    // Unparsable bytes are scratch too — nothing can read them as a trip.
+    if (draft && tdDraftIsCreated(draft)) return false;
+    window.localStorage.removeItem(key);
+    return true;
+  } catch (_) { return false; }
+};
+
+/**
+ * Read the stored draft for a path that restores a TRIP (resume, edit of a
+ * deployed trip): the parsed blob only when it is a created trip. `onCorrupt`
+ * runs for unparsable bytes so the corrupt-draft message stays reachable; an
+ * un-created draft answers like an absent one.
+ */
+function _tdReadTripDraft(onCorrupt) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : DESIGNER_DRAFT_KEY;
+    var raw = key && window.localStorage.getItem(key);
+    if (!raw) return null;
+    var draft = JSON.parse(raw);
+    return tdDraftIsCreated(draft) ? draft : null;
+  } catch (_) {
+    if (typeof onCorrupt === 'function') { try { onCorrupt(); } catch (_) {} }
+    return null;
+  }
+}
+
 /**
  * The trip's SHAPE as a restored draft states it (user report: an overnight
  * plan reopened for editing came back as a same-day trip — its Conditions
@@ -289,15 +377,22 @@ globalThis.tdRestorePointCoords = function tdRestorePointCoords(state, draft, fi
 globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
   if (!canvasEl || typeof window === 'undefined') return;
   try {
-    var raw = window.localStorage && window.localStorage.getItem(DESIGNER_DRAFT_KEY);
-    if (!raw) {
-      // No local draft — try server fetch (PR-SEP-17) before giving up.
+    // A CREATED trip or nothing (the marker contract above): "load draft" must
+    // never adopt a form the user merely looked at, and the corrupt-draft
+    // message stays reachable for bytes nothing can parse.
+    var draft = _tdReadTripDraft(function () { _tdHandleCorruptDraft(canvasEl, 'Failed to load draft'); });
+    if (!draft) {
+      // No CREATED local draft — try server fetch (PR-SEP-17) before giving up.
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
         window.cachedRpc('getTripDraft', 'active').then(function (serverDraft) {
-          if (serverDraft && serverDraft.data && typeof serverDraft.data === 'object'
-              && serverDraft.data.origin && serverDraft.data.activity && serverDraft.data.startDate) {
+          var data = serverDraft && serverDraft.data;
+          // The server copy must itself be a CREATED trip: the call below
+          // re-enters THIS function, so caching a payload the gate refuses
+          // would loop for ever, re-fetching and re-caching the same blob.
+          if (data && typeof data === 'object' && tdDraftIsCreated(data)
+              && data.origin && data.activity && data.startDate) {
             try {
-              window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(serverDraft.data));
+              window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(data));
             } catch (_) { /* quota — best-effort */ }
             tdLoadMostRecentDraft(canvasEl);
           }
@@ -308,7 +403,6 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
       }
       return;
     }
-    var draft = JSON.parse(raw);
     var st = tdGetState();
     st.origin = draft.origin || '';
     st.originName = draft.originName || '';
@@ -366,13 +460,27 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
   }
 };
 
-globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvasEl) {
-  if (!canvasEl || typeof window === 'undefined' || !window.localStorage) return;
-  var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
-  if (!raw) return;
+globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvasEl, seed) {
+  if (!canvasEl || typeof window === 'undefined') return;
+  // The seed ARRIVES IN MEMORY (a hand-off object from `planTripFromRecord` /
+  // the Inspiration widget): the prefill is deliberately never written to the
+  // shared trip key, because a blob there is read as a created trip by every
+  // other surface (see the marker contract above). The payload is therefore
+  // the only source here — there is no storage fallback that could resurrect
+  // an unrelated draft. `true` is still accepted for a caller using the older
+  // boolean flag form and means "use the stored draft".
   var draft;
-  try { draft = JSON.parse(raw); } catch (_) {
-    _tdHandleCorruptDraft(canvasEl, 'Failed to load inspiration draft');
+  if (seed && typeof seed === 'object') {
+    draft = seed;
+  } else if (seed === true) {
+    var raw = (typeof window.localStorage !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem(DESIGNER_DRAFT_KEY) : null;
+    if (!raw) return;
+    try { draft = JSON.parse(raw); } catch (_) {
+      _tdHandleCorruptDraft(canvasEl, 'Failed to load inspiration draft');
+      return;
+    }
+  } else {
     return;
   }
   if (!draft || typeof draft !== 'object') return;
@@ -423,32 +531,31 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
 
 globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   if (!canvasEl || typeof window === 'undefined' || !window.localStorage) return;
-  var raw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
-  if (!raw) {
-    // No local draft — try server fetch (PR-SEP-17) before giving up.
+  // Editing a trip restores a CREATED one (the marker contract above).
+  var draft = _tdReadTripDraft(function () { _tdHandleCorruptDraft(canvasEl, 'Failed to load trip for editing'); });
+  if (!draft) {
+    // No CREATED local draft — try server fetch (PR-SEP-17) before giving up.
     if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
-      window.cachedRpc('getTripDraft', 'active').then(function (serverDraft) {
-        if (serverDraft && serverDraft.data && typeof serverDraft.data === 'object'
-            && serverDraft.data.origin && serverDraft.data.activity && serverDraft.data.startDate) {
-          try {
-            window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(serverDraft.data));
-          } catch (_) { /* quota — best-effort */ }
-          // Re-enter to hydrate the newly cached draft
-          tdHydrateEditDraft(canvasEl);
-        }
-      }).catch(function (_) { /* offline/no session — fall through to toast */ });
-    }
+        window.cachedRpc('getTripDraft', 'active').then(function (serverDraft) {
+          var data = serverDraft && serverDraft.data;
+          // CREATED, or not adopted: this call re-enters the function, so an
+          // un-marked server payload would re-fetch and re-cache for ever (same
+          // reason as tdLoadMostRecentDraft above).
+          if (data && typeof data === 'object' && tdDraftIsCreated(data)
+              && data.origin && data.activity && data.startDate) {
+            try {
+              window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(data));
+            } catch (_) { /* quota — best-effort */ }
+            // Re-enter to hydrate the newly cached draft
+            tdHydrateEditDraft(canvasEl);
+          }
+        }).catch(function (_) { /* offline/no session — fall through to toast */ });
+      }
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast('No active trip found. Create a new trip to begin!', 'info');
     }
     return;
   }
-  var draft;
-  try { draft = JSON.parse(raw); } catch (_) {
-    _tdHandleCorruptDraft(canvasEl, 'Failed to load trip for editing');
-    return;
-  }
-  if (!draft || typeof draft !== 'object') return;
   var st = tdGetState();
 
   // Where — origin/destination pills (same helper and same order as the resume).

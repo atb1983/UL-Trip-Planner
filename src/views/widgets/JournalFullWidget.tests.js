@@ -1136,7 +1136,11 @@ async function runTests() {
     // seed from nothing).
     delete store['td_shell_designer_draft'];
     if (typeof sb.window.__proceed === 'function') sb.window.__proceed();
-    const seed = store['td_shell_designer_draft'] ? JSON.parse(store['td_shell_designer_draft']) : {};
+    // The seed travels IN MEMORY (user report: a prefill written to
+    // `td_shell_designer_draft` read as a CREATED trip to every reader, so an
+    // abandoned hand-off left a phantom trip — the marker contract in
+    // js/views/trip-designer/draft.mjs).
+    const seed = sb.window.__tdInspirationDraft || {};
     t.assert(seed.origin === 'Malagon' && seed.originLat === 39.05 && seed.originLon === -3.85,
       'seed carries the first WHERE end label + position');
     t.assert(seed.destination === 'Madrid' && seed.destinationLat === 40.4168 && seed.destinationLon === -3.7038,
@@ -1145,8 +1149,8 @@ async function runTests() {
       'seed carries WHAT + how long + the distance');
     t.assert(seed.tripName === undefined && seed.routeId === undefined && seed.startDate === undefined,
       'seed invents no name, no route association and no dates');
-    t.assert(sb.window.__tdInspirationDraft === true,
-      'the mount is flagged to hydrate this draft (not mount blank)');
+    t.assert(store['td_shell_designer_draft'] === undefined,
+      'the handoff writes NO trip key — a prefill is not a created trip');
     t.assert(mode === 'designing' && closed === 1,
       'the drawer closes and the shell flips to designing');
   });
@@ -1183,14 +1187,14 @@ async function runTests() {
     // The gate's teardown, then its proceed.
     delete store['td_shell_designer_draft'];
     if (typeof sb.window.__proceed === 'function') sb.window.__proceed();
-    const seed = store['td_shell_designer_draft'] ? JSON.parse(store['td_shell_designer_draft']) : {};
+    const seed = sb.window.__tdInspirationDraft || {};
     t.assert(seed.origin === 'Barcelona' && seed.destination === 'Girona',
       'a live trip seeds both WHERE ends from its own draft');
     t.assert(seed.activity === 'cycle' && seed.durationDays === 2 && seed.estimatedDistance === 120,
       'a live trip seeds activity, length and distance (draft.distance chain)');
     t.assert(seed.tripName === undefined && seed.originLat === 41.39,
       'the new trip gets its own name but keeps the located end');
-    t.assert(sb.window.__tdInspirationDraft === true && mode === 'designing',
+    t.assert(mode === 'designing' && !!sb.window.__tdInspirationDraft,
       'the handoff completes after the gate approves');
 
     // No gate available (pre-gate sandboxes) → the handoff still runs.
@@ -1205,10 +1209,11 @@ async function runTests() {
     sb2.window.mountJournalFull(slot2, { mode: 'summary' });
     const planBtn2 = slot2.querySelector('[data-jfs-action="plan-similar"]');
     if (planBtn2) planBtn2.click();
-    const seed2 = store2['td_shell_designer_draft'] ? JSON.parse(store2['td_shell_designer_draft']) : {};
-    t.assert(sb2.window.__tdInspirationDraft === true && mode2 === 'designing'
-      && seed2.origin === 'Barcelona',
+    const seed2 = sb2.window.__tdInspirationDraft || {};
+    t.assert(mode2 === 'designing' && seed2.origin === 'Barcelona',
       'no gate available → the handoff still completes');
+    t.assert(store2['td_shell_designer_draft'] === JSON.stringify(liveDraft),
+      'and the live trip key is left exactly as it was — the prefill overwrites nothing');
   });
 
   await tester.group('historical trip summary is truly read-only (Edit hidden, Copy/Close kept)', (t) => {

@@ -95,7 +95,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       // means "hydrate the draft I just wrote", not "Inspiration". Consumed
       // here so a later fresh mount never inherits it (same pattern as
       // __tdResumePending).
-      inspirationPending = !!window.__tdInspirationDraft;
+      // The flag now carries the SEED ITSELF (or `true` from an older caller):
+      // a prefill is deliberately never written to the shared trip key, so the
+      // hydrator needs the payload, not a pointer to storage (see the
+      // created-trip marker contract in draft.mjs). Not coerced to a boolean —
+      // `!!seed` would drop exactly what the mount has to hand over.
+      inspirationPending = window.__tdInspirationDraft || false;
       window.__tdInspirationDraft = false;
       // Active Trip → "← Trip Designer" edit flow: the AT view sets this
       // before flipping to 'designing'. Consumed here so a later NEW-trip
@@ -343,7 +348,7 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   // which keeps the What section fresh by design. Runs after the
   // What-fresh clear so the restored activity survives the mount.
   if (inspirationPending) {
-    try { tdHydrateInspirationDraft(canvasEl); } catch (_) {}
+    try { tdHydrateInspirationDraft(canvasEl, inspirationPending); } catch (_) {}
   }
   // Active Trip → "← Trip Designer" edit flow: restore the full deployed
   // draft — INCLUDING the What selection — and swap the deploy CTA to an
@@ -1033,6 +1038,16 @@ function _wireDesignerModeMount() {
       // is disabled, so nothing is lost by this reset. Runs on EVERY
       // non-designing transition, including 'deployed' (Create Trip).
       try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
+      // "No CREATE TRIP, no trip" (user report): leaving the designer also
+      // drops a draft that was never created, so a form the user merely looked
+      // at cannot come back as a trip — no Resume entry, no panels deriving
+      // targets or a meal plan for it. This is the ONE place every exit runs
+      // through (Back to Dashboard, the CTA's 'deployed' flip, a mode change),
+      // so the rule holds for exits that do not exist yet. A CREATED draft is
+      // never touched: tdDiscardUncreatedDraft only removes un-created blobs,
+      // which makes this a no-op on the 'deployed' transition that just wrote
+      // one (the marker contract in draft.mjs).
+      try { tdDiscardUncreatedDraft(); } catch (_) { /* best-effort */ }
       // 'deployed' is OWNED by ActiveTripView — the designer must never
       // touch the canvas on that transition. This subscriber is registered
       // via the setTimeout(0) retry below (the ESM import evaluates before

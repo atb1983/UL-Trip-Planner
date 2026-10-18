@@ -434,20 +434,21 @@
         var proceed = function () {
           try {
             var draft = _buildDraft(data);
-            if (typeof window !== 'undefined' && window.localStorage && Object.keys(draft).length > 0) {
-              window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
-            }
-            // Designer prefill seam: flag the mount so the Trip Designer
-            // hydrates this draft — INCLUDING activity/distance/trip name —
-            // instead of mounting a fresh blank form. The mount consumes +
-            // clears the flag (same pattern as __tdResumePending). Shared with
-            // the Trip Details summary's "Plan similar trip" CTA, which writes
-            // its own draft the same way (JournalFullWidget._jfPlanSimilarTrip).
-            // No finally-backstop needed here (unlike DashboardView's resume
-            // flag): nothing async happens between setting the flag and the
-            // synchronous mode flip that mounts the designer — the mount
-            // clears it on the same tick it reads it.
-            if (typeof window !== 'undefined') { window.__tdInspirationDraft = true; }
+            // Designer prefill seam: hand the SEED to the mount, which hydrates
+            // it — INCLUDING activity/distance/trip name — instead of mounting
+            // a fresh blank form. The mount consumes + clears the flag (same
+            // pattern as __tdResumePending). Shared with the Trip Details
+            // summary's "Plan similar trip" CTA, which hands its seed over the
+            // same way (window._sharedPanel.planTripFromRecord).
+            //
+            // In memory ONLY (user report): this used to write the seed to
+            // `td_shell_designer_draft`, which made an abandoned prefill read as
+            // a CREATED trip to every reader. That key now holds created trips
+            // alone (the marker contract in js/views/trip-designer/draft.mjs).
+            // No finally-backstop needed either: nothing async happens between
+            // setting the flag and the synchronous mode flip that mounts the
+            // designer — the mount clears it on the same tick it reads it.
+            if (typeof window !== 'undefined') { window.__tdInspirationDraft = draft; }
             _navigateToDesigner();
           } catch (_) {}
         };
