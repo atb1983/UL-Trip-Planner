@@ -321,7 +321,13 @@
     // pitch-assistant card below gates on the `pitch` toggle + Pro tier.
     const pitch = localStorage.getItem('plugin_pitch') !== 'false';
     const sky = localStorage.getItem('plugin_sky') !== 'false';
-    const tips = localStorage.getItem('plugin_tips') !== 'false';
+    // Travel Tips + the advice sheet are ONE plugin (`travelHelper`) since the
+    // `tips` plugin was retired into it (user decision 2026-10-18). Reading the
+    // retired `plugin_tips` key here would show this card for a toggle that no
+    // longer exists; the legacy value is migrated onto the widget-visibility key
+    // in js/widgets/ids.mjs (see the retirement note in
+    // fixtures/plugin-surfaces.json5).
+    const travelHelper = localStorage.getItem('plugin_travelHelper') !== 'false';
     const locations = localStorage.getItem('plugin_locations') !== 'false';
     const mock = localStorage.getItem('plugin_mock') !== 'false';
     const history = localStorage.getItem('plugin_history') !== 'false';
@@ -346,7 +352,7 @@
     // effective flags + the tier. Read AFTER _seedDiscoveryFromInspiration
     // so a first-boot seed registers as a change. See the gate comment
     // next to _scheduleDashboardArrange above.
-    const _fp = [celestial, lunar, discovery, trends, insights, pitch, sky, tips,
+    const _fp = [celestial, lunar, discovery, trends, insights, pitch, sky, travelHelper,
       locations, mock, history, weather, gearManager,
       adventureTeam, activitiesPlugin, nutrition, ultralight, lifetime,
       sponsorslideshow, statusBar, tier].join('|');
@@ -483,7 +489,7 @@
     if (skyCard) skyCard.style.display = (sky && userIsPro) ? 'block' : 'none';
 
     const tipsCard = document.getElementById('advice-tips-card-placeholder') || document.getElementById('advice-tips-card-id');
-    if (tipsCard) tipsCard.style.display = tips ? 'block' : 'none';
+    if (tipsCard) tipsCard.style.display = travelHelper ? 'block' : 'none';
 
     const weatherCard = document.getElementById('weather-card-placeholder') || document.getElementById('weather-card-id');
     if (weatherCard) weatherCard.style.display = weather ? 'block' : 'none';

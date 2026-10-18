@@ -736,51 +736,46 @@
 
 
 
-  {
-    id: 'tips',
-    tier: 'basic',
-    category: 'Planning Utilities',
-    label: 'Travel Tips',
-    color: 'gold',
-    icon: '💡',
-    // WIDGETS ONLY (user request — the plugin split): the two rotating-tips
-    // widgets below. The deployed `advice` rail tab used to hang here too, so
-    // one kill switch covered both a tips carousel and the emergency advice
-    // panel; it now belongs to `travelHelper`. The description had to follow
-    // the surfaces that are actually left (AGENTS.md §5.6: copy that describes
-    // the app is a testable claim), and `preferences.plugins.desc.tips` in
-    // js/i18n-dict.mjs is what the user reads — keep the two in step.
-    desc: 'Rotating preparation and planning tips for the dashboard and the trail.',
-    isCard: true,
-    location: 'plugin',
-    surfaces: {
-      sidebar: [],
-      widget: [
-        // User request: Today's Tips lives in "Everything else", not Focus.
-        { slot: 'slot-tips',         span: 1, tint: 'gold',  label: 'Tips',         focus: [] },
-        // Active-Trip-only Trail Tips widget (user request): no dashboard
-        // slot — the gallery card uses the AT slot for per-surface
-        // visibility.
-        { slot: 'slot-mission-tips-at', span: 1, tint: 'gold', label: 'Trail Tips', focus: ['active'] },
-      ],
-      active: [],
-      designer: [],
-      inspector: [],
-      badge: [],
-    },
-    notifications: [],
-  },
+  // ── The `tips` plugin is RETIRED (user decision 2026-10-18) ──────────────
+  //
+  // It used to own the two rotating-tips widgets (dashboard `slot-tips` and the
+  // Active-Trip `slot-mission-tips-at`) while `travelHelper` owned the advice
+  // rail tab. Both halves of the split pointed one way — the same content
+  // domain, three surfaces — so the widgets moved to `travelHelper` and this id
+  // is gone rather than left declared with no surfaces: a plugin card whose
+  // description promises tips the app no longer gates on it is a claim that
+  // cannot be true (AGENTS.md §5.6).
+  //
+  // What that costs, stated rather than implied: the carousel now rides the
+  // plugin whose other surface is the emergency advice sheet, so switching
+  // `travelHelper` off hides both. The 2026-10 split existed to stop a carousel
+  // preference from deleting the SAFETY surface; that direction is preserved
+  // (nobody loses advice to a tips toggle) while the reverse is now accepted by
+  // user decision. A user who had switched the carousel off at the PLUGIN level
+  // keeps it hidden: `js/widgets/ids.mjs` migrates a stale `plugin_tips: 'false'`
+  // onto `td_widget_visibility['slot-tips']`, which is the key that owns
+  // per-widget visibility — never onto the safety plugin's own switch.
+  //
+  // The retired id must not survive in any gate: `globalIsPluginEnabled('tips')`
+  // now resolves to FALSE (the id is absent from the generated plugin list), so
+  // a leftover caller would silently hide its surface. `scripts/audit-widget-
+  // plugin-mappings.mjs` fails on a catalogue `pluginId` that names no plugin.
 
   {
     // Travel Helper — the deployed 💡 advice rail tab (user request: split out
-    // of `tips` and renamed from "Trip Advice").
+    // of `tips` and renamed from "Trip Advice"), and since 2026-10-18 the owner
+    // of BOTH rotating-tips widgets as well (the `tips` plugin was retired into
+    // it).
     //
-    // WHY IT IS ITS OWN PLUGIN. This panel is the SAFETY surface: condition-
+    // WHY IT WAS ITS OWN PLUGIN. This panel is the SAFETY surface: condition-
     // driven guidance whose emergency half carries an SOS escalation path. The
-    // `tips` widgets are an onboarding carousel ("Go Pro — unlock the full
-    // toolbox", "Add a free OpenWeather key"). Sharing one toggle meant a user
-    // who did not want the carousel lost their emergency advice panel with it —
-    // the plugin toggle is a promise (scripts/audit-plugin-domain-gate.mjs).
+    // widgets it now also owns are carousels, and the split existed because one
+    // toggle over both meant a user who did not want the carousel lost their
+    // emergency advice panel with it — the plugin toggle is a promise
+    // (scripts/audit-plugin-domain-gate.mjs). The merge is a deliberate
+    // acceptance of that risk in the other direction (see the retirement note
+    // above); what it must NOT do is let a stale tips preference land on this
+    // switch.
     //
     // TIER: basic, deliberately. This content is free today; a split is never
     // an opportunity to move free safety content behind a tier.
@@ -810,7 +805,7 @@
     label: 'Travel Helper',
     color: 'amber-light',
     icon: '🆘',
-    desc: 'Condition-aware advice for your trip, with in-trip emergency guidance.',
+    desc: 'Rotating tips for the dashboard, plus condition-aware trail advice and in-trip emergency guidance.',
     isCard: true,
     location: 'plugin',
     surfaces: {
@@ -830,13 +825,41 @@
         // `insights` case in deployed-rail-declared-tabs.tests.js).
         { mode: 'dashboard', tab: 'travelHelper', label: 'Travel Helper' }
       ],
-      // NO widget surface (user request 2026-10-17: "remove the travelhelperwidget
-      // it is not in used"). The dashboard card and its Active Trip alias are
-      // retired — the plugin owns two SIDEBAR surfaces (the sheet) and nothing
-      // on a canvas. SOS and "I have a problem" live in the sheet's hero and, on
-      // the Active Trip, in the panel footer. Declaring a widget slot here again
-      // without a module to mount would re-advertise a card nothing fills.
-      widget: [],
+      widget: [
+        // Travel Tips — the DASHBOARD carousel, MOVED here with the Active-Trip
+        // one when the `tips` plugin was retired (user decision 2026-10-18).
+        // Slot id and label are unchanged, so `td_widget_visibility['slot-tips']`
+        // and every dashboard layout list keep working.
+        //
+        // TINT: `amber-light`, this plugin's own color — the carousel wore
+        // `gold` while it belonged to the Travel Tips plugin. The gallery accent
+        // in src/widgets/widget-catalogue.mjs is held to this value by
+        // panel-content.tests.js, and the dashboard slot's `data-widget-tint`
+        // by npm run audit:widget-tints.
+        { slot: 'slot-tips', span: 1, tint: 'amber-light', label: 'Travel Tips', focus: [] },
+        // Trail Tips — the Active-Trip carousel, also MOVED here from `tips`
+        // (user decision 2026-10-18). This plugin owns the advice the trail
+        // widget shows (its catalogue already carries condition-gated trail
+        // tips), so one toggle now covers trail advice end to end.
+        //
+        // NOT the retired dashboard card: that one was removed for being
+        // nothing (user request 2026-10-17, "remove the travelhelperwidget it
+        // is not in used") and stays retired — re-declaring the slot it filled
+        // would re-advertise a surface no module mounts. This slot has a real
+        // module (`TrailTipsWidget`), its own data module and its own gallery
+        // entry.
+        //
+        // TINT: `amber-light` is this plugin's own color (audit-widget-plugins
+        // check 6: a widget tint must equal or extend its owner's color). The
+        // slot wore `gold` while it belonged to the Travel Tips carousel.
+        //
+        // GLYPH: unchanged in practice — the gallery and the card paint the
+        // plugin's brand asset (window.__WIDGET_PLUGIN_SVG), and BOTH plugins
+        // name `travel tips.svg`, so moving the widget cannot swap its mark.
+        // The 💡 in the widget catalogue stays the emoji fallback, and the
+        // panel, tab and Extensions card keep this plugin's 🆘.
+        { slot: 'slot-mission-tips-at', span: 1, tint: 'amber-light', label: 'Trail Tips', focus: ['active'] },
+      ],
       active: [],
       designer: [],
       inspector: [],

@@ -52,11 +52,17 @@
     pluginId: 'discovery'
   });
 
+  // OWNER: `travelHelper` — the `tips` plugin was retired into it (user
+  // decision 2026-10-18), so this id is the gate that decides whether the
+  // dashboard carousel mounts. Naming the retired id here would fail closed
+  // (`globalIsPluginEnabled('tips')` is false now — the id is no longer in the
+  // generated plugin list), which is the Water Radar bug class: the registry
+  // clears the slot on every surface and the card silently never mounts.
   WR.registerMeta('Tips', {
     label: 'Travel Tips', icon: '💡', accent: '#14b8a6',
     category: 'activity', type: 'grid',
     desc: 'Safety checklists, tactical warnings, and travel preparation advice.',
-    pluginId: 'tips'
+    pluginId: 'travelHelper'
   });
 
   WR.registerMeta('TripDialer', {
@@ -138,11 +144,16 @@
     desc: 'Per-category packing progress bars.'
   });
 
+  // OWNER: `travelHelper` (moved from `tips`, user decision 2026-10-18). This
+  // pluginId is the WidgetRegistry's own gate (`_pluginUnavailable` clears the
+  // slot when the plugin is off), so it MUST name the plugin that declares
+  // slot-mission-tips-at in fixtures/plugin-surfaces.json5 — a wrong id here is
+  // the Water Radar bug class: the gate fails closed and the card never mounts.
   WR.registerMeta('TrailTips', {
     label: 'Trail Tips', icon: '💡', accent: '#f59e0b',
     category: 'activity', type: 'grid',
     desc: 'Rotating ultralight backpacking tips and advice.',
-    pluginId: 'tips'
+    pluginId: 'travelHelper'
   });
 
   WR.registerMeta('Support', {

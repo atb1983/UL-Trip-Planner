@@ -100,16 +100,24 @@ Findings land on the right plugin via:
 | 13 | `gearManager` | Gear Manager | pro | 4 | 2 | 2 | 1 | **stage 1 — AUDITED** |
 | 14 | `mock` | Scenario Mocking | pro | — | — | — | — | stage 4 — not yet audited |
 | 15 | `insights` | Trip Insights | basic | 1 | 2 | — | 1 | **stage 2 — AUDITED** |
-| 16 | `tips` | Travel Tips | basic | 2 | — | — | — | **stage 2 — AUDITED** |
-| 17 | `adventureTeam` | Adventure Team | pro | 2 | — | 1 | — | **stage 2 — AUDITED** |
-| 18 | `activities` | Activities Customisation | pro | — | — | 1 | — | **stage 2 — AUDITED** |
-| 19 | `lifetime` | Stats | pro | 1 | 2 | 1 | — | **stage 2 — AUDITED** |
-| 20 | `achievements` | Achievements | pro | 1 | 1 | 1 | — | **stage 2 — AUDITED** |
-| 21 | `history` | Trip & Search History | basic | 1 | 1 | 2 | — | **stage 2 — AUDITED** |
-| 22 | `journal` | Trip Journal | pro | — | 1 | — | — | stage 4 — not yet audited |
-| 23 | `network` | Network Control | pro | — | — | 1 | — | stage 4 — not yet audited |
-| 24 | `notifications` | Notifications | pro | — | — | 2 | 1 | stage 4 — not yet audited |
-| 25 | `sponsorslideshow` | Sponsor Slideshow | basic | 1 | — | — | — | stage 4 — not yet audited |
+| 16 | `adventureTeam` | Adventure Team | pro | 2 | — | 1 | — | **stage 2 — AUDITED** |
+| 17 | `activities` | Activities Customisation | pro | — | — | 1 | — | **stage 2 — AUDITED** |
+| 18 | `lifetime` | Stats | pro | 1 | 2 | 1 | — | **stage 2 — AUDITED** |
+| 19 | `achievements` | Achievements | pro | 1 | 1 | 1 | — | **stage 2 — AUDITED** |
+| 20 | `history` | Trip & Search History | basic | 1 | 1 | 2 | — | **stage 2 — AUDITED** |
+| 21 | `journal` | Trip Journal | pro | — | 1 | — | — | stage 4 — not yet audited |
+| 22 | `network` | Network Control | pro | — | — | 1 | — | stage 4 — not yet audited |
+| 23 | `notifications` | Notifications | pro | — | — | 2 | 1 | stage 4 — not yet audited |
+| 24 | `sponsorslideshow` | Sponsor Slideshow | basic | 1 | — | — | — | stage 4 — not yet audited |
+
+**The `tips` plugin was RETIRED (2026-10-18)** — merged into `travelHelper`,
+which now owns both rotating-tips widgets and the advice panel. The row that
+stood for `tips` (stage 2, 2 widget surfaces) is gone with the plugin: this
+ledger is derived from the authorities on every run, and a row naming an id
+`fixtures/plugin-surfaces.json5` no longer declares FAILS
+`npm run audit:plugin-debt`. A user who had switched the carousel off at the
+plugin level keeps it hidden through the `td_widget_visibility` migration in
+`js/widgets/ids.mjs`.
 
 ### 5.2 Attributable debt
 
@@ -150,7 +158,6 @@ Regenerate with `node scripts/audit-plugin-debt.mjs --emit` and paste.
 | `network` | **0** | 0 unshipped-family + 0 button files |
 | `pitch` | **0** | 0 unshipped-family + 0 button files |
 | `system` | **0** | 0 unshipped-family + 0 button files |
-| `tips` | **0** | 0 unshipped-family + 0 button files |
 | `(platform / shared)` | **50** | 26 baseline file(s) no authority claims |
 
 ---

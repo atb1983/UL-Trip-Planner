@@ -1660,7 +1660,11 @@ var AT_SECONDARY_GRID_TEMPLATE = `
       <!-- User request: the Timeline widget occupies a single grid column. -->
       <div id="slot-weather-timeline-at" data-widget="WeatherTimeline" data-widget-cat="weather" data-widget-tint="sky" class="span-1"></div>
       <div id="slot-lunar-at" data-widget="LunarPhase" data-widget-cat="celestial" data-widget-tint="indigo"></div>
-      <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning" data-widget-tint="gold"></div>
+      <!-- Trail Tips belongs to the travelHelper plugin (user decision
+           2026-10-18), so the tint is that plugin's own amber-light —
+           audit:widget-tints holds this attribute to
+           fixtures/plugin-surfaces.json5, which is the owner. -->
+      <div id="slot-mission-tips-at" data-widget="TrailTips" data-widget-cat="planning" data-widget-tint="amber-light"></div>
       <!-- User request: My Notes is a regular Everything Else card — it
            previously rendered in a separate #at-briefing-grid strip below
            the sections. The slot now lives in this grid so it follows the

@@ -187,7 +187,7 @@ This proposal adds two related things:
 - Keeps the panel maintainable and testable.
 
 ### 6.3 Content ownership
-- **Plugin ownership.** The panel is the `travelHelper` plugin's deployed `advice` rail tab, declared in `fixtures/plugin-surfaces.json5`. It was originally declared under the `tips` (Travel Tips) plugin, which also owns the two rotating-tips widgets; that plugin is an onboarding carousel ("Go Pro", "Add an API key") while this panel is the **safety** surface — its emergency half carries the SOS escalation path. One toggle therefore covered both, so switching off the carousel deleted the emergency advice panel with it. They are now separate plugins, both `tier: 'basic'` (a split is never an occasion to move free safety content behind a tier). `travelHelper` DOES declare widget surfaces — the dashboard card and its Active Trip alias (§15b) — because both are the same safety feature reached from a card, and one toggle should not delete the panel while leaving its emergency card behind; the declared surfaces and the panel share the single `travelHelper` gate (`atSlotPluginHidden`, `RailMounts._deployedTabPluginId`). `src/shell/deployed-rail-declared-tabs.tests.js` fails if the gate and the fixture declaration ever disagree again.
+- **Plugin ownership.** The panel is the `travelHelper` plugin's deployed `advice` rail tab, declared in `fixtures/plugin-surfaces.json5`. It was originally declared under the `tips` (Travel Tips) plugin, which also owns the two rotating-tips widgets; that plugin is an onboarding carousel ("Go Pro", "Add an API key") while this panel is the **safety** surface — its emergency half carries the SOS escalation path. One toggle therefore covered both, so switching off the carousel deleted the emergency advice panel with it. That split was then completed the other way (user decision 2026-10-18): the **Active-Trip Trail Tips** widget (`slot-mission-tips-at`) moved here first, the **dashboard Travel Tips** carousel (`slot-tips`) followed, and the `tips` plugin was RETIRED rather than left owning nothing. Why: all three surfaces are one content domain — the plugin's catalogue is already the condition-gated tip engine — and a plugin card whose description promises tips the app no longer gates on it is a claim that cannot be true (AGENTS.md §5.6). `travelHelper` stays `tier: 'basic'` (a merge is never an occasion to move free safety content behind a tier) and the declared widget surfaces share its single gate (`atSlotPluginHidden`, `RailMounts._deployedTabPluginId`). The consequence is stated rather than hidden: switching `travelHelper` off now hides the carousels AND the advice sheet, so a stale `plugin_tips: 'false'` is deliberately NOT copied onto the surviving plugin's switch — `js/widgets/ids.mjs` carries it onto `td_widget_visibility['slot-tips']` instead, which keeps the user's carousel preference without letting a carousel preference delete the SOS path (the defect the split was created to fix). `src/shell/deployed-rail-declared-tabs.tests.js` fails if the gate, the fixture and the catalogue disagree again.
 - v1 content is **local and owned by the app**, not fetched live from a provider.
 - If later enriched by server/provider content, that enrichment is optional and must degrade to the local catalog.
 - The catalog exports `helperAdviceApplies(item, ctx)`, `resolveHelperContext(draft, weather)`, and `pickHelperAdviceForTrip(draft, weather)` from [`src/services/TravelHelperCatalog.mjs`](src/services/TravelHelperCatalog.mjs).
@@ -597,14 +597,22 @@ EN + ES coverage of the whole tree).
 
 ## 15b. Surfaces, and the seams they share (implemented)
 
-**The widget card is RETIRED (user request 2026-10-17: "remove the
-travelhelperwidget it is not in used").** Two surfaces, and only two, remain:
-the rail sheet (the panel itself) and the Active Trip panel's footer. The
-plugin declares an EMPTY `widget` surface in `fixtures/plugin-surfaces.json5`,
-so no canvas mounts it, the gallery offers no card for it, and `ids.mjs` /
-`DW_ALL_SLOTS` carry no id for a slot that cannot mount. The modules
-`TravelHelperWidget.mjs` and `TravelHelperFullWidget.mjs` and their tests are
-deleted — do not re-add a slot without a module AND a surface to mount it in.
+**The plugin's own card is RETIRED (user request 2026-10-17: "remove the
+travelhelperwidget it is not in used").** The rail sheet (the panel itself) and
+the Active Trip panel's footer are the advice surfaces; `slot-travel-helper` is
+NOT declared, so no canvas mounts that card, the gallery offers no card for it,
+and `ids.mjs` / `DW_ALL_SLOTS` carry no id for a slot that cannot mount. The
+modules `TravelHelperWidget.mjs` and `TravelHelperFullWidget.mjs` and their
+tests are deleted — do not re-add that slot without a module AND a surface to
+mount it in.
+
+What the plugin DOES declare in `widget` is the Active-Trip **Trail Tips**
+widget (`slot-mission-tips-at`), added 2026-10-18: it is the one surface in the
+plugin's own domain that already had a module (`TrailTipsWidget.mjs`), a data
+module and a gallery entry, and the retired dashboard card is not the thing
+being re-advertised. Its tint is the plugin's `amber-light` —
+`npm run audit:widget-tints` holds the Active Trip slot, the fixture and the
+gallery accent to the same value.
 
 | Surface | Module | Mount contract | What it shows |
 |---|---|---|---|

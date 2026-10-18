@@ -669,8 +669,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.desc.insights': 'Tactical warnings, gear logic advice, and safety highlights.',
     // Widgets-only after the Travel Helper split — the description follows the
     // surfaces that are actually left (the fixture's `desc` is the fallback).
-    'preferences.plugins.desc.tips': 'Rotating preparation and planning tips for the dashboard and the trail.',
-    'preferences.plugins.desc.travelHelper': 'Condition-aware advice for your trip, with in-trip emergency guidance.',
+    'preferences.plugins.desc.travelHelper': 'Rotating tips for the dashboard, plus condition-aware trail advice and in-trip emergency guidance.',
     'preferences.plugins.desc.adventureTeam': 'Manage crew members, companion weights, and active team rosters.',
     'preferences.plugins.desc.activities': 'Configure active sports, customise visible activities, and toggle individual selection options.',
     'preferences.plugins.desc.lifetime': 'Cumulative trip stats: total distance, trips, and adventure summary.',
@@ -4292,7 +4291,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.plugin.history': 'History',
     'widget.gallery.plugin.lifetime': 'Lifetime Stats',
     'widget.gallery.plugin.discovery': 'Discovery',
-    'widget.gallery.plugin.tips': 'Travel Tips',
     // The advice panel's own plugin (split out of `tips`): the sheet's footer
     // attribution reads this, so it must be the panel's name, not the carousel's.
     'widget.gallery.plugin.travelHelper': 'Travel Helper',
@@ -8215,8 +8213,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.desc.gearManager': 'Armario de equipo, optimizador de mochila y seguimiento de peso en una sola extensión.',
     'preferences.plugins.desc.mock': 'Habilita el sandbox de entorno y los disparadores de simulación de escenarios meteorológicos.',
     'preferences.plugins.desc.insights': 'Avisos tácticos, consejos de lógica de equipo y aspectos destacados de seguridad.',
-    'preferences.plugins.desc.tips': 'Consejos rotativos de preparación y planificación para el panel y la ruta.',
-    'preferences.plugins.desc.travelHelper': 'Consejos adaptados a las condiciones de tu viaje, con orientación de emergencia en ruta.',
+    'preferences.plugins.desc.travelHelper': 'Consejos rotativos para el panel, además de consejos de sendero según las condiciones y orientación de emergencia en ruta.',
     'preferences.plugins.desc.adventureTeam': 'Gestiona miembros del equipo, pesos de acompañantes y listas de equipo activas.',
     'preferences.plugins.desc.activities': 'Configura deportes activos, personaliza actividades visibles y activa o desactiva opciones individuales.',
     'preferences.plugins.desc.lifetime': 'Estadísticas acumuladas de viajes: distancia total, viajes y resumen de aventuras.',
@@ -11620,7 +11617,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gallery.plugin.history': 'Historial',
     'widget.gallery.plugin.lifetime': 'Estadísticas de por vida',
     'widget.gallery.plugin.discovery': 'Descubrimiento',
-    'widget.gallery.plugin.tips': 'Consejos de viaje',
     'widget.gallery.plugin.travelHelper': 'Ayuda en viaje',
     'widget.gallery.plugin.locations': 'Ubicaciones',
     'widget.gallery.plugin.celestial': 'Celestial',

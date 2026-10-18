@@ -23,7 +23,12 @@
     // ── Canonical storage key ──────────────────────────────────────
     var VIS_KEY = 'td_widget_visibility';
     var VIS_VERSION_KEY = 'td_widget_visibility_version';
-    var CURRENT_VERSION = 2;
+    var CURRENT_VERSION = 3;
+
+    // The RETIRED plugin whose preference is carried over by the v2 → v3
+    // migration below (see its comment for why it lands here and not on the
+    // surviving plugin's switch).
+    var RETIRED_TIPS_PLUGIN_KEY = 'plugin_tips';
 
     // ── Canonical widget IDs (from widget-catalogue.mjs + the live
     //    dashboard slot list DW_ALL_SLOTS in DashboardView.mjs) ──────
@@ -73,29 +78,56 @@
      *   v1 → v2: Trip Dialer rename — `slot-trip-prep-at` persisted under
      *            the old id is remapped to `slot-trip-dialer-at` so a
      *            user's explicit show/hide toggle survives the rename.
+     *   v2 → v3: the `tips` plugin was retired into `travelHelper`
+     *            (2026-10-18). A user who had switched the dashboard tips
+     *            carousel off at the PLUGIN level (`plugin_tips: 'false'`) keeps
+     *            it off: the preference becomes `slot-tips: false`, which is
+     *            what owns per-widget visibility now. It is deliberately NOT
+     *            copied onto `plugin_travelHelper`, because that plugin's other
+     *            surface is the emergency advice sheet — a carousel preference
+     *            must never delete the safety panel (the defect the 2026-10
+     *            plugin split was created to fix). The stale `plugin_tips` key
+     *            is removed so it cannot read as plugin state.
      */
     function loadWidgetVisibility() {
       var state = {};
+      var migrated = false;
       try {
+        var parsed = null;
         var raw = localStorage.getItem(VIS_KEY);
         if (raw) {
-          var parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            // v1 → v2 remap: the Trip Dialer widget slot was renamed from
-            // slot-trip-prep-at → slot-trip-dialer-at. Carry the user's
-            // persisted toggle over before the canonical-ID filter drops
-            // the legacy key.
-            if ('slot-trip-prep-at' in parsed && !('slot-trip-dialer-at' in parsed)) {
-              parsed['slot-trip-dialer-at'] = parsed['slot-trip-prep-at'];
-            }
-            delete parsed['slot-trip-prep-at'];
-            // Only keep canonical IDs
-            for (var i = 0; i < CANONICAL_IDS.length; i++) {
-              var id = CANONICAL_IDS[i];
-              if (id in parsed) {
-                state[id] = !!parsed[id];
-              }
-            }
+          var asJson = JSON.parse(raw);
+          if (asJson && typeof asJson === 'object') parsed = asJson;
+        }
+        // The migrations run on a MISSING visibility key too: the preference
+        // they carry can be the only thing the user ever set (a plugin-level
+        // switch writes `plugin_<id>`, never this key), so gating them behind
+        // `if (raw)` silently dropped exactly the case they exist for.
+        var src = parsed || {};
+        // v1 → v2 remap: the Trip Dialer widget slot was renamed from
+        // slot-trip-prep-at → slot-trip-dialer-at. Carry the user's
+        // persisted toggle over before the canonical-ID filter drops
+        // the legacy key.
+        if ('slot-trip-prep-at' in src && !('slot-trip-dialer-at' in src)) {
+          src['slot-trip-dialer-at'] = src['slot-trip-prep-at'];
+        }
+        delete src['slot-trip-prep-at'];
+        // v2 → v3: a retired-plugin preference becomes the widget's own
+        // visibility. An explicit `slot-tips` entry (the user toggled the
+        // card itself) always wins — that is a newer, more specific answer
+        // than the plugin switch it never had to agree with.
+        try {
+          if (localStorage.getItem(RETIRED_TIPS_PLUGIN_KEY) === 'false' && !('slot-tips' in src)) {
+            src['slot-tips'] = false;
+            migrated = true;
+          }
+          localStorage.removeItem(RETIRED_TIPS_PLUGIN_KEY);
+        } catch (_) { /* a blocked localStorage must not break the load */ }
+        // Only keep canonical IDs
+        for (var i = 0; i < CANONICAL_IDS.length; i++) {
+          var id = CANONICAL_IDS[i];
+          if (id in src) {
+            state[id] = !!src[id];
           }
         }
       } catch (_) { /* malformed — start fresh */ }
@@ -132,12 +164,13 @@
         }
       } catch (_) {}
 
-      // v1 → v2 migration convergence: if the legacy Trip Dialer slot key
-      // was present, persist the remapped (canonical-only) state once so
-      // storage converges immediately instead of on the next save().
+      // Migration convergence: if a legacy key was remapped (v1 → v2) or a
+      // retired-plugin preference was carried over (v2 → v3), persist the
+      // canonical-only state once so storage converges immediately instead of
+      // on the next save().
       try {
         var rawAgain = localStorage.getItem(VIS_KEY);
-        if (rawAgain && rawAgain.indexOf('slot-trip-prep-at') !== -1) {
+        if (migrated || (rawAgain && rawAgain.indexOf('slot-trip-prep-at') !== -1)) {
           var clean = {};
           for (var m = 0; m < CANONICAL_IDS.length; m++) {
             var cid2 = CANONICAL_IDS[m];

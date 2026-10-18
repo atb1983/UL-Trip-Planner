@@ -336,8 +336,8 @@ the widget from the **Active Trip** grid too, not just the gallery):
 
 The audit's "Registry meta plugin" check (added 2026-08) now blocks this class
 in `npm run audit:widget-plugins` / `npm test`.
-| `slot-tips` (Travel Tips) | `missionTips` ❌ | `tips` |
-| `slot-mission-tips-at` (Trail Tips, Active-Trip-only) | `missionTips` ❌ | `tips` |
+| `slot-tips` (Travel Tips) | `missionTips` ❌ | `travelHelper` (was `tips` until 2026-10-18 — the `tips` plugin was retired into the advice plugin, which now owns both rotating-tips widgets) |
+| `slot-mission-tips-at` (Trail Tips, Active-Trip-only) | `missionTips` ❌ | `travelHelper` (was `tips` until 2026-10-18: trail advice belongs to the advice plugin, not the dashboard onboarding carousel) |
 | `slot-last-adventure` | `history` ❌ | `lastAdventure` |
 | `slot-lunar-phase` | `celestial` ❌ | `lunar` |
 | `slot-skyline` | `celestial` ❌ | `sky` |

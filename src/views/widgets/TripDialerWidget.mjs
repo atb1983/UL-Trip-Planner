@@ -2295,8 +2295,13 @@ function buildDashboardSuggestions(locale, draft, opts) {
     }
   }
 
-  // tips_not_started (Tier 3, 70, tips).
-  if (isPluginEnabled('tips') && !isDashboardSuggestionDismissed('tips_not_started')) {
+  // tips_not_started (Tier 3, 70, travelHelper). The rule id stays
+  // `tips_not_started` (a dismissal key is user data — renaming it would
+  // resurrect a suggestion the user dismissed), but the GATE is the plugin that
+  // owns the tips widgets: the `tips` id was retired into `travelHelper`, and
+  // `isPluginEnabled('tips')` now fails closed, which would have deleted this
+  // suggestion without a trace.
+  if (isPluginEnabled('travelHelper') && !isDashboardSuggestionDismissed('tips_not_started')) {
     if (readTipsViewed() === 0) {
       blockingGap = true;
       push({
@@ -2305,7 +2310,7 @@ function buildDashboardSuggestions(locale, draft, opts) {
           'Haven\u2019t checked the travel tips yet? Quick safety & prep advice inside.'),
         actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actViewTips', '💡 View Tips'), actionId: 'tp-dash-act-tips',
         dismissId: 'tp-dash-dsm-tips', rule: 'tips_not_started',
-        weight: 70, dashRule: true, pluginId: 'tips', action: 'View Tips'
+        weight: 70, dashRule: true, pluginId: 'travelHelper', action: 'View Tips'
       });
     }
   }
