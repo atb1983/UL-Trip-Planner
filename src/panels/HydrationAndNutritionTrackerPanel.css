@@ -11,37 +11,41 @@
  * All classes are prefixed `.hnp-` and every rule is scoped under `.hnp`, so
  * nothing here can leak into a sibling panel (AGENTS.md §5.1 cascade rule).
  */
-.hnp{display:flex;flex-direction:column;gap:12px;padding:2px 0 4px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;}
+.hnp{display:flex;flex-direction:column;gap:14px;padding:2px 0 6px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;}
 .hnp-head{display:flex;align-items:center;gap:10px}
 .hnp-head-ico{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(251,191,36,.16));border:1px solid rgba(56,189,248,.3);font-size:18px;flex-shrink:0}
 .hnp-head-copy{min-width:0;flex:1}
 .hnp-title{font:850 15px/1.2 Sora,Inter,sans-serif;letter-spacing:-.2px}
 .hnp-sub{margin-top:3px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45}
-.hnp-card{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));padding:11px 12px}
+.hnp-card{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));padding:12px 13px}
 .hnp-card-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-card-label strong{color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;letter-spacing:0;text-transform:none}
-.hnp-needs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hnp-needs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .hnp-need{padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(0,0,0,.14)}
 .hnp-need-val{font:850 15px/1.1 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-need-lbl{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:750;line-height:1.2}
-.hnp-slot{margin-top:10px}
+.hnp-slot{margin-top:12px}
 .hnp-slot:first-of-type{margin-top:0}
 .hnp-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .hnp-slot-name{font-size:10px;font-weight:850;letter-spacing:.9px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}
 .hnp-slot-target{font:800 11px Sora,Inter,sans-serif;color:#fbbf24}
-.hnp-ideas{display:grid;gap:6px}
-.hnp-idea{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:7px 10px;text-align:left;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
+/* minmax(0,1fr), not a bare grid: an `auto` track never shrinks below its
+   item's MIN-content, so a long meal name sized the track (MEASURED: 390.5px
+   track in a 292px card) and the row overflowed the panel. Same guard the
+   .hnp-needs grid above already carries. */
+.hnp-ideas{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.hnp-idea{display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:44px;padding:7px 10px;text-align:left;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
 .hnp-idea:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.4)}
 .hnp-idea:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea-ico{font-size:15px;line-height:1;flex-shrink:0}
 .hnp-idea-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hnp-idea-meta{font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);flex-shrink:0}
+.hnp-idea-meta{font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hnp-fit{font-size:9px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 7px;border-radius:999px;flex-shrink:0;border:1px solid transparent}
 .hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
 .hnp-fit--close{color:#fbbf24;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .hnp-fit--stretch{color:var(--text-tertiary,#64748b);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
-.hnp-note{margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.2);color:#fde68a;font-size:10.5px;line-height:1.45}
-.hnp-empty{padding:10px 11px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45}
+.hnp-note{margin-top:10px;padding:9px 11px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.2);color:#fde68a;font-size:10.5px;line-height:1.45}
+.hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45}
 .hnp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);margin-top:6px}
 .hnp-row--owned{opacity:.62}
 .hnp-row--got .hnp-row-name{text-decoration:line-through;color:var(--text-tertiary,#64748b)}
@@ -67,8 +71,20 @@
 .hnp-recipe-body{padding:7px 9px 3px;font-size:11px;line-height:1.55;color:var(--text-secondary,#94a3b8)}
 .hnp-recipe-body ol,.hnp-recipe-body ul{margin:3px 0 7px;padding-left:17px}
 .hnp-recipe-body strong{color:var(--text-primary,#f8fafc)}
-.hnp-foot{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.hnp-foot{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+/* The shared .panel-open-full-btn carries `margin:16px 20px` from _buttons.css
+   while the later _panel-primitives.css rule gives it `width:100%`; only a
+   `.sheet-condensed` container re-adds the `calc(100% - 40px)` correction that
+   makes the two agree. This panel's sheet is not condensed, so MEASURED in the
+   served drawer the CTA ran 20px past the panel edge (x 981→1460 in a 961→1440
+   sheet, hnpOverflowX true) and was clipped. The panel owns its own footer, so
+   it aligns the button with the cards above it instead of with a container
+   class the shell may or may not apply. */
+.hnp-foot>.panel-open-full-btn{width:100%;margin:0;box-sizing:border-box}
 .hnp-footnote{color:var(--text-tertiary,#64748b);font-size:10px;line-height:1.45}
+/* The "I own this" line inside the shopping card: one step of separation from
+   the last row, so a footnote never reads as another row of the list. */
+.hnp-footnote--inset{display:block;margin-top:11px}
 @media (max-width:420px){.hnp-needs{grid-template-columns:minmax(0,1fr)}.hnp-idea-meta{display:none}}
 @media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step{transition:none}}
 
