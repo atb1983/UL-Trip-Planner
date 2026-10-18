@@ -17558,6 +17558,34 @@ async function runTests() {
     t.assert(noTier.actionable.lo === -4 && noTier.actionable.entries === 1,
       'lead tier: an unstamped entry counts as actionable (never lost to a missing stamp)');
 
+    // The AMOUNT band: `precipMm` (mm per 3h block) travels beside the
+    // probability, because "90% chance of 0.4 mm" and "20% chance of 12 mm"
+    // are not the same trip. Aggregated by MAX like wind/rain, carried on the
+    // actionable tier the gear pack + score read, and raised as its own hazard
+    // ('precip') so the reader can tell chance from volume.
+    const amtEnv = w.tdTripEnvelopeAggregate([
+      { dayIndex: 0, tier: 'actionable', reading: { low: 6, high: 16, rain: 20, precipMm: 12 } },
+      { dayIndex: 1, tier: 'actionable', reading: { low: 5, high: 15, rain: 90, precipMm: 0.4 } },
+    ]);
+    t.assert(amtEnv.precipHi === 12 && amtEnv.precipLo === 0.4,
+      'envelope amount: the whole-trip band keeps the wettest block (got '
+        + amtEnv.precipHi + '/' + amtEnv.precipLo + ')');
+    t.assert(amtEnv.actionable.precipMm === 12,
+      'envelope amount: the actionable tier carries it for the gear pack + score (got '
+        + amtEnv.actionable.precipMm + ')');
+    t.assert(amtEnv.hazards.some((h) => h.key === 'precip'),
+      'envelope amount: 12 mm raises a precip hazard row (got '
+        + JSON.stringify(amtEnv.hazards.map((h) => h.key)) + ')');
+    t.assert(!w.tdTripEnvelopeHazards({ low: 5, high: 10, precipMm: 1 }).some((h) => h.key === 'precip'),
+      'envelope amount: 1 mm per block is not heavy rain (no hazard row)');
+    const amtReading = w.tdTripEnvelopeReadingFromDay({
+      start: { temp: 9, rain: 10 }, peak: { temp: 12, rain: 20, precipMm: 7 }, cold: { temp: 4 },
+    });
+    t.assert(amtReading.precipMm === 7,
+      'envelope amount: a day reading keeps the wettest slot\u2019s amount (got ' + amtReading.precipMm + ')');
+    t.assert(w.tdTripEnvelopeReadingFromDay({ actualLow: 4, actualHigh: 12, start: { temp: 9 }, peak: { temp: 12 } }).precipMm === null,
+      'envelope amount: a day stating no amount stays null (never 0 mm)');
+
     // (c) The card STATES the difference — the ranges disagree, so which one the
     //     packing list was built from has to be on the card, not implied.
     const sumFar = w.tdTripEnvelopeSummary(agg);

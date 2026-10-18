@@ -297,6 +297,9 @@ Each `Day` has:
   windDeg: number,      // 0–359°
   gust: number | null,  // kph
   rain: number,         // 0–100 (% probability)
+  precipMm: number | null,  // mm of liquid precipitation per 3h block
+  snowMm: number | null,    // mm of snow per 3h block
+  visibility: number | null, // metres (fog < 1000)
   clouds: number,       // 0–100 (%)
   uvi: number | null,   // UV index
   humidity: number,     // 0–100 (%)
@@ -308,6 +311,19 @@ Each `Day` has:
 ```
 
 A provider's `formatSlot()` is the ONLY place that translates raw API fields into this shape. If a provider doesn't have a field (e.g. WeatherNext has no `uvi`), it returns `null` and the UI renders `--`.
+
+### Amount vs probability (`precipMm`, `snowMm`)
+
+`rain` is a **probability** — "will it rain" — and it cannot answer "how hard". The amount fields carry that second question and are deliberately separate:
+
+| Field | Unit | Source | Null means |
+|---|---|---|---|
+| `rain` | % (0–100) | OWM `pop × 100` | — |
+| `precipMm` | mm per **3h block** | OWM `rain["3h"]` (current reading: `rain["1h"] × 3`, so every consumer compares one unit); WeatherNext `precip_mm_hr × 3` | no amount was measured — **not** 0 mm |
+| `snowMm` | mm per 3h block | OWM `snow["3h"]`; WeatherNext derives it from the same total when the block is sub-zero | no snow was stated |
+| `visibility` | **metres** | OWM `/weather` `visibility` (forecast blocks carry none) | not measured |
+
+Consumers that read the amount: the Active Trip score (bounded amount penalty beside the probability one, `PRECIP_THRESH`), the hero chips, the factual hazard rows, the Weather Detail warnings, the Weather Timeline's peak row, the Insights advisories, the trip envelope (`precipHi` / `actionable.precipMm`, raised as its own `precip` hazard), and the Gear Pack (`ctx.precipMm`, which feeds the engine's amount tier: `rain.advisoryMinMm` forces the shell, `rain.criticalMinMm` promotes it to the Full Technical Shell and adds the pack-liner role). Each of those treats a missing value as "not measured" and falls back to probability-only behaviour — never as zero.
 
 ---
 
@@ -377,12 +393,13 @@ The horizon number has exactly one owner — `TD_ENV_ACTIONABLE_LEAD_DAYS` in `e
   lo, hi,                       // coldest low / warmest high across the trip
   wind, windLo, windHi,         // peak wind (km/h) + its range
   rainLo, rainHi,               // precipitation-probability range
+  precipLo, precipHi,           // precipitation-AMOUNT range (mm per 3h block)
   humLo, humHi,
   days,                         // number of distinct trip days covered
   samples,                      // number of samples that contributed
   outOfRange,                   // samples whose ETA is past the forecast horizon
   // the actionable lead-time tier — the SAME readings, near days only:
-  actionable: { lo, hi, wind, rain, days, entries },
+  actionable: { lo, hi, wind, rain, precipMm, days, entries },
   clusters,                     // distinct forecasts fetched
   shared,                       // places reading a forecast that is not their own
   hazards: [{ key, icon, level, min, max }],
@@ -393,6 +410,8 @@ The horizon number has exactly one owner — `TD_ENV_ACTIONABLE_LEAD_DAYS` in `e
 ```
 
 `lo`/`hi` stay the WHOLE trip (far days included) so the advisory surfaces lose nothing; `actionable` is the narrower band the packing list is built from. `clusters` and `shared` are **derived** from the entries, so a re-anchored envelope keeps them true.
+
+`precipHi` / `actionable.precipMm` are the AMOUNT half of the rain band (mm per 3h block, the `WeatherSlot` unit) and travel beside the probability for the reason given above: a 20% chance of 12 mm is a soaking, an 80% chance of 0.4 mm is not. A reading that states no amount contributes nothing (an envelope never invents a `precipHi`), and when the amount crosses `TD_ENV_HAZ.precipMm` (5 mm) the hazard list gains its own `precip` row — distinct from the probability-driven `rain` row, so the card says WHICH question the route fails.
 
 Hazard keys (`freeze`, `heat`, `wind`, `rain`) use the canonical thresholds in `js/views/trip-designer/envelope.mjs` (`TD_ENV_HAZ`), which are kept in sync with `TD_WT_HAZ` in `environment.mjs` and `WT_HAZ` in `WeatherTimelineWidget.mjs`.
 

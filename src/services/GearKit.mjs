@@ -806,6 +806,9 @@ var LAYER_LABELS = {
   repair: 'Repair',
   sun: 'Sun Protection',
   eyewear: 'Eyewear',
+  // The heavy-precipitation role (see requiredLayersForBand): a real Essentials
+  // requirement with its own catalog row.
+  liner: 'Pack Liner',
   // Companion / carry / fallback.
   dog: 'Dog Gear',
   'dog-sleep': 'Dog Sleep',
@@ -894,6 +897,10 @@ var LAYER_CLASSIFIER = {
     // 'sunglasses' deliberately appears in ONE list (this one); it used to sit
     // in both.
     eyewear: ['eye protection', 'glacier glasses', 'goggles'],
+    // Not the bare token 'liner': `classifierLayer` matches by substring, so
+    // 'liner socks' would be claimed by this role. The pack liner's product
+    // names are the pack-specific phrases.
+    liner: ['pack liner', 'liner bag', 'pack cover'],
     sun: ['sun', 'sunscreen', 'lip balm', 'sun protection'],
     power: ['power bank', 'battery', 'cable', 'solar', 'charger', 'cord'],
     hygiene: ['trowel', 'wipes', 'soap', 'bidet', 'sanitizer', 'toothbrush', 'toothpaste', 'toilet paper']
@@ -1134,7 +1141,7 @@ var TYPICAL_LAYER_ESTIMATE = {
   carry: 450, 'dog': 180, 'dog-sleep': 160, top: 160, tarp: 280, bivy: 310,
   ground: 120, stakes: 60, stove: 200, 'winter-fuel': 230, cookware: 130,
   filter: 90, bottle: 60, food: 120, nav: 85, first: 120,
-  light: 60, repair: 45, sun: 50, eyewear: 30, other: 100, phone: 220
+  light: 60, repair: 45, sun: 50, eyewear: 30, liner: 45, other: 100, phone: 220
 };
 
 // '150 g' / '1.1 kg' → grams. Same rule the pack's _parseGrams applies, so a
@@ -1794,6 +1801,16 @@ function normWeather(raw, tempLow) {
     if (condition !== 'clear') return condition;
     var rainPct = Number(raw.rainPercent != null ? raw.rainPercent : raw.rain);
     var windKmh = Number(raw.windKmh != null ? raw.windKmh : raw.wind);
+    // AMOUNT before probability. A block forecast at 12 mm per 3h is a rain
+    // trip whatever its chance figure says (the 20%-of-12 mm case a
+    // probability-only band scored as "might drizzle"), and a stated snow
+    // amount is a snow trip. Both thresholds live in the same fixture as the
+    // percentage ones: `rain.advisoryMinMm` (1 mm — the drizzle line) and
+    // `snow.advisoryMinMm` (1 mm).
+    var precipMm = Number(raw.precipMm != null ? raw.precipMm : raw.rainMm);
+    var snowMm = Number(raw.snowMm);
+    if (Number.isFinite(snowMm) && snowMm >= weatherThreshold('snow.advisoryMinMm', 1)) return 'snow';
+    if (Number.isFinite(precipMm) && precipMm >= weatherThreshold('rain.advisoryMinMm', 1)) return 'rain';
     if (Number.isFinite(rainPct) && rainPct >= weatherThreshold('rain.advisoryMinPercent', 20)) return 'rain';
     if (Number.isFinite(windKmh) && windKmh >= weatherThreshold('wind.advisoryMinKmh', 15)) return 'wind';
     return 'clear';
@@ -1835,14 +1852,20 @@ function weatherSeverity(raw, tempLow) {
   if (token === 'clear') return 'clear';
   var rainPct = NaN;
   var windKmh = NaN;
+  var precipMm = NaN;
   if (raw != null && typeof raw === 'object') {
     rainPct = Number(raw.rainPercent != null ? raw.rainPercent : raw.rain);
     windKmh = Number(raw.windKmh != null ? raw.windKmh : raw.wind);
+    precipMm = Number(raw.precipMm != null ? raw.precipMm : raw.rainMm);
   } else {
     // A bare number IS a rain % (normWeather's documented numeric input).
     var n = parseFloat(raw);
     if (!isNaN(n)) rainPct = n;
   }
+  // The AMOUNT tier promotes the shell answer on its own evidence: 5 mm per 3h
+  // is heavy rain, so the catalogue offers the full technical shell + liner
+  // whatever the chance figure was.
+  if (Number.isFinite(precipMm) && precipMm >= weatherThreshold('rain.criticalMinMm', 5)) return 'critical';
   if (Number.isFinite(rainPct) && rainPct >= weatherThreshold('rain.criticalMinPercent', 40)) return 'critical';
   if (Number.isFinite(windKmh) && windKmh >= weatherThreshold('wind.criticalMinKmh', 30)) return 'critical';
   return 'advisory';
@@ -1901,6 +1924,22 @@ function requiredLayersForBand(catKey, tempKey, weather, uvi) {
     : (weather != null && typeof weather === 'object' ? weather.uvi : null);
   if (catKey === 'Essentials' && sunProtectionFires(sunUvi, null)) {
     if (req.indexOf('eyewear') === -1) { req.push('eyewear'); reasons['eyewear'] = 'weather'; }
+  }
+  // ── A pack liner under HEAVY precipitation ────────────────────────────────
+  // Same shape as `eyewear`: a role pushed into the requirement set by a
+  // STATED reading, with its catalog half in SUGGEST.Essentials. The reading is
+  // the AMOUNT, not the chance — 12 mm per 3h soaks a pack whatever the
+  // probability said, while a 90% chance of 0.4 mm is a shower that never
+  // reaches the sleeping bag. Thresholds are the fixture's own
+  // `rain.criticalMinMm` (5 mm) / `snow.advisoryMinMm` (1 mm), so the engine's
+  // amount tier and this role can never disagree about what "heavy" means.
+  // The gate is the engine's own CRITICAL grade, so the amount tier (5 mm / 3h)
+  // and the probability tier (40%) reach it through one verdict rather than
+  // two drifting ones — a liner is what a soaked pack needs either way.
+  var linerToken = normWeather(weather, null);
+  if (catKey === 'Essentials' && weatherSeverity(weather) === 'critical'
+      && (linerToken === 'rain' || linerToken === 'snow')) {
+    if (req.indexOf('liner') === -1) { req.push('liner'); reasons['liner'] = 'weather'; }
   }
   return { req: req, anyOf: base.anyOf || [], reasons: reasons, tiers: tiersFromReasons(reasons) };
 }
@@ -2929,6 +2968,15 @@ var SUGGEST = {
     // kept its gate when the pack moved to its own category.
     { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
     { name: 'Repair Kit / Tape', icon: '🩹', layer: 'repair', wt: '45 g', temp: ['any'], act: ['any'] },
+    // The companion answer to the shell: a pack liner. Offered only at CRITICAL
+    // severity (`severeOnly`) AND only in rain/snow (`weather`) — which the
+    // AMOUNT tier now reaches at `rain.criticalMinMm` (5 mm per 3h) whatever
+    // the chance figure said. A liner only earns its 45 g when the pack is
+    // likely to be soaked; a 60% chance of drizzle does not buy one, and a dry
+    // trip never sees the row at all. Its own layer (`liner`) so it can be
+    // advised beside the map/phone/first-aid rows rather than competing with
+    // one of them for a single (category, layer) slot.
+    { name: 'Waterproof Pack Liner', icon: '🧳', layer: 'liner', wt: '45 g', temp: ['any'], act: ['any'], weather: ['rain', 'snow'], severeOnly: true },
     // The sunscreen row wore the 🕶️ emoji, which is the EYE-protection icon:
     // one row claiming to be the other item. Each role now carries its own icon,
     // and `eyewear` is a LADDER-fed role (see requiredLayersForBand) — it is

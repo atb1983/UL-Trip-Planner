@@ -189,6 +189,42 @@ function run() {
   assert.equal(configuredKit.normWeather({ windKmh: 18 }), 'wind', 'structured forecast wind uses the injected trigger threshold');
   assert.equal(configuredKit.normWeather({ windKmh: 17 }), 'clear', 'structured forecast below the wind threshold stays clear');
 
+  // ── normWeather / weatherSeverity: the AMOUNT tier ─────────────────────
+  // A probability cannot say how hard it will rain, so the same structured
+  // forecast now carries the amount (mm per 3h block, the WeatherSlot unit).
+  // The amount settles the token BEFORE the percentage does: a 20% chance of
+  // 12 mm is a rain trip that a percent-only reading called "clear".
+  assert.equal(k.normWeather({ precipMm: 12, rainPercent: 10 }), 'rain',
+    '12 mm/3h at 10% chance is still rain');
+  assert.equal(k.normWeather({ precipMm: 0.4, rainPercent: 10 }), 'clear',
+    '0.4 mm/3h at 10% chance stays clear (the drizzle line is 1 mm)');
+  assert.equal(k.normWeather({ precipMm: 1 }), 'rain', '1 mm/3h reaches the advisory amount threshold');
+  assert.equal(k.normWeather({ snowMm: 3, precipMm: 3 }), 'snow',
+    'a stated snow amount resolves to snow, not rain');
+  assert.equal(k.weatherSeverity({ precipMm: 6 }), 'critical',
+    '6 mm/3h grades CRITICAL (heavy rain), whatever the chance figure says');
+  assert.equal(k.weatherSeverity({ precipMm: 2 }), 'advisory',
+    '2 mm/3h stays advisory — the promotion line is 5 mm');
+  // …and the promotion is the ANSWER, not a new requirement: the roles are the
+  // same the advisory rain token asks for, and the shell catalog swaps the
+  // ordinary Rain Shell for the Full Technical Shell.
+  const heavy = { precipMm: 12, rainPercent: 10 };
+  assert.deepEqual(k.requiredLayersForBand('Clothing', 'range8_12', heavy),
+    k.requiredLayersForBand('Clothing', 'range8_12', 'rain'),
+    'heavy rain adds no role the advisory rain token did not');
+  const heavyShells = k.suggestFor('Clothing', 'range8_12', 'hiking', 'recommended', 'day', heavy)
+    .filter((s) => s.layer === 'shell').map((s) => s.name);
+  assert.ok(heavyShells.indexOf('Full Technical Shell') !== -1 && heavyShells.indexOf('Rain Shell') === -1,
+    `heavy rain promotes the shell answer (got ${heavyShells.join(', ') || 'none'})`);
+  // The pack liner is the companion answer to that shell, and it only earns
+  // its weight in critical weather.
+  const liner = (w) => k.suggestFor('Essentials', 'range8_12', 'hiking', 'recommended', 'day', w)
+    .filter((s) => /liner/i.test(s.name)).length;
+  assert.equal(liner(heavy), 1, 'heavy rain offers the waterproof pack liner');
+  assert.equal(liner({ precipMm: 0.4, rainPercent: 25 }), 0,
+    'a light-rain forecast does not add the liner');
+  assert.equal(liner('clear'), 0, 'a clear day does not add the liner');
+
   // ── requiredLayersForBand: the weather-adjusted spec both surfaces use ──
   const base5 = k.requiredLayersForBand('Clothing', 'range5_8', 'clear');
   assert.ok(base5.req.indexOf('active') !== -1 && base5.req.indexOf('socks') !== -1 && base5.req.indexOf('acc') !== -1,

@@ -12,13 +12,13 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a373846ab483f867",
+      "dest": "6cf6b7d768d673e1",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
+        "fixtures/gear-optimizer-engine.json5": "806bbb3f1398de56",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "64c39b367643d7da",
@@ -234,9 +234,9 @@
         "src/utils/UiKit.html": "43a49f7fa13f67a1",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "7d59c151d4fefe92",
+        "src/utils/ver.html": "6c287a50a545eea3",
         "src/views/ActiveTripView.html": "d5744ebbe4cce841",
-        "src/views/ActiveTripView.mjs": "74b93b7c3df42dc9",
+        "src/views/ActiveTripView.mjs": "446142c07aae5b44",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "099de3997747247a",
         "src/views/DashboardView.mjs": "3a11695b92b55b5a",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0c5bc1ac885b2c18",
+      "dest": "897d84ba5526cf72",
       "inputs": {
         "src/views/Landing.html": "903069376dbd4705"
       }
@@ -265,12 +265,12 @@
     "public/modals.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "59e652f73f6f7c64",
+      "dest": "70037ed1ad3f3bcc",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
+        "fixtures/gear-optimizer-engine.json5": "806bbb3f1398de56",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "64c39b367643d7da",
@@ -283,12 +283,12 @@
     "public/environment.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "22158757c88dcdd4",
+      "dest": "a6657d4c1989271c",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
+        "fixtures/gear-optimizer-engine.json5": "806bbb3f1398de56",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "64c39b367643d7da",
@@ -301,12 +301,12 @@
     "public/import-dialog.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1b4eab62d947e9be",
+      "dest": "08ef43791020ac3b",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "68b5f503c7e68f4e",
+        "fixtures/gear-optimizer-engine.json5": "806bbb3f1398de56",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "64c39b367643d7da",
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "00046a1f0ae1c8be",
+      "dest": "5632d733d7d944f3",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

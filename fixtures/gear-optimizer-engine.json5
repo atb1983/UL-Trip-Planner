@@ -306,6 +306,9 @@
     // insertion order, the `sun` list opens with the bare token 'sun', and
     // 'sunglasses'.indexOf('sun') is 0 — so the order IS the precedence.
     eyewear: ["eye protection", "glacier glasses", "goggles"],
+    // The heavy-precipitation role. NOT the bare token 'liner': the classifier
+    // matches by substring, so 'liner socks' would be claimed by it.
+    liner: ["pack liner", "liner bag", "pack cover"],
     sun: ["sun", "sunscreen", "lip balm", "sun protection"],
       power: ["power bank", "battery", "cable", "solar", "charger", "cord"],
       hygiene: ["trowel", "wipes", "soap", "bidet", "sanitizer", "toothbrush", "toothpaste", "toilet paper"],
@@ -528,6 +531,17 @@
       rain: {
         advisoryMinPercent: 20,
         criticalMinPercent: 40,
+        // Precipitation AMOUNT, the half a chance cannot state (mm per 3h
+        // block, the WeatherSlot unit). 1 mm is the drizzle line that still
+        // asks for a shell at any chance; 5 mm is heavy rain, which promotes
+        // the shell ANSWER the advisory threshold already required.
+        advisoryMinMm: 1,
+        criticalMinMm: 5,
+      },
+      snow: {
+        // Any stated snow amount is a snow trip: the shell goes on and traction
+        // becomes a real question (the ladder's `snow` token).
+        advisoryMinMm: 1,
       },
       wind: {
         advisoryMinKmh: 15,
@@ -577,6 +591,18 @@
       "rain.criticalMinPercent": {
         feeds: "catalog",
         why: "40%+ rain does NOT add a layer the advisory rule already required; it PROMOTES the shell answer from the Rain Shell to the Full Technical Shell that rain.critical.shell names. The required roles are identical at 25% and 60%.",
+      },
+      "rain.advisoryMinMm": {
+        feeds: "ladder",
+        why: "1 mm+ per 3h forces the shell requirement whatever the chance figure says — a 20% chance of 12 mm still soaks a trip, which is why the amount settles the weather token before the percentage does (GearKit.normWeather).",
+      },
+      "rain.criticalMinMm": {
+        feeds: "catalog",
+        why: "5 mm+ per 3h is heavy rain: it adds no role the advisory amount threshold did not, and PROMOTES the shell answer to the Full Technical Shell + liner (GearKit.weatherSeverity → catalog).",
+      },
+      "snow.advisoryMinMm": {
+        feeds: "ladder",
+        why: "A stated snow amount is a snow trip: it forces the shell and (at a cold band) the gloves/headwear rows through the `snow` token, because a probability of snow says nothing about how much will lie.",
       },
       "wind.advisoryMinKmh": {
         feeds: "ladder",

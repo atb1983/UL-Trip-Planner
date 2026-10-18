@@ -1438,6 +1438,56 @@ async function runTests() {
       'a trip with no wind reading at all leaves it null (never a fake 0)');
   });
 
+  await tester.group('_getWeather: the precipitation AMOUNT reaches the pack context', (t) => {
+    // "How heavy" is a different reading from "how likely", and the engine's
+    // amount tier (rain.advisoryMinMm / criticalMinMm) can only fire if the
+    // number survives the trip-window scan into `ctx`.
+    function withAmount(current, days) {
+      const a = buildCore();
+      a.api.window.__tdWeatherService = {
+        getWeatherData() { return { current: current, days: days || [] }; },
+      };
+      return a.api;
+    }
+    const live = withAmount({ temp: 12, wind: 8, rain: 10, precipMm: 12, snowMm: 0 })._getWeather({ origin: 'Sierra' });
+    t.assert(live.precipMm === 12,
+      'the live slot\u2019s amount is carried (got ' + live.precipMm + ')');
+    t.assert(live.rain === 10,
+      'the probability keeps its own field — 10% and 12 mm are both stated (got ' + live.rain + ')');
+
+    // …and the trip window WIDENS it, so a soaking afternoon outranks a dry
+    // departure (the same max rule rain/wind follow).
+    const days = [{
+      actualLow: 8, actualHigh: 14,
+      start: { temp: 12, wind: 6, rain: 5, precipMm: 0.4 },
+      peak: { temp: 13, wind: 9, rain: 40, precipMm: 9 },
+      cold: { temp: 8, wind: 4, rain: 0 },
+    }];
+    const scanned = withAmount({ temp: 12, wind: 8, rain: 10, precipMm: 0.4 }, days)
+      ._getWeather({ origin: 'Sierra', startDate: '2026-08-14T06:00', durationDays: 1 });
+    t.assert(scanned.precipMm === 9,
+      'the wettest in-window block wins (got ' + scanned.precipMm + ')');
+
+    const none = buildCore().api._getWeather({ origin: 'Sierra' });
+    t.assert(none.precipMm === null && none.snowMm === null,
+      'no stated amount stays null — never a fabricated 0 mm (got '
+        + none.precipMm + '/' + none.snowMm + ')');
+
+    // The amount is what promotes the shell answer and adds the liner: the
+    // pack context is the one place the two readings meet.
+    const gk = buildCore().api._gk();
+    const heavyShells = gk.suggestFor('Clothing', 'range8_12', 'hiking', 'recommended', 'day', { precipMm: 12, rainPercent: 10 })
+      .filter((s) => s.layer === 'shell').map((s) => s.name);
+    t.assert(heavyShells.indexOf('Full Technical Shell') !== -1,
+      'heavy rain promotes the shell answer (got ' + (heavyShells.join(', ') || 'none') + ')');
+    const liners = gk.strategyPlan('recommended', {
+      tempLow: 8, tempHigh: 14, activity: 'hiking', shape: 'overnight',
+      weather: { rainPercent: 10, precipMm: 12 },
+    }).categories.Essentials.suggestions.filter((s) => s.layer === 'liner');
+    t.assert(liners.length === 1,
+      'heavy rain adds the pack-liner role to the plan (got ' + liners.length + ')');
+  });
+
   // Group — WHICH readings the gear band is built from. Two rules, both
   // load-bearing: the band is the TRIP's (the envelope's route-wide actionable
   // days, not the one place the card is pointed at), and a far-day reading is a

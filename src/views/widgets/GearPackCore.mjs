@@ -2240,7 +2240,11 @@ function _ghostRow(name, entry) {
   // WATCH item, and letting it into this band is how one far-off cold night
   // silently rewrote the packing list. It stays visible on the Conditions
   // card's own advisory list; it just does not choose the gear.
-  var HAZARD_KEYS = ['rain', 'wind', 'uvi'];
+  // `precipMm` / `snowMm` join the probability and the wind: an amount chooses
+  // gear the chance cannot. A 20% chance of 12 mm/3h is a waterproof-shell trip
+  // that a percent-only band scored as "might drizzle"; a 2 mm snow block asks
+  // for traction whatever the percentage said.
+  var HAZARD_KEYS = ['rain', 'wind', 'uvi', 'precipMm', 'snowMm'];
 // The three named slots of a day row, beside `hourly`. They carry the day's
 // start / peak / cold readings, so a payload with no hourly rows still widens.
 var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
@@ -2285,7 +2289,7 @@ function _scanTripTemps(dayArr, draft) {
   // Slots read per day row, in the real WeatherService shape: `peak`, `cold`,
   // `start` and each `hourly[i].slot`.
   function _scanTripHazard(dayArr, draft) {
-    var out = { rain: null, wind: null, uvi: null };
+    var out = { rain: null, wind: null, uvi: null, precipMm: null, snowMm: null };
     if (!Array.isArray(dayArr) || dayArr.length === 0) return out;
     var nDays = _tripForecastDayCount(draft);
     var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
@@ -2351,7 +2355,7 @@ function _scanTripTemps(dayArr, draft) {
   // `uvi` is left null rather than inferred from cloud cover or a temperature —
   // the same "null means stated nothing" rule the day-row scan follows.
   function _envelopeTripHazard() {
-    var out = { rain: null, wind: null, uvi: null };
+    var out = { rain: null, wind: null, uvi: null, precipMm: null };
     try {
       if (typeof window === 'undefined') return out;
       var env = window.__tdTripEnvelope;
@@ -2363,6 +2367,9 @@ function _scanTripTemps(dayArr, draft) {
       if (!a || typeof a !== 'object') return out;
       if (typeof a.rain === 'number' && isFinite(a.rain)) out.rain = a.rain;
       if (typeof a.wind === 'number' && isFinite(a.wind)) out.wind = a.wind;
+      // The route's worst AMOUNT per 3h block, on the same actionable tier.
+      // Absent on envelopes published before the field existed.
+      if (typeof a.precipMm === 'number' && isFinite(a.precipMm)) out.precipMm = a.precipMm;
     } catch (_) { /* leave every key null */ }
     return out;
   }
@@ -2381,6 +2388,14 @@ function _scanTripTemps(dayArr, draft) {
       ctx.wind = ctx.windKmh + ' km/h';
     }
     if (haz.uvi != null && (ctx.uvi == null || haz.uvi > ctx.uvi)) ctx.uvi = haz.uvi;
+    // Amount per 3h block, widened by MAX like the rest: the pack is built for
+    // the wettest hour the trip is forecast to have, whatever its chance.
+    if (haz.precipMm != null && (ctx.precipMm == null || haz.precipMm > ctx.precipMm)) {
+      ctx.precipMm = haz.precipMm;
+    }
+    if (haz.snowMm != null && (ctx.snowMm == null || haz.snowMm > ctx.snowMm)) {
+      ctx.snowMm = haz.snowMm;
+    }
   }
 
   // Real (never demo) env-preview payload — the seam the designer/AT publish
@@ -2412,6 +2427,9 @@ function _scanTripTemps(dayArr, draft) {
     // reached GearKit as rain-only and never selected wind protection.
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
                 tempHigh: null, tempLow: null, rain: null, windKmh: null, uvi: null,
+                // Precipitation AMOUNT (mm per 3h block) and its snow half. null
+                // means no slot in the trip window stated one — never 0 mm.
+                precipMm: null, snowMm: null,
                 hasLive: false, tripTempKnown: false };
     var liveSlot = null;
     var w = null;
@@ -2470,6 +2488,8 @@ function _scanTripTemps(dayArr, draft) {
         if (isFinite(c.wind)) ctx.windKmh = c.wind;
       }
       if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
+      if (typeof c.precipMm === 'number' && isFinite(c.precipMm)) ctx.precipMm = c.precipMm;
+      if (typeof c.snowMm === 'number' && isFinite(c.snowMm)) ctx.snowMm = c.snowMm;
       // UV rides the same trip-window rule as rain and wind (see
       // `_scanTripHazard`); a payload that states none leaves it NULL, which is
       // what lets the trigger badge fall back to its temperature proxy instead
@@ -2741,6 +2761,10 @@ function _scanTripTemps(dayArr, draft) {
     var tempHigh = (wxCtx && wxCtx.tempHigh != null) ? wxCtx.tempHigh : null;
     var rain = (wxCtx && wxCtx.rain != null) ? wxCtx.rain : 0;
     var wind = (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null;
+    // Amount, for the engine's own amount tier (drizzle / rain / heavy) — the
+    // "how hard" half the percent-only band could not carry.
+    var precipMm = (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null;
+    var snowMm = (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null;
     // The trip's WORST UV index, from the same weather context the pack's UV
     // badge is drawn from. The engine asks for it (the `eyewear` role and the
     // sun-gated catalog row both read a stated UV index), so it is handed
@@ -2755,7 +2779,7 @@ function _scanTripTemps(dayArr, draft) {
     if (!act || act === 'any') act = 'hiking';
     var shape = _tripShape(draft);
     var mode = modeOverride || _gearMode();
-    var key = [tempLow, tempHigh, rain, wind, act, shape, mode, uvi].join('|');
+    var key = [tempLow, tempHigh, rain, wind, act, shape, mode, uvi, precipMm, snowMm].join('|');
     if (_tripPlanCache && _tripPlanCache.key === key) return _tripPlanCache.plan;
     if (_tripPlanCacheByKey[key]) return _tripPlanCacheByKey[key];
     var plan = gk.strategyPlan(mode, {
@@ -2766,7 +2790,7 @@ function _scanTripTemps(dayArr, draft) {
       // the ladder reads `opts.uvi`, and the SUGGEST catalog reads the raw
       // forecast object (that is where `normWeather`/`weatherSeverity` compare
       // the forecast's own numbers), so both spellings are the same reading.
-      weather: { rainPercent: rain, windKmh: wind, uvi: uvi },
+      weather: { rainPercent: rain, windKmh: wind, uvi: uvi, precipMm: precipMm, snowMm: snowMm },
       uvi: uvi,
       shape: shape
     });
@@ -3258,6 +3282,10 @@ function _scanTripTemps(dayArr, draft) {
     repair:       { cls: 'repair',      label: 'Essentials · Repair',             color: '#f59e0b' },
     sun:          { cls: 'sun',         label: 'Essentials · Sun protection',     color: '#f59e0b' },
     eyewear:      { cls: 'eyewear',     label: 'Essentials · Eyewear',            color: '#fcd34d' },
+    // Its own Essentials role (the ladder requires it under heavy precipitation
+    // — see GearKit.requiredLayersForBand): a liner row that fell to the generic
+    // `accessory` fallback was captionless beside the shell it exists to back up.
+    liner:        { cls: 'liner',       label: 'Essentials · Pack liner',         color: '#f59e0b' },
     other:        { cls: 'other',       label: 'Other · Kit',                     color: '#94a3b8' }
   };
 
@@ -3302,6 +3330,10 @@ function _scanTripTemps(dayArr, draft) {
     // sunglasses as sun protection).
     if (rawName.indexOf('eye protection') >= 0 || rawName.indexOf('goggles') >= 0) return LAYERS.eyewear;
     if (rawName.indexOf('sunglass') >= 0) return LAYERS.accessory;
+    // The pack liner, name-first (the engine's own Essentials role): it backs up
+    // the shell under heavy rain, and without this it classified as a generic
+    // Accessory and lost the caption the shell row wears.
+    if (rawName.indexOf('pack liner') >= 0 || rawName.indexOf('liner bag') >= 0) return LAYERS.liner;
     // The OTHER role: a row that STATES the canonical Other category is that
     // category's row — the multi-tool, the pack liner — and wears its layer
     // ('Other · Kit'), never the generic `accessory` fallback. `LAYERS.other`,
@@ -3816,6 +3848,13 @@ function _scanTripTemps(dayArr, draft) {
     // 'Sun Protection' section beside the sunscreen instead of inventing a
     // fifteenth sub.
     eyewear: 'Sun Protection',
+    // The pack liner is the same shape of role as `eyewear`: a real Essentials
+    // requirement with no subcategory of its own (the Essentials taxonomy subs
+    // are fixed — Navigation / Mobile / First Aid / Headlamp / Repair / Sun
+    // Protection), so it buckets into the section that keeps gear serviceable
+    // rather than inventing a fifteenth sub. Its neighbouring row is the repair
+    // kit, which is the other "keep the pack working" essential.
+    liner: 'Repair',
     other: 'Other'
   };
 
@@ -4819,6 +4858,10 @@ function _scanTripTemps(dayArr, draft) {
     bottle: LAYERS.bottle, food: LAYERS.food,
     nav: LAYERS.nav, phone: LAYERS.phone, first: LAYERS.first, light: LAYERS.light,
     repair: LAYERS.repair, sun: LAYERS.sun, eyewear: LAYERS.eyewear,
+    // The pack liner's own Essentials role (heavy-rain requirement) — without
+    // this entry the catalog row fell to the `acc` fallback and wore the
+    // generic Accessory caption beside the shell it backs up.
+    liner: LAYERS.liner,
     dog: LAYERS.dog, 'dog-sleep': LAYERS['dog-sleep'],
     // 'carry' maps the SUGGEST 'Backpack' entry (which the catalog files under
     // Essentials) to the pack's carry layer so the optimizer row + pack
@@ -5287,7 +5330,9 @@ function _scanTripTemps(dayArr, draft) {
         var kSugs = kcPlan
           ? kcPlan.suggestions
           : (gk.suggestFor(kcCat, kitBand, kitAct, gearMode, tripShape,
-              { rainPercent: (wxCtx && wxCtx.rain) || 0, windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null }) || []);
+              { rainPercent: (wxCtx && wxCtx.rain) || 0, windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null,
+                precipMm: (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null,
+                snowMm: (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null }) || []);
         if (!kSugs.length) continue;
         // Dedupe by layer — prefer `must` (e.g. two dog entries both match
         // a warm band; the essential one wins). One recommendation row per

@@ -254,6 +254,12 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
             tempMax: d.temp && typeof d.temp.max === 'number' ? Math.round(d.temp.max) : null,
             condition: d.weather && d.weather[0] ? (d.weather[0].main || '') : '',
             pop: typeof d.pop === 'number' ? Math.round(d.pop * 100) : 0,
+            // Amount, not probability (same split as WeatherSlot): the daily
+            // endpoint states rain/snow as mm PER DAY, so it is carried as
+            // stated and never rescaled into a 3h block the payload never
+            // described. Absent → null (nothing measured), never 0.
+            precipMm: (d.rain != null && isFinite(Number(d.rain))) ? Math.round(Number(d.rain) * 10) / 10 : null,
+            snowMm: (d.snow != null && isFinite(Number(d.snow))) ? Math.round(Number(d.snow) * 10) / 10 : null,
             uvi: typeof d.uvi === 'number' ? d.uvi : null,
             wind: d.speed != null ? Math.round(d.speed * 3.6) : null,
           }));
@@ -387,7 +393,7 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   formatSlot(match, isRealTime = false) {
-    if (!match) return { temp: 0, feel: "0°C", wind: 0, rain: 0, humidity: 0, condition: "Unknown", thermalIcon: "" };
+    if (!match) return { temp: 0, feel: "0°C", wind: 0, rain: 0, precipMm: null, snowMm: null, visibility: null, humidity: 0, condition: "Unknown", thermalIcon: "" };
 
     // Reverted to 2.5 data structure
     const tempVal = Math.round(match.main ? match.main.temp : (match.temp || 0));
@@ -397,6 +403,19 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
     const speed = Math.round((match.wind ? match.wind.speed : 0) * 3.6);
     const gust = match.wind && match.wind.gust ? Math.round(match.wind.gust * 3.6) : null;
 
+    // Precipitation AMOUNT per 3h block (mm), the half `rain` cannot state:
+    // `rain` is a probability, so "12 mm" and "12%" were indistinguishable.
+    // OWM's 5-day forecast states rain{"3h"}/snow{"3h"} (the block it covers);
+    // the /weather reading states the last hour, so a 1h amount is scaled ×3 to
+    // land in the SAME unit every consumer compares. A value the payload does
+    // not carry stays null — "no measurement", never "no precipitation".
+    function blockMm(obj) {
+      if (!obj || typeof obj !== 'object') return null;
+      if (obj['3h'] != null && isFinite(Number(obj['3h']))) return Math.round(Number(obj['3h']) * 10) / 10;
+      if (obj['1h'] != null && isFinite(Number(obj['1h']))) return Math.round(Number(obj['1h']) * 3 * 10) / 10;
+      return null;
+    }
+
     const slot = {
       dt: match.dt,
       temp: tempVal,
@@ -405,6 +424,12 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
       windDeg: (match.wind && match.wind.deg) || 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((match.pop || 0) * 100),
+      precipMm: blockMm(match.rain),
+      snowMm: blockMm(match.snow),
+      // Metres, as OWM states it (max 10000). Only /weather carries it; a
+      // forecast block has no visibility field at all, which is why this is
+      // null there rather than a copy of the current reading.
+      visibility: (typeof match.visibility === 'number' && isFinite(match.visibility)) ? match.visibility : null,
       clouds: (match.clouds ? match.clouds.all : 0),
       // OWM 2.5 endpoints (weather + 5-day forecast) NEVER return uvi — only
       // the One Call API does. Fabricating 0 made every consumer show a

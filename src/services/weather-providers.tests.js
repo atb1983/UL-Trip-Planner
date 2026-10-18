@@ -601,7 +601,7 @@ async function runTests() {
     const FIELDS = ['forecast_time', 'forecast_hour', 'temp_k', 'temp_p50_k', 'temp_p10_k', 'temp_p90_k', 'wind_mps', 'precip_mm_hr', 'rel_humidity_pct', 'cape_jkg'];
     // One row per step: [time, hour, tempK, p50K, p10K, p90K, windMps, precipMmHr, humidity, cape]
     const rows = [
-      [rowTime(-3600), 0, 268.15, 269.15, 267.15, 270.15, 5, 0.0, 70, 0],    // −5 °C
+      [rowTime(-3600), 0, 268.15, 269.15, 267.15, 270.15, 5, 1.0, 70, 0],    // −5 °C, 1 mm/hr (snow)
       [rowTime(0), 1, 285.15, 286.15, 284.15, 287.15, 2.5, 0.5, 80, 100],    // 12 °C — the step nearest to now
       [rowTime(3600), 2, 288.15, 289.15, 287.15, 290.15, 10, 2.0, 60, 0],    // 15 °C, 10 m/s
     ];
@@ -650,6 +650,95 @@ async function runTests() {
     t.assert(seenBody.useLegacySql === false, 'uses standard SQL');
     t.assert(seenBody.query.includes('AS temp_k'), 'SQL aliases the raw Kelvin column');
     t.assert(!/-\s*273\.15/.test(seenBody.query), 'SQL no longer converts Kelvin (single owner: the provider)');
+    // Precipitation AMOUNT per 3h block (mm), the half `pop`/`rain` cannot
+    // state: 2.0 mm/hr in the payload is a 6 mm block.
+    t.assert(result.forecast.list[2].precipMm === 6,
+      `2.0 mm/hr becomes a 6 mm 3h block (got ${result.forecast.list[2].precipMm})`);
+    t.assert(result.current.precipMm === 1.5,
+      `the current reading carries its own 3h amount (got ${result.current.precipMm})`);
+    t.assert(provider.formatSlot(result.forecast.list[2]).precipMm === 6,
+      'formatSlot states the amount the block carries');
+    // A sub-zero block IS snow: the source has no phase split, and the block
+    // must not be classified as a rain tier before the temperature is read.
+    t.assert(result.forecast.list[0].weather[0].main === 'Snow',
+      `−5 °C with precipitation is Snow (got ${result.forecast.list[0].weather[0].main})`);
+    t.assert(result.forecast.list[0].snowMm === 3,
+      `the cold block's 1 mm/hr is a 3 mm snow block (got ${result.forecast.list[0].snowMm})`);
+    t.assert(result.forecast.list[1].snowMm === null,
+      `a block with no precipitation states no snow amount (got ${result.forecast.list[1].snowMm})`);
+  });
+
+  // ─── 19. Amount, not probability: the slot's precipMm half ─────────────────
+  // `rain` is a probability, so "12%" and "12 mm" were indistinguishable and
+  // nothing could answer "how heavy could the rain be". These groups pin the
+  // AMOUNT contract on all three providers: mm per 3h block, null when the
+  // payload states nothing (never a fabricated 0).
+  await tester.group('OpenWeatherMapProvider.formatSlot: precipMm / snowMm / visibility (amount, not probability)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { OpenWeatherMapProvider } = sb;
+    const provider = new OpenWeatherMapProvider();
+
+    // A 5-day forecast block: OWM states the amount for the 3h block it covers.
+    const block = {
+      dt: 1700000000,
+      main: { temp: 9, feels_like: 7, humidity: 90 },
+      wind: { speed: 4, deg: 200 },
+      weather: [{ main: 'Rain' }],
+      pop: 0.6,
+      rain: { '3h': 4.37 },
+      clouds: { all: 95 },
+    };
+    const slot = provider.formatSlot(block);
+    t.assert(slot.precipMm === 4.4, `rain{"3h"} 4.37 → 4.4 mm (got ${slot.precipMm})`);
+    t.assert(slot.rain === 60, `rain stays the PROBABILITY it always was (got ${slot.rain})`);
+    t.assert(slot.snowMm === null, `no snow block → snowMm null, not 0 (got ${slot.snowMm})`);
+    t.assert(slot.visibility === null, `a forecast block states no visibility (got ${slot.visibility})`);
+
+    const snowy = provider.formatSlot({ ...block, weather: [{ main: 'Snow' }], rain: undefined, snow: { '3h': 2.5 } });
+    t.assert(snowy.snowMm === 2.5, `snow{"3h"} 2.5 → snowMm 2.5 (got ${snowy.snowMm})`);
+    t.assert(snowy.precipMm === null, 'a snow-only block states no liquid amount');
+
+    // The current reading states the last HOUR; it is scaled to the same 3h
+    // block so consumers never compare an hour to three.
+    const now = provider.formatSlot({ dt: 1, main: { temp: 6 }, weather: [{ main: 'Rain' }], rain: { '1h': 1.2 }, visibility: 800 }, true);
+    t.assert(now.precipMm === 3.6, `rain{"1h"} 1.2 → 3.6 mm per 3h block (got ${now.precipMm})`);
+    t.assert(now.visibility === 800, `visibility is carried in metres (got ${now.visibility})`);
+
+    const dry = provider.formatSlot({ dt: 2, main: { temp: 20 }, weather: [{ main: 'Clear' }], pop: 0 });
+    t.assert(dry.precipMm === null && dry.snowMm === null,
+      'a payload with no rain/snow object states null, not 0 mm');
+
+    t.assert(provider.formatSlot(undefined).precipMm === null,
+      'the empty-slot fallback keeps the field (shape stability)');
+  });
+
+  await tester.group('MockWeatherProvider.formatSlot: no amount is claimed', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { MockWeatherProvider } = sb;
+    const slot = new MockWeatherProvider().formatSlot({ main: { temp: 9 }, pop: 0.75, weather: [{ main: 'Rain' }] });
+    t.assert(slot.precipMm === null, `synthetic data states no amount (got ${slot.precipMm})`);
+    t.assert(slot.snowMm === null, 'synthetic data states no snow amount');
+    t.assert(slot.visibility === null, 'synthetic data states no visibility');
+    t.assert(slot.rain === 75, 'the probability is still there for the fallback path');
+  });
+
+  await tester.group('WeatherNextProvider.formatSlot: precipMm only when the block states one', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { WeatherNextProvider } = sb;
+    const provider = new WeatherNextProvider();
+
+    const withAmount = provider.formatSlot({ dt: 1, main: { temp: 4 }, precipMm: 9, snowMm: null, weather: [{ main: 'Rain' }] });
+    t.assert(withAmount.precipMm === 9, `the block's 3h amount is carried (got ${withAmount.precipMm})`);
+    t.assert(withAmount.snowMm === null, 'no snow amount stated → null');
+
+    const legacy = provider.formatSlot({ dt: 2, main: { temp: 4 }, rain: 12, weather: [{ main: 'Rain' }] });
+    t.assert(legacy.precipMm === null,
+      'a block carrying only the legacy `rain` number states NO amount (null ≠ a fabricated 0)');
+
+    t.assert(provider.formatSlot(undefined).precipMm === null, 'the empty-slot fallback keeps the field');
   });
 
   return tester.report();

@@ -525,6 +525,10 @@ function buildEvents(d) {
   function get(h, k) { for (var i = 0; i < hrs.length; i++) { if (hrs[i].h === h) return hrs[i][k]; } return null; }
 
   var rainOnset = null, rainPeak = null, rainPeakVal = -1;
+  // Precipitation AMOUNT at the wettest hour (mm per 3h block). 0 means the
+  // hour stated no amount — the peak row then shows the probability alone
+  // rather than a fabricated "0 mm".
+  var rainPeakMm = 0;
   var windPeak = null, windPeakVal = -1;
   var hotVal = null, hotHour = null;
   // Quick-trip days carry dense interpolated cells (_real === false) so the
@@ -536,7 +540,7 @@ function buildEvents(d) {
     var o = hrs[i];
     if (o._real === false) continue;
     if (o.r >= 20 && rainOnset === null && o.h >= '06') rainOnset = o.h;
-    if (o.r > rainPeakVal) { rainPeakVal = o.r; rainPeak = o.h; }
+    if (o.r > rainPeakVal) { rainPeakVal = o.r; rainPeak = o.h; rainPeakMm = (typeof o.p === 'number' && isFinite(o.p)) ? o.p : 0; }
     if (o.g > windPeakVal) { windPeakVal = o.g; windPeak = o.h; }
     if (typeof o.t === 'number' && (hotVal === null || o.t > hotVal)) { hotVal = o.t; hotHour = o.h; }
   }
@@ -554,7 +558,7 @@ function buildEvents(d) {
   var coldestNum = NUM(d.coldest && d.coldest.temp);
 
   var hazards = [];
-  if (rainPeakVal >= WT_HAZ.rainHeavy) hazards.push({ ico: '🌧️', text: 'Heavy rain up to <b>' + rainPeakVal + '%</b> around ' + hh(rainPeak) });
+  if (rainPeakVal >= WT_HAZ.rainHeavy) hazards.push({ ico: '🌧️', text: 'Heavy rain up to <b>' + rainPeakVal + '%</b>' + (rainPeakMm >= 1 ? ' (<b>' + (Math.round(rainPeakMm * 10) / 10) + ' mm</b>)' : '') + ' around ' + hh(rainPeak) });
   if (windPeakVal >= WT_HAZ.windHigh) hazards.push({ ico: '💨', text: 'High gusts to <b>' + windPeakVal + ' km/h</b> around ' + hh(windPeak) });
   if (!isNaN(coldestNum) && coldestNum <= WT_HAZ.freeze) hazards.push({ ico: '🥶', text: 'Freezing low of <b>' + (d.coldest.temp) + '</b> near ' + (d.coldest.time) });
 
@@ -621,7 +625,10 @@ function buildEvents(d) {
     ? { time: actual.startIso, ico: '🚀', title: actualStart.title, sub: actualStart.tip, tip: actualStart.tip, dot: 'depart' }
     : { time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: departSub, pill: 'start', dot: 'depart', pin: 'depart', startedLate: !!(d.plan && d.plan.notLeftYet) });
   if (rainOnset) ev.push({ time: hh(rainOnset), ico: '💧', title: 'Rain begins', sub: 'Precipitation moves in — waterproofs on.', val: get(rainOnset, 'r') + '%', cls: 'rain', dot: 'rain', cap: 'Chance', warn: rainWarn, sev: rainSev });
-  if (showRainPeak) ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: rainWarn ? 'Peak precipitation hour — seek shelter if exposed.' : 'Wettest hour of the day — otherwise mostly dry.', val: rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: 'Peak', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
+  // The peak row states the AMOUNT beside the probability when the payload
+  // gave one ("8 mm · 60%"): 90% of 0.2 mm and 20% of 12 mm both look like
+  // "some rain" on a percentage alone, and only the second one needs a shell.
+  if (showRainPeak) ev.push({ time: hh(rainPeak), ico: '🌧️', title: 'Heaviest rain', sub: rainWarn ? 'Peak precipitation hour — seek shelter if exposed.' : 'Wettest hour of the day — otherwise mostly dry.', val: (rainPeakMm >= 1 ? (Math.round(rainPeakMm * 10) / 10) + ' mm · ' : '') + rainPeakVal + '%', cls: 'rain', dot: 'rain', cap: rainPeakMm >= 1 ? 'Peak' : 'Chance', warn: rainWarn, sev: rainSev, peakCrit: rainWarn });
   if (!isQuick) {
     // Heat-aware "Hottest peak" row: ≥ 30° gets the same warn dot + severity
     // tint as the rain/wind/freeze rows (red heatwave vs yellow hot day).
@@ -752,7 +759,8 @@ function forecastDayHazard(day) {
     var t = typeof s.temp === 'number' ? s.temp : null;
     var r = typeof s.rain === 'number' ? s.rain : 0;
     var g = typeof s.wind === 'number' ? s.wind : 0;
-    hours.push({ h: hh, t: t, r: r, g: g });
+    var p = typeof s.precipMm === 'number' && isFinite(s.precipMm) ? s.precipMm : 0;
+    hours.push({ h: hh, t: t, r: r, g: g, p: p });
     if (t !== null && (coldestNum === null || t < coldestNum)) {
       coldestNum = t;
       coldestTime = hh + ':00';
@@ -1408,7 +1416,7 @@ function _resolveMultiDayData(props) {
     // in the timeline graph). Missing hours are interpolated between the
     // real seeds below; when the day has NO real slot at all, the caller's
     // real day-level anchors (observed/forecast extremes) carry the day.
-    var seedT = [], seedR = [], seedG = [];
+    var seedT = [], seedR = [], seedG = [], seedP = [];
     var hasSeeds = false;
     for (var s = 0; s < 24; s++) {
       var src = series[s] || null;
@@ -1416,6 +1424,9 @@ function _resolveMultiDayData(props) {
       seedT[s] = Number(src.t);
       seedR[s] = src.r != null ? src.r : 0;
       seedG[s] = src.g != null ? src.g : 12;
+      // Amount is NOT interpolated: a fabricated millimetre is a claim about
+      // how hard it rains, so an hour without a real slot states none (0).
+      seedP[s] = (typeof src.p === 'number' && isFinite(src.p)) ? Number(src.p) : 0;
       hasSeeds = true;
     }
 
@@ -1468,7 +1479,7 @@ function _resolveMultiDayData(props) {
         // the old neutral flat line as the last resort only.
         t = 18; r = 0; g = 12;
       }
-      cells.push({ h: hStr, t: Math.round(t * 10) / 10, r: Math.round(r), g: Math.round(g), depart: isDep(h), return: isRet(h), _real: seedT[h] != null });
+      cells.push({ h: hStr, t: Math.round(t * 10) / 10, r: Math.round(r), g: Math.round(g), p: (seedP[h] != null ? seedP[h] : 0), depart: isDep(h), return: isRet(h), _real: seedT[h] != null });
     }
     // Coldest/hottest metadata scans REAL seeds only: interpolated fills
     // never exceed the seed extremes, and scanning dense cells lets leading
@@ -1572,7 +1583,8 @@ function _resolveMultiDayData(props) {
           series[realHQ] = {
             t: slotQ.temp,
             r: slotQ.rain != null ? slotQ.rain : 0,
-            g: slotQ.wind != null ? slotQ.wind : 12
+            g: slotQ.wind != null ? slotQ.wind : 12,
+            p: (typeof slotQ.precipMm === 'number' && isFinite(slotQ.precipMm)) ? slotQ.precipMm : 0
           };
         }
       }
@@ -1652,6 +1664,7 @@ function _resolveMultiDayData(props) {
         var t = slotObj.temp;
         var r = slotObj.rain != null ? slotObj.rain : 0;
         var g = slotObj.wind != null ? slotObj.wind : 12;
+        var p = (typeof slotObj.precipMm === 'number' && isFinite(slotObj.precipMm)) ? slotObj.precipMm : 0;
         var hStr = (realH < 10 ? '0' : '') + realH;
         // Same clock hour twice (3h blocks straddling midnight) → keep the
         // hottest cell so the curve + peak scan stay stable.
@@ -1663,6 +1676,7 @@ function _resolveMultiDayData(props) {
           if (t > existing.t) existing.t = Math.round(t * 10) / 10;
           existing.r = Math.max(existing.r, Math.round(r));
           existing.g = Math.max(existing.g, Math.round(g));
+          existing.p = Math.max(existing.p || 0, Math.round(p * 10) / 10);
           continue;
         }
         if (t < minT) { minT = t; minTime = hStr + ':00'; }
@@ -1672,6 +1686,7 @@ function _resolveMultiDayData(props) {
           t: Math.round(t * 10) / 10,
           r: Math.round(r),
           g: Math.round(g),
+          p: Math.round(p * 10) / 10,
           depart: realH === 6,
           camp: realH === 18
         });

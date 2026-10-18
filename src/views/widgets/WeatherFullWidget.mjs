@@ -281,10 +281,35 @@
     var uviVal = (typeof c.uvi === 'number') ? c.uvi : 0;
     var rainVal = (typeof c.rain === 'number') ? c.rain : 0;
 
+    // Precipitation AMOUNT (mm per 3h block) — the half a probability cannot
+    // state. "12 mm / 3h — heavy" is what decides the shell + pack liner;
+    // "60% chance" alone left a soaking block looking like a shower.
+    function _mm(v) { return (Math.round(v * 10) / 10) + ''; }
+    function _heavyWord(mm) {
+      if (mm < 1) return 'light';
+      if (mm < 5) return 'rain';
+      if (mm < 10) return 'heavy';
+      return 'very heavy';
+    }
+    var precipMm = (typeof c.precipMm === 'number' && isFinite(c.precipMm)) ? c.precipMm : null;
+    var snowMm = (typeof c.snowMm === 'number' && isFinite(c.snowMm)) ? c.snowMm : null;
+    var visM = (typeof c.visibility === 'number' && isFinite(c.visibility)) ? c.visibility : null;
+
     var warnings = [];
     if (windVal > 25) warnings.push('High wind (' + windVal + ' km/h gusts)');
     if (uviVal > 6) warnings.push('High UV (index ' + uviVal + ')');
     if (rainVal > 40) warnings.push('Rain (' + rainVal + '% probability)');
+    // Amount line, separate from the probability: both can be true, and a
+    // heavy block at low probability is the case this exists for.
+    if (precipMm != null && precipMm >= 1) {
+      warnings.push('Rain amount ' + _mm(precipMm) + ' mm / 3h \u2014 ' + _heavyWord(precipMm));
+    }
+    if (snowMm != null && snowMm >= 1) {
+      warnings.push('Snow ' + _mm(snowMm) + ' mm / 3h \u2014 traction advised');
+    }
+    if (visM != null && visM < 1000) {
+      warnings.push('Fog (visibility ' + Math.round(visM) + ' m)');
+    }
 
     if (warnings.length === 0) {
       return '' +
