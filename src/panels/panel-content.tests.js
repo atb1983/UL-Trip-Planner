@@ -20223,8 +20223,14 @@ async function runTests() {
     t.assert(open.indexOf('data-cp-field="durationDays"') !== -1
       && open.indexOf('data-cp-field="distanceKm"') !== -1
       && open.indexOf('data-cp-field="elevationGain"') !== -1
-      && open.indexOf('data-cp-field="location"') !== -1,
-      'the details disclosure reveals the real optional fields (days, distance, elevation, place)');
+      && open.indexOf('data-cp-field="notes"') !== -1,
+      'the details disclosure reveals the real optional fields (days, distance, elevation, notes)');
+    // No Place box: a trip's place is the Trip Designer's `origin`/`destination`,
+    // and this form's free-text `location` had no reader on this panel. Asserted
+    // as ABSENT so a later "just add it back" is a deliberate change.
+    t.assert(open.indexOf('data-cp-field="location"') === -1
+      && open.indexOf('panel.calendar.fieldLocation') === -1,
+      'there is no Place field on the future-trip form');
     t.assert(/data-cp-form-more[^>]*aria-expanded="true"/.test(open),
       'and reports that it is open');
     t.assert(open.indexOf('value="Picos traverse"') !== -1,
@@ -20242,8 +20248,8 @@ async function runTests() {
       'Elevation gain has its own track (0–10,000 m)');
     t.assert(/<input class="cp-range" type="range" data-cp-range="distanceKm"[^>]*aria-label="Distance \(km\)"/.test(open),
       'the track is named — the <label for> names the text field, so a nameless slider is the half left over');
-    t.assert(open.indexOf('data-cp-range="location"') === -1 && open.indexOf('data-cp-range="notes"') === -1,
-      'Place and Notes stay text fields: a slider cannot express them');
+    t.assert(open.indexOf('data-cp-range="notes"') === -1,
+      'Notes stays a text field: a slider cannot express it');
     // An unset optional field must not acquire a value just by rendering.
     t.assert(/data-cp-range="durationDays"[^>]*value="1"/.test(open)
       && /data-cp-range="distanceKm"[^>]*value="0"/.test(open),
@@ -20293,7 +20299,6 @@ async function runTests() {
     toasts.length = 0;
     type('durationDays', '4');
     type('distanceKm', '41.5');
-    type('location', 'Picos de Europa');
     type('activity', 'hiking');
     submit();
     const stored = win.PlannedTrips.list();
@@ -20302,8 +20307,9 @@ async function runTests() {
       'the name and the date are stored as typed');
     t.assert(stored[0].durationDays === 4 && stored[0].distanceKm === 41.5,
       'the optional numbers are stored as numbers');
-    t.assert(stored[0].activity === 'hiking' && stored[0].location === 'Picos de Europa',
-      'the activity and place are stored');
+    t.assert(stored[0].activity === 'hiking', 'the activity is stored');
+    t.assert(!('location' in stored[0]),
+      'and no Place is invented — the form has no Place input, so the key is absent');
     t.assert(modal.closed() && modal.closeCount() === 1,
       'the dialog closes once the trip is written (and only once)');
     t.assert(toasts.some((x) => x.kind === 'success'), 'and the user is told it was saved');
@@ -20338,8 +20344,7 @@ async function runTests() {
       'editing opens the same dialog, titled as an edit');
     const editForm = modal.html();
     t.assert(editForm.indexOf('value="Picos traverse"') !== -1
-      && editForm.indexOf('value="41.5"') !== -1
-      && editForm.indexOf('value="Picos de Europa"') !== -1,
+      && editForm.indexOf('value="41.5"') !== -1,
       'pre-filled with what is stored, not with blanks');
     t.assert(editForm.indexOf('data-cp-form-delete') !== -1,
       'and it carries the delete (a plan you can no longer want must be removable)');
@@ -20352,6 +20357,28 @@ async function runTests() {
     t.assert(win.PlannedTrips.list().length === 1,
       'saving an edit updates the trip instead of adding another');
     t.assert(win.PlannedTrips.list()[0].name === 'Picos traverse (revised)', 'and the edit is what is stored');
+
+    // ── a Place stored BEFORE the field was removed survives an edit ──────
+    // The regression this removal could have caused: `save()` REPLACES the stored
+    // record, so a form that no longer carries `location` would erase the place
+    // of every trip written while the field existed — the first time the user
+    // so much as fixed a typo in the name.
+    const withPlace = win.PlannedTrips.save({
+      name: 'Old trip', startDate: dayOf(45), durationDays: 2, location: 'Picos de Europa',
+    });
+    t.assert(withPlace && withPlace.location === 'Picos de Europa',
+      'a trip written by an older build still holds its place');
+    fire('[data-cp-edit-trip]', withPlace.id);
+    t.assert(modal.html().indexOf('data-cp-field="location"') === -1,
+      'and the edit form offers no Place input to read it from');
+    type('name', 'Old trip (fixed)');
+    submit();
+    const preserved = win.PlannedTrips.list().find((r) => r.id === withPlace.id);
+    t.assert(!!preserved && preserved.name === 'Old trip (fixed)',
+      'the edit is applied');
+    t.assert(preserved && preserved.location === 'Picos de Europa',
+      'and the stored place is NOT silently dropped by the form that no longer has a box for it');
+    win.PlannedTrips.remove(withPlace.id);
 
     // ── Escape is the form's way out, and it writes nothing ──────────────
     fire('[data-cp-future]');
@@ -20415,6 +20442,26 @@ async function runTests() {
       'the Future trip control is an outline, so it does not compete with the primary Add Trip fill');
     t.assert(/\.cp-form-btn--danger \{[^}]*var\(--critical/.test(css),
       'the delete button is drawn in the danger token (destructive is not a plain action)');
+
+    // ── the action row's ORDER is the layout ──────────────────────────────
+    // `.cp-form-acts` is a plain wrapping flex row with no `order:` and no
+    // `row-reverse`, so DOM order is visual order AND tab order. Save is last
+    // so it sits at the far right, which also puts the destructive Delete
+    // furthest from the primary action. Pinned because a reordered row is
+    // invisible in a source diff.
+    t.assert(/\.cp-form-acts \{[^}]*display: flex/.test(css)
+      && !/flex-direction/.test((css.match(/\.cp-form-acts \{[^}]*\}/) || [''])[0]),
+      'the action row lays its children out in DOM order (nothing reverses it)');
+    const acts = (editForm.match(/<div class="cp-form-acts">[\s\S]*?<\/div>/) || [''])[0];
+    const order = ['data-cp-form-cancel', 'data-cp-form-delete', 'data-cp-form-save']
+      .map((a) => acts.indexOf(a));
+    t.assert(order.every((i) => i !== -1),
+      'an editing form draws all three actions (cancel, delete, save)');
+    t.assert(order[0] < order[1] && order[1] < order[2],
+      'Save trip is LAST, so it renders at the far right of the action row');
+    t.assert(acts.indexOf('type="submit"') < acts.indexOf('data-cp-form-save')
+      && acts.indexOf('data-cp-form-save') === acts.lastIndexOf('data-cp-form-save'),
+      'and it is still the form\'s only submit button (Enter submits it; cancel/delete stay type="button")');
   });
 
   const ok = tester.report();
