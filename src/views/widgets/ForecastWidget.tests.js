@@ -576,6 +576,99 @@ async function runTests() {
     t.assert(!!hazChip2 && hazChip2.hidden === true, 'hazard chip stays hidden on a clear day');
   });
 
+  // User report: "we are missing rain mm (same with the fullwidget)". Every
+  // rain read on both forecast surfaces stated a PROBABILITY only, so a 100%
+  // chance of 5.6 mm and a 100% chance of a trace looked identical. The amount
+  // (`precipMm`, mm per 3h block) now rides beside the chance — visibly where
+  // there is room (compact hero, full-widget metrics + NOW cell + hourly rows)
+  // and in the tooltip where the card is too narrow to wrap (5-day cards,
+  // 66px hourly chips).
+  await tester.group('rain AMOUNT (mm) rides beside the chance on both widgets', (t) => {
+    const wetWeather = {
+      current: { temp: 20, rain: 100, precipMm: 5.6, condition: 'Rain' },
+      days: [
+        {
+          actualHigh: 20, actualLow: 16, weekday: 'Sat', start: { condition: 'Rain' },
+          hourly: [
+            { time: '17:00', slot: { temp: 20, rain: 100, precipMm: 5.6, wind: 14, condition: 'Rain' } },
+            { time: '20:00', slot: { temp: 18, rain: 98, precipMm: 2.1, wind: 14, condition: 'Rain' } },
+          ],
+        },
+        {
+          actualHigh: 19, actualLow: 12, weekday: 'Sun', start: { condition: 'Clouds' },
+          // A probability with NO measured amount: nothing may be invented.
+          hourly: [{ time: '12:00', slot: { temp: 19, rain: 34, wind: 9, condition: 'Clouds' } }],
+        },
+      ],
+    };
+
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    const w = context.sandbox.window;
+    // Module-scope helpers (no window global): the stripped module runs as a
+    // script, so they are context functions.
+    const mmText = context.sandbox.precipMmText;
+    const dayPeak = context.sandbox.dayPrecipPeak;
+
+    // The shared formatter: one decimal below 10 mm, whole numbers above, and
+    // NOTHING for an unmeasured block (never "0 mm").
+    t.assert(typeof mmText === 'function' && typeof dayPeak === 'function',
+      'precipMmText + dayPrecipPeak exist (the shared rain-amount readers)');
+    t.assert(mmText(5.64) === '5.6 mm', '5.64 mm renders as 5.6 mm (got ' + mmText(5.64) + ')');
+    t.assert(mmText(12.4) === '12 mm', '12.4 mm renders whole (got ' + mmText(12.4) + ')');
+    t.assert(mmText(null) === '' && mmText(0) === '',
+      'no reading and a zero amount both render nothing (never "0 mm")');
+    t.assert(dayPeak(wetWeather.days[0]) === 5.6,
+      'the day peak is the heaviest block (5.6 mm, got ' + dayPeak(wetWeather.days[0]) + ')');
+    t.assert(dayPeak(wetWeather.days[1]) === null,
+      'a day that states no amount answers null');
+
+    // COMPACT widget — hero states it visibly, chance first.
+    const slot = buildMockSlot();
+    w.mountForecastWidget(slot, { weather: wetWeather });
+    const heroSub = slot.querySelector('[data-bind="fc-hero-sub"]');
+    t.assert(!!heroSub && heroSub.textContent === '100% rain chance · 5.6 mm',
+      'the hero states the chance AND the amount (got: ' + (heroSub && heroSub.textContent) + ')');
+
+    // 5-day cards stay one line; the amount is in the read's own title.
+    const rain0 = slot.querySelector('[data-bind="fc-rain-0"]');
+    t.assert(!!rain0 && rain0.textContent === '100% rain',
+      'the day card keeps its one-line chance label (got: ' + (rain0 && rain0.textContent) + ')');
+    t.assert(!!rain0 && /100% rain chance · 5\.6 mm/.test(rain0.getAttribute('title') || ''),
+      'and carries the amount in its title (got: ' + (rain0 && rain0.getAttribute('title')) + ')');
+    const rain1 = slot.querySelector('[data-bind="fc-rain-1"]');
+    t.assert(!!rain1 && !rain1.getAttribute('title'),
+      'a day with no measured amount states no millimetres at all');
+
+    // Hourly chips: the amount is in the chip rain read's tooltip.
+    const hourlyHtml = slot.querySelector('#fc-hourly-scroll').innerHTML;
+    t.assert(/Precipitation chance · 5\.6 mm/.test(hourlyHtml),
+      'the hourly chip states the hour\'s amount in its tooltip');
+
+    // FULL widget — metrics sub line, NOW cell and hour rows state it visibly.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const ctxFull = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), ctxFull.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctxFull.sandbox);
+    const fullSlot = buildMockSlot();
+    ctxFull.sandbox.window.mountForecastFull(fullSlot, {
+      weather: wetWeather,
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    const html = fullSlot.innerHTML;
+    t.assert(/High chance · 5\.6 mm/.test(html),
+      'the Day Telemetry rain cell states the peak amount beside the chance');
+    t.assert(/class="rain-mm">💧 5\.6 mm/.test(html),
+      'the hourly row states the hour\'s own amount');
+    t.assert(/🌧️ 100% · 5\.6 mm/.test(html),
+      'the NOW row states the live block\'s amount');
+    t.assert(!/💧 0 mm/.test(html) && !/· 0 mm/.test(html),
+      'an unmeasured block never prints 0 mm anywhere on the card');
+  });
+
   await tester.group('configured key keeps live rendering path', (t) => {
     const context = buildSandbox({
       keyAvailable: true,
