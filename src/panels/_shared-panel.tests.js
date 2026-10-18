@@ -529,6 +529,34 @@ const replanCanvas = { tagName: 'DIV' };
   assert.strictEqual(modeFlips, 0,
     'the shell never flips to designing, so a refused start cannot half-open the designer');
 
+  // ── the refusal's STRUCTURE, and the copy split ──
+  // Four lines, each with one job: WHO (the name), HOW FAR (the distance +
+  // date), the RULE, and WHY-THEN. The distance and the rule used to be one
+  // sentence that stated "5 days" twice.
+  const gate = (modals[0].bodyHtml.match(/<div class="trip-start-gate">[\s\S]*?<\/div>/) || [''])[0];
+  for (const part of ['trip-start-gate-name', 'trip-start-gate-when',
+    'trip-start-gate-msg', 'trip-start-gate-foot']) {
+    assert.ok(gate.indexOf(part) !== -1, 'the refusal body carries a "' + part + '" line');
+  }
+  assert.ok(/trip-start-gate-when[^>]*>Starts in 30 days · [A-Z][a-z]{2} \d{1,2}, \d{4}</.test(gate),
+    'the distance line states both HOW FAR and the date (got: '
+      + (gate.match(/trip-start-gate-when[^>]*>([^<]*)</) || [])[1] + ')');
+  const whole = gate.replace(/<[^>]+>/g, ' ');
+  assert.strictEqual((whole.match(/5 days/g) || []).length, 1,
+    '"5 days" appears ONCE in the whole dialog — the rule is stated once, not twice in two sentences');
+  assert.ok(!/\s[·•]\s*$/.test(whole.trim()),
+    'and no dangling separator is left at the end of the distance line');
+  // The CSS is not optional decoration: these classes have no other owner, so an
+  // unstyled render is what a missing stylesheet would produce.
+  const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'styles', '_panel-primitives.css'), 'utf8');
+  for (const part of ['trip-start-gate', 'trip-start-gate-name', 'trip-start-gate-when',
+    'trip-start-gate-msg', 'trip-start-gate-foot']) {
+    assert.ok(new RegExp('\\.' + part + '\\s*\\{').test(css),
+      'the "' + part + '" class has rules in _panel-primitives.css (the sheet that owns this markup)');
+  }
+  assert.ok(/\.trip-start-gate \{[^}]*var\(--warning/.test(css),
+    'the gate is toned with --warning, not --critical: nothing failed, the forecast just has not reached that far');
+
   // ── allowed: inside the window still reaches the designer ──
   modals.length = 0; toasts.length = 0;
   const soon = new Date();

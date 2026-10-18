@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-10-17T19:53:37.261Z
+  Generated: 2026-10-18T10:21:23.944Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -10426,6 +10426,69 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-actions { display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); padding-top: 14px; }
 .trip-detail-actions .trip-detail-share { height: 36px; }
 .trip-detail-actions .trip-detail-replan { height: 36px; }
+
+/* ── Start-trip gate (the "too far out to start" refusal) ────────────────
+ *  The body of the shared-modal refusal raised by _tripDetailReplan when a
+ *  trip sits beyond the forecast window.
+ *
+ *  Amber, NOT red: nothing failed, and nothing is wrong with the trip — the
+ *  forecast simply has not reached that far yet. `critical` would read as an
+ *  error the user must fix. The 3px left rule carries that tone in one place,
+ *  so the message itself can stay neutral and readable.
+ *
+ *  The modal header already shows the calendar icon (`opts.icon`), so the body
+ *  repeats no icon — §5.1, one surface one voice.
+ * ─────────────────────────────────────────────────────────────────────── */
+.trip-start-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 15px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  border-left: 3px solid var(--warning, #f59e0b);
+  font-family: 'Inter', sans-serif;
+  color: var(--text-primary, #f8fafc);
+}
+.trip-start-gate-name {
+  margin: 0;
+  font-family: 'Sora', sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-primary, #f8fafc);
+  /* A trip name is user copy: a long one must wrap, never clip or widen the
+     dialog past the viewport. */
+  overflow-wrap: anywhere;
+}
+.trip-start-gate-when {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--warning, #f59e0b);
+  /* The line is "in 13 days · Oct 31, 2026": tabular figures keep the digits
+     from shifting as a re-render changes the count. */
+  font-variant-numeric: tabular-nums;
+}
+.trip-start-gate-msg {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary, #94a3b8);
+}
+.trip-start-gate-foot {
+  margin: 2px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-tertiary, #64748b);
+}
+/* No animation is declared here on purpose: a refusal that fades in is a
+   refusal the user can miss. `prefers-reduced-motion` therefore has nothing to
+   switch off, and nothing needs a media query to be safe. */
 
 /* ── Collapsible card toggle (.br-card-toggle) ─────────────────────────
  *  THE collapsible-card switch. One rule set, every surface.

@@ -1724,20 +1724,32 @@ function _tripDetailNum(trip, keys) {
    * it, which a toast has no way to offer.
    */
   function _tripStartTooSoonDialog(trip, days) {
-    var msg = t('panel.history.startTripTooSoon',
-      'This trip starts in {n} days{date}. You can only start a trip within 5 days of its start date — that is how far the forecast reaches.');
-    // Function replacers, not string arguments: a `$&`-shaped value in the
+    // FUNCTION replacers, not string arguments: a `$&`-shaped value in the
     // substituted text would otherwise be re-expanded by String.replace.
-    msg = msg
-      .replace('{n}', function () { return String(days); })
-      .replace('{date}', function () {
-        var label = _tripDetailDateLabel(trip);
-        return label ? ' (' + label + ')' : '';
-      });
+    var fill = function (str) {
+      return String(str)
+        .replace('{n}', function () { return String(days); })
+        .replace('{date}', function () { return _tripDetailDateLabel(trip); });
+    };
+    // The distance line carries the FACT (how far out, on what date) and the
+    // message carries the RULE, so "5 days" is stated once in the whole dialog
+    // rather than twice in two sentences.
+    var label = _tripDetailDateLabel(trip);
+    var when = fill(t('panel.history.startTripWhen', 'Starts in {n} days · {date}'));
+    // The gate only fires when a date WAS readable, so `{date}` normally always
+    // resolves. If a future change lets an undated trip through, drop the
+    // separator rather than painting a dangling " · ".
+    if (!label) when = when.replace(/\s*[·•]\s*$/, '');
+    var msg = fill(t('panel.history.startTripTooSoon',
+      'You can only start a trip within 5 days of its start date — that is how far the forecast reaches.'));
+    var foot = fill(t('panel.history.startTripForecast',
+      'Forecast conditions fill in as the date gets closer.'));
     var name = String((trip && (trip.name || trip.title || trip.tripName)) || '').trim();
     var body = '<div class="trip-start-gate">'
       + (name ? '<p class="trip-start-gate-name">' + _esc(name) + '</p>' : '')
+      + '<p class="trip-start-gate-when">' + _esc(when) + '</p>'
       + '<p class="trip-start-gate-msg">' + _esc(msg) + '</p>'
+      + '<p class="trip-start-gate-foot">' + _esc(foot) + '</p>'
       + '</div>';
     var opened = false;
     try {
@@ -1753,9 +1765,11 @@ function _tripDetailNum(trip, keys) {
       }
     } catch (_) { opened = false; }
     // A missing modal must NOT swallow the refusal — silence here reads as "it
-    // started". Say it the only other way the app can.
+    // started". Say it the only other way the app can. The toast carries the
+    // distance AND the rule, because unlike the dialog it has no room to stack
+    // them into separate lines and a rule with no distance says nothing.
     if (!opened && typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast(msg, 'error', 5200); } catch (_) { /* nothing left to say it with */ }
+      try { window.globalShowToast(when + ' — ' + msg, 'error', 5200); } catch (_) { /* nothing left to say it with */ }
     }
     return opened;
   }
