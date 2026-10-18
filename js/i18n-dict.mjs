@@ -3098,7 +3098,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.history.replan': 'Start trip',
     'panel.history.startTripTooSoonTitle': 'Too far out to start',
     'panel.history.startTripTooSoon': 'This trip starts in {n} days{date}. You can only start a trip within 5 days of its start date — that is how far the forecast reaches.',
-    'panel.history.calendar': 'Add to Google calendar',
+    'panel.history.calendar': 'Add to Google Calendar',
     'panel.history.calendarOpened': '📅 Opening your calendar…',
     'panel.history.calendarSaved': '📅 Calendar event downloaded',
     'panel.history.calendarNoDate': 'Set a start date to add this trip to your calendar',

@@ -1795,7 +1795,7 @@ function _tripDetailNum(trip, keys) {
     var html = buildTripDetailHtml(trip);
     if (!html) return null;
     html += '<div class="trip-detail-actions">'
-      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-calendar" data-trip-detail-calendar="1">📅 ' + t('panel.history.calendar', 'Add to Google calendar') + '</button>'
+      + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-calendar" data-trip-detail-calendar="1">📅 ' + t('panel.history.calendar', 'Add to Google Calendar') + '</button>'
       + '<button type="button" class="panel-btn panel-btn-ghost panel-btn-sm trip-detail-share" data-trip-detail-share="1">📤 ' + t('panel.history.share', 'Share') + '</button>'
       + '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm trip-detail-replan" data-trip-detail-replan="1">🔁 ' + t('panel.history.replan', 'Start trip') + '</button>'
       + '</div>';
