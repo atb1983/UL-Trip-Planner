@@ -109,8 +109,21 @@ function dayMs(offset) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() + offset * 86400000;
 }
 
-function event(id, name, startOff, endOff) {
-  return { id, name, origin: null, startMs: dayMs(startOff), endMs: dayMs(endOff) };
+/** A planned event in the shape `TripCalendar.planEvent` ACTUALLY produces:
+ *  `endMs` is EXCLUSIVE — the day AFTER the last day the trip covers, because
+ *  that is what RFC 5545 requires of an all-day `DTEND`. The offsets below are
+ *  therefore the days it COVERS (`startOff` .. `lastDayOff`) and the helper
+ *  derives the exclusive end and `spanDays`, so no call site can quietly
+ *  reintroduce the "a 1-day trip is 2 days long" off-by-one through its fixture. */
+function event(id, name, startOff, lastDayOff) {
+  return {
+    id,
+    name,
+    origin: null,
+    startMs: dayMs(startOff),
+    endMs: dayMs(lastDayOff + 1),
+    spanDays: lastDayOff - startOff + 1,
+  };
 }
 
 function buildSandbox(opts) {
@@ -147,7 +160,11 @@ function mkPanel(events) {
     readEvents() { return events; },
     statusOf(ev) {
       const today = dayMs(0);
-      if (ev.endMs < today) return 'past';
+      // The panel classifies against the LAST COVERED day: `endMs` is exclusive,
+      // so a trip is past once the day before it is behind us.
+      const e = new Date(ev.endMs);
+      const lastDay = new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1).getTime();
+      if (lastDay < today) return 'past';
       if (ev.startMs <= today) return 'current';
       return 'future';
     },

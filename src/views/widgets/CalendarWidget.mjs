@@ -147,15 +147,38 @@ function _relative(ev, todayMs) {
 }
 
 function _endsIn(ev, todayMs) {
-  var d = _daysBetween(todayMs, ev.endMs);
+  // The end is EXCLUSIVE, so the trip ends on the day BEFORE it — "ends in 2
+  // days" for a trip whose last day is two days out, not three.
+  var d = _daysBetween(todayMs, _lastDay(ev));
   if (d <= 0) return _t('widget.calendar.endsToday', 'ends today');
   if (d === 1) return _t('widget.calendar.endsTomorrow', 'ends tomorrow');
   return _t('widget.calendar.endsInDays', 'ends in {n} days').replace('{n}', String(d));
 }
 
-/** How many days the trip covers, inclusive — the divisor of "Day n of t". */
+/** The last day the trip covers, as local midnight — `endMs` is exclusive. */
+function _lastDay(ev) {
+  var p = _panel();
+  if (p && typeof p.lastDayOf === 'function') {
+    try { return Number(p.lastDayOf(ev)); } catch (_) { /* fall through */ }
+  }
+  var e = new Date(ev.endMs);
+  return new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1).getTime();
+}
+
+/** How many days the trip covers — the divisor of "Day n of t". Asked of the
+ *  panel (the ONE owner of the event shape) so this card cannot state a
+ *  different length than the grid; the derivation is the fallback for a panel
+ *  that does not answer. */
 function _spanDays(ev) {
-  return Math.max(1, Math.round((_startOfDay(ev.endMs) - _startOfDay(ev.startMs)) / 86400000) + 1);
+  var p = _panel();
+  if (p && typeof p.spanOf === 'function') {
+    try {
+      var n = Number(p.spanOf(ev));
+      if (isFinite(n) && n > 0) return Math.round(n);
+    } catch (_) { /* fall through */ }
+  }
+  var days = Math.round((_startOfDay(ev.endMs) - _startOfDay(ev.startMs)) / 86400000);
+  return days > 0 ? days : 1;
 }
 
 /** Which day of the trip TODAY is (1-based), clamped into the span so a trip
@@ -194,7 +217,8 @@ function _status(ev) {
     try { return p.statusOf(ev); } catch (_) { /* fall through */ }
   }
   var today = _startOfDay(Date.now());
-  if (ev.endMs < today) return 'past';
+  // `_lastDay(ev)`, not `endMs`: the event end is EXCLUSIVE (RFC 5545 DTEND).
+  if (_lastDay(ev) < today) return 'past';
   if (ev.startMs <= today) return 'current';
   return 'future';
 }
