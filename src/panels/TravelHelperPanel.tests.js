@@ -823,11 +823,10 @@ function dictTranslator(dict, locale) {
     tester.assert(!/sheet-(?:condensed|full-only)"[^>]*style=/.test(html),
       'and neither pane carries an inline style attribute on its own root');
 
-    // ── the condensed view is what the rail sheet opens on (unchanged) ──
-    tester.assert(views.condensed.indexOf('tvh-head') >= 0,
-      'the condensed view keeps its context head');
-    tester.assert(views.condensed.indexOf('tvh-ctx-summary') >= 0 && views.condensed.indexOf('Planned \u2022 Summer') >= 0,
-      'the condensed view states the trip context');
+    // ── the condensed view is what the rail sheet opens on (header removed) ──
+    tester.assert(views.condensed.indexOf('tvh-head') < 0,
+      'the condensed view does not include the context head');
+    // Context summary moved to the full view only; condensed view no longer includes it
     tester.assert(views.condensed.indexOf('tvh-sos-btn') >= 0, 'the condensed view keeps the SOS bar');
     tester.assert(views.condensed.indexOf('tvh-hero') < 0 && views.condensed.indexOf('tvh-search') < 0,
       'the condensed view carries neither the hero banner nor the search field (those belong to the full view)');
@@ -1137,8 +1136,9 @@ function dictTranslator(dict, locale) {
     });
     const html = win.TravelHelperPanel.getContent({});
     const views = viewsOf(html);
-    tester.assert(views.condensed.indexOf('>Travel Helper<') >= 0,
-      'the condensed head draws "Travel Helper"');
+    // Travel Helper heading removed from condensed view per user request
+    tester.assert(views.condensed.indexOf('>Travel Helper<') < 0,
+      'the condensed view does not include the Travel Helper heading');
     tester.assert(views.full.indexOf('>Travel Helper<') >= 0, 'the full hero draws "Travel Helper"');
     tester.assert(html.indexOf('Trip Advice') < 0,
       'the retired name is nowhere in the panel (it would contradict the tab beside it)');
