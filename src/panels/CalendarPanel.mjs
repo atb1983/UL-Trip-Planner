@@ -92,8 +92,12 @@
    *  the repositories (see the header). Duplicates are dropped by id below. */
   var TRIP_KEYS = ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips'];
 
-  var _view = 'month';        // 'month' | 'agenda'
+  var _view = 'month';        // 'month' | 'week' | 'agenda'
   var _cursor = null;         // { y, m } — the month on screen (0-based month)
+  /** The WEEK cursor: the Monday of the week on screen. Its own anchor rather
+   *  than a day squeezed out of `_cursor`, because a week is the unit the week
+   *  view steps and a month is not a whole number of weeks. Always a Monday. */
+  var _cursorDay = null;
   var _status = 'all';        // 'all' | 'past' | 'current' | 'future'
   var _search = '';           // live search text
   var _selDay = '';           // 'YYYY-MM-DD' the user last picked, '' = none
@@ -137,6 +141,10 @@
     try { if (st && typeof st.get === 'function') out = st.get(STATE_KEY, null); } catch (_) { out = null; }
     return (out && typeof out === 'object') ? out : {};
   }
+  /** How many multi-day bars one row will draw before the rest become "+N".
+   *  Two is what a month row can afford at a phone's height; the week view has
+   *  a whole pane and passes the same cap so both read the same way. */
+  var SPAN_LANES = 2;
   function _writeState() {
     var st = _store();
     try {
@@ -144,6 +152,9 @@
         st.set(STATE_KEY, {
           view: _view,
           month: _cursor ? (_cursor.y + '-' + _pad2(_cursor.m + 1)) : '',
+          // The week cursor's own key, so reopening the panel lands on the week
+          // the user was reading rather than snapping back to today.
+          week: _view === 'week' ? _dayKey(_weekStartMs(_cursorDay)) : '',
           status: _status,
         });
       }
@@ -151,10 +162,12 @@
   }
   function _restoreState() {
     var s = _readState();
-    if (s.view === 'agenda' || s.view === 'month') _view = s.view;
+    if (s.view === 'agenda' || s.view === 'month' || s.view === 'week') _view = s.view;
     if (s.status === 'past' || s.status === 'current' || s.status === 'future' || s.status === 'all') _status = s.status;
     var m = /^(\d{4})-(\d{2})$/.exec(String(s.month || ''));
     if (m) _cursor = { y: Number(m[1]), m: Number(m[2]) - 1 };
+    var wk = _dayKeyToMs(s.week);
+    if (wk !== null) _cursorDay = _weekStartMs(wk);
   }
 
   // ═══ Date helpers (pure — the tests drive these through the rendered HTML) ═
@@ -478,7 +491,7 @@
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
           + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
           + '</div>'
         : '')
       + '</div>';
@@ -546,7 +559,7 @@
       + '<input type="search" class="cp-search" data-cp-search value="' + _escAttr(_search) + '"'
       + ' placeholder="' + _escAttr(_t('panel.calendar.searchPlaceholder', 'Search trips...')) + '"'
       + ' aria-label="' + _escAttr(_t('panel.calendar.searchPlaceholder', 'Search trips...')) + '" />'
-      + '<button type="button" class="cp-icon-btn" data-cp-toggle title="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '" aria-label="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Agenda)')) + '">'
+      + '<button type="button" class="cp-icon-btn" data-cp-toggle title="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '" aria-label="' + _escAttr(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '">'
       + (_view === 'month' ? '&#128203;' : '&#128467;&#65039;') + '</button>'
       + '</div>'
       + '</div>'
@@ -604,15 +617,23 @@
    *  the glyph alone does not say which unit it steps. */
   function _monthNavHtml() {
     var todayLbl = _t('panel.calendar.todayBtn', 'Today');
-    var prevLbl = _t('panel.calendar.prevMonth', 'Previous month');
-    var nextLbl = _t('panel.calendar.nextMonth', 'Next month');
+    var prevLbl = _view === 'week' ? _t('panel.calendar.prevWeek', 'Previous week') : _t('panel.calendar.prevMonth', 'Previous month');
+    var nextLbl = _view === 'week' ? _t('panel.calendar.nextWeek', 'Next week') : _t('panel.calendar.nextMonth', 'Next month');
+    // The arrows step whatever the view steps, so their names follow the view:
+    // "Previous month" on a control that moves a week is the same lie as a label
+    // that does not say which unit it moves.
+    var navGroup = _view === 'week' ? _t('panel.calendar.navGroupWeek', 'Week navigation') : _t('panel.calendar.navGroup', 'Month navigation');
+    // The week view KEEPS the month picker rather than inventing a second one:
+    // picking a month lands on the week containing its first day.
+    var label = _view === 'week' ? _weekLabel() : _monthLabel(_cursor.y, _cursor.m);
+    var chooseLbl = _view === 'week' ? _t('panel.calendar.chooseWeek', 'Choose a week') : _t('panel.calendar.chooseMonth', 'Choose month and year');
     return '<div class="cp-nav">'
-      + '<div class="cp-nav-step" role="group" aria-label="' + _escAttr(_t('panel.calendar.navGroup', 'Month navigation')) + '">'
+      + '<div class="cp-nav-step" role="group" aria-label="' + _escAttr(navGroup) + '">'
       + '<button type="button" class="cp-icon-btn" data-cp-prev aria-label="' + _escAttr(prevLbl) + '" title="' + _escAttr(prevLbl) + '">&lsaquo;</button>'
       + '<button type="button" class="cp-nav-lbl" data-cp-picker aria-haspopup="dialog" aria-expanded="' + (_pickerOpen ? 'true' : 'false') + '"'
-      + ' aria-label="' + _escAttr(_t('panel.calendar.chooseMonth', 'Choose month and year')) + ': ' + _escAttr(_monthLabel(_cursor.y, _cursor.m)) + '"'
-      + ' title="' + _escAttr(_t('panel.calendar.chooseMonth', 'Choose month and year')) + '">'
-      + _esc(_monthLabel(_cursor.y, _cursor.m))
+      + ' aria-label="' + _escAttr(chooseLbl + ': ' + label) + '"'
+      + ' title="' + _escAttr(chooseLbl) + '">'
+      + _esc(label)
       + '<span class="cp-nav-caret" aria-hidden="true">&#9662;</span></button>'
       + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(nextLbl) + '" title="' + _escAttr(nextLbl) + '">&rsaquo;</button>'
       + '</div>'
@@ -625,46 +646,232 @@
       + ' title="' + _escAttr(ev.name + (ev.activity ? ' · ' + ev.activity : '')) + '">'
       + '<span class="cp-pill-dot" aria-hidden="true"></span><span class="cp-pill-nm">' + _esc(ev.name) + '</span></button>';
   }
-  function _monthHtml(list) {
-    var cells = _monthCells(_cursor.y, _cursor.m);
-    var today = _todayMs();
-    var dow = [_t('panel.calendar.dowMon', 'Mon'), _t('panel.calendar.dowTue', 'Tue'), _t('panel.calendar.dowWed', 'Wed'),
-      _t('panel.calendar.dowThu', 'Thu'), _t('panel.calendar.dowFri', 'Fri'), _t('panel.calendar.dowSat', 'Sat'), _t('panel.calendar.dowSun', 'Sun')];
-    var html = '<div class="cp-grid" role="grid" aria-label="' + _escAttr(_monthLabel(_cursor.y, _cursor.m)) + '">'
-      + '<div class="cp-dow" role="row">';
-    for (var d = 0; d < 7; d++) html += '<span class="cp-dow-c" role="columnheader">' + _esc(dow[d]) + '</span>';
-    html += '</div>';
-    for (var w = 0; w < 6; w++) {
-      html += '<div class="cp-week" role="row">';
-      for (var c = 0; c < 7; c++) {
-        var cell = cells[w * 7 + c];
-        var dayEvents = _eventsOnDay(cell.ms, list);
-        var isToday = cell.ms === today;
-        var cls = 'cp-day' + (cell.inMonth ? '' : ' is-out') + (isToday ? ' is-today' : '')
-          + (c >= 5 ? ' is-weekend' : '')
-          + (_selDay && _selDay === cell.key ? ' is-sel' : '')
-          + (dayEvents.length ? ' has-trips' : '') + (dayEvents.length > 1 ? ' is-dense' : '');
-        // The day button's accessible name is composed first, then escaped ONCE
-        // (`_escAttr(dayLabel)`) — the count and the translated noun are inside
-        // that one boundary rather than interpolated next to it.
-        var dayLabel = _dayLabel(cell.ms) + ' — ' + dayEvents.length + ' '
-          + _t(dayEvents.length === 1 ? 'panel.calendar.tripLower' : 'panel.calendar.tripsLower',
-            dayEvents.length === 1 ? 'trip' : 'trips');
-        html += '<div class="' + cls + '" role="gridcell" data-cp-day="' + cell.key + '">'
-          + '<button type="button" class="cp-day-num" data-cp-day-pick="' + cell.key + '"'
-          + (isToday ? ' aria-current="date"' : '')
-          + ' aria-label="' + _escAttr(dayLabel) + '">'
-          + new Date(cell.ms).getDate() + '</button>'
-          + '<div class="cp-day-list">';
-        var max = 3;
-        for (var e = 0; e < dayEvents.length && e < max; e++) html += _pillHtml(dayEvents[e]);
-        if (dayEvents.length > max) html += '<span class="cp-more">+' + (dayEvents.length - max) + '</span>';
-        html += '</div></div>';
+  /** The 7 cells of the week that CONTAINS `ms`, Monday-first — the same
+   *  Monday-first rule `_monthCells` uses, so a week view and a month row are
+   *  the same seven columns and a trip that crosses the boundary lines up in
+   *  both. */
+  function _weekCells(ms) {
+    var d = new Date(ms);
+    var startDow = (d.getDay() + 6) % 7;   // Monday = 0
+    var start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - startDow);
+    var out = [];
+    for (var i = 0; i < 7; i++) {
+      var c = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      out.push({
+        key: _dayKey(c.getTime()),
+        ms: new Date(c.getFullYear(), c.getMonth(), c.getDate()).getTime(),
+        inMonth: true,
+      });
+    }
+    return out;
+  }
+  /** Monday of the week containing `ms` — the WEEK CURSOR. The month cursor is
+   *  `{y, m}` because a month is the unit you browse; a week needs a day, so it
+   *  keeps its own anchor rather than trying to squeeze a week into a month. */
+  function _weekStartMs(ms) {
+    var cells = _weekCells(ms);
+    return cells.length ? cells[0].ms : _todayMs();
+  }
+  /** The multi-day trips touching these 7 days, with the day index range each
+   *  covers and which of its ends are CONTINUATIONS (the trip began before this
+   *  row / ends after it).
+   *
+   *  A single-day trip is deliberately NOT here — it stays a pill in its cell,
+   *  which is the whole point of the bar: one bar instead of five pills.
+   *
+   *  `Math.round` on the day offsets, not `Math.floor`: the gap between two
+   *  local midnights is 23 or 25 real hours twice a year, and flooring puts a
+   *  bar one day short on one side of a DST boundary.
+   */
+  function _weekSpans(cells, list) {
+    if (!cells || !cells.length || !list || !list.length) return [];
+    var first = cells[0].ms;
+    var last = cells[cells.length - 1].ms;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var ev = list[i];
+      if (_spanDays(ev) < 2) continue;
+      var s = _startOfDayMs(ev.startMs);
+      var e = _lastDayMs(ev);            // INCLUSIVE last covered day
+      if (e < first || s > last) continue;
+      var from = s <= first ? 0 : Math.round((s - first) / 86400000);
+      var to = e >= last ? cells.length - 1 : Math.round((e - first) / 86400000);
+      if (from < 0) from = 0;
+      if (to > cells.length - 1) to = cells.length - 1;
+      if (to < from) continue;
+      out.push({ ev: ev, from: from, to: to, contL: s < first, contR: e > last });
+    }
+    return out;
+  }
+  /** Pack the bars into lanes so two trips covering the same day do not draw on
+   *  top of each other. First-fit: each bar takes the lowest lane free across
+   *  its whole range. Bars past the lane cap are the overflow the band counts. */
+  function _packLanes(spans, cap) {
+    var lanes = [];
+    var overflow = 0;
+    for (var i = 0; i < spans.length; i++) {
+      var sp = spans[i];
+      var lane = -1;
+      for (var l = 0; l < lanes.length; l++) {
+        var free = true;
+        for (var j = 0; j < lanes[l].length; j++) {
+          var o = lanes[l][j];
+          if (sp.from <= o.to && o.from <= sp.to) { free = false; break; }
+        }
+        if (free) { lane = l; break; }
+      }
+      if (lane === -1) {
+        if (lanes.length >= cap) { overflow++; sp.lane = -1; continue; }
+        lane = lanes.length;
+        lanes.push([]);
+      }
+      sp.lane = lane;
+      lanes[lane].push(sp);
+    }
+    return { lanes: lanes, overflow: overflow };
+  }
+  /**
+   * The multi-day band above a row of day cells — ONE renderer, used by the
+   * month grid (six times, once per week) and by the week view (once).
+   *
+   * NO INLINE STYLES: this panel has none and `scripts/ai-validate.mjs` Rule 1
+   * forbids them. So a bar is not positioned by percentage; it is drawn as one
+   * SEGMENT per covered day, each filling its own column and bridging the column
+   * gap with a negative margin when the trip continues. Adjacent segments meet
+   * exactly, so seven segments read as one continuous bar — and the caps
+   * (`is-start` / `is-end`) are what tell you where the trip really begins.
+   *
+   * `aria-hidden`: the band is a visual reading of trips the cells below and the
+   * agenda already name in full. It is a decoration of the grid, not a second
+   * source of truth for assistive tech — which is also why the day cells keep
+   * their own pills for single-day trips and their own day-count labels.
+   */
+  function _spanBandHtml(cells, list, tall) {
+    var spans = _weekSpans(cells, list);
+    if (!spans.length) return '';
+    var packed = _packLanes(spans, SPAN_LANES);
+    var html = '<div class="cp-spans" aria-hidden="true">';
+    for (var l = 0; l < packed.lanes.length; l++) {
+      html += '<div class="cp-span-lane' + (tall ? ' cp-span-lane--tall' : '') + '">';
+      for (var c = 0; c < cells.length; c++) {
+        var segs = '';
+        for (var s = 0; s < packed.lanes[l].length; s++) {
+          var sp = packed.lanes[l][s];
+          if (c < sp.from || c > sp.to) continue;
+          var cls = 'cp-span';
+          if (c === sp.from) cls += ' is-start';
+          if (c === sp.to) cls += ' is-end';
+          // Bridge the column gap only where the trip actually continues.
+          if (c > sp.from) cls += ' joins-l';
+          if (c < sp.to) cls += ' joins-r';
+          if (sp.contL && c === sp.from) cls += ' is-cut-l';
+          if (sp.contR && c === sp.to) cls += ' is-cut-r';
+          segs += '<span class="' + cls + ' cp-st--' + _classify(sp.ev, _todayMs()) + '">'
+            + '<span class="cp-span-nm">' + _esc(sp.ev.name) + '</span></span>';
+        }
+        html += '<div class="cp-span-col">' + segs + '</div>';
       }
       html += '</div>';
     }
+    if (packed.overflow) {
+      html += '<div class="cp-spans-more">+'
+        + _esc(String(packed.overflow)) + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+  /** One row of the grid: the span band, then the seven day cells. Extracted
+   *  so the month grid and the week view are the SAME seven columns and cannot
+   *  drift apart — the week view is this function called once, not a second
+   *  grid implementation. */
+  function _weekRowHtml(cells, list, today, tall) {
+    var html = _spanBandHtml(cells, list, tall);
+    html += '<div class="cp-week-cells' + (tall ? ' cp-week-cells--tall' : '') + '">';
+    for (var c = 0; c < 7; c++) {
+      var cell = cells[c];
+      var dayEvents = _eventsOnDay(cell.ms, list);
+      var isToday = cell.ms === today;
+      var cls = 'cp-day' + (cell.inMonth ? '' : ' is-out') + (isToday ? ' is-today' : '')
+        + (c >= 5 ? ' is-weekend' : '')
+        + (_selDay && _selDay === cell.key ? ' is-sel' : '')
+        + (dayEvents.length ? ' has-trips' : '') + (dayEvents.length > 1 ? ' is-dense' : '');
+      // The day button's accessible name is composed first, then escaped ONCE
+      // (`_escAttr(dayLabel)`) — the count and the translated noun are inside
+      // that one boundary rather than interpolated next to it.
+      var dayLabel = _dayLabel(cell.ms) + ' — ' + dayEvents.length + ' '
+        + _t(dayEvents.length === 1 ? 'panel.calendar.tripLower' : 'panel.calendar.tripsLower',
+          dayEvents.length === 1 ? 'trip' : 'trips');
+      html += '<div class="' + cls + '" role="gridcell" data-cp-day="' + cell.key + '">'
+        + '<button type="button" class="cp-day-num" data-cp-day-pick="' + cell.key + '"'
+        + (isToday ? ' aria-current="date"' : '')
+        + ' aria-label="' + _escAttr(dayLabel) + '">'
+        + new Date(cell.ms).getDate() + '</button>'
+        + '<div class="cp-day-list">';
+      var max = 3;
+      // Pills are for SINGLE-day trips only. A multi-day trip is already drawn
+      // as a bar across the days it covers; painting it here too is exactly the
+      // repetition the bar replaced — five identical pills for one trip. The day
+      // still COUNTS every trip it holds (`has-trips` and the accessible name),
+      // so a day a bar crosses is not mistaken for an empty one.
+      var single = [];
+      for (var e = 0; e < dayEvents.length; e++) {
+        if (_spanDays(dayEvents[e]) < 2) single.push(dayEvents[e]);
+      }
+      for (var p = 0; p < single.length && p < max; p++) html += _pillHtml(single[p]);
+      if (single.length > max) html += '<span class="cp-more">+' + (single.length - max) + '</span>';
+      html += '</div></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+  function _monthHtml(list) {
+    var cells = _monthCells(_cursor.y, _cursor.m);
+    var today = _todayMs();
+    var html = '<div class="cp-grid" role="grid" aria-label="' + _escAttr(_monthLabel(_cursor.y, _cursor.m)) + '">'
+      + _dowRowHtml();
+    for (var w = 0; w < 6; w++) {
+      var row = cells.slice(w * 7, w * 7 + 7);
+      html += '<div class="cp-week" role="row">'
+        + _weekRowHtml(row, list, today, false)
+        + '</div>';
+    }
     html += '</div>';
     return _monthNavHtml() + html;
+  }
+  /** The week view: the SAME row renderer, once, for the week the cursor is on.
+   *  A day is a COLUMN here, so a trip reads left-to-right across the days it
+   *  covers — which is the same reading as the month's bars, one row taller. */
+  function _weekHtml(list) {
+    var cells = _weekCells(_cursorDay);
+    var today = _todayMs();
+    var html = '<div class="cp-grid cp-grid--week" role="grid" aria-label="' + _escAttr(_weekLabel()) + '">'
+      + _dowRowHtml()
+      + '<div class="cp-week cp-week--tall" role="row">'
+      + _weekRowHtml(cells, list, today, true)
+      + '</div></div>';
+    return _monthNavHtml() + html;
+  }
+  /** The Monday-first day-of-week header, shared by both grid views. */
+  function _dowRowHtml() {
+    var dow = [_t('panel.calendar.dowMon', 'Mon'), _t('panel.calendar.dowTue', 'Tue'), _t('panel.calendar.dowWed', 'Wed'),
+      _t('panel.calendar.dowThu', 'Thu'), _t('panel.calendar.dowFri', 'Fri'), _t('panel.calendar.dowSat', 'Sat'), _t('panel.calendar.dowSun', 'Sun')];
+    var html = '<div class="cp-dow" role="row">';
+    for (var d = 0; d < 7; d++) html += '<span class="cp-dow-c" role="columnheader">' + _esc(dow[d]) + '</span>';
+    return html + '</div>';
+  }
+  /** "Oct 26 – Nov 1, 2026". The year is stated once at the end and omitted
+   *  when it is the cursor's own year, so a week inside one month does not read
+   *  "Oct 26 – Nov 1, 2026 · 2026". A DATE RANGE, composed from localized month
+   *  names — not a sentence, so no word order is broken by the join. */
+  function _weekLabel() {
+    var cells = _weekCells(_cursorDay);
+    if (!cells.length) return '';
+    var a = new Date(cells[0].ms), b = new Date(cells[cells.length - 1].ms);
+    var sameMonth = a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+    var left = sameMonth ? String(a.getDate())
+      : _monthName(a.getMonth(), 'short') + ' ' + a.getDate();
+    var right = _monthName(b.getMonth(), 'short') + ' ' + b.getDate();
+    return left + ' \u2013 ' + right + ', ' + b.getFullYear();
   }
   function _agendaHtml(list) {
     // The month bar is in BOTH views. Here the list is one run of month
@@ -794,7 +1001,9 @@
     if (!_events.length) return _emptyHtml();
     var wrap = _view === 'month'
       ? _monthHtml(list) + _dayPanelHtml(list)
-      : _agendaHtml(list);
+      : (_view === 'week'
+        ? _weekHtml(list) + _dayPanelHtml(list)
+        : _agendaHtml(list));
     return '<div class="cp-view" data-cp-view="' + _view + '">' + wrap + '</div>';
   }
 
@@ -1427,6 +1636,10 @@
     if (!(m >= 0 && m <= 11)) return;
     _closePopovers();
     _cursor = { y: _pickerYear, m: m };
+    // The week cursor follows the pick, so a month chosen from the WEEK view
+    // lands on the week containing that month's first day rather than leaving
+    // the week view showing a month it no longer agrees with.
+    _cursorDay = _weekStartMs(new Date(_cursor.y, _cursor.m, 1).getTime());
     _selDay = '';
     _writeState();
     _paint(slot);
@@ -1435,6 +1648,10 @@
     _settleNav(slot, '[data-cp-picker]');
   }
   function _goMonth(slot, delta, refocus) {
+    // In the week view the arrows step a WEEK, not a month. The control is the
+    // same two buttons and the unit follows the view — which is why their
+    // `title`/`aria-label` are resolved per view in `_monthNavHtml`.
+    if (_view === 'week') { _goWeek(slot, delta, refocus); return; }
     var y = _cursor.y, m = _cursor.m + delta;
     while (m < 0) { m += 12; y--; }
     while (m > 11) { m -= 12; y++; }
@@ -1449,15 +1666,47 @@
     var now = new Date();
     _closePopovers();
     _cursor = { y: now.getFullYear(), m: now.getMonth() };
+    _cursorDay = _weekStartMs(_todayMs());
     _pickerYear = _cursor.y;
     _selDay = _dayKey(_todayMs());
     _writeState();
     _paint(slot);
     _settleNav(slot, refocus);
   }
+  /** Step the week cursor by whole weeks. Local calendar arithmetic
+   *  (`new Date(y, m, d + 7n)`) rather than `+ 7 * 86400000`: adding a fixed 24h
+   *  to a local midnight lands on 23:00/01:00 across a DST boundary, and the
+   *  cursor would then drift a day a week. */
+  function _goWeek(slot, delta, refocus) {
+    var d = new Date(_cursorDay);
+    var next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta * 7);
+    _closePopovers();
+    _cursorDay = new Date(next.getFullYear(), next.getMonth(), next.getDate()).getTime();
+    // The MONTH cursor follows the week, or the two would disagree: switching to
+    // the month view from a week in November would otherwise open October.
+    _cursor = { y: new Date(_cursorDay).getFullYear(), m: new Date(_cursorDay).getMonth() };
+    _pickerYear = _cursor.y;
+    _selDay = '';
+    _writeState();
+    _paint(slot);
+    _settleNav(slot, refocus);
+  }
+  /** Cycle month → week → agenda → month. A third view makes a two-state flip
+   *  the wrong control: with three destinations a toggle cannot name what the
+   *  next press does, so the label lists them in the order they cycle. */
   function _toggleView(slot) {
     _closePopovers();
-    _view = (_view === 'month') ? 'agenda' : 'month';
+    _view = (_view === 'month') ? 'week' : (_view === 'week' ? 'agenda' : 'month');
+    // Entering the week view from the month: start on the week the cursor month
+    // is in, not on today — otherwise stepping months then switching views
+    // throws the read away.
+    if (_view === 'week') {
+      var c = new Date(_cursorDay);
+      var cm = _cursor;
+      if (c.getFullYear() !== cm.y || c.getMonth() !== cm.m) {
+        _cursorDay = _weekStartMs(new Date(cm.y, cm.m, 1).getTime());
+      }
+    }
     _writeState();
     _paint(slot);
     // Switching INTO the agenda lands on the month the grid was showing, rather
@@ -1710,6 +1959,9 @@
    *  (`_monthCells(_cursor.y …)` with `_cursor === null`). Both entry points
    *  call this instead. */
   function _ensureCursor() {
+    // The WEEK cursor is filled the same way and for the same reason: `_weekHtml`
+    // reads `_cursorDay`, and `getContent()` runs before any mount.
+    if (_cursorDay === null) _cursorDay = _weekStartMs(_todayMs());
     if (_cursor) return _cursor;
     var now = new Date();
     _cursor = { y: now.getFullYear(), m: now.getMonth() };
