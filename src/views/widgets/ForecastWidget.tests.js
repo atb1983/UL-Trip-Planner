@@ -770,10 +770,17 @@ async function runTests() {
     vm.runInContext(stripEsm(source), context.sandbox);
     vm.runInContext(stripEsm(fullSrc), context.sandbox);
     const slot = buildMockSlot();
+    // A live payload always states its observation time (lastUpdatedRaw /
+    // lastUpdated); the badge reads it instead of the paint clock.
+    const liveWeather = {
+      lastUpdatedRaw: Date.now() - 20 * 60000,
+      current: { temp: 15, condition: 'Clear' },
+      days: [{ actualHigh: 20, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }],
+    };
     // The trip's places are offered by a TRIP surface (see the day-range
     // group): the panel reads the same declaration the compact widget does.
     context.sandbox.window.mountForecastFull(slot, {
-      weather: { current: { temp: 15, condition: 'Clear' }, days: [{ actualHigh: 20, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }] },
+      weather: liveWeather,
       homeLocation: { lat: 40.4, lon: -3.7, name: 'Sierra' },
       surface: 'active',
     });
@@ -1512,7 +1519,7 @@ async function runTests() {
       && /\.fcf-hero-warn\.yellow\{/.test(fullSrc),
       'selected-day hero hazard badge CSS shipped (fcf-hero-warn red/yellow)');
     const heroFn = fullSrc.slice(fullSrc.indexOf('function _buildSelectedHero'), fullSrc.indexOf('function _buildSelectedHero') + 2600);
-    t.assert(/_hazardForDay\(day\)/.test(heroFn) && /_hazardBadge\(haz/.test(heroFn),
+    t.assert(/_hazardForDay\(day, index\)/.test(heroFn) && /_hazardBadge\(haz/.test(heroFn),
       'selected-day hero derives its badge from forecastDayHazard');
     t.assert(/title=\"\' \+ _esc\(tip\)/.test(fullSrc),
       'hazard badge exposes the hazard tooltip (title + aria-label)');
@@ -1572,6 +1579,119 @@ async function runTests() {
     });
     t.assert(slot2.innerHTML.indexOf('class="fcf-hero-warn') === -1,
       'clear day: hero renders without the hazard badge');
+  });
+
+  await tester.group('full widget: states the forecast\'s own time and drops today hours/hazards already past (user report)', (t) => {
+    // User report: the header read "Updated 22:15" while Hourly Telemetry led
+    // with 17:00 and the hazard card warned about 17:00. Both came from ONE
+    // stale payload served by the six-hour client cache: the server builds
+    // Today's blocks from the payload's observation time, and the badge was
+    // built from the paint clock, so the panel described yesterday's-first
+    // hours as now. The badge must state the payload's time; today's strip,
+    // trend and hazard detection must read only the blocks still ahead.
+    const now = Date.now();
+    const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const stampMs = now - 5 * 3600000;
+    const past1 = hhmm(new Date(now - 5 * 3600000));
+    const past2 = hhmm(new Date(now - 2 * 3600000));
+    const upcoming = hhmm(new Date(now + 90 * 60000));
+    const staleDays = [{
+      actualHigh: 20, actualLow: 16, weekday: 'Thu', dateLabel: '18/10', start: { condition: 'Rain' },
+      hourly: [
+        // The heavy block that WAS the peak when this payload was built —
+        // history by the time the panel is opened.
+        { time: past1, dt: Math.floor((now - 5 * 3600000) / 1000), slot: { temp: 20, rain: 100, wind: 14, precipMm: 5.6 } },
+        { time: past2, dt: Math.floor((now - 2 * 3600000) / 1000), slot: { temp: 18, rain: 98, wind: 14, precipMm: 2.3 } },
+        { time: upcoming, dt: Math.floor((now + 90 * 60000) / 1000), slot: { temp: 16, rain: 20, wind: 9 } }
+      ]
+    }];
+    const staleWeather = {
+      lastUpdatedRaw: stampMs,
+      lastUpdated: hhmm(new Date(stampMs)),
+      current: { temp: 20, condition: 'Rain', dt: Math.floor(stampMs / 1000) },
+      days: staleDays
+    };
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const context = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    vm.runInContext(stripEsm(fullSrc), context.sandbox);
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastFull(slot, {
+      weather: staleWeather,
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    t.assert(slot._innerHTML.indexOf('Updated ' + hhmm(new Date(stampMs))) !== -1,
+      'header badge states the payload\'s observation time, not the paint clock');
+    t.assert(slot._innerHTML.indexOf('fcf-h-time">' + past1) === -1
+      && slot._innerHTML.indexOf('fcf-h-time">' + past2) === -1,
+      'expired hourly cells are not rendered as a forecast');
+    t.assert(slot._innerHTML.indexOf('fcf-h-time">' + upcoming) !== -1,
+      'the block still ahead stays in the strip');
+    t.assert(slot._innerHTML.indexOf('data-fcf-hour-count="1"') !== -1,
+      'only the future block is counted (got '
+      + (/data-fcf-hour-count="(\d+)"/.exec(slot._innerHTML) || [])[1] + ')');
+    t.assert(slot._innerHTML.indexOf('class="fcf-hero-warn') === -1
+      && slot._innerHTML.indexOf('class="fcf-haz-card') === -1,
+      'a hazard whose hour has passed is not presented as an active warning');
+    t.assert(slot._innerHTML.indexOf('wt-haz-chip show') === -1,
+      'the header hazard count is derived from the same surviving blocks');
+
+    // The clock, not the day tab, is what excludes a block: the SAME shape
+    // with an observation time of now keeps its heavy block and its hazard.
+    const freshWeather = {
+      lastUpdatedRaw: now,
+      current: { temp: 16, condition: 'Rain', dt: Math.floor(now / 1000) },
+      days: [{
+        actualHigh: 18, actualLow: 14, weekday: 'Thu', dateLabel: '18/10', start: { condition: 'Rain' },
+        hourly: [{
+          time: upcoming, dt: Math.floor((now + 90 * 60000) / 1000),
+          slot: { temp: 16, rain: 100, wind: 14, precipMm: 5.6 }
+        }]
+      }]
+    };
+    const slotFresh = buildMockSlot();
+    context.sandbox.window.mountForecastFull(slotFresh, {
+      weather: freshWeather,
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    t.assert(slotFresh._innerHTML.indexOf('class="fcf-haz-card') !== -1,
+      'a hazard still ahead of the clock keeps its action card');
+    t.assert(slotFresh._innerHTML.indexOf('Updated ' + hhmm(new Date(now))) !== -1,
+      'a fresh payload stamps its own time');
+  });
+
+  await tester.group('full widget: a stale cached payload asks for one fresh fetch, then stops', (t) => {
+    // cachedRpc serves getWeatherForecast for up to six hours without telling
+    // the caller the entry's age. The panel therefore asks once for a fresh
+    // copy when the payload's own observation is over an hour old — and must
+    // not loop if the provider repeats the same observation.
+    const now = Date.now();
+    const calls = [];
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const context = buildSandbox({
+      keyAvailable: true,
+      storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    vm.runInContext(stripEsm(fullSrc), context.sandbox);
+    const stale = {
+      lastUpdatedRaw: now - 5 * 3600000,
+      current: { temp: 20, condition: 'Rain', dt: Math.floor((now - 5 * 3600000) / 1000) },
+      days: [{ actualHigh: 20, actualLow: 16, weekday: 'Thu', start: { condition: 'Rain' }, hourly: [] }]
+    };
+    context.sandbox.window.cachedRpc = function (method, params, mode, flag, opts) {
+      calls.push({ method, forceRefresh: !!(opts && opts.forceRefresh), flag });
+      return Promise.resolve(stale);
+    };
+    const slot = buildMockSlot();
+    context.sandbox.window.mountForecastFull(slot);
+    return Promise.resolve().then(() => Promise.resolve()).then(() => Promise.resolve()).then(() => {
+      t.assert(calls.length === 2, 'stale payload triggers exactly one automatic refresh (got ' + calls.length + ')');
+      t.assert(calls[0] && calls[0].forceRefresh === false && calls[1] && calls[1].forceRefresh === true,
+        'the automatic retry is a forceRefresh (server cache bypassed too)');
+      t.assert(calls.every((call) => call.method === 'getWeatherForecast'),
+      'both the cached paint and the retry use the forecast RPC');
+    });
   });
 
   await tester.group('Spanish demo copy is localized', (t) => {
