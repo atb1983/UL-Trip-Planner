@@ -884,6 +884,11 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
   var lows = [], highs = [], winds = [], rains = [], hums = [], precips = [];
+  // The window's coldest feels-like and worst UV: the two readings the Details
+  // condition strip states from its SCOPE (Cold / Very Cold / UV). Collected
+  // here, in the ONE window aggregate, so those pills widen from the trip's own
+  // hours instead of quoting the card's live current reading.
+  var feels = [], uvis = [];
   for (var i = 0; i < daysCount; i++) {
     // BY DATE, not by array position: payload days[0] is TODAY, so a trip that
     // starts later than today must not be summarised from days[0] (see
@@ -907,6 +912,8 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
       if (typeof s.wind === 'number') winds.push(s.wind);
       if (typeof s.rain === 'number') rains.push(s.rain);
       if (typeof s.humidity === 'number') hums.push(s.humidity);
+      if (typeof s.feel === 'number') feels.push(s.feel);
+      if (typeof s.uvi === 'number') uvis.push(s.uvi);
       // Amount per 3h block, a PEAK across the window (only a high is a
       // warning — "at least it did not rain much" is not one).
       if (typeof s.precipMm === 'number') precips.push(s.precipMm);
@@ -918,6 +925,8 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
         var _hp = d.hourly[hpi];
         var _hpSlot = (_hp && _hp.slot && typeof _hp.slot === 'object') ? _hp.slot : _hp;
         if (_hpSlot && typeof _hpSlot.precipMm === 'number') precips.push(_hpSlot.precipMm);
+        if (_hpSlot && typeof _hpSlot.feel === 'number') feels.push(_hpSlot.feel);
+        if (_hpSlot && typeof _hpSlot.uvi === 'number') uvis.push(_hpSlot.uvi);
       }
     }
   }
@@ -965,6 +974,11 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     precipMm: precipMm,
     humLo: humLo != null ? Math.round(humLo) : null,
     humHi: humHi != null ? Math.round(humHi) : null,
+    // The window's coldest feels-like and worst UV index, `null` when no day
+    // row in the window states one (the strip then falls back rather than
+    // inventing a reading).
+    feelLo: feels.length ? Math.round(Math.min.apply(null, feels)) : null,
+    uviHi: uvis.length ? Math.max.apply(null, uvis) : null,
     // `days` is the SCOPE's own day count: > 1 means the whole trip window
     // (the All chip), 1 means ONE selected day. Callers switch their copy on
     // it rather than on a second flag — and tdEnvDayAggregate returns 1.
@@ -1126,14 +1140,23 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
  * payload choice (the card only feeds a payload that covers the selected
  * location) and pass the unified CURRENT reading as wxAll — it is the last
  * fallback for a payload that carries no per-day numbers.
+ *
+ * `opts.tripScope` asks for the WHOLE TRIP regardless of the card's own chip:
+ * the day / NOW selection is the CARD's scope, and a surface that states what
+ * the trip will be like (the Details condition strip's Min/Max/Windy/Rainy/UV
+ * pills) must not start describing one tap's moment — a strip on NOW printed the
+ * live reading while the pack beside it stated the trip's band (user request:
+ * "the min and max temp (and the rest of the pills) should be related to the
+ * whole trip, not just NOW").
  */
-globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAll) {
+globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAll, opts) {
   var out = { wxRaw: wxRaw || null, dayIdx: -1, isNow: false, scopeAgg: null, subDayAgg: null };
   if (!state) return out;
-  out.dayIdx = (typeof globalThis.tdEnvPreviewDayIndex === 'function')
-    ? globalThis.tdEnvPreviewDayIndex(state) : -1;
-  out.isNow = (typeof globalThis.tdEnvPreviewIsNow === 'function')
-    ? globalThis.tdEnvPreviewIsNow(state) : false;
+  var tripScope = !!(opts && opts.tripScope);
+  out.dayIdx = tripScope ? -1 : ((typeof globalThis.tdEnvPreviewDayIndex === 'function')
+    ? globalThis.tdEnvPreviewDayIndex(state) : -1);
+  out.isNow = tripScope ? false : ((typeof globalThis.tdEnvPreviewIsNow === 'function')
+    ? globalThis.tdEnvPreviewIsNow(state) : false);
   // NOW has no aggregate at all: a current observation has no min/max, so a
   // window or day range here would be a fact about other moments wearing this
   // one's label.
