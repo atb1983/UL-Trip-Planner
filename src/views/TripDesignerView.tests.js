@@ -2757,9 +2757,14 @@ async function runTests() {
       'a named custom activity IS an answer');
     t.assert(filled({ startDate: '2020-01-02T08:00' }, 'startDate') === false,
       'a start in the past is not an answer');
-    t.assert(filled({ durationDays: 0.09 }, 'durationDays') === false
-      && filled({ durationDays: 0.1 }, 'durationDays') === true,
-      'durationDays keeps its numeric floor');
+    // The floor is ONE HOUR (1/24 day) — the same minimum span the 📐 Start &
+    // End picker enforces — not 0.1 day (2.4 h), which widened every confirmed
+    // short range on its way into the store. Under an hour is still not an
+    // answer, and a one-hour plan now is one.
+    t.assert(filled({ durationDays: 0.9 / 24 }, 'durationDays') === false
+      && filled({ durationDays: 1 / 24 }, 'durationDays') === true
+      && filled({ durationDays: 0.051 }, 'durationDays') === true,
+      'durationDays keeps its numeric floor (one hour)');
     const namelessSt = {
       origin: 'Madrid', activity: 'custom', customActivityName: '',
       crew: 'solo', startDate: FUTURE_START, durationDays: 1,
@@ -5606,6 +5611,44 @@ async function runTests() {
     sb.sandbox.tdApplyInlineRange(sb.canvas, { startDate: futureISO, durationDays: 1 });
     t.assert(st.startDate === futureISO,
       'range clamp: future pick passes through unchanged');
+  });
+
+  // Group 23b6a — A short confirmed range is stored SHORT (user report):
+  // the 📐 picker can confirm a 1-hour span (its own handle gap is 60 min and
+  // its readout said "1h"), but the store's floor was 0.1 day = 2.4 h, so the
+  // confirmed plan was silently widened and read back as "3h". The floor is
+  // now the same one hour the picker states, and the stored span keeps enough
+  // precision to hold it.
+  await tester.group('range picker: a 1-hour range stays 1 hour', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    t.assert(Math.abs(sb.sandbox.DURATION_MIN - 1 / 24) < 1e-9,
+      'DURATION_MIN is ONE HOUR, the same minimum the range picker enforces (got '
+        + sb.sandbox.DURATION_MIN + ')');
+
+    // 21:51 → 23:04 is 73 minutes; the picker rounds to 3 dp ≈ 1.2 h.
+    const startISO = sb.sandbox.tdFormatDateToISO(new Date(Date.now() + 3600000));
+    sb.sandbox.tdApplyInlineRange(sb.canvas, { startDate: startISO, durationDays: 0.051 });
+    t.assert(st.durationDays === 0.051,
+      'a sub-0.1d confirmed range is stored as picked, not clamped to the 2.4h floor (got '
+        + st.durationDays + ')');
+    t.assert(sb.sandbox.tdFormatDuration(st.durationDays) === '1h',
+      'the stored span reads back as 1h (got '
+        + sb.sandbox.tdFormatDuration(st.durationDays) + ')');
+    const endsInMin = Math.round((Date.parse(sb.sandbox.tdTripEndDate(st)) - Date.parse(st.startDate)) / 60000);
+    t.assert(Math.abs(endsInMin - 73) <= 2,
+      'the trip ends 73 minutes after it starts, matching the confirmed range (got ' + endsInMin + ' min)');
+    t.assert(sb.sandbox.tdFieldFilled(st, 'durationDays') === true,
+      'a one-hour plan counts as an answered duration (not "Pending")');
+
+    // The 1-hour floor is a floor, not a rewrite: a 30-minute value handed
+    // straight to the applier is raised to it rather than to 2.4 h.
+    sb.sandbox.tdApplyInlineRange(sb.canvas, { startDate: startISO, durationDays: 0.02 });
+    t.assert(Math.abs(st.durationDays - (1 / 24)) < 1e-9,
+      'anything shorter than an hour is raised to the 1-hour floor (got ' + st.durationDays + ')');
   });
 
   // Group 23b6b — Past-start pill flag (user request): while editing, a

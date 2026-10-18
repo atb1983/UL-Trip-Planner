@@ -1390,7 +1390,15 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
   LOCATION_PICKER_TEMPLATE +
   CUSTOM_PACK_PANEL_TEMPLATE;
 globalThis.REQUIRED_FIELDS_BASE = ['origin', 'activity', 'crew', 'startDate', 'durationDays'];
-globalThis.DURATION_MIN = 0.1;
+// The shortest plan the designer will hold = ONE HOUR (1/24 day). It used to be
+// 0.1 day (2.4 h), which silently contradicted the ONE control that can express
+// a shorter span: the 📐 Start & End picker's own floor is a 60-minute handle gap
+// (TripRangePicker.MIN_GAP_MINS), so a confirmed "21:51 → 23:04 · 1h" was widened
+// to 2.4 h on the way into the store and read back as "3h" (user report:
+// "range is short, i.e. 1h — it ignores it and goes to 3h"). The floor and the
+// picker now state the same minimum; `store.mjs`'s 0.1-day seed is still the
+// untouched "Quick (2-3h)" default, which is a VALUE, not this floor.
+globalThis.DURATION_MIN = 1 / 24;
 globalThis.DURATION_MAX = 7;
 globalThis.DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
 globalThis.tdEditModeActive = false;

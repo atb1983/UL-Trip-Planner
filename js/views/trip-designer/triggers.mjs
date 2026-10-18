@@ -48,12 +48,20 @@ var _tdTriggersCleanup = null;
 /** Is the trip's duration actually SET? `durationDays` carries a 0.1-day
  *  default from the store, so the raw number can't answer it — the summary
  *  row uses DURATION_MIN for the same reason. Without this every fresh
- *  designer reported a "Quick trip" trigger the user never chose. */
+ *  designer reported a "Quick trip" trigger the user never chose.
+ *
+ *  The untouched default is EXACTLY 0.1 day (⚡ Quick, 2-3h), so that value is
+ *  the one thing that means "nothing chosen yet". `days > 0.1` also rejected
+ *  every plan SHORTER than the seed, including a 1-hour range the 📐 picker can
+ *  now confirm (`DURATION_MIN` is one hour) — a plan the user explicitly
+ *  dragged was then reported as unset. Any value that clears the floor and is
+ *  not the seed itself was chosen. */
 function _tdTriggersDurationSet(state) {
   var days = state && state.durationDays;
+  var min = (typeof DURATION_MIN === 'number') ? DURATION_MIN : (1 / 24);
   if (typeof days !== 'number' || !(days > 0)) return false;
   if (state.durationSource) return true;
-  return days > 0.1; // the store's untouched default
+  return days !== 0.1 && days >= min;
 }
 
 /** The designer's canvas element. The pop rides the designer's own template, so

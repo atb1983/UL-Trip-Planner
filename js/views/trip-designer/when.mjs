@@ -462,8 +462,11 @@ globalThis.tdApplyInlineRange = function tdApplyInlineRange(canvasEl, range) {
     }
   }
   if (typeof range.durationDays === 'number') {
-    // Round to 2 decimals (e.g. 36h → 1.5d) and never below the min.
-    state.durationDays = Math.max(DURATION_MIN, Math.round(range.durationDays * 100) / 100);
+    // 3 decimals (1.44-minute granularity), never below the min. 2 decimals is
+    // 14.4 minutes per step, which cannot hold the picker's 1-hour floor: a
+    // confirmed 1h span (0.042 d) would round to 0.04 d = 57.6 min — shorter
+    // than the range the user just confirmed and below DURATION_MIN itself.
+    state.durationDays = Math.max(DURATION_MIN, Math.round(range.durationDays * 1000) / 1000);
   }
   tdCloseInlineRangePicker(canvasEl);
   tdSyncWhenChips(canvasEl);

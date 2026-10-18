@@ -295,6 +295,15 @@ async function runTests() {
     t.assert(Math.abs(dur('2026-08-08T06:00', '2026-08-09T18:00') - 1.5) < 0.01,
       '36h range → 1.5 days');
     t.assert(dur('2026-08-08T18:00', '2026-08-08T06:00') === 0, 'end before start → 0');
+    // 3 dp: the picker's OWN minimum span is the 60-minute handle gap, and 2 dp
+    // (14.4-minute steps) truncated a 1-hour pick to 0.04 d = 57.6 min — below
+    // the gap and below the duration floor the confirmed plan is stored against.
+    t.assert(Math.abs(dur('2026-08-08T21:00', '2026-08-08T22:00') * 1440 - 60) < 1.5,
+      'a 1-hour range round-trips to 60 minutes (got '
+        + (dur('2026-08-08T21:00', '2026-08-08T22:00') * 1440).toFixed(2) + ')');
+    t.assert(dur('2026-08-08T21:51', '2026-08-08T23:04') * 1440 >= 60,
+      'a 73-minute range never rounds BELOW the 60-minute floor (got '
+        + (dur('2026-08-08T21:51', '2026-08-08T23:04') * 1440).toFixed(2) + ' min)');
 
     const fmt = w._tripRangeFormatShort;
     // Date-relative: 2 days out from the test's own "now" (the earlier
