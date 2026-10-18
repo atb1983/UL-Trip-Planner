@@ -1827,8 +1827,34 @@ if (typeof window !== 'undefined') {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
   if (!document.body || typeof document.body.appendChild !== 'function') return;
   var DRAFT_KEY = 'td_shell_designer_draft';
+  // A draft is offered for resume only when it is a CREATED trip (user report:
+  // the hero's ⋯ menu offered "Resume draft" for a form the user had merely
+  // looked at). The predicate lives with the marker — the created-trip contract
+  // in js/views/trip-designer/draft.mjs. The storage read below stays as the
+  // pre-module fallback and applies the same `created` / legacy-`savedAt` test.
   function hasDraft() {
-    try { return !!(window.localStorage && window.localStorage.getItem(DRAFT_KEY)); } catch (_) { return false; }
+    try {
+      if (typeof window.tdReadCreatedDraft === 'function') return !!window.tdReadCreatedDraft();
+      return isCreatedDraft(readRawDraft());
+    } catch (_) { return false; }
+  }
+  function readRawDraft() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+  // The created-trip predicate. The designer's own seam when it is loaded, else
+  // the same rule inline — the marker, or a legacy blob the deployed writer
+  // stamped with `savedAt` (draft.mjs holds the full contract and the migration
+  // note; this fallback exists because the dashboard can be the first surface on
+  // screen, before the designer's includes have evaluated).
+  function isCreatedDraft(d) {
+    if (!d || typeof d !== 'object') return false;
+    try {
+      if (typeof window.tdDraftIsCreated === 'function') return !!window.tdDraftIsCreated(d);
+    } catch (_) { /* fall through to the local rule */ }
+    return d.created === true || (d.created === undefined && typeof d.savedAt === 'string');
   }
   function getBtn() { return document.getElementById('dashboard-hero-more-btn'); }
   function getMenu() { return document.getElementById('dashboard-hero-more-menu'); }
@@ -3358,9 +3384,11 @@ function globalMountDashboardView(canvasEl, props) {
                   crew: '', startDate: '', durationDays: 4, forecastSource: '', completeFields: {},
                 };
               }
-              var draftRaw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
-              if (draftRaw) {
-                var draft = JSON.parse(draftRaw);
+              // The CREATED trip or nothing (same predicate as hasDraft): a
+              // prefill/scratch draft must not be able to prefill the form as
+              // if it were the trip the user resumed.
+              var draft = readRawDraft();
+              if (isCreatedDraft(draft)) {
                 var st = window.__tripDesignerState;
                 // If the state singleton already exists, merge the draft
                 // values so the designer form shows the saved trip. The

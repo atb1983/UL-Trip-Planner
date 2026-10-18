@@ -193,6 +193,16 @@
    */
   function _hasTrip() {
     var d = _draft() || {};
+    // Two questions, and the panel needs BOTH: does this draft describe a trip
+    // (a date), and is it a trip the user actually CREATED? A draft is only the
+    // latter when the Create Trip writer stamped it (the created-trip marker
+    // contract in js/views/trip-designer/draft.mjs) — a prefill hand-off or a
+    // form the user merely looked at reads as no trip at all, so this panel
+    // never shows targets, a plan or a shopping list for it. Without the seam
+    // (partial boot) the date test alone decides, as it did before.
+    if (typeof window !== 'undefined' && typeof window.tdDraftIsCreated === 'function') {
+      try { if (!window.tdDraftIsCreated(d)) return false; } catch (_) { /* seam failed → date test decides */ }
+    }
     return !!(d.startDate || d.endDate);
   }
 

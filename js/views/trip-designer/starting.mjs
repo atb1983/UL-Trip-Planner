@@ -395,11 +395,17 @@ globalThis.tdFixPastStart = function tdFixPastStart(canvasEl) {
           ? window.tdDraftKey()
           : (window.AT_DRAFT_KEY || 'td_shell_designer_draft');
         var r = window.localStorage.getItem(draftKey);
-        var dObj = r ? JSON.parse(r) : {};
-        dObj.startDate = nowIso;
-        dObj.startTime = timeStr;
-        dObj.startSource = 'now';
-        window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+        // NO blob → NO write (the created-trip marker contract, draft.mjs):
+        // "Now" corrects the start window of a trip that exists, and minting a
+        // stub here created a trip the user never created — a blob with only a
+        // startDate, which every reader then treated as a live trip.
+        if (r) {
+          var dObj = JSON.parse(r);
+          dObj.startDate = nowIso;
+          dObj.startTime = timeStr;
+          dObj.startSource = 'now';
+          window.localStorage.setItem(draftKey, JSON.stringify(dObj));
+        }
       } catch (_) {}
     }
     var cEl = canvasEl || (typeof document !== 'undefined' ? document.getElementById('shell-canvas') : null);

@@ -1,0 +1,246 @@
+// draft.marker.tests.js — "no CREATE TRIP, no trip".
+//
+// The defect this pins (user report: a trip draft must not be saved unless the
+// user pressed the CREATE TRIP CTA): nothing in the draft blob said WHICH kind
+// of draft it was, so every reader guessed from its own key — the dashboard
+// offered "Resume draft", the designer could come back prefilled, and panels
+// derived targets / a meal plan / gear for a trip the user had merely looked at.
+// The guesses disagreed, and the user could not delete the phantom.
+//
+// The contract now lives in exactly one place (the marker block in draft.mjs):
+//   - the CREATE TRIP writer (wiring.mjs) stamps `created: true`;
+//   - the hand-off seeds (Replan / Plan similar / the Inspiration widget) never
+//     touch the shared key at all — they travel in `__tdInspirationDraft`;
+//   - readers ask `tdDraftIsCreated` / `tdReadCreatedDraft`;
+//   - leaving the designer discards an un-created blob.
+//
+// Whole-module evaluation, not sliced functions: draft.mjs is a plain script of
+// globalThis assignments, so running its real source is what proves the seam is
+// published AND that the loaders actually consult it. Slicing one function
+// would let a broken predicate pass.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const draftSrc = fs.readFileSync(path.join(__dirname, 'draft.mjs'), 'utf8');
+const wiringSrc = fs.readFileSync(path.join(__dirname, 'wiring.mjs'), 'utf8');
+
+const KEY = 'td_shell_designer_draft';
+
+let passed = 0;
+const failures = [];
+
+async function check(name, fn) {
+  try {
+    await fn();
+    passed++;
+    process.stdout.write('  \u2713 ' + name + '\n');
+  } catch (e) {
+    failures.push(name + ' \u2014 ' + e.message);
+    process.stdout.write('  \u2717 ' + name + '\n');
+  }
+}
+
+function mkStorage(seed) {
+  const map = new Map(Object.entries(seed || {}));
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)); },
+    removeItem: (k) => { map.delete(k); },
+    _map: map,
+  };
+}
+
+/**
+ * Evaluate the REAL draft.mjs in a browser-shaped context. `window` is the
+ * global object (what a browser gives you — the seam's `typeof window ===
+ * 'undefined'` guards would otherwise refuse every write and the checks below
+ * would pass for the wrong reason). Every collaborator the restore paths call
+ * is a no-op that COUNTS, so "did this path run at all" is measurable.
+ */
+function build(seedDraft) {
+  const storage = mkStorage(seedDraft === undefined ? {} : { [KEY]: seedDraft });
+  const calls = { getState: 0, toasts: [], rpc: 0, restored: [] };
+  const sb = { console };
+  sb.window = sb;
+  sb.localStorage = storage;
+  sb.tdDraftKey = () => KEY;
+  sb.DESIGNER_DRAFT_KEY = KEY;
+  sb.TD_FORM_SECTION_IDS = [];
+  sb.tdGetState = () => { calls.getState++; return sb.__state; };
+  sb.__state = { origin: '', destination: '', activity: '' };
+  // The field/length writers the module's OWN helpers call: draft.mjs defines
+  // tdRestorePlaceLabel and tdRestoreDuration itself, so they cannot be stubbed
+  // away — and without these the restore would throw before reaching the
+  // refresh calls under test.
+  sb.tdSetField = () => {};
+  sb.tdSetDuration = () => {};
+  sb.tdOvernightDays = () => 0.5;
+  sb.globalShowToast = (msg) => { calls.toasts.push(String(msg)); };
+  sb.cachedRpc = () => { calls.rpc++; return Promise.resolve(null); };
+  // The restore collaborators. None of them is what this suite is about — the
+  // question is always WHETHER the path ran, never what it painted.
+  for (const fn of ['tdRestorePointCoords', 'tdRestorePlaceLabel', 'tdSyncActivityGrid',
+    'tdHydrateCustomPack', 'tdRenderCrewMembers', 'tdRestoreDuration', 'tdSetWeatherService',
+    'tdRefreshCompletion', 'tdPlaceNamedTripPoints', 'tdScheduleInspectorRefresh',
+    'tdSetStartingPoint', 'tdRestoreTripName', 'tdMapInspirationActivity', 'tdIntensityFor',
+    'tdSetDistanceValue', 'tdSaveDraft']) {
+    sb[fn] = (...args) => { calls.restored.push(fn); return args.length > 1 ? args[1] : args[0]; };
+  }
+  sb.tdSuppressFlash = false;
+  vm.createContext(sb);
+  vm.runInContext(draftSrc, sb, { filename: 'draft.mjs' });
+  return { sb, storage, calls };
+}
+
+const canvas = { querySelector: () => null };
+
+// A CREATED trip: what the CREATE TRIP writer stamps.
+const CREATED = JSON.stringify({ created: true, createdAt: '2026-09-01T00:00:00.000Z', origin: 'Madrid', startDate: '2026-09-20T08:00' });
+// A LEGACY deployed trip: written before the marker existed. The deployed
+// writer is the only one that ever wrote `savedAt`.
+const LEGACY_DEPLOYED = JSON.stringify({ origin: 'Madrid', activity: 'hike', startDate: '2026-09-20T08:00', savedAt: '2026-08-01T10:00:00.000Z' });
+// A prefill/scratch draft: WHERE/WHAT/WHEN only — the shape the hand-off seeds
+// carry, and the shape of anything a user typed without pressing CREATE TRIP.
+const SCRATCH = JSON.stringify({ origin: 'Madrid', destination: 'Sierra Loop', activity: 'hike', durationDays: 2 });
+
+async function run() {
+  process.stdout.write('\ndraft.mjs: the created-trip marker\n');
+
+  await check('the module publishes the marker seam', () => {
+    const { sb } = build();
+    assert.equal(typeof sb.tdDraftIsCreated, 'function', 'window.tdDraftIsCreated');
+    assert.equal(typeof sb.tdReadCreatedDraft, 'function', 'window.tdReadCreatedDraft');
+    assert.equal(typeof sb.tdDiscardUncreatedDraft, 'function', 'window.tdDiscardUncreatedDraft');
+  });
+
+  await check('a created blob is a trip, a legacy deployed blob is too, a seed is not', () => {
+    const { sb } = build();
+    assert.equal(sb.tdDraftIsCreated({ created: true }), true, 'the marker wins');
+    assert.equal(sb.tdDraftIsCreated({ origin: 'Madrid', savedAt: '2026-08-01T10:00:00.000Z' }), true,
+      'legacy migration: the deployed writer is the ONLY writer that ever wrote savedAt');
+    assert.equal(sb.tdDraftIsCreated({ origin: 'Madrid', activity: 'hike', durationDays: 2 }), false,
+      'a prefill seed is not a trip');
+    assert.equal(sb.tdDraftIsCreated({ created: false, savedAt: '2026-08-01T10:00:00.000Z' }), false,
+      'an explicit false is never overridden by the legacy rule');
+    assert.equal(sb.tdDraftIsCreated(null), false, 'null');
+    assert.equal(sb.tdDraftIsCreated(undefined), false, 'undefined');
+    assert.equal(sb.tdDraftIsCreated('2026-09-01'), false, 'a string is not a draft');
+  });
+
+  await check('the read seam answers null for absent, malformed and un-created blobs', () => {
+    assert.equal(build().sb.tdReadCreatedDraft(), null, 'nothing stored');
+    assert.equal(build(SCRATCH).sb.tdReadCreatedDraft(), null, 'a scratch draft is not a trip');
+    assert.equal(build('{not json').sb.tdReadCreatedDraft(), null, 'malformed bytes');
+    const created = build(CREATED).sb.tdReadCreatedDraft();
+    assert.equal(created && created.origin, 'Madrid', 'a created trip comes back parsed');
+    const legacy = build(LEGACY_DEPLOYED).sb.tdReadCreatedDraft();
+    assert.equal(legacy && legacy.origin, 'Madrid', 'so does a legacy deployed trip');
+  });
+
+  await check('"load draft" refuses an un-created draft instead of adopting it', () => {
+    const { sb, calls } = build(SCRATCH);
+    sb.tdLoadMostRecentDraft(canvas);
+    assert.equal(calls.getState, 0,
+      'no restore ran at all — the form must not adopt a draft the user never created');
+    assert.ok(calls.toasts.some((m) => /No saved draft found/.test(m)),
+      'and the user is told there is no draft (got ' + JSON.stringify(calls.toasts) + ')');
+  });
+
+  await check('"load draft" still loads a CREATED trip', () => {
+    const { sb, calls } = build(CREATED);
+    sb.tdLoadMostRecentDraft(canvas);
+    assert.ok(calls.getState > 0, 'the restore path ran');
+    assert.equal(sb.__state.origin, 'Madrid', 'the created trip reached the state store');
+    assert.ok(calls.restored.includes('tdRefreshCompletion'),
+      'and the form was refreshed (got ' + JSON.stringify(calls.restored) + ')');
+    assert.ok(!calls.toasts.some((m) => /No saved draft found/.test(m)),
+      'no "no draft" toast for a trip that exists');
+  });
+
+  await check('editing a trip refuses an un-created draft', () => {
+    const { sb, calls } = build(SCRATCH);
+    sb.tdHydrateEditDraft(canvas);
+    assert.equal(calls.getState, 0, 'no edit restore ran');
+    assert.ok(calls.toasts.some((m) => /No active trip found/.test(m)),
+      'the user is told there is no active trip (got ' + JSON.stringify(calls.toasts) + ')');
+  });
+
+  await check('the prefill hydrates the PAYLOAD and writes nothing', () => {
+    const { sb, storage, calls } = build();
+    sb.tdHydrateInspirationDraft(canvas, { origin: 'Malagon', activity: 'Hiking', durationDays: 3, estimatedDistance: 42.5 });
+    assert.equal(sb.__state.origin, 'Malagon', 'the seed reached the state store');
+    assert.equal(sb.__state.distance, 42.5, 'and carried its distance');
+    assert.equal(storage.getItem(KEY), null,
+      'the shared trip key stays EMPTY — a prefill is not a created trip');
+    assert.ok(calls.restored.length > 0, 'the hydrator ran (this is not a pass by inaction)');
+  });
+
+  await check('the prefill with no payload does nothing at all', () => {
+    const { sb, storage, calls } = build();
+    sb.tdHydrateInspirationDraft(canvas);
+    assert.equal(calls.getState, 0, 'no state was touched');
+    assert.equal(storage.getItem(KEY), null, 'and nothing was written');
+  });
+
+  await check('an older boolean flag still uses the stored draft (compat)', () => {
+    const { sb } = build(CREATED);
+    sb.tdHydrateInspirationDraft(canvas, true);
+    assert.equal(sb.__state.origin, 'Madrid', 'the boolean form still hydrates the stored draft');
+  });
+
+  await check('leaving the designer discards an un-created draft', () => {
+    const { sb, storage } = build(SCRATCH);
+    assert.equal(sb.tdDiscardUncreatedDraft(), true, 'something was discarded');
+    assert.equal(storage.getItem(KEY), null, 'the scratch blob is gone');
+  });
+
+  await check('the discard leaves unparsable bytes out of the way too', () => {
+    const { sb, storage } = build('{not json');
+    assert.equal(sb.tdDiscardUncreatedDraft(), true, 'unreadable scratch is discarded');
+    assert.equal(storage.getItem(KEY), null, 'nothing can read it as a trip again');
+  });
+
+  await check('the discard NEVER removes a created trip', () => {
+    for (const blob of [CREATED, LEGACY_DEPLOYED]) {
+      const { sb, storage } = build(blob);
+      assert.equal(sb.tdDiscardUncreatedDraft(), false, 'refused for ' + blob.slice(0, 30));
+      assert.equal(storage.getItem(KEY), blob, 'the deployed trip is left byte-for-byte');
+    }
+  });
+
+  await check('the discard is a no-op when nothing is stored', () => {
+    const { sb, storage } = build();
+    assert.equal(sb.tdDiscardUncreatedDraft(), false, 'nothing to discard');
+    assert.equal(storage.getItem(KEY), null, 'and nothing appears');
+  });
+
+  process.stdout.write('\nwiring.mjs: the writer stamps the marker\n');
+
+  await check('the CREATE TRIP writer is the ONLY place that sets `created`', () => {
+    // Code lines only: the marker's own contract comment names the field, and
+    // counting prose would make this check pass on a comment alone.
+    const code = wiringSrc.split('\n')
+      .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+    const stamps = (code.match(/created:\s*true/g) || []).length;
+    assert.equal(stamps, 1, 'exactly one `created: true` in the deployed-draft builder (got ' + stamps + ')');
+    assert.ok(/createdAt:\s*new Date\(\)\.toISOString\(\)/.test(wiringSrc),
+      'the stamp records when the trip was created');
+    // The non-owner writer (tdPatchDeployedDraft) patches fields over an
+    // existing blob and never mints one: the marker survives an in-place edit
+    // because the patch copies onto the parsed object.
+    assert.ok(/if \(!raw\) return false; \/\/ not deployed — nothing to correct/.test(wiringSrc),
+      'the patch seam still refuses to mint a draft when none exists');
+  });
+
+  process.stdout.write('\n' + passed + ' passed, ' + failures.length + ' failed\n');
+  if (failures.length) {
+    failures.forEach((f) => process.stdout.write('  - ' + f + '\n'));
+    process.exitCode = 1;
+  }
+}
+
+run();

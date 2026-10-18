@@ -673,6 +673,19 @@ function makeMockNode(canvas, fingerprint) {
 
 // ─── Sandbox + vm helper ─────────────────────────────────────────────────────
 
+/**
+ * A draft the designer may RESTORE (resume / edit / "load draft") has to be a
+ * CREATED trip — the created-trip marker contract in
+ * js/views/trip-designer/draft.mjs. `tdReadCreatedDraft` / `_tdReadTripDraft`
+ * answer null for a blob the CREATE TRIP writer never stamped, because a form
+ * the user merely looked at is not a trip (user report). Every seed below
+ * stands for a deployed trip being reopened, so it carries the marker.
+ */
+function createdDraft(extra) {
+  return JSON.stringify(Object.assign(
+    { created: true, createdAt: '2026-09-01T00:00:00.000Z' }, extra || {}));
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
@@ -2230,6 +2243,12 @@ async function runTests() {
     const raw = sb.win.localStorage.getItem('td_shell_designer_draft');
     const draft = raw ? JSON.parse(raw) : null;
     t.assert(draft !== null, 'CREATE TRIP persisted the handoff draft');
+    // …and this blob is a TRIP, not scratch state: the CTA is the ONE writer of
+    // the created-trip marker (user report: a draft saved without pressing it
+    // must be discarded/ignored — js/views/trip-designer/draft.mjs).
+    t.assert(draft && draft.created === true && typeof draft.createdAt === 'string',
+      'CREATE TRIP stamps the created-trip marker + its timestamp (got '
+        + (draft && JSON.stringify({ created: draft.created, createdAt: draft.createdAt })) + ')');
     t.assert(draft && draft.durationSource === 'overnight',
       'handoff draft carries durationSource="overnight" (got ' + (draft && draft.durationSource) + ')');
     t.assert(draft && draft.tripType === 'overnight',
@@ -2291,7 +2310,7 @@ async function runTests() {
       ascent: null, descent: null,
       activity: 'hike', transportMode: 'walk'
     };
-    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    sb.win.localStorage.setItem('td_shell_designer_draft', createdDraft({
       origin: 'Lone Pine, CA', originName: 'Lone Pine, CA',
       originLat: 37.7456, originLon: -119.5337,
       destination: 'Camp', destinationName: 'Camp',
@@ -2348,7 +2367,7 @@ async function runTests() {
         { lat: 37.9, lon: -119.9, name: 'Old End' }
       ]
     };
-    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    sb.win.localStorage.setItem('td_shell_designer_draft', createdDraft({
       origin: 'Lone Pine, CA', originName: 'Lone Pine, CA',
       originLat: 37.7456, originLon: -119.5337,
       destination: 'Camp', destinationName: 'Camp',
@@ -2510,7 +2529,7 @@ async function runTests() {
 
     // (c) The production edit round-trip (deploy → reopen) restores the shape
     //     and the 🌙 chip, not just the number.
-    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    sb.win.localStorage.setItem('td_shell_designer_draft', createdDraft({
       origin: 'Lone Pine, CA', activity: 'hike', crew: 'solo',
       startDate: FUTURE_START, durationDays: 0.4,
       durationSource: 'overnight', tripType: 'overnight',
@@ -4035,7 +4054,7 @@ async function runTests() {
     t.assert(when3 && when3.classList.contains('collapsed'),
       'resume precondition: fresh mount roadmap is collapsed');
     sb3.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ durationDays: 2 }));
+      createdDraft({ durationDays: 2 }));
     sb3.sandbox.tdLoadMostRecentDraft(sb3.canvas);
     const st3 = sb3.sandbox.window.__tripDesignerState;
     t.assert(st3 && st3.durationDays === 2, 'resume: duration-only draft applied to state');
@@ -4831,7 +4850,7 @@ async function runTests() {
     // The resume seam (tdLoadMostRecentDraft) must also NOT restore the
     // activity — a draft carrying 'hike' resumes with What still blank.
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'Sierra Pass', activity: 'hike' }));
+      createdDraft({ origin: 'Sierra Pass', activity: 'hike' }));
     sb.sandbox.tdLoadMostRecentDraft(sb.canvas);
     const stR2 = sb.sandbox.window.__tripDesignerState;
     t.assert(stR2 && !stR2.activity,
@@ -4844,16 +4863,16 @@ async function runTests() {
   // helpers must exist, the mount must consume the flag, and the fresh
   // What-clear must NOT wipe a prefilled activity.
   await tester.group('inspiration prefill static contract', (t) => {
-    t.assert(/function tdHydrateInspirationDraft\(canvasEl\)/.test(mjsSrc),
-      'prefill: tdHydrateInspirationDraft helper exists');
+    t.assert(/function tdHydrateInspirationDraft\(canvasEl, seed\)/.test(mjsSrc),
+      'prefill: tdHydrateInspirationDraft helper takes the seed payload');
     t.assert(/function tdMapInspirationActivity\(label\)/.test(mjsSrc),
       'prefill: tdMapInspirationActivity display→canonical mapper exists');
-    t.assert(/inspirationPending = !!window\.__tdInspirationDraft/.test(mjsSrc),
-      'prefill: mount reads the __tdInspirationDraft flag');
+    t.assert(/inspirationPending = window\.__tdInspirationDraft \|\| false/.test(mjsSrc),
+      'prefill: mount reads the __tdInspirationDraft PAYLOAD (not a boolean)');
     t.assert(/window\.__tdInspirationDraft = false/.test(mjsSrc),
       'prefill: mount consumes + clears the flag');
-    t.assert(/if \(inspirationPending\) \{[\s\S]*?tdHydrateInspirationDraft\(canvasEl\)/.test(mjsSrc),
-      'prefill: mount hydrates from the draft when flagged');
+    t.assert(/if \(inspirationPending\) \{[\s\S]*?tdHydrateInspirationDraft\(canvasEl, inspirationPending\)/.test(mjsSrc),
+      'prefill: mount hands the seed itself to the hydrator');
   });
 
   // Group 23b2 — Inspiration "Create plan" prefill (user request): the
@@ -4865,12 +4884,16 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
-    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    const seed = {
       origin: 'Madrid', destination: 'Sierra Loop',
       activity: 'Cycling', intensity: 'mod',
       estimatedDistance: 150, durationDays: 2, tripName: 'Sierra Loop',
-    }));
-    sb.sandbox.window.__tdInspirationDraft = true;
+    };
+    // The seed rides the FLAG, not the trip key (user report: a prefill written
+    // to `td_shell_designer_draft` read as a CREATED trip to every reader, so an
+    // abandoned hand-off left a phantom trip behind — the marker contract in
+    // js/views/trip-designer/draft.mjs).
+    sb.sandbox.window.__tdInspirationDraft = seed;
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
     t.assert(st && st.activity === 'cycle',
@@ -4887,6 +4910,8 @@ async function runTests() {
       'inspiration prefill: trip name restored (got: ' + (st && st.tripName) + ')');
     t.assert(!sb.sandbox.window.__tdInspirationDraft,
       'inspiration prefill: __tdInspirationDraft consumed by the mount');
+    t.assert(sb.sandbox.window.localStorage.getItem('td_shell_designer_draft') === null,
+      'inspiration prefill: the shared trip key is left untouched — a prefill is not a created trip');
     const where = sb.canvas.querySelector('#td-sec-where');
     t.assert(where && !where.classList.contains('collapsed'),
       'inspiration prefill: roadmap expanded (Where not collapsed)');
@@ -5047,7 +5072,7 @@ async function runTests() {
     runDesigner(sb);
     loadModuleIntoWindow('js/route-ui-helpers.mjs', sb.sandbox.window);
     sb.win.localStorage.setItem('td_saved_routes', JSON.stringify([libRoute]));
-    sb.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    sb.win.localStorage.setItem('td_shell_designer_draft', createdDraft(draft));
     sb.win.__tdEditActivePending = true;
     sb.win.globalMountTripDesignerView(sb.canvas);
     await new Promise(function (r) { setTimeout(r, 25); });
@@ -5092,7 +5117,7 @@ async function runTests() {
     runDesigner(sbGone);
     loadModuleIntoWindow('js/route-ui-helpers.mjs', sbGone.sandbox.window);
     sbGone.win.localStorage.setItem('td_saved_routes', JSON.stringify([]));
-    sbGone.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    sbGone.win.localStorage.setItem('td_shell_designer_draft', createdDraft(draft));
     sbGone.win.__tdEditActivePending = true;
     sbGone.win.globalMountTripDesignerView(sbGone.canvas);
     await new Promise(function (r) { setTimeout(r, 25); });
@@ -5163,7 +5188,7 @@ async function runTests() {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
-    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', createdDraft({
       origin: 'Madrid', originName: 'Madrid, Spain',
       destination: 'Sierra Loop', destinationName: 'Sierra de Guadarrama',
       routeId: 'r-42', routeName: 'Sierra Loop',
@@ -5299,7 +5324,7 @@ async function runTests() {
     const toasts2 = [];
     sb2.win.globalShowToast = function (msg, kind) { toasts2.push({ msg: String(msg), kind: kind }); };
     runDesigner(sb2);
-    sb2.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    sb2.win.localStorage.setItem('td_shell_designer_draft', createdDraft({
       origin: 'Madrid', originName: 'Madrid, Spain', activity: 'hike',
       intensity: 'mod', crew: 'solo',
       startDate: new Date(Date.now() - 7200000).toISOString(),
@@ -5373,6 +5398,12 @@ async function runTests() {
     st.startDate = new Date(Date.now() - 3600000).toISOString();
     st.durationDays = 4;
     st.forecastSource = 'live';
+    // A trip that EXISTS is what "Start now" corrects: the patch only ever
+    // touches a draft the CREATE TRIP writer already stamped (see the no-mint
+    // half of this group below).
+    sb.win.localStorage.setItem('td_shell_designer_draft', createdDraft({
+      origin: 'Lone Pine, CA', activity: 'hike', startDate: st.startDate, durationDays: 4,
+    }));
     await new Promise(function (r) { setTimeout(r, 10); });
     // The hero Fix button must exist + be wired (tdRefreshWhenSummary).
     const heroFix = sb.canvas.querySelector('#td-hero-fix-past');
@@ -5393,6 +5424,29 @@ async function runTests() {
       'past-start fix: draft marks the start as now-sourced');
     t.assert(toasts.length > 0 && /Start time set to/.test(toasts[0].msg),
       'past-start fix: success toast shown with the new time');
+
+    // ── And with NO draft on disk it patches NOTHING ─────────────────────
+    // User report: a trip draft must never be saved unless CREATE TRIP was
+    // pressed. "Start now" used to mint `{}` + a startDate when nothing was
+    // there, which made a phantom trip out of a form the user had merely
+    // looked at (the created-trip marker contract, draft.mjs). The live start
+    // still moves — only the write is refused.
+    const sbNo = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sbNo);
+    sbNo.sandbox.window.globalMountTripDesignerView(sbNo.canvas);
+    const stNo = sbNo.sandbox.window.__tripDesignerState;
+    stNo.origin = 'Lone Pine, CA';
+    stNo.activity = 'hike';
+    stNo.crew = 'solo';
+    stNo.startDate = new Date(Date.now() - 3600000).toISOString();
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const fixNo = sbNo.canvas.querySelector('#td-hero-fix-past');
+    (fixNo._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    await new Promise(function (r) { setTimeout(r, 10); });
+    t.assert(sbNo.win.localStorage.getItem('td_shell_designer_draft') === null,
+      'past-start fix: no draft on disk → the fix mints none (no CREATE TRIP, no trip)');
+    t.assert(Date.parse(stNo.startDate) > Date.now() - 1000,
+      'past-start fix: the live start still moves to now');
 
     // ── The When HEADER's own Fix pill ─────────────────────────────────
     // User request: the Fix button belongs "to the left of" the ⏰ In the past
@@ -5663,7 +5717,7 @@ async function runTests() {
     // UPDATE click PRESERVES the pack.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb2);
-    sb2.win.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    sb2.win.localStorage.setItem('td_shell_designer_draft', createdDraft({
       origin: 'Madrid', activity: 'hike', intensity: 'mod', crew: 'solo',
       startDate: futureISO, durationDays: 3, forecastSource: 'live',
     }));

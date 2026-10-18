@@ -128,10 +128,14 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('static loading lifecycle contract', (t) => {
-    t.assert(/__tdInspirationDraft = true/.test(source),
-      'CTA flags the Trip Designer mount for the create-plan prefill');
-    t.assert(/localStorage\.setItem\('td_shell_designer_draft'/.test(source),
-      'CTA still writes the draft before flagging the prefill');
+    // The prefill rides the FLAG, payload and all (user report: a seed written
+    // to `td_shell_designer_draft` read as a CREATED trip to every reader, so an
+    // abandoned hand-off left a phantom trip — the created-trip marker contract
+    // in js/views/trip-designer/draft.mjs).
+    t.assert(/window\.__tdInspirationDraft = draft/.test(source),
+      'CTA hands the seed itself to the Trip Designer mount');
+    t.assert(!/localStorage\.setItem\('td_shell_designer_draft'/.test(source),
+      'and writes NO draft: the shared trip key holds created trips only');
     t.assert(!/insp-settings-btn/.test(source),
       'legacy ⚙ header settings button removed (config opens from the tile Configure button)');
     t.assert(/grid-template-columns:1fr/.test(source),

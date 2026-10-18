@@ -189,6 +189,16 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
         var draft = {
+          // ── The created-trip marker — the ONE stamp, at the ONE writer ────
+          // `created: true` is what makes this blob a TRIP: every reader that
+          // asks "is there a trip?" tests it (tdDraftIsCreated /
+          // tdReadCreatedDraft in draft.mjs), and nothing else in the tree
+          // writes it. The prefill hand-offs (`__tdInspirationDraft`) never
+          // touch this key at all, so they cannot mint a trip the user did not
+          // create — see the marker contract in draft.mjs for the full
+          // field/writer/reader table.
+          created: true,
+          createdAt: new Date().toISOString(),
           origin: state.origin,
           originName: state.originName || '',
           originLat: (typeof state.originLat === 'number') ? state.originLat : null,
