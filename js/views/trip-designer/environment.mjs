@@ -1169,29 +1169,36 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
     // (the caller's own values) rather than borrowing another day's numbers or
     // a window range that would be mislabelled as this day's.
   }
-  // ONE-CALENDAR-DAY trip window scoping: the TRIP scope states the WINDOW's own
-  // coldest→warmest from the hours INSIDE it, rather than whole-day peaks or
-  // out-of-window extremes.
+  // THE TRIP WINDOW'S OWN HOURS — the scope a plan actually occupies.
   //
-  // The gate is the trip's SHAPE — does its own window cross midnight? — not its
-  // stored duration. Keying it on durationDays < 1 excluded a DAY trip
-  // (durationDays 1, ending sunset-ish the SAME day), whose TRIP scope then fell
-  // through to the live current reading while a 2h trip got a range (user report:
-  // "clicking TRIP on a non-overnight trip shows the now").
+  // The gate is the window's LENGTH (< one day), not whether it stays inside one
+  // calendar day. Keying it on `startKey === endKey` meant any short plan that
+  // CROSSED MIDNIGHT (a 22:12 → 00:36 walk, 2h24m) fell through to the multi-day
+  // day-band summary and the card quoted the whole day's 12–20°C while the trip
+  // occupies 15–18°C (user report 2026-10-18: "the trip's conditions are not
+  // taking into account the short window we have here — it shows the conditions
+  // for the whole day"). Every in-window slot of every calendar day the window
+  // touches now feeds ONE aggregate.
+  //
+  // A plan of a day or MORE keeps the day-band summary: there the whole-day
+  // figures ARE the reading, and an hours aggregate over 72+ slots would hide
+  // the night/day swing a multi-day trip is planned around.
   //
   // The window comes from the SAME end resolver the rest of the app uses
   // (tdTripEndDate: sunset-aware for a 1-day plan, the overnight end for an
   // overnight one), NOT start + durationDays — for durationDays 1 that formula
   // runs a full 24h into the next morning and would summarise the night.
-  if (!out.scopeAgg && state.startDate && wxAll
+  if (state.startDate && wxAll
       && typeof globalThis.tdTripEndDate === 'function'
       && typeof globalThis.tdEnvPayloadDayFor === 'function') {
     var _wh = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
     var _start = new Date(state.startDate);
     var _end = globalThis.tdTripEndDate(state);
-    if (_wh && _end && !isNaN(_start.getTime()) && !isNaN(_end.getTime())
-        && _end.getTime() > _start.getTime()
-        && globalThis.tdEnvDateKey(_start) === globalThis.tdEnvDateKey(_end)) {
+    var _spanMs = (_end && !isNaN(_end.getTime()) && !isNaN(_start.getTime()))
+      ? (_end.getTime() - _start.getTime()) : 0;
+    if (_wh && _spanMs > 0 && _spanMs < 86400000
+        && typeof _wh.filterHourlySlotsInWindow === 'function'
+        && typeof _wh.aggregateSubDayWeather === 'function') {
       var _win = {
         startMs: _start.getTime(),
         endMs: _end.getTime(),
@@ -1199,17 +1206,41 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
         endKey: globalThis.tdEnvDateKey(_end),
         subDay: true,
       };
-      // Resolved BY DATE: payload days[0] is TODAY, so a trip starting tomorrow
-      // would otherwise filter tomorrow's window against today's hours and drop
-      // back to the live reading.
-      var _day = globalThis.tdEnvPayloadDayFor(wxRaw, _win.startKey, 0);
-      if (_day && Array.isArray(_day.hourly) && _day.hourly.length
-          && typeof _wh.filterHourlySlotsInWindow === 'function'
-          && typeof _wh.aggregateSubDayWeather === 'function') {
-        var _slots = _wh.filterHourlySlotsInWindow(_day.hourly, _win, _win.startKey);
-        if (_slots && _slots.length) out.subDayAgg = _wh.aggregateSubDayWeather(_slots);
+      // Resolved BY DATE, day by day: payload days[0] is TODAY, so a trip that
+      // starts tomorrow must not filter tomorrow's window against today's
+      // hours — and a window crossing midnight has slots in BOTH days, each
+      // resolved against its own key (resolveSlotWhen reads the key, not the
+      // slot's position).
+      var _slots = [];
+      var _cursor = new Date(_start.getFullYear(), _start.getMonth(), _start.getDate());
+      var _lastDay = new Date(_end.getFullYear(), _end.getMonth(), _end.getDate());
+      for (var _di = 0; _di < 4 && _cursor.getTime() <= _lastDay.getTime(); _di++) {
+        var _dayKey = globalThis.tdEnvDateKey(_cursor);
+        var _pDay = globalThis.tdEnvPayloadDayFor(wxRaw, _dayKey, _di);
+        if (_pDay && Array.isArray(_pDay.hourly) && _pDay.hourly.length) {
+          var _inWin = _wh.filterHourlySlotsInWindow(_pDay.hourly, _win, _dayKey);
+          if (_inWin && _inWin.length) _slots = _slots.concat(_inWin);
+        }
+        _cursor = new Date(_cursor.getFullYear(), _cursor.getMonth(), _cursor.getDate() + 1);
       }
+      if (_slots.length) out.subDayAgg = _wh.aggregateSubDayWeather(_slots);
     }
+  }
+  // A short plan that crosses midnight ALSO has a day-band aggregate (two
+  // calendar days), and the window's own hours must outrank it: the band
+  // describes the days, the plan describes the hours it occupies. The window's
+  // caption (`days`, `dateRange`) is kept — only the readings are replaced.
+  if (out.scopeAgg && out.subDayAgg) {
+    var _h = out.subDayAgg;
+    var _r = function (v) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v) : null; };
+    out.scopeAgg = Object.assign({}, out.scopeAgg, {
+      lo: _r(_h.tempMin), hi: _r(_h.tempMax),
+      windLo: _r(_h.windMin), windHi: _r(_h.wind),
+      rainLo: _r(_h.rainMin), rainHi: _r(_h.rain),
+      precipMm: (typeof _h.precipMm === 'number') ? _h.precipMm : out.scopeAgg.precipMm,
+      feelLo: (typeof _h.feel === 'number') ? Math.round(_h.feel) : out.scopeAgg.feelLo,
+      uviHi: (typeof _h.uvi === 'number') ? _h.uvi : out.scopeAgg.uviHi,
+    });
   }
   return out;
 };
