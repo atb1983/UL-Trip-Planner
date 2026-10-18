@@ -1490,8 +1490,21 @@ globalThis.tdEnvRenderRisks = function tdEnvRenderRisks(card, state, wxRaw) {
 // show two different scores for one trip (user report 2026-10-18: "again
 // showing different scores").
 globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
+  // COMPLETENESS GATE, one definition for every caller. When the source is not
+  // handed in, this IS the "what is the designer showing right now" probe the
+  // widgets use, and it must apply the SAME rule the Briefing/Active-Trip
+  // Conditions card applies when it derives its state: the live scratch state
+  // only counts when it is COMPLETE (origin AND start date). Requiring just
+  // `startDate` let a scratch state that has a date but no place shadow the
+  // saved trip — the widget scored the empty-origin scratch trip (usually "no
+  // forecast", sometimes a different trip entirely) while the card beside it
+  // scored the deployed one (user report 2026-10-18: the two ids "again showing
+  // different scores"). An explicit source is the caller's own state/draft and
+  // is taken as given.
+  var _fromLive = !state;
   state = state || (typeof tdGetState === 'function' ? tdGetState() : null);
   if (!state || !state.startDate) return null;
+  if (_fromLive && !state.origin) return null;
   // Route distance (km). Route pacing is a real atComputeTripScore deduction,
   // so omitting it here made the env card score higher than the widget for the
   // same trip. The alias family has ONE owner (js/trip-distance.mjs): the

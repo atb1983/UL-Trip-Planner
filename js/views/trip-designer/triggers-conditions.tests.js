@@ -300,6 +300,34 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'and that pill pair is the current reading itself (19/20) — no scope to measure');
 }
 
+// ─── 6a. An unusable payload must not blank the weather pills ──────────────
+//
+// User report 2026-10-18 (right after the range was fixed): Min Temp, Max Temp
+// and Rainy disappeared from the strip. `__tdLastWeatherData` can be a pending
+// or other-place payload (`current: null`, no days), and preferring it
+// unconditionally dropped every weather pill while the triggers stayed. It only
+// wins when it can actually describe a trip.
+{
+  const sb = buildSandbox({}).sandbox;
+  const state = Object.assign(startedTrip(), { startDate: '2026-08-10T09:00', durationDays: 1 });
+  sb.tdEnvScopeAggregate = function () {
+    return { wxRaw: null, dayIdx: -1, isNow: true, scopeAgg: null, subDayAgg: null };
+  };
+  sb.window.__tdLastWeatherData = { current: null, days: [] };
+  sb.window.__tdWeatherService = {
+    getWeatherData: function () {
+      return { current: { temp: 14, tempMin: 11, tempMax: 18, wind: 22, rain: 40, uvi: 2 } };
+    },
+  };
+  const html = refresh(sb, state);
+  assert(html.indexOf('>Min Temp</span><span class="td-fc-v"') !== -1
+      && html.indexOf('>11°C<') !== -1,
+    'an empty/pending __tdLastWeatherData falls through to the weather service (Min Temp renders)');
+  assert(html.indexOf('>18°C<') !== -1, 'Max Temp renders from the fallback payload');
+  assert(html.indexOf('>22 km/h<') !== -1, 'Windy renders from the fallback payload');
+  assert(html.indexOf('>40%<') !== -1, 'Rainy renders from the fallback payload');
+}
+
 // ─── 6b. The REAL scope resolver drives the pills end to end ───────────────
 //
 // The group above stubs the seam to pin the contract; this one loads the shipped

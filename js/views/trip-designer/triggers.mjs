@@ -661,9 +661,21 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
   var ws = (typeof window !== 'undefined')
     ? (window.__tdWeatherService || window.WeatherInteractor || null)
     : null;
+  // A payload that states NEITHER a current reading NOR any day cannot describe
+  // this trip: it is a pending or other-place payload. Choosing it anyway
+  // blanked every weather pill on the strip — Min/Max, Windy, Rainy all gone
+  // while the triggers stayed (user report 2026-10-18, right after the range was
+  // fixed). `__tdLastWeatherData` is preferred because the banner reads it, but
+  // the weather service's own answer for the selected place is still a valid
+  // source when that global is not yet (or not usefully) filled.
+  var _wxUsable = function (p) {
+    return !!(p && typeof p === 'object'
+      && ((p.current && typeof p.current === 'object')
+        || (Array.isArray(p.days) && p.days.length)));
+  };
   var wx = (typeof window !== 'undefined' && window.__tdLastWeatherData)
     ? window.__tdLastWeatherData : null;
-  if (!wx && ws && typeof ws.getWeatherData === 'function') {
+  if (!_wxUsable(wx) && ws && typeof ws.getWeatherData === 'function') {
     try {
       wx = ws.getWeatherData(
         (state.origin || state.originName || state.destination || '') || '',
@@ -672,10 +684,8 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       );
     } catch (_) { wx = null; }
   }
-  if (!wx || typeof wx !== 'object') return pills;
+  if (!_wxUsable(wx)) return pills;
   var cur = (wx.current && typeof wx.current === 'object') ? wx.current : null;
-  // No current reading AND no per-day payload: there is nothing to state.
-  if (!cur && !Array.isArray(wx.days)) return pills;
 
   // The scope's own figures. wxAll is the card's fallback when a payload
   // carries no per-day numbers, so hand the scope resolver that same shape.
