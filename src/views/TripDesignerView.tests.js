@@ -17226,6 +17226,24 @@ async function runTests() {
     t.assert(d && d.distance === 12,
       'draft carries the route distance — atComputeTripScore charges route pacing, so omitting it made the card score above the widget (got ' + (d && d.distance) + ')');
 
+    // The NO-ARG probe is what the score widgets ask, and it must apply the
+    // CARD's completeness gate (origin AND start date) — not just a start date.
+    // A scratch state with a date but no place shadowed the saved trip: the
+    // widget scored the empty-origin scratch trip while the Conditions card
+    // beside it scored the deployed one (user report 2026-10-18: the two ids
+    // "again showing different scores"). Null sends the widget to the
+    // persisted draft — the same source the card's own state derives from.
+    const keptOrigin = st.origin;
+    const keptOriginName = st.originName;
+    st.origin = '';
+    st.originName = '';
+    t.assert(sb.sandbox.window.tdEnvScoreDraft() === null,
+      'live state with a start date but NO origin → no live draft (widgets fall back to the saved trip, like the card)');
+    st.origin = keptOrigin;
+    st.originName = keptOriginName;
+    t.assert(sb.sandbox.window.tdEnvScoreDraft() !== null,
+      'and the complete live state still wins once the origin is back');
+
     // A PERSISTED trip draft (the Active Trip widget / full panel resolve one
     // when the designer is not mounted) goes through the SAME resolver, which
     // must produce the same values as the live state for one trip.
@@ -17249,6 +17267,74 @@ async function runTests() {
       'a deployed draft\'s estimatedDistance is the distance the canonical scorer sees');
     t.assert(sb.sandbox.tdEnvScoreDraft({ origin: 'X', durationDays: 1 }) === null,
       'a draft without a startDate still resolves to null (no range to score)');
+  });
+
+  // The two surfaces the user compared — the Active Trip / Briefing Conditions
+  // card (#td-env-score-toggle) and the Score widget (#slot-score-at) — must
+  // resolve the SAME trip before they ever reach the scorer. They arrive
+  // differently: the card derives a state (live only when complete, else the
+  // saved draft), the widget asks tdEnvScoreDraft() for the live state and, when
+  // that answers null, normalizes the saved draft. This pins that both paths
+  // land on one draft.
+  await tester.group('Conditions Preview: the score card and the score widget resolve one trip', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    loadModuleIntoWindow('js/trip-distance.mjs', sb.sandbox.window);
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const w = sb.sandbox.window;
+    // In the browser `globalThis === window`; this sandbox keeps them apart, so
+    // mirror the store accessor the card's _deriveState checks on `window` —
+    // that is what it reads in the app (store.mjs publishes on globalThis).
+    w.tdGetState = sb.sandbox.tdGetState;
+    const DRAFT_KEY = (typeof w.tdDraftKey === 'function') ? w.tdDraftKey() : 'td_shell_designer_draft';
+    // The DEPLOYED trip the card must fall back to.
+    w.localStorage.setItem(DRAFT_KEY, JSON.stringify({
+      created: true, origin: 'Saved City', originName: 'Saved City',
+      startDate: '2026-09-01T08:00', durationDays: 2, activity: 'hike',
+      intensity: 'mod', distance: 14, forecastSource: 'live',
+    }));
+    const savedDraft = JSON.parse(w.localStorage.getItem(DRAFT_KEY));
+    const savedScoreDraft = sb.sandbox.tdEnvScoreDraft(savedDraft);
+    // Written through the STORE (the Proxy tdGetState() hands out), never the
+    // raw mirror — a stale mirror is exactly the mistake this test exists for.
+    const live = sb.sandbox.tdGetState();
+
+    // (a) Scratch state with a DATE but no PLACE: incomplete, so the widget's
+    // live probe must answer null and both surfaces score the SAVED trip.
+    live.origin = '';
+    live.originName = '';
+    live.startDate = '2026-09-03T09:00';
+    live.durationDays = 1;
+    live.distance = 0;
+    live.activity = '';
+    t.assert(sb.sandbox.tdEnvScoreDraft() === null,
+      'an incomplete live state yields NO live draft (the widget falls back, like the card)');
+    const cardStatePartial = w.ConditionsPreview._deriveState();
+    const cardDraftPartial = sb.sandbox.tdEnvScoreDraft(cardStatePartial);
+    t.assert(cardDraftPartial && savedScoreDraft
+      && cardDraftPartial.origin === savedScoreDraft.origin
+      && cardDraftPartial.startDate === savedScoreDraft.startDate
+      && cardDraftPartial.durationDays === savedScoreDraft.durationDays
+      && cardDraftPartial.distance === savedScoreDraft.distance,
+      'the card scores the SAVED trip here — the same draft the widget falls back to (card: '
+        + (cardDraftPartial && cardDraftPartial.origin + ' ' + cardDraftPartial.startDate) + ')');
+
+    // (b) Complete live state (the trip being edited): both follow it.
+    live.origin = 'Scratch City';
+    live.originName = 'Scratch City';
+    live.startDate = '2026-09-03T09:00';
+    live.durationDays = 1;
+    live.distance = 6;
+    live.activity = 'hike';
+    const cardStateFull = w.ConditionsPreview._deriveState();
+    const cardDraftFull = sb.sandbox.tdEnvScoreDraft(cardStateFull);
+    const widgetDraftFull = sb.sandbox.tdEnvScoreDraft();
+    t.assert(cardDraftFull && widgetDraftFull
+      && cardDraftFull.origin === widgetDraftFull.origin
+      && cardDraftFull.startDate === widgetDraftFull.startDate
+      && cardDraftFull.distance === widgetDraftFull.distance,
+      'a COMPLETE live state is followed by both surfaces too (no second source of truth; got widget '
+        + (widgetDraftFull && widgetDraftFull.origin + ' ' + widgetDraftFull.startDate) + ')');
   });
 
   // Group 15b6 — No-forecast empty-strip copy (user report): after picking

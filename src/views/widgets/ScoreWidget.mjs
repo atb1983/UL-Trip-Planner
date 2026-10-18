@@ -484,7 +484,12 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
             intensity: effortGrade(live),
             activity: live.activity || 'hike',
             distance: Number(live.distance) || 0,
-            forecastSource: live.forecastSource || 'live'
+            forecastSource: live.forecastSource || 'live',
+            // The trip-wide weather the canonical also charges for — this
+            // branch is the no-resolver fallback, and omitting it scored the
+            // same trip differently from the Conditions card.
+            tripEnvelope: (typeof window !== 'undefined' && window.__tdTripEnvelope)
+              ? window.__tdTripEnvelope : null
           };
         }
       } catch (_) { draft = null; }
