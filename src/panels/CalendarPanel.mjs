@@ -590,8 +590,10 @@
    *  are on (the map's "active trip"), ✈️ what is still ahead. */
   var STATUS_ICON = { all: 'calendar', past: 'flag', current: 'rocket', future: 'plane' };
   var SCOPE_ICON = { all: 'calendar', thisMonth: 'map', undated: 'pin' };
-  /** A trip's color key maps to a CSS class. The palette is fixed (see
-   *  COLOR_PALETTE in js/planned-trips.mjs) — colour is never the only meaning. */
+  /** A trip's color key maps to a CSS class. The palette is fixed (the store
+   *  publishes it as `window.PlannedTrips.palette`) — colour is never the only
+   *  meaning. This map is the panel's own mirror of those keys, and the
+   *  form's fallback list when the bridge does not carry the palette yet. */
   var COLOR_CLASS = {
     accent: 'cp-color--accent',
     success: 'cp-color--success',
@@ -616,12 +618,32 @@
     if (scope === 'undated') return _t('panel.calendar.scopeUndated', 'Undated');
     return _t('panel.calendar.scopeAll', 'All');
   }
+  /** The palette the colour select offers, read from the STORE at call time.
+   *
+   *  The list is the store's vocabulary — it validates a record's `color`
+   *  against the same keys — and it has to cross the `window.PlannedTrips`
+   *  bridge because this panel is an inlined classic include that cannot
+   *  `import` it. A bare `COLOR_PALETTE` looked like it worked: the sandbox
+   *  evaluates panel and store in ONE scope, so the identifier resolved in
+   *  every unit test while the browser threw `ReferenceError` inside the
+   *  form's mount, which surfaced as "Future trips are unavailable" with no
+   *  reason anywhere. The class map's own keys answer when the bridge is
+   *  older than this build — the select still renders instead of taking the
+   *  whole form down with it. */
+  function _paletteKeys() {
+    try {
+      var p = _planned() && _planned().palette;
+      if (Array.isArray(p) && p.length) return p;
+    } catch (_) { /* no store bridge — the panel's own mirror answers below */ }
+    return Object.keys(COLOR_CLASS);
+  }
   /** The color swatch options for the future-trip form — one `<option>` per
    *  palette key, none selected by default (the trip keeps its state color). */
   function _colorOptionsHtml(selected) {
     var out = '';
-    for (var k = 0; k < COLOR_PALETTE.length; k++) {
-      var key = COLOR_PALETTE[k];
+    var palette = _paletteKeys();
+    for (var k = 0; k < palette.length; k++) {
+      var key = palette[k];
       out += '<option value="' + _escAttr(key) + '"' + (selected === key ? ' selected' : '') + '>'
         + _esc(_colorLabel(key)) + '</option>';
     }
@@ -1498,7 +1520,14 @@
         noBackdropClose: true,
         bodyHtml: _formHtml(),
       });
-    } catch (_) { overlay = null; }
+    } catch (err) {
+      // The reason must not vanish: this catch is what turned a `ReferenceError`
+      // in the form's body builder into a toast that told the user nothing (and
+      // sent them to reboot the app). console.warn is a sanctioned seam
+      // (AGENTS.md §4.5); the toast still tells the user the truth about state.
+      try { console.warn('[CalendarPanel] future-trip form could not mount:', err); } catch (_) { /* no console */ }
+      overlay = null;
+    }
     if (!overlay) {
       _toast(_t('panel.calendar.futureTripUnavailable', 'Future trips are unavailable right now — reopen the app and try again.'), 'warn');
       return false;

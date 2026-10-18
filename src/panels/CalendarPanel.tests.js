@@ -314,6 +314,20 @@ async function runContractTests(t) {
 
   t.assert(!MJS_SRC.includes('import '), 'CalendarPanel.mjs has no `import` statements (GAS classic-include contract)');
 
+  // Same contract, one level down: everything the panel reads from ANOTHER file
+  // crosses a `window` bridge at call time. A bare identifier owned by a module
+  // script (COLOR_PALETTE, in js/planned-trips.mjs) resolves happily in this
+  // sandbox — the store's top-level `const` lands in the same scope — and is a
+  // ReferenceError in the browser, where the panel is a classic inline include.
+  // That is exactly what killed the future-trip form mount and surfaced as
+  // "Future trips are unavailable right now". Comments may still NAME the
+  // store's vocabulary; code may not read it as a bare binding.
+  const codeOnly = MJS_SRC
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:])\/\/[^\n]*/gm, '$1');
+  t.assert(!/\bCOLOR_PALETTE\b/.test(codeOnly),
+    'CalendarPanel.mjs reads the colour palette through the PlannedTrips bridge, never as a bare identifier');
+
   const panel = win.CalendarPanel;
   t.assert(panel, 'window.CalendarPanel is set');
   t.assert(typeof panel.mount === 'function', 'panel.mount is a function');
