@@ -724,7 +724,11 @@ const tester = new SimpleTester();
       for (let i = 0; i < 24; i++) {
         const h = (i < 10 ? '0' : '') + i;
         const s = specs[h] || {};
-        hrs.push({ h: h, t: s.t != null ? s.t : 15, r: s.r != null ? s.r : 0, g: s.g != null ? s.g : 5 });
+        // `p` is the precipitation AMOUNT (mm per 3h block) when a case states
+        // one; absent means "not measured", which must never read as 0 mm.
+        const cell = { h: h, t: s.t != null ? s.t : 15, r: s.r != null ? s.r : 0, g: s.g != null ? s.g : 5 };
+        if (s.p != null) cell.p = s.p;
+        hrs.push(cell);
       }
       return hrs;
     }
@@ -772,6 +776,24 @@ const tester = new SimpleTester();
       'hazard-level rain keeps the shelter advisory + warn tint');
     t.assert(!!stGust && stGust.sub.indexOf('ridgelines') !== -1 && stGust.warn === true,
       'hazard-level gusts keep the ridgeline advisory + warn tint');
+
+    // The peak row states the AMOUNT when the payload gives one: "8 mm · 60%"
+    // answers how hard it will rain, which a bare percentage cannot (90% of
+    // 0.2 mm and 20% of 12 mm both read as "some rain" without it).
+    const amounts = {
+      quickTrip: false,
+      hours: mkHours({ '11': { r: 40, p: 2 }, '15': { r: 60, p: 8 } }),
+      coldest: { temp: '9°C', time: '05:00' }, hottest: { temp: '20°C', time: '14:00' },
+      dawn: '06:00', dusk: '20:00', departTime: '08:00', campTime: '18:00'
+    };
+    const amtRow = eventsFor(amounts).filter(function (e) { return e.title === 'Heaviest rain'; })[0];
+    t.assert(!!amtRow && amtRow.val === '8 mm · 60%',
+      'Heaviest rain states the amount beside the probability (got "' + (amtRow && amtRow.val) + '")');
+    // No stated amount → the probability alone, never "0 mm".
+    const noAmtRow = eventsFor(wet).filter(function (e) { return e.title === 'Heaviest rain'; })[0];
+    t.assert(!!noAmtRow && noAmtRow.val === '40%',
+      'an unstated amount leaves the peak row percentage-only (got "'
+        + (noAmtRow && noAmtRow.val) + '")');
   });
 
   // User request: a quick trip (2–3h, starting now) must NOT show multiple

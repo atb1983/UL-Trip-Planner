@@ -91,10 +91,15 @@ function _mpsToKph(mps) {
 }
 
 function _deriveCondition(tempC, precipMmHr, windKph) {
+  // Phase first, then rate: `total_precipitation` carries no rain/snow split,
+  // so a sub-zero block IS snow whatever its rate — classifying it before the
+  // rain tiers is what stops a cold 6 mm/hr downpour reading "Heavy Rain" on
+  // a mountain pass. The returned names stay inside the vocabulary the rest of
+  // the app switches on ('Snow', not a new 'Heavy Snow').
+  if (tempC !== null && tempC < 1.5 && precipMmHr > 0) return 'Snow';
   if (precipMmHr >= 5.0) return 'Heavy Rain';
   if (precipMmHr >= 1.0) return 'Rain';
   if (precipMmHr >= 0.2) return 'Drizzle';
-  if (tempC !== null && tempC < 0 && precipMmHr > 0) return 'Snow';
   if (windKph >= 60) return 'Storm';
   if (windKph >= 35) return 'Wind';
   if (tempC !== null && tempC >= 30) return 'Clear';
@@ -240,6 +245,11 @@ export class WeatherNextProvider extends BaseWeatherProvider {
 
         const forecastTime = get('forecast_time');
         const dt = forecastTime ? Math.floor(forecastTime) : Math.floor(Date.now() / 1000);
+        // The dataset states mm PER HOUR (the SQL already ×1000s the metre
+        // total), so it is scaled to the 3h block the slot's `precipMm`
+        // contract speaks — the same unit OWM's rain{"3h"} arrives in.
+        const precipMm = Math.round(precipMmHr * 3 * 10) / 10;
+        const isSnow = tempC !== null && tempC < 1.5 && precipMmHr > 0;
 
         return {
           dt: dt,
@@ -254,6 +264,12 @@ export class WeatherNextProvider extends BaseWeatherProvider {
           pop: precipMmHr > 0.5 ? Math.min(100, Math.round(precipMmHr * 20)) : 0,
           uvi: null,
           rain: precipMmHr > 0 ? Math.round(precipMmHr * 10) : 0,
+          // Amount per 3h block, and the snow half of it when the block is
+          // sub-zero (the source has no phase split — this is the same
+          // temperature rule _deriveCondition applies, stated once here).
+          precipMm: precipMmHr > 0 ? precipMm : 0,
+          snowMm: isSnow ? precipMm : null,
+          visibility: null,
           tempMin: tempC !== null ? Math.round(tempC - 2) : null,
           tempMax: tempC !== null ? Math.round(tempC + 2) : null,
         };
@@ -285,6 +301,11 @@ export class WeatherNextProvider extends BaseWeatherProvider {
         clouds: currentSlot.clouds,
         uvi: currentSlot.uvi,
         rain: currentSlot.rain ? { '1h': currentSlot.rain / 10 } : undefined,
+        // Carried so the CURRENT reading states an amount too: formatSlot's
+        // `isRealTime` path has no block to derive one from otherwise.
+        precipMm: currentSlot.precipMm,
+        snowMm: currentSlot.snowMm,
+        visibility: currentSlot.visibility,
       };
 
       const forecast = {
@@ -306,7 +327,7 @@ export class WeatherNextProvider extends BaseWeatherProvider {
 
   formatSlot(match, isRealTime = false) {
     if (!match) {
-      return { dt: 0, temp: 0, feel: '0°C', wind: 0, windDeg: 0, gust: null, rain: 0, clouds: 0, uvi: null, humidity: 0, condition: 'Unknown', thermalIcon: '' };
+      return { dt: 0, temp: 0, feel: '0°C', wind: 0, windDeg: 0, gust: null, rain: 0, precipMm: null, snowMm: null, visibility: null, clouds: 0, uvi: null, humidity: 0, condition: 'Unknown', thermalIcon: '' };
     }
 
     const tempVal = typeof match.main !== 'undefined' ? (match.main.temp || 0) : (match.temp || 0);
@@ -321,6 +342,12 @@ export class WeatherNextProvider extends BaseWeatherProvider {
     const uviVal = (typeof match.uvi === 'number') ? match.uvi : null;
     const humidityVal = (typeof match.main !== 'undefined' && typeof match.main.humidity === 'number') ? match.main.humidity : (match.humidity || 0);
     const conditionVal = (match.weather && match.weather[0]) ? (match.weather[0].main || '') : (match.condition || '');
+    // Precipitation amount per 3h block. `fetch` already states it on every
+    // step (mm/hr × 3); a caller handing in only the legacy `rain` number has
+    // no amount to read, and null says exactly that rather than 0 mm.
+    const precipMm = (typeof match.precipMm === 'number' && isFinite(match.precipMm)) ? match.precipMm : null;
+    const snowMm = (typeof match.snowMm === 'number' && isFinite(match.snowMm)) ? match.snowMm : null;
+    const visibility = (typeof match.visibility === 'number' && isFinite(match.visibility)) ? match.visibility : null;
 
     return {
       dt: match.dt || 0,
@@ -330,6 +357,9 @@ export class WeatherNextProvider extends BaseWeatherProvider {
       windDeg: windDeg,
       gust: null,
       rain: Math.round(rainVal),
+      precipMm: precipMm,
+      snowMm: snowMm,
+      visibility: visibility,
       clouds: cloudsVal,
       uvi: uviVal,
       humidity: humidityVal,

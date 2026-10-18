@@ -41,6 +41,17 @@
  * @property {number} windDeg     Wind direction in degrees (0-359).
  * @property {number|null} gust   Wind gust in kph, or null if no gust data.
  * @property {number} rain        Probability of precipitation as % (0-100).
+ * @property {number|null} precipMm  Liquid precipitation AMOUNT in mm per
+ *   3-hour block, or null when the provider states no amount. Deliberately
+ *   separate from `rain`, which is a PROBABILITY: "60% chance" and "12 mm"
+ *   are different hazards (heavy rain at 20% is still heavy rain). Providers
+ *   that only know an hourly rate scale it to this same 3h block so every
+ *   consumer compares one unit; nothing fabricates an amount from `rain`.
+ * @property {number|null} snowMm   Snowfall AMOUNT in mm per 3-hour block, or
+ *   null when no snow amount is stated (0 is a stated "no snow", null is
+ *   "not measured" — the same rule as `uvi`).
+ * @property {number|null} visibility  Horizontal visibility in METRES, or
+ *   null when the provider does not state it (fog detection reads < 1000).
  * @property {number} clouds      Cloud cover as % (0-100).
  * @property {number} uvi         UV index.
  * @property {number} humidity    Humidity as % (0-100).

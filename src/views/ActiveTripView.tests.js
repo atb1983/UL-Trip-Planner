@@ -5937,6 +5937,84 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
   tester.assert(passthrough && passthrough.current && passthrough.current.temp === 18 && !passthrough.dayCount,
     'single-day payload (no days array) passes through unchanged (no dayCount)');
 
+  // ── Precipitation AMOUNT (mm per 3h block) ────────────────────────
+  // "60% chance" and "12 mm" are different hazards, so the score reads both:
+  // the probability keeps its WX_THRESH.RAIN penalty, and the amount adds its
+  // own bounded one (PRECIP_THRESH.MM = 5) — bounded together so one cloud is
+  // never charged twice.
+  const amtAgg = sc.sb.window.atAggregateWeather({
+    current: { temp: 16, wind: 8, rain: 0, feel: 16, uvi: 1 },
+    days: [
+      { peak: { temp: 18, wind: 8, rain: 20, precipMm: 12, uvi: 1 }, cold: { temp: 9, feel: 9 }, start: { temp: 14, feel: 14 } },
+      { peak: { temp: 19, wind: 9, rain: 10, precipMm: 0.4, uvi: 1 }, cold: { temp: 10, feel: 10 }, start: { temp: 15, feel: 15 } }
+    ]
+  });
+  tester.assert(amtAgg.current.precipMm === 12,
+    'aggregation keeps the worst-day precipitation AMOUNT (got ' + amtAgg.current.precipMm + ')');
+  tester.assert(amtAgg.current.rain === 20,
+    'the probability is still the probability, not overwritten by the amount (got ' + amtAgg.current.rain + ')');
+
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return { current: { temp: 16, wind: 8, rain: 10, precipMm: 12, feel: 16, uvi: 1 } };
+  } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  tester.assert(hasDeduction(r.deductions, 'Heavy rain'),
+    'a 12 mm block at 10% chance still charges — the amount is its own hazard');
+  tester.assert(!hasDeduction(r.deductions, 'Rain impact'),
+    'the probability penalty stays off below 30% (10% does not claim Rain impact)');
+  tester.assertEq(r.deductions.find(function (d) { return d.label === 'Heavy rain'; }).val, 6,
+    'amount penalty is mm/2 (12 mm → −6)');
+
+  // Bounded pair: 100% chance (−20) plus 30 mm (would be −12) may not charge
+  // 32 for one cloud — the rain-related total stays at PRECIP_RAIN_CAP (20).
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return { current: { temp: 16, wind: 8, rain: 100, precipMm: 30, feel: 16, uvi: 1 } };
+  } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  const rainRows = r.deductions.filter(function (d) { return d.icon === '🌧️'; });
+  const rainTotal = rainRows.reduce(function (s, d) { return s + d.val; }, 0);
+  tester.assert(rainTotal <= 20,
+    'probability + amount stay under the 20-point rain cap (got ' + rainTotal + ')');
+  tester.assert(hasDeduction(r.deductions, 'Rain impact'),
+    'the probability row is the one that survives the cap');
+
+  // A dry block at high probability is NOT heavy rain: 0 mm states "dry",
+  // and only the probability penalty applies.
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return { current: { temp: 16, wind: 8, rain: 90, precipMm: 0, feel: 16, uvi: 1 } };
+  } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  tester.assert(hasDeduction(r.deductions, 'Rain impact') && !hasDeduction(r.deductions, 'Heavy rain'),
+    '90% chance of 0 mm is Rain impact only (no fabricated heavy-rain row)');
+
+  // Snow is its own row (the same millimetres cost more underfoot), capped.
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return { current: { temp: -3, wind: 8, rain: 0, snowMm: 4, feel: -8, uvi: 0 } };
+  } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  const snowRow = r.deductions.find(function (d) { return d.label === 'Snow impact'; });
+  tester.assert(!!snowRow && snowRow.val === 4,
+    'snowfall above 2 mm/3h charges a Snow impact row (got ' + (snowRow && snowRow.val) + ')');
+
+  // Gusts over sustained wind: 20 km/h mean with 70 km/h gusts is a 70 km/h
+  // problem, and the wind penalty must read the gust.
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return { current: { temp: 16, wind: 20, gust: 70, rain: 0, feel: 16, uvi: 1 } };
+  } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  const windRow = r.deductions.find(function (d) { return d.label === 'Wind impact'; });
+  tester.assert(!!windRow && windRow.val === 54,
+    'wind penalty reads the gust when it exceeds the mean (20/70 → −54, got ' + (windRow && windRow.val) + ')');
+
+  // No amount stated at all: the score keeps its probability-only behavior
+  // (null is "not measured", so no amount row appears).
+  sc.sb.window.__tdWeatherService = { getWeatherData: function () {
+    return { current: { temp: 16, wind: 8, rain: 60, feel: 16, uvi: 1 } };
+  } };
+  r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T10:00' });
+  tester.assert(hasDeduction(r.deductions, 'Rain impact') && !hasDeduction(r.deductions, 'Heavy rain'),
+    'a payload with no measured amount charges probability only');
+
   // ── Trip-window scoping (user request): ONLY the trip's range ──
   // startDate + durationDays bound the score/insights window: days before
   // the start and after the end are IGNORED, however severe they are.

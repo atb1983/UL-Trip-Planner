@@ -266,6 +266,12 @@ export class MockWeatherProvider extends BaseWeatherProvider {
       windDeg: data.wind?.deg ?? 0,
       gust: gust,
       rain: isRealTime ? 0 : Math.round((data.pop || 0) * 100),
+      // No amount is measured anywhere in the synthetic payload, so none is
+      // claimed: the probability above is all this provider can honestly
+      // state, and the consumers fall back to it (null ≠ 0 mm).
+      precipMm: null,
+      snowMm: null,
+      visibility: null,
       clouds: (data.clouds?.all ?? 0),
       uvi: data.uvi || 0,
       humidity: data.main?.humidity ?? 0,

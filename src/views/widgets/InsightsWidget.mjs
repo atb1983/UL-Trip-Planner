@@ -305,6 +305,13 @@ import {
       var tempMin = cur.tempMin != null ? Math.round(cur.tempMin) : null;
       var tempMax = cur.tempMax != null ? Math.round(cur.tempMax) : temp;
       var rain = cur.rain != null ? parseInt(cur.rain, 10) : 0;
+      // Precipitation AMOUNT (mm per 3h block) + visibility (metres), the two
+      // readings a probability cannot express. 0 / null until a slot in the
+      // trip window states one, so an unmeasured payload raises no amount or
+      // fog advisory.
+      var precipMm = (typeof cur.precipMm === 'number' && isFinite(cur.precipMm)) ? cur.precipMm : 0;
+      var snowMm = (typeof cur.snowMm === 'number' && isFinite(cur.snowMm)) ? cur.snowMm : 0;
+      var visibility = (typeof cur.visibility === 'number' && isFinite(cur.visibility)) ? cur.visibility : null;
       var humidity = cur.humidity != null ? parseInt(cur.humidity, 10) : null;
       var uvi = cur.uvi != null ? parseFloat(cur.uvi) : null;
 
@@ -347,6 +354,9 @@ import {
             if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
             if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = parseInt(d.peak.wind, 10);
             if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = parseInt(d.peak.rain, 10);
+            if (typeof d.peak.precipMm === 'number' && d.peak.precipMm > precipMm) precipMm = d.peak.precipMm;
+            if (typeof d.peak.snowMm === 'number' && d.peak.snowMm > snowMm) snowMm = d.peak.snowMm;
+            if (typeof d.peak.visibility === 'number' && isFinite(d.peak.visibility) && (visibility == null || d.peak.visibility < visibility)) visibility = d.peak.visibility;
             if (typeof d.peak.uvi === 'number' && (uvi === null || d.peak.uvi > uvi)) uvi = parseFloat(d.peak.uvi);
           }
         }
@@ -385,6 +395,9 @@ import {
             }
             if (typeof hs.wind === 'number' && hs.wind > wind) wind = parseInt(hs.wind, 10);
             if (typeof hs.rain === 'number' && hs.rain > rain) rain = parseInt(hs.rain, 10);
+            if (typeof hs.precipMm === 'number' && hs.precipMm > precipMm) precipMm = hs.precipMm;
+            if (typeof hs.snowMm === 'number' && hs.snowMm > snowMm) snowMm = hs.snowMm;
+            if (typeof hs.visibility === 'number' && isFinite(hs.visibility) && (visibility == null || hs.visibility < visibility)) visibility = hs.visibility;
             if (typeof hs.uvi === 'number' && (uvi === null || hs.uvi > uvi)) uvi = parseFloat(hs.uvi);
             if (typeof hs.temp === 'number') {
               if (tempMin === null || hs.temp < tempMin) tempMin = Math.round(hs.temp);
@@ -444,11 +457,24 @@ import {
         advisories.push({ icon: '☀️', title: _t('widget.insights.adv.highTemps', 'High temperatures {n}°C', { n: tempMax }), sub: _t('widget.insights.adv.highTempsSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.') });
       }
 
-      // Rain advisories
+      // Rain advisories — probability first, then AMOUNT. They answer
+      // different questions, so each fires on its own evidence: a 20% chance
+      // of 12 mm/3h is a soaking ("Heavy rain — 12 mm per 3h") that the
+      // probability rows never mention, and 90% of 0.3 mm is a drizzle the
+      // amount rows stay quiet about.
       if (rain >= 60) {
         advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.highRain', 'High rain probability {n}%', { n: rain }), sub: _t('widget.insights.adv.highRainSub', 'Waterproof layers essential. Expect wet conditions and reduced visibility.') });
       } else if (rain >= 30) {
         advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.moderateRain', 'Moderate rain chance {n}%', { n: rain }), sub: _t('widget.insights.adv.moderateRainSub', 'Pack waterproof shell. Check for updates before departure.') });
+      }
+      if (precipMm >= 5) {
+        advisories.push({ icon: '🌧️', title: _t('widget.insights.adv.heavyRain', 'Heavy rain — up to {n} mm per 3h', { n: Math.round(precipMm * 10) / 10 }), sub: _t('widget.insights.adv.heavyRainSub', 'That is more water than a shower: waterproof shell, pack liner and a dry layer.') });
+      }
+      if (snowMm >= 2) {
+        advisories.push({ icon: '🌨️', title: _t('widget.insights.adv.snow', 'Snow — up to {n} mm per 3h', { n: Math.round(snowMm * 10) / 10 }), sub: _t('widget.insights.adv.snowSub', 'Traction and a bail-out route: microspikes, gaiters and a snow line on the map.') });
+      }
+      if (visibility != null && visibility < 1000) {
+        advisories.push({ icon: '🌫️', title: _t('widget.insights.adv.fog', 'Fog — visibility down to {n} m', { n: Math.round(visibility) }), sub: _t('widget.insights.adv.fogSub', 'Navigation slows sharply. Carry a map and compass and name a fallback route.') });
       }
 
       // Humidity advisory (when hot + humid)

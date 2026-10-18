@@ -50,7 +50,11 @@ var TD_ENV_HAZ = {
   freeze: 0, freezeSevere: -3,
   heat: 30, heatSevere: 36,
   windHigh: 40, windSevere: 45,
-  rainHeavy: 60, rainSevere: 80
+  rainHeavy: 60, rainSevere: 80,
+  // Precipitation AMOUNT (mm per 3h block) — a hazard `rain` cannot express: a
+  // 20% chance of 12 mm soaks a route that an 80% chance of 0.4 mm never will.
+  // Same numbers the Active Trip score uses (PRECIP_THRESH.MM = 5).
+  precipMm: 5, precipMmSevere: 12
 };
 
 function _tdEnvNum(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
@@ -291,7 +295,7 @@ globalThis.tdTripEnvelopeReadingFromDay = function tdTripEnvelopeReadingFromDay(
   if (!day || typeof day !== 'object') return null;
   var low = _tdEnvNum(day.actualLow);
   var high = _tdEnvNum(day.actualHigh);
-  var wind = null, rain = null, humidity = null;
+  var wind = null, rain = null, humidity = null, precipMm = null;
   if (day.peak && _tdEnvNum(day.peak.wind) != null) wind = _tdEnvNum(day.peak.wind);
   else if (day.start && _tdEnvNum(day.start.wind) != null) wind = _tdEnvNum(day.start.wind);
   var slots = [day.start, day.peak, day.cold];
@@ -304,9 +308,13 @@ globalThis.tdTripEnvelopeReadingFromDay = function tdTripEnvelopeReadingFromDay(
     if (rv != null && (rain == null || rv > rain)) rain = rv;
     var hv = _tdEnvNum(s.humidity);
     if (hv != null && (humidity == null || hv > humidity)) humidity = hv;
+    // Amount per 3h block. A day that states none stays null: the envelope is
+    // not allowed to read a missing measurement as "0 mm fell".
+    var pv = _tdEnvNum(s.precipMm != null ? s.precipMm : s.precip);
+    if (pv != null && (precipMm == null || pv > precipMm)) precipMm = pv;
   }
   if (low == null && high == null && wind == null && rain == null) return null;
-  return { low: low, high: high, wind: wind, rain: rain, humidity: humidity, code: _tdEnvNum(day.code) };
+  return { low: low, high: high, wind: wind, rain: rain, humidity: humidity, precipMm: precipMm, code: _tdEnvNum(day.code) };
 };
 
 /** Hazard rows for one reading (thresholds default to TD_ENV_HAZ). */
@@ -326,6 +334,11 @@ globalThis.tdTripEnvelopeHazards = function tdTripEnvelopeHazards(reading, thres
   if (_tdEnvNum(reading.rain) != null && reading.rain >= th.rainHeavy) {
     out.push({ key: 'rain', icon: '🌧️', level: reading.rain >= th.rainSevere ? 'severe' : 'high', value: reading.rain });
   }
+  // The amount half: its own hazard ('precip'), not a second 'rain' row — the
+  // reader needs to know WHICH question the route fails, chance or volume.
+  if (_tdEnvNum(reading.precipMm) != null && reading.precipMm >= th.precipMm) {
+    out.push({ key: 'precip', icon: '🌧️', level: reading.precipMm >= th.precipMmSevere ? 'severe' : 'high', value: reading.precipMm });
+  }
   return out;
 };
 
@@ -341,10 +354,10 @@ globalThis.tdTripEnvelopeHazards = function tdTripEnvelopeHazards(reading, thres
  */
 globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, thresholds) {
   entries = Array.isArray(entries) ? entries : [];
-  var lows = [], highs = [], winds = [], rains = [], hums = [];
+  var lows = [], highs = [], winds = [], rains = [], hums = [], precips = [];
   // The same readings, restricted to the ACTIONABLE lead-time tier — the band
   // the gear checklist is built from (see TD_ENV_ACTIONABLE_LEAD_DAYS).
-  var aLows = [], aHighs = [], aWinds = [], aRains = [];
+  var aLows = [], aHighs = [], aWinds = [], aRains = [], aPrecips = [];
   var outOfRange = 0, contributed = 0, maxDay = 0, shared = 0, clusters = 0;
   var actionable = 0, aMaxDay = 0;
   var seenClusters = {};
@@ -369,6 +382,7 @@ globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, t
     if (_tdEnvNum(r.wind) != null) { winds.push(r.wind); if (act) aWinds.push(r.wind); any = true; }
     if (_tdEnvNum(r.rain) != null) { rains.push(r.rain); if (act) aRains.push(r.rain); any = true; }
     if (_tdEnvNum(r.humidity) != null) hums.push(r.humidity);
+    if (_tdEnvNum(r.precipMm) != null) { precips.push(r.precipMm); if (act) aPrecips.push(r.precipMm); any = true; }
     if (any) contributed++;
   }
   var lo = lows.length ? Math.min.apply(null, lows) : null;
@@ -379,10 +393,16 @@ globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, t
   var rainHi = rains.length ? Math.max.apply(null, rains) : null;
   var humLo = hums.length ? Math.min.apply(null, hums) : null;
   var humHi = hums.length ? Math.max.apply(null, hums) : null;
+  // Amount per 3h block: only a high makes sense as a hazard ("at least it
+  // did not rain much" is not a warning), so `precipLo` is carried for shape
+  // and completeness only.
+  var precipLo = precips.length ? Math.min.apply(null, precips) : null;
+  var precipHi = precips.length ? Math.max.apply(null, precips) : null;
   var env = {
     lo: lo, hi: hi,
     wind: wind, windLo: windLo, windHi: wind,
     rainLo: rainLo, rainHi: rainHi,
+    precipLo: precipLo, precipHi: precipHi,
     humLo: humLo, humHi: humHi,
     days: maxDay + 1,
     samples: contributed,
@@ -400,6 +420,10 @@ globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, t
       hi: aHighs.length ? Math.max.apply(null, aHighs) : null,
       wind: aWinds.length ? Math.max.apply(null, aWinds) : null,
       rain: aRains.length ? Math.max.apply(null, aRains) : null,
+      // The amount band the Active Trip score + gear checklist widen on (null
+      // when no near-day reading states one — an envelope from before this
+      // field simply carries nothing, which leaves those readers unchanged).
+      precipMm: aPrecips.length ? Math.max.apply(null, aPrecips) : null,
       days: aMaxDay + 1,
       entries: actionable
     },
@@ -409,7 +433,7 @@ globalThis.tdTripEnvelopeAggregate = function tdTripEnvelopeAggregate(entries, t
     // tdTripEnvelopeRemaining.
     entries: entries
   };
-  env.hazards = globalThis.tdTripEnvelopeHazards({ low: lo, high: hi, wind: wind, rain: rainHi }, thresholds);
+  env.hazards = globalThis.tdTripEnvelopeHazards({ low: lo, high: hi, wind: wind, rain: rainHi, precipMm: precipHi }, thresholds);
   return env;
 };
 
@@ -519,7 +543,7 @@ globalThis.tdTripEnvelopeSummary = function tdTripEnvelopeSummary(env) {
   var tempText = (env.lo != null && env.hi != null)
     ? (Math.round(env.lo) + '–' + Math.round(env.hi) + '°C') : '—';
   var windText = (env.wind != null) ? (Math.round(env.wind) + ' km/h') : '—';
-  var labels = { freeze: 'Freezing', heat: 'Heat', wind: 'Wind', rain: 'Rain' };
+  var labels = { freeze: 'Freezing', heat: 'Heat', wind: 'Wind', rain: 'Rain', precip: 'Heavy rain' };
   var hazards = (env.hazards || []).map(function (h) {
     return {
       key: h.key, icon: h.icon, level: h.level,

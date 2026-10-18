@@ -122,6 +122,26 @@ var WX_THRESH = {
   UV: 8
 };
 
+// Precipitation AMOUNT thresholds — deliberately a separate table from the
+// probability one above. "60% chance of rain" and "12 mm of rain" are
+// different hazards: a 20% chance of 15 mm soaks a trip that a 90% chance of
+// 0.3 mm never will. `rain` keeps driving the probability penalty; these drive
+// the amount penalty, the heavy-rain/snow advisories and the hero chips.
+// MM per 3h block (the WeatherSlot contract's unit); SNOW_MM is lower because
+// the same millimetres of snow mean more on the ground and underfoot.
+var PRECIP_THRESH = { MM: 5, SNOW_MM: 2 };
+// The amount penalty is `mm / 2`, capped, and the probability + amount pair is
+// bounded as ONE rain-related deduction so a soaking day can never be charged
+// twice for the same cloud (probability >= 30% AND 12 mm).
+var PRECIP_PENALTY_CAP = 12;
+var PRECIP_RAIN_CAP = 20;
+// Visibility below this many metres is fog: the horizon is gone, navigation
+// slows down, and the route needs a fallback plan. OWM states metres.
+var FOG_THRESH = { M: 1000 };
+// Gusts are the hazard, not the mean wind: an exposed ridge with 35 km/h mean
+// and 70 km/h gusts is a 70 km/h problem. The score prefers the gust whenever
+// it exceeds the sustained speed, and the hero chip names it.
+
 // ── Route pacing feasibility (distance ÷ trip-days vs activity capacity) ──
 // The Trip Score's Route category is derived from the draft's planned
 // distance + duration against a per-activity daily capacity (MODERATE
@@ -510,7 +530,9 @@ function atTripRangeLabel(draft) {
 
 /**
  * The trip weather ENVELOPE's route-wide band, in the shape the hazard
- * surfaces need: { lo, hi, wind, rain }, all null when nothing is stated.
+ * surfaces need: { lo, hi, wind, rain, precipMm }, all null when nothing is
+ * stated. `rain` is a probability; `precipMm` is the amount (mm per 3h block),
+ * which is why they travel as two fields rather than one.
  *
  * `actionable` is the only half that may choose gear AND the only half that may
  * charge a score: the envelope's top-level wind/rain deliberately include the
@@ -524,7 +546,7 @@ function atTripRangeLabel(draft) {
  * same rule the gear pack applies to its own UV.
  */
 function atEnvelopeRouteBand() {
-  var out = { lo: null, hi: null, wind: null, rain: null };
+  var out = { lo: null, hi: null, wind: null, rain: null, precipMm: null };
   try {
     if (typeof window === 'undefined') return out;
     var env = window.__tdTripEnvelope;
@@ -535,6 +557,11 @@ function atEnvelopeRouteBand() {
     if (typeof a.hi === 'number' && isFinite(a.hi)) out.hi = a.hi;
     if (typeof a.wind === 'number' && isFinite(a.wind)) out.wind = a.wind;
     if (typeof a.rain === 'number' && isFinite(a.rain)) out.rain = a.rain;
+    // The route's worst precipitation AMOUNT (`actionable.precipMm`, added to
+    // the envelope alongside the probability band) — the third hazard the
+    // gear checklist and the score widen on. Absent on envelopes published
+    // before this field existed, which simply leaves the band as it was.
+    if (typeof a.precipMm === 'number' && isFinite(a.precipMm)) out.precipMm = a.precipMm;
     return out;
   } catch (_) { return out; }
 }
@@ -562,6 +589,11 @@ function atAggregateWeather(wData, draft) {
       // Collapse THIS day's slots (start/peak/cold) — within-day maxes are
       // fine: they describe the same 24h window.
       var maxTemp = -Infinity, minFeel = Infinity, maxWind = -Infinity, maxRain = -Infinity, maxUvi = -Infinity;
+      // Amount + visibility, tracked alongside the probability: this is the
+      // aggregate the score, the hero chips and the advisories read, so the
+      // "how heavy" half has to survive the collapse to ONE current slot.
+      // null (not 0) means no slot stated a value — the same rule as `uvi`.
+      var maxPrecipMm = null, maxSnowMm = null, minVisibility = null;
       function consider(slot) {
         if (!slot || typeof slot !== 'object') return;
         var t = Number(slot.temp); if (isFinite(t) && t > maxTemp) maxTemp = t;
@@ -570,6 +602,23 @@ function atAggregateWeather(wData, draft) {
         var w = Number(slot.wind); if (isFinite(w) && w > maxWind) maxWind = w;
         var r = Number(slot.rain); if (isFinite(r) && r > maxRain) maxRain = r;
         var u = Number(slot.uvi); if (isFinite(u) && u > maxUvi) maxUvi = u;
+        // Wind: the hazard is the GUST, not the mean. Prefer it when the
+        // payload states a higher gust, so an exposed 35 km/h mean with
+        // 70 km/h gusts is aggregated as the 70 it actually feels like.
+        var g = Number(slot.gust);
+        if (isFinite(g) && g > maxWind) maxWind = g;
+        if (slot.precipMm != null && isFinite(Number(slot.precipMm))) {
+          var pm = Number(slot.precipMm);
+          if (maxPrecipMm == null || pm > maxPrecipMm) maxPrecipMm = pm;
+        }
+        if (slot.snowMm != null && isFinite(Number(slot.snowMm))) {
+          var sm = Number(slot.snowMm);
+          if (maxSnowMm == null || sm > maxSnowMm) maxSnowMm = sm;
+        }
+        if (slot.visibility != null && isFinite(Number(slot.visibility))) {
+          var vv = Number(slot.visibility);
+          if (minVisibility == null || vv < minVisibility) minVisibility = vv;
+        }
       }
       var dKey = (_whB && typeof _whB.dateKeyOfDate === 'function' && typeof d.dt === 'number')
         ? _whB.dateKeyOfDate(new Date(d.dt * 1000))
@@ -619,7 +668,18 @@ function atAggregateWeather(wData, draft) {
         pen += (maxTemp >= _agHeatGate ? atHeatPenalty(maxTemp, _agInten) : atColdPenalty(minFeel, _agInten));
       }
       if (maxUvi >= WX_THRESH.UV) pen += 5;
-      if (pen > bestTotal) { bestTotal = pen; best = { index: di, current: { temp: maxTemp, feel: minFeel, wind: maxWind, rain: maxRain, uvi: maxUvi } }; }
+      if (maxPrecipMm != null && maxPrecipMm >= PRECIP_THRESH.MM) pen += Math.min(PRECIP_PENALTY_CAP, Math.round(maxPrecipMm / 2));
+      if (maxSnowMm != null && maxSnowMm >= PRECIP_THRESH.SNOW_MM) pen += Math.min(8, Math.round(maxSnowMm));
+      if (pen > bestTotal) {
+        bestTotal = pen;
+        best = {
+          index: di,
+          current: {
+            temp: maxTemp, feel: minFeel, wind: maxWind, rain: maxRain, uvi: maxUvi,
+            precipMm: maxPrecipMm, snowMm: maxSnowMm, visibility: minVisibility,
+          },
+        };
+      }
     }
     if (!best) return wData;
     // The trip's ROUTE-WIDE band, not just its origin's days.
@@ -658,6 +718,15 @@ function atAggregateWeather(wData, draft) {
       if (_envW.wind != null && _envW.wind > best.current.wind) best.current.wind = _envW.wind;
       if (_envW.rain != null && _envW.rain > best.current.rain) best.current.rain = _envW.rain;
       if (_envW.hi != null && _envW.hi > best.current.temp) best.current.temp = _envW.hi;
+      // The amount half of the same band: a route whose third stop is forecast
+      // at 12 mm/3h must reach the score + chips even when the origin's own
+      // window is dry (max, never replace — a calm route cannot soften it).
+      // `visibility` is deliberately NOT widened here: the envelope states no
+      // visibility, and inventing a fog band from a precipitation figure would
+      // be a claim the payload never made.
+      if (_envW.precipMm != null && (best.current.precipMm == null || _envW.precipMm > best.current.precipMm)) {
+        best.current.precipMm = _envW.precipMm;
+      }
     }
     return {
       current: best.current,
@@ -3194,8 +3263,18 @@ function atComputeTripScore(draft) {
   if (hasLive) {
     var c = wData.current;
     var wind = typeof c.wind === 'number' ? c.wind : 0;
+    // Gusts are the hazard the wind penalty should charge for: atWxService's
+    // aggregate already prefers a higher gust, and this keeps a payload that
+    // states only `gust` from scoring as calm.
+    var gust = typeof c.gust === 'number' ? c.gust : 0;
+    if (gust > wind) wind = gust;
     var rain = typeof c.rain === 'number' ? c.rain : 0;
     var temp = typeof c.temp === 'number' ? c.temp : 0;
+    // Precipitation AMOUNT (mm per 3h block). Absent → 0 for the PENALTY math
+    // only: a payload that states no amount cannot be charged for one, and
+    // null/undefined must not become a claim of "0 mm fell".
+    var precipMm = typeof c.precipMm === 'number' && isFinite(c.precipMm) ? c.precipMm : 0;
+    var snowMm = typeof c.snowMm === 'number' && isFinite(c.snowMm) ? c.snowMm : 0;
     // Providers format feels-like as a string ("-8°C") — parse the number
     // out so the feels-like temp feeds the cold/heat penalty in demo and
     // live data alike (falling back to raw temp when unparseable).
@@ -3206,10 +3285,29 @@ function atComputeTripScore(draft) {
       deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8), why: 'Sustained wind ' + wind + ' km/h exceeds the ' + WX_THRESH.WIND + ' km/h threshold — (wind−25)×1.2 = −' + windPen });
       totalDed += windPen;
     }
-    if (rain >= WX_THRESH.RAIN) {
-      var rainPen = Math.round(rain / 5);
+    // Rain: probability AND amount, charged as ONE bounded rain-related total
+    // (PRECIP_RAIN_CAP). They are different questions — "will it rain" and
+    // "how hard" — but the same cloud, so the amount penalty only fills what
+    // the probability penalty left under the cap. A 15 mm block at 20% chance
+    // still charges (the case the probability-only model scored as dry).
+    var rainPen = (rain >= WX_THRESH.RAIN) ? Math.round(rain / 5) : 0;
+    var precipPen = (precipMm >= PRECIP_THRESH.MM)
+      ? Math.min(PRECIP_PENALTY_CAP, Math.round(precipMm / 2)) : 0;
+    if (rainPen + precipPen > PRECIP_RAIN_CAP) precipPen = Math.max(0, PRECIP_RAIN_CAP - rainPen);
+    if (rainPen > 0) {
       deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5), why: 'Rain probability ' + rain + '% exceeds the ' + WX_THRESH.RAIN + '% threshold — rain/5 = −' + rainPen });
       totalDed += rainPen;
+    }
+    if (precipPen > 0) {
+      deductions.push({ icon: '🌧️', label: 'Heavy rain', val: precipPen, pct: Math.min(100, precipPen * 5), why: 'Rain amount ' + precipMm + ' mm per 3h exceeds the ' + PRECIP_THRESH.MM + ' mm threshold — mm/2 = −' + precipPen });
+      totalDed += precipPen;
+    }
+    // Snow amount, a hazard of its own (the same millimetres cost more
+    // underfoot). Capped at 8 so a whiteout cannot zero a score by itself.
+    if (snowMm >= PRECIP_THRESH.SNOW_MM) {
+      var snowPen = Math.min(8, Math.round(snowMm));
+      deductions.push({ icon: '🌨️', label: 'Snow impact', val: snowPen, pct: Math.min(100, snowPen * 10), why: 'Snowfall ' + snowMm + ' mm per 3h exceeds the ' + PRECIP_THRESH.SNOW_MM + ' mm threshold — −' + snowPen });
+      totalDed += snowPen;
     }
     // Activity-aware heat/cold gates (user decision 2026-09): the ladders
     // start at the effort-adjusted severe line — heat gate base−1 but
@@ -4372,6 +4470,10 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     var temp = (cur && typeof cur.temp === 'number') ? cur.temp : null;
     var rain = (cur && typeof cur.rain === 'number') ? cur.rain : 0;
     var uvi = (cur && typeof cur.uvi === 'number') ? cur.uvi : 0;
+    // Amount + visibility peaks (the "how heavy" half). null until a slot in
+    // the trip window states one, so an unmeasured payload raises no amount
+    // advisory — the same rule the probability trackers follow via 0.
+    var precipMm = null, snowMm = null, visibility = null;
 
     // TRIP-WINDOW days ONLY — the same window the score, insights card and
     // forecast surfaces use (atTripWindowDays).
@@ -4502,6 +4604,9 @@ function atDeriveWeatherOnlyAdvisories(draft) {
           if (typeof hsObj.wind === 'number' && hsObj.wind > wind) { wind = hsObj.wind; _peakDay.wind = _hDay; _peakWhen.wind = _hWhen; }
           if (typeof hsObj.rain === 'number' && hsObj.rain > rain) { rain = hsObj.rain; _peakDay.rain = _hDay; _peakWhen.rain = _hWhen; }
           if (typeof hsObj.uvi === 'number' && (uvi === 0 || hsObj.uvi > uvi)) { uvi = hsObj.uvi; _peakDay.uvi = _hDay; _peakWhen.uvi = _hWhen; }
+          if (typeof hsObj.precipMm === 'number' && isFinite(hsObj.precipMm) && (precipMm == null || hsObj.precipMm > precipMm)) { precipMm = hsObj.precipMm; _peakDay.precipMm = _hDay; _peakWhen.precipMm = _hWhen; }
+          if (typeof hsObj.snowMm === 'number' && isFinite(hsObj.snowMm) && (snowMm == null || hsObj.snowMm > snowMm)) { snowMm = hsObj.snowMm; _peakDay.snowMm = _hDay; _peakWhen.snowMm = _hWhen; }
+          if (typeof hsObj.visibility === 'number' && isFinite(hsObj.visibility) && (visibility == null || hsObj.visibility < visibility)) { visibility = hsObj.visibility; _peakDay.visibility = _hDay; _peakWhen.visibility = _hWhen; }
         }
       } else {
         var _dDay = _noteDay(d);
@@ -4511,6 +4616,9 @@ function atDeriveWeatherOnlyAdvisories(draft) {
           if (typeof d.peak.wind === 'number' && d.peak.wind > wind) { wind = d.peak.wind; _peakDay.wind = _dDay; }
           if (typeof d.peak.rain === 'number' && d.peak.rain > rain) { rain = d.peak.rain; _peakDay.rain = _dDay; }
           if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) { uvi = d.peak.uvi; _peakDay.uvi = _dDay; }
+          if (typeof d.peak.precipMm === 'number' && isFinite(d.peak.precipMm) && (precipMm == null || d.peak.precipMm > precipMm)) { precipMm = d.peak.precipMm; _peakDay.precipMm = _dDay; }
+          if (typeof d.peak.snowMm === 'number' && isFinite(d.peak.snowMm) && (snowMm == null || d.peak.snowMm > snowMm)) { snowMm = d.peak.snowMm; _peakDay.snowMm = _dDay; }
+          if (typeof d.peak.visibility === 'number' && isFinite(d.peak.visibility) && (visibility == null || d.peak.visibility < visibility)) { visibility = d.peak.visibility; _peakDay.visibility = _dDay; }
         }
         if (d.start) {
           if (typeof d.start.wind === 'number' && d.start.wind > wind) { wind = d.start.wind; _peakDay.wind = _dDay; }
@@ -4534,6 +4642,18 @@ function atDeriveWeatherOnlyAdvisories(draft) {
     }
     if (rain >= WX_THRESH.RAIN) {
       out.push({ icon: '🌧️', title: _atT('at.hazard.rainLikelyTitle', 'Rain likely — pack the shell'), sub: _atT('at.hazard.rainLikelySub', 'Rain probability {n}% exceeds the {t}% threshold.', { n: Math.round(rain), t: WX_THRESH.RAIN }), severity: 'high', dateKey: _peakDay.rain || null, whenMs: _peakWhen.rain != null ? _peakWhen.rain : null });
+    }
+    // Amount advisories — what the probability row above cannot say. "60%
+    // chance" and "12 mm per 3h" are different hazards, so a heavy block warns
+    // even at 20% chance, and a 95%-chance drizzle does not duplicate the row.
+    if (precipMm != null && precipMm >= PRECIP_THRESH.MM) {
+      out.push({ icon: '🌧️', title: _atT('at.hazard.heavyRainTitle', 'Heavy rain — pack the shell and a pack liner'), sub: _atT('at.hazard.heavyRainSub', 'Up to {n} mm per 3h exceeds the {t} mm heavy-rain threshold — waterproofs on, liner in the pack.', { n: Math.round(precipMm), t: PRECIP_THRESH.MM }), severity: 'high', dateKey: _peakDay.precipMm || null, whenMs: _peakWhen.precipMm != null ? _peakWhen.precipMm : null });
+    }
+    if (snowMm != null && snowMm >= PRECIP_THRESH.SNOW_MM) {
+      out.push({ icon: '🌨️', title: _atT('at.hazard.snowTitle', 'Snow — traction and a snow line'), sub: _atT('at.hazard.snowSub', 'Up to {n} mm per 3h exceeds the {t} mm snowfall threshold — microspikes and a bail-out route.', { n: Math.round(snowMm), t: PRECIP_THRESH.SNOW_MM }), severity: 'high', dateKey: _peakDay.snowMm || null, whenMs: _peakWhen.snowMm != null ? _peakWhen.snowMm : null });
+    }
+    if (visibility != null && visibility < FOG_THRESH.M) {
+      out.push({ icon: '🌫️', title: _atT('at.hazard.fogTitle', 'Fog — visibility under 1 km'), sub: _atT('at.hazard.fogSub', 'Visibility down to {n} m (below the {t} m fog threshold) — a map, a compass and a fallback route.', { n: Math.round(visibility), t: FOG_THRESH.M }), severity: 'med', dateKey: _peakDay.visibility || null, whenMs: _peakWhen.visibility != null ? _peakWhen.visibility : null });
     }
     if (uvi >= WX_THRESH.UV) {
       out.push({ icon: '☀️', title: _atT('at.hazard.uvTitle', 'High UV at altitude — use SPF 50+'), sub: _atT('at.hazard.uvSub', 'UV index {n} is at or above the {t} exposure threshold.', { n: uvi, t: WX_THRESH.UV }), severity: 'med', dateKey: _peakDay.uvi || null, whenMs: _peakWhen.uvi != null ? _peakWhen.uvi : null });
@@ -9394,8 +9514,15 @@ function atHydrateScoreCard(canvas, draft) {
       if (wData && wData.current) {
         var c = wData.current;
         var wind = typeof c.wind === 'number' ? c.wind : 0;
+        // Gusts over sustained wind — mirrors atComputeTripScore.
+        var gust = typeof c.gust === 'number' ? c.gust : 0;
+        if (gust > wind) wind = gust;
         var rain = typeof c.rain === 'number' ? c.rain : 0;
         var temp = typeof c.temp === 'number' ? c.temp : 0;
+        // Amount half of the rain hazard — same bounded pair as the canonical
+        // score (probability + amount share PRECIP_RAIN_CAP).
+        var precipMm = typeof c.precipMm === 'number' && isFinite(c.precipMm) ? c.precipMm : 0;
+        var snowMm = typeof c.snowMm === 'number' && isFinite(c.snowMm) ? c.snowMm : 0;
         // Feel arrives as a string ("-8°C") from both providers — parse it
         // so the breakdown mirrors the canonical atComputeTripScore math.
         var feel = window.parseFeel(c.feel, temp);
@@ -9405,10 +9532,22 @@ function atHydrateScoreCard(canvas, draft) {
           deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
           totalDed += windPen;
         }
-        if (rain >= WX_THRESH.RAIN) {
-          var rainPen = Math.round(rain / 5);
+        var rainPen = (rain >= WX_THRESH.RAIN) ? Math.round(rain / 5) : 0;
+        var precipPen = (precipMm >= PRECIP_THRESH.MM)
+          ? Math.min(PRECIP_PENALTY_CAP, Math.round(precipMm / 2)) : 0;
+        if (rainPen + precipPen > PRECIP_RAIN_CAP) precipPen = Math.max(0, PRECIP_RAIN_CAP - rainPen);
+        if (rainPen > 0) {
           deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
           totalDed += rainPen;
+        }
+        if (precipPen > 0) {
+          deductions.push({ icon: '🌧️', label: 'Heavy rain', val: precipPen, pct: Math.min(100, precipPen * 5) });
+          totalDed += precipPen;
+        }
+        if (snowMm >= PRECIP_THRESH.SNOW_MM) {
+          var snowPen = Math.min(8, Math.round(snowMm));
+          deductions.push({ icon: '🌨️', label: 'Snow impact', val: snowPen, pct: Math.min(100, snowPen * 10) });
+          totalDed += snowPen;
         }
         // Activity-aware heat/cold gates — mirrors the canonical
         // atComputeTripScore (heat uses the atHeatPenalty ladder, cold the
@@ -11683,6 +11822,26 @@ function atHydrateHeroWeather(canvas, draft) {
     }
     if (cur.rain != null && cur.rain >= WX_THRESH.RAIN) {
       chips.push({ icon: '🌧️', label: 'Rain', severity: 'high', title: 'Rain likely — pack the shell' });
+    }
+    // Amount chips (the half probability cannot state). A 20%-chance 15 mm
+    // block raises "Heavy rain" even though the Rain chip stays silent —
+    // "how heavy" is the question a hiker packs for (user request).
+    if (cur.precipMm != null && isFinite(Number(cur.precipMm)) && Number(cur.precipMm) >= PRECIP_THRESH.MM) {
+      chips.push({ icon: '🌧️', label: 'Heavy rain', severity: 'high', title: _atT('at.chip.heavyRainTitle', 'Heavy rain — up to {n} mm per 3h · pack a waterproof shell and a pack liner', { n: Math.round(Number(cur.precipMm)) }) });
+    }
+    if (cur.snowMm != null && isFinite(Number(cur.snowMm)) && Number(cur.snowMm) >= PRECIP_THRESH.SNOW_MM) {
+      chips.push({ icon: '🌨️', label: 'Snow', severity: 'high', title: _atT('at.chip.snowTitle', 'Snow — up to {n} mm per 3h · traction and a snow line on the route', { n: Math.round(Number(cur.snowMm)) }) });
+    }
+    // Fog: visibility under 1 km. Only when the payload states it — a missing
+    // visibility is not "clear", it is "not measured".
+    if (cur.visibility != null && isFinite(Number(cur.visibility)) && Number(cur.visibility) < FOG_THRESH.M) {
+      chips.push({ icon: '🌫️', label: 'Fog', severity: 'med', title: _atT('at.chip.fogTitle', 'Fog — visibility down to {n} m · navigation and a fallback route', { n: Math.round(Number(cur.visibility)) }) });
+    }
+    // Gusts: the wind chip fires on the mean speed, so an exposed ridge whose
+    // mean stays under 40 km/h but whose gusts reach 70 said nothing.
+    if (cur.gust != null && isFinite(Number(cur.gust)) && Number(cur.gust) >= 40
+        && Number(cur.gust) > Number(cur.wind || 0)) {
+      chips.push({ icon: '💨', label: 'Gusts', severity: 'high', title: _atT('at.chip.gustsTitle', 'High gusts — up to {n} km/h · secure loose gear on exposed ground', { n: Math.round(Number(cur.gust)) }) });
     }
     // Heat chip (user request 2026-09): heat detection was added to the
     // shared forecast hazard engine (Forecast widget / timeline) but never

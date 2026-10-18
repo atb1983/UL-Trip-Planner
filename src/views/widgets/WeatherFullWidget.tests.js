@@ -190,6 +190,37 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('All clear') !== -1, 'renders favorable conditions note');
   });
 
+  await tester.group('warnings: the precipitation AMOUNT is stated beside the probability', (t) => {
+    // 10% chance of 12 mm is the case a probability-only warning never sees:
+    // the panel said nothing while the block was the wettest of the trip.
+    const sb = buildSandbox({
+      weatherService: { getWeatherData: function() {
+        return { current: { temp: 12, wind: 8, rain: 10, precipMm: 12, uvi: 2 } };
+      } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountWeatherFull(slot);
+    t.assert(slot._innerHTML.indexOf('12 mm / 3h') !== -1,
+      'the amount is rendered as "12 mm / 3h"');
+    t.assert(slot._innerHTML.indexOf('very heavy') !== -1,
+      'the amount carries its own grade word beside the figure');
+    t.assert(slot._innerHTML.indexOf('All clear') === -1,
+      'a 12 mm block is never an all-clear panel');
+
+    // …and an unstated amount changes nothing: no fabricated "0 mm".
+    const dry = buildSandbox({
+      weatherService: { getWeatherData: function() {
+        return { current: { temp: 22, wind: 8, rain: 10, uvi: 3 } };
+      } },
+    });
+    vm.runInContext(stripEsm(mjsSrc), dry.sandbox);
+    const drySlot = buildMockSlot();
+    dry.sandbox.window.mountWeatherFull(drySlot);
+    t.assert(drySlot._innerHTML.indexOf('mm / 3h') === -1,
+      'no amount line when the payload states none');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

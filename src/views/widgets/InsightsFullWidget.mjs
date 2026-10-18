@@ -291,7 +291,9 @@ import {
   // sync with advisorySeverity in InsightsWidget.mjs.
   function advisorySeverity(icon) {
     var i = String(icon || '');
-    if (/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B|\uD83E\uDDCA|\uD83C\uDF21\uFE0F|\uD83C\uDF27\uFE0F/.test(i)) return 'high';
+    // 🌨 (snow) joins the high band: an amount measured in mm of snow is a
+    // hazard, not a note. 🌫 (fog) stays in the medium band below.
+    if (/\uD83D\uDEA9|\u26A0\uFE0F|\u2744\uFE0F|\uD83D\uDC3B|\uD83E\uDDCA|\uD83C\uDF21\uFE0F|\uD83C\uDF27\uFE0F|\uD83C\uDF28/.test(i)) return 'high';
     if (/\uD83D\uDCA1|\u2601\uFE0F|\uD83C\uDF24/.test(i)) return 'low';
     return 'med';
   }
@@ -325,6 +327,10 @@ import {
       var tempMin = cur.tempMin != null ? Math.round(cur.tempMin) : null;
       var tempMax = cur.tempMax != null ? Math.round(cur.tempMax) : temp;
       var rain = cur.rain != null ? parseInt(cur.rain, 10) : 0;
+      // Amount + visibility (mirrors the compact widget's canonical path).
+      var precipMm = (typeof cur.precipMm === 'number' && isFinite(cur.precipMm)) ? cur.precipMm : 0;
+      var snowMm = (typeof cur.snowMm === 'number' && isFinite(cur.snowMm)) ? cur.snowMm : 0;
+      var visibility = (typeof cur.visibility === 'number' && isFinite(cur.visibility)) ? cur.visibility : null;
       var humidity = cur.humidity != null ? parseInt(cur.humidity, 10) : null;
       var uvi = cur.uvi != null ? parseFloat(cur.uvi) : null;
 
@@ -358,6 +364,17 @@ import {
         advisories.push({ icon: '\uD83C\uDF27\uFE0F', title: _t('widget.insights.adv.highRain', 'High rain probability {n}%', { n: rain }), sub: _t('widget.insights.adv.highRainSub', 'Waterproof layers essential. Expect wet conditions and reduced visibility.') });
       } else if (rain >= 30) {
         advisories.push({ icon: '\uD83C\uDF27\uFE0F', title: _t('widget.insights.adv.moderateRain', 'Moderate rain chance {n}%', { n: rain }), sub: _t('widget.insights.adv.moderateRainSub', 'Pack waterproof shell. Check for updates before departure.') });
+      }
+      // Amount-driven advisories — same thresholds and copy as the compact
+      // widget (they answer how hard, not whether).
+      if (precipMm >= 5) {
+        advisories.push({ icon: '\uD83C\uDF27\uFE0F', title: _t('widget.insights.adv.heavyRain', 'Heavy rain \u2014 up to {n} mm per 3h', { n: Math.round(precipMm * 10) / 10 }), sub: _t('widget.insights.adv.heavyRainSub', 'That is more water than a shower: waterproof shell, pack liner and a dry layer.') });
+      }
+      if (snowMm >= 2) {
+        advisories.push({ icon: '\uD83C\uDF28\uFE0F', title: _t('widget.insights.adv.snow', 'Snow \u2014 up to {n} mm per 3h', { n: Math.round(snowMm * 10) / 10 }), sub: _t('widget.insights.adv.snowSub', 'Traction and a bail-out route: microspikes, gaiters and a snow line on the map.') });
+      }
+      if (visibility != null && visibility < 1000) {
+        advisories.push({ icon: '\uD83C\uDF2B\uFE0F', title: _t('widget.insights.adv.fog', 'Fog \u2014 visibility down to {n} m', { n: Math.round(visibility) }), sub: _t('widget.insights.adv.fogSub', 'Navigation slows sharply. Carry a map and compass and name a fallback route.') });
       }
 
       // Humidity advisory (when hot + humid)

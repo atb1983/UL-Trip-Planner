@@ -407,6 +407,46 @@ async function runTests() {
       'worst-day freeze (−22°C feels) still surfaces');
   });
 
+  await tester.group('precipitation AMOUNT: a heavy block warns at low probability', (t) => {
+    // "How heavy" is its own hazard: 12 mm per 3h at 10% chance soaked the
+    // trip while the probability rows (which start at 30%) stayed silent.
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
+      weatherService: {
+        getWeatherData: function() {
+          return { current: { wind: 5, temp: 12, rain: 10, precipMm: 12, snowMm: 0, visibility: 700, feel: 12, uvi: 1 } };
+        },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot({});
+    sb.sandbox.window.mountInsightsWidget(slot);
+    const list = slot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(list.indexOf('Heavy rain') !== -1,
+      'the amount raises a Heavy-rain advisory (got: ' + list.slice(0, 140) + ')');
+    t.assert(list.indexOf('12 mm') !== -1, 'the advisory states the millimetres');
+    t.assert(list.indexOf('Moderate rain chance') === -1 && list.indexOf('High rain probability') === -1,
+      '10% probability raises no probability advisory — the amount is the evidence');
+    t.assert(list.indexOf('Fog') !== -1 && list.indexOf('700 m') !== -1,
+      'visibility under 1 km raises the fog advisory with its metres');
+
+    // A probability-only payload keeps the old behaviour: no amount rows.
+    const dry = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' },
+      weatherService: {
+        getWeatherData: function() {
+          return { current: { wind: 5, temp: 12, rain: 60, feel: 12, uvi: 1 } };
+        },
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), dry.sandbox);
+    const drySlot = buildMockSlot({});
+    dry.sandbox.window.mountInsightsWidget(drySlot);
+    const dryList = drySlot._textByFingerprint['#ov-advice-list'] || '';
+    t.assert(dryList.indexOf('Heavy rain') === -1 && dryList.indexOf('Fog') === -1,
+      'no stated amount / visibility raises no amount or fog advisory');
+  });
+
   await tester.group('Spanish: advisory titles/subs render in ES through globalT', (t) => {
     // Advisory copy localizes via window.globalT (the same bridge the shell
     // wires at runtime). Provide an ES dict so the derived warnings read in
