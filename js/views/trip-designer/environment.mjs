@@ -538,6 +538,10 @@ globalThis.tdEnvRenderEnvelope = function tdEnvRenderEnvelope(card) {
     sum.tempText,
     '\uD83D\uDCA8 ' + sum.windText
   ];
+  // Peak precipitation AMOUNT on the route, beside the wind it falls with —
+  // mm per 3h block, the same unit the Conditions tile and the risk rows use.
+  // Omitted entirely when no reading states one (never "0 mm").
+  if (sum.precipText) parts.push('\uD83D\uDCA7 ' + sum.precipText);
   if (sum.basis !== 'forecast') parts.splice(1, 0, sum.basisLabel);
   if (sum.reanchored) parts.push('\uD83D\uDCCD ' + sum.reanchoredLabel);
   // The envelope's HAZARDS are deliberately NOT printed here (v2 dedupe):
@@ -832,7 +836,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   if (daysCount < 2) return null;
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
-  var lows = [], highs = [], winds = [], rains = [], hums = [];
+  var lows = [], highs = [], winds = [], rains = [], hums = [], precips = [];
   for (var i = 0; i < daysCount; i++) {
     // BY DATE, not by array position: payload days[0] is TODAY, so a trip that
     // starts later than today must not be summarised from days[0] (see
@@ -856,10 +860,23 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
       if (typeof s.wind === 'number') winds.push(s.wind);
       if (typeof s.rain === 'number') rains.push(s.rain);
       if (typeof s.humidity === 'number') hums.push(s.humidity);
+      // Amount per 3h block, a PEAK across the window (only a high is a
+      // warning — "at least it did not rain much" is not one).
+      if (typeof s.precipMm === 'number') precips.push(s.precipMm);
+    }
+    // The day's HOURLY blocks too: start/peak/cold are three moments, and the
+    // heaviest 3h block of a wet day rarely lands on one of them.
+    if (Array.isArray(d.hourly)) {
+      for (var hpi = 0; hpi < d.hourly.length; hpi++) {
+        var _hp = d.hourly[hpi];
+        var _hpSlot = (_hp && _hp.slot && typeof _hp.slot === 'object') ? _hp.slot : _hp;
+        if (_hpSlot && typeof _hpSlot.precipMm === 'number') precips.push(_hpSlot.precipMm);
+      }
     }
   }
   var lo = null, hi = null, wind = null;
-  var windLo = null, windHi = null, rainLo = null, rainHi = null, humLo = null, humHi = null;
+  var windLo = null, windHi = null, rainLo = null, rainHi = null, humLo = null, humHi = null, precipMm = null;
+  if (precips.length) precipMm = Math.max.apply(null, precips);
   if (lows.length && highs.length) {
     lo = Math.min.apply(null, lows);
     hi = Math.max.apply(null, highs);
@@ -896,6 +913,9 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     windHi: windHi != null ? Math.round(windHi) : null,
     rainLo: rainLo != null ? Math.round(rainLo) : null,
     rainHi: rainHi != null ? Math.round(rainHi) : null,
+    // Peak precipitation AMOUNT in the scope (mm per 3h), `null` when the
+    // payload states none — never 0, which would read as "measured dry".
+    precipMm: precipMm,
     humLo: humLo != null ? Math.round(humLo) : null,
     humHi: humHi != null ? Math.round(humHi) : null,
     // `days` is the SCOPE's own day count: > 1 means the whole trip window
@@ -989,7 +1009,7 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
   var dayDate = new Date(start.getTime() + idx * 86400000);
   var day = globalThis.tdEnvPayloadDayFor(wxRaw, globalThis.tdEnvDateKey(dayDate), idx);
   if (!day) return null;
-  var lows = [], highs = [], winds = [], rains = [], hums = [];
+  var lows = [], highs = [], winds = [], rains = [], hums = [], precips = [];
   var firstCond = '';
   var push = function (s) {
     if (!s || typeof s !== 'object') return;
@@ -997,6 +1017,7 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
     if (typeof s.wind === 'number') winds.push(s.wind);
     if (typeof s.rain === 'number') rains.push(s.rain);
     if (typeof s.humidity === 'number') hums.push(s.humidity);
+    if (typeof s.precipMm === 'number') precips.push(s.precipMm);
     if (!firstCond && s.condition) firstCond = String(s.condition);
   };
   push(day.start);
@@ -1013,11 +1034,12 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
   if (typeof day.actualHigh === 'number') highs.push(day.actualHigh);
   if (!lows.length && !highs.length && !winds.length && !rains.length && !hums.length) return null;
   var lo = null, hi = null, windLo = null, windHi = null;
-  var rainLo = null, rainHi = null, humLo = null, humHi = null;
+  var rainLo = null, rainHi = null, humLo = null, humHi = null, precipMm = null;
   if (lows.length) { lo = Math.min.apply(null, lows); hi = Math.max.apply(null, lows); }
   if (highs.length) { hi = (hi == null) ? Math.max.apply(null, highs) : Math.max(hi, Math.max.apply(null, highs)); }
   if (winds.length) { windLo = Math.min.apply(null, winds); windHi = Math.max.apply(null, winds); }
   if (rains.length) { rainLo = Math.min.apply(null, rains); rainHi = Math.max.apply(null, rains); }
+  if (precips.length) precipMm = Math.max.apply(null, precips);
   if (hums.length) { humLo = Math.min.apply(null, hums); humHi = Math.max.apply(null, hums); }
   if (lo == null && wxAll && typeof wxAll.temp === 'number') lo = Math.round(wxAll.temp);
   if (hi == null && wxAll && typeof wxAll.temp === 'number') hi = Math.round(wxAll.temp);
@@ -1031,6 +1053,7 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
     windHi: windHi != null ? Math.round(windHi) : null,
     rainLo: rainLo != null ? Math.round(rainLo) : null,
     rainHi: rainHi != null ? Math.round(rainHi) : null,
+    precipMm: precipMm,
     humLo: humLo != null ? Math.round(humLo) : null,
     humHi: humHi != null ? Math.round(humHi) : null,
     // The day's own representative condition — its PEAK slot (the moment the
@@ -1099,7 +1122,24 @@ globalThis.tdEnvCondIcon = function tdEnvCondIcon(cond) {
 // STRICTER than the 5-day forecast for an intense activity (a 34° hike is
 // severe, a 30° run is severe) while the generic forecast card stays at
 // the 36° baseline.
-var TD_WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSevere: 45, freezeSevere: -3, heatHigh: 30, heatSevere: 36 };
+var TD_WT_HAZ = { rainHeavy: 60, windHigh: 40, freeze: 0, rainSevere: 80, windSevere: 45, freezeSevere: -3, heatHigh: 30, heatSevere: 36,
+  // Precipitation AMOUNT, mm per 3h block — a different question from the
+  // probability above: a 20% chance of 12 mm soaks a route that an 80% chance
+  // of 0.4 mm never will. Same numbers as TD_ENV_HAZ.precipMm in envelope.mjs,
+  // the Active Trip's PRECIP_THRESH.MM and WeatherTimelineWidget's WT_HAZ.
+  precipHeavy: 5, precipSevere: 12 };
+
+/**
+ * Precipitation amount as a NUMBER string: "8", "0.4". One decimal only where
+ * it changes the reading — "8.0 mm" claims a precision a 3h forecast block
+ * does not have, and the Conditions tile is narrow. '' for zero/absent so a
+ * caller can omit the whole suffix instead of printing "0 mm".
+ */
+function _tdMmText(mm) {
+  var v = Number(mm);
+  if (!isFinite(v) || v <= 0) return '';
+  return String(v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+}
 
 // Advisory icons the Insights/AT engines use for WEATHER-derived rows.
 // When the canonical window hazards can be computed from the env payload
@@ -1235,6 +1275,7 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
       // hazard engine): peak rain %, peak wind km/h, coldest temp, hottest
       // temp + their clock hours.
       var rainPeak = -1, rainH = '', windPeak = -1, windH = '', hot = null, hotH = '', cold = null, coldH = '';
+      var precipPeak = null, precipH = '';
       for (var ci = 0; ci < cand.length; ci++) {
         var he = cand[ci];
         var s = (he && he.slot && typeof he.slot === 'object') ? he.slot : he;
@@ -1247,6 +1288,10 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
         var g = (typeof s.wind === 'number') ? s.wind : 0;
         if (r > rainPeak) { rainPeak = r; rainH = hh + ':00'; }
         if (g > windPeak) { windPeak = g; windH = hh + ':00'; }
+        if (typeof s.precipMm === 'number' && (precipPeak === null || s.precipMm > precipPeak)) {
+          precipPeak = s.precipMm;
+          precipH = hh + ':00';
+        }
         if (t !== null) {
           if (hot === null || t > hot) { hot = t; hotH = hh + ':00'; }
           if (cold === null || t < cold) { cold = t; coldH = hh + ':00'; }
@@ -1256,9 +1301,22 @@ globalThis.tdEnvWeatherRisks = function tdEnvWeatherRisks(state, wxRaw) {
       // Localized through the designer i18n seam (tdI18nFmt) so the Quick
       // Risks card follows the interface language (user report: hazards
       // stayed English after a language switch).
+      // The chance and the VOLUME are two answers, and the row states
+      // whichever the payload supports: a heavy-rain row carries its mm when
+      // the block measured one ("… up to 85% around 14:00 · 8 mm"), and a
+      // block that is unlikely but heavy gets its own volume row instead of
+      // borrowing a probability it does not have. Never a 0 mm suffix — that
+      // is the absence of an amount, not a dry hour.
+      var _mmTxt = (precipPeak != null && precipPeak > 0)
+        ? tdI18nFmt('designer.env.mm', '{mm} mm', { mm: _tdMmText(precipPeak) })
+        : '';
       if (rainPeak >= TD_WT_HAZ.rainHeavy) append('🌧️',
         tdI18nFmt('designer.env.risk.rainHeavy', 'Heavy rain up to {n}% around {t}',
-          { n: rainPeak, t: rainH }), rainPeak >= TD_WT_HAZ.rainSevere, _dayTag);
+          { n: rainPeak, t: rainH }) + (_mmTxt ? ' \u00B7 ' + _mmTxt : ''),
+        rainPeak >= TD_WT_HAZ.rainSevere, _dayTag);
+      else if (precipPeak != null && precipPeak >= TD_WT_HAZ.precipHeavy) append('🌧️',
+        tdI18nFmt('designer.env.risk.precipVol', 'Heavy rain volume up to {mm} around {t}',
+          { mm: _mmTxt, t: precipH }), precipPeak >= TD_WT_HAZ.precipSevere, _dayTag);
       if (windPeak >= TD_WT_HAZ.windHigh) append('💨',
         tdI18nFmt('designer.env.risk.windHigh', 'High gusts to {n} km/h around {t}',
           { n: windPeak, t: windH }), windPeak >= TD_WT_HAZ.windSevere, _dayTag);
@@ -1381,14 +1439,26 @@ globalThis.tdEnvDeriveRisks = function tdEnvDeriveRisks(state, wxRaw) {
         freeze: tdI18nText('designer.env.risk.envFreeze', 'Freezing temperatures on the route'),
         heat: tdI18nText('designer.env.risk.envHeat', 'High heat on the route'),
         wind: tdI18nText('designer.env.risk.envWind', 'High wind on the route'),
-        rain: tdI18nText('designer.env.risk.envRain', 'Heavy rain on the route')
+        rain: tdI18nText('designer.env.risk.envRain', 'Heavy rain on the route'),
+        // The amount half of rain (envelope TD_ENV_HAZ.precipMm): its own row,
+        // because a route can fail on volume while its chance stays low.
+        precip: tdI18nText('designer.env.risk.envPrecip', 'Heavy rain volume on the route')
       };
-      var _envHazIcons = { freeze: '❄️', heat: '🥵', wind: '💨', rain: '🌧️' };
+      var _envHazIcons = { freeze: '❄️', heat: '🥵', wind: '💨', rain: '🌧️', precip: '💧' };
       for (var _ehi = 0; _ehi < window.__tdTripEnvelope.hazards.length; _ehi++) {
         var _eh = window.__tdTripEnvelope.hazards[_ehi];
         if (!_eh) continue;
+        // Never fall back to the raw hazard key: an unmapped key used to print
+        // "Trip-wide precip", which is a dictionary name on a card. The label
+        // map and this guard are one contract — add the key to BOTH.
+        var _ehLabel = _envHazLabels[_eh.key];
+        if (!_ehLabel) continue;
+        if (_eh.key === 'precip') {
+          var _ehMm = _tdMmText(_eh.value);
+          if (_ehMm) _ehLabel += ' \u00B7 ' + tdI18nFmt('designer.env.mm', '{mm} mm', { mm: _ehMm });
+        }
         push({
-          title: _envHazLabels[_eh.key] || ('Trip-wide ' + _eh.key),
+          title: _ehLabel,
           icon: _envHazIcons[_eh.key] || '⚠️',
           severity: _eh.level === 'severe' ? 'high' : 'med'
         });

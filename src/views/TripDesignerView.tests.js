@@ -11337,6 +11337,158 @@ async function runTests() {
       'out-of-window selection is dropped (got ' + sb.sandbox.tdEnvPreviewDayIndex(st) + ')');
   });
 
+  // Precipitation AMOUNT is the second half of the rain reading (user decision:
+  // "60% · 8 mm" — chance leads, amount follows). The Conditions card used to
+  // answer only "will it rain" (probability), which cannot separate a 20% chance
+  // of 8 mm from a 20% chance of 0.4 mm. Covered here: the amount reaching the
+  // card's own aggregates (window + a selected day, hourly blocks included), the
+  // rain tile's order, a day chip stating its day's reading in its accessible
+  // name, and an amount-only hazard row (chance under the heavy-rain threshold).
+  await tester.group('Conditions Preview: rain states its amount after the chance', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const t0 = todayStart.getTime();
+    const dayMs = 86400000;
+    const isoOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0') + 'T06:00';
+    };
+    const dateOf = function (ms) {
+      const d = new Date(ms);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    // Two days: a light-chance damp afternoon, then an unlikely but HEAVY block.
+    // The amounts live on the hourly slots (the real provider shape) so the
+    // aggregate has to read them, not just the three day moments.
+    const wx = {
+      temp: 18,
+      days: [
+        { dt: Math.floor(t0 / 1000), actualLow: 12, actualHigh: 22,
+          start: { temp: 14, rain: 10, wind: 10, precipMm: 0.4 },
+          peak: { temp: 22, rain: 10, wind: 10, precipMm: 0.4 },
+          cold: { temp: 12, rain: 10, wind: 10, precipMm: 0.4 },
+          hourly: [{ time: '14:00', dt: Math.floor(t0 / 1000) + 14 * 3600,
+            slot: { temp: 22, rain: 10, wind: 10, precipMm: 0.4, condition: 'Clear' } }] },
+        { dt: Math.floor((t0 + dayMs) / 1000), actualLow: 11, actualHigh: 20,
+          start: { temp: 12, rain: 20, wind: 10, precipMm: 8 },
+          peak: { temp: 20, rain: 20, wind: 10, precipMm: 8 },
+          cold: { temp: 11, rain: 20, wind: 10, precipMm: 8 },
+          hourly: [{ time: '15:00', dt: Math.floor((t0 + dayMs) / 1000) + 15 * 3600,
+            slot: { temp: 20, rain: 20, wind: 10, precipMm: 8, condition: 'Rain' } }] },
+      ],
+    };
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Mock City';
+    st.startDate = isoOf(t0);
+    st.durationDays = 2;
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdLastWeatherData = wx;
+    const bindText = function (bind) {
+      const el = sb.canvas.querySelector('[data-bind="' + bind + '"]');
+      return el ? String(el.textContent) : null;
+    };
+
+    const winAgg = sb.sandbox.tdEnvWindowAggregate(st, wx, wx);
+    t.assert(winAgg && winAgg.precipMm === 8,
+      'the window aggregate carries the peak amount across its days (got '
+        + JSON.stringify(winAgg && winAgg.precipMm) + ')');
+    t.assert(winAgg && winAgg.rainLo === 10 && winAgg.rainHi === 20,
+      'the probability range is unchanged beside the amount (got '
+        + JSON.stringify(winAgg && { lo: winAgg.rainLo, hi: winAgg.rainHi }) + ')');
+    const day0 = sb.sandbox.tdEnvDayAggregate(st, wx, wx, 0);
+    const day1 = sb.sandbox.tdEnvDayAggregate(st, wx, wx, 1);
+    t.assert(day0 && day0.precipMm === 0.4,
+      'a selected day states ITS OWN amount, not the window peak (got '
+        + JSON.stringify(day0 && day0.precipMm) + ')');
+    t.assert(day1 && day1.precipMm === 8,
+      'the wet day states its own 8 mm (got ' + JSON.stringify(day1 && day1.precipMm) + ')');
+
+    // ── ALL: chance range, then the peak amount ─────────────────────────────
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(bindText('env-rain') === '10–20% · 8 mm',
+      'ALL: the rain tile reads "chance · amount" (got ' + bindText('env-rain') + ')');
+    const tile = sb.canvas.querySelector('[data-bind="env-rain"]');
+    const tileTitle = tile && typeof tile.getAttribute === 'function' ? String(tile.getAttribute('title') || '') : '';
+    t.assert(/8 mm/.test(tileTitle),
+      'ALL: the tile tooltip says the amount is per 3h block (got ' + tileTitle + ')');
+
+    // ── A day chip carries that day's own reading in its accessible name ────
+    // The mock's innerHTML='' does not reset _children, so take the LATEST chip
+    // for that date rather than assuming a child count.
+    const chips = sb.canvas.querySelector('#td-env-day-strip')._children;
+    const matching = chips.filter(function (c) {
+      // data-date carries the trip's start TIME too (the chip selects a day by
+      // its date part, the same slice the strip's own scope resolver uses).
+      return c.getAttribute && String(c.getAttribute('data-date') || '').slice(0, 10) === dateOf(t0 + dayMs);
+    });
+    const day1Chip = matching[matching.length - 1];
+    const day1Aria = day1Chip ? String(day1Chip.getAttribute('aria-label') || '') : '';
+    t.assert(/20% · 8 mm/.test(day1Aria),
+      'the day chip states that day\u2019s chance + amount in its accessible name (got \u201C'
+        + day1Aria + '\u201D; chips=' + JSON.stringify(chips.map(function (c) {
+          return String(c.getAttribute && c.getAttribute('data-date') || '');
+        })) + ')');
+    t.assert(day1Chip && day1Chip._children.length === 2,
+      'the chip\u2019s VISIBLE label stays one line (D2 + weekday)');
+
+    // ── An unlikely but heavy block is its own hazard row ───────────────────
+    const allRisks = sb.sandbox.tdEnvWeatherRisks(st, wx) || [];
+    const rainRows = allRisks.filter(function (r) { return r.icon === '🌧️'; });
+    t.assert(rainRows.length === 1,
+      'ONE rain row per window day, never a second statement of the same block (got '
+        + JSON.stringify(allRisks.map(function (r) { return r.label; })) + ')');
+    t.assert(/Heavy rain volume up to 8 mm around 15:00/.test(rainRows[0] ? rainRows[0].label : ''),
+      'a 20% chance of 8 mm is reported as VOLUME, not as chance (got '
+        + (rainRows[0] && rainRows[0].label) + ')');
+    t.assert(rainRows[0] && rainRows[0].severity === 'med' && rainRows[0].day,
+      'the volume row is MED (8 mm < 12) and names its day');
+
+    // ── A day tap: that day's own amount, one decimal where it matters ──────
+    sb.sandbox._tdEnvPreviewDay = isoOf(t0);
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(bindText('env-rain') === '10% · 0.4 mm',
+      'day 1: a sub-millimetre block keeps one decimal (got ' + bindText('env-rain') + ')');
+
+    sb.sandbox._tdEnvPreviewDay = isoOf(t0 + dayMs);
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(bindText('env-rain') === '20% · 8 mm',
+      'day 2: the day\u2019s own heavy amount (got ' + bindText('env-rain') + ')');
+
+    // A block that measures no amount appends NOTHING — never "0 mm", which
+    // would claim a dry hour the payload never stated.
+    const noAmt = {
+      temp: 18,
+      days: [
+        { dt: Math.floor(t0 / 1000), actualLow: 12, actualHigh: 22,
+          start: { temp: 14, rain: 10, wind: 10 },
+          peak: { temp: 22, rain: 10, wind: 10 },
+          cold: { temp: 12, rain: 10, wind: 10 },
+          hourly: [{ time: '14:00', dt: Math.floor(t0 / 1000) + 14 * 3600,
+            slot: { temp: 22, rain: 10, wind: 10, condition: 'Clear' } }] },
+        { dt: Math.floor((t0 + dayMs) / 1000), actualLow: 11, actualHigh: 20,
+          start: { temp: 12, rain: 20, wind: 10 },
+          peak: { temp: 20, rain: 20, wind: 10 },
+          cold: { temp: 11, rain: 20, wind: 10 },
+          hourly: [{ time: '15:00', dt: Math.floor((t0 + dayMs) / 1000) + 15 * 3600,
+            slot: { temp: 20, rain: 20, wind: 10, condition: 'Rain' } }] },
+      ],
+    };
+    sb.sandbox.window.__tdLastWeatherData = noAmt;
+    sb.sandbox._tdEnvPreviewDay = null;
+    sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(bindText('env-rain') === '10–20%',
+      'no measured amount \u2192 the tile states the chance alone (got ' + bindText('env-rain') + ')');
+    const noAmtTile = sb.canvas.querySelector('[data-bind="env-rain"]');
+    t.assert(noAmtTile && !noAmtTile.getAttribute('title'),
+      'no measured amount \u2192 no amount tooltip either');
+  });
+
   // User report: clicking TRIP on a NON-OVERNIGHT trip showed ONE temperature
   // while a multi-day trip showed a low→high range — the same chip answering a
   // different question depending on the trip's length. The TRIP scope now states

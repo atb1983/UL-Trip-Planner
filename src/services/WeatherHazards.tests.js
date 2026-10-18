@@ -188,9 +188,9 @@ async function run() {
   const sampleSlots = [
     { time: '04:00', slot: { temp: 8, feel: 6, wind: 5, rain: 0 } },
     { time: '07:00', slot: { temp: 14, feel: 14, wind: 10, rain: 0 } },  // in-window (06:11–08:35)
-    { time: '08:00', slot: { temp: 16, feel: 15, wind: 12, rain: 5 } },  // in-window
+    { time: '08:00', slot: { temp: 16, feel: 15, wind: 12, rain: 5, precipMm: 2.5 } },  // in-window
     { time: '12:00', slot: { temp: 22, feel: 22, wind: 20, rain: 10 } }, // out (after)
-    { time: '16:00', slot: { temp: 20, feel: 19, wind: 50, rain: 90 } }, // out (severe storm after trip)
+    { time: '16:00', slot: { temp: 20, feel: 19, wind: 50, rain: 90, precipMm: 30 } }, // out (severe storm after trip)
   ];
   const inSlots = H.filterHourlySlotsInWindow(sampleSlots, win, win.startKey);
   assert.equal(inSlots.length, 2, 'only 07:00 and 08:00 slots fall in 06:11–08:35 window');
@@ -203,6 +203,20 @@ async function run() {
   assert.equal(subDayAgg.tempMin, 14, 'in-window min temp is 14');
   assert.equal(subDayAgg.wind, 12, 'in-window peak wind is 12 (50 km/h storm excluded)');
   assert.equal(subDayAgg.rain, 5, 'in-window peak rain is 5% (90% storm excluded)');
+  // Amount is the SECOND half of the rain reading (probability % vs mm per 3h),
+  // and it follows the same window: the 30 mm storm after the trip is not this
+  // window's amount.
+  assert.equal(subDayAgg.precipMm, 2.5, 'in-window peak precipitation amount is 2.5 mm');
+  assert.equal(subDayAgg.snowMm, null,
+    'an unmeasured snow amount is null, never 0 mm (which would read as "no snow")');
+  {
+    const noAmounts = H.aggregateSubDayWeather([
+      { time: '07:00', slot: { temp: 9, wind: 4, rain: 0 } },
+      { time: '08:00', slot: { temp: 11, wind: 6, rain: 0 } },
+    ]);
+    assert.equal(noAmounts.precipMm, null,
+      'a slot set with no measured amount reports null, not 0 mm');
+  }
 
   // ── Sanctioned window bridge ──────────────────────────────────────────
   delete global.window;

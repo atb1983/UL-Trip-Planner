@@ -349,8 +349,15 @@ export function filterHourlySlotsInWindow(slots, window, dayDateKey) {
 
 /**
  * Aggregate telemetry across in-window slots for sub-day trips.
- * Returns { temp, tempMin, tempMax, feel, feelMax, wind, windMin, rain, rainMin, uvi, humidity, clouds }
+ * Returns { temp, tempMin, tempMax, feel, feelMax, wind, windMin, rain, rainMin,
+ *          precipMm, snowMm, uvi, humidity, clouds }
  * or null when no slots have valid temperature.
+ *
+ * `rain`/`rainMin` are precipitation PROBABILITY %, while `precipMm`/`snowMm`
+ * are the AMOUNT per 3h block (the WeatherSlot contract's millimetres, `null`
+ * when the provider does not measure it). They are separate answers to separate
+ * questions — a 20% chance of 12 mm is not a 80% chance of 0.4 mm — so a
+ * surface that shows one must not read it as the other.
  */
 export function aggregateSubDayWeather(slots) {
   if (!Array.isArray(slots) || !slots.length) return null;
@@ -358,6 +365,7 @@ export function aggregateSubDayWeather(slots) {
   let minFeel = Infinity, maxFeel = -Infinity;
   let maxWind = -Infinity, minWind = Infinity;
   let maxRain = -Infinity, minRain = Infinity;
+  let maxPrecip = -Infinity, maxSnow = -Infinity;
   let maxUvi = -Infinity;
   let maxHum = -Infinity, minHum = Infinity;
   let maxClouds = -Infinity;
@@ -388,6 +396,12 @@ export function aggregateSubDayWeather(slots) {
       if (r > maxRain) maxRain = r;
       if (r < minRain) minRain = r;
     }
+    // Amounts: `null` means "not measured" (Number(null) is 0, so the guard
+    // has to be explicit — a missing reading must not enter the range as 0 mm).
+    const p = (s.precipMm == null) ? NaN : Number(s.precipMm);
+    if (isFinite(p) && p > maxPrecip) maxPrecip = p;
+    const sn = (s.snowMm == null) ? NaN : Number(s.snowMm);
+    if (isFinite(sn) && sn > maxSnow) maxSnow = sn;
     const u = Number(s.uvi);
     if (isFinite(u) && u > maxUvi) maxUvi = u;
     const h = Number(s.humidity);
@@ -411,6 +425,10 @@ export function aggregateSubDayWeather(slots) {
     windMin: isFinite(minWind) ? minWind : 0,
     rain: isFinite(maxRain) ? maxRain : 0,
     rainMin: isFinite(minRain) ? minRain : 0,
+    // null (not 0) when no in-window slot carried an amount: an unmeasured
+    // block must not read as "no rain".
+    precipMm: isFinite(maxPrecip) ? maxPrecip : null,
+    snowMm: isFinite(maxSnow) ? maxSnow : null,
     uvi: isFinite(maxUvi) ? maxUvi : 0,
     humidity: isFinite(maxHum) ? maxHum : null,
     humidityMin: isFinite(minHum) ? minHum : null,
