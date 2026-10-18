@@ -493,7 +493,7 @@ globalThis.tdUnwireTriggers = function tdUnwireTriggers() {
  * Trip) still fire — they are facts about the plan, not the forecast — and the
  * strip says so with its own empty-state rather than rendering an empty box.
  */
-globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl, state) {
+globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl, state, weather) {
   if (!rootEl || typeof rootEl.querySelector !== 'function') return;
   var strip = rootEl.querySelector('#td-detail-conditions');
   if (!strip) return;
@@ -525,9 +525,14 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   // escaped here — in the visible label AND in the title, which is why the pill
   // can ellipsize a long row without losing it (the title used to be the raw
   // label, so a label carrying a quote truncated the tag it sat in).
+  // The hazard row counts the SAME risk list the Conditions card shows, so it
+  // takes the card's own weather payload when the caller hands one over. A
+  // `null` payload here made the strip derive risks without the forecast the
+  // card above it was showing.
+  var _wxIn = (weather && typeof weather === 'object') ? weather : {};
   var risks = null;
   if (typeof tdEnvDeriveRisks === 'function') {
-    try { risks = tdEnvDeriveRisks(state, null); } catch (_) { risks = null; }
+    try { risks = tdEnvDeriveRisks(state, _wxIn.wx || null); } catch (_) { risks = null; }
   }
   var triggers = (typeof tdBuildTripTriggers === 'function')
     ? tdBuildTripTriggers(state, risks, _tdTriggersCanvasEl(strip))
@@ -554,7 +559,7 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   // DOM as the five literal characters "&le;" (user report: the Quick Trip pill
   // read "&le; 6 h"). The ≤ character is written literally, in the owner below.
   var pills = (typeof tdComputeDetailConditionPills === 'function')
-    ? tdComputeDetailConditionPills(state)
+    ? tdComputeDetailConditionPills(state, _wxIn)
     : null;
   if (gk && typeof gk.triggerBadgesHtml === 'function') {
     html += gk.triggerBadgesHtml(pills, 'td-fc');
@@ -588,8 +593,14 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
  * its shape-only pills (Overnight / Not overnight / Quick Trip) and the
  * designer's own Activity pill rather than rendering an empty box.
  */
-globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPills(state) {
+globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPills(state, weather) {
   if (!state || typeof state !== 'object') return [];
+  var _wxIn = (weather && typeof weather === 'object') ? weather : {};
+  // The card's unified CURRENT reading (temp/feel/wind/rain/uvi + condition),
+  // handed over by the render pipeline that computed it. When present it is the
+  // reading the strip falls back to — never a second read of the same weather.
+  var _cardWxAll = (weather && weather.wxAll && typeof weather.wxAll === 'object')
+    ? weather.wxAll : null;
 
   var pills = [];
   var esc = (typeof tdEscapeHtml === 'function') ? tdEscapeHtml : function (s) {
@@ -673,8 +684,12 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       && ((p.current && typeof p.current === 'object')
         || (Array.isArray(p.days) && p.days.length)));
   };
-  var wx = (typeof window !== 'undefined' && window.__tdLastWeatherData)
-    ? window.__tdLastWeatherData : null;
+  // The payload the Conditions card was rendered from, when the caller passes
+  // it: the strip must state what the card states, so a card showing numbers
+  // can never sit above a strip that has none.
+  var wx = _wxUsable(_wxIn.wx) ? _wxIn.wx
+    : ((typeof window !== 'undefined' && window.__tdLastWeatherData)
+      ? window.__tdLastWeatherData : null);
   if (!_wxUsable(wx) && ws && typeof ws.getWeatherData === 'function') {
     try {
       wx = ws.getWeatherData(
@@ -684,12 +699,22 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
       );
     } catch (_) { wx = null; }
   }
-  if (!_wxUsable(wx)) return pills;
-  var cur = (wx.current && typeof wx.current === 'object') ? wx.current : null;
+  // A payload with no `current` block is not the only possible source: the card
+  // can hand over a unified reading (wxAll) that carries temp/feel/wind/rain/uvi
+  // and no payload at all. That reading is a complete answer on its own — the
+  // banner states it — so it must not be discarded here.
+  var _allOkay = !!(_cardWxAll && typeof _cardWxAll.temp === 'number');
+  if (!_wxUsable(wx) && !_allOkay) return pills;
+  var cur = (wx && wx.current && typeof wx.current === 'object') ? wx.current : null;
 
   // The scope's own figures. wxAll is the card's fallback when a payload
   // carries no per-day numbers, so hand the scope resolver that same shape.
-  var _wxAllShim = cur ? { temp: (typeof cur.temp === 'number' ? cur.temp : null) } : null;
+  var _wxAllShim = _cardWxAll
+    || (cur ? { temp: (typeof cur.temp === 'number' ? cur.temp : null) } : null);
+  // Single reading used for the metrics the aggregates do not state (feel-like,
+  // UV) and as the wind/rain fallback: the card's unified reading when it was
+  // handed over, else the payload's own current block.
+  var _all = _cardWxAll || cur;
   var _scope = (typeof globalThis.tdEnvScopeAggregate === 'function')
     ? globalThis.tdEnvScopeAggregate(state, wx, _wxAllShim)
     : null;
@@ -706,19 +731,23 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
     : (_sub && typeof _sub.tempMin === 'number') ? _sub.tempMin
     : (cur ? _curNum(cur.tempMin) : NaN);
   if (!isFinite(tempLow) && cur) tempLow = _curNum(cur.temp);
+  if (!isFinite(tempLow) && _all) tempLow = _curNum(_all.temp);
   var tempHigh = (_agg && typeof _agg.hi === 'number') ? _agg.hi
     : (_sub && typeof _sub.tempMax === 'number') ? _sub.tempMax
     : (cur ? _curNum(cur.tempMax) : NaN);
   if (!isFinite(tempHigh) && cur) tempHigh = _curNum(cur.temp);
+  // NOW scope (and any payload without a current block): the card states its own
+  // single reading as the banner value, so the pills state that same reading.
+  if (!isFinite(tempHigh) && _all) tempHigh = _curNum(_all.temp);
   // Wind and rain are the scope's PEAK (the hazard question the pills ask).
   var wind = (_agg && typeof _agg.windHi === 'number') ? _agg.windHi
-    : (cur ? parseFloat(cur.wind || cur.windSpeed || '') : NaN);
+    : (_all ? parseFloat(_all.wind || _all.windSpeed || '') : NaN);
   var rain = (_agg && typeof _agg.rainHi === 'number') ? _agg.rainHi
-    : (cur ? parseFloat(cur.rain || cur.pop || '') : NaN);
-  var feel = (cur && isFinite(_curNum(cur.feel))) ? _curNum(cur.feel)
-    : ((cur && isFinite(_curNum(cur.feelsLike))) ? _curNum(cur.feelsLike)
+    : (_all ? parseFloat(_all.rain || _all.pop || '') : NaN);
+  var feel = (_all && isFinite(_curNum(_all.feel))) ? _curNum(_all.feel)
+    : ((_all && isFinite(_curNum(_all.feelsLike))) ? _curNum(_all.feelsLike)
       : ((_sub && typeof _sub.feel === 'number') ? _sub.feel : NaN));
-  var uvi = cur ? parseFloat(cur.uvi || '') : NaN;
+  var uvi = _all ? parseFloat(_all.uvi || '') : NaN;
 
   var _gkTh = (typeof window !== 'undefined' && window.GearKit
     && typeof window.GearKit.triggerThresholds === 'function') ? window.GearKit : null;

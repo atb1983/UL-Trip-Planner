@@ -1648,7 +1648,11 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   try {
     if (typeof tdRefreshDetailConditions === 'function' && typeof document !== 'undefined') {
       var _detailRoot = document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null;
-      if (_detailRoot) tdRefreshDetailConditions(_detailRoot, state);
+      // Hand over the weather THIS card just rendered (raw payload + the
+      // unified current reading). The strip states the card's own numbers; a
+      // second read of "the weather" is how it ended up with none — or with a
+      // different place's — while the card above it showed a full set.
+      if (_detailRoot) tdRefreshDetailConditions(_detailRoot, state, { wx: _aggRaw, wxAll: wxAll });
     }
   } catch (_) { /* the conditions card itself already rendered */ }
 };
