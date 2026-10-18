@@ -1998,14 +1998,26 @@ function dictTranslator(dict, locale) {
       'step 1 asks where the problem is');
     tester.assert(step1.indexOf('data-tvh-triage-loc="head"') >= 0 && step1.indexOf('data-tvh-triage-loc="water"') >= 0,
       'the locations this trip can answer are offered');
-    tester.assert(step1.indexOf('data-tvh-triage-loc="dog"') < 0,
-      'and a location nothing on this trip can answer (no dog here) is NOT offered');
+    tester.assert(step1.indexOf('data-tvh-triage-loc="companionPet"') < 0,
+      'and a location nothing on this trip can answer (no pet here) is NOT offered');
     tester.assert(step1.indexOf('data-tvh-triage-loc="bike"') < 0,
       'nor the BIKE location — every one of its leaves is bike-gated, and this trip is not a cycling trip');
     tester.assert(step1.indexOf('data-tvh-sos') >= 0,
       'the SOS action is on step 1 too \u2014 the hero that carries it is replaced');
     tester.assert(host.view.focused === true,
       'focus moves to the view, so the next question is announced and the keyboard is not dropped');
+
+    // Alphabetical, by the label the reader sees (user request 2026-10-18): the
+    // declaration order was the catalogue's own history. The answerable set on
+    // this fixture is limbs/feet/head/water → "Arms or legs", "Feet", "Head",
+    // "Water".
+    const orderOf = (list) => list.map((id) => step1.indexOf('data-tvh-triage-loc="' + id + '"'));
+    const arms = orderOf(['limbs'])[0];
+    const feet = orderOf(['feet'])[0];
+    const headLoc = orderOf(['head'])[0];
+    const water = orderOf(['water'])[0];
+    tester.assert(arms >= 0 && arms < feet && feet < headLoc && headLoc < water,
+      'the first question is sorted A→Z by its visible label (Arms, Feet, Head, Water)');
 
     // The same panel on a CYCLING trip: the bike location appears, and its
     // leaves resolve against the bike records. This is the branch the cycling
@@ -2041,6 +2053,10 @@ function dictTranslator(dict, locale) {
     tester.assert(step2.indexOf(dict.en['travelHelper.triage.askSymptom']) >= 0 &&
       step2.indexOf('data-tvh-triage-sym="bleeding"') >= 0,
       'step 2 asks what is happening, with that location\u2019s symptoms');
+    tester.assert(step2.indexOf('tvh-triage-opt-emoji') >= 0 && step2.indexOf('🩸') >= 0,
+      'and every symptom carries its own glyph — step 2 used to be bare words');
+    tester.assert(step2.indexOf('tvh-triage-trail-ico') >= 0,
+      'the picked location’s glyph rides along in the trail above the question');
     tester.assert(step2.indexOf('data-tvh-triage-sym="blister"') < 0,
       'and only THAT location\u2019s symptoms \u2014 no bleed-through from another branch');
     tester.assert(step2.indexOf('data-tvh-triage-back') >= 0 && step2.indexOf('data-tvh-sos') >= 0,
@@ -2052,6 +2068,8 @@ function dictTranslator(dict, locale) {
     tester.assert(askSeverity.indexOf(dict.en['travelHelper.triage.askSeverity']) >= 0 &&
       askSeverity.indexOf('data-tvh-triage-sev="heavy"') >= 0,
       'a symptom that declares a severity asks how bad it is');
+    tester.assert((askSeverity.match(/tvh-triage-opt-emoji/g) || []).length === 2,
+      'both severity options carry a glyph too (trickle and heavy are the two options)');
     const straightToAnswer = host.press({ 'data-tvh-triage-sym': 'headache' });
     tester.assert(straightToAnswer.indexOf('data-tvh-triage-sev') < 0,
       'and one that does not skips straight to the answer');
@@ -2108,7 +2126,14 @@ function dictTranslator(dict, locale) {
     // ── the honest empty: a leaf this trip cannot answer says so ──
     const dogHost = triageHost(withDog);
     dogHost.start();
-    dogHost.press({ 'data-tvh-triage-loc': 'dog' });
+    const petStep = dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
+    tester.assert((petStep.match(/data-tvh-triage-sym=/g) || []).length === 9,
+      'the companion-pet branch offers its WHOLE day, not the one-question placeholder it shipped as');
+    tester.assert(petStep.indexOf('data-tvh-triage-sym="paws"') >= 0 &&
+      petStep.indexOf('data-tvh-triage-sym="tick"') >= 0,
+      'including the quiet questions (paws on the trail, ticks on the coat)');
+    tester.assert((petStep.match(/tvh-triage-opt-emoji/g) || []).length === 9,
+      'and every one of them carries its own glyph');
     dogHost.press({ 'data-tvh-triage-sym': 'vomit' });
     const answered = dogHost.view.innerHTML;
     tester.assert(answered.indexOf('data-tvh-id="advice-animal-dog-vomit"') >= 0,
@@ -2118,7 +2143,7 @@ function dictTranslator(dict, locale) {
     // dog right now; the honest answer is the record, not a refusal.
     dogHost.press({ 'data-tvh-triage-back': '1' });
     dogHost.press({ 'data-tvh-triage-back': '1' });
-    dogHost.press({ 'data-tvh-triage-loc': 'dog' });
+    dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
     dogHost.press({ 'data-tvh-triage-sym': 'hot' });
     const offTrip = dogHost.view.innerHTML;
     tester.assert(offTrip.indexOf('data-tvh-id="advice-animal-dog-heat"') >= 0,

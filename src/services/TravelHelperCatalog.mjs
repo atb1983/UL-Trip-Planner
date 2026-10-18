@@ -5400,9 +5400,9 @@ function helperAdvicePasses(advice, filters) {
 // no prose: the record the tree points at IS the answer, with its steps in its
 // own { en, es }.
 //
-// Narrow on purpose: eight locations, two to five symptoms each. Every extra
-// branch is one more place a frightened reader drops out, and a symptom that
-// cannot be named in three words is a symptom nobody clicks.
+// Narrow on purpose: eleven locations, each asking two to eleven questions.
+// Every extra branch is one more place a frightened reader drops out, and a
+// symptom that cannot be named in three words is a symptom nobody clicks.
 var HELPER_TRIAGE = [
   {
     id: 'head',
@@ -5535,7 +5535,9 @@ var HELPER_TRIAGE = [
   },
   {
     id: 'feet',
-    emoji: '\uD83D\uDC23',
+    // \uD83D\uDC63 is footprints; the first version shipped \uD83D\uDC23 (a
+    // hatching chick), which read as a baby bird beside "Feet".
+    emoji: '\uD83D\uDC63',
     symptoms: [
       { id: 'blister', records: ['advice-injury-blister', 'closet-clothing-socks-1'] },
       { id: 'rub', records: ['advice-injury-blister', 'closet-clothing-bottoms-2'] },
@@ -5552,34 +5554,35 @@ var HELPER_TRIAGE = [
       }
     ]
   },
+  // The companion animal, under ONE location (user request 2026-10-18: the pet
+  // branch is a companion-pet branch, and it asks about the pet's whole day).
+  //
+  // The catalogue's pet records are written for a dog (`Companion>Dog Gear`),
+  // and every leaf here points at those records ONLY — a human-advice fallback
+  // would make the location answerable on a trip with no pet, which is exactly
+  // how a dead-end "Companion pet" button gets offered. `triageLocationAnswers`
+  // therefore keeps the whole location off a pet-less trip.
+  //
+  // Shape follows the pet's day, not the record list: gut → wound → legs →
+  // coat → night → lost → heat → trail manners.
   {
-    id: 'dog',
-    emoji: '\uD83D\uDC15',
-    // The dog's five original answers (vomiting, bitten/bleeding, limping,
-    // separated, overheating) covered the emergencies and none of the ordinary
-    // ones: the catalogue has records for a dog's diarrhoea, ticks, porcupine
-    // quills and a distressed night, and NO question reached any of them
-    // (measured 2026-10-17: 11 of the 16 dog records were unreachable). Shape
-    // follows the dog's day, not the record list: gut → wound → legs → coat →
-    // night → lost → heat.
+    id: 'companionPet',
+    emoji: '\uD83D\uDC3E',
     symptoms: [
       { id: 'vomit', records: ['advice-animal-dog-vomit'] },
       { id: 'diarrhea', records: ['advice-animal-dog-diarrhea'] },
       // Bitten by a snake, or hurt on the trail. The paw record stays on `lame`,
       // where the limping reader looks for it, and the plain `advice-injury-cut`
-      // stays on the human limbs question — a dog leaf that pointed at human
-      // advice would make this location answerable on a trip with NO dog, which
-      // is exactly how a dead-end "Dog" button gets offered.
+      // stays on the human limbs question.
       { id: 'wound', records: ['advice-animal-dog-snake', 'activity-hike-dog-injury-trail'] },
       { id: 'lame', records: ['advice-animal-dog-paw'] },
       { id: 'tick', records: ['advice-animal-dog-tick'] },
       { id: 'night', records: ['activity-night-dog-distress', 'closet-companion-dog-sleep-2'] },
-      // Dog leaves point at DOG records only. A human-navigability fallback
-      // here would answer "my dog is separated" on a trip with no dog, and the
-      // panel would then offer a "Dog" question it cannot really answer.
+      // Pet leaves point at PET records only: "my pet is separated" answered by
+      // a human-navigation record would be an answer about the wrong animal.
       { id: 'separated', records: ['advice-animal-dog-separated'] },
       { id: 'hot', records: ['advice-animal-dog-heat'] },
-      // Everything about the dog that is not an emergency: trail manners, the
+      // Everything about the pet that is not an emergency: trail manners, the
       // paws on rough ground, where it sleeps and the cold night beside it.
       {
         id: 'paws',
@@ -5851,6 +5854,122 @@ var HELPER_TRIAGE = [
   }
 ];
 
+// ── Triage glyphs ───────────────────────────────────────────────────────────
+//
+// The location nodes carry their own `emoji`; the QUESTIONS inside them did not,
+// so steps two and three rendered as bare words while step one had pictures
+// (user request 2026-10-18: "add more emojis across the whole triage"). The map
+// is keyed `location/symptom` rather than adding a field to 70-odd inline nodes
+// because the same symptom id means different things in different branches —
+// `wind` is a tent problem in `camp` and a storm problem in `storm`, and a flat
+// id-keyed lookup would draw both with the same glyph.
+//
+// A missing entry is NOT an error: `triageSymptomEmoji` returns '' and the
+// option renders without a glyph, so adding a symptom can never break the tree.
+var HELPER_TRIAGE_SYMPTOM_EMOJI = {
+  'head/bleeding': '🩸',
+  'head/headache': '🤕',
+  'head/confused': '😵',
+  'head/sunburn': '☀️',
+  'head/fever': '🌡️',
+  'head/knocked': '🧠',
+
+  'torso/chestPain': '💔',
+  'torso/nausea': '🤢',
+  'torso/stomach': '🤮',
+  'torso/layers': '🧥',
+
+  'limbs/sprain': '🦶',
+  'limbs/cantWalk': '🦽',
+  'limbs/cut': '🩹',
+  'limbs/bite': '🐍',
+  'limbs/cramp': '⚡',
+  'limbs/hands': '🧤',
+  'limbs/knee': '🦵',
+  'limbs/shin': '🦴',
+  'limbs/tickOnMe': '🕷️',
+
+  'feet/blister': '🩹',
+  'feet/rub': '🧦',
+  'feet/wetFeet': '💧',
+  'feet/fit': '👟',
+
+  'companionPet/vomit': '🤮',
+  'companionPet/diarrhea': '💩',
+  'companionPet/wound': '🩹',
+  'companionPet/lame': '🐾',
+  'companionPet/tick': '🕷️',
+  'companionPet/night': '🌙',
+  'companionPet/separated': '🔍',
+  'companionPet/hot': '🥵',
+  'companionPet/paws': '🐾',
+
+  'camp/leak': '💧',
+  'camp/pole': '🪵',
+  'camp/wind': '💨',
+  'camp/noShelter': '🌧️',
+  'camp/animal': '🐻',
+  'camp/cold': '🥶',
+  'camp/tent': '⛺',
+  'camp/sleep': '😴',
+  'camp/cook': '🍳',
+  'camp/toilet': '🚽',
+
+  'storm/lightning': '⚡',
+  'storm/wind': '🌪️',
+  'storm/turned': '🌩️',
+
+  'nav/lost': '🧭',
+  'nav/gps': '📵',
+  'nav/whiteout': '🌫️',
+  'nav/atNight': '🌙',
+  'nav/signal': '📡',
+  'nav/separated': '👥',
+  'nav/crossing': '🌊',
+  'nav/terrain': '🪨',
+  'nav/weatherTurn': '🌦️',
+
+  'water/runningOut': '🚱',
+  'water/suspect': '🦠',
+  'water/filter': '🚰',
+
+  'bike/noBrakes': '🛑',
+  'bike/tyre': '🛞',
+  'bike/chain': '⛓️',
+  'bike/crashed': '🚑',
+  'bike/drivetrain': '⚙️',
+  'bike/wheel': '🛞',
+  'bike/controls': '🔧',
+  'bike/body': '🩹',
+  'bike/power': '🔋',
+  'bike/riding': '🚴',
+  'bike/stranded': '🆘',
+
+  'gear/pack': '🎒',
+  'gear/light': '🔦',
+  'gear/zipper': '🧵',
+  'gear/tools': '🛠️'
+};
+
+/** The severity options, which are a closed vocabulary (four ids today). */
+var HELPER_TRIAGE_SEVERITY_EMOJI = {
+  trickle: '🩹',
+  heavy: '🩸',
+  shakenUp: '😵',
+  notRight: '🚑'
+};
+
+/** The glyph for one symptom, or '' when the map does not name it. */
+function triageSymptomEmoji(locationId, symptomId) {
+  var key = String(locationId || '') + '/' + String(symptomId || '');
+  return HELPER_TRIAGE_SYMPTOM_EMOJI[key] || '';
+}
+
+/** The glyph for one severity option, or '' when the map does not name it. */
+function triageSeverityEmoji(severityId) {
+  return HELPER_TRIAGE_SEVERITY_EMOJI[severityId] || '';
+}
+
 /** The triage location node, or null for an id the tree does not carry. */
 function triageLocation(locationId) {
   if (!locationId) return null;
@@ -5962,6 +6081,8 @@ if (typeof window !== 'undefined') {
     HELPER_TRIAGE: HELPER_TRIAGE,
     triageLocation: triageLocation,
     triageSymptom: triageSymptom,
+    triageSymptomEmoji: triageSymptomEmoji,
+    triageSeverityEmoji: triageSeverityEmoji,
     triageLeafIds: triageLeafIds,
     triageMatch: triageMatch,
     triageCatalogRecords: triageCatalogRecords,
@@ -5989,6 +6110,7 @@ export {
   HELPER_ISSUES, HELPER_TAGS, helperAdviceMatchesIssue, helperAdviceIsUrgent, helperAdvicePasses,
   HELPER_ACTIVITIES, helperActivityKeys, helperAdviceMatchesActivity,
   HELPER_TRIAGE, triageLocation, triageSymptom, triageLeafIds, triageMatch, triageCatalogRecords, triageLocationAnswers,
+  triageSymptomEmoji, triageSeverityEmoji,
   helperActivityMatches, ACTIVITY_ALIASES
 };
 

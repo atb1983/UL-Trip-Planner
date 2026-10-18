@@ -161,8 +161,8 @@ function tipsCtx(opts) {
     const missionRecords = missionPool.tips.concat(missionPool.emergency);
     t.assert(missionRecords.some((r) => (r.applies || {}).dogComing),
       'and the dog records survive the trip filter');
-    t.assert(fromMission.api.triageLocationAnswers(missionRecords, 'dog') === true,
-      'so "Dog" is offered in I have a problem \u2014 the reported defect');
+    t.assert(fromMission.api.triageLocationAnswers(missionRecords, 'companionPet') === true,
+      'so "Companion pet" is offered in I have a problem \u2014 the reported defect');
 
     const fromBriefing = adviceCtx({
       draft: noDog, phase: 'active',
@@ -186,8 +186,8 @@ function tipsCtx(opts) {
       'no flag anywhere is still NO dog \u2014 the hiding stays data-driven, not defaulted on');
     t.assert(none.api.triageLocationAnswers(
       none.api.pickHelperAdviceForTrip({}, none.ctx).tips
-        .concat(none.api.pickHelperAdviceForTrip({}, none.ctx).emergency), 'dog') === false,
-      'and "Dog" is not offered to that reader');
+        .concat(none.api.pickHelperAdviceForTrip({}, none.ctx).emergency), 'companionPet') === false,
+      'and "Companion pet" is not offered to that reader');
   }
 
   // ── 2. The phase-derived fallback still stands ───────────────────────────
@@ -536,6 +536,25 @@ function tipsCtx(opts) {
     t.assert(shapeBad.length === 0, 'every location carries an id, a glyph and at least two symptoms (bad: ' + (shapeBad.join(', ') || 'none') + ')');
     t.assert(deadLeaves.length === 0, 'every leaf names a real record (bad: ' + (deadLeaves.slice(0, 5).join(', ') || 'none') + ')');
 
+    // Every QUESTION carries a glyph too (user request 2026-10-18: step one had
+    // icons and steps two and three were bare words). The map is keyed by
+    // location, so the same symptom id may read differently in two branches.
+    const glyphless = [];
+    tree.forEach((loc) => {
+      (loc.symptoms || []).forEach((sym) => {
+        if (!cat.triageSymptomEmoji(loc.id, sym.id)) glyphless.push(loc.id + '/' + sym.id);
+        (sym.severity || []).forEach((sev) => {
+          if (!cat.triageSeverityEmoji(sev)) glyphless.push('severity ' + sev);
+        });
+      });
+    });
+    t.assert(glyphless.length === 0,
+      'every triage question carries a glyph (missing: ' + (glyphless.slice(0, 6).join(', ') || 'none') + ')');
+    t.assert(cat.triageSymptomEmoji('camp', 'wind') !== cat.triageSymptomEmoji('storm', 'wind'),
+      'the glyph is keyed by location: a tent wind and a storm wind are not the same picture');
+    t.assert(cat.triageSymptomEmoji('nope', 'nope') === '' && cat.triageSeverityEmoji('nope') === '',
+      'an unknown id resolves to no glyph (the option renders without one)');
+
     // Resolution: severity re-orders the answer, it does not change what exists.
     const bleedHeavy = cat.triageLeafIds('head', 'bleeding', 'heavy');
     const bleedTrickle = cat.triageLeafIds('head', 'bleeding', 'trickle');
@@ -547,7 +566,7 @@ function tipsCtx(opts) {
       'a leaf with a severity map still answers when none is named');
     t.assert(cat.triageLeafIds('head', 'nope').length === 0, 'an unknown symptom resolves to nothing (fail closed)');
     t.assert(cat.triageLeafIds('nope', 'bleeding').length === 0, 'an unknown location resolves to nothing');
-    t.assert(cat.triageLeafIds('dog', 'bleeding').length === 0,
+    t.assert(cat.triageLeafIds('companionPet', 'bleeding').length === 0,
       "a symptom that belongs to ANOTHER location does not resolve (no cross-location guessing)");
     t.assert(cat.triageSymptom('head', 'bleeding') !== null && cat.triageSymptom('head', 'lost') === null,
       'the symptom lookup is scoped to its location');
@@ -558,8 +577,8 @@ function tipsCtx(opts) {
     const matched = cat.triageMatch(all, { location: 'head', symptom: 'bleeding', severity: 'heavy' });
     t.assert(matched.length === bleedHeavy.length && matched[0].id === bleedHeavy[0],
       'triageMatch returns the leaf in order when every record is available');
-    const dogOnly = cat.triageMatch(items.filter((r) => (r.applies || {}).dogComing), { location: 'dog', symptom: 'vomit' });
-    t.assert(dogOnly.length === 1 && dogOnly[0].id === 'advice-animal-dog-vomit',
+    const petOnly = cat.triageMatch(items.filter((r) => (r.applies || {}).dogComing), { location: 'companionPet', symptom: 'vomit' });
+    t.assert(petOnly.length === 1 && petOnly[0].id === 'advice-animal-dog-vomit',
       'and only what the trip carries when the rest is filtered out');
     t.assert(cat.triageMatch([], { location: 'head', symptom: 'bleeding' }).length === 0,
       'an empty record list answers with nothing — the caller says so, it does not invent advice');
@@ -575,25 +594,32 @@ function tipsCtx(opts) {
     const answerable = tree.filter((l) => cat.triageLocationAnswers(pool, l.id)).map((l) => l.id);
     t.assert(answerable.indexOf('head') >= 0 && answerable.indexOf('water') >= 0,
       'head and water are answerable on a plain active trip');
-    t.assert(answerable.indexOf('dog') < 0,
-      'and "Dog" is NOT offered on a trip with no dog (no dead-end first question)');
+    t.assert(answerable.indexOf('companionPet') < 0,
+      'and "Companion pet" is NOT offered on a trip with no pet (no dead-end first question)');
     const withDog = cat.pickHelperAdviceForTrip({}, { hasTrip: true, phase: 'active', dogComing: true });
-    t.assert(cat.triageLocationAnswers(withDog.tips.concat(withDog.emergency), 'dog') === true,
+    t.assert(cat.triageLocationAnswers(withDog.tips.concat(withDog.emergency), 'companionPet') === true,
       'it IS offered once the dog records are in the list — the hiding is data-driven, not hardcoded');
     t.assert(cat.triageLocationAnswers(pool, 'nope') === false, 'an unknown location answers nothing');
 
-    // THE DOG BRANCH'S OWN COVERAGE (user report 2026-10-17: "I have a problem
-    // is missing the issues related with the dog"). Two failures sat behind
-    // that sentence, and both are asserted here:
+    // THE PET BRANCH'S OWN COVERAGE (user reports 2026-10-17 and 2026-10-18:
+    // "I have a problem is missing the issues related with the dog", then "we
+    // are missing issues with the companion pet"). Two failures sat behind the
+    // first sentence, and both are asserted here:
     //  a) the location could disappear entirely (see group 1b — the flag);
     //  b) even when it appeared, it offered 5 answers while the catalogue held
     //     records for a dog's diarrhoea, ticks, quills and a distressed night,
     //     reachable from NO question at all (11 of 16 dog records were orphans).
-    const dogTree = tree.filter((l) => l.id === 'dog')[0];
-    const dogSyms = (dogTree && dogTree.symptoms || []).map((s) => s.id);
-    ['vomit', 'diarrhea', 'wound', 'lame', 'tick', 'night', 'separated', 'hot']
-      .forEach((id) => t.assert(dogSyms.indexOf(id) >= 0,
-        'the dog branch asks about ' + id));
+    // The second sentence is why the branch is now ONE location under the pet's
+    // name instead of a placeholder beside a "Dog" duplicate.
+    const petTree = tree.filter((l) => l.id === 'companionPet')[0];
+    const petSyms = (petTree && petTree.symptoms || []).map((s) => s.id);
+    ['vomit', 'diarrhea', 'wound', 'lame', 'tick', 'night', 'separated', 'hot', 'paws']
+      .forEach((id) => t.assert(petSyms.indexOf(id) >= 0,
+        'the companion-pet branch asks about ' + id));
+    t.assert(petSyms.length >= 8,
+      'and it is not the one-question placeholder it shipped as (' + petSyms.length + ' questions)');
+    t.assert(tree.filter((l) => l.id === 'dog').length === 0,
+      'there is no second "Dog" entry duplicating the pet branch');
     t.assert((tree.filter((l) => l.id === 'camp')[0].symptoms || []).some((s) => s.id === 'animal'),
       'and camp asks what got into the food \u2014 the home the wildlife-in-camp records were missing');
 
@@ -613,8 +639,8 @@ function tipsCtx(opts) {
     // Every dog-specific advice record the catalogue ships is now reachable:
     // the reader arrives at it by answering a question, not by typing its title.
     const dogReachable = {};
-    (dogTree && dogTree.symptoms || []).forEach((sym) => {
-      cat.triageLeafIds('dog', sym.id).forEach((id) => { dogReachable[id] = 1; });
+    (petTree && petTree.symptoms || []).forEach((sym) => {
+      cat.triageLeafIds('companionPet', sym.id).forEach((id) => { dogReachable[id] = 1; });
     });
     const orphanDog = items.filter((r) => /^advice-animal-dog-/.test(r.id)).filter((r) => !dogReachable[r.id]);
     t.assert(orphanDog.length === 0,
@@ -626,8 +652,8 @@ function tipsCtx(opts) {
     // branch would put a "Dog" button in front of a reader with no dog — whose
     // every symptom then says the catalogue has nothing for it.
     const dogHumanLeak = [];
-    (dogTree && dogTree.symptoms || []).forEach((sym) => {
-      cat.triageLeafIds('dog', sym.id).forEach((id) => {
+    (petTree && petTree.symptoms || []).forEach((sym) => {
+      cat.triageLeafIds('companionPet', sym.id).forEach((id) => {
         const rec = byId[id];
         if (!rec) return;
         if (!(rec.applies || {}).dogComing) dogHumanLeak.push(sym.id + ' -> ' + id);
