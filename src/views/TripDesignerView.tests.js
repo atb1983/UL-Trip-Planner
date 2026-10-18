@@ -18962,7 +18962,7 @@ async function runTests() {
     // GearKit arrives, not a second threshold set: it renders the pills GearKit
     // itself computed.
     t.assert(/else if \(pills && pills\.length\)/.test(triggersSrc)
-      && /tdComputeDetailConditionPills\(state\)/.test(triggersSrc),
+      && /tdComputeDetailConditionPills\(state, _wxIn\)/.test(triggersSrc),
       'the non-GearKit path renders the SAME computed pills — a pre-boot fallback, not a second threshold set');
     // Scoped to the STRIP FUNCTION, not to the rest of the file: triggers.mjs
     // also holds `tdComputeDetailConditionPills`, which legitimately COMPARES

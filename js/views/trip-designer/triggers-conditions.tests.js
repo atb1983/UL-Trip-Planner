@@ -300,6 +300,38 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'and that pill pair is the current reading itself (19/20) — no scope to measure');
 }
 
+// ─── 6c. The strip states the CARD's own weather ───────────────────────────
+//
+// The card pipeline hands its resolved weather to the strip ({ wx, wxAll }).
+// With no __tdLastWeatherData and no weather service at all, the pills must
+// still state exactly what the banner says — this is the case that produced a
+// strip with NO Min/Max/Windy/Rainy under a card that showed conditions (user
+// report 2026-10-18).
+{
+  const sb = buildSandbox({}).sandbox;
+  const state = Object.assign(startedTrip(), { startDate: '2026-08-10T09:00', durationDays: 1 });
+  sb.tdEnvScopeAggregate = function () {
+    return { wxRaw: null, dayIdx: -1, isNow: true, scopeAgg: null, subDayAgg: null };
+  };
+  sb.window.__tdLastWeatherData = null;
+  sb.window.__tdWeatherService = null;
+  const weather = {
+    wx: { days: [] },
+    wxAll: { temp: 19, feel: 17, wind: 22, rain: 40, uvi: 6, condition: 'Clouds' },
+  };
+  const strip = fakeStrip();
+  const root = { querySelector: function (sel) { return sel === '#td-detail-conditions' ? strip : null; } };
+  sb.tdRefreshDetailConditions(root, state, weather);
+  const html = strip.innerHTML;
+  assert(html.indexOf('>19°C<') !== -1,
+    'the strip states the card\'s temperature even with no global/service payload');
+  assert(html.indexOf('>22 km/h<') !== -1, 'Windy comes from the card\'s reading');
+  assert(html.indexOf('>40%<') !== -1, 'Rainy comes from the card\'s reading');
+  assert(html.indexOf('>UVI 6<') !== -1, 'UV comes from the card\'s reading');
+  assert(html.indexOf('>Cold<') === -1,
+    'a 17° feels-like reading does not fabricate a Cold pill (the ladders are the card\'s)');
+}
+
 // ─── 6a. An unusable payload must not blank the weather pills ──────────────
 //
 // User report 2026-10-18 (right after the range was fixed): Min Temp, Max Temp
@@ -389,8 +421,8 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
   const fn = src.slice(src.indexOf('globalThis.tdRefreshDetailConditions'));
   assert(/typeof tdEscapeHtml === 'function'/.test(fn),
     'the strip resolves tdEscapeHtml (renderers.mjs) as its escaper');
-  assert(/tdEnvDeriveRisks\(state, null\)/.test(fn),
-    'the strip derives its risk list from the designer seam (tdEnvDeriveRisks)');
+  assert(/tdEnvDeriveRisks\(state, _wxIn\.wx \|\| null\)/.test(fn),
+    'the strip derives its risk list from the designer seam, with the card\'s own payload (tdEnvDeriveRisks)');
   assert(/tdBuildTripTriggers\(state, risks, _tdTriggersCanvasEl\(strip\)\)/.test(fn),
     'and hands that list (plus the canvas) to the ONE trigger builder');
 
@@ -401,7 +433,7 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
   const inspectorSrc = fs.readFileSync(path.join(DESIGNER_DIR, 'inspector.mjs'), 'utf8');
   const envFn = inspectorSrc.slice(inspectorSrc.indexOf('globalThis.tdRefreshEnvironmentPreview'));
   const envFnBody = envFn.slice(0, envFn.indexOf('\nglobalThis.'));
-  assert(/tdRefreshDetailConditions\(_detailRoot, state\)/.test(envFnBody),
+  assert(/tdRefreshDetailConditions\(_detailRoot, state, \{ wx: _aggRaw, wxAll: wxAll \}\)/.test(envFnBody),
     'the conditions pipeline also repaints the Details strip, so a day-scope change moves the pills');
   assert(/tdEnvScopeAggregate\(state,/.test(envFnBody),
     'and it resolves the card scope through the SAME helper the pills read');
