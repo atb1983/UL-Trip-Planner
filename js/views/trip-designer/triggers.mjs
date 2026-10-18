@@ -580,7 +580,43 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   // #td-detail-conditions collapses through `.td-fc-strip:empty` instead of
   // rendering an empty box.
   strip.innerHTML = html ? '<div class="td-fc-strip">' + html + '</div>' : '';
+  // The strip reads data that lands AFTER it paints — the forecast fetch and
+  // the ASYNC trip envelope — and the render pipeline only re-runs this
+  // function when the Conditions card repaints. Without this, a trip whose
+  // envelope resolved a moment after mount kept a weather-less strip until the
+  // user edited something (user report 2026-10-18). Bound once, on the same
+  // announcements every other weather reader already listens to.
+  _tdWireDetailConditionsSync();
 };
+
+// Repaint the strip when a weather source announces a change. One binding,
+// module-scoped (never a window global), and the handler resolves the strip at
+// EVENT time: a re-mount replaces the element, so a captured reference would
+// paint a detached node.
+var _tdDetailConditionsSyncBound = false;
+function _tdWireDetailConditionsSync() {
+  if (_tdDetailConditionsSyncBound) return;
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  _tdDetailConditionsSyncBound = true;
+  var handler = function () {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    var strip = document.getElementById('td-detail-conditions');
+    if (!strip || strip.isConnected === false) return;
+    if (typeof tdRefreshDetailConditions !== 'function') return;
+    // Hand over the payload that just landed as the state's weather, so the
+    // hazard pill is derived from the reading the strip is about to state
+    // rather than from a null payload (the same argument the card pipeline
+    // makes when it passes its own read).
+    var wxNow = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+    try {
+      tdRefreshDetailConditions(document, null, wxNow ? { wx: wxNow } : null);
+    } catch (_) { /* best-effort repaint */ }
+  };
+  var events = ['td:weather-updated', 'weather:updated', 'td:trip-envelope-updated'];
+  for (var i = 0; i < events.length; i++) {
+    try { window.addEventListener(events[i], handler); } catch (_) { /* one missing event never silences the rest */ }
+  }
+}
 
 /**
  * Analyse the trip's live weather (when it exists) into the canonical pill set
@@ -679,32 +715,87 @@ globalThis.tdComputeDetailConditionPills = function tdComputeDetailConditionPill
   // fixed). `__tdLastWeatherData` is preferred because the banner reads it, but
   // the weather service's own answer for the selected place is still a valid
   // source when that global is not yet (or not usefully) filled.
-  var _wxUsable = function (p) {
-    return !!(p && typeof p === 'object'
-      && ((p.current && typeof p.current === 'object')
-        || (Array.isArray(p.days) && p.days.length)));
+  // ONE normaliser for the two shapes this seam is handed, because they are
+  // different contracts with the same job:
+  //   • the CONDITIONS CARD hands `{ current, days }` (its own resolved read);
+  //   • `window.__tdLastWeatherData` is the DESIGNER's seam and it is FLAT —
+  //     tdMapWeatherToPreviewShape() puts temp / wind / rain / uvi at the top
+  //     level and sets `days` to null when the provider stated no day rows.
+  // Accepting only the shaped one rejected every payload the designer itself
+  // publishes, so Min Temp, Max Temp, Windy and Rainy vanished from the strip
+  // while the gear pack beside it stated 16° / 20° / 17 km/h / 100% (user
+  // report 2026-10-18). A flat payload is LIFTED into the shaped form —
+  // including tempMin/tempMax, the band the pack reads — instead of growing a
+  // second copy of the metric rules below.
+  var _wxShaped = function (p) {
+    if (!p || typeof p !== 'object') return null;
+    if (p.current && typeof p.current === 'object') return p;
+    if (Array.isArray(p.days) && p.days.length) return p;
+    if (typeof p.temp !== 'number') return null;
+    return {
+      current: {
+        temp: p.temp,
+        tempMin: (typeof p.tempMin === 'number') ? p.tempMin : null,
+        tempMax: (typeof p.tempMax === 'number') ? p.tempMax : null,
+        feel: (typeof p.feel === 'number') ? p.feel : null,
+        wind: p.wind,
+        rain: p.rain,
+        uvi: p.uvi,
+        condition: p.condition,
+      },
+      days: [],
+    };
   };
   // The payload the Conditions card was rendered from, when the caller passes
   // it: the strip must state what the card states, so a card showing numbers
   // can never sit above a strip that has none.
-  var wx = _wxUsable(_wxIn.wx) ? _wxIn.wx
-    : ((typeof window !== 'undefined' && window.__tdLastWeatherData)
-      ? window.__tdLastWeatherData : null);
-  if (!_wxUsable(wx) && ws && typeof ws.getWeatherData === 'function') {
+  var wx = _wxShaped(_wxIn.wx)
+    || _wxShaped((typeof window !== 'undefined') ? window.__tdLastWeatherData : null);
+  if (!wx && ws && typeof ws.getWeatherData === 'function') {
     try {
-      wx = ws.getWeatherData(
+      wx = _wxShaped(ws.getWeatherData(
         (state.origin || state.originName || state.destination || '') || '',
         false,
         (state.forecastSource || 'live')
-      );
+      ));
     } catch (_) { wx = null; }
+  }
+  // LAST, and only when NOTHING place-scoped answered: the trip's own ENVELOPE.
+  // It is the route-wide reading the gear pack and the Trip Score are built
+  // from (coldest low, warmest high, peak wind, peak rain), so a trip with an
+  // envelope painted a pack strip with weather while this strip had none — the
+  // surface beside it was the only one stating the conditions (user report
+  // 2026-10-18). Precedence is deliberate: a payload that EXISTS always wins,
+  // because an envelope covers the whole route while the card states one place,
+  // and the strip must never contradict the card above it.
+  if (!wx) {
+    var _env = (typeof window !== 'undefined' && window.__tdTripEnvelope
+      && typeof window.__tdTripEnvelope === 'object') ? window.__tdTripEnvelope : null;
+    // The ACTIONABLE tier when the envelope states one: far days stay in the
+    // card's advisory range but are deliberately not what a pack is built for.
+    var _envA = (_env && _env.actionable && typeof _env.actionable === 'object')
+      ? _env.actionable : _env;
+    if (_envA && (typeof _envA.lo === 'number' || typeof _envA.hi === 'number')) {
+      wx = {
+        current: {
+          temp: (typeof _envA.hi === 'number') ? _envA.hi : _envA.lo,
+          tempMin: (typeof _envA.lo === 'number') ? _envA.lo : null,
+          tempMax: (typeof _envA.hi === 'number') ? _envA.hi : null,
+          wind: (typeof _envA.wind === 'number') ? _envA.wind : null,
+          rain: (typeof _envA.rain === 'number') ? _envA.rain
+            : ((typeof _envA.rainHi === 'number') ? _envA.rainHi : null),
+          uvi: null,
+        },
+        days: [],
+      };
+    }
   }
   // A payload with no `current` block is not the only possible source: the card
   // can hand over a unified reading (wxAll) that carries temp/feel/wind/rain/uvi
   // and no payload at all. That reading is a complete answer on its own — the
   // banner states it — so it must not be discarded here.
   var _allOkay = !!(_cardWxAll && typeof _cardWxAll.temp === 'number');
-  if (!_wxUsable(wx) && !_allOkay) return pills;
+  if (!wx && !_allOkay) return pills;
   var cur = (wx && wx.current && typeof wx.current === 'object') ? wx.current : null;
 
   // The scope's own figures. wxAll is the card's fallback when a payload

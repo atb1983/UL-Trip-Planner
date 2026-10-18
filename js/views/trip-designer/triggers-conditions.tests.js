@@ -415,6 +415,101 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
   assert(html.indexOf('>20°C<') === -1, 'the live current high (20°C) is never a scope pill');
 }
 
+// ─── 6d. The DESIGNER's own payload is FLAT — and must still paint pills ───
+//
+// `window.__tdLastWeatherData` is written by tdMapWeatherToPreviewShape():
+// temp / wind / rain / uvi sit at the TOP LEVEL and `days` is null when the
+// provider stated no day rows. The strip used to accept only `{ current, days }`,
+// so every payload the designer itself publishes was rejected — Min Temp, Max
+// Temp, Windy and Rainy all vanished while the gear pack beside it stated
+// 16° / 20° / 17 km/h / 100% (user report 2026-10-18).
+{
+  const sb = buildSandbox({}).sandbox;
+  const state = Object.assign(startedTrip(), { startDate: '2026-08-10T09:00', durationDays: 1 });
+  sb.tdEnvScopeAggregate = function () {
+    return { wxRaw: null, dayIdx: -1, isNow: true, scopeAgg: null, subDayAgg: null };
+  };
+  sb.window.__tdLastWeatherData = {
+    temp: 20, tempMin: 16, tempMax: 20, wind: 17, rain: 100, days: null,
+  };
+  const html = refresh(sb, state);
+  assert(html.indexOf('>Min Temp</span><span class="td-fc-v" style="color:#fcd34d;">16°C<') !== -1,
+    'a FLAT __tdLastWeatherData states Min Temp from its tempMin (16\u00b0C)');
+  assert(html.indexOf('>Max Temp</span>') !== -1 && html.indexOf('>20°C<') !== -1,
+    'and Max Temp from its tempMax (20\u00b0C)');
+  assert(html.indexOf('>Windy</span>') !== -1 && html.indexOf('>17 km/h<') !== -1,
+    'and Windy from its wind (17 km/h)');
+  assert(html.indexOf('>Rainy</span>') !== -1 && html.indexOf('>100%<') !== -1,
+    'and Rainy from its rain (100%)');
+
+  // A flat payload that states only a temperature is still a reading: the
+  // single value answers both ends rather than dropping the pills.
+  sb.window.__tdLastWeatherData = { temp: 21, days: null };
+  const onlyTemp = refresh(sb, state);
+  assert(onlyTemp.indexOf('>Min Temp</span>') !== -1 && onlyTemp.indexOf('>21°C<') !== -1,
+    'a flat payload with only `temp` still states the temperature pills');
+}
+
+// ─── 6e. No place payload at all → the trip's own ENVELOPE answers ─────────
+//
+// The envelope is the route-wide reading the gear pack and the Trip Score are
+// built from. With no card payload and no service answer the strip used to be
+// the only surface on screen with no weather, under a pack card that stated the
+// band (user report 2026-10-18). It is a FALLBACK: a payload that exists always
+// wins, or the strip would contradict the card above it.
+{
+  const sb = buildSandbox({}).sandbox;
+  const state = Object.assign(startedTrip(), { startDate: '2026-08-10T09:00', durationDays: 1 });
+  sb.tdEnvScopeAggregate = function () {
+    return { wxRaw: null, dayIdx: -1, isNow: true, scopeAgg: null, subDayAgg: null };
+  };
+  sb.window.__tdLastWeatherData = null;
+  sb.window.__tdWeatherService = null;
+  sb.window.__tdTripEnvelope = {
+    lo: 4, hi: 31, wind: 44, rainHi: 80,
+    // Far days stay in the whole-trip range but are deliberately NOT what a
+    // pack is built for — the ACTIONABLE tier is the band to state.
+    actionable: { lo: 16, hi: 20, wind: 17, rain: 100 },
+  };
+  let html = refresh(sb, state);
+  assert(html.indexOf('>Min Temp</span>') !== -1 && html.indexOf('>16°C<') !== -1,
+    'the envelope ACTIONABLE low (16\u00b0C) becomes Min Temp, not the whole-trip low (4\u00b0C)');
+  assert(html.indexOf('>20°C<') !== -1, 'and its high (20\u00b0C) becomes Max Temp');
+  assert(html.indexOf('>17 km/h<') !== -1, 'Windy states the actionable peak wind');
+  assert(html.indexOf('>100%<') !== -1, 'Rainy states the actionable peak probability');
+
+  // Precedence: a place payload on screen wins — the envelope covers the whole
+  // route while the card states one place, and the strip must not contradict it.
+  sb.window.__tdLastWeatherData = { temp: 6, tempMin: 2, tempMax: 6, wind: 3, rain: 0, days: null };
+  html = refresh(sb, state);
+  assert(html.indexOf('>2°C<') !== -1 && html.indexOf('>6°C<') !== -1,
+    'a place payload wins over the envelope (Min 2\u00b0C / Max 6\u00b0C)');
+  assert(html.indexOf('>16°C<') === -1 && html.indexOf('>100%<') === -1,
+    'and the envelope never leaks a pill beside it');
+}
+
+// ─── 6f. Source: the strip repaints when a weather source lands ────────────
+//
+// The envelope and the forecast resolve AFTER the first paint, and the render
+// pipeline only re-runs this function when the Conditions card repaints. The
+// strip subscribes to the same announcements every other weather reader uses,
+// and resolves the element at EVENT time (a re-mount replaces it).
+{
+  const src = fs.readFileSync(path.join(DESIGNER_DIR, 'triggers.mjs'), 'utf8');
+  assert(/window\.addEventListener\(events\[i\], handler\)/.test(src)
+      && /'td:weather-updated'/.test(src)
+      && /'weather:updated'/.test(src)
+      && /'td:trip-envelope-updated'/.test(src),
+    'the strip binds one handler to the weather/envelope announcements');
+  assert(/var _tdDetailConditionsSyncBound = false;/.test(src),
+    'the binding is module-scoped (no new window global) and happens once');
+  const syncFn = src.slice(src.indexOf('function _tdWireDetailConditionsSync'));
+  assert(/document\.getElementById\('td-detail-conditions'\)/.test(syncFn),
+    'the handler resolves the strip at event time, never a captured node');
+  assert(/tdRefreshDetailConditions\(document, null, wxNow \? \{ wx: wxNow \} : null\)/.test(syncFn),
+    'and repaints through the SAME function, handing over the payload that landed');
+}
+
 // ─── 7. Source: the strip derives risks and escapes through the one owner ──
 {
   const src = fs.readFileSync(path.join(DESIGNER_DIR, 'triggers.mjs'), 'utf8');
