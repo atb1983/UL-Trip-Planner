@@ -555,7 +555,7 @@
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
           + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-print>' + _ico('map') + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-print>' + '🖨️' + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
           + '</div>'
         : '')
@@ -1963,6 +1963,54 @@
       ? _t('panel.calendar.exported', 'Exported {n} upcoming trip(s) as .ics.').replace('{n}', String(n))
       : _t('panel.calendar.exportNothing', 'No upcoming trip to export.'), n ? 'success' : 'info');
   }
+  /** A standalone print popup: opens a new window carrying ONLY the calendar
+   *  panel (no shell chrome), with print-optimised CSS, and prints it. The old
+   *  `window.print()` printed the whole app page — header, nav, sidebars — which
+   *  squeezed the calendar into nothing and produced a blank-looking PDF. */
+  function _printHtml() {
+    var panel = _shellHtml();
+    var css = [
+      '@page { margin: 14mm; }',
+      'body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; font-size: 12px; }',
+      '.cp-panel { background: #fff; color: #000; }',
+      '.cp-panel * { color: #000 !important; border-color: #000 !important; }',
+      '.cp-hero-acts, .cp-hero-tools, .cp-offline, .cp-menu-wrap, .cp-daypanel,',
+      '.cp-form, .cp-nav, .cp-picker, .cp-view-toggle { display: none !important; }',
+      '.cp-hero { background: none !important; border: none !important; margin: 0 0 10px 0 !important; padding: 0 !important; }',
+      '.cp-hero-title { font-size: 18px; font-weight: bold; }',
+      '.cp-hero-sub { font-size: 12px; }',
+      '.cp-grid { gap: 2px; }',
+      '.cp-dow, .cp-week-cells { gap: 2px; }',
+      '.cp-day { min-height: 70px; padding: 3px; border: 1px solid #000; background: #fff; page-break-inside: avoid; }',
+      '.cp-day-num { color: #000 !important; font-size: 12px; font-weight: bold; }',
+      '.cp-day.is-today { border: 2px solid #000; }',
+      '.cp-day.is-out { opacity: 0.3; }',
+      '.cp-pill { display: inline-block !important; border: 1px solid #000 !important; background: #fff !important; color: #000 !important; font-size: 10px; padding: 1px 4px; margin: 1px; }',
+      '.cp-pill-dot { display: none !important; }',
+      '.cp-span { display: inline-block !important; border: 1px solid #000 !important; background: #fff !important; color: #000 !important; font-size: 10px; padding: 1px 2px; }',
+      '.cp-span-nm { color: #000 !important; }',
+      '.cp-week { gap: 2px; }',
+      '.cp-week-cells--tall .cp-day { min-height: 150px; }',
+      '.cp-grid--week .cp-week-cells--tall .cp-day { min-height: 180px; }',
+    ].join('\n');
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'
+      + _esc(_t('panel.calendar.title', 'Calendar')) + '</title>'
+      + '<style>' + css + '</style>'
+      + '</head><body>' + panel + '</body></html>';
+    return html;
+  }
+  function _openPrintPopup(slot) {
+    if (typeof window === 'undefined' || typeof window.open !== 'function') return;
+    var printWin = window.open('', '_blank', 'width=900,height=700');
+    if (!printWin) return;
+    try {
+      printWin.document.open();
+      printWin.document.write(_printHtml());
+      printWin.document.close();
+      printWin.focus();
+      try { printWin.print(); } catch (_) { /* print may be blocked — the window is still usable */ }
+    } catch (_) { /* popup blocked — nothing more we can do */ }
+  }
   /** The shared create gate + the designer's own mount seam (see the header):
    *  the calendar opens the designer ON THE DAY THE USER CLICKED and writes no
    *  draft of its own. */
@@ -2016,7 +2064,7 @@
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
     if (hit('[data-cp-today]')) { _goToday(slot, '[data-cp-today]'); return; }
     if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
-    if (hit('[data-cp-print]')) { _menuOpen = false; _paint(slot); if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); return; }
+    if (hit('[data-cp-print]')) { _menuOpen = false; _paint(slot); _openPrintPopup(slot); return; }
     if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }
     if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1, '[data-cp-next]'); return; }
     if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
