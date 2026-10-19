@@ -947,10 +947,26 @@
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
     var meta = '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
       .replace('{chosen}', String(plan.chosen.kcalPerDay)).replace('{target}', String(plan.kcalPerDay))) + '</strong>';
-    var h = '';
+    // How much of a day the picks actually cover: the card's headline. A number
+    // in the head said "1,450 / 2,350 kcal" and left the reader to do the
+    // arithmetic; the bar makes the gap the first thing you see.
+    var pct = plan.kcalPerDay > 0 ? Math.round((plan.chosen.kcalPerDay / plan.kcalPerDay) * 100) : 0;
+    var fill = Math.max(0, Math.min(100, pct));
+    var tone = pct >= 100 ? ' is-full' : (pct >= 60 ? '' : ' is-low');
+    var progress = '<div class="hnp-progress' + tone + '" role="img" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day’s calories covered').replace('{pct}', String(pct))) + '">' +
+        // A custom property, not a width in the markup: the fill is painted by
+        // the stylesheet (the same pattern the hydration orb uses).
+        '<span class="hnp-progress-fill" style="--hnp-pct:' + fill + '%"></span>' +
+      '</div>' +
+      '<div class="hnp-progress-meta">' +
+        '<span class="hnp-progress-pct">' + pct + '%</span>' +
+        '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
+      '</div>';
+    var h = progress;
     if (!ids.length) {
       return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-        '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')) + '</div>');
+        h + '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')) + '</div>');
     }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -1148,41 +1164,56 @@
       cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '', _slotsHtml(plan));
       cards += _chosenHtml(plan, chosen);
     }
-    cards += _libraryHtml();
-    // The shopping tab only exists when it can say something: a list, or a plan
-    // that makes "pick a few meals" the next step. With a broken planner and
-    // nothing picked it would be a tab of guidance for a step that is blocked,
-    // so the panel stays single-surface instead of offering a dead second tab.
+    // THREE tabs, one job each: planning (the plan + this trip's picks), the
+    // user's own library (its own surface, not a footnote under the plan), and
+    // the shopping list. The shopping tab only exists when it can say
+    // something; with a broken planner and nothing picked it would be a tab of
+    // guidance for a step that is blocked.
     var showShop = !!(plan || shopItems.length);
-    var activeTab = showShop ? _activeTab : 'plan';
-    var planPanel = '<div class="hnp-body" id="hnp-tab-plan" role="tabpanel" data-hnp-tabpanel="plan"' +
-      (showShop ? ' aria-labelledby="hnp-tabbtn-plan"' : '') +
-      (activeTab === 'plan' ? '' : ' hidden') + '>' + cards + '</div>';
-    var shopPanel = showShop
-      ? '<div class="hnp-body" id="hnp-tab-shop" role="tabpanel" data-hnp-tabpanel="shop"' +
-          ' aria-labelledby="hnp-tabbtn-shop"' + (activeTab === 'shop' ? '' : ' hidden') + '>' +
-          _shopHtml(shopItems, pantry, shopping) + '</div>'
-      : '';
-    h += (showShop ? _tabsHtml(shopItems, pantry, shopping) : '') + planPanel + shopPanel;
+    var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
+    var panel = function (name, inner) {
+      return '<div class="hnp-body" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
+        ' aria-labelledby="hnp-tabbtn-' + name + '"' + (activeTab === name ? '' : ' hidden') + '>' + inner + '</div>';
+    };
+    var shopCards = showShop ? _shopHtml(shopItems, pantry, shopping) : '';
+    h += _tabsHtml(shopCards, chosen, activeTab) +
+      panel('plan', cards) +
+      panel('library', _libraryHtml()) +
+      (showShop ? panel('shop', shopCards) : '');
     return h + _footHtml(slot, chosen, hasTrip);
   }
 
   /**
    * The tab strip. Real tab semantics (roving tabindex + arrow keys, wired in
-   * `mount`) rather than two toggle buttons: a screen reader announces "tab 1
-   * of 2", and the panel below is its `aria-labelledby` tabpanel.
+   * `mount`) rather than toggle buttons: a screen reader announces "tab 1
+   * of 3", and each panel below is its `aria-labelledby` tabpanel.
    *
-   * The shopping tab carries the OUTSTANDING count — the number that decides
-   * whether the tab is worth opening at all, not the total on the list.
+   * Every tab carries a COUNT, because a count is what makes a tab worth
+   * opening: how many meals this trip carries (plan), how many meals of your
+   * own (library), and how many ingredients are still to buy (shopping) — the
+   * OUTSTANDING number, not the total on the list.
    */
-  function _tabsHtml(items, pantry, shopping) {
-    var left = 0;
-    for (var i = 0; i < items.length; i++) {
-      var key = items[i].key;
-      if (!pantry[key] && shopping[key] !== 'got') left++;
+  function _tabsHtml(shopCards, chosen, active) {
+    var served = 0;
+    var ids = Object.keys(chosen || {});
+    for (var i = 0; i < ids.length; i++) served += Number(chosen[ids[i]]) || 0;
+    var M = _meals();
+    var mine = [];
+    try { mine = (M && typeof M.listUserMeals === 'function') ? (M.listUserMeals() || []) : []; } catch (_) { mine = []; }
+    // The shop badge is computed where the list is: a zero would be a lie only
+    // if the tab had nothing to open, and the tab is not rendered then at all.
+    var shopLeft = 0;
+    if (shopCards) {
+      var tripKey = _tripKey();
+      var pantry = M ? M.getPantry(tripKey) : {};
+      var shopping = M ? M.getShopping(tripKey) : {};
+      var items = _shopItems(chosen);
+      for (var s = 0; s < items.length; s++) {
+        if (!pantry[items[s].key] && shopping[items[s].key] !== 'got') shopLeft++;
+      }
     }
     var tab = function (name, label, badge) {
-      var on = _activeTab === name;
+      var on = (active || 'plan') === name;
       return '<button type="button" class="hnp-tab' + (on ? ' is-active' : '') + '"' +
         ' role="tab" id="hnp-tabbtn-' + name + '" data-hnp-tab="' + name + '"' +
         ' aria-selected="' + (on ? 'true' : 'false') + '"' +
@@ -1194,8 +1225,9 @@
     };
     return '<div class="hnp-tabs" role="tablist" aria-label="' +
         _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' +
-      tab('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '') +
-      tab('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), left ? String(left) : '') +
+      tab('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), served ? String(served) : '') +
+      tab('library', _t('panel.hydrationNutrition.libraryTitle', 'My meals'), mine.length ? String(mine.length) : '') +
+      (shopCards ? tab('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), shopLeft ? String(shopLeft) : '') : '') +
       '</div>';
   }
 
@@ -1442,9 +1474,35 @@
         _esc(_slotName(s)) + '</option>';
     }).join('');
     var kind = (meal && meal.kind) === 'hot' ? 'hot' : 'cold';
+    var slotVal = (meal && meal.slot) || 'breakfast';
+    var iconVal = (meal && meal.icon) || '';
+    // A row of usual suspects instead of a bare text box for one emoji — the
+    // field stays free-text (a custom glyph is still allowed), these are the
+    // one-tap choices.
+    var ICON_PICKS = ['🍽️', '🥣', '🍫', '🌯', '🍜', '🥜', '🥤', '🍚'];
+    var kcalVal = meal && meal.kcal ? String(meal.kcal) : '';
     var bodyHtml = '<form class="hnp-form" id="hnp-meal-form" novalidate>' +
+      // The preview is decorative: every value it mirrors is in a real field
+      // right below, so it is hidden from assistive tech (no double reading and
+      // no live-region chatter on every keystroke).
+      '<div class="hnp-meal-head" id="hnp-m-preview-head" aria-hidden="true">' +
+        '<span class="hnp-meal-preview" id="hnp-m-preview">' + _esc(iconVal || '🍽️') + '</span>' +
+        '<span class="hnp-meal-preview-copy">' +
+          '<span class="hnp-meal-preview-name" id="hnp-m-preview-name">' +
+            _esc(nameVal || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal')) + '</span>' +
+          '<span class="hnp-meal-preview-meta" id="hnp-m-preview-meta">' +
+            _esc(_slotName(slotVal)) + ' · ' +
+            _esc(kind === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) +
+          '</span>' +
+        '</span>' +
+        '<span class="hnp-meal-preview-kcal" id="hnp-m-preview-kcal">' +
+          _esc(kcalVal ? kcalVal + ' kcal' : '— kcal') + '</span>' +
+      '</div>' +
+      '<div class="hnp-form-sec"><span>' + _esc(_t('panel.hydrationNutrition.sectionMeal', 'The meal')) + '</span></div>' +
       '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldName', 'Meal name')) + '</span>' +
-        '<input id="hnp-m-name" name="name" type="text" maxlength="80" autocomplete="off" value="' + _esc(nameVal) + '" /></label>' +
+        '<input id="hnp-m-name" name="name" type="text" maxlength="80" autocomplete="off"' +
+          ' placeholder="' + _esc(_t('panel.hydrationNutrition.fieldNameHint', 'e.g. Overnight oats & nut butter')) + '"' +
+          ' value="' + _esc(nameVal) + '" /></label>' +
       '<div class="hnp-field-row">' +
         '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSlot', 'When')) + '</span>' +
           '<select id="hnp-m-slot">' + slotOptions + '</select></label>' +
@@ -1456,16 +1514,36 @@
       '</div>' +
       '<div class="hnp-field-row">' +
         '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldKcal', 'kcal per serving')) + '</span>' +
-          '<input id="hnp-m-kcal" type="number" min="1" max="10000" inputmode="numeric" value="' + _esc(meal && meal.kcal ? meal.kcal : '') + '" /></label>' +
+          '<span class="hnp-input-wrap">' +
+            '<input id="hnp-m-kcal" type="number" min="1" max="10000" inputmode="numeric" value="' + _esc(kcalVal) + '" />' +
+            '<span class="hnp-input-unit" aria-hidden="true">kcal</span></span></label>' +
         '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldGrams', 'grams per serving')) + '</span>' +
-          '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(meal && meal.grams ? meal.grams : '') + '" /></label>' +
-        '<label class="hnp-field hnp-field--icon"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
-          '<input id="hnp-m-icon" type="text" maxlength="8" autocomplete="off" value="' + _esc((meal && meal.icon) || '') + '" /></label>' +
+          '<span class="hnp-input-wrap">' +
+            '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(meal && meal.grams ? meal.grams : '') + '" />' +
+            '<span class="hnp-input-unit" aria-hidden="true">g</span></span></label>' +
       '</div>' +
+      '<div class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
+        '<div class="hnp-icon-picks" role="group" aria-label="' +
+            _esc(_t('panel.hydrationNutrition.fieldIconPick', 'Pick an icon')) + '">' +
+          ICON_PICKS.map(function (glyph) {
+            return '<button type="button" class="hnp-icon-pick" data-hnp-icon-pick="' + _esc(glyph) + '"' +
+              ' aria-pressed="' + (glyph === iconVal ? 'true' : 'false') + '"' +
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.useIconAria', 'Use {icon} as the meal icon').replace('{icon}', glyph)) + '">' +
+              _esc(glyph) + '</button>';
+          }).join('') +
+          '<label class="hnp-field hnp-field--icon"><span>' +
+            _esc(_t('panel.hydrationNutrition.fieldIconCustom', 'Or type one')) + '</span>' +
+            '<input id="hnp-m-icon" type="text" maxlength="8" autocomplete="off" value="' + _esc(iconVal) + '" /></label>' +
+        '</div></div>' +
+      '<div class="hnp-form-sec"><span>' + _esc(_t('panel.hydrationNutrition.sectionRecipe', 'Recipe')) + '</span></div>' +
       '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIngredients', 'Ingredients — one per line')) + '</span>' +
-        '<textarea id="hnp-m-ing" rows="3">' + _esc((en.ingredients || []).join('\n')) + '</textarea></label>' +
+        '<textarea id="hnp-m-ing" rows="3" placeholder="' +
+          _esc(_t('panel.hydrationNutrition.fieldIngredientsHint', '60 g rolled oats · 2 tbsp nut butter')) + '">' +
+          _esc((en.ingredients || []).join('\n')) + '</textarea></label>' +
       '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSteps', 'Method — one step per line')) + '</span>' +
-        '<textarea id="hnp-m-steps" rows="3">' + _esc((en.steps || []).join('\n')) + '</textarea></label>' +
+        '<textarea id="hnp-m-steps" rows="3" placeholder="' +
+          _esc(_t('panel.hydrationNutrition.fieldStepsHint', 'Mix everything in a jar · Leave overnight')) + '">' +
+          _esc((en.steps || []).join('\n')) + '</textarea></label>' +
       '<div class="hnp-form-err" id="hnp-m-err" role="status" aria-live="polite"></div>' +
       '<div class="hnp-form-acts">' +
         '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-form-cancel="1">' +
@@ -1489,9 +1567,42 @@
     if (!overlay || typeof overlay.addEventListener !== 'function') return;
     var close = function () { try { window.globalCloseSharedModal('hnp-meal-dialog'); } catch (_) { /* already gone */ } };
     var val = function (id) { var el = overlay.querySelector('#' + id); return el ? String(el.value || '') : ''; };
+    /**
+     * Mirror the typed meal back at the top of the form — the icon, the name,
+     * the slot/type line and the kcal chip. It is what makes the dialog read as
+     * "this meal" while filling it in instead of as an unlabelled spreadsheet.
+     */
+    var paintPreview = function () {
+      var icon = val('hnp-m-icon').trim() || '🍽️';
+      var iconEl = overlay.querySelector('#hnp-m-preview');
+      if (iconEl) iconEl.textContent = icon;
+      var nameEl = overlay.querySelector('#hnp-m-preview-name');
+      if (nameEl) nameEl.textContent = val('hnp-m-name').trim() || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
+      var metaEl = overlay.querySelector('#hnp-m-preview-meta');
+      if (metaEl) {
+        metaEl.textContent = _slotName(val('hnp-m-slot') || 'breakfast') + ' · ' +
+          (val('hnp-m-kind') === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal'));
+      }
+      var kcal = Math.round(Number(val('hnp-m-kcal')));
+      var kcalEl = overlay.querySelector('#hnp-m-preview-kcal');
+      if (kcalEl) kcalEl.textContent = (isFinite(kcal) && kcal > 0 ? kcal.toLocaleString() + ' kcal' : '— kcal');
+      var picks = overlay.querySelectorAll('[data-hnp-icon-pick]');
+      for (var i = 0; i < picks.length; i++) {
+        picks[i].setAttribute('aria-pressed', picks[i].getAttribute('data-hnp-icon-pick') === icon ? 'true' : 'false');
+      }
+    };
+    overlay.addEventListener('input', paintPreview);
+    overlay.addEventListener('change', paintPreview);
     overlay.addEventListener('click', function (event) {
       var t = event.target;
-      if (t && typeof t.closest === 'function' && t.closest('[data-hnp-form-cancel]')) close();
+      if (!t || typeof t.closest !== 'function') return;
+      if (t.closest('[data-hnp-form-cancel]')) { close(); return; }
+      var pick = t.closest('[data-hnp-icon-pick]');
+      if (pick) {
+        var iconInput = overlay.querySelector('#hnp-m-icon');
+        if (iconInput) iconInput.value = pick.getAttribute('data-hnp-icon-pick') || '';
+        paintPreview();
+      }
     });
     overlay.addEventListener('submit', function (event) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
@@ -1612,7 +1723,7 @@
      * work and keeps the tab order inside the strip.
      */
     var applyTab = function (name, focusBtn) {
-      _activeTab = (name === 'shop') ? 'shop' : 'plan';
+      _activeTab = (name === 'shop' || name === 'library') ? name : 'plan';
       var buttons = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tab]') : [];
       for (var i = 0; i < buttons.length; i++) {
         var btn = buttons[i];
@@ -2046,8 +2157,8 @@
         return;
       }
       if (!target || typeof target.closest !== 'function' || !target.closest('[data-hnp-tab]')) return;
-      var order = ['plan', 'shop'];
-      var i = order.indexOf(_activeTab);
+      var order = ['plan', 'library', 'shop'];
+      var i = Math.max(0, order.indexOf(_activeTab));
       if (event.key === 'ArrowRight') i = (i + 1) % order.length;
       else if (event.key === 'ArrowLeft') i = (i - 1 + order.length) % order.length;
       else if (event.key === 'Home') i = 0;

@@ -211,7 +211,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp]')).toBeVisible();
   });
 
-  test('the plan and the shopping list are tabs, not one long column', async ({ page }) => {
+  test('plan, my meals and the shopping list are tabs, not one long column', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
@@ -219,19 +219,49 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(strip).toBeVisible();
     await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
 
+    // Three tabs, each with a count: the trip's picks, the user's own meals,
+    // and the list still to buy.
+    await expect(page.locator('#hnp-tabbtn-library')).toBeVisible();
+    await expect(page.locator('#hnp-tabbtn-library .hnp-tab-count')).toHaveText('2');
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count')).toHaveText('2');
+
+    // My meals has its own surface now — not a footnote under the plan.
+    await expect(page.locator('#hnp-tab-library')).toBeHidden();
+    await expect(page.locator('#hnp-tab-plan .hnp-card--library')).toHaveCount(0);
+
     // The shopping list is NOT below the plan: it is a hidden sibling panel.
     await expect(page.locator('#hnp-tab-plan')).toBeVisible();
     await expect(page.locator('#hnp-tab-shop')).toBeHidden();
     await expect(page.locator('.hnp-card--shop')).toBeHidden();
 
+    // "On this trip" opens with a coverage bar, painted from --hnp-pct.
+    const bar = page.locator('#hnp-tab-plan .hnp-progress');
+    await expect(bar).toBeVisible();
+    const fill = await bar.evaluate((el) => {
+      const track = el.getBoundingClientRect().width;
+      const span = el.querySelector('.hnp-progress-fill').getBoundingClientRect().width;
+      return { track, span, pct: el.querySelector('.hnp-progress-fill').style.getPropertyValue('--hnp-pct') };
+    });
+    expect(fill.track).toBeGreaterThan(0);
+    expect(fill.span).toBeGreaterThan(0);
+    expect(fill.span).toBeLessThanOrEqual(fill.track + 1);
+    expect(fill.pct).toMatch(/%$/);
+
+    await page.locator('#hnp-tabbtn-library').click();
+    await expect(page.locator('#hnp-tab-library')).toBeVisible();
+    await expect(page.locator('#hnp-tab-library .hnp-card--library')).toBeVisible();
+    await expect(page.locator('#hnp-tab-plan')).toBeHidden();
+
     await page.locator('#hnp-tabbtn-shop').click();
     await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#hnp-tab-shop')).toBeVisible();
-    await expect(page.locator('#hnp-tab-plan')).toBeHidden();
+    await expect(page.locator('#hnp-tab-library')).toBeHidden();
     await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
 
-    // Arrow keys move between the two, and Enter/Space are not needed.
+    // Arrow keys walk the strip, and Enter/Space are not needed.
     await page.locator('#hnp-tabbtn-shop').press('ArrowLeft');
+    await expect(page.locator('#hnp-tabbtn-library')).toHaveAttribute('aria-selected', 'true');
+    await page.locator('#hnp-tabbtn-library').press('ArrowLeft');
     await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#hnp-tab-plan')).toBeVisible();
 
@@ -309,6 +339,25 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(look.inputPadding).toBe('9px');
     expect(look.rowBg).not.toBe('rgba(0, 0, 0, 0)');
     expect(look.actsBorder).toBe('1px');
+
+    // The preview follows the typed meal, and an icon shortcut fills the field.
+    await expect(page.locator('#hnp-m-preview-name')).toHaveText('Untitled meal');
+    await page.fill('#hnp-m-name', 'Chia pudding');
+    await page.fill('#hnp-m-kcal', '380');
+    await expect(page.locator('#hnp-m-preview-name')).toHaveText('Chia pudding');
+    await expect(page.locator('#hnp-m-preview-kcal')).toHaveText('380 kcal');
+    await page.locator('[data-hnp-icon-pick="🥣"]').click();
+    await expect(page.locator('#hnp-m-icon')).toHaveValue('🥣');
+    await expect(page.locator('#hnp-m-preview')).toHaveText('🥣');
+    await expect(page.locator('[data-hnp-icon-pick="🥣"]')).toHaveAttribute('aria-pressed', 'true');
+    // The number fields state their unit, and the preview is tinted like the
+    // hero (a plain box would mean the overlay missed these rules).
+    const units = await page.evaluate(() => ({
+      unit: document.querySelector('.hnp-input-unit').textContent,
+      previewBg: getComputedStyle(document.querySelector('.hnp-meal-head')).backgroundImage,
+    }));
+    expect(units.unit.toLowerCase()).toBe('kcal');
+    expect(units.previewBg).toContain('gradient');
   });
 
   test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {
