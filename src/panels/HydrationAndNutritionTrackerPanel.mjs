@@ -81,6 +81,19 @@
   // How the meal plan is laid out (session only): one section per meal time, or
   // one section per trip day. A view choice — it never changes what is stored.
   var _groupBy = 'slot';   // slot | day
+  // ── No-trip SIMULATOR (session only) ────────────────────────────────────
+  // Without a created trip the panel used to be a dead end: targets dashed out
+  // and only the library to manage. The simulator gives it a live plan from
+  // five cheap inputs — the same shape the Gear Optimizer's simulator uses —
+  // and NOTHING here is written: no selection, no day plan, no pack row. The
+  // numbers are derived through the trip's own scenario engine, so creating
+  // the trip afterwards reproduces them.
+  var _simDays = 2;        // 1..7
+  var _simTemp = 'mild';   // cool | mild | warm | hot
+  var _simActivity = 'hike';
+  var _simIntensity = 'moderate';
+  var _simPeople = 1;      // 1..4
+  var _SIM_DAYS = [1, 2, 3, 4, 5, 6, 7];
   // Plan toolbar state (session only). A filter narrows what the planner
   // OFFERS; it never changes what is stored — the trip's picks stay whole.
   var _planQuery = '';
@@ -440,6 +453,37 @@
     } catch (_) { return null; }
   }
 
+  /**
+   * The simulator's scenario, built through the SAME engine a real trip uses.
+   *
+   * `resupplyDays` is what makes it multi-day (the engine splits nights and
+   * edges from it), and companions are ordinary selected participants so the
+   * party totals are real rather than a multiplier someone invented here.
+   * Returns null when the engine is not loaded — the card then stays hidden.
+   */
+  function _simScenario() {
+    try {
+      var calc = _scenarioBridge();
+      if (!calc || typeof calc.calculate !== 'function') return null;
+      var participants = [];
+      for (var i = 1; i < _simPeople; i++) {
+        participants.push({ id: 'sim-' + i, name: 'Companion ' + i, selected: true, weight: 68 });
+      }
+      // `calculate` normalizes its own input, and `normalizeScenario` DROPS
+      // fields it does not model — `resupplyDays` among them. Passing the
+      // normalized copy therefore lost the day count and planned every scenario
+      // as one 8h outing (measured: 2 days and 5 days both carried 0.75 kg).
+      return calc.calculate({
+        duration: 8,
+        resupplyDays: Math.max(1, Math.round(_simDays)),
+        activity: _simActivity,
+        intensity: _simIntensity,
+        temperature: _simTemp,
+        participants: participants
+      });
+    } catch (_) { return null; }
+  }
+
   /** A hot meal needs a stove, which a day trip's pack does not carry. */
   function _hotAvailable() {
     try {
@@ -464,15 +508,26 @@
     var M = _meals();
     var P = _planner();
     if (!P || typeof P.deriveMealPlan !== 'function' || !M) return { plan: null, reason: 'engine-missing' };
-    var scen = _scenario();
+    // No trip yet -> the simulator's own scenario. The plan is derived from the
+    // SAME engine on the SAME inputs a real trip would give it, so what the user
+    // sees before planning is what they will see after creating the trip.
+    var sim = !_hasTrip();
+    var scen = sim ? _simScenario() : _scenario();
+    var days = sim ? _simDays : ((scen && scen.tripDays) || 1);
+    // The simulator's totals are for the WHOLE party; a meal plan is per person
+    // (nobody packs 9,400 kcal a day for themselves). One-person trips are
+    // unchanged — only a simulated crew is divided.
+    var calories = scen && scen.totalCalories;
+    if (sim && scen && _simPeople > 1) calories = scen.totalCalories / _simPeople;
     try {
       var plan = P.deriveMealPlan({
-        totalCalories: scen && scen.totalCalories,
+        totalCalories: calories,
         protein: scen && scen.protein,
-        tripDays: (scen && scen.tripDays) || 1,
+        tripDays: days,
         library: M.listLibrary(),
-        chosen: M.getSelection(_tripKey()),
-        hotAvailable: _hotAvailable(),
+        chosen: sim ? {} : M.getSelection(_tripKey()),
+        hotAvailable: sim ? (_simDays > 1) : _hotAvailable(),
+        tempKey: sim ? _simTemp : undefined,
         limit: 5
       });
       if (!plan) return { plan: null, reason: 'derive-failed' };
@@ -930,7 +985,9 @@
     var days = Math.max(1, Number(plan.days) || 1);
     // One day has one view: offering "Day" there would be a control that
     // changes nothing (measured before: clicking it repainted the same plan).
-    if (days > 1) {
+    // The simulator is the same case for a different reason — its days have no
+    // stored assignment, so it only ever renders meal times.
+    if (days > 1 && _hasTrip()) {
       var seg = function (value, label, icon) {
         var on = _groupBy === value;
         return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
@@ -999,7 +1056,9 @@
    */
   function _slotsHtml(plan) {
     var days = Math.max(1, Number(plan.days) || 1);
-    if (_groupBy === 'day' && days > 1) {
+    // The simulator has no stored day plan, so it always shows meal times: a
+    // "Day" section there would claim a plan the store does not hold.
+    if (_hasTrip() && _groupBy === 'day' && days > 1) {
       var h = '';
       for (var d = 0; d < days; d++) {
         h += '<div class="hnp-day">' +
@@ -1141,6 +1200,10 @@
     var h = '';
     var hotIdea = false;
     var dayTag = (dayIndex === null || dayIndex === undefined) ? null : Number(dayIndex);
+    // Simulated plan: ideas are for READING. There is no trip for a serving to
+    // belong to, so the add controls are not rendered at all rather than shown
+    // disabled — a disabled ＋ invites a click that never explains itself.
+    var simMode = !_hasTrip();
     var query = String(_planQuery || '').trim().toLowerCase();
     var tag = String(_planTag || '');
     var filtered = !!(query || tag);
@@ -1181,7 +1244,7 @@
         ideas.sort(function (a, c) { return _mealDisplayName(a.meal).localeCompare(_mealDisplayName(c.meal)); });
       }
       var addBest = '';
-      if (best && best.meal) {
+      if (best && best.meal && !simMode) {
         var bestCount = Math.max(1, Math.round(Number(best.servings) || 1));
         var bestName = _mealDisplayName(best.meal);
         var bestLabel = _t('panel.hydrationNutrition.addBestAria', 'Add the best option, {name} ({n} servings)')
@@ -1222,12 +1285,12 @@
               '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal</span>' +
               '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
             '</button>' +
-            '<button type="button" class="hnp-idea-add"' +
+            (simMode ? '' : '<button type="button" class="hnp-idea-add"' +
               (dayTag === null
                 ? ' data-hnp-add="' + _esc(meal.id) + '"'
                 : ' data-hnp-add-day="' + _esc(meal.id) + '" data-hnp-day="' + dayTag + '"') +
               ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>') +
             '</div>';
         }
         h += '</div>';
@@ -1406,9 +1469,103 @@
    * not loaded yet — reload" AT THE SAME TIME, with the engine loaded and a full
    * plan available: two contradicting statements, one of them false.
    */
+  /**
+   * The no-trip simulator: five inputs, live numbers, and a real plan below.
+   *
+   * It is deliberately NOT a trip form. Nothing is saved, so leaving the panel
+   * loses nothing and there is no half-created trip to come back to; the copy
+   * says so, and the footer still points at the one real action (plan a trip).
+   * Chips are buttons with `aria-pressed`, the same control the plan's tag
+   * filter uses, so the whole card is keyboard-operable without new widgets.
+   */
+  function _simHtml() {
+    var scen = _simScenario();
+    var chips = function (name, value, label, current, ariaLabel) {
+      var on = String(current) === String(value);
+      return '<button type="button" class="hnp-chip' + (on ? ' is-active' : '') + '"' +
+        ' data-hnp-sim="' + name + '" data-hnp-sim-value="' + _esc(String(value)) + '"' +
+        ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
+        (ariaLabel ? ' aria-label="' + _esc(ariaLabel) + '"' : '') + '>' + _esc(label) + '</button>';
+    };
+    var row = function (label, inner, ariaLabel) {
+      return '<div class="hnp-sim-row"><span class="hnp-sim-label">' + _esc(label) + '</span>' +
+        '<div class="hnp-sim-chips" role="group" aria-label="' + _esc(ariaLabel || label) + '">' + inner + '</div></div>';
+    };
+    var dayChips = '';
+    for (var i = 0; i < _SIM_DAYS.length; i++) {
+      var d = _SIM_DAYS[i];
+      dayChips += chips('days', d, d === 1
+        ? _t('panel.hydrationNutrition.simOneDay', '1 day')
+        : _t('panel.hydrationNutrition.simDays', '{n} days').replace('{n}', String(d)), _simDays);
+    }
+    var tempChips = '';
+    var temps = [['cool', _t('panel.hydrationNutrition.simCool', 'Cool'), '❄️'],
+      ['mild', _t('panel.hydrationNutrition.simMild', 'Mild'), '🌤️'],
+      ['warm', _t('panel.hydrationNutrition.simWarm', 'Warm'), '☀️'],
+      ['hot', _t('panel.hydrationNutrition.simHot', 'Hot'), '🔥']];
+    for (var t = 0; t < temps.length; t++) {
+      tempChips += chips('temp', temps[t][0], temps[t][2] + ' ' + temps[t][1], _simTemp);
+    }
+    var actChips = chips('activity', 'hike', '🥾 ' + _t('panel.hydrationNutrition.simHike', 'Hike'), _simActivity) +
+      chips('activity', 'run', '🏃 ' + _t('panel.hydrationNutrition.simRun', 'Run'), _simActivity) +
+      chips('activity', 'cycle', '🚴 ' + _t('panel.hydrationNutrition.simCycle', 'Cycle'), _simActivity);
+    var effortChips = chips('intensity', 'easy', _t('panel.hydrationNutrition.simEasy', 'Easy'), _simIntensity) +
+      chips('intensity', 'moderate', _t('panel.hydrationNutrition.simModerate', 'Moderate'), _simIntensity) +
+      chips('intensity', 'hard', _t('panel.hydrationNutrition.simHard', 'Hard'), _simIntensity);
+    var peopleChips = '';
+    for (var p = 1; p <= 4; p++) {
+      // A bare "3" reads as a number, not a party size: the accessible name
+      // says what it counts while the visible chip stays short.
+      peopleChips += chips('people', p, String(p), _simPeople,
+        _t('panel.hydrationNutrition.simPeopleAria', '{n} people').replace('{n}', String(p)));
+    }
+
+    // The live numbers: what ONE person eats and drinks a day, plus the food the
+    // whole party carries. The same three facts the trip hero shows, scoped to
+    // the party so a group is not silently planned as one person.
+    var stats = '';
+    if (scen && isFinite(Number(scen.totalCalories))) {
+      // The scenario's totals are for the WHOLE trip and party, so a "per day,
+      // per person" figure divides by both. Without the day divisor a 5-day
+      // scenario reported the same daily plate as a 2-day one — the label lied.
+      var days = Math.max(1, Math.round(_simDays));
+      var people = Math.max(1, _simPeople);
+      var perPerson = Math.round(Number(scen.totalCalories) / days / people);
+      var perPersonWater = (Number(scen.totalWater) / days / people).toFixed(1);
+      var food = (Number(scen.foodKg) || 0).toFixed(2);
+      var stat = function (icon, value, label) {
+        return '<span class="hnp-sim-stat"><span aria-hidden="true">' + icon + '</span>' +
+          '<strong>' + _esc(value) + '</strong> <span>' + _esc(label) + '</span></span>';
+      };
+      stats = '<div class="hnp-sim-stats">' +
+        stat('🔥', perPerson.toLocaleString(), _t('panel.hydrationNutrition.simKcalDay', 'kcal a day, per person')) +
+        stat('💧', perPersonWater, _t('panel.hydrationNutrition.simLitresDay', 'L a day, per person')) +
+        stat('🎒', food, _t('panel.hydrationNutrition.simFoodKg', 'kg of food to carry')) +
+        '</div>';
+    }
+
+    // The ANSWER comes first: the three live numbers sit under the hint, and
+    // the controls that change them sit below — a reader opens the card, sees
+    // what they would eat, and only then starts turning dials.
+    var body = '<div class="hnp-sim">' +
+      '<p class="hnp-sim-hint">' + _esc(_t('panel.hydrationNutrition.simHint',
+        'No trip yet? Change the scenario and the meal plan below follows. Nothing here is saved.')) + '</p>' +
+      stats +
+      row(_t('panel.hydrationNutrition.simLength', 'Length'), dayChips, _t('panel.hydrationNutrition.simLength', 'Length')) +
+      row(_t('panel.hydrationNutrition.simWeather', 'Weather'), tempChips, _t('panel.hydrationNutrition.simWeather', 'Weather')) +
+      row(_t('panel.hydrationNutrition.simActivity', 'Activity'), actChips + '<span class="hnp-sim-gap" aria-hidden="true"></span>' + effortChips,
+        _t('panel.hydrationNutrition.simActivity', 'Activity')) +
+      row(_t('panel.hydrationNutrition.simPeople', 'People'), peopleChips, _t('panel.hydrationNutrition.simPeople', 'People')) +
+      '</div>';
+    return _cardHtml('sim', _t('panel.hydrationNutrition.simTitle', 'Try a scenario'), '', body);
+  }
+
   function _bodyHtml(slot) {
     var hasTrip = _hasTrip();
-    var scen = _scenario();
+    // With no trip there is nothing to take a scenario FROM: the plan uses the
+    // simulator's own, and computing the DEFAULTS scenario here only to hide it
+    // would be work whose result is deliberately discarded.
+    var scen = hasTrip ? _scenario() : null;
     var result = _planResult();
     var plan = result.plan;
     var tripKey = _tripKey();
@@ -1432,9 +1589,24 @@
     // food for a trip that does not exist, and printing it under "No trip plan
     // yet" was the contradiction. There is nothing to plan and nothing to shop.
     if (!hasTrip) {
-      // Still a working surface: manage the library (add/edit/delete) and open
-      // any meal's details in the right inspector, even with nothing to plan.
-      h += '<div class="hnp-body">' + _libraryHtml() + '</div>';
+      // A live plan, not a dead end: the simulator derives one from five cheap
+      // inputs (nothing saved), so the panel answers "what would I eat?"
+      // before a trip exists. The plan is read-only here — a pick needs a trip
+      // to belong to, and inventing one would be a silent write.
+      h += '<div class="hnp-body">' + _simHtml();
+      if (plan) {
+        h += _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'),
+          '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.simPlanMeta', '{days} days · {kcal} kcal a day')
+            .replace('{days}', String(Math.max(1, Number(plan.days) || 1)))
+            .replace('{kcal}', (Number(plan.kcalPerDay) || 0).toLocaleString())) + '</strong>',
+          _slotsHtml(plan));
+      } else if (result.reason === 'engine-missing') {
+        h += _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'), '',
+          '<div class="hnp-hint">' + _esc(_engineLoad === 'failed'
+            ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
+            : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…')) + '</div>');
+      }
+      h += _libraryHtml() + '</div>';
       return h + _footHtml(slot, chosen, false);
     }
 
@@ -1544,7 +1716,7 @@
     var h = '';
     if (!slot) return h;
     if (!hasTrip) {
-      return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" data-hnp-plan-trip="1">' +
+      return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn hnp-plan-trip" data-hnp-plan-trip="1">' +
         '<span aria-hidden="true">🧭</span> ' + _esc(_t('panel.hydrationNutrition.planTripCta', 'Plan a trip')) + '</button>' +
         '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
     }
@@ -2057,7 +2229,7 @@
     var refresh = function () {
       var root = slotEl.querySelector('[data-hnp]');
       if (!root) return;
-      var focused = document.activeElement;
+      var focused = (typeof document !== 'undefined' && document) ? document.activeElement : null;
       var focusKey = null;
       if (focused && slotEl.contains(focused) && focused.getAttribute) {
         var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-pack', 'data-hnp-got', 'data-hnp-own'];
@@ -2333,6 +2505,21 @@
       if (target.closest('[data-hnp-import-meals]')) {
         var fileInput = slotEl.querySelector('[data-hnp-meal-file]');
         if (fileInput && typeof fileInput.click === 'function') fileInput.click();
+        return;
+      }
+
+      // Simulator chips: a scenario input, not a trip edit. Re-derive in place;
+      // nothing is written, so the card can be changed freely.
+      var simBtn = target.closest('[data-hnp-sim]');
+      if (simBtn) {
+        var simKey = simBtn.getAttribute('data-hnp-sim');
+        var simVal = String(simBtn.getAttribute('data-hnp-sim-value') || '');
+        if (simKey === 'days') _simDays = Math.max(1, Math.min(7, Math.round(Number(simVal) || 2)));
+        else if (simKey === 'people') _simPeople = Math.max(1, Math.min(4, Math.round(Number(simVal) || 1)));
+        else if (simKey === 'temp' && simVal) _simTemp = simVal;
+        else if (simKey === 'activity' && simVal) _simActivity = simVal;
+        else if (simKey === 'intensity' && simVal) _simIntensity = simVal;
+        refresh();
         return;
       }
 

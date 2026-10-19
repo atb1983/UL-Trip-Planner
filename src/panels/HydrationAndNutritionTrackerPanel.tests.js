@@ -232,6 +232,68 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
 });
 
 // ── 2. No trip: one statement, no invented targets, no second empty box ─────
+tester.group('no trip: the simulator derives a live plan from its own scenario', (t) => {
+  const scenarios = [];
+  const plans = [];
+  const bridge = {
+    normalizeScenario(d) { return d; },
+    readTripDraftScenario() { return {}; },
+    calculate(s) {
+      scenarios.push(s);
+      const people = 1 + (s.participants ? s.participants.length : 0);
+      return {
+        totalWater: 2.1 * people,
+        totalCalories: 2350 + 1000 * (people - 1),
+        electrolytes: 4 * people,
+        foodKg: 0.59 * people,
+        tripDays: s.resupplyDays,
+        protein: 90 * people,
+      };
+    },
+  };
+  const { api } = loadPanel({
+    storage: {},
+    bridges: {
+      MealLibrary: mkMealLibrary(),
+      MealPlanner: mkMealPlanner((input) => { plans.push(input); return mkPlan(); }),
+      HydrationScenarioCalculator: bridge,
+    },
+  });
+  const slot = mkRenderSlot();
+  api.mount(slot);
+  const simClick = (key, value) => slot.clickHandler({
+    target: { closest: (sel) => (sel === '[data-hnp-sim]'
+      ? { getAttribute: (k) => ({ 'data-hnp-sim': key, 'data-hnp-sim-value': String(value) }[k]) } : null) },
+  });
+
+  const simInputs = scenarios.filter((s) => s && s.resupplyDays);
+  t.assert(simInputs.length >= 1 && simInputs[0].resupplyDays === 2,
+    'the simulator hands the engine a day count, not a made-up single outing');
+  t.assert(plans.length && plans[0].tripDays === 2 && plans[0].totalCalories === 2350,
+    'the plan is derived for those days at one person\u2019s calories');
+
+  simClick('days', 5);
+  t.assert(plans[plans.length - 1].tripDays === 5,
+    'changing the length re-derives the plan for that many days');
+
+  simClick('people', 3);
+  const withCrew = plans[plans.length - 1];
+  t.assert(withCrew.totalCalories === Math.round((2350 + 2000) / 3),
+    'a group is split per person, so the meal plan is not 3x one person\u2019s food');
+  t.assert(scenarios[scenarios.length - 1].participants.length === 2,
+    'companions reach the engine as real participants');
+  t.assert(scenarios.length > 1, 'the plan and the numbers share one scenario builder');
+
+  simClick('temp', 'hot');
+  t.assert(scenarios[scenarios.length - 1].temperature === 'hot',
+    'the weather chip changes the scenario');
+  const html = api.getContent();
+  t.assert(/data-hnp-sim="temp" data-hnp-sim-value="hot" aria-pressed="true"/.test(html),
+    'the chosen chips report themselves after the repaint');
+  t.assert(html.indexOf('kcal a day, per person') !== -1,
+    'the live numbers name their unit (per person), not a bare number');
+});
+
 tester.group('no trip: the header explains it, the targets are dashes, nothing contradicts', (t) => {
   const { api } = loadPanel({
     storage: {},   // no draft at all
@@ -246,9 +308,22 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
   const cells = needsCells(html);
   t.assert(cells.length === 4 && cells.every((c) => c === '—'),
     'all four targets are dashes, not the DEFAULTS scenario (got ' + JSON.stringify(cells) + ')');
-  t.assert(html.indexOf('2,350') === -1 && html.indexOf('2.1 L') === -1,
-    'and none of the default scenario numbers leak into the panel');
-  t.assert(emptyStates(html) === 0, 'no empty box repeats what the header already said');
+  // The HERO must not wear the DEFAULTS scenario's numbers (the simulator's own
+  // figures are a different claim, and they are labelled as one).
+  const heroStart = html.indexOf('hnp-hero');
+  const bodyStart = html.indexOf('class="hnp-body"');
+  const heroSlice = heroStart !== -1 && bodyStart > heroStart ? html.slice(heroStart, bodyStart) : html;
+  t.assert(!/\d{1,3}(,\d{3})+/.test(heroSlice) && heroSlice.indexOf('2.1') === -1,
+    'and none of the default scenario numbers leak into the hero');
+  t.assert((html.match(/No trip plan yet/g) || []).length === 1,
+    'no empty box repeats what the header already said');
+  t.assert(html.indexOf('data-hnp-sim="days"') !== -1 && html.indexOf('data-hnp-sim="people"') !== -1,
+    'the no-trip state is a live simulator, not a dead end');
+  t.assert(html.indexOf('data-hnp-add="') === -1 && html.indexOf('data-hnp-add-many') === -1,
+    'the simulated plan is read-only \u2014 there is no trip for a pick to belong to');
+  t.assert(html.indexOf('Meals for this scenario') !== -1, 'the derived plan is labelled as a scenario');
+  t.assert(html.indexOf('data-hnp-groupby') === -1,
+    'no "Day" switch in the simulator \u2014 its days carry no stored assignment');
   t.assert(html.indexOf('Shopping list<') === -1,
     'no shopping list for a trip that does not exist');
   t.assert(html.indexOf('Meal plan<') === -1, 'no meal plan card either');
@@ -557,8 +632,12 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // The "Open full planner" CTA widened the sheet we are already on — in the
   // full sheet it would be a dead control, so it steps aside; the estimate
   // footnote under it stays.
-  t.assert(/\.rail-sheet-wrapper\.fullscreen \.hnp-foot>\.panel-open-full-btn\{display:none\}/.test(css),
+  // Scoped by ID, not class: the no-trip "Plan a trip" CTA shares the
+  // .panel-open-full-btn styling and must stay reachable in the full sheet.
+  t.assert(/\.rail-sheet-wrapper\.fullscreen \.hnp-foot>#hnp-open-full\{display:none\}/.test(css),
     'the widen-the-sheet CTA is hidden once the sheet IS full');
+  t.assert(!/\.rail-sheet-wrapper\.fullscreen \.hnp-foot>\.panel-open-full-btn\{/.test(css),
+    'and the hide rule does not swallow the no-trip forward action');
 });
 
 // ── 6b. Library, details, collapse and the two new doorways ────────────────
@@ -828,6 +907,15 @@ function mkTaggedPlan(days) {
     { meal: { id: 'bar', name: 'Trail bar', icon: 'x', tags: ['quick-energy'] }, fit: 'close', servings: 2, kcalTotal: 500, needsFuel: false },
   ];
   return plan;
+}
+
+/** A slot whose `[data-hnp]` root exists, so refresh() repaints in place. */
+function mkRenderSlot() {
+  const root = { innerHTML: '' };
+  const slot = mkSlot();
+  slot.querySelector = function (sel) { return sel === '[data-hnp]' ? root : null; };
+  slot.root = root;
+  return slot;
 }
 
 function mkFilterSlot() {
