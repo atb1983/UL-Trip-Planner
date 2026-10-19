@@ -26,6 +26,33 @@ var DEFAULTS = {
   userWeight: 68
 };
 
+// Scenario-side aliases so legacy scenario vocabulary continues to resolve.
+// The scenario model used to stop at `hard`; the promoted top tier is now
+// `veryHard`, and `hard` itself is the middle tier owned by `cycle`.
+var SCENARIO_ALIASES = {
+  hard: 'hard',
+  veryHard: 'veryHard',
+  severe: 'veryHard'
+};
+// NOTE: SCENARIO_ALIASES is exported via the canonical export block near the end of this module.
+
+// Currently selected effort grade:
+//   cycle -> high
+//   run -> veryHigh
+// Current tier behavior:
+//   veryHigh == high (promoted top tier until a dedicated veryHigh math row is added)
+//   high (cycle) gets its own middle-tier math.
+
+
+//
+// Currently selected effort grade:
+//   cycle -> high
+//   run -> veryHigh
+// Current tier behavior:
+//   veryHigh == high (promoted top tier until a dedicated veryHigh math row is added)
+//   high (cycle) gets its own middle-tier math.
+
+
 // Per-leg carry capacity defaults (liters of water, kg of food). A long trip
 // is broken into legs between resupply points; if a leg's need exceeds the
 // carry capacity, the scenario flags a resupply stop. The user can override
@@ -57,25 +84,52 @@ var ACTIVITIES = {
 var INTENSITIES = {
   easy:     { label: 'Easy', icon: '🌿', multiplier: 0.78 },
   moderate: { label: 'Moderate', icon: '⚡', multiplier: 1 },
-  hard:     { label: 'Hard', icon: '🔥', multiplier: 1.2 }
+  hard:     { label: 'Hard', icon: '🔥', multiplier: 1.1 },
+  veryHard: { label: 'Very hard', icon: '🔥', multiplier: 1.2 }
 };
 
-// The scenario's vocabulary is easy|moderate|hard; the trip's ONE shared effort
-// grade is low|mod|high (js/services/EffortGrade.mjs). ONE mapping, applied both
-// to a real draft and to the bounds check below — it used to live inline in
-// tripDraftScenario only, so a scenario built from the grade could be re-bounded
-// into a different level on the way through normalizeScenario.
-var GRADE_TO_INTENSITY = { low: 'easy', mod: 'moderate', high: 'hard' };
+// The scenario's vocabulary is easy|moderate|hard|veryHard; the trip's ONE
+// shared effort grade is low|mod|high|veryHigh (js/services/EffortGrade.mjs).
+// ONE mapping, applied both to a real draft and to the bounds check below — it
+// used to live inline in tripDraftScenario only, so a scenario built from the
+// grade could be re-bounded into a different level on the way through
+// normalizeScenario.
+//
+// Current contract: the old top-tier `high` math was promoted to `veryHigh`
+// (run), and `cycle` moves onto the vacated `high` tier, so `high` now has its
+// own middle multiplier (hard) instead of sharing the top tier with `run`.
+var GRADE_TO_INTENSITY = { low: 'easy', mod: 'moderate', high: 'hard', veryHigh: 'veryHard' };
+
+// Scenario-side aliases so legacy scenario vocabulary continues to resolve.
+// The scenario model used to stop at `hard`; the promoted top tier is now
+// `veryHard`, and `hard` itself is the middle tier owned by `cycle`.
+var SCENARIO_ALIASES = {
+  hard: 'hard',
+  veryHard: 'veryHard',
+  severe: 'veryHard'
+};
+// NOTE: this variable is referenced by the canonical export block near the end of this module.
 
 /** Any spelling of an effort (scenario, canonical or legacy) → scenario key. */
 function _scenarioIntensityOf(raw) {
   var key = String(raw == null ? '' : raw).toLowerCase().trim();
   if (INTENSITIES[key]) return key;
+  if (SCENARIO_ALIASES[key]) return SCENARIO_ALIASES[key];
   var level = normalizeGrade(key);
   return (level && GRADE_TO_INTENSITY[level]) || DEFAULTS.intensity;
 }
 
-var TEMPERATURES = {
+/**
+ * The scenario vocabulary now has a dedicated very-hard band for the promoted
+ * top tier. The `hard` band is therefore the middle tier (the old `high` row,
+ * now owned by `cycle`).
+ */
+var SCENARIO_HARD_MULTIPLIER = INTENSITIES.hard && INTENSITIES.hard.multiplier;
+var SCENARIO_VERY_HARD_MULTIPLIER = INTENSITIES.veryHard && INTENSITIES.veryHard.multiplier;
+
+// Keep the exported intensity vocabulary aligned with the new top-tier band.
+export { ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER };
+
   cool: { label: 'Cool · 12°C', tempC: 12, icon: '❄️' },
   mild: { label: 'Mild · 22°C', tempC: 22, icon: '🌤️' },
   warm: { label: 'Warm · 30°C', tempC: 30, icon: '☀️' },
@@ -1215,4 +1269,5 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS };
+export { INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES };
+// NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).
