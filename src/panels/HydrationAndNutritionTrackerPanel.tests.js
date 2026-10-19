@@ -87,6 +87,7 @@ function mkMealLibrary(overrides) {
 
 function mkPlan() {
   return {
+    days: 3,
     kcalPerDay: 2350,
     chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
     slots: [
@@ -540,8 +541,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'each card is placed by its own modifier class');
   t.assert(wide.indexOf('.hnp-body>.hnp-card:only-child') !== -1,
     'a lone error card spans the sheet instead of leaving an empty column');
-  t.assert(/@container hnp \(min-width:660px\)\{\.hnp-ideas\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/.test(css),
-    'two meal ideas per slot once the panel is wide enough');
+  // User request: the meal plan card is ONE column. A 2-up idea grid at 660px
+  // turned each idea into a ~300px card whose name ellipsised mid-word.
+  t.assert(!/hnp-ideas\{grid-template-columns:repeat\(2/.test(css),
+    'the plan card never splits its ideas into two columns');
+  t.assert(/grid-template-columns:minmax\(0,1fr\)/.test(rule('hnp-ideas')),
+    'one idea per row at every width');
+  // The row's icon and chevron sit INSIDE the tap target: the button owns the
+  // padding (measured: 0px between glyph and row edge before).
+  t.assert(/padding:3px 9px/.test(rule('hnp-row-main')),
+    'the picked row button pads its icon and chevron');
   // The "Open full planner" CTA widened the sheet we are already on — in the
   // full sheet it would be a dead control, so it steps aside; the estimate
   // footnote under it stays.
@@ -630,8 +639,8 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
     },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1 && html.indexOf('data-hnp-open-gear="1"') !== -1,
-    'the hero carries Add meal and the Gear pack link');
+  t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1 && html.indexOf('data-hnp-menu-toggle="1"') !== -1,
+    'the hero carries Add meal and the ⋯ menu');
   t.assert(html.indexOf('data-hnp-toggle="library"') !== -1,
     'the library is a collapsible card like the rest');
   t.assert(html.indexOf('data-hnp-toggle="details"') === -1 && html.indexOf('hnp-card--details') === -1,
@@ -693,20 +702,57 @@ tester.group('collapse/expand: stored state renders collapsed, click flips it in
     'and persists the new state for the next render');
 });
 
-tester.group('the Gear pack link opens the registered gear-checklist panel', (t) => {
-  let opened = null;
+tester.group('the hero ⋯ menu holds the panel\u2019s less-frequent actions', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
+    bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+  t.assert(/aria-haspopup="true"[^>]*aria-expanded="false"/.test(html),
+    'the toggle is a menu button, closed to start');
+  t.assert(/data-hnp-menu-list="1" role="menu" hidden/.test(html),
+    'the menu list starts hidden');
+  t.assert(/data-hnp-clear="1"/.test(html),
+    'Clear this trip\u2019s meals lives in the menu');
+  t.assert(/data-hnp-collapse-all="1"/.test(html) && /data-hnp-expand-all="1"/.test(html),
+    'and so do Collapse/Expand all');
+  t.assert(/data-hnp-groupby="slot"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-hnp-groupby="slot"/.test(html),
+    'grouping starts on meal time');
+  t.assert(html.indexOf('data-hnp-open-gear') === -1,
+    'the Gear pack hero button is gone (the pack has its own panels)');
+  t.assert(html.indexOf('class="hnp-foot"') === -1,
+    'the footer no longer carries the destructive clear action');
+});
+
+tester.group('\u22ef menu: group by day regroups the plan, and clearing stays honest', (t) => {
+  const { api, win } = loadPanel({
+    storage: withTrip(),
     bridges: {
-      MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
-      globalShowPanel(id, props) { opened = { id, props }; return true; },
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
     },
   });
   const slot = mkSlot();
   api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-open-gear]' ? {} : null) } });
-  t.assert(opened && opened.id === 'gear-checklist' && opened.props && opened.props.tool === true,
-    'opens gear-checklist as a tool (the same doorway the full planner uses), got ' + JSON.stringify(opened));
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]'
+    ? { getAttribute: () => 'day' } : null) } });
+  // getContent() renders the same module state the view switch sets.
+  const byDay = api.getContent();
+  t.assert(byDay.indexOf('class="hnp-day"') !== -1 && byDay.indexOf('hnp-day-name') !== -1,
+    'the plan is laid out in day sections');
+  t.assert(byDay.indexOf('Day 1') !== -1 && byDay.indexOf('Day 2') !== -1 && byDay.indexOf('Day 3') !== -1,
+    'one section per trip day');
+  t.assert(/data-hnp-groupby="day"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-hnp-groupby="day"/.test(byDay),
+    'the menu reports the active grouping');
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]'
+    ? { getAttribute: () => 'slot' } : null) } });
+  t.assert(api.getContent().indexOf('class="hnp-day"') === -1, 'switching back removes the day sections');
+
+  let cleared = 0;
+  win.MealLibrary.clearTrip = function () { cleared++; };
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-clear]' ? {} : null) } });
+  t.assert(cleared === 1, 'Clear this trip\u2019s meals writes through the store');
 });
 
 tester.group('Add meal: the shared dialog validates and writes through the store', (t) => {

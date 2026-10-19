@@ -173,6 +173,28 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(pane.steps.length).toBeGreaterThan(0);
     expect(pane.pack, 'the pane can carry the meal into the pack').toBe(true);
 
+    // The pane is styled for the OVERLAY, not for the panel root: these classes
+    // live outside `.hnp`, so a missing rule would silently fall back to the
+    // browser's defaults (a bulleted list in Times, flat grey boxes).
+    const look = await overlay.evaluate((el) => {
+      const cs = (node, pseudo) => getComputedStyle(node, pseudo || null);
+      const stat = el.querySelector('.hnp-details-stat');
+      const list = el.querySelector('.hnp-details-block ul');
+      const step = el.querySelector('.hnp-details-block ol li');
+      return {
+        statBg: cs(stat).backgroundImage,
+        statFont: parseFloat(cs(stat.querySelector('strong')).fontSize),
+        listStyle: cs(list).listStyleType,
+        ingDot: cs(list.querySelector('li'), '::before').width,
+        stepNum: step ? cs(step, '::before').width : '',
+      };
+    });
+    expect(look.statBg).toContain('gradient');
+    expect(look.statFont).toBeGreaterThanOrEqual(14);
+    expect(look.listStyle).toBe('none');
+    expect(look.ingDot).toBe('6px');
+    expect(look.stepNum).toBe('19px');
+
     // The overlay is a SIBLING of the panel, so its buttons never reach the
     // panel's delegated listener: the wired handler must forward them, and the
     // repaint must land back in the pane (this is the bug a unit test cannot
@@ -227,6 +249,66 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     });
     expect(fit.stripOverflow).toBeLessThanOrEqual(1);
     expect(fit.rootOverflow).toBeLessThanOrEqual(1);
+  });
+
+  test('the hero ⋯ menu holds clear / collapse / group by day', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // The banner is the CTA plus the overflow button — no third button row.
+    await expect(page.locator('.hnp-hero-actions [data-hnp-open-gear]')).toHaveCount(0);
+    const toggle = page.locator('[data-hnp-menu-toggle]');
+    const menu = page.locator('[data-hnp-menu-list]');
+    await expect(menu).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByText('Clear this trip’s meals')).toBeVisible();
+
+    // Group by day: one section per trip day, each with the day's target.
+    await menu.locator('[data-hnp-groupby="day"]').click();
+    await expect(page.locator('.hnp-card--plan .hnp-day').first()).toBeVisible();
+    // One section per trip day (the seeded trip spans more than one), each with
+    // its own day target — not a single heading pretending to be a grouping.
+    expect(await page.locator('.hnp-card--plan .hnp-day').count()).toBeGreaterThan(1);
+    await expect(page.locator('.hnp-card--plan .hnp-day-name').first()).toHaveText('Day 1');
+    await page.locator('[data-hnp-menu-toggle]').click();
+    await expect(page.locator('[data-hnp-groupby="day"]')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-hnp-menu-list]')).toBeHidden();
+
+    // Clearing is a menu action, not a footer button beside the primary CTA.
+    await page.locator('[data-hnp-menu-toggle]').click();
+    await page.locator('[data-hnp-menu-list] [data-hnp-clear]').click();
+    await expect(page.locator('.hnp-card--chosen .hnp-row--pick')).toHaveCount(0);
+    await expect(page.locator('.hnp-card--chosen')).toContainText('No meals picked yet');
+  });
+
+  test('the Add meal dialog is a labelled form, not a stack of boxes', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+    await page.locator('[data-hnp-add-meal]').click();
+    const form = page.locator('form.hnp-form');
+    await expect(form).toBeVisible();
+    const look = await form.evaluate((el) => {
+      const cs = (node) => getComputedStyle(node);
+      const label = el.querySelector('.hnp-field > span');
+      const input = el.querySelector('.hnp-field input');
+      const row = el.querySelector('.hnp-field-row');
+      const acts = el.querySelector('.hnp-form-acts');
+      return {
+        labelTransform: cs(label).textTransform,
+        labelSize: parseFloat(cs(label).fontSize),
+        inputPadding: cs(input).paddingTop,
+        rowBg: cs(row).backgroundColor,
+        actsBorder: cs(acts).borderTopWidth,
+      };
+    });
+    expect(look.labelTransform).toBe('uppercase');
+    expect(look.labelSize).toBeLessThanOrEqual(10);
+    expect(look.inputPadding).toBe('9px');
+    expect(look.rowBg).not.toBe('rgba(0, 0, 0, 0)');
+    expect(look.actsBorder).toBe('1px');
   });
 
   test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {

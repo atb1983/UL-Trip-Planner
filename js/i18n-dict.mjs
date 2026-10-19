@@ -953,6 +953,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.importNone': 'No meals could be imported from that file.',
     'panel.hydrationNutrition.collapseAll': 'Collapse all',
     'panel.hydrationNutrition.expandAll': 'Expand all',
+    'panel.hydrationNutrition.moreActions': 'More actions',
+    'panel.hydrationNutrition.groupBy': 'Group by',
+    'panel.hydrationNutrition.groupBySlot': 'Meal time',
+    'panel.hydrationNutrition.groupByDay': 'Day',
+    'panel.hydrationNutrition.dayN': 'Day {n}',
     // The panel opens on the full sheet, so this CTA is only seen after the
     // user shrinks it with the sheet's ⛶ control.
     'panel.hydration.openFull': 'Open full planner',
@@ -8631,6 +8636,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.importNone': 'No se pudo importar ninguna comida de ese archivo.',
     'panel.hydrationNutrition.collapseAll': 'Contraer todo',
     'panel.hydrationNutrition.expandAll': 'Expandir todo',
+    'panel.hydrationNutrition.moreActions': 'Más acciones',
+    'panel.hydrationNutrition.groupBy': 'Agrupar por',
+    'panel.hydrationNutrition.groupBySlot': 'Momento del día',
+    'panel.hydrationNutrition.groupByDay': 'Día',
+    'panel.hydrationNutrition.dayN': 'Día {n}',
     'panel.hydration.openFull': 'Abrir planificador completo',
     'panel.spaceInvaders.title': 'TRAIL INVADERS',
     'panel.spaceInvaders.aria': 'Juego arcade Trail Invaders',

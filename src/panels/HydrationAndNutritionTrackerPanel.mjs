@@ -78,6 +78,9 @@
   // Which tab is showing (session only, like the library toolbar): the panel is
   // two jobs — plan and shop — and the last one read is the one to reopen on.
   var _activeTab = 'plan';
+  // How the meal plan is laid out (session only): one section per meal time, or
+  // one section per trip day. A view choice — it never changes what is stored.
+  var _groupBy = 'slot';   // slot | day
 
   function _meals() {
     try { return (typeof window !== 'undefined' && window.MealLibrary) || _loaded.meals; } catch (_) { return _loaded.meals; }
@@ -803,14 +806,33 @@
       '<div class="hnp-hero-actions">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-open-gear="1">' +
-          '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.gearPack', 'Gear pack')) + '</button>' +
-        '<button type="button" class="hnp-hero-icon-btn" data-hnp-collapse-all="1"' +
-          ' title="' + _esc(_t('panel.hydrationNutrition.collapseAll', 'Collapse all')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.collapseAll', 'Collapse all')) + '">⊟</button>' +
-        '<button type="button" class="hnp-hero-icon-btn" data-hnp-expand-all="1"' +
-          ' title="' + _esc(_t('panel.hydrationNutrition.expandAll', 'Expand all')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.expandAll', 'Expand all')) + '">⊞</button>' +
+        // The overflow menu: the panel's less-frequent actions live here instead
+        // of as a row of icon glyphs in the banner (⊟ ⊞ were unreadable and ate
+        // the width the targets need). `aria-haspopup` + `aria-expanded` make it
+        // a real menu button; the list is a `role=menu` of menuitems.
+        '<span class="hnp-menu">' +
+          '<button type="button" class="hnp-hero-icon-btn hnp-menu-toggle" data-hnp-menu-toggle="1"' +
+            ' aria-haspopup="true" aria-expanded="false" aria-controls="hnp-menu-list"' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '">⋯</button>' +
+          '<div class="hnp-menu-list" id="hnp-menu-list" data-hnp-menu-list="1" role="menu" hidden>' +
+            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-clear="1">' +
+              '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) + '</button>' +
+            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-collapse-all="1">' +
+              '<span aria-hidden="true">⊟</span> ' + _esc(_t('panel.hydrationNutrition.collapseAll', 'Collapse all')) + '</button>' +
+            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-expand-all="1">' +
+              '<span aria-hidden="true">⊞</span> ' + _esc(_t('panel.hydrationNutrition.expandAll', 'Expand all')) + '</button>' +
+            '<div class="hnp-menu-sep" role="separator"></div>' +
+            '<div class="hnp-menu-label" role="presentation">' +
+              _esc(_t('panel.hydrationNutrition.groupBy', 'Group by')) + '</div>' +
+            '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
+              ' aria-checked="' + (_groupBy === 'slot' ? 'true' : 'false') + '" data-hnp-groupby="slot">' +
+              '🍽️ ' + _esc(_t('panel.hydrationNutrition.groupBySlot', 'Meal time')) + '</button>' +
+            '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
+              ' aria-checked="' + (_groupBy === 'day' ? 'true' : 'false') + '" data-hnp-groupby="day">' +
+              '📅 ' + _esc(_t('panel.hydrationNutrition.groupByDay', 'Day')) + '</button>' +
+          '</div>' +
+        '</span>' +
       '</div>' +
       // CLOSE THE HERO. Without this the panel body (plan, shopping, library,
       // details) nested INSIDE the hero's flex row: MEASURED in the served app
@@ -827,7 +849,33 @@
       '</span>';
   }
 
+  /**
+   * Grouping is a VIEW choice, never stored data: the same plan, arranged by
+   * meal time (the default) or by DAY. "Day" only exists for a multi-day trip —
+   * a 1-day trip would get a section heading that says nothing.
+   */
   function _slotsHtml(plan) {
+    var days = Math.max(1, Number(plan.days) || 1);
+    if (_groupBy === 'day' && days > 1) {
+      var h = '';
+      for (var d = 1; d <= days; d++) {
+        h += '<div class="hnp-day">' +
+          '<div class="hnp-day-head">' +
+            '<span class="hnp-day-name">' + _esc(_t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(d))) + '</span>' +
+            '<span class="hnp-day-kcal">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(plan.kcalPerDay))) + '</span>' +
+          '</div>' + _slotListHtml(plan, d - 1) + '</div>';
+      }
+      return h;
+    }
+    return _slotListHtml(plan, 0);
+  }
+
+  /**
+   * The three slots for one day. `rotate` starts each idea list that many rows
+   * in, so the day view does not print Day 1's top pick under every heading —
+   * the suggestions stay the SAME ranked set, just offered in turn.
+   */
+  function _slotListHtml(plan, rotate) {
     var slotNames = {
       breakfast: _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast'),
       trail: _t('panel.hydrationNutrition.slotTrail', 'On the trail'),
@@ -852,6 +900,10 @@
       ideas.sort(function (a, b) {
         return (_isFav(b.meal && b.meal.id) ? 1 : 0) - (_isFav(a.meal && a.meal.id) ? 1 : 0);
       });
+      if (rotate && ideas.length > 1) {
+        var shift = rotate % ideas.length;
+        ideas = ideas.slice(shift).concat(ideas.slice(0, shift));
+      }
       if (!ideas.length) {
         h += '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')) + '</div>';
       } else {
@@ -1156,11 +1208,10 @@
    *   • a planned trip → the shared full-sheet CTA + the estimate note.
    */
   function _footHtml(slot, chosen, hasTrip) {
+    // "Clear this trip's meals" moved into the hero's ⋯ menu: the footer is for
+    // the ONE forward action, and a destructive reset does not belong under a
+    // primary CTA where a mis-tap lands on it.
     var h = '';
-    if (Object.keys(chosen || {}).length) {
-      h += '<div class="hnp-foot"><button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-clear="1">' +
-        _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) + '</button></div>';
-    }
     if (!slot) return h;
     if (!hasTrip) {
       return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" data-hnp-plan-trip="1">' +
@@ -1577,6 +1628,23 @@
       if (focusBtn && typeof focusBtn.focus === 'function') focusBtn.focus();
     };
 
+    /** Open/close the hero's ⋯ menu. A click anywhere else closes it, which is
+     * why the listener is registered on the document only while it is open. */
+    var setMenu = function (open) {
+      var list = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-list]') : null;
+      var toggle = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-toggle]') : null;
+      if (list) list.hidden = !open;
+      if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+      if (open) document.addEventListener('click', onDocClick, true);
+      else document.removeEventListener('click', onDocClick, true);
+    };
+    var onDocClick = function (event) {
+      var t = event && event.target;
+      if (t && typeof t.closest === 'function' && t.closest('.hnp-menu')) return;
+      setMenu(false);
+    };
+
     var refresh = function () {
       var root = slotEl.querySelector('[data-hnp]');
       if (!root) return;
@@ -1651,7 +1719,23 @@
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
 
-      // Tabs (first: the strip is above every card and owns no card state).
+      // The ⋯ menu: a menu button + a menuitem list, not a dropdown of links.
+      if (target.closest('[data-hnp-menu-toggle]')) {
+        var menuList = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-list]') : null;
+        setMenu(!!(menuList && menuList.hidden));
+        return;
+      }
+      // A menu item acts and closes; closing FIRST means a repaint cannot leave
+      // a detached list open behind the new DOM.
+      if (target.closest('[data-hnp-menu-list]')) setMenu(false);
+      var groupBtn = target.closest('[data-hnp-groupby]');
+      if (groupBtn) {
+        var nextGroup = groupBtn.getAttribute('data-hnp-groupby') === 'day' ? 'day' : 'slot';
+        if (nextGroup !== _groupBy) { _groupBy = nextGroup; refresh(); }
+        return;
+      }
+
+      // Tabs (the strip is above every card and owns no card state).
       var tabBtn = target.closest('[data-hnp-tab]');
       if (tabBtn) {
         applyTab(tabBtn.getAttribute('data-hnp-tab'), tabBtn);
@@ -1747,20 +1831,6 @@
         }
         return;
       }
-      // Same doorway the full planner's Gear CTA uses: the registered
-      // gear-checklist panel, so the pack opens where the user expects it.
-      if (target.closest('[data-hnp-open-gear]')) {
-        try {
-          if (typeof window.globalShowPanel === 'function' && window.globalShowPanel('gear-checklist', { tool: true })) return;
-        } catch (_) { /* fall through to the direct mount */ }
-        try {
-          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('gear-checklist');
-          }
-        } catch (_) { /* no inspector on this screen */ }
-        return;
-      }
-
       // Favourite (pin) — the store owns the flag; favourites sort to the top
       // of their slot.
       var favBtn = target.closest('[data-hnp-fav]');
@@ -1965,6 +2035,16 @@
     // the library search box.
     var onKey = function (event) {
       var target = event && event.target;
+      // Escape closes the ⋯ menu from anywhere inside the panel.
+      if (event.key === 'Escape') {
+        var openList = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-list]') : null;
+        if (openList && !openList.hidden) {
+          setMenu(false);
+          var menuToggle = slotEl.querySelector('[data-hnp-menu-toggle]');
+          if (menuToggle && typeof menuToggle.focus === 'function') menuToggle.focus();
+        }
+        return;
+      }
       if (!target || typeof target.closest !== 'function' || !target.closest('[data-hnp-tab]')) return;
       var order = ['plan', 'shop'];
       var i = order.indexOf(_activeTab);
@@ -1999,6 +2079,7 @@
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKey);
+      setMenu(false);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', onMealsChanged);
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
