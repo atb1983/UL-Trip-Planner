@@ -773,8 +773,11 @@ tester.group('the hero ⋯ menu holds the panel\u2019s less-frequent actions', (
     'Clear this trip\u2019s meals lives in the menu');
   t.assert(/data-hnp-collapse-all="1"/.test(html) && /data-hnp-expand-all="1"/.test(html),
     'and so do Collapse/Expand all');
-  t.assert(/data-hnp-groupby="slot"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-hnp-groupby="slot"/.test(html),
-    'grouping starts on meal time');
+  // The group-by control moved OUT of this menu and into the plan's own
+  // toolbar — it is a view of the plan, and the menu made it unfindable.
+  t.assert(html.indexOf('role="menuitemradio"') === -1 &&
+    /data-hnp-menu-item[^>]*data-hnp-groupby/.test(html) === false,
+    'the menu no longer carries the view switch');
   t.assert(html.indexOf('data-hnp-open-gear') === -1,
     'the Gear pack hero button is gone (the pack has its own panels)');
   t.assert(html.indexOf('class="hnp-foot"') === -1,
@@ -800,8 +803,12 @@ tester.group('\u22ef menu: group by day regroups the plan, and clearing stays ho
     'the plan is laid out in day sections');
   t.assert(byDay.indexOf('Day 1') !== -1 && byDay.indexOf('Day 2') !== -1 && byDay.indexOf('Day 3') !== -1,
     'one section per trip day');
-  t.assert(/data-hnp-groupby="day"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-hnp-groupby="day"/.test(byDay),
-    'the menu reports the active grouping');
+  t.assert(/data-hnp-groupby="day"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-hnp-groupby="day"/.test(byDay),
+    'the plan toolbar reports the active grouping');
+  t.assert(byDay.indexOf('data-hnp-fill-day="0"') !== -1,
+    'each day can be filled from the planner\u2019s best picks');
+  t.assert(/data-hnp-groupby="day"[^>]*data-hnp-groupby="slot"/.test(byDay) === false,
+    'the segment renders each option once');
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]'
     ? { getAttribute: () => 'slot' } : null) } });
   t.assert(api.getContent().indexOf('class="hnp-day"') === -1, 'switching back removes the day sections');
@@ -810,6 +817,144 @@ tester.group('\u22ef menu: group by day regroups the plan, and clearing stays ho
   win.MealLibrary.clearTrip = function () { cleared++; };
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-clear]' ? {} : null) } });
   t.assert(cleared === 1, 'Clear this trip\u2019s meals writes through the store');
+});
+
+/** Two breakfast ideas with different tags, so the filter has something to do. */
+function mkTaggedPlan(days) {
+  const plan = mkPlan();
+  plan.days = days || 3;
+  plan.slots[0].ideas = [
+    { meal: { id: 'oat', name: 'Oats & nuts', icon: 'x', tags: ['no-cook'] }, fit: 'spot', servings: 1, kcalTotal: 690, needsFuel: false },
+    { meal: { id: 'bar', name: 'Trail bar', icon: 'x', tags: ['quick-energy'] }, fit: 'close', servings: 2, kcalTotal: 500, needsFuel: false },
+  ];
+  return plan;
+}
+
+function mkFilterSlot() {
+  const body = { innerHTML: '' };
+  const chips = [];
+  const slot = mkSlot();
+  slot.querySelector = function (sel) { return sel === '[data-hnp-plan-body]' ? body : null; };
+  slot.querySelectorAll = function (sel) { return sel === '[data-hnp-plan-tag]' ? chips : []; };
+  slot.body = body;
+  slot.chips = chips;
+  return slot;
+}
+
+function mkChip(value) {
+  const attrs = { 'data-hnp-plan-tag': value, 'aria-pressed': 'false' };
+  const classes = new Set();
+  return {
+    getAttribute(k) { return attrs[k]; },
+    setAttribute(k, v) { attrs[k] = v; },
+    classList: { toggle(name, on) { if (on) classes.add(name); else classes.delete(name); } },
+    classes,
+  };
+}
+
+tester.group('plan toolbar: search, tag chips and sort narrow the OFFERED meals', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary(),
+      MealPlanner: mkMealPlanner(() => mkTaggedPlan(3)),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-plan-search="1"') !== -1 && html.indexOf('data-hnp-plan-sort="1"') !== -1,
+    'the plan carries its own search and sort controls');
+  t.assert(html.indexOf('data-hnp-plan-tag="no-cook"') !== -1 && html.indexOf('data-hnp-plan-tag="quick-energy"') !== -1,
+    'every tag the plan contains is offered as a chip');
+  t.assert(/data-hnp-groupby="slot"[^>]*aria-pressed="true"/.test(html),
+    'meal time is the default arrangement, and the control is visible');
+  t.assert(/data-hnp-add-many="oat" data-hnp-count="1"/.test(html),
+    'the slot head offers the best pick at the planner\u2019s servings');
+  t.assert(/data-hnp-add-many="bar" data-hnp-count="2"/.test(html),
+    'a two-serving pick is added as two servings');
+
+  const slot = mkFilterSlot();
+  api.mount(slot);
+  slot.handlers.input({ target: { value: 'trail', closest: (sel) => (sel === '[data-hnp-plan-search]' ? {} : null) } });
+  t.assert(slot.body.innerHTML.indexOf('Trail bar') !== -1 && slot.body.innerHTML.indexOf('Oats &amp; nuts') === -1,
+    'typing re-renders the lists in place, keeping only the matches');
+  t.assert(slot.body.innerHTML.indexOf('No meals match this search.') !== -1,
+    'a slot with no match says so instead of showing a stale idea');
+
+  slot.handlers.input({ target: { value: '', closest: (sel) => (sel === '[data-hnp-plan-search]' ? {} : null) } });
+  const chip = mkChip('quick-energy');
+  slot.chips.length = 0;
+  slot.chips.push(mkChip(''), chip);
+  slot.handlers.click({ target: { closest: (sel) => (sel === '[data-hnp-plan-tag]' ? chip : null) } });
+  t.assert(chip.getAttribute('aria-pressed') === 'true', 'the pressed chip reports itself');
+  t.assert(slot.body.innerHTML.indexOf('Trail bar') !== -1 && slot.body.innerHTML.indexOf('Oats & nuts') === -1,
+    'a tag chip filters the offered meals');
+
+  const sortSlot = mkFilterSlot();
+  api.mount(sortSlot);
+  sortSlot.handlers.input({ target: { closest: (sel) => (sel === '[data-hnp-plan-sort]' ? { value: 'name' } : null) } });
+  t.assert(api.getContent().indexOf('<option value="name" selected>') !== -1,
+    'the sort choice survives the repaint');
+});
+
+tester.group('bulk picks: add-best and Fill day write through the store', (t) => {
+  const writes = [];
+  const library = mkMealLibrary({
+    getDayPlan() { return {}; },
+    setSelectionCount(trip, id, n) { writes.push(['count', trip, id, n]); },
+    setDayServings(trip, id, day, n) { writes.push(['day', trip, id, day, n]); },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: library, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-many]'
+    ? { getAttribute: (k) => ({ 'data-hnp-add-many': 'bar', 'data-hnp-count': '2' }[k]) } : null) } });
+  t.assert(writes.some((w) => w[0] === 'count' && w[2] === 'bar' && w[3] === 2),
+    'add-best adds the servings the planner computed');
+
+  writes.length = 0;
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fill-day]'
+    ? { getAttribute: () => '1' } : null) } });
+  const fills = writes.filter((w) => w[0] === 'day');
+  t.assert(fills.length === 2, 'Fill day assigns one pick per slot that has ideas');
+  t.assert(fills[0][3] === 1 && fills[1][3] === 1, 'every write lands on the requested day');
+  t.assert(fills.some((w) => w[2] === 'bar' && w[4] === 2),
+    'the fill uses the planner\u2019s own serving counts');
+});
+
+tester.group('day view: the steppers edit THAT day, not just the trip total', (t) => {
+  const writes = [];
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({
+        getSelection() { return { oat: 3 }; },
+        getDayPlan() { return { oat: [2, 1, 0] }; },
+        setDayServings(trip, id, day, n) { writes.push([trip, id, day, n]); },
+      }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-day-inc]'
+    ? { getAttribute: (k) => ({ 'data-hnp-day-inc': 'oat', 'data-hnp-day': '0' }[k]) } : null) } });
+  t.assert(writes.length === 1 && writes[0][2] === 0 && writes[0][3] === 3,
+    'the + on Day 1 adds a serving to Day 1 only');
+  writes.length = 0;
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-day-dec]'
+    ? { getAttribute: (k) => ({ 'data-hnp-day-dec': 'oat', 'data-hnp-day': '0' }[k]) } : null) } });
+  t.assert(writes.length === 1 && writes[0][3] === 1,
+    'the - on Day 1 takes it off Day 1');
+  writes.length = 0;
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-day]'
+    ? { getAttribute: (k) => ({ 'data-hnp-add-day': 'oat', 'data-hnp-day': '2' }[k]) } : null) } });
+  t.assert(writes.length === 1 && writes[0][2] === 2 && writes[0][3] === 1,
+    'adding from a day\u2019s list writes that day');
 });
 
 tester.group('Add meal: the shared dialog validates and writes through the store', (t) => {

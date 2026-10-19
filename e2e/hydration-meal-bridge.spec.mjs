@@ -50,11 +50,16 @@ test.describe('Hydration & Nutrition: self-loading meal planner', () => {
     // state — a plan card is then proof the engine loaded, not proof of a header.
     const removed = await page.evaluate(() => {
       const key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : 'td_shell_designer_draft';
+      // `created: true` is the created-trip marker: since 7232682b a draft
+      // without it reads as an abandoned prefill, and the panel correctly shows
+      // its no-trip state — which this spec would misread as "the engine never
+      // loaded". The seed has to look like a trip the user actually made.
       window.localStorage.setItem(key, JSON.stringify({
         startDate: '2026-08-01T06:00',
         originName: 'Boulder',
         durationDays: 3,
         activity: 'hike',
+        created: true,
       }));
       // The bridge globals the shell would normally publish.
       delete window.MealLibrary;
@@ -83,7 +88,10 @@ test.describe('Hydration & Nutrition: self-loading meal planner', () => {
     const state = await page.evaluate(() => {
       const root = document.querySelector('[data-hnp]');
       const text = root ? root.textContent : '';
-      const targets = Array.from(root ? root.querySelectorAll('.hnp-need-val') : [])
+      // The hero's target pills (the Gear Closet shape since the banner
+      // redesign); `.hnp-need-val` was the pre-redesign class and matched zero
+      // elements, so this spec was asserting against an empty list.
+      const targets = Array.from(root ? root.querySelectorAll('.hnp-hero-stat-val') : [])
         .map((el) => el.textContent.trim());
       return {
         text,

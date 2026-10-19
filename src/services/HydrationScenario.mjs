@@ -157,13 +157,18 @@ function clamp(value, min, max) {
  */
 function tripDayCount(draft) {
   if (!draft) return 0;
-  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') return 2;
+  // A STATED LENGTH WINS. This used to answer 2 for anything tagged
+  // `overnight` before reading the draft's own length, so a five-day trek was
+  // planned as two days: every per-day number (kcal a day, the meal plan's day
+  // sections, the hydration legs) was computed against half the trip. The
+  // overnight tag is now only the fallback for a draft that states no length.
   var nights = Math.round(Number(draft.nights) || 0);
   if (nights > 0) return nights + 1;
   var days = Number(draft.durationDays) || 0;
   if (days > 0) return Math.max(1, Math.ceil(days));
   var hrs = Number(draft.durationHours) || 0;
   if (hrs > 0) return Math.max(1, Math.ceil(hrs / 24));
+  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') return 2;
   return 0;
 }
 
