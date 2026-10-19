@@ -130,6 +130,8 @@
   var _formDetails = false;   // the optional real fields are revealed
   var _formError = '';        // i18n KEY of the validation failure, '' = none
   var _formDraft = {};        // what the user has typed, as typed
+  var _formTitle = _t('panel.calendar.futureTripFields', 'Plan a trip');
+  var _formSave = _t('panel.calendar.futureTripSave', 'Create plan');
   var _formOverlay = null;    // the live shared-modal overlay hosting the form
   var _formObserver = null;   // watches that overlay for its own dismissal
   var _plannedUnsub = null;   // the store subscription this mount owns
@@ -1303,7 +1305,7 @@
     if (!_formOpen) return '';
     var editing = !!_formId;
     var html = '<form class="cp-form" data-cp-form novalidate aria-labelledby="cp-form-title">'
-      + '<span class="cp-form-title" id="cp-form-title">' + _esc(_t('panel.calendar.futureTripFields', 'Trip details')) + '</span>'
+      + '<span class="cp-form-title" id="cp-form-title">' + _esc(_formTitle) + '</span>'
       + '<p class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Just the basics — enough to put it on your calendar.')) + '</p>'
       + '<div class="cp-form-grid">'
       + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true, ico: FIELD_ICO.name })
@@ -1386,7 +1388,7 @@
         ? '<button type="button" class="cp-form-btn cp-form-btn--danger" data-cp-form-delete>'
           + _esc(_t('panel.calendar.futureTripDelete', 'Delete trip')) + '</button>'
         : '')
-      + '<button type="submit" class="cp-add" data-cp-form-save>' + _esc(_t('panel.calendar.futureTripSave', 'Save trip')) + '</button>'
+      + '<button type="submit" class="cp-add" data-cp-form-save>' + _esc(_formSave) + '</button>'
       + '</div>'
       + '</form>';
     return html;
