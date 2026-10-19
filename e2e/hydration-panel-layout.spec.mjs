@@ -59,7 +59,10 @@ function seed() {
   return ({ locale, trip, meals }) => {
     try {
       localStorage.setItem('td_locale', locale);
-      localStorage.setItem('td_shell_designer_draft', JSON.stringify(trip));
+      // `trip: null` is the NO-TRIP state — the simulator's own test needs the
+      // draft genuinely absent, not a trip the panel would happily plan for.
+      if (trip) localStorage.setItem('td_shell_designer_draft', JSON.stringify(trip));
+      else localStorage.removeItem('td_shell_designer_draft');
       localStorage.setItem('td_meal_library', JSON.stringify({
         version: 1,
         meals,
@@ -321,6 +324,42 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('[data-hnp-menu-list] [data-hnp-clear]').click();
     await expect(page.locator('.hnp-card--chosen .hnp-row--pick')).toHaveCount(0);
     await expect(page.locator('.hnp-card--chosen')).toContainText('No meals picked yet');
+  });
+
+  test('with no trip, the simulator derives a live plan from its own scenario', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: null, meals: USER_MEALS });
+    await openPanel(page);
+
+    const sim = page.locator('.hnp-card--sim');
+    await expect(sim).toBeVisible();
+    await expect(sim).toContainText('Try a scenario');
+    // The no-trip state is honest about the other four targets (dashes)…
+    await expect(page.locator('.hnp-hero-stat-val').first()).toHaveText('—');
+    // …while the simulator states its own numbers, with their unit.
+    await expect(sim).toContainText('kcal a day, per person');
+    await expect(sim).toContainText('kg of food to carry');
+
+    // A real plan, read-only: picks need a trip to belong to.
+    const plan = page.locator('.hnp-card--plan');
+    await expect(plan).toContainText('Meals for this scenario');
+    await expect(plan.locator('.hnp-idea').first()).toBeVisible();
+    await expect(page.locator('.hnp-idea-add')).toHaveCount(0);
+
+    // Changing the length re-derives the scenario: the per-DAY plate stays the
+    // same (that is what a daily figure means), while the food to CARRY grows.
+    const foodBefore = await sim.locator('.hnp-sim-stat strong').nth(2).textContent();
+    await sim.locator('[data-hnp-sim="days"][data-hnp-sim-value="5"]').click();
+    await expect(sim.locator('[data-hnp-sim="days"][data-hnp-sim-value="5"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => sim.locator('.hnp-sim-stat strong').nth(2).textContent()).not.toBe(foodBefore);
+    // A real daily figure, not a trip total wearing a "per day" label.
+    await expect(sim.locator('.hnp-sim-stat strong').first()).toHaveText(/^\d{1,2}(,\d{3})?$/);
+
+    // Companions change the party totals, not the per-person plate.
+    await sim.locator('[data-hnp-sim="people"][data-hnp-sim-value="3"]').click();
+    await expect(sim.locator('[data-hnp-sim="people"][data-hnp-sim-value="3"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // The only forward action is the real one.
+    await expect(page.locator('[data-hnp-plan-trip]')).toBeVisible();
   });
 
   test('the plan can be searched, tagged and sorted without leaving the tab', async ({ page }) => {
