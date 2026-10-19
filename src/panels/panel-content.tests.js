@@ -460,6 +460,10 @@ function makeSharedModalStub() {
   const FOCUSABLE_FORM_SELECTORS = ['#cp-f-name', '[data-cp-form-more]', '[data-cp-form-err]'];
   const state = { overlay: null, opts: null, observers: [], closedIds: [] };
   const body = { _html: '' };
+  // The colour preview is the ONE node the form updates by property write (a
+  // repaint would rebuild the select mid-change), so the stub carries it as a
+  // real element would be carried.
+  const colorDot = { className: '' };
   Object.defineProperty(body, 'innerHTML', {
     get() { return body._html; },
     set(v) { body._html = String(v); if (state.overlay) state.overlay._bodyHtml = body._html; },
@@ -478,6 +482,7 @@ function makeSharedModalStub() {
     setAttribute(k, v) { overlay._attrs[k] = String(v); },
     querySelector(sel) {
       if (sel === '.smc-body') return body;
+      if (sel === '[data-cp-color-preview]') return colorDot;
       // The only elements the panel focuses after a re-render.
       if (FOCUSABLE_FORM_SELECTORS.indexOf(sel) !== -1) return { focus() {} };
       // A numeric field is ONE value with TWO controls, so the panel looks the
@@ -543,6 +548,7 @@ function makeSharedModalStub() {
       // A new open renders NEW controls in the real DOM; the stub follows suit so
       // a value read after a re-open cannot be a leftover from the last one.
       state.controls = {};
+      colorDot.className = '';
       state.opened.push(opts);
       return overlay;
     },
@@ -602,6 +608,7 @@ function makeSharedModalStub() {
       fire('change', target);
     },
     control(kind, key) { return controlFor(kind, key); },
+    colorDot() { return colorDot; },
     submit() {
       fire('submit', { hasAttribute: (a) => a === 'data-cp-form' });
     },
@@ -20234,6 +20241,8 @@ async function runTests() {
       'the dialog header states what the form is for (no duplicated title inside it)');
     t.assert(modal.opts.bodyHtml.indexOf('cp-form-title') !== -1,
       'the body still carries the label the header points its aria-labelledby at');
+    t.assert(/<span class="cp-form-title sr-only" id="cp-form-title">/.test(modal.opts.bodyHtml),
+      'the body title is the screen-reader label only — the card does not print it twice');
     const form = modal.html();
     t.assert(/<label class="cp-field" for="cp-f-name"/.test(form),
       'the name field has a real <label for> — not a placeholder standing in for a label');
@@ -20243,6 +20252,8 @@ async function runTests() {
       'the date defaults to today, so a plan starts from what is on screen');
     t.assert(/<select[^>]*data-cp-field="activity"/.test(form),
       'the activity is a select, so the vocabulary cannot drift from the gear engine');
+    t.assert(/data-cp-form-save[^>]*>Create plan</.test(form),
+      'the create action says what it does ("Create plan")');
     t.assert(form.indexOf('data-cp-field="durationDays"') === -1,
       'the optional real fields stay folded away until asked for');
 
@@ -20267,6 +20278,38 @@ async function runTests() {
       'and reports that it is open');
     t.assert(open.indexOf('value="Picos traverse"') !== -1,
       'a repaint keeps what the user already typed (the draft is the source, not the DOM)');
+
+    // ── the basics stay basic ─────────────────────────────────────────────
+    // A reminder is a notification preference, not one of the facts that puts
+    // the trip on the calendar, so it belongs with the optional details.
+    t.assert(form.indexOf('data-cp-field="remind"') === -1,
+      'the reminder preference is not in the basics');
+    t.assert(open.indexOf('data-cp-field="remind"') !== -1,
+      '…it is offered with the other details');
+
+    // ── one glyph per question ────────────────────────────────────────────
+    const labelIco = (label) => {
+      const m = new RegExp('aria-hidden="true">([^<]+)</span>' + label).exec(open);
+      return m ? m[1] : '';
+    };
+    const icoNames = ['Trip name', 'Activity', 'Start date', 'Color', 'Remind me', 'Status', 'Repeat'].map(labelIco);
+    t.assert(icoNames.every(Boolean) && new Set(icoNames).size === icoNames.length,
+      'every field wears its own glyph — colour/reminder/status/repeat no longer share one (got ' + icoNames.join(' ') + ')');
+    const actOpts = open.match(/<option value="(?:hiking|walk|running|cycling)"[^>]*>[^<]*<\/option>/g) || [];
+    t.assert(actOpts.length === 4 && actOpts.every((o) => /[^\x00-\x7F]/.test(o)),
+      'every activity option leads with the canonical glyph');
+
+    // ── the colour preview ────────────────────────────────────────────────
+    t.assert(/class="cp-color-dot cp-color-dot--none" data-cp-color-preview/.test(form),
+      'an unset colour previews as a hollow ring rather than inventing one');
+    t.assert(/<option value="critical"[^>]*>Red<\/option>/.test(form),
+      'the colour is still named in text, so the choice is never colour-only');
+    const beforeColor = modal.html();
+    modal.input('color', 'critical');
+    t.assert(modal.html() === beforeColor,
+      'changing the colour updates the preview without re-rendering the form');
+    t.assert(modal.colorDot().className === 'cp-color-dot cp-color--critical',
+      '…and the swatch now previews that colour (got "' + modal.colorDot().className + '")');
 
     // ── the label glyphs: decoration that never reaches a name ─────────────
     // Every field leads with an emoji so the form reads at a glance. It is
@@ -20408,6 +20451,8 @@ async function runTests() {
       'pre-filled with what is stored, not with blanks');
     t.assert(editForm.indexOf('data-cp-form-delete') !== -1,
       'and it carries the delete (a plan you can no longer want must be removable)');
+    t.assert(/data-cp-form-save[^>]*>Save changes</.test(editForm),
+      'and its save action is named as an edit ("Save changes"), not a second creation');
     t.assert(editForm.indexOf('data-cp-field="distanceKm"') !== -1,
       'an edit opens with its optional fields already revealed');
 

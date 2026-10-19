@@ -1,0 +1,219 @@
+/**
+ * e2e/hydration-panel-layout.spec.mjs — the hero must be a BANNER, not a box
+ * around the panel.
+ * ===========================================================================
+ *
+ * WHY THIS LIVES IN THE BROWSER SUITE
+ * -----------------------------------
+ * `_heroHtml()` builds a string, and a single missing `</div>` is invisible to
+ * every unit test in the repo: the markup still parses, the panel still wires
+ * its handlers, and the audit gates still pass. In the served app it nested the
+ * whole panel body INSIDE the flex hero — MEASURED at 1440px the banner was
+ * 1424x588, the cards started 355px to its right, and every card became a flex
+ * child of the banner. This spec measures the rendered box tree, which is the
+ * only layer that can see it.
+ *
+ * It also pins the detail contract: a meal's recipe is NOT a third column in
+ * the sheet. It opens in the right inspector as an overlay sub-panel — the
+ * same `openSubPanel` doorway the Gear Closet uses for `gear-detail` — and the
+ * pane's own buttons must work from there, because the overlay is a sibling of
+ * the panel and the panel's delegated click handler cannot see it.
+ *
+ * It also pins the locale contract: the panel used to treat ANY value returned
+ * by `globalT('panel.hydrationNutrition.title')` as Spanish. That held only
+ * while the key was missing from both dictionaries; the moment the English key
+ * landed, every English session rendered the bundled meals in Spanish. Both
+ * directions are asserted here.
+ */
+
+import { test, expect } from '@playwright/test';
+
+const TRIP = {
+  created: true,
+  createdAt: '2026-10-01T09:00:00Z',
+  tripId: 'e2e-layout-trip',
+  startDate: '2026-10-24T06:00',
+  endDate: '2026-10-26T18:00',
+  durationDays: 3,
+  origin: 'Boulder, CO',
+  destination: 'Indian Peaks, CO',
+  tripType: 'overnight',
+  durationSource: 'overnight',
+  activity: 'hike',
+  intensity: 'moderate',
+  temperature: 'mild',
+};
+
+const USER_MEALS = [
+  {
+    id: 'u_layout_1', slot: 'breakfast', kind: 'cold', kcal: 620, grams: 240, icon: '🥣', userOwned: true,
+    en: { name: 'Overnight oats with almonds', ingredients: ['Rolled oats', 'Almonds'], steps: ['Soak oats', 'Add nuts'] },
+  },
+  {
+    id: 'u_layout_2', slot: 'trail', kind: 'cold', kcal: 480, grams: 180, icon: '🌯', userOwned: true,
+    en: { name: 'Peanut butter wrap', ingredients: ['Tortilla', 'Peanut butter'], steps: ['Spread', 'Roll'] },
+  },
+];
+
+function seed() {
+  return ({ locale, trip, meals }) => {
+    try {
+      localStorage.setItem('td_locale', locale);
+      localStorage.setItem('td_shell_designer_draft', JSON.stringify(trip));
+      localStorage.setItem('td_meal_library', JSON.stringify({
+        version: 1,
+        meals,
+        favorites: {},
+        selection: { 'id:e2e-layout-trip': { u_layout_1: 2 } },
+        pantry: {},
+        shopping: {},
+      }));
+    } catch (_) { /* storage unavailable → the panel falls back to its own state */ }
+  };
+}
+
+/** The harness's boot chrome (onboarding, RPC diagnostics) blocks pointer input. */
+async function dismissOverlays(page) {
+  await page.evaluate(() => {
+    document.querySelectorAll('.shared-modal-overlay, .modal-overlay, .cta-spotlight')
+      .forEach((el) => el.remove());
+    const loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hidden');
+  });
+}
+
+async function openPanel(page) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => !!(window._sharedPanel && window.globalShellMode),
+    null,
+    { timeout: 20_000 },
+  );
+  await dismissOverlays(page);
+  // The rail can finish its enter animation over the tab; a forced click would
+  // hide a real regression, so wait for the tab itself to be actionable.
+  await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
+  await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+  await page.waitForTimeout(600);
+}
+
+test.describe('Hydration & Nutrition: panel layout', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test('the hero is a banner and the body is its sibling', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    const layout = await page.evaluate(() => {
+      const root = document.querySelector('[data-hnp]');
+      const hero = root.querySelector(':scope > .hnp-hero');
+      const body = root.querySelector(':scope > .hnp-body');
+      const rect = (el) => { const b = el.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; };
+      return {
+        heroIsDirectChild: !!hero,
+        bodyIsDirectChild: !!body,
+        heroCards: hero ? hero.querySelectorAll('.hnp-card').length : -1,
+        bodyCards: body ? body.querySelectorAll(':scope > .hnp-card').length : -1,
+        hero: hero ? rect(hero) : null,
+        body: body ? rect(body) : null,
+        rootOverflow: root.scrollWidth - root.clientWidth,
+        heroActionsRight: hero ? Math.round(hero.querySelector('.hnp-hero-actions').getBoundingClientRect().right) : null,
+      };
+    });
+
+    expect(layout.heroIsDirectChild).toBe(true);
+    expect(layout.bodyIsDirectChild).toBe(true);
+    // If the hero is left unclosed, the cards become its flex children — the
+    // assertion that actually fails on that bug.
+    expect(layout.heroCards).toBe(0);
+    expect(layout.bodyCards).toBeGreaterThanOrEqual(2);
+    // A banner is one title row plus a wrapped action row on a narrow surface;
+    // 588px was the measured height of the broken flex container.
+    expect(layout.hero.h).toBeLessThan(160);
+    expect(layout.body.w).toBeGreaterThan(layout.hero.w * 0.9);
+    expect(layout.rootOverflow).toBeLessThanOrEqual(1);
+    // The actions sit inside the banner, not below the meal plan.
+    expect(layout.heroActionsRight).toBeLessThanOrEqual(layout.hero.w + 20);
+  });
+
+  test('a picked row opens the meal in the RIGHT INSPECTOR sub-panel, not in the sheet', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    const before = await page.evaluate(() => ({
+      inlineRecipes: document.querySelectorAll('.hnp-card--chosen details.hnp-recipe').length,
+      detailsCards: document.querySelectorAll('.hnp-card--details').length,
+      rows: document.querySelectorAll('.hnp-card--chosen [data-hnp-sel-key^="chosen:"]').length,
+    }));
+    expect(before.rows).toBeGreaterThan(0);
+    expect(before.inlineRecipes, 'the chosen card is a list of items, not a stack of inline recipes').toBe(0);
+    expect(before.detailsCards, 'the sheet has no details column — it opens in the inspector').toBe(0);
+
+    await page.locator('.hnp-card--chosen [data-hnp-select]').first().click();
+    const overlay = page.locator('#shell-inspector .insp-subpanel-overlay[data-subpanel="hnp-detail"]');
+    await expect(overlay, 'the meal opens the inspector detail overlay a gear item opens').toBeVisible();
+
+    const pane = await overlay.evaluate((el) => ({
+      title: el.querySelector('.insp-subpanel-title').textContent,
+      text: el.querySelector('.insp-subpanel-body').innerText,
+      insideInspector: !!el.closest('#shell-inspector'),
+      stats: el.querySelectorAll('.hnp-details-stat').length,
+      ingredients: [...el.querySelectorAll('.hnp-details-block ul li')].map((n) => n.textContent),
+      steps: [...el.querySelectorAll('.hnp-details-block ol li')].map((n) => n.textContent),
+      pack: !!el.querySelector('[data-hnp-pack]'),
+    }));
+    expect(pane.insideInspector).toBe(true);
+    expect(pane.title).toBe('Overnight oats with almonds');
+    expect(pane.stats).toBeGreaterThanOrEqual(4);
+    // innerText applies the label's text-transform, so compare case-insensitively.
+    const paneText = pane.text.toLowerCase();
+    expect(paneText).toContain('servings this trip');
+    expect(paneText).toContain('kcal on this trip');
+    expect(pane.ingredients.length).toBeGreaterThan(0);
+    expect(pane.steps.length).toBeGreaterThan(0);
+    expect(pane.pack, 'the pane can carry the meal into the pack').toBe(true);
+
+    // The overlay is a SIBLING of the panel, so its buttons never reach the
+    // panel's delegated listener: the wired handler must forward them, and the
+    // repaint must land back in the pane (this is the bug a unit test cannot
+    // see, because the harness hands the overlay back on a plate).
+    const pin = overlay.locator('[data-hnp-fav]').first();
+    await expect(pin).toHaveAttribute('aria-pressed', 'false');
+    await pin.click();
+    await expect(overlay.locator('[data-hnp-fav]').first(),
+      'Pin inside the pane writes through the panel and repaints the pane').toHaveAttribute('aria-pressed', 'true');
+
+    // ✕ is the shell's own close: the pane goes and the list is still there.
+    await overlay.locator('.insp-subpanel-close').click();
+    await expect(overlay).toHaveCount(0);
+    await expect(page.locator('[data-hnp]')).toBeVisible();
+  });
+
+  test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    const en = await page.evaluate(() => ({
+      title: document.querySelector('.hnp-hero-title').textContent,
+      ideas: [...document.querySelectorAll('.hnp-idea-name')].map((el) => el.textContent),
+    }));
+    expect(en.title).toBe('Hydration & Nutrition');
+    expect(en.ideas).toContain('Noodle soup, miso style');
+    expect(en.ideas).not.toContain('Sopa de fideos al estilo miso');
+
+    // A FRESH context: localStorage is shared per origin inside one context,
+    // so the English page would race the Spanish init script and could write
+    // `en` back mid-boot. Separate storage is what a separate session is.
+    const esCtx = await page.context().browser().newContext({ viewport: { width: 1280, height: 900 } });
+    await esCtx.addInitScript(seed(), { locale: 'es', trip: TRIP, meals: USER_MEALS });
+    const esPage = await esCtx.newPage();
+    await openPanel(esPage);
+    const es = await esPage.evaluate(() => ({
+      title: document.querySelector('.hnp-hero-title').textContent,
+      ideas: [...document.querySelectorAll('.hnp-idea-name')].map((el) => el.textContent),
+    }));
+    expect(es.title).toBe('Hidratación y nutrición');
+    expect(es.ideas).toContain('Sopa de fideos al estilo miso');
+    await esCtx.close();
+  });
+});

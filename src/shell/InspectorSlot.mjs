@@ -570,6 +570,9 @@ export class InspectorSlot {
         celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
         widgets: '🧩', 'gear-optimizer': '⚖️',
         'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
+        // Same mark as the panel's own hero tile, so the sheet chrome and the
+        // banner do not disagree about what this surface is.
+        'hydration-and-nutrition': '🥤',
         profile: '👤', 'set-location': '📍',
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
@@ -1341,6 +1344,7 @@ if (typeof window !== 'undefined') {
       celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
       widgets: '🧩', 'gear-optimizer': '⚖️',
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
+      'hydration-and-nutrition': '🥤',
       profile: '👤', 'set-location': '📍',
       // 🆘 — the Travel Helper plugin's own mark, the same one its rail tab and
       // its Extensions card wear (see the sheet-head map above).

@@ -1311,6 +1311,29 @@
     }
   }
 
+  // Standalone calendar print. The calendar panel owns its markup and its own
+  // stylesheet (the "Calendar" document is built in CalendarPanel._printHtml);
+  // this seam owns the mechanics every print surface shares — wait for the
+  // opened document to settle before firing print() (firing early is the
+  // blank-PDF cause) and fall back to the hidden iframe when the pop-up is
+  // blocked. Returns true when the print dialog was reached.
+  function openCalendarPdf(html) {
+    try {
+      if (typeof html !== 'string' || !html) return false;
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var w = null;
+      try { w = window.open('', '_blank', 'width=1000,height=760'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, html);
+        return true;
+      }
+      return _printInHiddenIframe(html);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openCalendarPdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
   /**
    * Composed trip-summary export (user request 2026-09): ONE document with
    * the summary stats page followed by ONE page per plugin that was used
@@ -1442,6 +1465,7 @@
     openLoadMapPdf: openLoadMapPdf,
     buildPitchPageHtml: buildPitchPageHtml,
     openPitchPdf: openPitchPdf,
+    openCalendarPdf: openCalendarPdf,
     openTripPackPdf: openTripPackPdf
   };
 

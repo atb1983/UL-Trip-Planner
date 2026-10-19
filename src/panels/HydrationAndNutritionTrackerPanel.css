@@ -11,32 +11,82 @@
  * All classes are prefixed `.hnp-` and every rule is scoped under `.hnp`, so
  * nothing here can leak into a sibling panel (AGENTS.md §5.1 cascade rule).
  */
-.hnp{display:flex;flex-direction:column;gap:14px;padding:2px 0 6px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;}
-.hnp-head{display:flex;align-items:center;gap:10px}
-.hnp-head-ico{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(251,191,36,.16));border:1px solid rgba(56,189,248,.3);font-size:18px;flex-shrink:0}
-.hnp-head-copy{min-width:0;flex:1}
-.hnp-title{font:850 15px/1.2 Sora,Inter,sans-serif;letter-spacing:-.2px}
-.hnp-sub{margin-top:3px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45}
-.hnp-card{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));padding:12px 13px}
-.hnp-card-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
-.hnp-card-label strong{color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;letter-spacing:0;text-transform:none}
-.hnp-needs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.hnp-need{padding:9px 10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(0,0,0,.14)}
-.hnp-need-val{font:850 15px/1.1 Sora,Inter,sans-serif;color:#e0f2fe}
-.hnp-need-lbl{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:750;line-height:1.2}
-.hnp-slot{margin-top:12px}
+/* `container-type` makes the panel its OWN width reference: the rail and the
+   full sheet mount the same DOM, so the layout switch below keys off the
+   space the panel actually has rather than a shell class. */
+.hnp{display:flex;flex-direction:column;gap:10px;padding:6px 8px 8px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;container-type:inline-size;container-name:hnp}
+/* The cards are one body block so the full sheet can lay them out in columns
+   instead of stacking a narrow column down the middle. The rail keeps the
+   single-column reading order. */
+.hnp-body{display:flex;flex-direction:column;gap:10px}
+/* ── Hero banner (Gear Closet contract) ────────────────────────────────────
+   Same shape as `.gc-hero`: the shared `.panel-hero-tinted` supplies the tint
+   gradient, the curved 2px top strip and the stat-value color; this block only
+   adds the panel's layout. The icon is the hydration plugin SVG the catalogue
+   maps to this surface, in a 46px tile like the closet's. */
+.hnp-hero{display:flex;align-items:center;gap:13px;padding:13px 15px;border-radius:16px;position:relative;z-index:2;box-shadow:0 12px 30px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.hnp-hero-ico{width:46px;height:46px;flex-shrink:0;display:grid;place-items:center;border-radius:13px;overflow:hidden;background:linear-gradient(135deg,rgba(56,189,248,.28),rgba(167,139,250,.22));border:1px solid rgba(56,189,248,.45);box-shadow:0 0 18px rgba(56,189,248,.25),inset 0 1px 0 rgba(255,255,255,.25);font-size:22px}
+.hnp-hero-ico-img{width:100%;height:100%;object-fit:contain;border-radius:10px}
+.hnp-hero-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.hnp-hero-title{font:850 19px/1.15 Sora,Inter,sans-serif;letter-spacing:-.3px;color:var(--text-primary,#ffffff)}
+.hnp-hero-sub{color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.4}
+/* The pill row is OURS, not the primitive's 12px stat gap: one line of compact
+   chips is what keeps the banner short. Higher specificity than
+   `.panel-hero-tinted [class*="hero-stats"]` so the tighter rhythm wins
+   whatever order the two sheets land in. */
+.hnp .hnp-hero .hnp-hero-stats{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:1px;font-size:11px;color:var(--text-secondary,#94a3b8)}
+.hnp .hnp-hero .hnp-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);line-height:normal;white-space:nowrap}
+.hnp .hnp-hero .hnp-hero-stat strong{font-family:Sora,Inter,sans-serif;font-weight:850;color:var(--panel-hero-tint,#38bdf8)}
+.hnp-hero-stat-ico{font-size:11px;line-height:1}
+.hnp .hnp-hero .hnp-hero-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap}
+.hnp-hero-icon-btn{width:30px;height:30px;display:grid;place-items:center;margin:0;padding:0;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font:700 13px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-hero-icon-btn:hover{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
+.hnp-hero-icon-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* Narrow panel: the actions drop to their own row instead of squeezing the
+   title and the four target pills. */
+@container hnp (max-width:560px){.hnp-hero{flex-wrap:wrap}.hnp-hero-actions{width:100%;justify-content:flex-end}}
+/* Each card is its OWN width container: the three-column sheet gives a card
+   ~320px while the panel is ~1000px, so rules that depend on the card's width
+   (the picked row's stacking) must ask the CARD, not the panel. */
+.hnp-card{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));padding:11px 12px;container-type:inline-size}
+/* The head is the collapse toggle (a real <button>, so Enter/Space work and no
+   inline handler is needed). It stays a normal 28px row so the card's rhythm
+   does not grow; the ::after gives it a ~46px touch target, expanding upward
+   into the card padding where nothing else can be clicked. */
+.hnp-card-head{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:28px;margin:-9px 0 0;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px}
+.hnp-card-head::after{content:'';position:absolute;left:-6px;right:-6px;top:-11px;bottom:-7px}
+.hnp-card-head:active{transform:none}
+.hnp-card-head:hover .hnp-card-title{color:var(--text-secondary,#94a3b8)}
+.hnp-card-head:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-card-title{flex:1;min-width:0;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase;transition:color .15s ease}
+.hnp-card-meta{color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;letter-spacing:0;text-transform:none;white-space:nowrap}
+.hnp-card-chevron{color:var(--text-tertiary,#64748b);font-size:10px;line-height:1;transition:transform .18s ease}
+.hnp-card.is-collapsed .hnp-card-chevron{transform:rotate(-90deg)}
+.hnp-card.is-collapsed .hnp-card-body{display:none}
+/* Collapsed cards are the whole body hidden, so the card is its head only — one
+   neat strip that keeps the trip's numbers in reach without the scroll. */
+.hnp-card.is-collapsed{padding-bottom:10px}
+@media (prefers-reduced-motion:reduce){.hnp-card-chevron{transition:none}}
+.hnp-slot{margin-top:9px}
 .hnp-slot:first-of-type{margin-top:0}
 .hnp-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .hnp-slot-name{font-size:10px;font-weight:850;letter-spacing:.9px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}
 .hnp-slot-target{font:800 11px Sora,Inter,sans-serif;color:#fbbf24}
 /* minmax(0,1fr), not a bare grid: an `auto` track never shrinks below its
    item's MIN-content, so a long meal name sized the track (MEASURED: 390.5px
-   track in a 292px card) and the row overflowed the panel. Same guard the
-   .hnp-needs grid above already carries. */
+   track in a 292px card) and the row overflowed the panel. */
 .hnp-ideas{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
-.hnp-idea{display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:44px;padding:7px 10px;text-align:left;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
-.hnp-idea:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.4)}
-.hnp-idea:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* Two sibling buttons, never nested: the row SELECTS the meal into the details
+   pane, the ＋ quick-adds it to this trip. */
+.hnp-idea{display:flex;align-items:center;gap:6px;min-width:0}
+.hnp-idea-main{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:44px;padding:7px 10px;text-align:left;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
+.hnp-idea-main:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.4)}
+.hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-idea.is-selected .hnp-idea-main{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
+.hnp-idea-add{width:40px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 16px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
+.hnp-idea-add:hover{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.55)}
+.hnp-idea-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-idea-star{margin-right:4px;color:#fbbf24;font-size:10px}
 .hnp-idea-ico{font-size:15px;line-height:1;flex-shrink:0}
 .hnp-idea-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hnp-idea-meta{font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -44,13 +94,75 @@
 .hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
 .hnp-fit--close{color:#fbbf24;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .hnp-fit--stretch{color:var(--text-tertiary,#64748b);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
+/* ── The user's own meals + the details pane ─────────────────────────────── */
+.hnp-lib-row{display:flex;align-items:center;gap:6px;margin-top:6px}
+.hnp-lib-row:first-child{margin-top:0}
+.hnp-lib-main{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:44px;padding:6px 9px;text-align:left;border:1px solid rgba(255,255,255,.06);border-radius:9px;background:rgba(255,255,255,.025);color:inherit;font:inherit;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
+.hnp-lib-main:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.4)}
+.hnp-lib-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-lib-row.is-selected .hnp-lib-main{border-color:rgba(56,189,248,.6);background:rgba(56,189,248,.12)}
+.hnp-lib-ico{font-size:14px;line-height:1;flex-shrink:0}
+.hnp-lib-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hnp-lib-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:750 11.5px/1.2 Inter,system-ui,sans-serif}
+.hnp-lib-meta{color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:650}
+.hnp-lib-acts{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.hnp-lib-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-size:12px;line-height:1;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
+.hnp-lib-btn:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
+.hnp-lib-btn--danger:hover{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.45)}
+.hnp-lib-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* ── The meal detail, rendered in the right inspector's sub-panel ─────────
+   `openSubPanel` supplies its own head (icon + meal name + ✕) and padding, so
+   these rules style the BODY only. The classes are prefixed `.hnp-` and are
+   deliberately not nested under `.hnp`: the overlay is a sibling of the sheet,
+   not a descendant of this panel's root. */
+.hnp-details{display:flex;flex-direction:column;gap:9px}
+.hnp-details-meta{color:var(--text-tertiary,#64748b);font-size:10px}
+.hnp-details-meta--lead{margin-bottom:2px;font-size:11px;font-weight:700}
+.hnp-details-label{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
+.hnp-details-block ul,.hnp-details-block ol{margin:4px 0 0;padding-left:16px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5}
+.hnp-details-block li+li{margin-top:3px}
+.hnp-details-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}
+.hnp-details-note{color:var(--text-tertiary,#64748b);font-size:10.5px;line-height:1.4}
+/* ── Add/Edit meal dialog (the shared modal's body) ──────────────────────── */
+.hnp-form{display:flex;flex-direction:column;gap:10px}
+.hnp-field{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8)}
+.hnp-field input,.hnp-field select,.hnp-field textarea{width:100%;box-sizing:border-box;margin:0;padding:7px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-primary,#f8fafc);font:600 12px/1.3 Inter,system-ui,sans-serif}
+.hnp-field textarea{resize:vertical;min-height:64px}
+.hnp-field input:focus-visible,.hnp-field select:focus-visible,.hnp-field textarea:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+.hnp-field-row{display:flex;gap:8px;flex-wrap:wrap}
+.hnp-field-row>.hnp-field{flex:1;min-width:104px}
+.hnp-field-row>.hnp-field--icon{flex:0 0 74px}
+.hnp-form-err{min-height:14px;color:#fca5a5;font-size:11px;line-height:1.4}
+.hnp-form-acts{display:flex;justify-content:flex-end;gap:8px}
 .hnp-note{margin-top:10px;padding:9px 11px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.2);color:#fde68a;font-size:10.5px;line-height:1.45}
 .hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45}
+/* A QUIET hint (the library is empty, nothing selected) — visually a step below
+   `.hnp-empty`, which is the panel's state box. Keeping them separate means a
+   reader can tell "this card is waiting for input" from "this surface has no
+   data at all", and the state-box count in the tests stays meaningful. */
+.hnp-hint{padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.02);border:1px dashed rgba(255,255,255,.1);color:var(--text-tertiary,#64748b);font-size:10.5px;line-height:1.45}
 .hnp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);margin-top:6px}
+/* A picked row's icon + name is ONE button spanning the first two columns: it
+   opens the meal in the details pane (recipe + item numbers). The pack button
+   and the stepper are siblings in the third column, so nothing is nested. */
+.hnp-row-main{grid-column:1 / 3;display:flex;align-items:center;gap:9px;min-width:0;min-height:32px;margin:0;padding:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hnp-row-main:hover .hnp-row-name{color:#bae6fd}
+.hnp-row-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-row.is-selected .hnp-row-main{background:rgba(56,189,248,.1);box-shadow:inset 0 0 0 1px rgba(56,189,248,.4)}
+.hnp-row-chevron{margin-left:auto;flex-shrink:0;color:var(--text-tertiary,#64748b);font-size:15px;line-height:1}
+/* Narrow panel (the rail, a phone, or a dragged-small sheet): the stepper and
+   pack button cannot share a line with the name — MEASURED at 390px the name
+   column collapsed to 90px, and at 320px to 20px, i.e. the meal was invisible.
+   The row stacks: name first, actions right-aligned underneath. */
+@container (max-width:400px){
+  .hnp-row--pick{grid-template-columns:minmax(0,1fr);row-gap:4px}
+  .hnp-row--pick .hnp-row-main{grid-column:1;width:100%}
+  .hnp-row--pick .hnp-row-acts{grid-column:1;justify-content:flex-end}
+}
 .hnp-row--owned{opacity:.62}
 .hnp-row--got .hnp-row-name{text-decoration:line-through;color:var(--text-tertiary,#64748b)}
 .hnp-row-ico{font-size:14px;line-height:1;flex-shrink:0}
-.hnp-row-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
+.hnp-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
 .hnp-row-sub{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:600}
 .hnp-row-acts{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
 .hnp-btn{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.1);color:#bae6fd;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
@@ -58,20 +170,31 @@
 .hnp-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-btn[aria-pressed="true"]{background:rgba(52,211,153,.16);border-color:rgba(52,211,153,.42);color:#d1fae5}
 .hnp-btn[disabled]{opacity:.55;cursor:default}
+.hnp-btn--primary{border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.22);color:#e0f2fe}
+.hnp-btn--primary:hover{background:rgba(56,189,248,.32)}
 .hnp-btn--quiet{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8)}
 .hnp-btn--quiet:hover{background:rgba(255,255,255,.09)}
 .hnp-step{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1;cursor:pointer;margin:0;padding:0}
 .hnp-step:hover{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 .hnp-step:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-count{min-width:18px;text-align:center;font:850 12px Sora,Inter,sans-serif;color:#38bdf8}
-.hnp-recipe{margin-top:6px}
-.hnp-recipe summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8)}
-.hnp-recipe summary::-webkit-details-marker{display:none}
-.hnp-recipe summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-recipe-body{padding:7px 9px 3px;font-size:11px;line-height:1.55;color:var(--text-secondary,#94a3b8)}
-.hnp-recipe-body ol,.hnp-recipe-body ul{margin:3px 0 7px;padding-left:17px}
-.hnp-recipe-body strong{color:var(--text-primary,#f8fafc)}
-.hnp-foot{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.hnp-servings{width:46px;min-height:30px;margin:0;padding:2px 4px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.2);color:#38bdf8;font:850 12px/1 Sora,Inter,sans-serif;text-align:center;-moz-appearance:textfield}
+.hnp-servings::-webkit-outer-spin-button,.hnp-servings::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.hnp-servings:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* ── Shopping list: aisle groups + list actions ─────────────────────────── */
+.hnp-shop-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.hnp-shop-group{display:flex;align-items:center;gap:7px;margin:10px 0 4px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
+.hnp-shop-group:first-of-type{margin-top:0;padding-top:0;border-top:0}
+.hnp-shop-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:0}
+/* ── Library toolbar (search / filter / import / export) ────────────────── */
+.hnp-lib-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.hnp-lib-search{flex:1;min-width:120px;margin:0;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-primary,#f8fafc);font:600 11px/1.3 Inter,system-ui,sans-serif}
+.hnp-lib-slot{flex:0 0 auto;margin:0;padding:6px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-secondary,#94a3b8);font:700 10.5px/1.3 Inter,system-ui,sans-serif}
+.hnp-lib-search:focus-visible,.hnp-lib-slot:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+.hnp-details-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}
+.hnp-details-stat{display:flex;flex-direction:column;gap:1px;min-width:0;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
+.hnp-details-stat strong{font:800 12px/1.15 Sora,Inter,sans-serif;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hnp-details-stat span{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b);line-height:1.25}
+.hnp-foot{display:flex;flex-direction:column;gap:7px;margin-top:10px}
 /* The shared .panel-open-full-btn carries `margin:16px 20px` from _buttons.css
    while the later _panel-primitives.css rule gives it `width:100%`; only a
    `.sheet-condensed` container re-adds the `calc(100% - 40px)` correction that
@@ -85,6 +208,55 @@
 /* The "I own this" line inside the shopping card: one step of separation from
    the last row, so a footnote never reads as another row of the list. */
 .hnp-footnote--inset{display:block;margin-top:11px}
-@media (max-width:420px){.hnp-needs{grid-template-columns:minmax(0,1fr)}.hnp-idea-meta{display:none}}
+/* ── The layout follows the WIDTH the panel actually has, not the shell's
+   fullscreen class ──────────────────────────────────────────────────────────
+   The panel opens on the full sheet (mount() asks for it), and the first pass
+   centred its cards in a 960px column — which read as "it is not full screen":
+   wide empty sides on a large monitor. The content now FILLS the surface: the
+   meal plan owns the left column and the trip/shopping cards the right, two
+   ideas per slot. A container query is what decides this, because the rail
+   (~420px) and the full sheet are the same DOM: the rule applies wherever
+   there is room, whatever the wrapper class is called and even if the user
+   drags the sheet narrow again. */
+@container hnp (min-width:660px){.hnp-ideas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* TWO columns: the plan on the left, this trip's cards on the right. A meal's
+   recipe is NOT a third column any more — it opens in the right inspector's
+   sub-panel (the Gear Closet's `gear-detail` contract), so the sheet never has
+   to squeeze a plan, a trip list, a shopping list AND a recipe side by side. */
+@container hnp (min-width:900px){
+  .hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"plan chosen" "plan shop" "plan library";gap:10px;align-items:start}
+  .hnp-card--plan{grid-area:plan}
+  .hnp-card--chosen{grid-area:chosen}
+  .hnp-card--shop{grid-area:shop}
+  .hnp-card--library{grid-area:library}
+  /* No trip: the library is the only card and reads full width. */
+  .hnp-body:not(:has(.hnp-card--plan)){grid-template-columns:minmax(0,1fr);grid-template-areas:"library"}
+  /* One card only (a load/plan error): it spans the sheet instead of leaving a
+     half-width box beside an empty column. */
+  .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child{grid-column:1 / -1}
+}
+/* A genuinely wide sheet gives the plan a little more room; the right column
+   stays the trip cards, so a 1440 desktop does not stretch two boxes across
+   1400px of empty glass. */
+@container hnp (min-width:1200px){
+  .hnp-body{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+}
+/* The footer CTA widened the very sheet we are already on; in the full sheet
+   it would be a button that does nothing, so it steps aside. The estimate
+   footnote under it stays — that sentence is not about the layout. */
+.rail-sheet-wrapper.fullscreen .hnp-foot>.panel-open-full-btn{display:none}
+@media (max-width:420px){.hnp-idea-meta{display:none}.hnp-hero{padding:11px 12px;gap:10px}.hnp-hero-ico{width:40px;height:40px}.hnp-hero-title{font-size:17px}}
+/* A narrow full sheet (a phone, or a laptop window dragged small) keeps the
+   condensed rhythm: the 4-up targets need ~640px to stay readable. */
+@media (max-width:420px){.hnp{padding:4px 6px 6px}}
+/* Touch screens get the 44px floor (AGENTS.md §5.2). The desktop rhythm is
+   28–34px, which is fine with a mouse and a miss-tap with a thumb: MEASURED on
+   a 390px phone every .hnp-btn was 30px tall. Widths stay content-sized for the
+   text buttons, so a stepper row still fits its name column. */
+@media (pointer:coarse){
+  .hnp-btn,.hnp-servings,.hnp-lib-search,.hnp-lib-slot,.hnp-row-main{min-height:44px}
+  .hnp-step,.hnp-lib-btn,.hnp-hero-icon-btn{width:44px;height:44px}
+  .hnp-lib-tools{gap:8px}
+}
 @media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step{transition:none}}
 
