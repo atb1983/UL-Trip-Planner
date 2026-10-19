@@ -495,7 +495,7 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
 
   // What — map the display-name activity to a canonical designer id.
   // Intensity is DERIVED from the canonical activity (walk→low, hike→mod,
-  // run/cycle→high) so the restored selection matches the app's model —
+  // cycle→high, run→veryHigh) so the restored selection matches the app's model —
   // the widget's generic 'mod' default is not authoritative.
   var actId = tdMapInspirationActivity(draft.activity);
   if (actId) {

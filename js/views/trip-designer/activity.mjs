@@ -289,7 +289,7 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
     temp = window.__tdLastWeatherData.temp;
   }
   var hot = (temp !== null && temp >= 28);
-  // Activity-aware start: high-effort trips (run/cycle, or a custom activity
+  // Activity-aware start: high-effort trips (cycle, or a custom activity graded high); very-high-effort trips (run, or a custom activity graded veryHigh) start at first light via the promoted top tier.
   // the user graded High) start AT sunrise (buffer 0) — the effort generates
   // body heat, so the safest window begins at first light to beat the midday
   // heat; walk/hike get the full daylight buffer (60min, 15min when hot) so

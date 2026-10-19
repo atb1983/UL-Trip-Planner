@@ -14,11 +14,26 @@ function _t(key, fallback) {
   return fallback || key;
 }
 
+var INTENSITY_PRESENTATION = [
+  { value: 'low',     icon: '🐢', label: 'Low' },
+  { value: 'mod',     icon: '🚶', label: 'Moderate' },
+  { value: 'high',    icon: '🏃', label: 'High' },
+  { value: 'veryHigh', icon: '🏃‍➡️', label: 'Very high' }
+];
+
+function _intensityOptionsHtml(selected) {
+  return INTENSITY_PRESENTATION.map(function (o) {
+    var on = o.value === selected;
+    return '<button type="button" class="td-int-opt' + (on ? ' td-active' : '') + '" data-intensity="' + o.value + '" role="radio" aria-checked="' + on + '"><span class="td-int-icon" aria-hidden="true">' + o.icon + '</span><span class="td-int-label">' + o.label + '</span></button>';
+  }).join('');
+}
+
 export function getCustomActivityPickerHtml(options) {
   options = options || {};
   var ids = options.ids || {};
   var nameId = ids.name || 'td-custom-name-input';
   var intensityId = ids.intensity || 'td-custom-intensity-panel';
+  var selectedIntensity = options.selectedIntensity || 'mod';
   var label = options.title || tdResolveBadgeText('designer.what.customIntensityTitle', 'Custom activity intensity');
   return '' +
     '<div class="td-picker-body td-custom-pack-body">' +
@@ -33,9 +48,7 @@ export function getCustomActivityPickerHtml(options) {
         '<div class="td-custom-field-group">' +
           '<label class="td-field-label" data-i18n="designer.what.customIntensity">Target Intensity</label>' +
           '<div class="td-intensity-panel" id="' + intensityId + '" role="radiogroup" aria-label="' + label + '">' +
-            '<button type="button" class="td-int-opt" data-intensity="low" role="radio" aria-checked="false"><span class="td-int-icon" aria-hidden="true">🐢</span><span class="td-int-label">Low</span></button>' +
-            '<button type="button" class="td-int-opt td-active" data-intensity="mod" role="radio" aria-checked="true"><span class="td-int-icon" aria-hidden="true">🚶</span><span class="td-int-label">Moderate</span></button>' +
-            '<button type="button" class="td-int-opt" data-intensity="high" role="radio" aria-checked="false"><span class="td-int-icon" aria-hidden="true">🏃</span><span class="td-int-label">High</span></button>' +
+            _intensityOptionsHtml(selectedIntensity) +
           '</div>' +
         '</div>' +
         '<div class="td-custom-hint-box"><span class="hint-ico" aria-hidden="true">💡</span><span>Define your custom activity parameters. This will dynamically recalculate carry weight and briefing telemetry.</span></div>' +

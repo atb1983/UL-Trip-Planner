@@ -6,9 +6,10 @@
 // which also owns the one-way migration off them.
 
 var CUSTOM_PACK_INTENSITY_META = {
-  low: { label: 'LOW', flavor: '🐢 Gentle' },
-  mod: { label: 'MEDIUM', flavor: '🚶 Balanced' },
-  high: { label: 'HIGH', flavor: '🏃 Hard' }
+  low:     { label: 'LOW',      flavor: '🐢 Gentle' },
+  mod:     { label: 'MEDIUM',   flavor: '🚶 Balanced' },
+  high:    { label: 'HIGH',     flavor: '🏃 Hard' },
+  veryHigh: { label: 'VERY HIGH', flavor: '🏃‍➡️ Very hard' }
 };
 
 // The ONE reader (js/custom-activity.mjs), through its frozen bridge — this panel is
@@ -76,13 +77,17 @@ function _packBuildForm(nameValue, intensityValue, hasCustom) {
 }
 
 function _packIntensityPills(active) {
-  var values = ['low', 'mod', 'high'];
-  return values.map(function (v) {
+  // Render from the canonical scale so a fourth level is one edit in
+  // EffortGrade, not another private copy of the list here. If EffortGrade is
+  // unavailable (partial boot) we fall back to the three legacy levels.
+  var EG = (typeof window !== 'undefined') ? window.EffortGrade : null;
+  var levels = (EG && Array.isArray(EG.EFFORT_LEVELS)) ? EG.EFFORT_LEVELS : ['low', 'mod', 'high'];
+  return levels.map(function (v) {
     var on = v === active;
-    var meta = CUSTOM_PACK_INTENSITY_META[v];
+    var meta = CUSTOM_PACK_INTENSITY_META[v] || { label: v.toUpperCase(), flavor: '⚡' };
     return '' +
       '<button type="button" class="td-int-opt' + (on ? ' td-active' : '') + '" data-intensity="' + v + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">' +
-        '<span class="td-int-icon" aria-hidden="true">' + meta.flavor.split(' ')[0] + '</span>' +
+        '<span class="td-int-icon" aria-hidden="true">' + (meta.flavor || meta.label).split(' ')[0] + '</span>' +
         '<span class="td-int-label">' + meta.label + '</span>' +
       '</button>';
   }).join('');

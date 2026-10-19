@@ -140,6 +140,8 @@ export function normalizeActivity(activityRaw) {
   return { id: 'walk', label: 'Walking' };
 }
 // This used to carry its own `intensity` per id (run/cycle high, hike mod,
+// and so on). It now asks the trip's ONE shared resolver. The current contract
+// is: cycle -> high, run -> veryHigh; they are no longer identical grades.
 // walk low) — a THIRD copy of the activity→grade table, re-derived from a
 // substring of the activity name, and wrong for a custom activity (it fell
 // through to walk/low while the user may have graded it High). The grade now
@@ -342,7 +344,8 @@ function _scoreSlot(slot, actId, intensity) {
   var w = _num(slot.wind);
   var r = _num(slot.rain);
   var u = _num(slot.uvi);
-  var highEffort = intensity === 'high' || actId === 'run' || actId === 'cycle';
+  var highEffort = intensity === 'high' || actId === 'cycle';
+  var veryHighEffort = intensity === 'veryHigh' || actId === 'run';
   if (t != null) {
     if (highEffort) {
       if (t >= TH.PRIME_LOW && t <= TH.PRIME_HIGH) score += 25;        // prime band
@@ -497,7 +500,7 @@ export function evaluateOpportunities(draft, weatherData, opts) {
   // ── 1. Metabolic Demand vs Ambient Temperature ──────────────────────
 
   // Rule 1.1: High Intensity (Run / Cycle) in Crisp Air (5–12°C) → PRIME AEROBIC WINDOW
-  if ((intensity === 'high' || actId === 'run' || actId === 'cycle') && effectiveTemp != null) {
+  if ((intensity === 'high' || intensity === 'veryHigh' || actId === 'cycle' || actId === 'run') && effectiveTemp != null) {
     if (effectiveTemp >= TH.PRIME_LOW && effectiveTemp <= TH.PRIME_HIGH && rain <= 25 && wind <= 25) {
       opportunities.push({
         id: 'opp_prime_aerobic',
@@ -517,7 +520,7 @@ export function evaluateOpportunities(draft, weatherData, opts) {
   }
 
   // Rule 1.2: High Intensity in Warm/Hot Conditions (≥ 25°C) → TACTICAL SHIFT
-  if ((intensity === 'high' || actId === 'run' || actId === 'cycle') && tempMax != null && tempMax >= TH.THERMAL_ADVISORY_HIGH_INTENSITY) {
+  if ((intensity === 'high' || intensity === 'veryHigh' || actId === 'cycle' || actId === 'run') && tempMax != null && tempMax >= TH.THERMAL_ADVISORY_HIGH_INTENSITY) {
     opportunities.push({
       id: 'opp_tactical_heat_shift',
       icon: '☀️',
@@ -725,7 +728,7 @@ export function evaluateOpportunities(draft, weatherData, opts) {
   }
 
   // Rule 3.2: High-Intensity Dog Output (run/cycle with dog, by RealFeel)
-  if (hasDog && (intensity === 'high' || actId === 'run' || actId === 'cycle') && feel != null) {
+  if (hasDog && (intensity === 'high' || intensity === 'veryHigh' || actId === 'cycle' || actId === 'run') && feel != null) {
     if (feel > TH.DOG_OUTPUT_DANGER) {
       opportunities.push({
         id: 'opp_dog_heat_danger',

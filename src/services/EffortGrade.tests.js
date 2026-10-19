@@ -50,11 +50,12 @@ function assert(cond, msg) {
 
   assert(effortGrade('walk') === 'low', 'an activity ID resolves (walk → low)');
   assert(effortGrade('hike') === 'mod', 'hike → mod');
-  assert(effortGrade('run') === 'high', 'run → high');
-  assert(effortGrade('cycle') === 'high', 'cycle → high');
+  assert(effortGrade('cycle') === 'high', 'cycle → high (middle tier)');
+  assert(effortGrade('run') === 'veryHigh', 'run → veryHigh (top tier)');
   assert(activityGrade('custom') === '', 'activityGrade(custom) is empty by design');
   assert(activityGrade('swim') === '', 'an unknown activity has no built-in grade');
   assert(effortGrade('swim') === 'mod', 'an unknown activity falls back to mod');
+  assert(effortGrade('swim') !== 'high' && effortGrade('swim') !== 'veryHigh', 'an unknown activity is not turned into a high/veryHigh tier');
   assert(effortGrade(null) === 'mod' && effortGrade(undefined) === 'mod',
     'nothing at all still answers with the default');
   assert(effortGrade({}) === 'mod', 'an empty object answers with the default');
@@ -100,7 +101,7 @@ function assert(cond, msg) {
     && GRADE_ALIASES.moderate === 'mod' && GRADE_ALIASES.medium === 'mod'
     && GRADE_ALIASES.hard === 'high' && GRADE_ALIASES.extreme === 'high',
     'every legacy spelling is absorbed by ONE table');
-  assert(normalizeGrade('easy') === 'low' && normalizeGrade('hard') === 'high',
+  assert(normalizeGrade('easy') === 'low' && normalizeGrade('hard') === 'high' && normalizeGrade('veryHard') === 'veryHigh',
     'a legacy spelling resolves to a level');
   assert(normalizeGrade('') === '' && normalizeGrade(null) === '' && normalizeGrade(undefined) === '',
     'unset is distinguishable from a level');
@@ -108,8 +109,10 @@ function assert(cond, msg) {
     'an unknown spelling carries no grade (never a silent guess)');
 
   // ── 4. the predicates ────────────────────────────────────────────────────
-  assert(isHighEffort({ activity: 'run' }) === true, 'run is high effort');
-  assert(isHighEffort({ activity: 'cycle' }) === true, 'cycle is high effort');
+  assert(isHighEffort({ activity: 'cycle' }) === true, 'cycle is high effort (middle tier)');
+  assert(isHighEffort({ activity: 'run' }) === false, 'run is not middle-tier high effort');
+  assert(isVeryHighEffort({ activity: 'run' }) === true, 'run is veryHigh effort (top tier)');
+  assert(isVeryHighEffort({ activity: 'cycle' }) === false, 'cycle is not veryHigh effort');
   assert(isHighEffort({ activity: 'hike' }) === false, 'hike is not high effort');
   assert(isHighEffort({ activity: 'custom', customIntensity: 'high' }) === true,
     'a custom high-effort trip is high effort');
@@ -148,7 +151,11 @@ function assert(cond, msg) {
       'the bridge exposes exactly the module API — got: ' + bridgeKeys);
     assert(bridge.effortGrade({ activity: 'run', intensity: 'low' }) === 'high',
       'the bridge and the import answer identically');
-    assert(bridge.isHighEffort({ activity: 'custom', customIntensity: 'high' }) === true,
+    assert(bridge.isHighEffort({ activity: 'cycle' }) === true, 'bridge: cycle is high effort');
+  assert(bridge.isHighEffort({ activity: 'run' }) === false, 'bridge: run is not high effort');
+  assert(bridge.isVeryHighEffort({ activity: 'run' }) === true, 'bridge: run is veryHigh effort');
+  assert(bridge.isVeryHighEffort({ activity: 'cycle' }) === false, 'bridge: cycle is not veryHigh effort');
+  assert(bridge.isHighEffort({ activity: 'custom', customIntensity: 'high' }) === true,
       'including the predicates');
   } finally {
     if (prevWindow === undefined) delete global.window;
