@@ -5623,6 +5623,62 @@
     .ha-row2 .trip-chip { flex-shrink: 0; }
   }
 
+  /* ── Row 1-end / roadmap / timer chrome: hover-reveal of secondary chrome ──
+     User request: hide even more not-so-important elements while the hero is
+     at rest. Three nodes join the existing chip-row / weather-detail reveal:
+
+       1. The mission-score ring (.hr-ring) — the 62px KPI disc, far right.
+       2. The roadmap state sub-lines (.ha-ss) — "Pending"/"Locked"/"On Trail
+          ✓"/"Completed ✓". The node colour already encodes state, so the text
+          is redundant chrome.
+       3. The timer sub-label (.ha-timer-sub) — "Starts in"/"Elapsed since".
+          The countdown/countup VALUE stays visible (high glance value on a
+          live trip); only the chrome label yields.
+
+     All three use `visibility`, never `display`: the ring keeps its 62px box
+     in .ha-row1-end, the sub-lines keep their row inside each milestone
+     button, and the timer label keeps its line in the capsule's timer cell.
+     Nothing around them reflows, so the banner stays put under the cursor —
+     the same call the chip row and the weather hi/lo already make.
+     `pointer-events` follows the reveal so a hidden ring cannot answer a
+     hover with its tooltip. Keyboard users still reach the ring: it is a
+     focusable button, and focusing any focusable child of the hero fires
+     .at-hero:focus-within, which reveals it (the ⋯ menu and the roadmap
+     buttons are always reachable and live in the same row).
+
+     Touch devices (no hover) always get the full reading; reduced motion
+     drops only the fade. */
+  .at-hero:not(:hover):not(:focus-within) .ha-row1-end .hr-ring,
+  .at-hero:not(:hover):not(:focus-within) .ha-roadmap .ha-ss,
+  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .at-hero:hover .ha-row1-end .hr-ring,
+  .at-hero:hover .ha-roadmap .ha-ss,
+  .at-hero:hover .ha-tel-cell.ha-tel-timer .ha-timer-sub,
+  .at-hero:focus-within .ha-row1-end .hr-ring,
+  .at-hero:focus-within .ha-roadmap .ha-ss,
+  .at-hero:focus-within .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  @media (hover: none) {
+    .ha-row1-end .hr-ring,
+    .ha-roadmap .ha-ss,
+    .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+      visibility: visible;
+      pointer-events: auto;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ha-row1-end .hr-ring,
+    .ha-roadmap .ha-ss,
+    .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+      transition: none;
+    }
+  }
+
   /* Merged hero pills (user request): date + duration and activity +
      distance each render as ONE pill (.trip-chip-pair). The wrapper owns
      the shared pill chrome; child chips drop their own border and a ·

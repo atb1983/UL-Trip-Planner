@@ -127,9 +127,11 @@ function _scenarioIntensityOf(raw) {
 var SCENARIO_HARD_MULTIPLIER = INTENSITIES.hard && INTENSITIES.hard.multiplier;
 var SCENARIO_VERY_HARD_MULTIPLIER = INTENSITIES.veryHard && INTENSITIES.veryHard.multiplier;
 
-// Keep the exported intensity vocabulary aligned with the new top-tier band.
-export { ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER };
-
+// Temperature tiers (restored — the `var TEMPERATURES = {` declaration line was
+// dropped in the veryHard pass, leaving the body orphaned after the export
+// statement and breaking the module at parse time). cool/mild/warm/hot are
+// read by DEFAULT_TRIP_TEMP_C and the scenario's temperature resolution.
+var TEMPERATURES = {
   cool: { label: 'Cool · 12°C', tempC: 12, icon: '❄️' },
   mild: { label: 'Mild · 22°C', tempC: 22, icon: '🌤️' },
   warm: { label: 'Warm · 30°C', tempC: 30, icon: '☀️' },

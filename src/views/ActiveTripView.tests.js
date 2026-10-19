@@ -1894,6 +1894,66 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'insights flash respects prefers-reduced-motion');
 });
 
+// ─── Group 4-C1: secondary hero chrome is hover-revealed, never layout-changing ──
+// User request: hide even more not-so-important elements while the hero is at
+// rest — the mission-score ring, the roadmap state sub-lines and the timer
+// sub-label. Same contract as the chip row / weather detail reveal above:
+// `visibility` (never `display`), so each node keeps its own box in flow and
+// the banner never reflows under the cursor; pointer-events follows the
+// reveal; touch devices always get the full reading; reduced motion drops
+// only the fade. The score ring stays a focusable button, so keyboard users
+// reach it directly and its own focus fires .at-hero:focus-within, which
+// reveals it.
+tester.group('Group 4-C1 — secondary hero chrome is hover-revealed', function () {
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  // Anchor on the new rule specifically: `.at-hero:not(:hover):not(:focus-within)`
+  // also prefixes the chip-hint rule, so find the rest rule by its first
+  // target (the score ring) rather than the bare selector.
+  const restAnchor = '.at-hero:not(:hover):not(:focus-within) .ha-row1-end .hr-ring';
+  const restRule = cssSrc.indexOf(restAnchor);
+  tester.assert(restRule !== -1,
+    'a rest-state selector hides secondary hero chrome (got ' + (restRule === -1 ? 'none' : restRule) + ')');
+  // The three targets are named in the rest rule.
+  if (restRule !== -1) {
+    const block = cssSrc.slice(restRule, cssSrc.indexOf('}', cssSrc.indexOf('visibility: hidden;', restRule)));
+    tester.assert(/\.ha-row1-end \.hr-ring/.test(block) && /\.ha-roadmap \.ha-ss/.test(block)
+      && /\.ha-tel-cell\.ha-tel-timer \.ha-timer-sub/.test(block),
+      'the rest rule names all three targets: score ring, roadmap state line, timer sub-label');
+    tester.assert(/visibility: hidden;/.test(block) && /pointer-events: none;/.test(block),
+      'at rest the secondary chrome is invisible and inert (visibility + pointer-events)');
+  }
+  // The reveal rule restores both — written as a hover rule and a
+  // focus-within rule (the same split the chip row uses), so assert each
+  // prefix rather than one combined selector.
+  const hoverIdx = cssSrc.indexOf('.at-hero:hover .ha-row1-end .hr-ring');
+  const focusIdx = cssSrc.indexOf('.at-hero:focus-within .ha-row1-end .hr-ring');
+  tester.assert(hoverIdx !== -1 && focusIdx !== -1,
+    'a hover rule and a focus-within rule reveal the score ring (got hover=' + hoverIdx + ', focus=' + focusIdx + ')');
+  if (hoverIdx !== -1) {
+    const block = cssSrc.slice(hoverIdx, cssSrc.indexOf('}', cssSrc.indexOf('visibility: visible;', hoverIdx)));
+    tester.assert(/\.ha-roadmap \.ha-ss/.test(block) && /\.ha-tel-cell\.ha-tel-timer \.ha-timer-sub/.test(block)
+      && /visibility: visible;/.test(block) && /pointer-events: auto;/.test(block),
+      'the hover rule reveals all three targets and makes them interactive');
+  }
+  // Touch parity: no-hover devices always see the full reading.
+  const touchBlock = cssSrc.match(/@media \(hover: none\) \{[\s\S]*?\}/g) || [];
+  tester.assert(touchBlock.some((b) => /\.ha-row1-end \.hr-ring/.test(b)
+    && /\.ha-roadmap \.ha-ss/.test(b) && /\.ha-tel-cell\.ha-tel-timer \.ha-timer-sub/.test(b)),
+    'touch devices always reveal the secondary chrome (full reading, no hover available)');
+  // No display:none anywhere for these three — that is what would move the
+  // banner (the same structural guard the hint already carries).
+  const allRules = cssSrc.match(/\.ha-row1-end \.hr-ring[^{}]*\{[^{}]*\}|\.ha-roadmap \.ha-ss[^{}]*\{[^{}]*\}|\.ha-tel-cell\.ha-tel-timer \.ha-timer-sub[^{}]*\{[^{}]*\}/g) || [];
+  tester.assert(allRules.length >= 2 && !allRules.some((r) => /display:\s*none/.test(r)),
+    'the secondary chrome is never taken out of flow (display: none is what moves the banner)');
+  // Reduced motion drops only the fade.
+  tester.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,400}?\.ha-row1-end \.hr-ring[\s\S]{0,200}?transition: none;/.test(cssSrc),
+    'the secondary-chrome fade respects prefers-reduced-motion');
+  // The score ring is still a focusable button — the keyboard path to it.
+  const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/ring\.setAttribute\('role', 'button'\)/.test(mjsSrc) && /tabindex/.test(mjsSrc),
+    'the score ring stays keyboard-operable (role=button + tabindex) so focus-within still reveals it');
+});
+
 // ─── Group 4-C2: the current-location pill is CONTENT-SIZED ───────────
 // Todo: `id="at-hero-current-loc" should be fixed to content`. The pill used
 // to be shrinkable inside the footer row, so a tight row crushed it below its
