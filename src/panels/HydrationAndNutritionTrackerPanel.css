@@ -177,7 +177,31 @@
    lights the field (the accent outline alone read as a browser default). */
 .hnp-form{display:flex;flex-direction:column;gap:11px}
 .hnp-field{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8)}
-.hnp-field>span{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:.8px;text-transform:uppercase}
+.hnp-field>span:first-child{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:.8px;text-transform:uppercase}
+/* A live preview of the meal being typed: icon tile, name, slot/type line and
+   a kcal chip — the dialog reads as "this meal", not as a blank spreadsheet. */
+.hnp-meal-head{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:12px;background:linear-gradient(135deg,rgba(56,189,248,.16),rgba(167,139,250,.1));border:1px solid rgba(56,189,248,.28)}
+.hnp-meal-preview{width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(56,189,248,.4);font-size:22px;line-height:1}
+.hnp-meal-preview-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.hnp-meal-preview-name{font:800 14px/1.2 Sora,Inter,sans-serif;color:var(--text-primary,#f8fafc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hnp-meal-preview-meta{font-size:10.5px;font-weight:700;color:var(--text-secondary,#94a3b8)}
+.hnp-meal-preview-kcal{flex-shrink:0;padding:5px 9px;border-radius:999px;background:rgba(56,189,248,.18);border:1px solid rgba(56,189,248,.4);color:#bae6fd;font:800 10.5px/1 Sora,Inter,sans-serif;white-space:nowrap}
+/* Section dividers: the dialog is four decisions, not fifteen boxes. */
+.hnp-form-sec{display:flex;align-items:center;gap:8px;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
+.hnp-form-sec::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.1),transparent)}
+/* Icon: one-tap choices beside the free-text field (a custom glyph is still
+   allowed, so this is a shortcut row, not a replacement). */
+.hnp-icon-picks{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px}
+.hnp-icon-pick{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-size:18px;line-height:1;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.hnp-icon-pick:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
+.hnp-icon-pick[aria-pressed="true"]{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.6);box-shadow:inset 0 0 0 1px rgba(56,189,248,.35)}
+.hnp-icon-pick:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-icon-picks .hnp-field--icon{flex:1 1 96px;min-width:84px;margin:0}
+/* Unit adornment inside the number fields ("kcal" / "g") — a bare 2,350 says
+   nothing about what was counted. */
+.hnp-input-wrap{position:relative;display:flex;align-items:center}
+.hnp-input-wrap input{padding-right:46px}
+.hnp-input-unit{position:absolute;right:10px;color:var(--text-tertiary,#64748b);font:800 9.5px/1 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;pointer-events:none}
 .hnp-field input,.hnp-field select,.hnp-field textarea{width:100%;box-sizing:border-box;margin:0;padding:9px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);color:var(--text-primary,#f8fafc);font:600 12px/1.35 Inter,system-ui,sans-serif;transition:border-color .15s ease,background .15s ease}
 .hnp-field input:hover,.hnp-field select:hover,.hnp-field textarea:hover{border-color:rgba(56,189,248,.35)}
 .hnp-field textarea{resize:vertical;min-height:78px}
@@ -194,6 +218,16 @@
    reader can tell "this card is waiting for input" from "this surface has no
    data at all", and the state-box count in the tests stays meaningful. */
 .hnp-hint{padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.02);border:1px dashed rgba(255,255,255,.1);color:var(--text-tertiary,#64748b);font-size:10.5px;line-height:1.45}
+/* "On this trip": how much of a day the picks cover, as a bar. The fill is
+   driven by `--hnp-pct` (set per render); the tone changes at 60% and 100% so a
+   short list reads as short before the number is read. */
+.hnp-progress{position:relative;height:8px;margin-bottom:2px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.06);overflow:hidden}
+.hnp-progress-fill{position:absolute;left:0;top:0;bottom:0;width:var(--hnp-pct,0%);border-radius:999px;background:linear-gradient(90deg,#fbbf24,#38bdf8);box-shadow:0 0 10px rgba(56,189,248,.45);transition:width .3s ease}
+.hnp-progress.is-low .hnp-progress-fill{background:linear-gradient(90deg,#f59e0b,#fbbf24);box-shadow:0 0 10px rgba(251,191,36,.4)}
+.hnp-progress.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#22c55e);box-shadow:0 0 10px rgba(52,211,153,.45)}
+.hnp-progress-meta{display:flex;align-items:baseline;gap:6px;margin-top:-3px}
+.hnp-progress-pct{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
+.hnp-progress-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
 .hnp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);margin-top:6px}
 /* A picked row's icon + name is ONE button spanning the first two columns: it
    opens the meal in the details pane (recipe + item numbers). The pack button
@@ -282,15 +316,12 @@
    sub-panel (the Gear Closet's `gear-detail` contract), so the sheet never has
    to squeeze a plan, a trip list, a shopping list AND a recipe side by side. */
 @container hnp (min-width:900px){
-  .hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"plan chosen" "plan shop" "plan library";gap:10px;align-items:start}
-  .hnp-card--plan{grid-area:plan}
-  .hnp-card--chosen{grid-area:chosen}
-  .hnp-card--shop{grid-area:shop}
-  .hnp-card--library{grid-area:library}
-  /* No trip: the library is the only card and reads full width. */
-  .hnp-body:not(:has(.hnp-card--plan)){grid-template-columns:minmax(0,1fr);grid-template-areas:"library"}
-  /* One card only (a load/plan error): it spans the sheet instead of leaving a
-     half-width box beside an empty column. */
+  .hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:start}
+  /* The plan tab is plan | this trip's picks. The library and shopping tabs
+     are a single card, so they span via the only-child rule instead of being
+     pinned to a column that no longer exists. */
+  .hnp-card--plan{grid-column:1;grid-row:1 / span 2}
+  .hnp-card--chosen{grid-column:2;grid-row:1}
   .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child{grid-column:1 / -1}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column
@@ -313,8 +344,9 @@
    text buttons, so a stepper row still fits its name column. */
 @media (pointer:coarse){
   .hnp-btn,.hnp-servings,.hnp-lib-search,.hnp-lib-slot,.hnp-row-main,.hnp-tab{min-height:44px}
+  .hnp-icon-pick{width:44px;height:44px}
   .hnp-step,.hnp-lib-btn,.hnp-hero-icon-btn{width:44px;height:44px}
   .hnp-lib-tools{gap:8px}
 }
-@media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step{transition:none}}
+@media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill{transition:none}}
 

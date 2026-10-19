@@ -533,12 +533,15 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   const wide = (/@container hnp \(min-width:900px\)\{([\s\S]*?)\n\}/.exec(css) || [])[1] || '';
   t.assert(wide.indexOf('.hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)') !== -1,
     'the cards split into a plan column and a trip/shopping column');
-  t.assert(wide.indexOf('grid-template-areas:"plan chosen" "plan shop"') !== -1,
-    'the plan card spans both rows; the trip and shopping cards stack beside it');
-  t.assert(wide.indexOf('.hnp-card--plan{grid-area:plan}') !== -1 &&
-    wide.indexOf('.hnp-card--chosen{grid-area:chosen}') !== -1 &&
-    wide.indexOf('.hnp-card--shop{grid-area:shop}') !== -1,
-    'each card is placed by its own modifier class');
+  // The plan tab is plan | picks; the library and shopping tabs are one card
+  // each, so they span instead of being pinned to a column that no longer
+  // exists (a `grid-area` naming an absent area places items off-track).
+  t.assert(wide.indexOf('.hnp-card--plan{grid-column:1;grid-row:1 / span 2}') !== -1,
+    'the plan card spans both rows of the plan tab');
+  t.assert(wide.indexOf('.hnp-card--chosen{grid-column:2;grid-row:1}') !== -1,
+    'and this trip\u2019s picks sit beside it');
+  t.assert(wide.indexOf('grid-area:shop') === -1 && wide.indexOf('grid-area:library') === -1,
+    'no card is pinned to an area the plan tab does not have');
   t.assert(wide.indexOf('.hnp-body>.hnp-card:only-child') !== -1,
     'a lone error card spans the sheet instead of leaving an empty column');
   // User request: the meal plan card is ONE column. A 2-up idea grid at 660px
@@ -564,11 +567,14 @@ const USER_MEAL = {
   en: { name: 'My curry', ingredients: ['Rice', 'Curry paste'], steps: ['Boil rice'] },
 };
 
-tester.group('plan and shopping are TABS, not one long column', (t) => {
+tester.group('plan, my meals and the shopping list are TABS, not one long column', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
-      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealLibrary: mkMealLibrary({
+        getSelection() { return { oat: 1 }; },
+        listUserMeals() { return [USER_MEAL]; },
+      }),
       MealPlanner: mkMealPlanner(),
       HydrationScenarioCalculator: scenarioBridge(),
     },
@@ -577,18 +583,28 @@ tester.group('plan and shopping are TABS, not one long column', (t) => {
   t.assert(/role="tablist"/.test(html), 'the strip is a real tablist');
   t.assert(/role="tab" id="hnp-tabbtn-plan"[^>]*aria-selected="true"/.test(html),
     'the plan tab starts selected');
+  t.assert(/role="tab" id="hnp-tabbtn-library"[^>]*aria-selected="false"/.test(html),
+    'My meals has its OWN tab');
   t.assert(/role="tab" id="hnp-tabbtn-shop"[^>]*aria-selected="false"/.test(html),
     'the shopping tab is not selected');
-  // The badge is what is LEFT to buy (oat contributes two ingredients), not the
-  // total on the list — it is the reason to open the tab.
+  // Every tab carries a count: what the trip carries, how many meals are yours,
+  // and — for the shop — what is LEFT to buy (oat contributes two ingredients),
+  // not the total on the list.
+  t.assert(/hnp-tab-count">1</.test(html), 'the meal-plan tab counts the picked servings');
   t.assert(/hnp-tab-count">2</.test(html), 'the shopping tab carries the outstanding-item count');
-  t.assert(/class="hnp-body" id="hnp-tab-plan"[^>]*role="tabpanel"/.test(html) &&
-    html.indexOf('id="hnp-tab-plan" role="tabpanel" data-hnp-tabpanel="plan" aria-labelledby="hnp-tabbtn-plan">') !== -1,
+  t.assert(/id="hnp-tabbtn-library"[^>]*>My meals<span class="hnp-tab-count">1</.test(html),
+    'the library tab counts the user\u2019s meals');
+  t.assert(html.indexOf('id="hnp-tab-plan" role="tabpanel" data-hnp-tabpanel="plan" aria-labelledby="hnp-tabbtn-plan">') !== -1,
     'the plan panel is rendered and visible');
+  t.assert(html.indexOf('id="hnp-tab-library" role="tabpanel" data-hnp-tabpanel="library" aria-labelledby="hnp-tabbtn-library" hidden>') !== -1,
+    'the library panel is rendered but hidden');
   t.assert(html.indexOf('id="hnp-tab-shop" role="tabpanel" data-hnp-tabpanel="shop" aria-labelledby="hnp-tabbtn-shop" hidden>') !== -1,
     'the shopping panel is rendered but hidden (one DOM, not two views to sync)');
+  // The library card lives in ITS panel, never in the plan panel.
+  const planPanel = html.slice(html.indexOf('id="hnp-tab-plan"'), html.indexOf('id="hnp-tab-library"'));
+  t.assert(planPanel.indexOf('hnp-card--library') === -1, 'My meals is moved out of the meal-plan panel');
 
-  // Switching is IN PLACE: the strip moves aria-selected + tabindex and the two
+  // Switching is IN PLACE: the strip moves aria-selected + tabindex and the
   // panels swap `hidden`, so the reader keeps their scroll position.
   const mk = (name) => ({
     attrs: { 'data-hnp-tab': name },
@@ -597,9 +613,10 @@ tester.group('plan and shopping are TABS, not one long column', (t) => {
     getAttribute(k) { return this.attrs[k]; },
     focus() { this.focused = true; },
   });
-  const tabs = [mk('plan'), mk('shop')];
+  const tabs = [mk('plan'), mk('library'), mk('shop')];
   const panels = [
     { hidden: false, getAttribute() { return 'plan'; } },
+    { hidden: true, getAttribute() { return 'library'; } },
     { hidden: true, getAttribute() { return 'shop'; } },
   ];
   const slot = mkSlot();
@@ -608,11 +625,11 @@ tester.group('plan and shopping are TABS, not one long column', (t) => {
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-tab]'
     ? { getAttribute: () => 'shop' } : null) } });
-  t.assert(tabs[1].attrs['aria-selected'] === 'true' && tabs[0].attrs['aria-selected'] === 'false',
+  t.assert(tabs[2].attrs['aria-selected'] === 'true' && tabs[0].attrs['aria-selected'] === 'false',
     'the shopping tab becomes selected');
-  t.assert(tabs[1].attrs.tabindex === '0' && tabs[0].attrs.tabindex === '-1',
+  t.assert(tabs[2].attrs.tabindex === '0' && tabs[0].attrs.tabindex === '-1',
     'the roving tabindex follows the selection');
-  t.assert(panels[1].hidden === false && panels[0].hidden === true,
+  t.assert(panels[2].hidden === false && panels[0].hidden === true,
     'the shopping panel is shown and the plan panel hidden');
 
   // Arrow keys belong to the strip (and to nothing else).
@@ -620,13 +637,53 @@ tester.group('plan and shopping are TABS, not one long column', (t) => {
     key: 'ArrowLeft', preventDefault() {},
     target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
   });
+  t.assert(panels[1].hidden === false && panels[2].hidden === true,
+    'ArrowLeft moves to My meals');
+  slot.handlers.keydown({
+    key: 'ArrowLeft', preventDefault() {},
+    target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
+  });
   t.assert(panels[0].hidden === false && panels[1].hidden === true,
-    'ArrowLeft moves back to the plan tab');
+    'and again to the plan tab');
   slot.handlers.keydown({
     key: 'ArrowLeft', preventDefault() {},
     target: { closest: () => null },
   });
   t.assert(panels[0].hidden === false, 'a keypress outside the strip does not switch tabs');
+});
+
+tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic', (t) => {
+  const plan = mkPlan();
+  plan.chosen = { count: 3, kcalPerDay: 1450, gramsPerDay: 400, gramsTotal: 1200, coverage: 0.62, coversDay: false };
+  const load = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; } }),
+      MealPlanner: mkMealPlanner(() => plan),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = load.api.getContent();
+  t.assert(/class="hnp-progress"/.test(html), 'the picks card opens with a progress bar');
+  t.assert(html.indexOf('--hnp-pct:62%') !== -1, 'the fill is the covered share of the day (got ' +
+    JSON.stringify((/--hnp-pct:(\d+)%/.exec(html) || [])[0]) + ')');
+  t.assert(/hnp-progress-pct">62%</.test(html), 'the percentage is stated once, in Sora');
+  t.assert(html.indexOf('role="img" aria-label="62% of the day') !== -1,
+    'the bar carries a spoken name (it is not colour-only)');
+
+  // A full day switches the tone, and nothing can overflow the track.
+  plan.chosen = { count: 4, kcalPerDay: 3000, gramsPerDay: 500, gramsTotal: 1500, coverage: 1.27, coversDay: true };
+  const full = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 3 }; } }),
+      MealPlanner: mkMealPlanner(() => plan),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  }).api.getContent();
+  t.assert(/class="hnp-progress is-full"/.test(full), 'past 100% the bar reads as covered, not as a bug');
+  t.assert(full.indexOf('--hnp-pct:100%') !== -1, 'the fill clamps at 100%');
+  t.assert(/hnp-progress-pct">12\d%</.test(full), 'while the label keeps the real percentage');
 });
 
 tester.group('the library, the inspector doorway and the hero actions', (t) => {
@@ -797,6 +854,78 @@ tester.group('Add meal: the shared dialog validates and writes through the store
     'the textareas are split into ingredient/step lines');
   t.assert(added && added.slot === 'dinner' && added.kind === 'hot' && added.kcal === 640 && added.grams === 300,
     'slot, type, kcal and grams are carried into the write');
+  // The dialog is a PREVIEW plus shortcuts, not a blank spreadsheet: the typed
+  // meal is mirrored at the top, icons are one tap, and the numbers carry units.
+  const body = showed.bodyHtml;
+  t.assert(body.indexOf('class="hnp-meal-head"') !== -1 && body.indexOf('id="hnp-m-preview-name"') !== -1 &&
+    body.indexOf('id="hnp-m-preview-kcal"') !== -1,
+    'the form opens with a live preview of the meal being typed');
+  t.assert(body.indexOf('data-hnp-icon-pick="🥣"') !== -1 && body.indexOf('id="hnp-m-icon"') !== -1,
+    'icon shortcuts sit beside the free-text icon field');
+  t.assert(body.indexOf('class="hnp-form-sec"') !== -1 && body.indexOf('>The meal<') !== -1 &&
+    body.indexOf('>Recipe<') !== -1, 'the form is divided into sections');
+  t.assert(body.indexOf('class="hnp-input-unit"') !== -1, 'kcal and grams fields show their unit');
+  t.assert(body.indexOf('placeholder=') !== -1, 'the empty fields hint at what to type');
+});
+
+tester.group('the meal dialog previews the meal live and icon picks fill the field', (t) => {
+  const values = {
+    'hnp-m-name': 'Oats', 'hnp-m-kcal': '520', 'hnp-m-grams': '110', 'hnp-m-slot': 'breakfast',
+    'hnp-m-kind': 'cold', 'hnp-m-icon': '',
+  };
+  const iconInput = { value: '' };
+  const preview = { textContent: '' };
+  const previewName = { textContent: '' };
+  const previewMeta = { textContent: '' };
+  const previewKcal = { textContent: '' };
+  const picks = ['🍽️', '🥣'].map((glyph) => ({
+    _glyph: glyph,
+    _pressed: null,
+    attrs: { 'data-hnp-icon-pick': glyph },
+    getAttribute(k) { return this.attrs[k]; },
+    setAttribute(k, v) { this.attrs[k] = v; },
+  }));
+  const overlay = {
+    _handlers: {},
+    addEventListener(type, fn) { this._handlers[type] = fn; },
+    querySelector(sel) {
+      if (sel === '#hnp-m-icon') return iconInput;
+      if (sel === '#hnp-m-preview') return preview;
+      if (sel === '#hnp-m-preview-name') return previewName;
+      if (sel === '#hnp-m-preview-meta') return previewMeta;
+      if (sel === '#hnp-m-preview-kcal') return previewKcal;
+      if (sel === '#hnp-m-err') return null;
+      const key = sel.replace('#', '');
+      return Object.prototype.hasOwnProperty.call(values, key) ? { value: values[key], focus() {} } : null;
+    },
+    querySelectorAll(sel) { return sel === '[data-hnp-icon-pick]' ? picks : []; },
+  };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({
+        listUserMeals() { return []; },
+        addMeal(raw) { return Object.assign({ id: 'u_preview', userOwned: true }, raw); },
+      }),
+      MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+      globalShowSharedModal() { return overlay; }, globalShowToast() {},
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-meal]' ? {} : null) } });
+  t.assert(typeof overlay._handlers.input === 'function', 'the dialog wires its live preview');
+  overlay._handlers.input({});
+  t.assert(previewName.textContent === 'Oats' && previewMeta.textContent === 'Breakfast · Cold meal' &&
+    previewKcal.textContent === '520 kcal',
+    'typing mirrors the name, slot/type and kcal into the preview (got ' +
+    JSON.stringify([previewName.textContent, previewMeta.textContent, previewKcal.textContent]) + ')');
+  overlay._handlers.click({ target: { closest: (sel) => (sel === '[data-hnp-icon-pick]'
+    ? { getAttribute: () => '🥣' } : null) } });
+  t.assert(iconInput.value === '🥣' && preview.textContent === '🥣',
+    'an icon shortcut fills the field and the preview tile');
+  t.assert(picks[1].attrs['aria-pressed'] === 'true' && picks[0].attrs['aria-pressed'] === 'false',
+    'the chosen icon reads as pressed');
 });
 
 // ── 6c. Favourites, duplicate, servings, aisle list, filters, bulk actions ──
