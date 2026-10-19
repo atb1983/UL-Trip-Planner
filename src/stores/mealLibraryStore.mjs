@@ -163,7 +163,29 @@ export function normalizeMeal(raw, idPrefix) {
 }
 
 function emptyState() {
-  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, selection: {}, pantry: {}, shopping: {} };
+  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, selection: {}, pantry: {}, shopping: {}, days: {} };
+}
+
+/**
+ * How `total` servings spread over `days`: an even split, earliest days taking
+ * the remainder. The fallback every read uses when the user has not assigned a
+ * day yet, so an existing trip total is a real day plan immediately instead of
+ * "everything on day 1" or a rewrite of stored data just for looking.
+ */
+function evenSplit(total, days) {
+  var n = Math.max(0, Math.round(Number(total) || 0));
+  var d = Math.max(1, Math.min(60, Math.round(Number(days) || 1)));
+  var base = Math.floor(n / d);
+  var rem = n % d;
+  var out = [];
+  for (var i = 0; i < d; i++) out.push(base + (i < rem ? 1 : 0));
+  return out;
+}
+
+function sumOf(arr) {
+  var s = 0;
+  for (var i = 0; i < arr.length; i++) s += Math.max(0, Math.round(Number(arr[i]) || 0));
+  return s;
 }
 
 /**
@@ -251,6 +273,30 @@ function readState() {
       if (any) state.selection[_str(trip, 96)] = bucket;
     }
   }
+  // Day assignments, additive: a document written before this field existed
+  // simply has no split and every read falls back to `evenSplit`. Malformed
+  // entries are dropped rather than coerced — a torn array must not become a
+  // day plan nobody typed.
+  if (parsed.days && typeof parsed.days === 'object') {
+    for (var dtrip in parsed.days) {
+      if (!Object.prototype.hasOwnProperty.call(parsed.days, dtrip)) continue;
+      var split = parsed.days[dtrip];
+      if (!split || typeof split !== 'object') continue;
+      var byTrip = {};
+      var anySplit = false;
+      for (var dmid in split) {
+        if (!Object.prototype.hasOwnProperty.call(split, dmid)) continue;
+        if (!Array.isArray(split[dmid])) continue;
+        var arr = split[dmid].slice(0, 60).map(function (v) {
+          return Math.max(0, Math.min(99, Math.round(Number(v) || 0)));
+        });
+        if (!sumOf(arr)) continue;
+        byTrip[_str(dmid, 64)] = arr;
+        anySplit = true;
+      }
+      if (anySplit) state.days[_str(dtrip, 96)] = byTrip;
+    }
+  }
   return state;
 }
 
@@ -266,6 +312,7 @@ function writeState(state) {
       selection: state.selection || {},
       pantry: state.pantry || {},
       shopping: state.shopping || {},
+      days: state.days || {},
     }));
     return true;
   } catch (_) { return false; }
@@ -349,6 +396,10 @@ export function removeMeal(id) {
   Object.keys(state.selection).forEach(function (trip) {
     delete state.selection[trip][id];
     if (!Object.keys(state.selection[trip]).length) delete state.selection[trip];
+    if (state.days[trip]) {
+      delete state.days[trip][id];
+      if (!Object.keys(state.days[trip]).length) delete state.days[trip];
+    }
   });
   if (!writeState(state)) return false;
   notify({ action: 'remove', id: id });
@@ -399,6 +450,86 @@ export function getSelection(tripKey) {
   return bucket && typeof bucket === 'object' ? bucket : {};
 }
 
+/**
+ * How this trip's servings are spread over its days: `{ [mealId]: [n, n, …] }`,
+ * each array exactly `dayCount` long.
+ *
+ * A stored split wins; a trip with none DERIVES one with `evenSplit`, so a
+ * selection made before day plans existed opens as a day plan without the store
+ * being rewritten behind the user's back. Changing the trip's length pads or
+ * folds the stored arrays, keeping the sum equal to the trip total.
+ *
+ * @param {string} tripKey
+ * @param {number} dayCount — the plan's day count (the trip's, not the store's)
+ * @returns {Object<string, number[]>}
+ */
+export function getDayPlan(tripKey, dayCount) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  var days = Math.max(1, Math.min(60, Math.round(Number(dayCount) || 1)));
+  var sel = state.selection[trip] || {};
+  var stored = state.days[trip] || {};
+  var out = {};
+  Object.keys(sel).forEach(function (id) {
+    var total = Number(sel[id]) || 0;
+    if (total <= 0) return;
+    var src = Array.isArray(stored[id]) ? stored[id] : null;
+    if (!src) { out[id] = evenSplit(total, days); return; }
+    var arr = [];
+    for (var i = 0; i < days; i++) arr.push(Math.max(0, Math.round(Number(src[i]) || 0)));
+    if (sumOf(arr) !== total) {
+      // A torn plan (hand-edited storage, or a meal the old total no longer
+      // counts) is re-derived rather than patched: the trip total is the fact.
+      out[id] = evenSplit(total, days);
+    } else {
+      out[id] = arr;
+    }
+  });
+  return out;
+}
+
+/**
+ * Set one DAY's servings of a meal. The trip total is then the sum of the days,
+ * so the shopping list, the pack and the coverage bar never disagree with the
+ * day view — there is one quantity, shown two ways.
+ *
+ * @param {string} tripKey
+ * @param {string} mealId
+ * @param {number} dayIndex — 0-based
+ * @param {number} count — servings on that day
+ * @param {number} dayCount — the plan's day count, for seeding the other days
+ */
+export function setDayServings(tripKey, mealId, dayIndex, count, dayCount) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  var id = _str(mealId, 64);
+  if (!trip || !id) return false;
+  var days = Math.max(1, Math.min(60, Math.round(Number(dayCount) || 1)));
+  var idx = Math.max(0, Math.min(days - 1, Math.round(Number(dayIndex) || 0)));
+  var n = Math.max(0, Math.min(99, Math.round(Number(count) || 0)));
+  if (!state.selection[trip]) state.selection[trip] = {};
+  var total = Number(state.selection[trip][id]) || 0;
+  var stored = (state.days[trip] && state.days[trip][id]) || null;
+  var arr = [];
+  var base = stored && sumOf(stored) === total ? stored : evenSplit(total, days);
+  for (var i = 0; i < days; i++) arr.push(Math.max(0, Math.round(Number(base[i]) || 0)));
+  arr[idx] = n;
+  var sum = sumOf(arr);
+  if (sum === 0) {
+    delete state.selection[trip][id];
+    if (state.days[trip]) delete state.days[trip][id];
+  } else {
+    state.selection[trip][id] = sum;
+    if (!state.days[trip]) state.days[trip] = {};
+    state.days[trip][id] = arr;
+  }
+  if (!Object.keys(state.selection[trip]).length) delete state.selection[trip];
+  if (state.days[trip] && !Object.keys(state.days[trip]).length) delete state.days[trip];
+  if (!writeState(state)) return false;
+  notify({ action: 'select-day', trip: trip, id: id, day: idx, count: n });
+  return true;
+}
+
 /** Set (or clear, at count 0) how many servings of a meal this trip carries. */
 export function setSelectionCount(tripKey, mealId, count) {
   var state = readState();
@@ -407,9 +538,33 @@ export function setSelectionCount(tripKey, mealId, count) {
   if (!trip || !id) return false;
   var n = Math.max(0, Math.min(99, Math.round(Number(count) || 0)));
   if (!state.selection[trip]) state.selection[trip] = {};
-  if (n === 0) delete state.selection[trip][id];
-  else state.selection[trip][id] = n;
+  // An assigned plan is kept in step with the total it is made of: the delta
+  // lands on the LAST day (positive) or is taken off the last days that have
+  // servings (negative). Re-splitting evenly would silently undo the user's
+  // own arrangement every time they touched the trip total.
+  var plan = state.days[trip] && state.days[trip][id];
+  if (Array.isArray(plan) && plan.length) {
+    var delta = n - sumOf(plan);
+    if (delta > 0) {
+      plan[plan.length - 1] = Math.min(99, (Number(plan[plan.length - 1]) || 0) + delta);
+    } else if (delta < 0) {
+      var take = -delta;
+      for (var i = plan.length - 1; i >= 0 && take > 0; i--) {
+        var have = Math.max(0, Number(plan[i]) || 0);
+        var cut = Math.min(have, take);
+        plan[i] = have - cut;
+        take -= cut;
+      }
+    }
+  }
+  if (n === 0) {
+    delete state.selection[trip][id];
+    if (state.days[trip]) delete state.days[trip][id];
+  } else {
+    state.selection[trip][id] = n;
+  }
   if (!Object.keys(state.selection[trip]).length) delete state.selection[trip];
+  if (state.days[trip] && !Object.keys(state.days[trip]).length) delete state.days[trip];
   if (!writeState(state)) return false;
   notify({ action: 'select', trip: trip, id: id, count: n });
   return true;
@@ -420,6 +575,7 @@ export function clearSelection(tripKey) {
   var trip = _str(tripKey, 96);
   if (!state.selection[trip]) return false;
   delete state.selection[trip];
+  if (state.days[trip]) delete state.days[trip];
   if (!writeState(state)) return false;
   notify({ action: 'clear', trip: trip });
   return true;
@@ -515,6 +671,7 @@ export default {
   clearSelection,
   clearTrip,
   favorites,
+  getDayPlan,
   getPantry,
   getSelection,
   getShopping,
@@ -527,6 +684,7 @@ export default {
   removeMeal,
   resetLibrary,
   setPantryItem,
+  setDayServings,
   setSelectionCount,
   setShoppingItem,
   toggleFavorite,

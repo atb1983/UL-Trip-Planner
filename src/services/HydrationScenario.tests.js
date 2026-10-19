@@ -412,12 +412,16 @@ function assert(condition, message) {
   assert(longSummary !== null && (longSummary.waterToGatherL > 0 || longSummary.foodToGatherKg > 0),
     'a trip needing resupply states what to gather');
 
-  // A multi-day trip via tripDraftScenario maps durationDays to hours and
-  // can split into multiple legs when the mapped hours exceed one outing.
+  // A multi-day trip via tripDraftScenario states its REAL day count
+  // (`resupplyDays`), and the legs follow the days. The mapped `duration` is
+  // HOURS clamped to 12, so it cannot answer this: the old expectation was
+  // computed from those clamped hours, which only agreed while a 7-day draft
+  // was counted as the 2-day overnight fallback.
   const multiDay = sandbox.tripDraftScenario({ durationDays: 7, activity: 'hike', intensity: 'high', durationSource: 'overnight' });
   const multiScenario = sandbox.calculateScenario(multiDay);
-  assert(multiScenario.resupply.numLegs === Math.max(1, Math.ceil(multiScenario.scenario.duration / (2 * 8))),
-    'multi-day trips split into legs based on mapped hours');
+  assert(multiScenario.resupply.days === 7, 'a 7-day draft is planned as 7 days (got ' + multiScenario.resupply.days + ')');
+  assert(multiScenario.resupply.numLegs === Math.max(1, Math.ceil(7 / 2)),
+    'multi-day trips split into legs by DAYS, not by the capped hours');
   assert(multiScenario.resupply.totalResupplyPoints >= 0,
     'a multi-day trip states its resupply needs (possibly zero if under capacity)');
 
@@ -604,10 +608,18 @@ function assert(condition, message) {
   // tripDayCount — the ONE day-count owner the resupply legs and the weather
   // window both read.
   assert(empty.tripDayCount({ nights: 2 }) === 3, 'nights+1 days (got ' + empty.tripDayCount({ nights: 2 }) + ')');
-  assert(empty.tripDayCount({ durationSource: 'overnight' }) === 2, 'an overnight trip is 2 days');
+  assert(empty.tripDayCount({ durationSource: 'overnight' }) === 2, 'an overnight trip with no stated length is 2 days');
   assert(empty.tripDayCount({ durationDays: 3 }) === 3, 'durationDays is honoured');
   assert(empty.tripDayCount({ durationHours: 30 }) === 2, 'hour-only drafts round up to days');
   assert(empty.tripDayCount({}) === 0, 'a draft with no length states 0, not a guess');
+  // A STATED length beats the overnight tag. It used to lose to it, so a 5-day
+  // trek was planned as 2 days and every per-day number was doubled.
+  assert(empty.tripDayCount({ durationSource: 'overnight', durationDays: 5 }) === 5,
+    'a 5-day overnight trip is 5 days (got ' + empty.tripDayCount({ durationSource: 'overnight', durationDays: 5 }) + ')');
+  assert(empty.tripDayCount({ tripType: 'overnight', nights: 2 }) === 3,
+    'nights decide before the overnight tag (got ' + empty.tripDayCount({ tripType: 'overnight', nights: 2 }) + ')');
+  assert(empty.tripDayCount({ durationSource: 'overnight', durationHours: 36 }) === 2,
+    'hours decide before the overnight tag too');
 
   // A long hard hot outing: ~3.65 L of water a DAY, so ONE day already exceeds
   // the 3 L carry capacity and a 2-day leg must be flagged.

@@ -281,7 +281,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fit.rootOverflow).toBeLessThanOrEqual(1);
   });
 
-  test('the hero ⋯ menu holds clear / collapse / group by day', async ({ page }) => {
+  test('the hero ⋯ menu holds clear / collapse, and the plan owns its view switch', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
@@ -294,24 +294,59 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(menu).toBeVisible();
     await expect(menu.getByText('Clear this trip’s meals')).toBeVisible();
+    // The view switch is a toolbar control, not a menu item nobody opens.
+    await expect(menu.locator('[data-hnp-groupby]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
 
-    // Group by day: one section per trip day, each with the day's target.
-    await menu.locator('[data-hnp-groupby="day"]').click();
+    // Group by day: one section per trip day, each with the day's target and
+    // its own assignment controls — a real per-day plan, not a rotation.
+    const dayBtn = page.locator('.hnp-plan-tools [data-hnp-groupby="day"]');
+    await expect(dayBtn).toHaveAttribute('aria-pressed', 'false');
+    await dayBtn.click();
+    await expect(dayBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.hnp-card--plan .hnp-day').first()).toBeVisible();
-    // One section per trip day (the seeded trip spans more than one), each with
-    // its own day target — not a single heading pretending to be a grouping.
     expect(await page.locator('.hnp-card--plan .hnp-day').count()).toBeGreaterThan(1);
     await expect(page.locator('.hnp-card--plan .hnp-day-name').first()).toHaveText('Day 1');
-    await page.locator('[data-hnp-menu-toggle]').click();
-    await expect(page.locator('[data-hnp-groupby="day"]')).toHaveAttribute('aria-checked', 'true');
-    await page.keyboard.press('Escape');
-    await expect(page.locator('[data-hnp-menu-list]')).toBeHidden();
+    await expect(page.locator('.hnp-card--plan .hnp-day-fill').first()).toBeVisible();
+
+    // Filling a day writes that day, so the trip total and the day view agree.
+    const dayOne = page.locator('.hnp-card--plan .hnp-day').first();
+    await dayOne.locator('[data-hnp-fill-day]').click();
+    await expect(dayOne.locator('.hnp-day-row')).not.toHaveCount(0);
+    await expect(dayOne.locator('.hnp-day-sum')).toBeVisible();
 
     // Clearing is a menu action, not a footer button beside the primary CTA.
     await page.locator('[data-hnp-menu-toggle]').click();
     await page.locator('[data-hnp-menu-list] [data-hnp-clear]').click();
     await expect(page.locator('.hnp-card--chosen .hnp-row--pick')).toHaveCount(0);
     await expect(page.locator('.hnp-card--chosen')).toContainText('No meals picked yet');
+  });
+
+  test('the plan can be searched, tagged and sorted without leaving the tab', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    const search = page.locator('.hnp-plan-search');
+    await expect(search).toBeVisible();
+    await search.fill('zzzz');
+    await expect(page.locator('.hnp-card--plan')).toContainText('No meals match this search.');
+    await search.fill('');
+    await expect(page.locator('.hnp-card--plan .hnp-idea').first()).toBeVisible();
+
+    // A chip narrows to that quality; pressing All restores the full plan.
+    const chip = page.locator('.hnp-plan-tags [data-hnp-plan-tag="hot"]');
+    if (await chip.count()) {
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await page.locator('.hnp-plan-tags [data-hnp-plan-tag=""]').click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+    }
+
+    await page.locator('.hnp-plan-sort').selectOption('name');
+    await expect(page.locator('.hnp-plan-sort')).toHaveValue('name');
+    // "Add best" stays the planner's recommendation, not the alphabetical first.
+    await expect(page.locator('.hnp-slot-add').first()).toBeVisible();
   });
 
   test('the Add meal dialog is a labelled form, not a stack of boxes', async ({ page }) => {

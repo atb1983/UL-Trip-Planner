@@ -81,6 +81,11 @@
   // How the meal plan is laid out (session only): one section per meal time, or
   // one section per trip day. A view choice — it never changes what is stored.
   var _groupBy = 'slot';   // slot | day
+  // Plan toolbar state (session only). A filter narrows what the planner
+  // OFFERS; it never changes what is stored — the trip's picks stay whole.
+  var _planQuery = '';
+  var _planTag = '';
+  var _planSort = 'fit';   // fit | kcal | name
 
   function _meals() {
     try { return (typeof window !== 'undefined' && window.MealLibrary) || _loaded.meals; } catch (_) { return _loaded.meals; }
@@ -497,8 +502,49 @@
       _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
   }
 
+  // Units an ingredient line can lead with. A line whose second token is not
+  // one of these keeps its words (`2 eggs`) instead of being read as
+  // "2 × eggs" with a bogus unit.
+  var _UNITS = {
+    g: 1, gr: 1, gram: 1, grams: 1, kg: 1, mg: 1, ml: 1, l: 1, lt: 1, litre: 1, liter: 1,
+    tbsp: 1, tsp: 1, cup: 1, cups: 1, oz: 1, lb: 1, handful: 1, handfuls: 1, pinch: 1, pinches: 1,
+    clove: 1, cloves: 1, can: 1, cans: 1, tin: 1, tins: 1, slice: 1, slices: 1, packet: 1, packets: 1,
+    sachet: 1, sachets: 1, piece: 1, pieces: 1, scoop: 1, scoops: 1, sheet: 1, sheets: 1, sprig: 1, sprigs: 1,
+  };
+
   /**
-   * Every ingredient line this trip's picks imply, deduped by normalised key.
+   * "3 tbsp chia seeds" → `{ qty: 3, unit: 'tbsp', name: 'chia seeds' }`.
+   * Null when the line does not start with a number ("Salt to taste"): those
+   * lines are listed once, unscaled, which is what they mean.
+   */
+  function _parseIngredient(line) {
+    var text = String(line || '').trim();
+    var m = /^(\d+(?:[.,]\d+)?)\s+([^\s]+)\s+(.*)$/.exec(text);
+    if (!m) return null;
+    var qty = Number(String(m[1]).replace(',', '.'));
+    if (!isFinite(qty) || qty <= 0) return null;
+    var unit = String(m[2] || '').toLowerCase();
+    if (!_UNITS[unit]) return null;
+    var name = String(m[3] || '').trim();
+    if (!name) return null;
+    return { qty: qty, unit: unit, name: name };
+  }
+
+  /** 3 → "3", 1.5 → "1.5", 0.333 → "0.33": no trailing zeros, no float noise. */
+  function _fmtQty(n) {
+    var v = Math.round((Number(n) || 0) * 100) / 100;
+    return String(v);
+  }
+
+  /**
+   * Every ingredient line this trip's picks imply, deduped by normalised key and
+   * **scaled by the servings the trip carries**. Two servings of a meal need
+   * twice the oats; three days of the same meal need three times.
+   *
+   * The KEY stays the first raw line's normalised text (the same key the pantry
+   * and shopping maps already store), so an "I own this"/"got it" flag set
+   * before scaling existed still matches. Only the DISPLAY label changes.
+   *
    * Order is first-seen, which follows the slot order of the plan — so the list
    * reads breakfast → trail → dinner rather than in library order.
    */
@@ -506,22 +552,36 @@
     var M = _meals();
     var P = _planner();
     var out = [];
-    var seen = {};
+    var byKey = {};
     var ids = Object.keys(chosen || {});
     for (var i = 0; i < ids.length; i++) {
       var meal = _mealById(ids[i]);
       if (!meal) continue;
+      var servings = Math.max(1, Math.round(Number(chosen[ids[i]]) || 1));
       var lines = [];
       try { lines = (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { lines = []; }
       for (var j = 0; j < lines.length; j++) {
-        var label = String(lines[j] || '').trim();
-        if (!label) continue;
+        var raw = String(lines[j] || '').trim();
+        if (!raw) continue;
         var key = '';
-        try { key = M.normalizeItemKey(label); } catch (_) { key = label.toLowerCase(); }
-        if (!key || seen[key]) continue;
-        seen[key] = true;
-        out.push({ key: key, label: label, meal: _mealName(meal) });
+        try { key = M.normalizeItemKey(raw); } catch (_) { key = raw.toLowerCase(); }
+        if (!key) continue;
+        var parsed = _parseIngredient(raw);
+        var hit = byKey[key];
+        if (!hit) {
+          hit = { key: key, meal: _mealName(meal), qty: 0, unit: '', name: raw, parsed: parsed };
+          byKey[key] = hit;
+          out.push(hit);
+        }
+        if (!hit.parsed) continue;
+        hit.qty += hit.parsed.qty * servings;
       }
+    }
+    for (var k = 0; k < out.length; k++) {
+      var it = out[k];
+      it.label = it.parsed && it.qty > 0
+        ? _fmtQty(it.qty) + ' ' + it.parsed.unit + ' ' + it.parsed.name
+        : it.name;
     }
     return out;
   }
@@ -576,6 +636,23 @@
     if (slot === 'trail') return _t('panel.hydrationNutrition.slotTrail', 'On the trail');
     if (slot === 'dinner') return _t('panel.hydrationNutrition.slotDinner', 'Dinner');
     return _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast');
+  }
+
+  /** How close a suggestion is to its slot's target, for picking the best. */
+  function _fitRank(fit) {
+    return fit === 'spot' ? 0 : (fit === 'close' ? 1 : 2);
+  }
+
+  /**
+   * A meal tag as a chip label: `no-cook` → "No cook".
+   *
+   * Tags are DATA (they live in the meal documents, including ones the user
+   * imports), so they are humanised here rather than translated key by key — a
+   * new tag in an imported meal still renders as a readable chip.
+   */
+  function _tagName(tag) {
+    var s = String(tag || '').replace(/[-_]+/g, ' ').trim();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
   }
 
   /**
@@ -822,15 +899,6 @@
               '<span aria-hidden="true">⊟</span> ' + _esc(_t('panel.hydrationNutrition.collapseAll', 'Collapse all')) + '</button>' +
             '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-expand-all="1">' +
               '<span aria-hidden="true">⊞</span> ' + _esc(_t('panel.hydrationNutrition.expandAll', 'Expand all')) + '</button>' +
-            '<div class="hnp-menu-sep" role="separator"></div>' +
-            '<div class="hnp-menu-label" role="presentation">' +
-              _esc(_t('panel.hydrationNutrition.groupBy', 'Group by')) + '</div>' +
-            '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
-              ' aria-checked="' + (_groupBy === 'slot' ? 'true' : 'false') + '" data-hnp-groupby="slot">' +
-              '🍽️ ' + _esc(_t('panel.hydrationNutrition.groupBySlot', 'Meal time')) + '</button>' +
-            '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
-              ' aria-checked="' + (_groupBy === 'day' ? 'true' : 'false') + '" data-hnp-groupby="day">' +
-              '📅 ' + _esc(_t('panel.hydrationNutrition.groupByDay', 'Day')) + '</button>' +
           '</div>' +
         '</span>' +
       '</div>' +
@@ -850,32 +918,216 @@
   }
 
   /**
-   * Grouping is a VIEW choice, never stored data: the same plan, arranged by
-   * meal time (the default) or by DAY. "Day" only exists for a multi-day trip —
-   * a 1-day trip would get a section heading that says nothing.
+   * The plan's own toolbar: how to arrange it (meal time or day), a search, a
+   * tag filter and the sort order.
+   *
+   * The group-by control used to live in the hero's ⋯ menu, where it read as a
+   * setting rather than a view and nobody found it. It is also the FIRST thing
+   * a user needs: the day view is where meals get assigned.
+   */
+  function _planToolsHtml(plan) {
+    var h = '<div class="hnp-plan-tools" data-hnp-plan-tools="1">';
+    var days = Math.max(1, Number(plan.days) || 1);
+    // One day has one view: offering "Day" there would be a control that
+    // changes nothing (measured before: clicking it repainted the same plan).
+    if (days > 1) {
+      var seg = function (value, label, icon) {
+        var on = _groupBy === value;
+        return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
+          ' data-hnp-groupby="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          (icon ? '<span aria-hidden="true">' + icon + '</span> ' : '') + _esc(label) + '</button>';
+      };
+      h += '<div class="hnp-seg" role="group" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.groupByPlan', 'Arrange the plan')) + '">' +
+        seg('slot', _t('panel.hydrationNutrition.groupBySlot', 'Meal time'), '🍽️') +
+        seg('day', _t('panel.hydrationNutrition.groupByDay', 'Day'), '📅') +
+        '</div>';
+    }
+    // Tag filter: only the tags the plan actually contains, so a chip can never
+    // lead to an empty view for a tag nothing carries.
+    var tags = [];
+    for (var i = 0; i < plan.slots.length; i++) {
+      var ideas = plan.slots[i].ideas || [];
+      for (var j = 0; j < ideas.length; j++) {
+        var list = (ideas[j].meal && ideas[j].meal.tags) || [];
+        for (var t = 0; t < list.length; t++) {
+          if (tags.indexOf(list[t]) === -1) tags.push(list[t]);
+        }
+      }
+    }
+    var chips = '';
+    if (tags.length > 1) {
+      var chip = function (value, label) {
+        var on = (value === '' ? !_planTag : _planTag === value);
+        return '<button type="button" class="hnp-chip' + (on ? ' is-active' : '') + '"' +
+          ' data-hnp-plan-tag="' + _esc(value) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          _esc(label) + '</button>';
+      };
+      chips = '<div class="hnp-plan-tags" role="group" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.planFilterAria', 'Filter meals by quality')) + '">' +
+        chip('', _t('panel.hydrationNutrition.allTags', 'All')) +
+        tags.map(function (tag) { return chip(tag, _tagName(tag)); }).join('') +
+        '</div>';
+    }
+    h += '<div class="hnp-plan-row">' +
+      '<input class="hnp-plan-search" type="search" data-hnp-plan-search="1"' +
+        ' value="' + _esc(_planQuery) + '"' +
+        ' placeholder="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '" />' +
+      '<select class="hnp-plan-sort" data-hnp-plan-sort="1" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.planSort', 'Sort meals')) + '">' +
+        '<option value="fit"' + (_planSort === 'fit' ? ' selected' : '') + '>' +
+          _esc(_t('panel.hydrationNutrition.sortFit', 'Best fit')) + '</option>' +
+        '<option value="kcal"' + (_planSort === 'kcal' ? ' selected' : '') + '>' +
+          _esc(_t('panel.hydrationNutrition.sortKcal', 'Calories')) + '</option>' +
+        '<option value="name"' + (_planSort === 'name' ? ' selected' : '') + '>' +
+          _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
+      '</select>' +
+      '</div>' + chips +
+      '</div>';
+    return h;
+  }
+
+  /**
+   * The plan, arranged by meal time (the default) or by DAY.
+   *
+   * The day view is not the same three lists repeated: each day owns its
+   * SERVINGS (the store's day plan), so Day 2 can carry different meals than Day
+   * 1. The suggestions sit behind a per-day "Add a meal" expander, which keeps a
+   * five-day plan from becoming twenty slot rows before the user has assigned
+   * anything.
    */
   function _slotsHtml(plan) {
     var days = Math.max(1, Number(plan.days) || 1);
     if (_groupBy === 'day' && days > 1) {
       var h = '';
-      for (var d = 1; d <= days; d++) {
+      for (var d = 0; d < days; d++) {
         h += '<div class="hnp-day">' +
           '<div class="hnp-day-head">' +
-            '<span class="hnp-day-name">' + _esc(_t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(d))) + '</span>' +
+            '<span class="hnp-day-name">' + _esc(_t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(d + 1))) + '</span>' +
             '<span class="hnp-day-kcal">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(plan.kcalPerDay))) + '</span>' +
-          '</div>' + _slotListHtml(plan, d - 1) + '</div>';
+            // The day's own fast path: assign the planner's best pick for each
+            // meal time in one tap, instead of opening three lists on a phone.
+            '<button type="button" class="hnp-day-fill" data-hnp-fill-day="' + d + '"' +
+              ' title="' + _esc(_t('panel.hydrationNutrition.fillDayAria', 'Fill day {n} with the best options').replace('{n}', String(d + 1))) + '"' +
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.fillDayAria', 'Fill day {n} with the best options').replace('{n}', String(d + 1))) + '">' +
+              '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.fillDay', 'Fill day')) + '</button>' +
+          '</div>' +
+          _dayAssignHtml(d, days) +
+          '<details class="hnp-day-add"><summary>' +
+            '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addAMeal', 'Add a meal')) +
+          '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d) + '</div></details>' +
+          '</div>';
       }
       return h;
     }
-    return _slotListHtml(plan, 0);
+    return _slotListHtml(plan, 0, null);
+  }
+
+  /**
+   * One day's assigned servings, with steppers that write THAT day (the store
+   * keeps the trip total equal to the sum, so shopping and the coverage bar
+   * follow). An empty day says so plainly rather than showing a zero.
+   */
+  function _dayAssignHtml(dayIndex, days) {
+    var M = _meals();
+    var plan = {};
+    try { plan = (M && typeof M.getDayPlan === 'function') ? (M.getDayPlan(_tripKey(), days) || {}) : {}; } catch (_) { plan = {}; }
+    var ids = Object.keys(plan);
+    var rows = '';
+    var servings = 0;
+    var kcal = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      var n = Number((plan[id] || [])[dayIndex]) || 0;
+      if (n <= 0) continue;
+      var meal = _mealById(id);
+      if (!meal) continue;
+      var label = _mealDisplayName(meal);
+      servings += n;
+      kcal += (Number(meal.kcal) || 0) * n;
+      rows += '<div class="hnp-day-row">' +
+        '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+        '<button type="button" class="hnp-day-row-main" data-hnp-select="' + _esc(id) + '"' +
+          ' title="' + _esc(label) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', label)) + '">' +
+          '<span class="hnp-day-row-name">' + _esc(label) + '</span>' +
+          '<span class="hnp-day-row-kcal">' + (((Number(meal.kcal) || 0) * n).toLocaleString()) + ' kcal</span>' +
+        '</button>' +
+        '<span class="hnp-row-acts">' +
+          '<button type="button" class="hnp-step" data-hnp-day-dec="' + _esc(id) + '" data-hnp-day="' + dayIndex + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayLessAria', 'One serving less of {name} on this day').replace('{name}', label)) + '">−</button>' +
+          '<span class="hnp-day-count" aria-hidden="true">' + n + '</span>' +
+          '<button type="button" class="hnp-step" data-hnp-day-inc="' + _esc(id) + '" data-hnp-day="' + dayIndex + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayMoreAria', 'One more serving of {name} on this day').replace('{name}', label)) + '">+</button>' +
+        '</span></div>';
+    }
+    if (!rows) {
+      return '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.dayEmpty', 'Nothing assigned to this day yet — add a meal below.')) + '</div>';
+    }
+    return '<div class="hnp-day-assign">' + rows + '</div>' +
+      '<div class="hnp-day-sum">' + _esc(_t('panel.hydrationNutrition.daySum', '{servings} servings · {kcal} kcal on this day')
+        .replace('{servings}', String(servings)).replace('{kcal}', kcal.toLocaleString())) + '</div>';
+  }
+
+  /**
+   * Assign the planner's best pick for every meal time to ONE day.
+   *
+   * This is the day view's equivalence of "add a day": each slot contributes
+   * its best-fit idea at the servings the planner computed, ADDED to whatever
+   * that day already holds (so a second tap adds a second round rather than
+   * silently replacing the first). The trip total stays the sum of the days.
+   *
+   * @returns {number} servings assigned
+   */
+  function _fillDay(dayIndex, plan) {
+    var M = _meals();
+    if (!M || !plan || typeof M.setDayServings !== 'function') return 0;
+    var tripKey = _tripKey();
+    var days = Math.max(1, Number(plan.days) || 1);
+    var added = 0;
+    for (var i = 0; i < plan.slots.length; i++) {
+      var ideas = plan.slots[i].ideas || [];
+      var best = null;
+      for (var j = 0; j < ideas.length; j++) {
+        if (!ideas[j].meal) continue;
+        if (!best || _fitRank(ideas[j].fit) < _fitRank(best.fit)) best = ideas[j];
+      }
+      if (!best) continue;
+      var n = Math.max(1, Math.round(Number(best.servings) || 1));
+      var counts = M.getDayPlan(tripKey, days)[best.meal.id] || [];
+      var onDay = Number(counts[dayIndex]) || 0;
+      M.setDayServings(tripKey, best.meal.id, dayIndex, onDay + n, days);
+      added += n;
+    }
+    return added;
+  }
+
+  /**
+   * Re-render just the plan's slot lists, in place.
+   *
+   * The filter runs on every keystroke, so a full `refresh()` would rebuild the
+   * search box and drop the caret. The toolbar is OUTSIDE the container this
+   * replaces (`[data-hnp-plan-body]`), which is the whole reason the split
+   * exists — one delegated listener on the panel still wires every new row.
+   */
+  function _applyPlanFilter(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var body = slotEl.querySelector('[data-hnp-plan-body]');
+    if (!body) return;
+    var result = _planResult();
+    if (!result || !result.plan) return;
+    body.innerHTML = _slotsHtml(result.plan);
   }
 
   /**
    * The three slots for one day. `rotate` starts each idea list that many rows
    * in, so the day view does not print Day 1's top pick under every heading —
    * the suggestions stay the SAME ranked set, just offered in turn.
+   * `dayIndex` (0-based, or null in the meal-time view) tags every add action
+   * with the day it belongs to.
    */
-  function _slotListHtml(plan, rotate) {
+  function _slotListHtml(plan, rotate, dayIndex) {
     var slotNames = {
       breakfast: _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast'),
       trail: _t('panel.hydrationNutrition.slotTrail', 'On the trail'),
@@ -888,11 +1140,12 @@
     };
     var h = '';
     var hotIdea = false;
+    var dayTag = (dayIndex === null || dayIndex === undefined) ? null : Number(dayIndex);
+    var query = String(_planQuery || '').trim().toLowerCase();
+    var tag = String(_planTag || '');
+    var filtered = !!(query || tag);
     for (var i = 0; i < plan.slots.length; i++) {
       var slot = plan.slots[i];
-      h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
-        '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
-        '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span></div>';
       var ideas = (slot.ideas || []).slice();
       // Pinned first: a favourite the user keeps choosing must not sit below
       // meals they never pick. Stable sort keeps the planner's fit order
@@ -904,8 +1157,49 @@
         var shift = rotate % ideas.length;
         ideas = ideas.slice(shift).concat(ideas.slice(0, shift));
       }
+      // The search/tag filter runs AFTER the ranking and the rotation, so the
+      // first row is still the best match of what the user asked for.
+      if (filtered) {
+        ideas = ideas.filter(function (idea) {
+          var meal = idea && idea.meal;
+          if (!meal) return false;
+          if (tag && (meal.tags || []).indexOf(tag) === -1) return false;
+          if (query && _mealDisplayName(meal).toLowerCase().indexOf(query) === -1) return false;
+          return true;
+        });
+      }
+      // "Add the best option" — one tap for the planner's own recommendation,
+      // at the servings it computed to hit the slot's target. Picked BEFORE the
+      // sort, so changing the display order does not change the recommendation.
+      var best = null;
+      for (var b = 0; b < ideas.length; b++) {
+        if (!best || _fitRank(ideas[b].fit) < _fitRank(best.fit)) best = ideas[b];
+      }
+      if (_planSort === 'kcal') {
+        ideas.sort(function (a, c) { return (Number(a.kcalTotal) || 0) - (Number(c.kcalTotal) || 0); });
+      } else if (_planSort === 'name') {
+        ideas.sort(function (a, c) { return _mealDisplayName(a.meal).localeCompare(_mealDisplayName(c.meal)); });
+      }
+      var addBest = '';
+      if (best && best.meal) {
+        var bestCount = Math.max(1, Math.round(Number(best.servings) || 1));
+        var bestName = _mealDisplayName(best.meal);
+        var bestLabel = _t('panel.hydrationNutrition.addBestAria', 'Add the best option, {name} ({n} servings)')
+          .replace('{name}', bestName).replace('{n}', String(bestCount));
+        addBest = '<button type="button" class="hnp-slot-add"' +
+          (dayTag === null
+            ? ' data-hnp-add-many="' + _esc(best.meal.id) + '" data-hnp-count="' + bestCount + '"'
+            : ' data-hnp-add-day="' + _esc(best.meal.id) + '" data-hnp-day="' + dayTag + '"') +
+          ' title="' + _esc(bestLabel) + '" aria-label="' + _esc(bestLabel) + '">＋' + bestCount + '</button>';
+      }
+      h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
+        '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
+        '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span>' +
+        addBest + '</div>';
       if (!ideas.length) {
-        h += '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')) + '</div>';
+        h += '<div class="hnp-empty">' + _esc(filtered
+          ? _t('panel.hydrationNutrition.planNoMatch', 'No meals match this search.')
+          : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')) + '</div>';
       } else {
         h += '<div class="hnp-ideas">';
         for (var j = 0; j < ideas.length; j++) {
@@ -928,7 +1222,10 @@
               '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal</span>' +
               '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
             '</button>' +
-            '<button type="button" class="hnp-idea-add" data-hnp-add="' + _esc(meal.id) + '"' +
+            '<button type="button" class="hnp-idea-add"' +
+              (dayTag === null
+                ? ' data-hnp-add="' + _esc(meal.id) + '"'
+                : ' data-hnp-add-day="' + _esc(meal.id) + '" data-hnp-day="' + dayTag + '"') +
               ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
               ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
             '</div>';
@@ -1161,7 +1458,8 @@
         : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
       cards += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
     } else {
-      cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '', _slotsHtml(plan));
+      cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '',
+        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
       cards += _chosenHtml(plan, chosen);
     }
     // THREE tabs, one job each: planning (the plan + this trip's picks), the
@@ -2038,6 +2336,80 @@
         return;
       }
 
+      var planNow = _planResult();
+      var planDays = planNow && planNow.plan ? Math.max(1, Number(planNow.plan.days) || 1) : 1;
+      if (target.closest('[data-hnp-fill-day]')) {
+        var fillDay = Number(target.closest('[data-hnp-fill-day]').getAttribute('data-hnp-fill-day')) || 0;
+        withStore(function () { _fillDay(fillDay, planNow.plan); });
+        refresh();
+        return;
+      }
+      // Bulk picks: the slot's best option at the planner's own serving count.
+      // "One more" row-by-row is a chore on a five-day trip; this is the same
+      // write with a number instead of a 1.
+      var addManyBtn = target.closest('[data-hnp-add-many]');
+      if (addManyBtn) {
+        var manyId = addManyBtn.getAttribute('data-hnp-add-many');
+        var manyCount = Math.max(1, Math.round(Number(addManyBtn.getAttribute('data-hnp-count')) || 1));
+        var manyStore = _meals();
+        withStore(function () {
+          manyStore.setSelectionCount(tripKey, manyId, Number(manyStore.getSelection(tripKey)[manyId] || 0) + manyCount);
+        });
+        refresh();
+        return;
+      }
+      // Same add, into ONE day: the day view's ＋ contributes that day's count.
+      var addDayBtn = target.closest('[data-hnp-add-day]');
+      if (addDayBtn) {
+        var dayMealId = addDayBtn.getAttribute('data-hnp-add-day');
+        var dayIdx = Math.max(0, Math.round(Number(addDayBtn.getAttribute('data-hnp-day')) || 0));
+        var dayStore = _meals();
+        withStore(function () {
+          var counts = dayStore.getDayPlan(tripKey, planDays)[dayMealId] || [];
+          dayStore.setDayServings(tripKey, dayMealId, dayIdx, (Number(counts[dayIdx]) || 0) + 1, planDays);
+        });
+        refresh();
+        return;
+      }
+      var dayIncBtn = target.closest('[data-hnp-day-inc]');
+      if (dayIncBtn) {
+        var dIncId = dayIncBtn.getAttribute('data-hnp-day-inc');
+        var dIncDay = Math.max(0, Math.round(Number(dayIncBtn.getAttribute('data-hnp-day')) || 0));
+        var dIncStore = _meals();
+        withStore(function () {
+          var counts = dIncStore.getDayPlan(tripKey, planDays)[dIncId] || [];
+          dIncStore.setDayServings(tripKey, dIncId, dIncDay, (Number(counts[dIncDay]) || 0) + 1, planDays);
+        });
+        refresh();
+        return;
+      }
+      var dayDecBtn = target.closest('[data-hnp-day-dec]');
+      if (dayDecBtn) {
+        var dDecId = dayDecBtn.getAttribute('data-hnp-day-dec');
+        var dDecDay = Math.max(0, Math.round(Number(dayDecBtn.getAttribute('data-hnp-day')) || 0));
+        var dDecStore = _meals();
+        withStore(function () {
+          var counts = dDecStore.getDayPlan(tripKey, planDays)[dDecId] || [];
+          dDecStore.setDayServings(tripKey, dDecId, dDecDay, Math.max(0, (Number(counts[dDecDay]) || 0) - 1), planDays);
+        });
+        refresh();
+        return;
+      }
+      // Tag chips: filtered in place, like the search, so the plan does not
+      // jump back to the top on every chip press.
+      var tagBtn = target.closest('[data-hnp-plan-tag]');
+      if (tagBtn) {
+        _planTag = String(tagBtn.getAttribute('data-hnp-plan-tag') || '');
+        var chips = slotEl.querySelectorAll('[data-hnp-plan-tag]');
+        for (var c = 0; c < chips.length; c++) {
+          var chipVal = String(chips[c].getAttribute('data-hnp-plan-tag') || '');
+          var on = _planTag === '' ? chipVal === '' : chipVal === _planTag;
+          chips[c].setAttribute('aria-pressed', on ? 'true' : 'false');
+          chips[c].classList.toggle('is-active', on);
+        }
+        _applyPlanFilter(slotEl);
+        return;
+      }
       var addBtn = target.closest('[data-hnp-add]');
       if (addBtn) {
         var addId = addBtn.getAttribute('data-hnp-add');
@@ -2139,6 +2511,20 @@
       if (target.closest('[data-hnp-lib-search]')) {
         _libQuery = String(target.value || '');
         _applyLibFilter(slotEl);
+        return;
+      }
+      if (target.closest('[data-hnp-plan-search]')) {
+        _planQuery = String(target.value || '');
+        _applyPlanFilter(slotEl);
+        return;
+      }
+      // The sort select has no live typing to protect, so a repaint is fine —
+      // and it keeps the recommendation ("add best") tied to the ranking rather
+      // than to the display order.
+      var sortSelect = target.closest('[data-hnp-plan-sort]');
+      if (sortSelect) {
+        _planSort = String(sortSelect.value || 'fit');
+        refresh();
       }
     };
     // WAI-ARIA tabs: Left/Right wrap between the two, Home/End jump. The keys
