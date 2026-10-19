@@ -351,8 +351,8 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'the hero states the panel title');
   t.assert(body.indexOf('What this trip needs') === -1,
     'the separate targets card is gone — the numbers live in the hero');
-  t.assert(body.indexOf('<div class="hnp-body">') !== -1,
-    'the cards are wrapped in one body block (the full sheet grids it)');
+  t.assert(/class="hnp-body"[^>]*data-hnp-tabpanel="plan"/.test(body),
+    'the cards are wrapped in the plan tabpanel (the full sheet grids it)');
   t.assert(body.indexOf('class="hnp-card hnp-card--plan"') !== -1 &&
     body.indexOf('class="hnp-card hnp-card--chosen"') !== -1 &&
     body.indexOf('class="hnp-card hnp-card--shop"') !== -1,
@@ -554,6 +554,71 @@ const USER_MEAL = {
   id: 'u_1', slot: 'dinner', kind: 'hot', kcal: 700, grams: 300, icon: '🍛', userOwned: true,
   en: { name: 'My curry', ingredients: ['Rice', 'Curry paste'], steps: ['Boil rice'] },
 };
+
+tester.group('plan and shopping are TABS, not one long column', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  t.assert(/role="tablist"/.test(html), 'the strip is a real tablist');
+  t.assert(/role="tab" id="hnp-tabbtn-plan"[^>]*aria-selected="true"/.test(html),
+    'the plan tab starts selected');
+  t.assert(/role="tab" id="hnp-tabbtn-shop"[^>]*aria-selected="false"/.test(html),
+    'the shopping tab is not selected');
+  // The badge is what is LEFT to buy (oat contributes two ingredients), not the
+  // total on the list — it is the reason to open the tab.
+  t.assert(/hnp-tab-count">2</.test(html), 'the shopping tab carries the outstanding-item count');
+  t.assert(/class="hnp-body" id="hnp-tab-plan"[^>]*role="tabpanel"/.test(html) &&
+    html.indexOf('id="hnp-tab-plan" role="tabpanel" data-hnp-tabpanel="plan" aria-labelledby="hnp-tabbtn-plan">') !== -1,
+    'the plan panel is rendered and visible');
+  t.assert(html.indexOf('id="hnp-tab-shop" role="tabpanel" data-hnp-tabpanel="shop" aria-labelledby="hnp-tabbtn-shop" hidden>') !== -1,
+    'the shopping panel is rendered but hidden (one DOM, not two views to sync)');
+
+  // Switching is IN PLACE: the strip moves aria-selected + tabindex and the two
+  // panels swap `hidden`, so the reader keeps their scroll position.
+  const mk = (name) => ({
+    attrs: { 'data-hnp-tab': name },
+    classList: { toggle() {} },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k]; },
+    focus() { this.focused = true; },
+  });
+  const tabs = [mk('plan'), mk('shop')];
+  const panels = [
+    { hidden: false, getAttribute() { return 'plan'; } },
+    { hidden: true, getAttribute() { return 'shop'; } },
+  ];
+  const slot = mkSlot();
+  slot.querySelectorAll = (sel) => (sel === '[data-hnp-tab]' ? tabs
+    : (sel === '[data-hnp-tabpanel]' ? panels : []));
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-tab]'
+    ? { getAttribute: () => 'shop' } : null) } });
+  t.assert(tabs[1].attrs['aria-selected'] === 'true' && tabs[0].attrs['aria-selected'] === 'false',
+    'the shopping tab becomes selected');
+  t.assert(tabs[1].attrs.tabindex === '0' && tabs[0].attrs.tabindex === '-1',
+    'the roving tabindex follows the selection');
+  t.assert(panels[1].hidden === false && panels[0].hidden === true,
+    'the shopping panel is shown and the plan panel hidden');
+
+  // Arrow keys belong to the strip (and to nothing else).
+  slot.handlers.keydown({
+    key: 'ArrowLeft', preventDefault() {},
+    target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
+  });
+  t.assert(panels[0].hidden === false && panels[1].hidden === true,
+    'ArrowLeft moves back to the plan tab');
+  slot.handlers.keydown({
+    key: 'ArrowLeft', preventDefault() {},
+    target: { closest: () => null },
+  });
+  t.assert(panels[0].hidden === false, 'a keypress outside the strip does not switch tabs');
+});
 
 tester.group('the library, the inspector doorway and the hero actions', (t) => {
   const { api } = loadPanel({

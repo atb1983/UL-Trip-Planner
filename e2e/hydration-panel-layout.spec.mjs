@@ -189,6 +189,46 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp]')).toBeVisible();
   });
 
+  test('the plan and the shopping list are tabs, not one long column', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    const strip = page.locator('[data-hnp] [role="tablist"]');
+    await expect(strip).toBeVisible();
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
+
+    // The shopping list is NOT below the plan: it is a hidden sibling panel.
+    await expect(page.locator('#hnp-tab-plan')).toBeVisible();
+    await expect(page.locator('#hnp-tab-shop')).toBeHidden();
+    await expect(page.locator('.hnp-card--shop')).toBeHidden();
+
+    await page.locator('#hnp-tabbtn-shop').click();
+    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tab-shop')).toBeVisible();
+    await expect(page.locator('#hnp-tab-plan')).toBeHidden();
+    await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
+
+    // Arrow keys move between the two, and Enter/Space are not needed.
+    await page.locator('#hnp-tabbtn-shop').press('ArrowLeft');
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tab-plan')).toBeVisible();
+
+    // A 320px phone: two labels plus the badge must still fit the strip, or the
+    // switch itself becomes the thing that overflows.
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.waitForTimeout(300);
+    const fit = await page.evaluate(() => {
+      const strip = document.querySelector('.hnp-tabs');
+      const root = document.querySelector('[data-hnp]');
+      return {
+        stripOverflow: strip.scrollWidth - strip.clientWidth,
+        rootOverflow: root.scrollWidth - root.clientWidth,
+      };
+    });
+    expect(fit.stripOverflow).toBeLessThanOrEqual(1);
+    expect(fit.rootOverflow).toBeLessThanOrEqual(1);
+  });
+
   test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);

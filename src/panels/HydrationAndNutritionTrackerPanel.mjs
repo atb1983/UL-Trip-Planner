@@ -75,6 +75,9 @@
   // Library toolbar state (session only): search text + slot filter.
   var _libQuery = '';
   var _libSlotFilter = '';
+  // Which tab is showing (session only, like the library toolbar): the panel is
+  // two jobs — plan and shop — and the last one read is the one to reopen on.
+  var _activeTab = 'plan';
 
   function _meals() {
     try { return (typeof window !== 'undefined' && window.MealLibrary) || _loaded.meals; } catch (_) { return _loaded.meals; }
@@ -957,8 +960,10 @@
       .replace('{got}', String(got.length)).replace('{total}', String(total))) + '</strong>' : '';
     var h = '';
     if (!items.length) {
+      // A QUIET hint, not the state box: the list is waiting for picks, which is
+      // a step below "this surface has no data at all".
       return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta,
-        '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals above and their ingredients show up here.')) + '</div>');
+        '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals and their ingredients show up here.')) + '</div>');
     }
     function row(it, state) {
       var ownedRow = state === 'owned';
@@ -1069,10 +1074,14 @@
     }
 
     var shopItems = _shopItems(chosen);
-    // The cards are ONE body block: a single column in the rail, and a
-    // plan/left + trip&shopping/right split on the full sheet (CSS owns the
-    // switch), so the wide surface is actually used instead of leaving the
-    // content in a narrow centred column.
+    // Two TABS, because the panel is two different jobs: PLANNING (the meal
+    // plan, this trip's picks, the library) and SHOPPING (the ingredient list,
+    // walked in a shop). Stacking both down one column made the sheet a long
+    // scroll where the list a user needs at the till sat under the plan.
+    //
+    // Both panels are rendered and the inactive one is `hidden` (not merely
+    // styled away): the markup stays one state → one DOM, so a repaint cannot
+    // desynchronise the tabs, and assistive tech skips the panel it is not on.
     var cards = '';
     if (!plan) {
       // The engine case has two truths now that the panel loads its own copy:
@@ -1087,14 +1096,55 @@
       cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '', _slotsHtml(plan));
       cards += _chosenHtml(plan, chosen);
     }
-    // The shopping card appears when it can say something: it has lines, or a
-    // plan exists and its "pick a few meals" guidance is the next step. With a
-    // broken planner and nothing picked it was a second empty box under the
-    // first (two stacked boxes, one of them redundant).
-    if (shopItems.length || plan) cards += _shopHtml(shopItems, pantry, shopping);
     cards += _libraryHtml();
-    if (cards) h += '<div class="hnp-body">' + cards + '</div>';
+    // The shopping tab only exists when it can say something: a list, or a plan
+    // that makes "pick a few meals" the next step. With a broken planner and
+    // nothing picked it would be a tab of guidance for a step that is blocked,
+    // so the panel stays single-surface instead of offering a dead second tab.
+    var showShop = !!(plan || shopItems.length);
+    var activeTab = showShop ? _activeTab : 'plan';
+    var planPanel = '<div class="hnp-body" id="hnp-tab-plan" role="tabpanel" data-hnp-tabpanel="plan"' +
+      (showShop ? ' aria-labelledby="hnp-tabbtn-plan"' : '') +
+      (activeTab === 'plan' ? '' : ' hidden') + '>' + cards + '</div>';
+    var shopPanel = showShop
+      ? '<div class="hnp-body" id="hnp-tab-shop" role="tabpanel" data-hnp-tabpanel="shop"' +
+          ' aria-labelledby="hnp-tabbtn-shop"' + (activeTab === 'shop' ? '' : ' hidden') + '>' +
+          _shopHtml(shopItems, pantry, shopping) + '</div>'
+      : '';
+    h += (showShop ? _tabsHtml(shopItems, pantry, shopping) : '') + planPanel + shopPanel;
     return h + _footHtml(slot, chosen, hasTrip);
+  }
+
+  /**
+   * The tab strip. Real tab semantics (roving tabindex + arrow keys, wired in
+   * `mount`) rather than two toggle buttons: a screen reader announces "tab 1
+   * of 2", and the panel below is its `aria-labelledby` tabpanel.
+   *
+   * The shopping tab carries the OUTSTANDING count — the number that decides
+   * whether the tab is worth opening at all, not the total on the list.
+   */
+  function _tabsHtml(items, pantry, shopping) {
+    var left = 0;
+    for (var i = 0; i < items.length; i++) {
+      var key = items[i].key;
+      if (!pantry[key] && shopping[key] !== 'got') left++;
+    }
+    var tab = function (name, label, badge) {
+      var on = _activeTab === name;
+      return '<button type="button" class="hnp-tab' + (on ? ' is-active' : '') + '"' +
+        ' role="tab" id="hnp-tabbtn-' + name + '" data-hnp-tab="' + name + '"' +
+        ' aria-selected="' + (on ? 'true' : 'false') + '"' +
+        ' aria-controls="hnp-tab-' + name + '"' +
+        ' tabindex="' + (on ? '0' : '-1') + '">' +
+        _esc(label) +
+        (badge ? '<span class="hnp-tab-count">' + _esc(badge) + '</span>' : '') +
+        '</button>';
+    };
+    return '<div class="hnp-tabs" role="tablist" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' +
+      tab('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '') +
+      tab('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), left ? String(left) : '') +
+      '</div>';
   }
 
   /**
@@ -1504,6 +1554,29 @@
       if (titleEl) titleEl.textContent = _mealDisplayName(meal);
     }
 
+    /**
+     * Show one tab IN PLACE: no repaint, so the reader keeps their scroll
+     * position in the panel they are leaving, and the strip does not flash.
+     * Roving tabindex moves with the selection, which is what makes arrow keys
+     * work and keeps the tab order inside the strip.
+     */
+    var applyTab = function (name, focusBtn) {
+      _activeTab = (name === 'shop') ? 'shop' : 'plan';
+      var buttons = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tab]') : [];
+      for (var i = 0; i < buttons.length; i++) {
+        var btn = buttons[i];
+        var on = btn.getAttribute('data-hnp-tab') === _activeTab;
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        btn.setAttribute('tabindex', on ? '0' : '-1');
+        if (btn.classList) btn.classList.toggle('is-active', on);
+      }
+      var panels = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tabpanel]') : [];
+      for (var j = 0; j < panels.length; j++) {
+        panels[j].hidden = panels[j].getAttribute('data-hnp-tabpanel') !== _activeTab;
+      }
+      if (focusBtn && typeof focusBtn.focus === 'function') focusBtn.focus();
+    };
+
     var refresh = function () {
       var root = slotEl.querySelector('[data-hnp]');
       if (!root) return;
@@ -1577,6 +1650,13 @@
       var target = event.target;
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
+
+      // Tabs (first: the strip is above every card and owns no card state).
+      var tabBtn = target.closest('[data-hnp-tab]');
+      if (tabBtn) {
+        applyTab(tabBtn.getAttribute('data-hnp-tab'), tabBtn);
+        return;
+      }
 
       // Collapse/expand one card IN PLACE: no re-render, so the reader's scroll
       // position and focus stay where they are. The stored state is what a
@@ -1880,9 +1960,27 @@
         _applyLibFilter(slotEl);
       }
     };
+    // WAI-ARIA tabs: Left/Right wrap between the two, Home/End jump. The keys
+    // are handled on the strip itself, so they never swallow arrows typed into
+    // the library search box.
+    var onKey = function (event) {
+      var target = event && event.target;
+      if (!target || typeof target.closest !== 'function' || !target.closest('[data-hnp-tab]')) return;
+      var order = ['plan', 'shop'];
+      var i = order.indexOf(_activeTab);
+      if (event.key === 'ArrowRight') i = (i + 1) % order.length;
+      else if (event.key === 'ArrowLeft') i = (i - 1 + order.length) % order.length;
+      else if (event.key === 'Home') i = 0;
+      else if (event.key === 'End') i = order.length - 1;
+      else return;
+      if (event.preventDefault) event.preventDefault();
+      var next = slotEl.querySelector('[data-hnp-tab="' + order[i] + '"]');
+      applyTab(order[i], next);
+    };
     slotEl.addEventListener('click', onClick);
     slotEl.addEventListener('change', onChange);
     slotEl.addEventListener('input', onInput);
+    slotEl.addEventListener('keydown', onKey);
     // The bottom CTA is the SHARED full-sheet control (AGENTS.md §4.4 — the
     // shell owns fullscreen chrome). `_sharedPanel.wireOpenFullBtn` is what the
     // Gear Closet's "Open Full Gear Closet" uses: the inspector sheet widens
@@ -1900,6 +1998,7 @@
       slotEl.removeEventListener('click', onClick);
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
+      slotEl.removeEventListener('keydown', onKey);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', onMealsChanged);
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
