@@ -57,22 +57,34 @@ function _activitiesConfigBuildBodyHtml() {
     ? EG.normalizeGrade(customIntensity)
     // A partial boot that never loaded the service: an ALREADY-canonical value
     // is read verbatim (the identity case, not a second alias table), so a
-    // stored 'high' can never be shown — and then re-saved — as mod.
-    : ((customIntensity === 'low' || customIntensity === 'mod' || customIntensity === 'high') ? customIntensity : '');
-  if (intensityValue !== 'low' && intensityValue !== 'mod' && intensityValue !== 'high') {
+    // stored 'high' (or 'veryHigh') can never be shown — and then re-saved — as
+    // mod. The set below is the canonical-token check for the partial-boot path
+    // only; the normal path uses normalizeGrade + the pill list above.
+    : ((customIntensity === 'low' || customIntensity === 'mod' || customIntensity === 'high' || customIntensity === 'veryHigh') ? customIntensity : '');
+  if (intensityValue !== 'low' && intensityValue !== 'mod' && intensityValue !== 'high' && intensityValue !== 'veryHigh') {
     intensityValue = (EG && EG.DEFAULT_EFFORT) || 'mod';
   }
-  var intensityOpts = [
-    { value: 'low', label: 'LOW', icon: '🐢' },
-    { value: 'mod', label: 'MEDIUM', icon: '🚶' },
-    { value: 'high', label: 'HIGH', icon: '🏃' }
-  ];
+  // Render the visible pills from the canonical scale so a new level is one edit
+  // in EffortGrade, not a fourth copy of the list here. Icons/labels are the
+  // presentation layer for this panel and may differ from the designer's picker.
+  var EG = (typeof window !== 'undefined') ? window.EffortGrade : null;
+  var levels = (EG && Array.isArray(EG.EFFORT_LEVELS)) ? EG.EFFORT_LEVELS : ['low', 'mod', 'high'];
+  var INTENSITY_PILL_META = {
+    low:     { label: 'LOW',     icon: '🐢' },
+    mod:     { label: 'MEDIUM',  icon: '🚶' },
+    high:    { label: 'HIGH',    icon: '🏃' },
+    veryHigh: { label: 'VERY HIGH', icon: '🏃‍➡️' }
+  };
+  var intensityOpts = levels.map(function (v) {
+    var m = INTENSITY_PILL_META[v] || { label: v.toUpperCase(), icon: '⚡' };
+    return Object.assign({ value: v }, m);
+  });
   var intensityPills = intensityOpts.map(function (o) {
     var on = o.value === intensityValue;
     return ''
-      + '<button type="button" class="act-cfg-int-opt' + (on ? ' active' : '') + '" data-intensity="' + o.value + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">'
-      +   '<span class="act-cfg-int-icon" aria-hidden="true">' + o.icon + '</span>'
-      +   '<span class="act-cfg-int-label">' + o.label + '</span>'
+      +   '<button type="button" class="act-cfg-int-opt' + (on ? ' active' : '') + '" data-intensity="' + o.value + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">'
+      +     '<span class="act-cfg-int-icon" aria-hidden="true">' + o.icon + '</span>'
+      +     '<span class="act-cfg-int-label">' + o.label + '</span>'
       + '</button>';
   }).join('');
 
@@ -169,7 +181,7 @@ function activitiesConfigPanelMount(slotEl) {
   }
   // 🗑️ Delete on the saved pill → confirm via the canonical
   // globalShowConfirmDialogV2 (danger), then clear the persisted custom
-  // activity and fall back to the empty create form. No native confirm() —
+  // activity and fall back to the empty create form.
   // AGENTS §5.3 mandates the shared confirmation dialog.
   var customDelBtn = slotEl.querySelector('#actcfg-custom-del');
   var customPillName = slotEl.querySelector('#actcfg-custom-pill-name');

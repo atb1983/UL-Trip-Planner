@@ -79,9 +79,12 @@ export const HAZARD_THRESHOLDS = Object.freeze({
 // Effort scales how dangerous a temperature is: intense exercise produces
 // body heat (heat risk starts LOWER) but sweats + wind-chills in the cold
 // (cold risk starts HIGHER). See the ACTIVITY RULE in the header.
-
-export const EFFORT_HEAT_DROP = Object.freeze({ low: 0, mod: 2, high: 6 });
-export const EFFORT_COLD_RISE = Object.freeze({ low: 0, mod: 2, high: 4 });
+//
+// Current contract: the old top-tier `high` values were promoted to `veryHigh`
+// (run). `cycle` now sits on the vacated `high` tier, so `high` has its own
+// middle adjustment between `mod` and `veryHigh`.
+export const EFFORT_HEAT_DROP = Object.freeze({ low: 0, mod: 2, high: 4, veryHigh: 6 });
+export const EFFORT_COLD_RISE = Object.freeze({ low: 0, mod: 2, high: 3, veryHigh: 4 });
 
 /** How many degrees the heat-SEVERE line drops for an effort level. */
 export function effortHeatDrop(intensity) {

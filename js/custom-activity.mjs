@@ -62,7 +62,7 @@ const DOC_KEY = 'td_custom_activity';
 const LEGACY_NAME_KEY = 'customActivityName';
 const LEGACY_INTENSITY_KEY = 'customIntensity';
 
-const INTENSITIES = ['low', 'mod', 'high'];
+const INTENSITIES = ['low', 'mod', 'high', 'veryHigh'];
 const DEFAULT_INTENSITY = 'mod';
 
 // Intensity aliasing belongs to `EffortGrade`, which already owns the table
@@ -171,7 +171,7 @@ export function readCustomActivity() {
  * legacy reader still reports a deleted activity.
  *
  * @param {string|null} name  empty/null clears
- * @param {string} [intensity] low | mod | high; unknown values normalise to mod
+ * @param {string} [intensity] low | mod | high | veryHigh; unknown values normalise to mod
  * @returns {{name: string, intensity: string}|null} what is now stored
  */
 export function saveCustomActivity(name, intensity) {

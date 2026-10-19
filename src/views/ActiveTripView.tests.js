@@ -724,7 +724,7 @@ tester.group('Group 4-G5 — no forecast fabricates NO weather advisory', functi
   // With no live weather the hero pushed a SEVERE "High winds — gust risk on
   // exposed ridges" chip whenever `intensity === 'high'` — and `intensity` is
   // `effortGradeOf(draft)`, the trip's EFFORT GRADE, which AGENTS.md derives from
-  // the ACTIVITY (walk → low, hike → mod, run/cycle → high). So the advisory was a
+  // the ACTIVITY (walk → low, hike → mod, cycle → high, run → veryHigh). So the advisory was a
   // statement about the WEATHER taken from the user's choice of sport: plan a run
   // or a ride, have the forecast fail, and the app reports a gust risk.
   //

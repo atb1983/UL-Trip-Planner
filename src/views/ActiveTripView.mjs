@@ -153,7 +153,7 @@ var ROUTE_CAPACITY_KM_DAY = { walk: 15, hike: 18, run: 30, cycle: 60, custom: 15
 // Activity → ORS transport profile. Mirrors RouteUiHelpers.ACTIVITY_TRANSPORT
 // (the canonical mapping) and covers BOTH vocabularies: saved routes carry the
 // route ids (hiking/walking/running/cycling) while the designer draft carries
-// the designer ids (walk/hike/run/cycle). See atTransportForActivity.
+// the designer ids (walk/hike/cycle / run). See atTransportForActivity.
 var AT_ACTIVITY_TRANSPORT = {
   hiking: 'walk', walking: 'walk', running: 'walk', cycling: 'cycle',
   hike: 'walk', walk: 'walk', run: 'walk', cycle: 'cycle'
@@ -230,7 +230,7 @@ function atComputeSafetyPenalty(draft) {
 
 // ── Hydration: heat × effort demand scoring ────────────────────────────
 // The Hydration category is real water-demand math: hot conditions raise
-// fluid loss, high-output activities (run/cycle/high intensity) escalate
+// fluid loss, high-output activities (cycle / high intensity); very-high-output activities (run / veryHigh intensity)/high intensity) escalate; very-high-output (run/veryHigh) escalates further via its own path
 // it, and overnight trips add water-logistics load. Without weather temp
 // the demand cannot be scored — callers display the Hydration row as n/a
 // instead of a fabricated 100/100.
@@ -238,7 +238,7 @@ function atComputeSafetyPenalty(draft) {
 // 1.3, 35°C → 1.5). 25°C is deliberately excluded: that tier is only a
 // 1.1 mild bump — not a hydration-risk boundary.
 var HYDRATION_HEAT_TIERS       = [ [35, 8], [28, 5] ]; // bases → heat penalty
-var HYDRATION_HIGH_OUTPUT_MULT = 1.25;                          // run / cycle / high intensity
+var HYDRATION_HIGH_OUTPUT_MULT = 1.25;                          // cycle / run / high intensity
 var HYDRATION_OVERNIGHT_EXTRA  = 2;                             // multi-day logistics
 var HYDRATION_PENALTY_CAP      = 15;
 
@@ -10746,7 +10746,7 @@ function atHydrateHeaderFromDraft(canvas) {
   atHydrateChipsHint(canvas, draft);
   // Effort grade: the canonical shared resolver (effortGradeOf) so the badge is
   // never blank when the activity implies a grade (walk→low, hike→mod,
-  // run/cycle→high) even if the user never explicitly chose intensity, and so it
+  // cycle→high, run→veryHigh) even if the user never explicitly chose intensity, and so it
   // states the SAME grade the Conditions card, hydration and pacing computed.
   var intensityVal = effortGradeOf(draft) || '';
   // Day chip: the trip day derived from draft.todayDay (defaults to 1,
@@ -11871,7 +11871,7 @@ function atHydrateHeroWeather(canvas, draft) {
     // This branch used to fabricate one: `intensity === 'high'` produced a
     // SEVERE "High winds — gust risk on exposed ridges" chip. But `intensity` is
     // `effortGradeOf(draft)` — the trip's EFFORT GRADE, which per AGENTS.md is
-    // derived from the ACTIVITY (walk → low, hike → mod, run/cycle → high). So
+    // derived from the ACTIVITY (walk → low, hike → mod,cycle→high, run→veryHigh). So
     // the advisory was a claim about the WEATHER derived from the user's choice
     // of sport: plan a run or a ride, have the forecast fail to load, and the app
     // tells you there is a gust risk on your ridges (user: "this is showing but
@@ -15552,7 +15552,7 @@ function _resolveTripStopName(name) {
 // back as 'walk' — the Trip Route widget advertised 🚶 Foot-hiking and the
 // MAP button seeded the routing panel on the foot profile, so a re-route
 // would be priced at walking pace. Both the saved-route ids
-// (hiking/walking/running/cycling) and the designer ids (walk/hike/run/cycle)
+// (hiking/walking/running/cycling) and the designer ids (walk/hike/cycle / run)
 // resolve through the shared RouteUiHelpers mapping (RT-2 alias entries).
 function atTransportForActivity(act) {
   var key = (act == null) ? '' : String(act).toLowerCase();

@@ -4412,7 +4412,7 @@ async function runTests() {
   // activity chip is offered when a custom activity is defined, and Surprise
   // Me never generates a trip in a disabled activity. With the plugin OFF
   // the row is HIKING-ONLY and the fallback activity is 'hike' (the app
-  // cannot express walk/run/cycle while customization is off).
+  // cannot express walk/cycle, run while customization is off).
   await tester.group('quick presets activity-aware: chips filtered + custom chip + Surprise remap', async (t) => {
     const i18n = minimalI18nDict();
 
@@ -4455,7 +4455,7 @@ async function runTests() {
 
     // (c2) The filtered row can never fall back to a DISABLED activity (user
     //      report): with walk AND hike switched off the row is exactly the
-    //      run/cycle archetypes. The old code fell back to the full set when
+    //      cycle, run archetypes. The old code fell back to the full set when
     //      the filter came up empty, so the row kept offering Hike + Walk
     //      chips the user had just turned off.
     const sbC2 = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -4474,7 +4474,7 @@ async function runTests() {
     t.assert(idsC2.indexOf('challenge') < 0 && idsC2.indexOf('scenic') < 0 && idsC2.indexOf('expedition') < 0,
       'activity-aware chips: no hike chip returns via a fallback (got: ' + idsC2.join(',') + ')');
     t.assert(idsC2.indexOf('trailrun') >= 0 && idsC2.indexOf('biketour') >= 0,
-      'activity-aware chips: run/cycle archetypes cover the enabled set (got: ' + idsC2.join(',') + ')');
+      'activity-aware chips: cycle, run archetypes cover the enabled set (got: ' + idsC2.join(',') + ')');
 
     // (c3) Nothing available (every canonical activity switched off) → the
     //      row hides instead of resurrecting an unavailable chip.
@@ -4512,7 +4512,7 @@ async function runTests() {
     //     is NOT rendered (user request: customization unavailable = no
     //     custom chip) AND the row is HIKING-ONLY (user request: "if activity
     //     customization plugin is disabled, we can only show presets related
-    //     to hiking activities") — the walk/run/cycle archetypes describe
+    //     to hiking activities") — the walk/cycle, run archetypes describe
     //     activities the plugin-off app cannot express (its What section is
     //     hidden and its own fallback activity is 'hike').
     const sbP = buildSandbox({ overrides: { i18nDict: i18n } });
@@ -4531,7 +4531,7 @@ async function runTests() {
     t.assert(idsP.indexOf('challenge') >= 0 && idsP.indexOf('scenic') >= 0 && idsP.indexOf('expedition') >= 0,
       'activity-aware chips: the hiking archetypes stay with the plugin OFF (got: ' + idsP.join(',') + ')');
     t.assert(idsP.indexOf('relax') < 0 && idsP.indexOf('trailrun') < 0 && idsP.indexOf('biketour') < 0,
-      'activity-aware chips: walk/run/cycle archetypes dropped with the plugin OFF (got: ' + idsP.join(',') + ')');
+      'activity-aware chips: walk/cycle, run archetypes dropped with the plugin OFF (got: ' + idsP.join(',') + ')');
 
     // (d3) The rule itself, at its owner: with the plugin OFF only the base
     //     activity is available, so a fallback lands on a hiking trip.
@@ -4540,7 +4540,7 @@ async function runTests() {
     t.assert(sbP.sandbox.tdActivityAvailable('walk') === false
       && sbP.sandbox.tdActivityAvailable('run') === false
       && sbP.sandbox.tdActivityAvailable('cycle') === false,
-      'activity availability: walk/run/cycle unavailable with the plugin OFF');
+      'activity availability: walk/cycle, run unavailable with the plugin OFF');
     t.assert(sbP.sandbox.tdFirstAvailableActivity() === 'hike',
       'activity availability: the plugin-off fallback activity is hike (got '
       + sbP.sandbox.tdFirstAvailableActivity() + ')');
@@ -4988,8 +4988,7 @@ async function runTests() {
     st.destinations = ['Aranjuez'];
     st['destination-1Name'] = 'Aranjuez';
     st['destination-1Lat'] = 40.03; st['destination-1Lon'] = -3.6;
-    st['destination-1PointType'] = 'water';
-    st.activity = 'cycle'; st.intensity = 'high'; st.crew = 'solo';
+    st['destination-1PointType'] = 'water';      st.activity = 'cycle'; st.intensity = 'high'; st.crew = 'solo'; // cycle is the middle tier high
     st.startDate = futureISO; st.durationDays = 2; st.forecastSource = 'live';
     await new Promise(function (r) { setTimeout(r, 10); });
     const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
@@ -6769,7 +6768,7 @@ async function runTests() {
       'Recommended start chip does not repeat the word — icon + concrete value only (' + recStart.textContent + ')');
 
     // Activity-aware start (TODO follow-up): high-effort activities
-    // (run/cycle/high custom) start AT sunrise (buffer 0) to beat the
+    // (cycle/high custom, run/veryHigh custom) start AT sunrise (buffer 0) to beat the
     // midday heat, so their recommended ISO is earlier than the same
     // day's walk/hike departure (buffer 60). Deterministic: pick a start
     // far in the future so recMs ≥ now+5min on all branches.
@@ -9574,7 +9573,7 @@ async function runTests() {
       'dismissal: outside click closes the portaled distance popover');
   });
 
-  // Group 16a3 — The 📏 Distance picker is ACTIVITY-AWARE: run/cycle presets
+  // Group 16a3 — The 📏 Distance picker is ACTIVITY-AWARE: cycle, run presets
   // swap in via the canonical TripDistancePicker (activity threaded at mount),
   // and changing the What-section activity re-mounts the picker so the chips
   // stay relevant (TODO item: "make the chips more relevant to the activity").

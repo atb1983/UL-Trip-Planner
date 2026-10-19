@@ -10,14 +10,14 @@
  *   |-----------------------------|---------------------------------------------------|
  *   | trip designer (`tdIntensityFor` + `ACTIVITY_INTENSITY`) | activity → grade, custom → customIntensity |
  *   | Active Trip hero badge      | `draft.intensity` FIRST, else activity (private copy) |
- *   | Active Trip hydration       | `draft.intensity === 'high' \|\| run \|\| cycle`     |
+ *   | Active Trip hydration       | `effortGradeOf(draft)` + the high/veryHigh predicates |
  *   | `active-trip/calculations`  | the same expression again (duplicate module)       |
  *   | `HydrationScenario`         | `draft.intensity` → its own easy/moderate/hard     |
  *   | `HydrationTrackerWidget`    | `draft.intensity \|\| 'mod'` → water/calorie bands |
  *   | `TripTimeAdvisor`           | `state.intensity \|\| 'mod'` + its own custom rule |
  *   | `JournalService`            | `draft.intensity \|\| 'mod'`                       |
  *   | `TripOpportunityEngine`     | `customIntensity \|\| normalizeActivity().intensity` (a substring re-derivation) |
- *   | Conditions card             | `tdIntensityFor(state)` → `WeatherHazards` thresholds |
+ *   | Conditions card             | `tdIntensityFor(state)` → `WeatherHazards` thresholds (now keyed off high vs veryHigh) |
  *
  * Two consequences followed from that, both user-visible:
  *
@@ -36,7 +36,7 @@
  *      should not get.
  *
  * **The rule, in one place:** the ACTIVITY decides when it is known
- * (`walk→low`, `hike→mod`, `run→high`, `cycle→high`); `custom` is whatever the
+ * (`walk→low`, `hike→mod`, `cycle→high`, `run→veryHigh`); `custom` is whatever the
  * user chose (`customIntensity`, defaulting to `mod`); and only when there is no
  * activity to ask at all does the stored mirror speak (`intensity`), because
  * then it is the only signal a legacy/bare draft carries. Otherwise the mirror
@@ -56,10 +56,20 @@
 
 // ─── The scale ───────────────────────────────────────────────────────────────
 
-export var EFFORT_LEVELS = ['low', 'mod', 'high'];
+export var EFFORT_LEVELS = ['low', 'mod', 'high', 'veryHigh'];
 
-/** The level every unknown/absent answer degrades to. */
+/* * The level every unknown/absent answer degrades to. */
 export var DEFAULT_EFFORT = 'mod';
+
+/**
+ * The fourth canonical level: the top tier. In the current release it is the
+ * promoted tier — it carries the math the old `high` row used to own (hydration
+ * multiplier, weather heat/cold severe adjustment, departure buffer, and the
+ * top-effort predicates), while `cycle` moves down onto the vacated `high` row
+ * with its own middle-tier math. `run` resolves to `veryHigh`; `cycle` resolves
+ * to `high`.
+ */
+export var VERY_HIGH_EFFORT = 'veryHigh';
 
 /**
  * The ONE activity → grade table. The four built-in activities are the whole
@@ -67,12 +77,34 @@ export var DEFAULT_EFFORT = 'mod';
  * already spell these grades out in prose: LOW / MEDIUM / HIGH INTENSITY).
  * `custom` is deliberately absent: its grade is the user's own choice, and it
  * is read from `customIntensity` — never from a lookup.
+ *
+ * Current contract (user decision): the scale stays
+ * `low / mod / high / veryHigh`; `cycle` sits on the vacated middle tier `high`,
+ * and `run` is the top tier `veryHigh`. The OLD `high` math was promoted up to
+ * `veryHigh`; `high` (cycle) gets its own middle-tier row instead of sharing
+ * the top tier with `run`.
  */
 export var ACTIVITY_GRADE = {
   walk: 'low',
   hike: 'mod',
-  run: 'high',
-  cycle: 'high'
+  cycle: 'high',
+  run: 'veryHigh'
+};
+
+/**
+ * Canonical grade labels used by the UI layer when it renders a built-in
+ * activity's default intensity line. This is NOT the source of math; it is the
+ * display contract for the designer's built-in activity rows only.
+ *
+ * Current contract: the middle tier is `high` (cycle) and the top tier is
+ * `veryHigh` (run). The labels stay human-facing and may differ from the math
+ * band names in HydrationScenario (hard / veryHard).
+ */
+var ACTIVITY_GRADE_LABELS = {
+  low: 'Low',
+  mod: 'Mod',
+  high: 'High',
+  veryHigh: 'Very high'
 };
 
 /**
@@ -93,7 +125,8 @@ export var GRADE_ALIASES = {
   // Already canonical — listed so a lookup can answer for every level.
   low: 'low',
   mod: 'mod',
-  high: 'high'
+  high: 'high',
+  veryHigh: 'veryHigh'
 };
 
 // ─── The resolver ────────────────────────────────────────────────────────────
@@ -152,12 +185,20 @@ export function effortGrade(source) {
   return normalizeGrade(input.intensity) || DEFAULT_EFFORT;
 }
 
-/** High output — the predicate hydration, chafe and thermal rules all need. */
+/**
+ * Mid-high output — the predicate for the vacated `high` tier (cycle). This is
+ * the middle step above `mod` and below `veryHigh`; it is NOT the top tier.
+ */
 export function isHighEffort(source) {
   return effortGrade(source) === 'high';
 }
 
-/** Low output — the mirror of isHighEffort, for the gentle-side rules. */
+/** Top output — the predicate for `veryHigh` (run), the promoted top tier. */
+export function isVeryHighEffort(source) {
+  return effortGrade(source) === 'veryHigh';
+}
+
+/** Low output — the mirror of the high/veryHigh side, for the gentle-side rules. */
 export function isLowEffort(source) {
   return effortGrade(source) === 'low';
 }
@@ -170,10 +211,15 @@ export function isLowEffort(source) {
  * daylight buffer — 15 minutes when the day is hot, so it never starts in the
  * dark. Was two copies (js/views/trip-designer/activity.mjs and
  * src/utils/TripTimeAdvisor.mjs) with the same numbers written twice.
+ *
+ * Current contract: `veryHigh` (run) is the promoted top tier and starts at
+ * first light; `high` (cycle) is the new middle tier and keeps a small hot-day
+ * buffer so a hot cycling trip is not forced into a pre-dawn departure.
  */
 export function sunriseBufferMinutes(source, options) {
-  if (isHighEffort(source)) return 0;
-  return (options && options.hot) ? 15 : 60;
+  if (isVeryHighEffort(source)) return 0;
+  if (isHighEffort(source) && options && options.hot) return 15;
+  return 60;
 }
 
 // ── Legacy bridge (sanctioned window global) ─────────────────────────────
@@ -188,12 +234,16 @@ if (typeof window !== 'undefined') {
     EFFORT_LEVELS: EFFORT_LEVELS,
     DEFAULT_EFFORT: DEFAULT_EFFORT,
     ACTIVITY_GRADE: ACTIVITY_GRADE,
+    ACTIVITY_GRADE_LABELS: ACTIVITY_GRADE_LABELS,
     GRADE_ALIASES: GRADE_ALIASES,
     normalizeGrade: normalizeGrade,
     activityGrade: activityGrade,
     effortGrade: effortGrade,
     isHighEffort: isHighEffort,
+    isVeryHighEffort: isVeryHighEffort,
     isLowEffort: isLowEffort,
-    sunriseBufferMinutes: sunriseBufferMinutes
-  };
+    sunriseBufferMinutes: sunriseBufferMinutes,
+    ACTIVITY_GRADE_LABELS: ACTIVITY_GRADE_LABELS,
+  ACTIVITY_GRADE_LABELS: ACTIVITY_GRADE_LABELS
+};
 }

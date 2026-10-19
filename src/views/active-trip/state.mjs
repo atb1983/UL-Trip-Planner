@@ -19,7 +19,7 @@
 // ── The trip's effort grade — ONE resolver, read through its bridge ──────────
 //
 // "How hard is this trip?" is answered app-wide by js/services/EffortGrade.mjs:
-// activity → grade (walk low, hike mod, run/cycle high), `custom` → the user's
+// activity → grade (walk low, hike mod, cycle high, run veryHigh), `custom` → the user's
 // own customIntensity, and only when there is NO activity to ask, the stored
 // `intensity` mirror. The shell loads that module as
 // `<script type="module" src="/js/services/EffortGrade.mjs">` and it attaches
@@ -49,7 +49,15 @@ export function effortGradeOf(draft) {
   return g ? g.effortGrade(draft) : 'mod';
 }
 
-/** True for a high-output trip (run/cycle, or a custom activity the user graded
+/** True for a high-output trip (cycle, or a custom activity the user graded high); use isVeryHighEffortTrip for run/veryHigh. */
+
+/** True for a very-high-output trip (run, or a custom activity the user graded veryHigh). */
+export function isVeryHighEffortTrip(draft) {
+  var g = effortGradeApi();
+  return g ? g.isVeryHighEffort(draft) : false;
+}
+
+/** True for a high-output trip (cycle, or a custom activity the user graded
  *  High) — the predicate the score's heat/cold ladders, hydration and the
  *  thermal advisories all share. */
 export function isHighEffortTrip(draft) {
