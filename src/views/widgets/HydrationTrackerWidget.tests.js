@@ -724,8 +724,10 @@ async function runTests() {
       'AUTO mode states the rows are in the pack');
     t.assert(slotAuto._innerHTML.indexOf('In your gear pack') !== -1,
       'the added line reads "In your gear pack"');
-    t.assert(slotAuto._innerHTML.indexOf('</div><div class="ht-pack-status') !== -1,
-      'the line follows the intensity pill inside the compact body');
+    t.assert(/<button type="button" class="ht-pack-status is-added" data-ht-pack-link="1"/.test(slotAuto._innerHTML),
+      'the line is a BUTTON that opens the Gear Pack (user request), styled as the status row');
+    t.assert(slotAuto._innerHTML.indexOf('</button><div class="ht-pack-status') === -1,
+      'one line only — it replaced the old non-interactive div');
     t.assert(slotAuto._innerHTML.indexOf('packed') === -1,
       'no packed count before the user has packed anything');
 
@@ -774,7 +776,7 @@ async function runTests() {
     const pluginOff = buildAtSandbox({ 'plugin_gearManager': 'false' });
     const slotOff = buildMockSlot();
     pluginOff.sandbox.window.mountHydrationTrackerWidget(slotOff, { draft: { activity: 'hike' } });
-    t.assert(slotOff._innerHTML.indexOf('<div class="ht-pack-status') === -1,
+    t.assert(slotOff._innerHTML.indexOf('class="ht-pack-status') === -1,
       'Gear Manager plugin off: the line is not rendered at all');
 
     // ── dashboard: the line belongs to the ACTIVE TRIP ──
@@ -783,7 +785,7 @@ async function runTests() {
     loadWidget(dash.sandbox);
     const slotDash = buildMockSlot();
     dash.sandbox.window.mountHydrationTrackerWidget(slotDash, { draft: { activity: 'hike' } });
-    t.assert(slotDash._innerHTML.indexOf('<div class="ht-pack-status') === -1,
+    t.assert(slotDash._innerHTML.indexOf('class="ht-pack-status') === -1,
       'dashboard mount states nothing about the pack (active trip only)');
 
     // ── an incomplete bridge states nothing instead of guessing ──
@@ -791,7 +793,7 @@ async function runTests() {
     delete noReader.sandbox.window.HydrationScenarioCalculator.readTripDraftScenario;
     const slotNoReader = buildMockSlot();
     noReader.sandbox.window.mountHydrationTrackerWidget(slotNoReader, { draft: { activity: 'hike' } });
-    t.assert(slotNoReader._innerHTML.indexOf('<div class="ht-pack-status') === -1,
+    t.assert(slotNoReader._innerHTML.indexOf('class="ht-pack-status') === -1,
       'a bridge without the pack recipe reader renders no line (never a guessed one)');
 
     // ── one verdict, one owner ──

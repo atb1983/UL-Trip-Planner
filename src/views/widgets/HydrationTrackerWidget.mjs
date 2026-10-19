@@ -120,7 +120,12 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     // hydration & nutrition rows sit in the pack. Lives INSIDE .ht-body, so
     // the collapsed (mini) card keeps its 84px geometry untouched — the mini
     // state hides .ht-body wholesale, this adds no rule to that path.
-    + '.ht-pack-status{display:flex;align-items:center;gap:6px;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font-size:9.5px;font-weight:700;line-height:1.35}'
+    // A BUTTON, not a div: the line is the card's doorway into the Gear Pack
+    // (user request: "a link with the gear pack via the hydration widget").
+    // Width/typography are reset so it reads exactly like the old status line.
+    + '.ht-pack-status{display:flex;align-items:center;gap:6px;width:100%;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    + '.ht-pack-status:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
+    + '.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-pack-status .ht-pack-ico{font-size:12px;line-height:1;flex:0 0 auto}'
     + '.ht-pack-status-txt{min-width:0}'
     + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
@@ -493,10 +498,14 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
       txt = _t('widget.hydration.packLineMissing', 'Not in your gear pack yet — add it in the planner');
       cls = ' is-missing';
     }
-    return '<div class="ht-pack-status' + cls + '">'
+    // Same label the full planner's pack CTA uses — one doorway, one name.
+    var openLabel = _t('widget.hydration.packOpenPackAria', 'Open the Gear Pack');
+    var openAria = openLabel + ' — ' + txt;
+    return '<button type="button" class="ht-pack-status' + cls + '" data-ht-pack-link="1"'
+      + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(openAria) + '">'
       + '<span class="ht-pack-ico" aria-hidden="true">🎒</span>'
       + '<span class="ht-pack-status-txt">' + _esc(txt) + '</span>'
-      + '</div>';
+      + '</button>';
   }
 
   // Live-sync bridge (user request: the compact card + mini must follow the
@@ -678,6 +687,7 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     // the Score / Insights / Forecast / legacy Hydration widgets.
     _wireTrackerFullTap(slotEl);
     _wireResupplyRoute(slotEl);
+    _wirePackLink(slotEl);
 
     // Resupply warning (user request: warn when a trip needs water/food
   // resupply stops because the carry capacity per leg is exceeded).
@@ -799,6 +809,35 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     btn.addEventListener('click', function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       _openTripRouteCard();
+    });
+  }
+
+  /**
+   * The "In your gear pack" line opens the pack itself. Three routes because
+   * the card mounts in three shells: the registered gear-checklist panel (the
+   * same doorway the full planner's Gear CTA uses), a direct inspector mount,
+   * and the GearPack Full widget for a dashboard with no checklist panel.
+   */
+  function _wirePackLink(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = null;
+    try { btn = slotEl.querySelector('[data-ht-pack-link]'); } catch (_) { btn = null; }
+    if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
+    btn._wired = true;
+    btn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      try {
+        if (typeof window.globalShowPanel === 'function' && window.globalShowPanel('gear-checklist', { tool: true, opener: btn })) return;
+      } catch (_) { /* fall through */ }
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('gear-checklist');
+          return;
+        }
+      } catch (_) { /* fall through */ }
+      try {
+        if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearPack');
+      } catch (_) { /* no pack surface on this screen */ }
     });
   }
 

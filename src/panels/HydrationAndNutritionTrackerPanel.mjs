@@ -66,6 +66,15 @@
   // can ever see `undefined` here.
   var _loaded = { meals: null, planner: null, scenario: null };
   var _engineLoad = 'idle';   // idle | loading | ready | failed
+  // Which meal the details pane is showing. Restored per TRIP from
+  // `td_hnp_last_meal` (JSON `{ [tripKey]: mealId }`) so reopening a trip lands
+  // on the meal the user was last reading; cleared when the meal is deleted or
+  // the pane is closed.
+  var _selectedMealId = null;
+  var _LAST_MEAL_KEY = 'td_hnp_last_meal';
+  // Library toolbar state (session only): search text + slot filter.
+  var _libQuery = '';
+  var _libSlotFilter = '';
 
   function _meals() {
     try { return (typeof window !== 'undefined' && window.MealLibrary) || _loaded.meals; } catch (_) { return _loaded.meals; }
@@ -152,18 +161,216 @@
     try { return _S.t(key, fallback); } catch (_) { return fallback || key; }
   }
 
+  /** An app chrome icon as inline SVG when UL_ICONS has one. A bin emoji is
+   *  drawn by whatever font the OS happens to carry and shows as a box when it
+   *  has none (audit:emoji-presentation), so icon-only controls use the SVG. */
+  // ── Small seams the details/library surfaces read ────────────────────────
+
+  function _recallLastMeal(tripKey) {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(_LAST_MEAL_KEY) : null;
+      var map = raw ? JSON.parse(raw) : null;
+      return (map && typeof map === 'object' && map[tripKey]) ? String(map[tripKey]) : null;
+    } catch (_) { return null; }
+  }
+
+  function _rememberLastMeal(tripKey, id) {
+    try {
+      var raw = window.localStorage.getItem(_LAST_MEAL_KEY);
+      var map = raw ? JSON.parse(raw) : null;
+      if (!map || typeof map !== 'object') map = {};
+      if (id) map[tripKey] = id;
+      else delete map[tripKey];
+      window.localStorage.setItem(_LAST_MEAL_KEY, JSON.stringify(map));
+    } catch (_) { /* storage unavailable */ }
+  }
+
+  function _isFav(id) {
+    try {
+      var M = _meals();
+      return !!(M && typeof M.isFavorite === 'function' && M.isFavorite(id));
+    } catch (_) { return false; }
+  }
+
+  function _toggleFav(id) {
+    try {
+      var M = _meals();
+      return !!(M && typeof M.toggleFavorite === 'function' && M.toggleFavorite(id));
+    } catch (_) { return false; }
+  }
+
+  /**
+   * Copy a meal into the user's library (the store owns the write).
+   *
+   * BOTH locales travel: duplicating a bundled meal whose Spanish side says
+   * "Avena con frutos secos" used to produce a copy named "Oats & nuts (copy)"
+   * in an otherwise Spanish library — the copy was editable only in English.
+   * Tags and temperatures come along for the same reason (they are part of the
+   * meal's identity and would silently vanish from a duplicated variant).
+   */
+  function _duplicateMeal(meal) {
+    var M = _meals();
+    if (!M || typeof M.addMeal !== 'function' || !meal) return null;
+    var suffix = _t('panel.hydrationNutrition.copySuffix', '{name} (copy)');
+    function sideOf(locale, fallback) {
+      var s = (meal[locale] && typeof meal[locale] === 'object') ? meal[locale] : null;
+      var base = (s && s.name) || fallback || '';
+      return {
+        name: suffix.replace('{name}', base || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal')),
+        desc: (s && s.desc) || '',
+        ingredients: (s && s.ingredients) || [],
+        steps: (s && s.steps) || [],
+      };
+    }
+    var payload = {
+      slot: meal.slot, kind: meal.kind, kcal: meal.kcal, grams: meal.grams, icon: meal.icon,
+      tags: meal.tags || [], temps: meal.temps || [],
+      en: sideOf('en', meal.en && meal.en.name),
+    };
+    var es = sideOf('es', meal.es && meal.es.name);
+    if (es.name) payload.es = es;
+    try { return M.addMeal(payload); } catch (_) { return null; }
+  }
+
+  /**
+   * A CSV cell. Quotes doubled, and every cell quoted, so a name that contains a
+   * comma or a quoted ingredient cannot shift the columns of every later row.
+   */
+  function _csvCell(value) {
+    return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
+  }
+
+  /**
+   * Parse CSV text into rows of cells. Hand-rolled because the app carries no
+   * CSV dependency and the format here is narrow: quoted cells, doubled quotes,
+   * CRLF or LF, and a comma separator. A malformed trailing quote simply ends
+   * the row — the import path validates every cell again through `addMeal`.
+   */
+  function _parseCsv(text) {
+    var rows = [];
+    var row = [];
+    var cell = '';
+    var quoted = false;
+    var src = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    for (var i = 0; i < src.length; i++) {
+      var ch = src.charAt(i);
+      if (quoted) {
+        if (ch === '"') {
+          if (src.charAt(i + 1) === '"') { cell += '"'; i++; }
+          else quoted = false;
+        } else cell += ch;
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === ',') {
+        row.push(cell); cell = '';
+      } else if (ch === '\n') {
+        row.push(cell); cell = '';
+        rows.push(row); row = [];
+      } else {
+        cell += ch;
+      }
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
+  }
+
+  /** Split a CSV list cell ("Rolled oats | Almonds") into lines. */
+  function _csvLines(value) {
+    if (Array.isArray(value)) return value.slice();
+    return String(value == null ? '' : value)
+      .split(/\s*[|;]\s*|\s*\n\s*/)
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
+  function _downloadText(filename, text, mime) {
+    try {
+      var blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      if (a.parentNode) a.parentNode.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (_) {} }, 0);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function _copyText(text) {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+      }
+    } catch (_) { /* no clipboard permission */ }
+    return Promise.resolve(false);
+  }
+
+  // Aisle buckets for the shopping list. Keyword membership, not a category
+  // field: ingredient lines are free text, and an unmatched line falls to
+  // "Other" rather than disappearing.
+  var _AISLE_RULES = [
+    ['produce', /apple|banana|berr|carrot|onion|garlic|lettuce|spinach|tomato|potato|lemon|lime|pepper|avocado|fruit|veg|mushroom|cucumber|herb/],
+    ['protein', /tuna|chicken|beef|pork|jerky|sausage|salmon|fish|egg|tofu|beans|lentil|chickpea/],
+    ['dairy', /milk|cheese|yogurt|yoghurt|butter|cream/],
+    ['bakery', /bread|tortilla|wrap|bagel|pita|bun|cracker/],
+    ['pantry', /rice|pasta|oat|couscous|noodle|nut|seed|honey|oil|sauce|spice|flour|sugar|miso|chia|coconut|chocolate|coffee|tea|salt|stock|powder/],
+  ];
+  var _AISLE_ORDER = ['produce', 'protein', 'dairy', 'bakery', 'pantry', 'other'];
+
+  function _aisleOf(label) {
+    var t = String(label || '').toLowerCase();
+    for (var i = 0; i < _AISLE_RULES.length; i++) {
+      if (_AISLE_RULES[i][1].test(t)) return _AISLE_RULES[i][0];
+    }
+    return 'other';
+  }
+
+  function _aisleName(key) {
+    var names = {
+      produce: _t('panel.hydrationNutrition.aisleProduce', 'Produce'),
+      protein: _t('panel.hydrationNutrition.aisleProtein', 'Protein'),
+      dairy: _t('panel.hydrationNutrition.aisleDairy', 'Dairy'),
+      bakery: _t('panel.hydrationNutrition.aisleBakery', 'Bakery & bread'),
+      pantry: _t('panel.hydrationNutrition.aislePantry', 'Pantry'),
+      other: _t('panel.hydrationNutrition.aisleOther', 'Other'),
+    };
+    return names[key] || names.other;
+  }
+
+  function _svgIcon(name, fallback) {
+    try {
+      var icons = (typeof window !== 'undefined') ? window.UL_ICONS : null;
+      if (icons && icons[name]) return icons[name];
+    } catch (_) { /* no icon set on this surface */ }
+    return fallback || '';
+  }
+
   function _esc(value) {
     return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /**
+   * The interface locale, from the ONE persisted source (`td_locale`), like
+   * `js/i18n-bridge.mjs::tdGetLocale` and the camp checklist. The previous
+   * probe asked `globalT(title)` and treated ANY resolved value as Spanish —
+   * true only while that key was missing from BOTH dictionaries. Once the key
+   * landed, every English session rendered the bundled meals in Spanish.
+   */
   function _locale() {
     try {
-      if (typeof window.globalT === 'function') {
-        var probe = window.globalT('panel.hydrationNutrition.title');
-        if (probe && probe !== 'panel.hydrationNutrition.title') return 'es';
-      }
-    } catch (_) { /* not a Spanish session */ }
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      var saved = ls && ls.getItem('td_locale');
+      if (saved === 'es' || saved === 'en') return saved;
+    } catch (_) { /* private mode → fall through to the document language */ }
+    try {
+      var lang = (typeof document !== 'undefined' && document.documentElement)
+        ? document.documentElement.getAttribute('lang') : null;
+      if (lang) return String(lang).toLowerCase().indexOf('es') === 0 ? 'es' : 'en';
+    } catch (_) { /* no document in a harness */ }
     return (typeof navigator !== 'undefined' && String(navigator.language || '').toLowerCase().indexOf('es') === 0) ? 'es' : 'en';
   }
 
@@ -275,6 +482,15 @@
     try { return P ? P.mealText(meal, _locale(), 'name') : ''; } catch (_) { return ''; }
   }
 
+  /** The name shown on any surface (a row, the sub-panel head): the planner's
+   * locale-aware text, the document's own English name, then the generic label.
+   * One helper, so the head and the row can never disagree about a meal. */
+  function _mealDisplayName(meal) {
+    if (!meal) return '';
+    return _mealName(meal) || (meal.en && meal.en.name) ||
+      _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
+  }
+
   /**
    * Every ingredient line this trip's picks imply, deduped by normalised key.
    * Order is first-seen, which follows the slot order of the plan — so the list
@@ -306,28 +522,306 @@
 
   // ═══ Markup ═══════════════════════════════════════════════════════════════
 
+  // ── Collapsed cards (panel-owned layout preference) ──────────────────────
+  // Key `td_hnp_collapsed`, JSON `{ plan?: true, chosen?: true, shop?: true }`.
+  // A missing/false entry means expanded. This is a LAYOUT preference, not trip
+  // data: it belongs to the panel, so it survives re-renders and reloads on this
+  // device and is never synced. Same shape as `td_fav_collapsed_cats` /
+  // `td_disc_collapsed_cats`, which is the repo's existing collapse convention.
+  var COLLAPSED_KEY = 'td_hnp_collapsed';
+
+  function _readCollapsed() {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(COLLAPSED_KEY) : null;
+      var parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
+  function _saveCollapsed(state) {
+    try { window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(state || {})); } catch (_) { /* quota/private mode */ }
+  }
+
+  /**
+   * One collapsible card: a head BUTTON (the whole label row is the target, so
+   * it is keyboard-operable and needs no inline handler) plus the body it
+   * controls. State is read at render time, so a refresh after a store write
+   * cannot re-expand a section the user closed.
+   */
+  function _cardHtml(kind, title, metaHtml, bodyHtml) {
+    var collapsed = !!_readCollapsed()[kind];
+    return '<div class="hnp-card hnp-card--' + kind + (collapsed ? ' is-collapsed' : '') + '">' +
+      '<button type="button" class="hnp-card-head" data-hnp-toggle="' + kind + '"' +
+        ' aria-expanded="' + (collapsed ? 'false' : 'true') + '"' +
+        ' aria-controls="hnp-card-' + kind + '">' +
+        '<span class="hnp-card-title">' + _esc(title) + '</span>' +
+        (metaHtml || '') +
+        '<span class="hnp-card-chevron" aria-hidden="true">▾</span>' +
+      '</button>' +
+      '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + '</div>' +
+      '</div>';
+  }
+
   function _fitClass(fit) {
     return 'hnp-fit--' + (fit === 'spot' ? 'spot' : (fit === 'close' ? 'close' : 'stretch'));
   }
 
-  function _needsHtml(scen) {
+  function _slotName(slot) {
+    if (slot === 'trail') return _t('panel.hydrationNutrition.slotTrail', 'On the trail');
+    if (slot === 'dinner') return _t('panel.hydrationNutrition.slotDinner', 'Dinner');
+    return _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast');
+  }
+
+  /**
+   * The user's OWN meals — the only entries the store lets this panel write.
+   * Rendered in every state: managing the library is not trip work, so it must
+   * stay available when there is no trip to plan for.
+   */
+  function _libraryHtml() {
+    var M = _meals();
+    var mine = [];
+    try { mine = (M && typeof M.listUserMeals === 'function') ? (M.listUserMeals() || []) : []; } catch (_) { mine = []; }
+    var title = _t('panel.hydrationNutrition.libraryTitle', 'My meals');
+    var meta = mine.length ? '<strong class="hnp-card-meta">' + mine.length + '</strong>' : '';
+    if (!mine.length) {
+      return _cardHtml('library', title, meta,
+        '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.libraryEmpty', 'No meals of your own yet — Add meal creates one you can plan with.')) + '</div>');
+    }
+    // Toolbar: search + slot filter appear once the list is long enough to
+    // scan; import/export are always available (they are how the library
+    // leaves and returns). The hidden file input lives beside them so the
+    // Import button has something real to click.
+    var tools = '<div class="hnp-lib-tools">';
+    if (mine.length > 8) {
+      tools += '<input class="hnp-lib-search" type="search" data-hnp-lib-search="1"' +
+        ' value="' + _esc(_libQuery) + '" placeholder="' + _esc(_t('panel.hydrationNutrition.searchMeals', 'Search meals')) + '"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.searchMeals', 'Search meals')) + '" />' +
+        '<select class="hnp-lib-slot" data-hnp-lib-slot="1" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.filterSlot', 'Filter by when')) + '">' +
+          '<option value="">' + _esc(_t('panel.hydrationNutrition.allSlots', 'All')) + '</option>' +
+          ['breakfast', 'trail', 'dinner'].map(function (s) {
+            return '<option value="' + s + '"' + (_libSlotFilter === s ? ' selected' : '') + '>' + _esc(_slotName(s)) + '</option>';
+          }).join('') +
+        '</select>';
+    }
+    tools += '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-import-meals="1">' +
+        '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals="1">' +
+        '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals-csv="1"' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '">' +
+        '⬇ CSV</button>' +
+      // Both formats the importer reads: JSON keeps the full bilingual document,
+      // CSV is the one a user can open in a spreadsheet and edit by hand.
+      '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
+      '</div>';
+    var body = tools;
+    for (var i = 0; i < mine.length; i++) {
+      var meal = mine[i];
+      if (!meal || !meal.id) continue;
+      var name = _mealName(meal) || (meal.en && meal.en.name) || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
+      var kcal = Math.round(Number(meal.kcal) || 0);
+      var grams = Math.round(Number(meal.grams) || 0);
+      body += '<div class="hnp-lib-row' + (_selectedMealId === meal.id ? ' is-selected' : '') + '"' +
+        ' data-lib-row="1" data-lib-name="' + _esc(name.toLowerCase()) + '" data-lib-slot="' + _esc(meal.slot || '') + '">' +
+        '<button type="button" class="hnp-lib-main" data-hnp-select="' + _esc(meal.id) + '"' +
+          ' data-hnp-sel-key="library:' + _esc(meal.id) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '">' +
+          '<span class="hnp-lib-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+          '<span class="hnp-lib-copy"><span class="hnp-lib-name">' + _esc(name) + '</span>' +
+            '<span class="hnp-lib-meta">' + _esc(_slotName(meal.slot)) + ' · ' + kcal + ' kcal · ' + grams + ' g</span></span>' +
+        '</button>' +
+        '<span class="hnp-lib-acts">' +
+          '<button type="button" class="hnp-lib-btn" data-hnp-fav="' + _esc(meal.id) + '"' +
+            ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '"' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.favouriteAria', 'Pin {name} to the top of its slot').replace('{name}', name)) + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.favouriteAria', 'Pin {name} to the top of its slot').replace('{name}', name)) + '">' +
+            (_isFav(meal.id) ? '★' : '☆') + '</button>' +
+          '<button type="button" class="hnp-lib-btn" data-hnp-dup="' + _esc(meal.id) + '"' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.duplicateAria', 'Duplicate {name}').replace('{name}', name)) + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.duplicateAria', 'Duplicate {name}').replace('{name}', name)) + '">⧉</button>' +
+          '<button type="button" class="hnp-lib-btn" data-hnp-edit="' + _esc(meal.id) + '"' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.editAria', 'Edit {name}').replace('{name}', name)) + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.editAria', 'Edit {name}').replace('{name}', name)) + '">✏️</button>' +
+          '<button type="button" class="hnp-lib-btn hnp-lib-btn--danger" data-hnp-del="' + _esc(meal.id) + '"' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.deleteAria', 'Delete {name}').replace('{name}', name)) + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.deleteAria', 'Delete {name}').replace('{name}', name)) + '">' +
+            _svgIcon('svgTrash', '✕') + '</button>' +
+        '</span></div>';
+    }
+    return _cardHtml('library', title, meta, body ||
+      '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.libraryEmpty', 'No meals of your own yet — Add meal creates one you can plan with.')) + '</div>');
+  }
+
+  /** Is the pack's plugin available on this surface? */
+  function _packAvailable() {
+    try {
+      return (typeof window.globalIsPluginEnabled === 'function')
+        ? !!window.globalIsPluginEnabled('gearManager')
+        : true;
+    } catch (_) { return true; }
+  }
+
+  /** One details-pane number: value over label, like the hero pills. */
+  function _detailStat(value, label) {
+    return '<div class="hnp-details-stat"><strong>' + _esc(value) + '</strong>' +
+      '<span>' + _esc(label) + '</span></div>';
+  }
+
+  /**
+   * One meal's details — rendered into the RIGHT INSPECTOR as a sub-panel
+   * (`InspectorSlot.openSubPanel`, the Gear Closet's `gear-detail` contract),
+   * NOT as a card in this panel's own body.
+   *
+   * The panel is the LIST; reading a meal's recipe belongs on the detail
+   * surface the shell already owns: the overlay sits over the sheet, traps
+   * focus, closes on ✕ / backdrop / Escape, and leaves the plan its width.
+   * A meal now opens exactly where a gear item does.
+   *
+   * Returns the sub-panel BODY only — the shell supplies the head (icon + meal
+   * name + ✕), the scroll container and the dialog role.
+   */
+  function _detailHtml() {
+    var meal = _selectedMealId ? _mealById(_selectedMealId) : null;
+    if (!meal) {
+      return '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.detailsEmpty', 'Pick a meal to see its ingredients, method and actions.')) + '</div>';
+    }
+    var name = _mealDisplayName(meal);
+    var P = _planner();
+    var ingredients = [];
+    var steps = [];
+    try { ingredients = (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { ingredients = []; }
+    try { steps = (P ? P.mealText(meal, _locale(), 'steps') : null) || []; } catch (_) { steps = []; }
+    var perKcal = Math.round(Number(meal.kcal) || 0);
+    var perGrams = Math.round(Number(meal.grams) || 0);
+    var picked = 0;
+    try {
+      var detStore = _meals();
+      picked = detStore ? Number(detStore.getSelection(_tripKey())[meal.id] || 0) : 0;
+    } catch (_) { picked = 0; }
+    var inPack = false;
+    try { inPack = _packHasMeal(name); } catch (_) { inPack = false; }
+    var packAvailable = _packAvailable();
+    var body = '<div class="hnp-details" aria-live="polite">' +
+      // The sub-panel head already names the meal and carries its icon; this
+      // line is the taxonomy the head has no room for.
+      '<div class="hnp-details-meta hnp-details-meta--lead">' + _esc(_slotName(meal.slot)) + ' · ' +
+        _esc(meal.kind === 'hot'
+          ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
+          : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) + '</div>' +
+      '<div class="hnp-details-stats">' +
+        _detailStat(perKcal + ' kcal', _t('panel.hydrationNutrition.perServing', 'per serving')) +
+        _detailStat(perGrams + ' g', _t('panel.hydrationNutrition.perServing', 'per serving')) +
+        (picked > 0
+          ? _detailStat(String(picked), _t('panel.hydrationNutrition.servingsThisTrip', 'servings this trip')) +
+            _detailStat((picked * perKcal).toLocaleString(), _t('panel.hydrationNutrition.tripKcal', 'kcal on this trip'))
+          : '') +
+      '</div>';
+    if (ingredients.length) {
+      body += '<div class="hnp-details-block"><div class="hnp-details-label">' +
+        _esc(_t('panel.hydrationNutrition.ingredients', 'What goes in')) + '</div><ul>' +
+        ingredients.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ul></div>';
+    }
+    if (steps.length) {
+      body += '<div class="hnp-details-block"><div class="hnp-details-label">' +
+        _esc(_t('panel.hydrationNutrition.steps', 'How')) + '</div><ol>' +
+        steps.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ol></div>';
+    }
+    if (!ingredients.length && !steps.length) {
+      body += '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.detailsNoRecipe', 'This meal has no ingredients or method yet.')) + '</div>';
+    }
+    var uses = 0;
+    try {
+      var useStore = _meals();
+      uses = (useStore && typeof useStore.tripsUsingMeal === 'function') ? useStore.tripsUsingMeal(meal.id).length : 0;
+    } catch (_) { uses = 0; }
+    if (uses > 0) {
+      body += '<div class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.usedInTrips', 'Used in {n} trips')
+        .replace('{n}', String(uses))) + '</div>';
+    }
+    body += '<div class="hnp-details-acts">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-fav="' + _esc(meal.id) + '"' +
+        ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
+        (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-dup="' + _esc(meal.id) + '">' +
+        '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>' +
+      (_hasTrip() && packAvailable
+        ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-pack="' + _esc(meal.id) + '"' +
+            (inPack ? ' disabled' : '') + '>' +
+            _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) + '</button>'
+        : '') +
+      (_hasTrip()
+        ? '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '">' +
+            _esc(_t('panel.hydrationNutrition.addToTrip', 'Add to this trip')) + '</button>'
+        : '<span class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.detailsNoTrip', 'Plan a trip first to add meals to it.')) + '</span>') +
+      (meal.userOwned
+        ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-edit="' + _esc(meal.id) + '">' +
+            '✏️ ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
+          '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-del="' + _esc(meal.id) + '">' +
+            '🗑️ ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>'
+        : '') +
+      // No ✕ here: the sub-panel head owns Close (plus the backdrop and Escape),
+      // so a second close control inside the actions would duplicate the shell's.
+      '</div></div>';
+    return body;
+  }
+
+  /**
+   * The hero banner — the SAME shape as the Gear Closet's `.gc-hero`
+   * (icon tile + Sora title + stat pills on the shared
+   * `.panel-hero-tinted` tint contract), so the two panels open alike.
+   * The four targets live in the hero as pills instead of in their own
+   * "What this trip needs" card: they were the first thing on the surface
+   * and the card cost a whole block of vertical space between the title and
+   * the meal plan. One banner now states the trip's numbers.
+   */
+  function _heroHtml(sub, scen) {
     var water = scen ? Number(scen.totalWater || 0).toFixed(1) + ' L' : '—';
     var kcal = scen ? Math.round(Number(scen.totalCalories || 0)).toLocaleString() : '—';
     var tabs = scen ? String(scen.electrolytes || 0) : '—';
     var food = scen ? Number(scen.foodKg || 0).toFixed(2) + ' kg' : '—';
-    return '<div class="hnp-card"><div class="hnp-card-label"><span>' +
-      _esc(_t('panel.hydrationNutrition.needsTitle', 'What this trip needs')) + '</span></div>' +
-      '<div class="hnp-needs">' +
-        _needCell(water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
-        _needCell(kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
-        _needCell(tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
-        _needCell(food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
-      '</div></div>';
+    var h = '<div class="hnp-hero panel-hero-tinted panel-hero-tint--cyan">' +
+      '<div class="hnp-hero-ico" aria-hidden="true">' +
+        '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
+      '</div>' +
+      '<div class="hnp-hero-body">' +
+        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
+        (sub ? '<div class="hnp-hero-sub">' + _esc(sub) + '</div>' : '') +
+        '<div class="hnp-hero-stats">' +
+          _heroStat('💧', water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
+          _heroStat('🔥', kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
+          _heroStat('⚡️', tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
+          _heroStat('🥣', food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
+        '</div>' +
+      '</div>' +
+      // The two surfaces this panel shares its subject with: the library it
+      // reads (add/edit/delete a meal) and the pack those meals are carried in.
+      '<div class="hnp-hero-actions">' +
+        '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
+          '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-open-gear="1">' +
+          '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.gearPack', 'Gear pack')) + '</button>' +
+        '<button type="button" class="hnp-hero-icon-btn" data-hnp-collapse-all="1"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.collapseAll', 'Collapse all')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.collapseAll', 'Collapse all')) + '">⊟</button>' +
+        '<button type="button" class="hnp-hero-icon-btn" data-hnp-expand-all="1"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.expandAll', 'Expand all')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.expandAll', 'Expand all')) + '">⊞</button>' +
+      '</div>' +
+      // CLOSE THE HERO. Without this the panel body (plan, shopping, library,
+      // details) nested INSIDE the hero's flex row: MEASURED in the served app
+      // at 1440px the hero was 1424x588 and the body started 355px to its right,
+      // because every card became a flex child of the banner.
+      '</div>';
+    return h;
   }
 
-  function _needCell(value, label) {
-    return '<div class="hnp-need"><div class="hnp-need-val">' + _esc(value) + '</div>' +
-      '<div class="hnp-need-lbl">' + _esc(label) + '</div></div>';
+  function _heroStat(icon, value, label) {
+    return '<span class="hnp-hero-stat">' +
+      '<span class="hnp-hero-stat-ico" aria-hidden="true">' + icon + '</span>' +
+      '<strong class="hnp-hero-stat-val">' + _esc(value) + '</strong> ' + _esc(label) +
+      '</span>';
   }
 
   function _slotsHtml(plan) {
@@ -348,7 +842,13 @@
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
         '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
         '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span></div>';
-      var ideas = slot.ideas || [];
+      var ideas = (slot.ideas || []).slice();
+      // Pinned first: a favourite the user keeps choosing must not sit below
+      // meals they never pick. Stable sort keeps the planner's fit order
+      // within each group.
+      ideas.sort(function (a, b) {
+        return (_isFav(b.meal && b.meal.id) ? 1 : 0) - (_isFav(a.meal && a.meal.id) ? 1 : 0);
+      });
       if (!ideas.length) {
         h += '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')) + '</div>';
       } else {
@@ -361,13 +861,22 @@
           var servingsTxt = idea.servings > 1
             ? idea.servings + '× ' + _t('panel.hydrationNutrition.servings', 'servings')
             : _t('panel.hydrationNutrition.oneServing', '1 serving');
-          h += '<button type="button" class="hnp-idea" data-hnp-add="' + _esc(meal.id) + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">' +
-            '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-            '<span class="hnp-idea-name">' + _esc(name) + '</span>' +
-            '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal</span>' +
-            '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
-            '</button>';
+          // Two distinct actions in one row, as siblings (a button inside a
+          // button is invalid): the meal itself SELECTS it into the details
+          // pane, the ＋ quick-adds it to this trip.
+          h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') + '">' +
+            '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
+              ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '">' +
+              '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+              '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) + '</span>' +
+              '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal</span>' +
+              '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
+            '</button>' +
+            '<button type="button" class="hnp-idea-add" data-hnp-add="' + _esc(meal.id) + '"' +
+              ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
+            '</div>';
         }
         h += '</div>';
       }
@@ -381,24 +890,32 @@
 
   function _chosenHtml(plan, chosen) {
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
-    var h = '<div class="hnp-card"><div class="hnp-card-label"><span>' +
-      _esc(_t('panel.hydrationNutrition.chosenTitle', 'On this trip')) + '</span>' +
-      '<strong>' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
-        .replace('{chosen}', String(plan.chosen.kcalPerDay)).replace('{target}', String(plan.kcalPerDay))) + '</strong></div>';
+    var meta = '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
+      .replace('{chosen}', String(plan.chosen.kcalPerDay)).replace('{target}', String(plan.kcalPerDay))) + '</strong>';
+    var h = '';
     if (!ids.length) {
-      return h + '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')) + '</div></div>';
+      return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
+        '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')) + '</div>');
     }
-    var packAvailable = true;
-    try { packAvailable = (typeof window.globalIsPluginEnabled === 'function') ? !!window.globalIsPluginEnabled('gearManager') : true; } catch (_) { packAvailable = true; }
+    var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
       var meal = _mealById(id);
       if (!meal) continue;
       var label = _mealName(meal);
       var inPack = _packHasMeal(label);
-      h += '<div class="hnp-row">' +
-        '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-        '<span class="hnp-row-name">' + _esc(label) + '</span>' +
+      // The row's icon + name is the DOOR to the right-hand details pane (the
+      // recipe, per-serving numbers and pack action live there). The pack and
+      // stepper controls are siblings, never nested in that button.
+      h += '<div class="hnp-row hnp-row--pick' + (_selectedMealId === id ? ' is-selected' : '') + '">' +
+        '<button type="button" class="hnp-row-main" data-hnp-select="' + _esc(id) + '"' +
+          ' data-hnp-sel-key="chosen:' + _esc(id) + '"' +
+          ' title="' + _esc(label) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', label)) + '">' +
+          '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+          '<span class="hnp-row-name">' + _esc(label) + '</span>' +
+          '<span class="hnp-row-chevron" aria-hidden="true">›</span>' +
+        '</button>' +
         '<span class="hnp-row-acts">' +
           (packAvailable
             ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-pack="' + _esc(id) + '"' + (inPack ? ' disabled' : '') + '>' +
@@ -406,34 +923,17 @@
             : '') +
           '<button type="button" class="hnp-step" data-hnp-dec="' + _esc(id) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.less', 'One serving less of {name}').replace('{name}', label)) + '">−</button>' +
-          '<span class="hnp-count">' + Number(chosen[id]) + '</span>' +
+          '<input class="hnp-servings" type="number" min="0" max="99" inputmode="numeric"' +
+            ' data-hnp-servings="' + _esc(id) + '" value="' + Number(chosen[id]) + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.servingsAria', 'Servings of {name}').replace('{name}', label)) + '" />' +
           '<button type="button" class="hnp-step" data-hnp-inc="' + _esc(id) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '">+</button>' +
         '</span></div>';
-      // The recipe: a native <details>, so it is keyboard-operable and needs no
-      // JS listener or inline handler (AGENTS.md §3.6).
-      var ingredients = [];
-      var steps = [];
-      var P = _planner();
-      try { ingredients = (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { ingredients = []; }
-      try { steps = (P ? P.mealText(meal, _locale(), 'steps') : null) || []; } catch (_) { steps = []; }
-      if (ingredients.length || steps.length) {
-        h += '<details class="hnp-recipe"><summary>📋 ' + _esc(_t('panel.hydrationNutrition.recipe', 'Recipe')) + '</summary><div class="hnp-recipe-body">';
-        if (ingredients.length) {
-          h += '<strong>' + _esc(_t('panel.hydrationNutrition.ingredients', 'What goes in')) + '</strong><ul>' +
-            ingredients.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ul>';
-        }
-        if (steps.length) {
-          h += '<strong>' + _esc(_t('panel.hydrationNutrition.steps', 'How')) + '</strong><ol>' +
-            steps.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ol>';
-        }
-        h += '</div></details>';
-      }
     }
     h += '<div class="hnp-note">' + _esc(plan.chosen.coversDay
       ? _t('panel.hydrationNutrition.coversNote', 'These meals cover the day, so the pack does not add its single “Food Rations” row on top — pack these instead.')
       : _t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
-    return h + '</div>';
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h);
   }
 
   /**
@@ -453,14 +953,13 @@
       else need.push(it);
     }
     var total = items.length - owned.length;
-    var h = '<div class="hnp-card"><div class="hnp-card-label"><span>' +
-      _esc(_t('panel.hydrationNutrition.shopTitle', 'Shopping list')) + '</span>' +
-      (total ? '<strong>' + _esc(_t('panel.hydrationNutrition.shopProgress', '{got} of {total} bought')
-        .replace('{got}', String(got.length)).replace('{total}', String(total))) + '</strong>' : '') + '</div>';
+    var meta = total ? '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.shopProgress', '{got} of {total} bought')
+      .replace('{got}', String(got.length)).replace('{total}', String(total))) + '</strong>' : '';
+    var h = '';
     if (!items.length) {
-      return h + '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals above and their ingredients show up here.')) + '</div></div>';
+      return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta,
+        '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals above and their ingredients show up here.')) + '</div>');
     }
-    var self = this;
     function row(it, state) {
       var ownedRow = state === 'owned';
       var gotRow = state === 'got';
@@ -481,11 +980,47 @@
             _esc(_t('panel.hydrationNutrition.own', 'I own this')) + '</button>' +
         '</span></div>';
     }
-    if (need.length) h += need.map(function (it) { return row(it, 'need'); }).join('');
-    if (got.length) h += got.map(function (it) { return row(it, 'got'); }).join('');
-    if (owned.length) h += owned.map(function (it) { return row(it, 'owned'); }).join('');
+    // Actions that belong to the LIST, not to a row.
+    h += '<div class="hnp-shop-tools">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-copy-list="1">' +
+        '📋 ' + _esc(_t('panel.hydrationNutrition.copyList', 'Copy list')) + '</button>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-list="1">' +
+        '⬇ ' + _esc(_t('panel.hydrationNutrition.exportList', 'Export CSV')) + '</button>' +
+      (need.length
+        ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-buy-all="1">' +
+            '✓ ' + _esc(_t('panel.hydrationNutrition.buyAll', 'Mark all bought')) + '</button>'
+        : '') +
+      '</div>';
+    // Aisle order inside the "to buy" block: the list is walked in the shop, so
+    // grouping by where the ingredient lives is the useful order. Bought and
+    // owned keep their own blocks at the end.
+    var byAisle = {};
+    for (var n = 0; n < need.length; n++) {
+      var aisle = _aisleOf(need[n].label);
+      if (!byAisle[aisle]) byAisle[aisle] = [];
+      byAisle[aisle].push(need[n]);
+    }
+    for (var a = 0; a < _AISLE_ORDER.length; a++) {
+      var key = _AISLE_ORDER[a];
+      if (!byAisle[key] || !byAisle[key].length) continue;
+      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-name">' + _esc(_aisleName(key)) + '</span>' +
+        '<span class="hnp-shop-group-count">' + byAisle[key].length + '</span></div>' +
+        byAisle[key].map(function (it) { return row(it, 'need'); }).join('');
+    }
+    if (got.length) {
+      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-name">' +
+        _esc(_t('panel.hydrationNutrition.shopBought', 'Bought')) + '</span>' +
+        '<span class="hnp-shop-group-count">' + got.length + '</span></div>' +
+        got.map(function (it) { return row(it, 'got'); }).join('');
+    }
+    if (owned.length) {
+      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-name">' +
+        _esc(_t('panel.hydrationNutrition.shopOwned', 'Already own')) + '</span>' +
+        '<span class="hnp-shop-group-count">' + owned.length + '</span></div>' +
+        owned.map(function (it) { return row(it, 'owned'); }).join('');
+    }
     h += '<div class="hnp-footnote hnp-footnote--inset">' + _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) + '</div>';
-    return h + '</div>';
+    return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta, h);
   }
 
   /**
@@ -520,18 +1055,25 @@
     } else if (plan && plan.kcalPerDay > 0) {
       sub = _t('panel.hydrationNutrition.basis', 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.').replace('{kcal}', String(plan.kcalPerDay));
     }
-    var h = '<div class="hnp-head"><div class="hnp-head-ico" aria-hidden="true">🥤</div><div class="hnp-head-copy">' +
-      '<div class="hnp-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
-      (sub ? '<div class="hnp-sub">' + _esc(sub) + '</div>' : '') +
-      '</div></div>';
-    // Targets come from THIS trip's scenario or they are not targets at all.
-    h += _needsHtml(hasTrip ? scen : null);
+    // Hero banner (Gear Closet shape) with the four targets as pills. They
+    // come from THIS trip's scenario or they are not targets at all.
+    var h = _heroHtml(sub, hasTrip ? scen : null);
     // State A stops here: a plan derived from the DEFAULTS scenario is a day of
     // food for a trip that does not exist, and printing it under "No trip plan
     // yet" was the contradiction. There is nothing to plan and nothing to shop.
-    if (!hasTrip) return h + _footHtml(slot, chosen);
+    if (!hasTrip) {
+      // Still a working surface: manage the library (add/edit/delete) and open
+      // any meal's details in the right inspector, even with nothing to plan.
+      h += '<div class="hnp-body">' + _libraryHtml() + '</div>';
+      return h + _footHtml(slot, chosen, false);
+    }
 
     var shopItems = _shopItems(chosen);
+    // The cards are ONE body block: a single column in the rail, and a
+    // plan/left + trip&shopping/right split on the full sheet (CSS owns the
+    // switch), so the wide surface is actually used instead of leaving the
+    // content in a narrow centred column.
+    var cards = '';
     if (!plan) {
       // The engine case has two truths now that the panel loads its own copy:
       // still arriving is "loading", only a failed load earns the reload line.
@@ -540,33 +1082,44 @@
             ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
         : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
-      h += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
+      cards += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
     } else {
-      h += '<div class="hnp-card"><div class="hnp-card-label"><span>' + _esc(_t('panel.hydrationNutrition.planTitle', 'Meal plan')) + '</span></div>' +
-        _slotsHtml(plan) + '</div>';
-      h += _chosenHtml(plan, chosen);
+      cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '', _slotsHtml(plan));
+      cards += _chosenHtml(plan, chosen);
     }
     // The shopping card appears when it can say something: it has lines, or a
     // plan exists and its "pick a few meals" guidance is the next step. With a
     // broken planner and nothing picked it was a second empty box under the
     // first (two stacked boxes, one of them redundant).
-    if (shopItems.length || plan) h += _shopHtml(shopItems, pantry, shopping);
-    return h + _footHtml(slot, chosen);
+    if (shopItems.length || plan) cards += _shopHtml(shopItems, pantry, shopping);
+    cards += _libraryHtml();
+    if (cards) h += '<div class="hnp-body">' + cards + '</div>';
+    return h + _footHtml(slot, chosen, hasTrip);
   }
 
-  /** The bottom of the panel: this trip's clear action, then the full-sheet CTA. */
-  function _footHtml(slot, chosen) {
+  /**
+   * The bottom of the panel. Three different footers, because the state decides
+   * what the only useful next action is:
+   *   • no trip yet  → PLAN A TRIP (the panel has nothing to plan; "Open full
+   *     planner" widened an empty sheet, which was the dead end in this state);
+   *   • picks made   → Clear this trip's meals;
+   *   • a planned trip → the shared full-sheet CTA + the estimate note.
+   */
+  function _footHtml(slot, chosen, hasTrip) {
     var h = '';
     if (Object.keys(chosen || {}).length) {
       h += '<div class="hnp-foot"><button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-clear="1">' +
         _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) + '</button></div>';
     }
-    if (slot) {
-      h += '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
-        '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.hydration.openFull', 'Open full planner')) + '</button>' +
+    if (!slot) return h;
+    if (!hasTrip) {
+      return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" data-hnp-plan-trip="1">' +
+        '<span aria-hidden="true">🧭</span> ' + _esc(_t('panel.hydrationNutrition.planTripCta', 'Plan a trip')) + '</button>' +
         '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
     }
-    return h;
+    return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
+      '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.hydration.openFull', 'Open full planner')) + '</button>' +
+      '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
   }
 
   // ═══ Pack writes (canonical seams only) ══════════════════════════════════
@@ -608,6 +1161,279 @@
     } catch (_) { return false; }
   }
 
+  // ═══ Library filter + import ══════════════════════════════════════════════
+
+  /** Filter the library rows IN PLACE (no re-render → the search box keeps
+   *  focus and the caret). */
+  function _applyLibFilter(slotEl) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var q = String(_libQuery || '').trim().toLowerCase();
+    var rows = [];
+    try { rows = slotEl.querySelectorAll('[data-lib-row]'); } catch (_) { rows = []; }
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var name = String(row.getAttribute('data-lib-name') || '');
+      var rowSlot = String(row.getAttribute('data-lib-slot') || '');
+      var match = (!q || name.indexOf(q) !== -1) && (!_libSlotFilter || rowSlot === _libSlotFilter);
+      if (row.hidden !== !match) row.hidden = !match;
+    }
+  }
+
+  /**
+   * The user's meals as CSV — the same columns the importer reads, so an
+   * export/import round trip is lossless for everything a spreadsheet can hold
+   * (both names, numbers, icon, ingredient and method lines). JSON remains the
+   * lossless format for the Spanish recipe and the meal metadata.
+   */
+  function _mealsCsv(mine) {
+    var rows = [['name', 'name_es', 'slot', 'kind', 'kcal', 'grams', 'icon', 'ingredients', 'steps']];
+    (mine || []).forEach(function (m) {
+      if (!m || !m.id) return;
+      var en = m.en || {};
+      var es = m.es || {};
+      rows.push([
+        en.name || '', es.name || '', m.slot || '', m.kind || '', m.kcal || '', m.grams || '', m.icon || '',
+        _csvLines(en.ingredients || []).join(' | '), _csvLines(en.steps || []).join(' | ')
+      ]);
+    });
+    return rows.map(function (r) { return r.map(_csvCell).join(','); }).join('\n');
+  }
+
+  /**
+   * CSV rows → meal payloads. Header names are matched case-insensitively and a
+   * missing column simply means "not provided": the store's validator decides
+   * whether what remains is a meal, so a hand-edited sheet is allowed to be
+   * incomplete but never allowed to be invalid.
+   */
+  function _mealsFromCsv(text) {
+    var rows = _parseCsv(text);
+    if (rows.length < 2) return [];
+    var header = rows[0].map(function (h) { return String(h).trim().toLowerCase().replace(/\s+/g, '_'); });
+    function col() {
+      for (var a = 0; a < arguments.length; a++) {
+        var at = header.indexOf(arguments[a]);
+        if (at !== -1) return at;
+      }
+      return -1;
+    }
+    var iName = col('name', 'nombre', 'meal', 'comida');
+    var iNameEs = col('name_es', 'nombre_es');
+    var iSlot = col('slot', 'when', 'momento');
+    var iKind = col('kind', 'type', 'tipo');
+    var iKcal = col('kcal', 'calories', 'calorias');
+    var iGrams = col('grams', 'weight', 'gramos');
+    var iIcon = col('icon', 'icono');
+    var iIng = col('ingredients', 'ingredientes');
+    var iSteps = col('steps', 'method', 'pasos');
+    if (iName === -1) return [];
+    var out = [];
+    for (var i = 1; i < rows.length && out.length < 200; i++) {
+      var r = rows[i];
+      var name = String(r[iName] || '').trim();
+      if (!name) continue;
+      var slot = String(iSlot === -1 ? '' : r[iSlot] || '').trim().toLowerCase();
+      if (['breakfast', 'trail', 'dinner'].indexOf(slot) === -1) slot = 'breakfast';
+      var payload = {
+        slot: slot,
+        kind: String(iKind === -1 ? '' : r[iKind] || '').trim().toLowerCase() === 'hot' ? 'hot' : 'cold',
+        kcal: iKcal === -1 ? NaN : Number(r[iKcal]),
+        grams: iGrams === -1 ? NaN : Number(r[iGrams]),
+        icon: iIcon === -1 ? '' : String(r[iIcon] || '').trim(),
+        en: {
+          name: name,
+          ingredients: iIng === -1 ? [] : _csvLines(r[iIng]),
+          steps: iSteps === -1 ? [] : _csvLines(r[iSteps]),
+        },
+      };
+      var nameEs = iNameEs === -1 ? '' : String(r[iNameEs] || '').trim();
+      if (nameEs) payload.es = { name: nameEs };
+      out.push(payload);
+    }
+    return out;
+  }
+
+  /** Import meals from a file: JSON (`{ version, meals: [...] }` or an array)
+   *  or the CSV the export button writes. Every entry still goes through the
+   *  store's own validator, so a malformed file adds nothing rather than
+   *  poisoning the library. */
+  function _importMeals(input, refresh) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    var toast = function (msg, kind) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
+    };
+    if (file.size > 512 * 1024) {
+      toast(_t('panel.hydrationNutrition.importTooBig', 'That file is too large (max 512 KB).'), 'warning');
+      input.value = '';
+      return;
+    }
+    if (typeof FileReader !== 'function') {
+      toast(_t('panel.hydrationNutrition.importUnavailable', 'Import is unavailable on this screen.'), 'warning');
+      input.value = '';
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      // A spreadsheet export often starts with a BOM; left in place it makes a
+      // JSON file look like CSV and hides the "name" header from the parser.
+      var text = String(reader.result || '').replace(/^\uFEFF/, '');
+      var isCsv = /\.csv$/i.test(String(file.name || '')) || !/^\s*[\[{]/.test(text);
+      var list = null;
+      if (isCsv) {
+        list = _mealsFromCsv(text);
+      } else {
+        var parsed = null;
+        try { parsed = JSON.parse(text); } catch (_) { parsed = null; }
+        list = parsed && Array.isArray(parsed.meals) ? parsed.meals : (Array.isArray(parsed) ? parsed : null);
+      }
+      if (!list) {
+        toast(_t('panel.hydrationNutrition.importBadFile', 'That file is not a meal export.'), 'warning');
+        return;
+      }
+      var M = _meals();
+      var added = 0;
+      for (var i = 0; i < list.length && i < 200; i++) {
+        try { if (M && typeof M.addMeal === 'function' && M.addMeal(list[i])) added++; } catch (_) { /* skip bad row */ }
+      }
+      if (typeof refresh === 'function') refresh();
+      toast(added
+        ? '✓ ' + _t('panel.hydrationNutrition.importDone', 'Imported {n} meals').replace('{n}', String(added))
+        : _t('panel.hydrationNutrition.importNone', 'No meals could be imported from that file.'),
+        added ? 'success' : 'warning');
+    };
+    reader.readAsText(file);
+    input.value = '';
+  }
+
+  // ═══ Meal editor dialog (add / edit) ═════════════════════════════════════
+
+  function _splitLines(text) {
+    return String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+  }
+
+  /**
+   * The Add/Edit dialog. Deliberately the SHARED modal (AGENTS.md §5.3): the
+   * panel does not ship a second dialog implementation, the shell owns focus
+   * trap/escape/backdrop, and every value the user typed is escaped into the
+   * form and validated again on submit. Writes go through the store's own
+   * addMeal/updateMeal — the panel never touches `td_meal_library`.
+   */
+  function _openMealDialog(meal, refresh) {
+    var isEdit = !!(meal && meal.id);
+    var M = _meals();
+    if (!M || typeof M.addMeal !== 'function') {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('panel.hydrationNutrition.editorUnavailable', 'The meal library is still loading — try again in a moment.'), 'warning');
+      }
+      return;
+    }
+    if (typeof window.globalShowSharedModal !== 'function') {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('panel.hydrationNutrition.editorUnavailable', 'The meal library is still loading — try again in a moment.'), 'warning');
+      }
+      return;
+    }
+    var en = (meal && meal.en) || {};
+    var nameVal = en.name || (meal && meal.name) || '';
+    var slots = ['breakfast', 'trail', 'dinner'];
+    var slotOptions = slots.map(function (s) {
+      return '<option value="' + s + '"' + ((meal && meal.slot) === s || (!meal && s === 'breakfast') ? ' selected' : '') + '>' +
+        _esc(_slotName(s)) + '</option>';
+    }).join('');
+    var kind = (meal && meal.kind) === 'hot' ? 'hot' : 'cold';
+    var bodyHtml = '<form class="hnp-form" id="hnp-meal-form" novalidate>' +
+      '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldName', 'Meal name')) + '</span>' +
+        '<input id="hnp-m-name" name="name" type="text" maxlength="80" autocomplete="off" value="' + _esc(nameVal) + '" /></label>' +
+      '<div class="hnp-field-row">' +
+        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSlot', 'When')) + '</span>' +
+          '<select id="hnp-m-slot">' + slotOptions + '</select></label>' +
+        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldKind', 'Type')) + '</span>' +
+          '<select id="hnp-m-kind">' +
+            '<option value="cold"' + (kind === 'cold' ? ' selected' : '') + '>' + _esc(_t('panel.hydrationNutrition.kindCold', 'Cold meal')) + '</option>' +
+            '<option value="hot"' + (kind === 'hot' ? ' selected' : '') + '>' + _esc(_t('panel.hydrationNutrition.kindHot', 'Hot meal')) + '</option>' +
+          '</select></label>' +
+      '</div>' +
+      '<div class="hnp-field-row">' +
+        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldKcal', 'kcal per serving')) + '</span>' +
+          '<input id="hnp-m-kcal" type="number" min="1" max="10000" inputmode="numeric" value="' + _esc(meal && meal.kcal ? meal.kcal : '') + '" /></label>' +
+        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldGrams', 'grams per serving')) + '</span>' +
+          '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(meal && meal.grams ? meal.grams : '') + '" /></label>' +
+        '<label class="hnp-field hnp-field--icon"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
+          '<input id="hnp-m-icon" type="text" maxlength="8" autocomplete="off" value="' + _esc((meal && meal.icon) || '') + '" /></label>' +
+      '</div>' +
+      '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIngredients', 'Ingredients — one per line')) + '</span>' +
+        '<textarea id="hnp-m-ing" rows="3">' + _esc((en.ingredients || []).join('\n')) + '</textarea></label>' +
+      '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSteps', 'Method — one step per line')) + '</span>' +
+        '<textarea id="hnp-m-steps" rows="3">' + _esc((en.steps || []).join('\n')) + '</textarea></label>' +
+      '<div class="hnp-form-err" id="hnp-m-err" role="status" aria-live="polite"></div>' +
+      '<div class="hnp-form-acts">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-form-cancel="1">' +
+          _esc(_t('panel.hydrationNutrition.cancel', 'Cancel')) + '</button>' +
+        '<button type="submit" class="hnp-btn hnp-btn--primary">' +
+          _esc(isEdit ? _t('panel.hydrationNutrition.save', 'Save changes') : _t('panel.hydrationNutrition.create', 'Add meal')) + '</button>' +
+      '</div></form>';
+
+    var overlay = null;
+    try {
+      overlay = window.globalShowSharedModal({
+        id: 'hnp-meal-dialog',
+        icon: '🍽️',
+        title: isEdit ? _t('panel.hydrationNutrition.editTitle', 'Edit meal') : _t('panel.hydrationNutrition.addTitle', 'New meal'),
+        localMount: true,
+        // A half-typed meal is worth keeping: backdrop clicks do not dismiss.
+        noBackdropClose: true,
+        bodyHtml: bodyHtml,
+      });
+    } catch (_) { overlay = null; }
+    if (!overlay || typeof overlay.addEventListener !== 'function') return;
+    var close = function () { try { window.globalCloseSharedModal('hnp-meal-dialog'); } catch (_) { /* already gone */ } };
+    var val = function (id) { var el = overlay.querySelector('#' + id); return el ? String(el.value || '') : ''; };
+    overlay.addEventListener('click', function (event) {
+      var t = event.target;
+      if (t && typeof t.closest === 'function' && t.closest('[data-hnp-form-cancel]')) close();
+    });
+    overlay.addEventListener('submit', function (event) {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      var name = val('hnp-m-name').trim();
+      var kcal = Math.round(Number(val('hnp-m-kcal')));
+      var grams = Math.round(Number(val('hnp-m-grams')));
+      var err = overlay.querySelector('#hnp-m-err');
+      var fail = function (msg, focusId) {
+        if (err) err.textContent = msg;
+        var f = overlay.querySelector('#' + focusId);
+        if (f && typeof f.focus === 'function') f.focus();
+      };
+      if (!name) return fail(_t('panel.hydrationNutrition.errName', 'Give the meal a name.'), 'hnp-m-name');
+      if (!isFinite(kcal) || kcal < 1 || kcal > 10000) return fail(_t('panel.hydrationNutrition.errKcal', 'Enter calories between 1 and 10000.'), 'hnp-m-kcal');
+      if (!isFinite(grams) || grams < 1 || grams > 5000) return fail(_t('panel.hydrationNutrition.errGrams', 'Enter a weight between 1 and 5000 g.'), 'hnp-m-grams');
+      var patch = {
+        slot: val('hnp-m-slot') || 'breakfast',
+        kind: val('hnp-m-kind') === 'hot' ? 'hot' : 'cold',
+        kcal: kcal,
+        grams: grams,
+        icon: val('hnp-m-icon').trim(),
+        en: { name: name, ingredients: _splitLines(val('hnp-m-ing')), steps: _splitLines(val('hnp-m-steps')) },
+      };
+      var saved = null;
+      try {
+        saved = isEdit ? M.updateMeal(meal.id, patch) : M.addMeal(patch);
+      } catch (_) { saved = null; }
+      if (!saved) {
+        return fail(_t('panel.hydrationNutrition.errSave', 'Could not save this meal. Check the numbers and try again.'), 'hnp-m-name');
+      }
+      _selectedMealId = saved.id;
+      close();
+      if (typeof refresh === 'function') refresh();
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.savedToast', 'Meal saved'), 'success');
+      }
+    });
+    setTimeout(function () {
+      var f = overlay.querySelector('#hnp-m-name');
+      if (f && typeof f.focus === 'function') { try { f.focus(); } catch (_) { /* focus trap owns it */ } }
+    }, 60);
+  }
+
   // ═══ Mount / unmount ═════════════════════════════════════════════════════
 
   function mount(slotEl, props) {
@@ -615,27 +1441,94 @@
     // Fire-and-forget: the first paint is honest ("Loading the meal planner…")
     // and the load's completion repaints through the store listener below.
     _ensureBridges();
+    // Land on the meal this trip was last reading (per-trip, so switching trips
+    // does not open some other trip's meal).
+    if (!_selectedMealId) {
+      var recalledMeal = _recallLastMeal(_tripKey());
+      if (recalledMeal && _mealById(recalledMeal)) _selectedMealId = recalledMeal;
+    }
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
+    // The toolbar's query/filter are session state: reopening the panel must
+    // land on the same slice of the library it was showing.
+    _applyLibFilter(slotEl);
+    // This panel IS the planner surface, so it asks the sheet for the whole
+    // width the moment it mounts — the same destination the footer's "Open
+    // full planner" reached, minus the second tap. In a ~420px rail the four
+    // target cells collapse to two columns and the three meal slots stack into
+    // one long column, which is what made the panel read as a cramped digest.
+    // The shell owns the chrome (AGENTS.md §4.4): the panel only toggles the
+    // wrapper class it was already allowed to toggle, and the sheet's own ⛶
+    // control still lets the user shrink it back. Guarded — a pre-rendered /
+    // inline mount has no sheet wrapper to widen.
+    try {
+      var shellWrap = (typeof slotEl.closest === 'function') ? slotEl.closest('.rail-sheet-wrapper') : null;
+      if (shellWrap && shellWrap.classList) shellWrap.classList.add('fullscreen');
+    } catch (_) { /* no sheet in this host — render at whatever width we have */ }
 
     var writing = false;
+
+    /**
+     * The open detail sub-panel for THIS panel, if any. The overlay is appended
+     * to `#shell-inspector` by the shell, so it is found through the inspector's
+     * own container rather than inside this panel's root.
+     */
+    function detailOverlay() {
+      var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      var host = (insp && insp.container) ? insp.container : null;
+      if (!host || typeof host.querySelector !== 'function') return null;
+      try { return host.querySelector('[data-subpanel="hnp-detail"]'); } catch (_) { return null; }
+    }
+
+    /**
+     * Repaint the open detail pane from CURRENT state, so a pin, a delete or a
+     * servings change is reflected wherever it was made (this list, the widget,
+     * the full planner). Closes the pane when its meal is gone — a recipe for a
+     * meal that no longer exists is worse than no pane.
+     */
+    function paintDetail() {
+      var overlay = detailOverlay();
+      if (!overlay) return;
+      var meal = _selectedMealId ? _mealById(_selectedMealId) : null;
+      if (!meal) {
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            window.globalRightInspector.closeSubPanel();
+          }
+        } catch (_) { /* best-effort */ }
+        return;
+      }
+      var body = overlay.querySelector('.insp-subpanel-body');
+      if (body) body.innerHTML = _detailHtml();
+      var titleEl = overlay.querySelector('.insp-subpanel-title');
+      if (titleEl) titleEl.textContent = _mealDisplayName(meal);
+    }
+
     var refresh = function () {
       var root = slotEl.querySelector('[data-hnp]');
       if (!root) return;
       var focused = document.activeElement;
       var focusKey = null;
       if (focused && slotEl.contains(focused) && focused.getAttribute) {
-        var attrs = ['data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-pack', 'data-hnp-got', 'data-hnp-own'];
+        var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-pack', 'data-hnp-got', 'data-hnp-own'];
         for (var i = 0; i < attrs.length; i++) {
           var v = focused.getAttribute(attrs[i]);
           if (v) { focusKey = '[' + attrs[i] + '="' + v.replace(/"/g, '\\"') + '"]'; break; }
         }
       }
       root.innerHTML = _bodyHtml(slotEl);
+      // A repaint rebuilds every row, so the active search/filter must be
+      // re-applied to the new DOM: without this, pinning a meal while filtered
+      // repainted the list unfiltered under a search box that still showed the
+      // query.
+      _applyLibFilter(slotEl);
       if (focusKey) {
         var next = slotEl.querySelector(focusKey);
         if (next && typeof next.focus === 'function') next.focus();
       }
+      // The pane is a second view of the same state; every list repaint keeps
+      // it truthful (and closes it when its meal is gone).
+      paintDetail();
     };
 
     var withStore = function (fn) {
@@ -643,10 +1536,246 @@
       try { return fn(); } finally { writing = false; }
     };
 
+    /**
+     * Open one meal in the right inspector. The shell appends the overlay to
+     * `#shell-inspector`, so this panel's delegated listener never sees its
+     * buttons: the overlay gets ONE listener that runs the SAME `onClick` (there
+     * is a single implementation of pin/duplicate/pack/add/edit/delete) and the
+     * `refresh()` those actions already end with repaints this pane too.
+     */
+    var openMealDetail = function (mealId) {
+      var meal = _mealById(mealId);
+      if (!meal) return;
+      _selectedMealId = mealId;
+      _rememberLastMeal(_tripKey(), mealId);
+      // Paints the list's selected state, and — when a pane is already open —
+      // switches it to this meal, so switching rows never flickers the overlay.
+      refresh();
+      if (detailOverlay()) return;
+      try {
+        var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+        if (!insp || typeof insp.openSubPanel !== 'function') return;
+        var overlay = insp.openSubPanel('hnp-detail', {
+          title: _mealDisplayName(meal),
+          icon: meal.icon || '🍽️',
+          props: { html: _detailHtml() },
+        });
+        if (overlay && !overlay.__hnpDetailWired) {
+          overlay.__hnpDetailWired = true;
+          overlay.addEventListener('click', function (event) {
+            var t = event.target;
+            // The head ✕ / backdrop belong to InspectorSlot: it removes the
+            // overlay itself, so nothing here may repaint a detached node.
+            if (t && typeof t.closest === 'function' && t.closest('[data-subpanel-close]')) return;
+            onClick(event);
+          });
+        }
+      } catch (_) { /* no inspector on this surface → the row still selects */ }
+    };
+
     var onClick = function (event) {
       var target = event.target;
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
+
+      // Collapse/expand one card IN PLACE: no re-render, so the reader's scroll
+      // position and focus stay where they are. The stored state is what a
+      // later refresh reads.
+      var toggleBtn = target.closest('[data-hnp-toggle]');
+      if (toggleBtn) {
+        var kind = toggleBtn.getAttribute('data-hnp-toggle');
+        var card = toggleBtn.closest ? toggleBtn.closest('.hnp-card') : null;
+        if (kind && card) {
+          var nowCollapsed = !card.classList.contains('is-collapsed');
+          card.classList.toggle('is-collapsed', nowCollapsed);
+          toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
+          var state = _readCollapsed();
+          state[kind] = nowCollapsed;
+          _saveCollapsed(state);
+        }
+        return;
+      }
+
+      // No trip yet → the only useful action is to go make one.
+      if (target.closest('[data-hnp-plan-trip]')) {
+        try {
+          if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+            window.globalRightInspector.close();
+          }
+        } catch (_) { /* already closed */ }
+        try {
+          if (typeof window !== 'undefined' && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            window.globalShellMode.set('designing');
+          }
+          if (typeof window !== 'undefined' && typeof window.globalMountTripDesignerView === 'function') {
+            setTimeout(function () {
+              var canvas = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+              if (canvas) window.globalMountTripDesignerView(canvas, {});
+            }, 50);
+          }
+        } catch (_) { /* the shell may not expose the designer on this screen */ }
+        return;
+      }
+
+      // Select a meal → its details in the RIGHT INSPECTOR (sub-panel), the
+      // same doorway a gear item uses in the Gear Closet. Works for an idea
+      // row, a picked row and a row in the user's own library, with or without
+      // a trip.
+      var selectBtn = target.closest('[data-hnp-select]');
+      if (selectBtn) {
+        openMealDetail(selectBtn.getAttribute('data-hnp-select'));
+        return;
+      }
+      if (target.closest('[data-hnp-add-meal]')) {
+        _openMealDialog(null, refresh);
+        return;
+      }
+      var editMealBtn = target.closest('[data-hnp-edit]');
+      if (editMealBtn) {
+        _openMealDialog(_mealById(editMealBtn.getAttribute('data-hnp-edit')), refresh);
+        return;
+      }
+      var delMealBtn = target.closest('[data-hnp-del]');
+      if (delMealBtn) {
+        var delId = delMealBtn.getAttribute('data-hnp-del');
+        var delMeal = _mealById(delId);
+        if (!delMeal) return;
+        var delName = _mealName(delMeal) || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
+        var doDelete = function () {
+          var store = _meals();
+          var ok = false;
+          try { ok = !!(store && typeof store.removeMeal === 'function' && store.removeMeal(delId)); } catch (_) { ok = false; }
+          if (_selectedMealId === delId) _selectedMealId = null;
+          refresh();
+          if (ok && typeof window.globalShowToast === 'function') {
+            window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.deletedToast', 'Meal deleted'), 'success');
+          }
+        };
+        // Destructive and irreversible → the shared danger dialog, never the
+        // browser's native confirmation prompt (AGENTS.md §5.3).
+        if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: _t('panel.hydrationNutrition.deleteTitle', 'Delete this meal?'),
+            message: _t('panel.hydrationNutrition.deleteMessage', 'Remove “{name}” from your meals? Any trip picks of it are removed too.').replace('{name}', delName),
+            confirmLabel: _t('panel.hydrationNutrition.del', 'Delete'),
+            cancelLabel: _t('panel.hydrationNutrition.cancel', 'Cancel'),
+            type: 'danger',
+            onConfirm: doDelete,
+          });
+        } else {
+          doDelete();
+        }
+        return;
+      }
+      // Same doorway the full planner's Gear CTA uses: the registered
+      // gear-checklist panel, so the pack opens where the user expects it.
+      if (target.closest('[data-hnp-open-gear]')) {
+        try {
+          if (typeof window.globalShowPanel === 'function' && window.globalShowPanel('gear-checklist', { tool: true })) return;
+        } catch (_) { /* fall through to the direct mount */ }
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('gear-checklist');
+          }
+        } catch (_) { /* no inspector on this screen */ }
+        return;
+      }
+
+      // Favourite (pin) — the store owns the flag; favourites sort to the top
+      // of their slot.
+      var favBtn = target.closest('[data-hnp-fav]');
+      if (favBtn) {
+        _toggleFav(favBtn.getAttribute('data-hnp-fav'));
+        refresh();
+        return;
+      }
+      var dupBtn = target.closest('[data-hnp-dup]');
+      if (dupBtn) {
+        var src = _mealById(dupBtn.getAttribute('data-hnp-dup'));
+        var copy = _duplicateMeal(src);
+        if (copy) {
+          _selectedMealId = copy.id;
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.duplicatedToast', 'Meal duplicated'), 'success');
+          }
+        }
+        refresh();
+        return;
+      }
+      // Collapse all / expand all — one stored flag per card, then repaint.
+      if (target.closest('[data-hnp-collapse-all]') || target.closest('[data-hnp-expand-all]')) {
+        var collapseAll = !!target.closest('[data-hnp-collapse-all]');
+        var kinds = ['plan', 'chosen', 'shop', 'library'];
+        var nextState = _readCollapsed();
+        for (var k = 0; k < kinds.length; k++) nextState[kinds[k]] = collapseAll;
+        _saveCollapsed(nextState);
+        refresh();
+        return;
+      }
+      // Shopping list bulk actions.
+      if (target.closest('[data-hnp-copy-list]')) {
+        var copyStore = _meals();
+        var copyChosen = copyStore ? copyStore.getSelection(tripKey) : {};
+        var copyPantry = copyStore ? copyStore.getPantry(tripKey) : {};
+        var copyItems = _shopItems(copyChosen).filter(function (it) { return !copyPantry[it.key]; });
+        var copyBody = copyItems.map(function (it) { return '☐ ' + it.label + ' — ' + it.meal; }).join('\n');
+        _copyText(copyBody).then(function (ok) {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(ok ? '✓ ' + _t('panel.hydrationNutrition.copiedToast', 'Shopping list copied')
+              : _t('panel.hydrationNutrition.copyFailed', 'Could not copy the list.'), ok ? 'success' : 'warning');
+          }
+        });
+        return;
+      }
+      if (target.closest('[data-hnp-export-list]')) {
+        var expStore = _meals();
+        var expChosen = expStore ? expStore.getSelection(tripKey) : {};
+        var expPantry = expStore ? expStore.getPantry(tripKey) : {};
+        var expShop = expStore ? expStore.getShopping(tripKey) : {};
+        var rowsCsv = [['item', 'for meal', 'status']];
+        _shopItems(expChosen).forEach(function (it) {
+          var status = expPantry[it.key] ? 'owned' : (expShop[it.key] === 'got' ? 'bought' : 'to buy');
+          rowsCsv.push([it.label, it.meal, status]);
+        });
+        var csv = rowsCsv.map(function (r) {
+          return r.map(function (cell) { return '"' + String(cell || '').replace(/"/g, '""') + '"'; }).join(',');
+        }).join('\n');
+        _downloadText('shopping-list.csv', csv, 'text/csv;charset=utf-8');
+        return;
+      }
+      if (target.closest('[data-hnp-buy-all]')) {
+        var allStore = _meals();
+        if (!allStore) return;
+        var allChosen = allStore.getSelection(tripKey);
+        var allPantry = allStore.getPantry(tripKey);
+        var allShop = allStore.getShopping(tripKey);
+        withStore(function () {
+          _shopItems(allChosen).forEach(function (it) {
+            if (allPantry[it.key] || allShop[it.key] === 'got') return;
+            allStore.setShoppingItem(tripKey, it.key, 'got');
+          });
+        });
+        refresh();
+        return;
+      }
+      // Library import / export (the JSON shape the store writes).
+      if (target.closest('[data-hnp-export-meals]')) {
+        var libStore = _meals();
+        var mine = libStore && typeof libStore.listUserMeals === 'function' ? libStore.listUserMeals() : [];
+        _downloadText('my-meals.json', JSON.stringify({ version: 1, meals: mine }, null, 2), 'application/json');
+        return;
+      }
+      if (target.closest('[data-hnp-export-meals-csv]')) {
+        var csvStore = _meals();
+        var csvMine = csvStore && typeof csvStore.listUserMeals === 'function' ? csvStore.listUserMeals() : [];
+        _downloadText('my-meals.csv', _mealsCsv(csvMine), 'text/csv;charset=utf-8');
+        return;
+      }
+      if (target.closest('[data-hnp-import-meals]')) {
+        var fileInput = slotEl.querySelector('[data-hnp-meal-file]');
+        if (fileInput && typeof fileInput.click === 'function') fileInput.click();
+        return;
+      }
 
       var addBtn = target.closest('[data-hnp-add]');
       if (addBtn) {
@@ -719,7 +1848,41 @@
     var onMealsChanged = function () { if (!writing) refresh(); };
     var onGearChanged = function () { refresh(); };
 
+    // Form controls announce on `change`/`input`, not click: serving counts,
+    // the library search/slot filter and the import file input live here.
+    var onChange = function (event) {
+      var target = event && event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      var servings = target.closest('[data-hnp-servings]');
+      if (servings) {
+        var servingsId = servings.getAttribute('data-hnp-servings');
+        var count = Math.max(0, Math.min(99, Math.round(Number(servings.value) || 0)));
+        var servingsStore = _meals();
+        if (servingsStore) {
+          withStore(function () { servingsStore.setSelectionCount(_tripKey(), servingsId, count); });
+        }
+        return;
+      }
+      var slotSelect = target.closest('[data-hnp-lib-slot]');
+      if (slotSelect) {
+        _libSlotFilter = String(slotSelect.value || '');
+        _applyLibFilter(slotEl);
+        return;
+      }
+      var fileEl = target.closest('[data-hnp-meal-file]');
+      if (fileEl) _importMeals(fileEl, refresh);
+    };
+    var onInput = function (event) {
+      var target = event && event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('[data-hnp-lib-search]')) {
+        _libQuery = String(target.value || '');
+        _applyLibFilter(slotEl);
+      }
+    };
     slotEl.addEventListener('click', onClick);
+    slotEl.addEventListener('change', onChange);
+    slotEl.addEventListener('input', onInput);
     // The bottom CTA is the SHARED full-sheet control (AGENTS.md §4.4 — the
     // shell owns fullscreen chrome). `_sharedPanel.wireOpenFullBtn` is what the
     // Gear Closet's "Open Full Gear Closet" uses: the inspector sheet widens
@@ -735,6 +1898,8 @@
 
     slotEl.__hnpCleanup = function () {
       slotEl.removeEventListener('click', onClick);
+      slotEl.removeEventListener('change', onChange);
+      slotEl.removeEventListener('input', onInput);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', onMealsChanged);
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
@@ -745,6 +1910,21 @@
   }
 
   function unmount(slotEl) {
+    // A selection belongs to this visit; a stale id would reopen a deleted
+    // meal's pane on the next mount.
+    _selectedMealId = null;
+    // The detail overlay lives on the shell, not in this panel's DOM, so
+    // unmounting the list must take it with it: a recipe outliving the list it
+    // came from would be a pane with nothing behind it.
+    try {
+      var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      var host = (insp && insp.container) ? insp.container : null;
+      if (host && typeof host.querySelector === 'function' &&
+          host.querySelector('[data-subpanel="hnp-detail"]') &&
+          typeof insp.closeSubPanel === 'function') {
+        insp.closeSubPanel();
+      }
+    } catch (_) { /* the shell may already have removed the overlay */ }
     if (!slotEl) return;
     if (typeof slotEl.__hnpCleanup === 'function') slotEl.__hnpCleanup();
     slotEl.innerHTML = '';

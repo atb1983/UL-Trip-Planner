@@ -2,6 +2,11 @@
 <html>
 
 <head>
+  <!-- The shell had NO viewport meta, so every phone rendered it at the 980px
+       fallback layout and scaled the result down: the whole app (rail, canvas,
+       inspector sheet) shrank instead of using the phone's width. The mobile
+       CSS below 480px therefore never matched on a real device. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <!-- Phase 129 PR-N — unified boot-log helper (inline mirror of
        src/utils/BootLog.mjs). MUST stay inline + classic (no
        `type="module"`) so it executes SYNCHRONOUSLY before any deferred

@@ -1,8 +1,6 @@
 {
  "note": "ES values byte-identical to EN that are deliberately identical: units, proper nouns, brands, placeholders, emoji and format templates. Values here are ACCEPTED; growth beyond this list fails the gate. Recorded by audit-i18n-locale-parity.mjs.",
  "identical": [
-  "travelHelper.category.animal",
-  "travelHelper.category.general",
   "auth.name.placeholder",
   "auth.password.placeholder",
   "brand.copyright",
@@ -56,6 +54,7 @@
   "panel.history.statDistKm",
   "panel.history.unitKm",
   "panel.history.unitM",
+  "panel.hydrationNutrition.slotTarget",
   "panel.map.estimated",
   "panel.map.forecastKind.unknown",
   "panel.map.radarOverlay",
@@ -114,6 +113,8 @@
   "sidebar.tab.skytime",
   "sidebar.tab.widgets",
   "tiers.pro.badge",
+  "travelHelper.category.animal",
+  "travelHelper.category.general",
   "widget.activeTrip.status.kcal",
   "widget.celestialOutlook.cat.eclipse",
   "widget.gallery.cat.celestial",

@@ -374,6 +374,24 @@ export function favorites() {
   return readState().favorites;
 }
 
+/**
+ * Which trips carry a meal, and how many servings each. Read-only view over the
+ * same `selection` map the panel writes through setSelectionCount — the meal's
+ * details pane states "used in N trips" without a second index to go stale.
+ * @returns {Array<{trip: string, count: number}>}
+ */
+export function tripsUsingMeal(mealId) {
+  var id = _str(mealId, 64);
+  if (!id) return [];
+  var sel = readState().selection || {};
+  var out = [];
+  Object.keys(sel).forEach(function (trip) {
+    var n = Number(sel[trip] && sel[trip][id]) || 0;
+    if (n > 0) out.push({ trip: trip, count: n });
+  });
+  return out;
+}
+
 /** What this trip is bringing: `{ [mealId]: count }`. Never null. */
 export function getSelection(tripKey) {
   var state = readState();
@@ -512,5 +530,6 @@ export default {
   setSelectionCount,
   setShoppingItem,
   toggleFavorite,
+  tripsUsingMeal,
   updateMeal,
 };

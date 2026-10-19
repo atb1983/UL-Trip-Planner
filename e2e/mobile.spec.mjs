@@ -27,6 +27,14 @@ test.describe('mobile shell (≤480px)', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#shell')).toBeVisible({ timeout: 20_000 });
 
+    // The shell MUST declare a device-width viewport. Without the meta tag a
+    // phone lays the page out at the 980px fallback and scales it down, so
+    // every ≤480px rule in the sheet is dead on a real device (the e2e profile
+    // would report innerWidth 980 while the viewport is 375).
+    const innerWidth = await page.evaluate(() => window.innerWidth);
+    expect(Math.abs(innerWidth - 375), `layout viewport is ${innerWidth}px, expected the device width`)
+      .toBeLessThanOrEqual(1);
+
     const hasOverflow = await page.evaluate(() =>
       document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
     );

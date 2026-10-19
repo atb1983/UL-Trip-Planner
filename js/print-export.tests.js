@@ -744,10 +744,32 @@ group('openAdvicePdf: one card, its steps, and nothing injected', (t) => {
     'a blocked popup reports false instead of pretending it printed');
 });
 
+// ── Calendar print (the panel's own document) ─────────────────────
+group('openCalendarPdf: shared open/wait/fallback mechanics', (t) => {
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  const html = '<!DOCTYPE html><html><head><title>Calendar — June 2099</title></head><body><div class="cp-panel"></div></body></html>';
+
+  const ok = PEW.openCalendarPdf(html);
+  assert(t, ok === true, 'returns true when the print window opens');
+  // The document is written verbatim: the calendar panel owns its markup and
+  // stylesheet, so this seam must not rewrite them.
+  assert(t, written === html, 'writes the calendar document unchanged');
+  if (fakeWin.cb) { fakeWin.cb(); fakeWin.cb(); }
+  assert(t, fakeWin.printed === true, 'waits for the document to settle, then prints');
+
+  assert(t, PEW.openCalendarPdf('') === false, 'refuses an empty document instead of printing a blank page');
+  assert(t, loadPrintExport({ open: () => null }).openCalendarPdf(html) === false,
+    'a blocked popup with no iframe reports false rather than pretending it printed');
+});
+
 // ── Exposure contract ─────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof PE.buildReportHtml === 'function', 'buildReportHtml exported');
   assert(t, typeof PE.openTripReport === 'function', 'openTripReport exported');
+  assert(t, typeof PE.openCalendarPdf === 'function', 'openCalendarPdf exported');
   const src = fs.readFileSync(path.join(__dirname, 'print-export.mjs'), 'utf8');
   assert(t, /window\.PrintExport\s*=/.test(src), 'attaches window.PrintExport');
   assert(t, !/^\s*import\s+/m.test(src), 'no ESM import statements (GAS include-pipeline safe)');

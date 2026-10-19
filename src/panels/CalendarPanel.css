@@ -96,7 +96,16 @@
 .cp-menu button:hover, .cp-menu button:focus-visible { background: rgba(255, 255, 255, 0.06); }
 
 /* ── Filter chips + search ─────────────────────────────────────────────── */
-.cp-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Two independent filter axes share this row (trip status, then date). Each
+   is its own labelled `role="group"`, so assistive tech announces which
+   filter a value belongs to; the divider makes the split visible, which is
+   what a second identical-looking "All" chip could never do. */
+.cp-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cp-chip-group { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cp-chip-group + .cp-chip-group {
+  padding-left: 10px;
+  border-left: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
 .cp-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; cursor: pointer;
   background: var(--surface-1, rgba(255, 255, 255, 0.04)); color: var(--text-secondary, #9aa7b8);
@@ -415,6 +424,23 @@
    colour, so it reads as part of the label rather than as an icon floating
    beside it — and at 200% zoom the label simply wraps, glyph included. */
 .cp-field-ico { margin-right: 4px; font-size: 1.05em; line-height: 1; }
+/* The colour field's swatch preview. `background: currentColor` is the whole
+   trick: the `.cp-color--*` classes already own the palette by setting `color`,
+   so the dot needs no second colour map to drift from. "Default" is a hollow
+   dashed ring — a preview of "no colour set", not a grey colour. The dot is
+   decorative; the select's option text names the colour. */
+.cp-color-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cp-color-row .cp-input { flex: 1 1 auto; width: auto; min-width: 0; }
+.cp-color-dot {
+  width: 22px; height: 22px; flex: 0 0 auto; border-radius: 50%;
+  background: currentColor;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+}
+.cp-color-dot--none {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-tertiary, #64748b);
+}
 .cp-input {
   width: 100%; min-height: 40px; padding: 0 10px;
   background: var(--surface-1, rgba(255, 255, 255, 0.04));
@@ -549,6 +575,9 @@
   .cp-hero-main { padding: 14px 12px 10px; }
   .cp-hero-bar { padding: 0 12px 12px; }
   .cp-offline { margin: 0 12px 12px; }
+  /* A wrapped group starts a new line, where a left rule reads as a stray
+     tick rather than a separator. */
+  .cp-chip-group + .cp-chip-group { padding-left: 0; border-left: 0; }
 }
 
 /* ── Reduced motion ────────────────────────────────────────────────────── */

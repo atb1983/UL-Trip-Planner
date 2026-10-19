@@ -130,8 +130,6 @@
   var _formDetails = false;   // the optional real fields are revealed
   var _formError = '';        // i18n KEY of the validation failure, '' = none
   var _formDraft = {};        // what the user has typed, as typed
-  var _formTitle = _t('panel.calendar.futureTripFields', 'Plan a trip');
-  var _formSave = _t('panel.calendar.futureTripSave', 'Create plan');
   var _formOverlay = null;    // the live shared-modal overlay hosting the form
   var _formObserver = null;   // watches that overlay for its own dismissal
   var _plannedUnsub = null;   // the store subscription this mount owns
@@ -523,8 +521,9 @@
       if (ev.undated || ev.startMs == null) continue;
       var start = new Date(ev.startMs); start.setHours(0, 0, 0, 0);
       var end = new Date(ev.endMs); end.setHours(0, 0, 0, 0);
-      // `endMs` is EXCLUSIVE, so the last cell is `< end`. `<=` painted every
-      // trip on one extra day — a 1-day trip showed on the 31st AND the 1st.
+      // `endMs` is EXCLUSIVE, so the last cell is strictly BEFORE end. An
+      // inclusive comparison painted every trip on one extra day — a 1-day
+      // trip showed on the 31st AND the 1st.
       if (dayMs >= start.getTime() && dayMs < end.getTime()) out.push(ev);
     }
     return out;
@@ -557,7 +556,7 @@
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
           + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-print>' + '🖨️' + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-print>' + _ico('svgPrint') + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
           + '</div>'
         : '')
@@ -607,18 +606,24 @@
   function _colorClass(ev) {
     return ev.color && COLOR_CLASS[ev.color] ? COLOR_CLASS[ev.color] : '';
   }
-  /** A search-scope chip. Scope is independent of the status filter. */
+  /** A search-scope chip. Scope is independent of the status filter, and there
+   *  is deliberately NO "All" chip here: the status row already carries the
+   *  one All, and two chips reading "All" side by side were announced as the
+   *  same control twice ("All, pressed, All, pressed"). Pressing the active
+   *  scope chip clears it back to every date, which is what `aria-pressed`
+   *  already promises. */
   function _scopeChip(scope, count) {
     var on = _searchScope === scope;
     return '<button type="button" class="cp-chip' + (on ? ' is-on' : '') + '" data-cp-scope="' + scope + '"'
-      + ' aria-pressed="' + (on ? 'true' : 'false') + '">'
+      + ' aria-pressed="' + (on ? 'true' : 'false') + '"'
+      + (on ? ' title="' + _escAttr(_t('panel.calendar.scopeClear', 'Show all dates')) + '"' : '') + '>'
       + _ico(SCOPE_ICON[scope]) + _esc(_scopeLabel(scope)) + (scope === 'undated' ? '<span class="cp-chip-n">' + count + '</span>' : '')
       + '</button>';
   }
   function _scopeLabel(scope) {
-    if (scope === 'thisMonth') return _t('panel.calendar.scopeThisMonth', 'This month');
-    if (scope === 'undated') return _t('panel.calendar.scopeUndated', 'Undated');
-    return _t('panel.calendar.scopeAll', 'All');
+    return scope === 'thisMonth'
+      ? _t('panel.calendar.scopeThisMonth', 'This month')
+      : _t('panel.calendar.scopeUndated', 'Undated');
   }
   /** The palette the colour select offers, read from the STORE at call time.
    *
@@ -689,8 +694,15 @@
       + '</div>'
       + '<div class="cp-hero-bar">'
       + '<div class="cp-chips">'
+      // Two independent axes, each its own labelled group: without the group
+      // label a screen reader reads five chips with no idea which filter a
+      // value belongs to, and the (formerly duplicated) "All" was ambiguous.
+      + '<div class="cp-chip-group" role="group" aria-label="' + _escAttr(_t('panel.calendar.filterStatus', 'Filter by trip status')) + '">'
       + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current) + _statusChip('future', c.future)
-      + _scopeChip('all', c.all) + _scopeChip('thisMonth', c.thisMonth) + _scopeChip('undated', c.undated)
+      + '</div>'
+      + '<div class="cp-chip-group" role="group" aria-label="' + _escAttr(_t('panel.calendar.filterDate', 'Filter by date')) + '">'
+      + _scopeChip('thisMonth', c.thisMonth) + _scopeChip('undated', c.undated)
+      + '</div>'
       + '</div>'
       + '<div class="cp-hero-tools">'
       + '<input type="search" class="cp-search" data-cp-search value="' + _escAttr(_search) + '"'
@@ -764,11 +776,14 @@
     // picking a month lands on the week containing its first day.
     var label = _view === 'week' ? _weekLabel() : _monthLabel(_cursor.y, _cursor.m);
     var chooseLbl = _view === 'week' ? _t('panel.calendar.chooseWeek', 'Choose a week') : _t('panel.calendar.chooseMonth', 'Choose month and year');
+    // Composed FIRST, then escaped once: concatenating inside `_escAttr` hides
+    // the value from `audit:attr-escaping`'s one-helper check (§3.6).
+    var navLabel = chooseLbl + ': ' + label;
     return '<div class="cp-nav">'
       + '<div class="cp-nav-step" role="group" aria-label="' + _escAttr(navGroup) + '">'
       + '<button type="button" class="cp-icon-btn" data-cp-prev aria-label="' + _escAttr(prevLbl) + '" title="' + _escAttr(prevLbl) + '">&lsaquo;</button>'
       + '<button type="button" class="cp-nav-lbl" data-cp-picker aria-haspopup="dialog" aria-expanded="' + (_pickerOpen ? 'true' : 'false') + '"'
-      + ' aria-label="' + _escAttr(chooseLbl + ': ' + label) + '"'
+      + ' aria-label="' + _escAttr(navLabel) + '"'
       + ' title="' + _escAttr(chooseLbl) + '">'
       + _esc(label)
       + '<span class="cp-nav-caret" aria-hidden="true">&#9662;</span></button>'
@@ -1188,8 +1203,15 @@
           if (!Object.prototype.hasOwnProperty.call(labels, id)) continue;
           var meta = (typeof GK.actMeta === 'function') ? GK.actMeta(id) : null;
           var label = (meta && meta.label) || labels[id] || id;
+          // The canonical glyph leads the option, the way the calendar's own
+          // rows lead with it (`_actIco`). A native <select> cannot hold an
+          // aria-hidden span per option, so the glyph is part of the option's
+          // TEXT — the control stays a real select (keyboard, mobile picker,
+          // type-ahead) instead of a hand-built listbox. No GearKit → no glyph,
+          // never an invented one.
+          var glyph = (meta && meta.icon) ? meta.icon + ' ' : '';
           opts += '<option value="' + _escAttr(id) + '"' + (selected === id ? ' selected' : '') + '>'
-            + _esc(label) + '</option>';
+            + _esc(glyph + label) + '</option>';
         }
       }
     } catch (_) { /* no vocabulary loaded — the empty option alone is honest */ }
@@ -1239,7 +1261,13 @@
     distanceKm: '\u{1F4CF}', // 📏 straight ruler
     elevationGain: '\u{1F97E}', // 🥾 hiking boot — the climb, not a mountain glyph
     notes: '\u{1F4DD}',      // 📝 memo
-    color: '\u{1F308}',      // 🌈 rainbow — a colour label for the trip
+    // One distinct glyph per field. The colour, reminder, status and repeat
+    // fields all shared 🌈 before, so four different questions wore the same
+    // icon — decoration that actively misleads at a glance.
+    color: '\u{1F3A8}',       // 🎨 artist palette — the trip's colour
+    remind: '\u{23F0}',       // ⏰ alarm clock — when to be reminded
+    status: '\u{1F6A6}',      // 🚦 traffic light — the trip's state
+    recurrence: '\u{1F501}', // 🔁 repeat arrows — how often
   };
   /** Where the thumb sits for the draft's own value: the value when the track
    *  can show it, else the nearest end. A stored record may hold more than the
@@ -1300,12 +1328,14 @@
   }
   /** The form BODY. Its title/icon live in the modal header (`_formTitle`), so
    *  this is the fields, the disclosure, the error and the actions — and the
-   *  label the header points its `aria-labelledby` at. */
+   *  label the header points its `aria-labelledby` at. The label is `.sr-only`:
+   *  the dialog header already SHOWS the title, and printing it twice inside the
+   *  card was a duplicate title, not a heading. */
   function _formHtml() {
     if (!_formOpen) return '';
     var editing = !!_formId;
     var html = '<form class="cp-form" data-cp-form novalidate aria-labelledby="cp-form-title">'
-      + '<span class="cp-form-title" id="cp-form-title">' + _esc(_formTitle) + '</span>'
+      + '<span class="cp-form-title sr-only" id="cp-form-title">' + _esc(_formTitle()) + '</span>'
       + '<p class="cp-form-hint">' + _esc(_t('panel.calendar.futureTripHint', 'Just the basics — enough to put it on your calendar.')) + '</p>'
       + '<div class="cp-form-grid">'
       + _fieldHtml('name', 'panel.calendar.fieldName', 'Trip name', { maxlength: 200, required: true, ico: FIELD_ICO.name })
@@ -1315,19 +1345,15 @@
       + _activityOptionsHtml(_fieldValue('activity')) + '</select></label>'
       + _fieldHtml('startDate', 'panel.calendar.fieldDate', 'Start date', { type: 'date', required: true, ico: FIELD_ICO.startDate })
       // Trip color: a fixed palette swatch, stored on the planned-trip record.
+      // The dot is a PREVIEW of the value, not a second control: the select's
+      // option text names the colour, so the choice never depends on seeing it.
       + '<label class="cp-field" for="cp-f-color">'
       + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldColor', 'Color')) + '</span>'
+      + '<span class="cp-color-row">'
+      + '<span class="cp-color-dot ' + (_colorClass({ color: _fieldValue('color') }) || 'cp-color-dot--none') + '" data-cp-color-preview aria-hidden="true"></span>'
       + '<select class="cp-input" id="cp-f-color" name="cp-f-color" data-cp-field="color">'
       + '<option value=""' + (_fieldValue('color') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.colorDefault', 'Default')) + '</option>'
-      + _colorOptionsHtml(_fieldValue('color')) + '</select></label>'
-      // Reminder: stored on the record and shown as a badge; delivery is the shell's business.
-      + '<label class="cp-field" for="cp-f-remind">'
-      + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
-      + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
-      + '<option value=""' + (_fieldValue('remind') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.remindNone', 'None')) + '</option>'
-      + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
-      + '<option value="morningOf"' + (_fieldValue('remind') === 'morningOf' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindMorningOf', 'Morning of')) + '</option>'
-      + '</select></label>'
+      + _colorOptionsHtml(_fieldValue('color')) + '</select></span></label>'
       + '</div>';
 
     // The optional REAL fields, behind one disclosure. They are the fields the
@@ -1350,9 +1376,19 @@
         + _fieldHtml('distanceKm', 'panel.calendar.fieldDistance', 'Distance (km)', { inputmode: 'decimal', maxlength: 8, range: FIELD_RANGES.distanceKm, ico: FIELD_ICO.distanceKm })
         + _fieldHtml('elevationGain', 'panel.calendar.fieldElevation', 'Elevation gain (m)', { inputmode: 'numeric', maxlength: 7, range: FIELD_RANGES.elevationGain, ico: FIELD_ICO.elevationGain })
         + _fieldHtml('notes', 'panel.calendar.fieldNotes', 'Notes', { maxlength: 2000, ico: FIELD_ICO.notes })
+        // Reminder: stored on the record and shown as a badge; delivery is the
+        // shell's business. It sits in the DETAILS because it is a notification
+        // preference, not one of the facts that puts the trip on the calendar.
+        + '<label class="cp-field" for="cp-f-remind">'
+        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.remind) + '</span>' + _esc(_t('panel.calendar.fieldRemind', 'Remind me')) + '</span>'
+        + '<select class="cp-input" id="cp-f-remind" name="cp-f-remind" data-cp-field="remind">'
+        + '<option value=""' + (_fieldValue('remind') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.remindNone', 'None')) + '</option>'
+        + '<option value="dayBefore"' + (_fieldValue('remind') === 'dayBefore' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindDayBefore', 'Day before')) + '</option>'
+        + '<option value="morningOf"' + (_fieldValue('remind') === 'morningOf' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.remindMorningOf', 'Morning of')) + '</option>'
+        + '</select></label>'
         // Explicit status: overrides date classification.
         + '<label class="cp-field" for="cp-f-status">'
-        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldStatus', 'Status')) + '</span>'
+        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.status) + '</span>' + _esc(_t('panel.calendar.fieldStatus', 'Status')) + '</span>'
         + '<select class="cp-input" id="cp-f-status" name="cp-f-status" data-cp-field="status">'
         + '<option value=""' + (_fieldValue('status') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.statusPlanned', 'Planned')) + '</option>'
         + '<option value="inProgress"' + (_fieldValue('status') === 'inProgress' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.statusInProgress', 'In progress')) + '</option>'
@@ -1361,7 +1397,7 @@
         + '</select></label>'
         // Recurrence rule: stored on the record; occurrence expansion is a follow-up lift.
         + '<label class="cp-field" for="cp-f-recurrence">'
-        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.color) + '</span>' + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
+        + '<span class="cp-field-l"><span class="cp-field-ico" aria-hidden="true">' + _esc(FIELD_ICO.recurrence) + '</span>' + _esc(_t('panel.calendar.fieldRecurrence', 'Repeat')) + '</span>'
         + '<select class="cp-input" id="cp-f-recurrence" name="cp-f-recurrence" data-cp-field="recurrence">'
         + '<option value=""' + (_fieldValue('recurrence') ? '' : ' selected') + '>' + _esc(_t('panel.calendar.recurrenceNone', 'Never')) + '</option>'
         + '<option value="daily"' + (_fieldValue('recurrence') === 'daily' ? ' selected' : '') + '>' + _esc(_t('panel.calendar.recurrenceDaily', 'Daily')) + '</option>'
@@ -1388,7 +1424,13 @@
         ? '<button type="button" class="cp-form-btn cp-form-btn--danger" data-cp-form-delete>'
           + _esc(_t('panel.calendar.futureTripDelete', 'Delete trip')) + '</button>'
         : '')
-      + '<button type="submit" class="cp-add" data-cp-form-save>' + _esc(_formSave) + '</button>'
+      // The action names what it does in the mode it is in: an edit saves changes,
+      // it does not create a second plan.
+      + '<button type="submit" class="cp-add" data-cp-form-save>'
+      + _esc(editing
+        ? _t('panel.calendar.futureTripSaveChanges', 'Save changes')
+        : _t('panel.calendar.futureTripSave', 'Create plan'))
+      + '</button>'
       + '</div>'
       + '</form>';
     return html;
@@ -1932,12 +1974,22 @@
   function _setStatus(slot, status) {
     _closePopovers();
     _status = status;
+    // The row has ONE All chip. It means "every trip", so it clears the date
+    // scope too — otherwise it read as just one of two reset buttons.
+    if (status === 'all') _searchScope = 'all';
+    // "Undated" is a date property, not a status: crossing it with Past/Current/
+    // Upcoming can only ever intersect to nothing. Picking a status clears it.
+    else if (_searchScope === 'undated') _searchScope = 'all';
     _writeState();
     _paint(slot);
   }
   function _setScope(slot, scope) {
     _closePopovers();
     _searchScope = scope;
+    // Undated trips carry no status, so they cannot be Past/Current/Upcoming.
+    // Asking for Undated is asking to see them, so clear the status filter
+    // rather than answering with an empty calendar.
+    if (scope === 'undated') _status = 'all';
     // Clearing the search text when switching to a scope keeps the result set
     // predictable: scope + leftover search text could otherwise show nothing.
     _search = '';
@@ -1994,22 +2046,63 @@
       ? _t('panel.calendar.exported', 'Exported {n} upcoming trip(s) as .ics.').replace('{n}', String(n))
       : _t('panel.calendar.exportNothing', 'No upcoming trip to export.'), n ? 'success' : 'info');
   }
-  /** A standalone print popup: opens a new window carrying ONLY the calendar
-   *  panel (no shell chrome), with print-optimised CSS, and prints it. The old
-   *  `window.print()` printed the whole app page — header, nav, sidebars — which
-   *  squeezed the calendar into nothing and produced a blank-looking PDF. */
+  /** The panel's OWN layout rules, read from the inlined `#cp-css` block.
+   *
+   *  The print document is a NEW window: it inherits nothing from the app. This
+   *  panel's layout — `.cp-grid`, `.cp-week-cells`, `.cp-day` … — lives in
+   *  CalendarPanel.css, which index-shell.html inlines as `<style id="cp-css">`.
+   *  A popup written with only a handful of print overrides therefore stacked
+   *  every day as a block instead of drawing the seven-column grid — the
+   *  "print calendar looks broken" report. Reading the sheet the app is already
+   *  using keeps screen and PDF in step. A host without it (a bare test
+   *  sandbox) gets the two declarations the grid actually needs. */
+  function _panelCss() {
+    try {
+      var doc = (typeof window !== 'undefined' && window.document) || null;
+      var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById('cp-css') : null;
+      if (el && typeof el.textContent === 'string' && el.textContent.trim()) return el.textContent;
+    } catch (_) { /* no host sheet — the fallback below still lays out the grid */ }
+    return [
+      '.cp-grid { display: flex; flex-direction: column; gap: 2px; }',
+      '.cp-dow, .cp-week-cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }',
+    ].join('\n');
+  }
+  /** A standalone print document carrying ONLY the calendar panel (no shell
+   *  chrome). The old `window.print()` printed the whole app page — header,
+   *  nav, sidebars — which squeezed the calendar into nothing and produced a
+   *  blank-looking PDF. */
   function _printHtml() {
     var panel = _shellHtml();
+    var monthLabel = _cursor ? _monthLabel(_cursor.y, _cursor.m) : '';
+    // The document title becomes the default "Save as PDF" filename, so it
+    // names the month being printed instead of every export being "Calendar".
+    var title = _t('panel.calendar.title', 'Calendar') + (monthLabel ? ' — ' + monthLabel : '');
+    var lang = 'en';
+    try {
+      var doc = (typeof window !== 'undefined' && window.document) || null;
+      var rootLang = doc && doc.documentElement && doc.documentElement.lang;
+      if (rootLang) lang = rootLang;
+    } catch (_) { /* keep the English fallback */ }
     var css = [
-      '@page { margin: 14mm; }',
+      _panelCss(),
+      // The popup's screen view IS the sheet of paper about to be saved, so the
+      // print palette is applied here rather than waiting for @media print.
+      'html, body { background: #fff; }',
       'body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; font-size: 12px; }',
       '.cp-panel { background: #fff; color: #000; }',
       '.cp-panel * { color: #000 !important; border-color: #000 !important; }',
-      '.cp-hero-acts, .cp-hero-tools, .cp-offline, .cp-menu-wrap, .cp-daypanel,',
-      '.cp-form, .cp-nav, .cp-picker, .cp-view-toggle { display: none !important; }',
+      // The shell renders BOTH the condensed digest and the full view; on
+      // screen the sheet's `.fullscreen` class swaps them. A printout has no
+      // wrapper to add that class to, so it chose nothing and printed the
+      // digest above the calendar. Pick the full view explicitly.
+      '.cp-panel [data-cp-cond] { display: none !important; }',
+      '.cp-panel .sheet-full-only { display: block !important; }',
+      '.cp-hero-acts, .cp-hero-tools, .cp-chips, .cp-offline, .cp-menu-wrap, .cp-daypanel,',
+      '.cp-form, .cp-nav, .cp-picker, .cp-view-toggle, .cp-search { display: none !important; }',
       '.cp-hero { background: none !important; border: none !important; margin: 0 0 10px 0 !important; padding: 0 !important; }',
       '.cp-hero-title { font-size: 18px; font-weight: bold; }',
       '.cp-hero-sub { font-size: 12px; }',
+      '.cp-body { padding: 4px 0 0 0 !important; }',
       '.cp-grid { gap: 2px; }',
       '.cp-dow, .cp-week-cells { gap: 2px; }',
       '.cp-day { min-height: 70px; padding: 3px; border: 1px solid #000; background: #fff; page-break-inside: avoid; }',
@@ -2023,24 +2116,32 @@
       '.cp-week { gap: 2px; }',
       '.cp-week-cells--tall .cp-day { min-height: 150px; }',
       '.cp-grid--week .cp-week-cells--tall .cp-day { min-height: 180px; }',
+      // Agenda rows are the view in agenda mode; the old print sheet hid them
+      // unconditionally, so "Print calendar" from the agenda printed a title
+      // and nothing else.
+      '.cp-agenda { display: block !important; }',
     ].join('\n');
-    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'
-      + _esc(_t('panel.calendar.title', 'Calendar')) + '</title>'
+    return '<!DOCTYPE html><html lang="' + _escAttr(lang) + '"><head><meta charset="utf-8"><title>'
+      + _esc(title) + '</title>'
       + '<style>' + css + '</style>'
       + '</head><body>' + panel + '</body></html>';
-    return html;
   }
-  function _openPrintPopup(slot) {
-    if (typeof window === 'undefined' || typeof window.open !== 'function') return;
-    var printWin = window.open('', '_blank', 'width=900,height=700');
-    if (!printWin) return;
-    try {
-      printWin.document.open();
-      printWin.document.write(_printHtml());
-      printWin.document.close();
-      printWin.focus();
-      try { printWin.print(); } catch (_) { /* print may be blocked — the window is still usable */ }
-    } catch (_) { /* popup blocked — nothing more we can do */ }
+  /** Hand the document to the app's ONE print owner (`PrintExport`,
+   *  js/print-export.mjs): it waits for the popup's assets to settle before
+   *  firing `print()` (early firing is what produced blank PDFs) and falls
+   *  back to a hidden same-tab iframe when pop-ups are blocked. A failure is
+   *  reported through a toast instead of the old silent no-op. */
+  function _openPrintPopup() {
+    var PE = (typeof window !== 'undefined') ? window.PrintExport : null;
+    if (!PE || typeof PE.openCalendarPdf !== 'function') {
+      _toast(_t('panel.calendar.printUnavailable', 'Printing is unavailable in this build.'), 'warn');
+      return;
+    }
+    var opened = false;
+    try { opened = PE.openCalendarPdf(_printHtml()) === true; } catch (_) { opened = false; }
+    if (!opened) {
+      _toast(_t('panel.calendar.printBlocked', 'Your browser blocked the print window. Allow pop-ups for this site, then try again.'), 'warn');
+    }
   }
   /** The shared create gate + the designer's own mount seam (see the header):
    *  the calendar opens the designer ON THE DAY THE USER CLICKED and writes no
@@ -2095,11 +2196,17 @@
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
     if (hit('[data-cp-today]')) { _goToday(slot, '[data-cp-today]'); return; }
     if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
-    if (hit('[data-cp-print]')) { _menuOpen = false; _paint(slot); _openPrintPopup(slot); return; }
+    if (hit('[data-cp-print]')) { _menuOpen = false; _paint(slot); _openPrintPopup(); return; }
     if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }
     if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1, '[data-cp-next]'); return; }
     if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
-    if ((el = hit('[data-cp-scope]'))) { _setScope(slot, el.getAttribute('data-cp-scope')); return; }
+    if ((el = hit('[data-cp-scope]'))) {
+      // A pressed scope chip clears itself — that is the only way back to
+      // "every date" now that the duplicate All chip is gone.
+      var scope = el.getAttribute('data-cp-scope');
+      _setScope(slot, scope === _searchScope ? 'all' : scope);
+      return;
+    }
     if ((el = hit('[data-cp-day-pick]'))) {
       // Quick-add: tapping an EMPTY day cell (no visible trips that day) opens
       // the future-trip form pre-filled with the tapped date. A cell that holds
@@ -2163,6 +2270,16 @@
     // end of what the user is typing.
     if (fromRange) _setFormField(key, raw);
     else _syncFormRange(key, raw);
+    // The colour preview follows the select without a repaint: a repaint would
+    // rebuild the very control the user just changed.
+    if (key === 'color' && !fromRange) _syncColorPreview(raw);
+  }
+  /** Point the colour field's swatch at the value in the select. Decorative:
+   *  the option text is what names the colour. */
+  function _syncColorPreview(raw) {
+    var dot = _find(_formOverlay, '[data-cp-color-preview]');
+    if (!dot) return;
+    try { dot.className = 'cp-color-dot ' + (_colorClass({ color: raw }) || 'cp-color-dot--none'); } catch (_) { /* a stub element ignores it */ }
   }
   /** Write the draft's value into the field's TEXT control (the slider was used). */
   function _setFormField(key, raw) {

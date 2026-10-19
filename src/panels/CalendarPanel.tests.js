@@ -638,8 +638,9 @@ async function runMonthGridTests(t) {
       const m = btn.match(/data-cp-day-pick="(\d{4}-\d{2}-\d{2})"/);
       if (m && m[1]) {
         const dayMs = new Date(m[1] + 'T00:00:00').getTime();
-        // `< endMs`, not `<=`: the event end is EXCLUSIVE, so this mirrors the
-        // panel's own coverage rule rather than re-deriving an inclusive one.
+        // Strictly BEFORE endMs, never at it: the event end is EXCLUSIVE, so
+        // this mirrors the panel's own coverage rule rather than re-deriving an
+        // inclusive one.
         if (dayMs >= ev.startMs && dayMs < ev.endMs) {
           coveredDays.add(m[1]);
         }
@@ -799,8 +800,8 @@ async function runSpanBarTests(t) {
  *
  *     startMs = Oct 31 00:00      endMs = Nov 1 00:00
  *
- * which is ONE day. Readers that added `+ 1` (or compared `<= endMs`) read that
- * as two, and the user saw "2 days" for a 1-day future trip.
+ * which is ONE day. Readers that added `+ 1` (or compared the end inclusively)
+ * read that as two, and the user saw "2 days" for a 1-day future trip.
  *
  * These assertions pin all three faces of the contract: the COUNT the row states,
  * the DAY the grid paints, and the DAY the status turns over.
@@ -1064,6 +1065,132 @@ async function runFilterTests(t) {
   type('ASCE');
   t.assert(rowsIn(searchSlot) === 1,
     `search is case-insensitive on substrings (Alpine ascent matches "ASCE") (got ${rowsIn(searchSlot)})`);
+}
+
+/**
+ * The hero's filter row: two independent axes, each in its own labelled group,
+ * and exactly ONE "All". The row used to render a status All AND a scope All,
+ * both pressed, both announced as the same control — the duplicate the user
+ * reported. The scope chips now toggle themselves off instead.
+ */
+async function runChipFilterTests(t) {
+  const TRIPS = JSON.stringify([
+    { tripName: 'Alpine ascent', startDate: '2099-06-01', durationDays: 2, activity: 'alpine' },
+    { tripName: 'Desert trek', startDate: '2099-06-20', durationDays: 3, activity: 'desert' },
+    { tripName: 'Someday walk', activity: 'walk' },
+  ]);
+  const { win } = buildSandbox({
+    storage: { td_trips: TRIPS },
+    tripCalendar: {},
+    overrides: { fixedToday: new Date('2099-06-02') },
+  });
+  win.CalendarPanel.readEvents();
+  const slot = buildSlot();
+  win.CalendarPanel.mount(slot);
+  const hero = () => slot.querySelector('[data-cp-hero]')._html;
+
+  // One All chip, in the status group only.
+  t.assert((hero().match(/data-cp-status="all"/g) || []).length === 1,
+    'there is exactly one status All chip');
+  t.assert((hero().match(/data-cp-scope="all"/g) || []).length === 0,
+    'the scope group renders no second "All" chip');
+
+  // Both axes name themselves, so the chips are never an unlabelled soup.
+  t.assert(/class="cp-chip-group" role="group" aria-label="Filter by trip status"/.test(hero()),
+    'the status chips live in a group labelled "Filter by trip status"');
+  t.assert(/class="cp-chip-group" role="group" aria-label="Filter by date"/.test(hero()),
+    'the date chips live in a group labelled "Filter by date"');
+
+  // Drive the panel through the listener the browser uses.
+  const click = (name, value) => dispatchOn(slot, 'click', {
+    target: {
+      closest(sel) {
+        return sel === '[data-cp-' + name + ']'
+          ? { getAttribute: (n) => (n === 'data-cp-' + name ? value : null) }
+          : null;
+      },
+    },
+  });
+  const pressed = (name, value) => new RegExp('data-cp-' + name + '="' + value + '" aria-pressed="true"').test(hero());
+
+  // The one All really means everything: it clears an active date scope too.
+  click('scope', 'thisMonth');
+  t.assert(pressed('scope', 'thisMonth'), 'pressing "This month" marks that scope pressed');
+  click('status', 'all');
+  t.assert(!pressed('scope', 'thisMonth') && pressed('status', 'all'),
+    'the All chip clears the date scope as well as the status filter');
+
+  // Pressing the active scope chip again returns to every date.
+  click('scope', 'thisMonth');
+  click('scope', 'thisMonth');
+  t.assert(!/data-cp-scope="[^"]+" aria-pressed="true"/.test(hero()),
+    'pressing the active scope chip clears it (no scope chip stays pressed)');
+
+  // Undated trips have no status: choosing Undated drops a Past filter that
+  // could only ever intersect to nothing.
+  click('status', 'past');
+  t.assert(pressed('status', 'past'), 'the Past filter is applied');
+  click('scope', 'undated');
+  t.assert(pressed('status', 'all') && pressed('scope', 'undated'),
+    'choosing Undated clears the status filter so the trips are actually shown');
+
+  // And a status filter clears Undated for the same reason.
+  click('status', 'future');
+  t.assert(pressed('status', 'future') && !pressed('scope', 'undated'),
+    'choosing a status clears the Undated scope instead of showing nothing');
+}
+
+/**
+ * Print → PDF. The popup is a NEW document, so it inherits none of the panel's
+ * styles it depends on: the grid layout lives in the inlined `#cp-css` block.
+ * It also renders BOTH the condensed digest and the full view; a printout must
+ * pick the full one, or the digest prints above the calendar.
+ */
+async function runPrintTests(t) {
+  const TRIPS = JSON.stringify([
+    { tripName: 'Alpine ascent', startDate: '2099-06-01', durationDays: 2, activity: 'alpine' },
+  ]);
+  const toasts = [];
+  const sandbox = buildSandbox({
+    storage: { td_trips: TRIPS },
+    tripCalendar: {},
+    showToast: (msg) => toasts.push(msg),
+    overrides: { fixedToday: new Date('2099-06-02') },
+  });
+  const win = sandbox.win;
+  win.document.getElementById = (id) => (id === 'cp-css' ? { textContent: '.cp-marker-print { outline: 1px }' } : null);
+  win.CalendarPanel.readEvents();
+  const slot = buildSlot();
+  win.CalendarPanel.mount(slot);
+
+  let captured = null;
+  win.PrintExport = { openCalendarPdf: (html) => { captured = html; return true; } };
+  const clickPrint = () => dispatchOn(slot, 'click', {
+    target: { closest: (sel) => (sel === '[data-cp-print]' ? { getAttribute: () => null } : null) },
+  });
+  clickPrint();
+
+  t.assert(captured && captured.indexOf('.cp-marker-print') !== -1,
+    'the print document carries the panel stylesheet (the grid layout depends on it)');
+  t.assert(captured && captured.indexOf('.cp-panel [data-cp-cond] { display: none !important; }') !== -1,
+    'the condensed digest is hidden in the print document');
+  t.assert(captured && captured.indexOf('.cp-panel .sheet-full-only { display: block !important; }') !== -1,
+    'the full calendar view is forced visible without a fullscreen wrapper');
+  t.assert(captured && captured.indexOf('.cp-chips') !== -1 && captured.indexOf('.cp-agenda { display: block !important; }') !== -1,
+    'print hides the filter chips and keeps agenda rows printable');
+  const monthLabel = new Date(2099, 5, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  t.assert(captured && captured.indexOf('<title>Calendar — ' + monthLabel) !== -1,
+    'the document title names the printed month (the Save-as-PDF filename)');
+
+  // Failures are reported, never the old silent no-op.
+  win.PrintExport = { openCalendarPdf: () => false };
+  clickPrint();
+  t.assert(toasts.length === 1 && /blocked the print window/.test(toasts[0]),
+    'a blocked print window raises an honest toast');
+  delete win.PrintExport;
+  clickPrint();
+  t.assert(toasts.length === 2 && /unavailable/.test(toasts[1]),
+    'a build without PrintExport says so instead of doing nothing');
 }
 
 // ── empty state and offline notice tests ─────────────────────────────────────
@@ -1560,6 +1687,8 @@ async function run() {
   await tester.group('CalendarPanel.mjs: the exclusive end (a 1-day trip is one day)', runExclusiveEndTests);
   await tester.group('CalendarPanel.mjs: multi-day span bars + the week view', runSpanBarTests);
   await tester.group('CalendarPanel.mjs: status filter and search', runFilterTests);
+  await tester.group('CalendarPanel.mjs: one labelled All, two filter axes', runChipFilterTests);
+  await tester.group('CalendarPanel.mjs: print document', runPrintTests);
   await tester.group('CalendarPanel.mjs: empty state and offline notice', runEmptyStateTests);
   await tester.group('CalendarPanel.mjs: dual-locale parity', runLocaleTests);
   await tester.group('CalendarPanel.mjs: guest widget contract', runGuestWidgetTests);

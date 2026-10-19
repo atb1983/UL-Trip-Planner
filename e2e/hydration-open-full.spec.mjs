@@ -23,6 +23,28 @@
 
 import { test, expect } from '@playwright/test';
 
+/**
+ * The CTA only exists when there IS a plan to widen: with no trip the panel's
+ * footer offers "Plan a trip" instead of widening an empty sheet (that dead end
+ * is why the footer branches). This spec is about the WIDEN control, so it seeds
+ * a created trip — the same shape the layout spec uses.
+ */
+const TRIP = {
+  created: true,
+  createdAt: '2026-10-01T09:00:00Z',
+  tripId: 'e2e-open-full-trip',
+  startDate: '2026-10-24T06:00',
+  endDate: '2026-10-26T18:00',
+  durationDays: 3,
+  origin: 'Boulder, CO',
+  destination: 'Indian Peaks, CO',
+  tripType: 'overnight',
+  durationSource: 'overnight',
+  activity: 'hike',
+  intensity: 'moderate',
+  temperature: 'mild',
+};
+
 /** The harness's boot chrome (onboarding, RPC diagnostics) blocks pointer input. */
 async function dismissOverlays(page) {
   await page.evaluate(() => {
@@ -44,8 +66,11 @@ const sheet = (page) => page.evaluate(() => {
   };
 });
 
-test.describe('Hydration & Nutrition: Open full planner', () => {
-  test('expands the sheet, and keeps working after the panel repaints', async ({ page }) => {
+test.describe('Hydration & Nutrition: full-sheet mount', () => {
+  test('opens on the full sheet, steps the widen CTA aside, and wires the repainted list', async ({ page }) => {
+    await page.addInitScript((trip) => {
+      try { localStorage.setItem('td_shell_designer_draft', JSON.stringify(trip)); } catch (_) { /* storage unavailable */ }
+    }, TRIP);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => !!(window._sharedPanel && window.globalShellMode),
@@ -54,33 +79,33 @@ test.describe('Hydration & Nutrition: Open full planner', () => {
     );
     await dismissOverlays(page);
     await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
-    await page.waitForSelector('#hnp-open-full', { timeout: 15_000 });
-    await page.waitForTimeout(400);
+    await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+    await page.waitForTimeout(500);
 
+    // The panel asks for the full sheet on mount: a plans-and-lists surface in
+    // the ~420px rail was the reported crowding. The CTA that used to widen it
+    // is still in the footer (the shell's ⛶ can shrink the sheet back), but it
+    // cannot be a control here — there is nothing left to expand.
     const before = await sheet(page);
-    expect(before.wrapperClass).not.toContain('fullscreen');
-    expect(before.panelWidth).toBeLessThan(before.viewportWidth - 100);
+    expect(before.wrapperClass).toContain('fullscreen');
+    expect(before.panelWidth).toBe(before.viewportWidth);
+    expect(await page.locator('#hnp-open-full').isVisible()).toBe(false);
 
-    // The panel repaints its body on a store announcement; the CTA is rebuilt.
+    // A store announcement repaints the whole body — every row is a NEW node.
     const repainted = await page.evaluate(() => {
-      const first = document.getElementById('hnp-open-full');
+      const first = document.querySelector('.hnp-idea-main');
       first.__identity = 'original';
       window.dispatchEvent(new CustomEvent('td:meals-changed'));
-      const second = document.getElementById('hnp-open-full');
-      return {
-        replaced: !!second && second !== first && second.__identity === undefined,
-        stillThere: !!second,
-      };
+      const second = document.querySelector('.hnp-idea-main');
+      return { replaced: !!second && second !== first && second.__identity === undefined };
     });
-    expect(repainted.stillThere).toBe(true);
     expect(repainted.replaced,
       'the body was re-created — otherwise this test would measure the node the old code wired').toBe(true);
 
-    await page.locator('#hnp-open-full').click();
-
-    await expect.poll(async () => (await sheet(page)).wrapperClass, { timeout: 5_000 })
-      .toContain('fullscreen');
-    const after = await sheet(page);
-    expect(after.panelWidth).toBe(after.viewportWidth);
+    // The doorway wired per-row must survive that repaint: the re-created row
+    // still opens the meal in the right inspector.
+    await page.locator('.hnp-idea-main').first().click();
+    await expect(page.locator('#shell-inspector .insp-subpanel-overlay[data-subpanel="hnp-detail"]'))
+      .toBeVisible();
   });
 });
