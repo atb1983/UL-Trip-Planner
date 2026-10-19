@@ -936,6 +936,58 @@ works). `Group 4-C2` gained the Spanish "siguiente:" case plus a guard on the mi
   `audit:window-namespace --gate-repo` (stale baselines from earlier passes); `audit:mockup-parity`
   cannot find `proposal/active_trip_3phase_mockup.html` in this checkout.
 
+## AT-2 closed (2026-10-19) — secondary hero chrome is hover-revealed
+
+User request: hide even more not-so-important elements while the hero is at rest. Three nodes join the
+existing chip-row / weather-detail reveal — the **mission-score ring** (`.hr-ring`, 62px KPI disc),
+the **roadmap state sub-lines** (`.ha-ss`), and the **timer sub-label** (`.ha-timer-sub`). The timer
+*value* stays visible (high glance value on a live trip); only the chrome label yields.
+
+Same contract as the chip row: **`visibility` + `pointer-events`, never `display`** — each node keeps
+its own box in flow, so the banner never reflows under the cursor. The score ring was the risky one:
+a 62px box in `.ha-row1-end`, so `display` would have collapsed the row-1 cluster and moved the ⋯ menu
+and the title stack. It stays a keyboard-operable button (`role=button` + `tabindex` + Enter/Space), so
+keyboard users reach it directly and its own focus fires `.at-hero:focus-within`, which reveals it.
+
+Touch devices (`@media (hover: none)`) always get the full reading; `prefers-reduced-motion: reduce`
+drops only the fade. `Group 4-C1` encodes the contract (rest rule names all three targets + inert;
+hover and focus-within rules restore visible/interactive; touch parity; no `display:none` on any of
+the three; reduced-motion drop; score ring still keyboard-operable).
+
+```bash
+node src/views/ActiveTripView.tests.js   # 2357 passed · 25 failed (baseline 2348 · 25, all pre-existing)
+npm run audit:uikit|gas-style|attr-escaping|html-orphans   # all pass
+npm run build && npm run check:public-freshness && npm run check:mirror-pairs   # all pass
+```
+
+Full rationale in `docs/adr-2026-10-19-hero-hover-reveal-secondary-chrome.md`.
+
+### Related repair: `HydrationScenario.mjs` was unparseable (2026-10-19)
+
+While validating this change the dev server reported `unexpected token: ':'` at
+`src/services/HydrationScenario.mjs:133`. The file is byte-identical to HEAD —
+the breakage was introduced by `11f30322` ("HydrationScenario: add veryHard
+tier… fix duplicate exports"), which dropped the `var TEMPERATURES = {`
+declaration line but left the body orphaned after a new `export { … }`
+statement it inserted mid-file. `TEMPERATURES` is exported and read by
+`DEFAULT_TRIP_TEMP_C` and the scenario's temperature resolution, so the module
+would not parse at all.
+
+Fixed by restoring the `var TEMPERATURES = {` declaration (verbatim from the
+prior commit `40a169b6`) and removing the mid-file duplicate `export` block —
+the canonical export block at the end of the module already exports everything
+including `SCENARIO_ALIASES`, which the comment at line 37/111 says is exported
+"via the canonical export block near the end". The duplicate was the reason the
+declaration line had to be relocated: it was inserted between the object's
+body and its closing brace.
+
+`npm run lint` went from 2 parse errors to 0; `public/js/services/HydrationScenario.mjs`
+rebuilds and serves `TEMPERATURES` (cool/mild/warm/hot, `mild.tempC === 22`).
+Two `HydrationScenario.tests.js` assertions still fail ("designer high intensity
+maps to hard", "a run is graded hard from its activity even when the mirror is
+blank (got moderate)") — **pre-existing**, present at `40a169b6` before the
+veryHard change and unrelated to this repair.
+
 ---
 
 ## AT-1 closed (2026-09-13) — the dead focus-card family is gone
