@@ -140,7 +140,18 @@
         var target = event && event.target;
         var btn = (target && typeof target.closest === 'function') ? target.closest('.panel-open-full-btn') : null;
         if (!btn || !btn.id || !Object.prototype.hasOwnProperty.call(wire.ids, btn.id)) return;
-        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        // The fullscreen target is the sheet wrapper. Preferred: the wrapper
+        // that actually holds THIS slot (a second inspector slot would otherwise
+        // be a wrong answer). Fallback: the one active sheet on the page — this
+        // covers a panel mounted outside .rail-sheet-body (a pre-rendered /
+        // modal / inline context) where slotEl.closest() finds nothing. Without
+        // the fallback the CTA silently no-ops and "Open full planner" does
+        // nothing, with no error to point at.
+        var wrapper = (slotEl && typeof slotEl.closest === 'function')
+          ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (!wrapper && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+          wrapper = document.querySelector('.rail-sheet-wrapper');
+        }
         if (wrapper) wrapper.classList.add('fullscreen');
         var cb = wire.afterToggle[btn.id];
         if (typeof cb === 'function') setTimeout(cb, 350);

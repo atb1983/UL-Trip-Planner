@@ -647,6 +647,36 @@ let afterToggleCalls = 0;
   sheet.classes.clear();
   clickOn('some-other-panel-cta');
   assert.ok(!sheet.classes.has('fullscreen'), 'a CTA from another panel is not answered by this slot');
+
+  // The fallback: a slot mounted OUTSIDE a .rail-sheet-wrapper (a pre-rendered
+  // panel, a modal, an inline context) — slotEl.closest() finds nothing, so
+  // the handler resolves the active sheet from the sandbox document instead.
+  // Without this the CTA silently no-ops and "Open full planner" does nothing.
+  const docSheet = { classes: new Set(), classList: { add(c) { docSheet.classes.add(c); }, contains(c) { return docSheet.classes.has(c); } } };
+  const docSlot = {
+    closest() { return null; },
+    addEventListener(type, fn) { docListeners.push({ type, fn }); },
+    querySelector() { return null; },
+  };
+  const docListeners = [];
+  S.wireOpenFullBtn(docSlot, 'hnp-open-full');
+  assert.strictEqual(docListeners.length, 1, 'the fallback slot also wires one delegated listener');
+  const docClick = (id) => docListeners[0].fn({
+    target: { closest: (sel) => (sel === '.panel-open-full-btn' && id ? { id } : null) },
+  });
+  // The handler resolves the wrapper through the sandbox document when
+  // slotEl.closest() comes up empty — point it at our sheet.
+  const realQuery = win.document.querySelector.bind(win.document);
+  win.document.querySelector = (sel) => (sel === '.rail-sheet-wrapper' ? docSheet : realQuery(sel));
+  try {
+    docClick('hnp-open-full');
+    assert.ok(docSheet.classes.has('fullscreen'), 'a slot outside the wrapper still expands the active sheet via the document fallback');
+    docSheet.classes.clear();
+    docClick('some-other-panel-cta');
+    assert.ok(!docSheet.classes.has('fullscreen'), 'the fallback still rejects CTAs this slot did not wire');
+  } finally {
+    win.document.querySelector = realQuery;
+  }
 }
 
 setTimeout(function () {
