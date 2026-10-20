@@ -81,7 +81,10 @@
   // How the meal plan is laid out (session only): one section per meal time, or
   // one section per trip day. A view choice — it never changes what is stored.
   var _groupBy = 'slot';   // slot | day
-  var _mode = 'blend';   // blend | myMealsOnly — controls idea source filtering in the Plan tab'
+  // Which ideas the Plan offers: everything the planner ranked ('blend'), only
+  // the user's own meals ('myMealsOnly'), or only the bundled recommendations.
+  // Filtering happens in _slotListHtml on EVERY render — see _modeAllows.
+  var _mode = 'blend';   // blend | myMealsOnly | recommendations
   // ── No-trip SIMULATOR (session only) ────────────────────────────────────
   // Without a created trip the panel used to be a dead end: targets dashed out
   // and only the library to manage. The simulator gives it a live plan from
@@ -231,16 +234,33 @@
    * in an otherwise Spanish library — the copy was editable only in English.
    * Tags and temperatures come along for the same reason (they are part of the
    * meal's identity and would silently vanish from a duplicated variant).
+   *
+   * `opts.asIs` keeps the original name. "Save to My meals" uses it: that is the
+   * user adopting a recommendation into their library, not copying one of their
+   * own meals, so "Oats & nuts (copy)" would label their first saved meal as a
+   * duplicate of something they had never owned.
    */
-  function _duplicateMeal(meal) {
+  function _duplicateMeal(meal, opts) {
     var M = _meals();
     if (!M || typeof M.addMeal !== 'function' || !meal) return null;
+    var asIs = !!(opts && opts.asIs);
     var suffix = _t('panel.hydrationNutrition.copySuffix', '{name} (copy)');
-    function sideOf(locale, fallback) {
+    /**
+     * One locale side of the copy.
+     *
+     * `required` is what keeps a translation HONEST: a meal with no Spanish
+     * side must not gain `es: { name: 'Untitled meal (copy)' }`, which is a
+     * Spanish recipe the user can neither read nor edit (the editor only writes
+     * `en`). The English side is required — the store rejects a meal without a
+     * name.
+     */
+    function sideOf(locale, fallback, required) {
       var s = (meal[locale] && typeof meal[locale] === 'object') ? meal[locale] : null;
       var base = (s && s.name) || fallback || '';
+      if (!base && !required) return null;
+      var baseName = base || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
       return {
-        name: suffix.replace('{name}', base || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal')),
+        name: asIs ? baseName : suffix.replace('{name}', baseName),
         desc: (s && s.desc) || '',
         ingredients: (s && s.ingredients) || [],
         steps: (s && s.steps) || [],
@@ -249,10 +269,12 @@
     var payload = {
       slot: meal.slot, kind: meal.kind, kcal: meal.kcal, grams: meal.grams, icon: meal.icon,
       tags: meal.tags || [], temps: meal.temps || [],
-      en: sideOf('en', meal.en && meal.en.name),
+      // Bundled meals carry `en`/`es`; a flat `name` is the fallback for a meal
+      // built elsewhere (and for the fixtures the tests use).
+      en: sideOf('en', (meal.en && meal.en.name) || meal.name, true),
     };
-    var es = sideOf('es', meal.es && meal.es.name);
-    if (es.name) payload.es = es;
+    var es = sideOf('es', meal.es && meal.es.name, false);
+    if (es && es.name) payload.es = es;
     try { return M.addMeal(payload); } catch (_) { return null; }
   }
 
@@ -682,6 +704,25 @@
   }
 
   /**
+   * The library's empty state.
+   *
+   * It used to state the problem and stop: a new user landing on "No meals of
+   * your own yet" had the Add-meal button in the hero, one tab away and easy to
+   * miss. Both actions that sentence implies are here — write the first meal,
+   * or read the recommendations the Plan already ranked.
+   */
+  function _libraryEmptyHtml() {
+    return '<div class="hnp-empty hnp-empty--cta">' +
+      '<span>' + _esc(_t('panel.hydrationNutrition.libraryEmpty', 'No meals of your own yet — Add meal creates one you can plan with.')) + '</span>' +
+      '<span class="hnp-empty-acts">' +
+        '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
+          _esc(_t('panel.hydrationNutrition.addFirstMeal', 'Add your first meal')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-go-tab="plan">' +
+          _esc(_t('panel.hydrationNutrition.browseRecommendations', 'See recommendations')) + '</button>' +
+      '</span></div>';
+  }
+
+  /**
    * The user's OWN meals — the only entries the store lets this panel write.
    * Rendered in every state: managing the library is not trip work, so it must
    * stay available when there is no trip to plan for.
@@ -693,8 +734,7 @@
     var title = _t('panel.hydrationNutrition.libraryTitle', 'My meals');
     var meta = mine.length ? '<strong class="hnp-card-meta">' + mine.length + '</strong>' : '';
     if (!mine.length) {
-      return _cardHtml('library', title, meta,
-        '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.libraryEmpty', 'No meals of your own yet — Add meal creates one you can plan with.')) + '</div>');
+      return _cardHtml('library', title, meta, _libraryEmptyHtml());
     }
     // Toolbar: search + slot filter appear once the list is long enough to
     // scan; import/export are always available (they are how the library
@@ -759,8 +799,7 @@
             _svgIcon('svgTrash', '✕') + '</button>' +
         '</span></div>';
     }
-    return _cardHtml('library', title, meta, body ||
-      '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.libraryEmpty', 'No meals of your own yet — Add meal creates one you can plan with.')) + '</div>');
+    return _cardHtml('library', title, meta, body || _libraryEmptyHtml());
   }
 
   /** Is the pack's plugin available on this surface? */
@@ -845,20 +884,9 @@
       var useStore = _meals();
       uses = (useStore && typeof useStore.tripsUsingMeal === 'function') ? useStore.tripsUsingMeal(meal.id).length : 0;
     } catch (_) { uses = 0; }
-    // Global pantry consideration (td_meal_pantry_global): check if meal is owned globally
-    // When implemented, merge global pantry with per-trip pantry to determine ownership
-    var globalUses = 0;
-    try {
-      // TODO: when global pantry store is available, check for global ownership
-      // var globalStore = ...; // globalStore.tripsUsingMeal or similar
-      // globalUses = globalStore ? globalStore.tripsUsingMeal(meal.id).length : 0;
-    } catch (_) { globalUses = 0; }
     if (uses > 0) {
       body += '<div class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.usedInTrips', 'Used in {n} trips')
         .replace('{n}', String(uses))) + '</div>';
-    }
-    if (globalUses > 0) {
-      body += '<div class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.globalPantry', 'In your cupboard (global)')) + '</div>';
     }
     // THREE controls at most, one of them the ⋯ menu: six equal-weight buttons
     // in a 420px pane made the sheet a wall of chrome, and Pin next to Delete
@@ -867,6 +895,14 @@
     var menuItems = '';
     menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
       '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>';
+    // Adopting a recommendation into the library is a DIFFERENT action from
+    // duplicating one of your own meals: the bundled meal keeps its (possibly
+    // translated) name, and the user gains something they can edit. Without
+    // this the only route was Plan → add → My meals → duplicate.
+    if (!meal.userOwned) {
+      menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
+        '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
+    }
     if (_hasTrip() && packAvailable) {
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-pack="' + _esc(meal.id) + '"' +
         (inPack ? ' disabled' : '') + '>' +
@@ -960,8 +996,8 @@
   }
 
   /**
-   * The plan's own toolbar: how to arrange it (meal time or day), a search, a
-   * tag filter and the sort order.
+   * The plan's own toolbar: how to arrange it (meal time or day), a search, the
+   * idea source (blend / my meals / recommendations) and the sort order.
    *
    * The group-by control used to live in the hero's ⋯ menu, where it read as a
    * setting rather than a view and nobody found it. It is also the FIRST thing
@@ -1002,15 +1038,50 @@
           _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
       '</select>' +
       '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.planMode', 'Plan mode')) + '">' +
+        _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
         '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
           _esc(_t('panel.hydrationNutrition.modeBlend', 'Blend')) + '</option>' +
         '<option value="myMealsOnly"' + (_mode === 'myMealsOnly' ? ' selected' : '') + '>' +
           _esc(_t('panel.hydrationNutrition.modeMyMealsOnly', 'My meals only')) + '</option>' +
+        '<option value="recommendations"' + (_mode === 'recommendations' ? ' selected' : '') + '>' +
+          _esc(_t('panel.hydrationNutrition.modeRecommendations', 'Recommendations only')) + '</option>' +
       '</select>' +
       '</div>' +
       '</div>';
     return h;
+  }
+
+  /**
+   * Does the Plan's source mode admit this meal?
+   *
+   * The mode is a SOURCE filter (mine vs the bundled recommendations), not a
+   * quality filter: "My meals only" must not quietly also claim the user's
+   * meals are the planner's best fit, and "Recommendations only" must not hide
+   * a recommendation the user has already saved a copy of under their own id.
+   */
+  function _modeAllows(meal) {
+    if (!meal) return false;
+    if (_mode === 'myMealsOnly') return meal.userOwned === true;
+    if (_mode === 'recommendations') return meal.userOwned !== true;
+    return true;
+  }
+
+  /** Is there at least one idea the current mode admits, anywhere in the plan? */
+  function _hasAnyIdea(plan) {
+    var slots = (plan && plan.slots) || [];
+    for (var i = 0; i < slots.length; i++) {
+      var ideas = (slots[i] && slots[i].ideas) || [];
+      for (var j = 0; j < ideas.length; j++) {
+        if (_modeAllows(ideas[j] && ideas[j].meal)) return true;
+      }
+    }
+    return false;
+  }
+
+  function _modeEmptyCopy() {
+    return _mode === 'myMealsOnly'
+      ? _t('panel.hydrationNutrition.modeEmptyOwn', 'None of your own meals are in this plan yet — save one and it will show up here.')
+      : _t('panel.hydrationNutrition.modeEmptyRecs', 'No recommendations are left in this plan — it is all your own meals.');
   }
 
   /**
@@ -1024,15 +1095,34 @@
    */
   function _slotsHtml(plan) {
     var days = Math.max(1, Number(plan.days) || 1);
+    // A source mode that hides EVERY suggestion is not an empty library: name
+    // the filter that is on and give the one tap back. Without this, "My meals
+    // only" on a fresh account painted three identical "nothing here" boxes and
+    // the only way out was a select most users never look at.
+    if (_mode !== 'blend' && !_hasAnyIdea(plan)) {
+      return '<div class="hnp-empty hnp-empty--cta">' +
+        '<span>' + _esc(_modeEmptyCopy()) + '</span>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-mode-reset="1">' +
+          _esc(_t('panel.hydrationNutrition.showAllMeals', 'Show all meals')) + '</button>' +
+        '</div>';
+    }
     // The simulator has no stored day plan, so it always shows meal times: a
     // "Day" section there would claim a plan the store does not hold.
     if (_hasTrip() && _groupBy === 'day' && days > 1) {
       var h = '';
       for (var d = 0; d < days; d++) {
+        var assigned = _dayAssignHtml(d, days);
         h += '<div class="hnp-day">' +
           '<div class="hnp-day-head">' +
             '<span class="hnp-day-name">' + _esc(_t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(d + 1))) + '</span>' +
             '<span class="hnp-day-kcal">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(plan.kcalPerDay))) + '</span>' +
+            // What the day already holds, in the header: the per-day sum sits
+            // under the rows, which is off-screen on a five-day plan.
+            (assigned.servings > 0
+              ? '<span class="hnp-day-total">' +
+                  _esc(_t('panel.hydrationNutrition.dayServings', '{n} servings').replace('{n}', String(assigned.servings))) +
+                '</span>'
+              : '') +
             // The day's own fast path: assign the planner's best pick for each
             // meal time in one tap, instead of opening three lists on a phone.
             '<button type="button" class="hnp-day-fill" data-hnp-fill-day="' + d + '"' +
@@ -1040,7 +1130,7 @@
               ' aria-label="' + _esc(_t('panel.hydrationNutrition.fillDayAria', 'Fill day {n} with the best options').replace('{n}', String(d + 1))) + '">' +
               '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.fillDay', 'Fill day')) + '</button>' +
           '</div>' +
-          _dayAssignHtml(d, days) +
+          assigned.html +
           '<details class="hnp-day-add"><summary>' +
             '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addAMeal', 'Add a meal')) +
           '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d) + '</div></details>' +
@@ -1055,6 +1145,9 @@
    * One day's assigned servings, with steppers that write THAT day (the store
    * keeps the trip total equal to the sum, so shopping and the coverage bar
    * follow). An empty day says so plainly rather than showing a zero.
+   *
+   * Returns `{ html, servings }`: the day header prints the count, and reading
+   * the day plan twice to get it would be two parses of the same document.
    */
   function _dayAssignHtml(dayIndex, days) {
     var M = _meals();
@@ -1090,11 +1183,17 @@
         '</span></div>';
     }
     if (!rows) {
-      return '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.dayEmpty', 'Nothing assigned to this day yet — add a meal below.')) + '</div>';
+      return {
+        html: '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.dayEmpty', 'Nothing assigned to this day yet — add a meal below.')) + '</div>',
+        servings: 0,
+      };
     }
-    return '<div class="hnp-day-assign">' + rows + '</div>' +
-      '<div class="hnp-day-sum">' + _esc(_t('panel.hydrationNutrition.daySum', '{servings} servings · {kcal} kcal on this day')
-        .replace('{servings}', String(servings)).replace('{kcal}', kcal.toLocaleString())) + '</div>';
+    return {
+      html: '<div class="hnp-day-assign">' + rows + '</div>' +
+        '<div class="hnp-day-sum">' + _esc(_t('panel.hydrationNutrition.daySum', '{servings} servings · {kcal} kcal on this day')
+          .replace('{servings}', String(servings)).replace('{kcal}', kcal.toLocaleString())) + '</div>',
+      servings: servings,
+    };
   }
 
   /**
@@ -1189,16 +1288,17 @@
       }
       // The search filter runs AFTER the ranking and the rotation, so the
       // first row is still the best match of what the user asked for.
-      if (filtered) {
-        ideas = ideas.filter(function (idea) {
-          var meal = idea && idea.meal;
-          if (!meal) return false;
-          if (query && _mealDisplayName(meal).toLowerCase().indexOf(query) === -1) return false;
-          // Mode filter: blend shows all, myMealsOnly shows only user-owned
-          if (_mode === 'myMealsOnly' && !meal.userOwned) return false;
-          return true;
-        });
-      }
+      //
+      // The SOURCE MODE is independent of the search and runs on every render.
+      // It used to sit inside this branch, which is how a control labelled "My
+      // meals only" did nothing until the user also typed a query.
+      ideas = ideas.filter(function (idea) {
+        var meal = idea && idea.meal;
+        if (!meal) return false;
+        if (!_modeAllows(meal)) return false;
+        if (query && _mealDisplayName(meal).toLowerCase().indexOf(query) === -1) return false;
+        return true;
+      });
       // "Add the best option" — one tap for the planner's own recommendation,
       // at the servings it computed to hit the slot's target. Picked BEFORE the
       // sort, so changing the display order does not change the recommendation.
@@ -1228,9 +1328,17 @@
         '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span>' +
         addBest + '</div>';
       if (!ideas.length) {
-        h += '<div class="hnp-empty">' + _esc(filtered
+        // Name the filter that emptied the slot. "Nothing in your library for
+        // this slot yet" is wrong when the library HAS meals and the source
+        // mode excluded them.
+        var emptyCopy = filtered
           ? _t('panel.hydrationNutrition.planNoMatch', 'No meals match this search.')
-          : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')) + '</div>';
+          : (_mode === 'myMealsOnly'
+              ? _t('panel.hydrationNutrition.planNoOwnMeals', 'No meals of your own for this meal time yet.')
+              : (_mode === 'recommendations'
+                  ? _t('panel.hydrationNutrition.planNoRecommendations', 'No recommendations left for this meal time.')
+                  : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')));
+        h += '<div class="hnp-empty">' + _esc(emptyCopy) + '</div>';
       } else {
         h += '<div class="hnp-ideas">';
         for (var j = 0; j < ideas.length; j++) {
@@ -1727,7 +1835,12 @@
           '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.simPlanMeta', '{days} days · {kcal} kcal a day')
             .replace('{days}', String(Math.max(1, Number(plan.days) || 1)))
             .replace('{kcal}', (Number(plan.kcalPerDay) || 0).toLocaleString())) + '</strong>',
-          _slotsHtml(plan));
+          // The simulator's ＋ controls are not rendered at all (a disabled
+          // control invites a tap that never explains itself), so the reason is
+          // stated once, above the list, instead of per row.
+          '<div class="hnp-hint hnp-plan-preview">' +
+            _esc(_t('panel.hydrationNutrition.simPreviewNote', 'Preview only — plan a trip to add these meals.')) +
+          '</div>' + _slotsHtml(plan));
       } else if (result.reason === 'engine-missing') {
         h += _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'), '',
           '<div class="hnp-hint">' + _esc(_engineLoad === 'failed'
@@ -2080,13 +2193,29 @@
     }
     var en = (meal && meal.en) || {};
     var nameVal = en.name || (meal && meal.name) || '';
-    var slots = ['breakfast', 'trail', 'dinner'];
-    var slotOptions = slots.map(function (s) {
-      return '<option value="' + s + '"' + ((meal && meal.slot) === s || (!meal && s === 'breakfast') ? ' selected' : '') + '>' +
-        _esc(_slotName(s)) + '</option>';
-    }).join('');
     var kind = (meal && meal.kind) === 'hot' ? 'hot' : 'cold';
     var slotVal = (meal && meal.slot) || 'breakfast';
+    /**
+     * Slot and kind as PILL PICKERS, built from real radio inputs.
+     *
+     * Three slots and two kinds are a choice, not a form field: a `<select>`
+     * hides the alternatives behind a tap that opens a platform menu. Native
+     * radios inside a named group keep the arrow-key behaviour, the form
+     * submission and the screen-reader group announcement, which a row of
+     * buttons with `aria-pressed` would all have to re-implement.
+     */
+    var slotPicks = ['breakfast', 'trail', 'dinner'].map(function (s) {
+      return '<input type="radio" id="hnp-m-slot-' + s + '" name="hnp-m-slot" value="' + s + '"' +
+        (slotVal === s ? ' checked' : '') + ' />' +
+        '<label for="hnp-m-slot-' + s + '">' + _esc(_slotName(s)) + '</label>';
+    }).join('');
+    var kindPicks = ['cold', 'hot'].map(function (k) {
+      return '<input type="radio" id="hnp-m-kind-' + k + '" name="hnp-m-kind" value="' + k + '"' +
+        (kind === k ? ' checked' : '') + ' />' +
+        '<label for="hnp-m-kind-' + k + '">' +
+          _esc(k === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) +
+        '</label>';
+    }).join('');
     var iconVal = (meal && meal.icon) || '';
     // A row of usual suspects instead of a bare text box for one emoji — the
     // field stays free-text (a custom glyph is still allowed), these are the
@@ -2116,13 +2245,10 @@
           ' placeholder="' + _esc(_t('panel.hydrationNutrition.fieldNameHint', 'e.g. Overnight oats & nut butter')) + '"' +
           ' value="' + _esc(nameVal) + '" /></label>' +
       '<div class="hnp-field-row">' +
-        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSlot', 'When')) + '</span>' +
-          '<select id="hnp-m-slot">' + slotOptions + '</select></label>' +
-        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldKind', 'Type')) + '</span>' +
-          '<select id="hnp-m-kind">' +
-            '<option value="cold"' + (kind === 'cold' ? ' selected' : '') + '>' + _esc(_t('panel.hydrationNutrition.kindCold', 'Cold meal')) + '</option>' +
-            '<option value="hot"' + (kind === 'hot' ? ' selected' : '') + '>' + _esc(_t('panel.hydrationNutrition.kindHot', 'Hot meal')) + '</option>' +
-          '</select></label>' +
+        '<div class="hnp-field"><span id="hnp-m-slot-label">' + _esc(_t('panel.hydrationNutrition.fieldSlot', 'When')) + '</span>' +
+          '<div class="hnp-pick" role="radiogroup" aria-labelledby="hnp-m-slot-label">' + slotPicks + '</div></div>' +
+        '<div class="hnp-field"><span id="hnp-m-kind-label">' + _esc(_t('panel.hydrationNutrition.fieldKind', 'Type')) + '</span>' +
+          '<div class="hnp-pick" role="radiogroup" aria-labelledby="hnp-m-kind-label">' + kindPicks + '</div></div>' +
       '</div>' +
       '<div class="hnp-field-row">' +
         '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldKcal', 'kcal per serving')) + '</span>' +
@@ -2147,15 +2273,27 @@
             _esc(_t('panel.hydrationNutrition.fieldIconCustom', 'Or type one')) + '</span>' +
             '<input id="hnp-m-icon" type="text" maxlength="8" autocomplete="off" value="' + _esc(iconVal) + '" /></label>' +
         '</div></div>' +
-      '<div class="hnp-form-sec"><span>' + _esc(_t('panel.hydrationNutrition.sectionRecipe', 'Recipe')) + '</span></div>' +
-      '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIngredients', 'Ingredients — one per line')) + '</span>' +
-        '<textarea id="hnp-m-ing" rows="3" placeholder="' +
-          _esc(_t('panel.hydrationNutrition.fieldIngredientsHint', '60 g rolled oats · 2 tbsp nut butter')) + '">' +
-          _esc((en.ingredients || []).join('\n')) + '</textarea></label>' +
-      '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSteps', 'Method — one step per line')) + '</span>' +
-        '<textarea id="hnp-m-steps" rows="3" placeholder="' +
-          _esc(_t('panel.hydrationNutrition.fieldStepsHint', 'Mix everything in a jar · Leave overnight')) + '">' +
-          _esc((en.steps || []).join('\n')) + '</textarea></label>' +
+      // The recipe is optional depth, not part of "add a quick meal": name,
+      // numbers, slot and icon are the essentials. It stays one tap away and
+      // opens by default when EDITING (an existing meal has a recipe, and the
+      // user opened the dialog to change it).
+      '<details class="hnp-recipe"' + (isEdit ? ' open' : '') + '>' +
+        '<summary class="hnp-form-sec">' +
+          '<span class="hnp-recipe-caret" aria-hidden="true">▸</span>' +
+          '<span>' + _esc(_t('panel.hydrationNutrition.sectionRecipe', 'Recipe')) + '</span>' +
+          '<span class="hnp-recipe-opt">' + _esc(_t('panel.hydrationNutrition.recipeOptional', 'optional')) + '</span>' +
+        '</summary>' +
+        '<div class="hnp-recipe-body">' +
+          '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIngredients', 'Ingredients — one per line')) + '</span>' +
+            '<textarea id="hnp-m-ing" rows="3" placeholder="' +
+              _esc(_t('panel.hydrationNutrition.fieldIngredientsHint', '60 g rolled oats · 2 tbsp nut butter')) + '">' +
+              _esc((en.ingredients || []).join('\n')) + '</textarea></label>' +
+          '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSteps', 'Method — one step per line')) + '</span>' +
+            '<textarea id="hnp-m-steps" rows="3" placeholder="' +
+              _esc(_t('panel.hydrationNutrition.fieldStepsHint', 'Mix everything in a jar · Leave overnight')) + '">' +
+              _esc((en.steps || []).join('\n')) + '</textarea></label>' +
+        '</div>' +
+      '</details>' +
       '<div class="hnp-form-err" id="hnp-m-err" role="status" aria-live="polite"></div>' +
       '<div class="hnp-form-acts">' +
         '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-form-cancel="1">' +
@@ -2180,6 +2318,15 @@
     var close = function () { try { window.globalCloseSharedModal('hnp-meal-dialog'); } catch (_) { /* already gone */ } };
     var val = function (id) { var el = overlay.querySelector('#' + id); return el ? String(el.value || '') : ''; };
     /**
+     * The checked value of a radio group. Slot and kind are native radios (a
+     * pill picker for a three-way choice), so they are read by NAME rather than
+     * by the hidden input a button-based picker would have needed.
+     */
+    var choice = function (name, fallback) {
+      var checked = overlay.querySelector('input[name="' + name + '"]:checked');
+      return checked ? String(checked.value || '') : (fallback || '');
+    };
+    /**
      * Mirror the typed meal back at the top of the form — the icon, the name,
      * the slot/type line and the kcal chip. It is what makes the dialog read as
      * "this meal" while filling it in instead of as an unlabelled spreadsheet.
@@ -2192,8 +2339,8 @@
       if (nameEl) nameEl.textContent = val('hnp-m-name').trim() || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
       var metaEl = overlay.querySelector('#hnp-m-preview-meta');
       if (metaEl) {
-        metaEl.textContent = _slotName(val('hnp-m-slot') || 'breakfast') + ' · ' +
-          (val('hnp-m-kind') === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal'));
+        metaEl.textContent = _slotName(choice('hnp-m-slot', 'breakfast')) + ' · ' +
+          (choice('hnp-m-kind', 'cold') === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal'));
       }
       var kcal = Math.round(Number(val('hnp-m-kcal')));
       var kcalEl = overlay.querySelector('#hnp-m-preview-kcal');
@@ -2231,8 +2378,8 @@
       if (!isFinite(kcal) || kcal < 1 || kcal > 10000) return fail(_t('panel.hydrationNutrition.errKcal', 'Enter calories between 1 and 10000.'), 'hnp-m-kcal');
       if (!isFinite(grams) || grams < 1 || grams > 5000) return fail(_t('panel.hydrationNutrition.errGrams', 'Enter a weight between 1 and 5000 g.'), 'hnp-m-grams');
       var patch = {
-        slot: val('hnp-m-slot') || 'breakfast',
-        kind: val('hnp-m-kind') === 'hot' ? 'hot' : 'cold',
+        slot: choice('hnp-m-slot', 'breakfast') || 'breakfast',
+        kind: choice('hnp-m-kind', 'cold') === 'hot' ? 'hot' : 'cold',
         kcal: kcal,
         grams: grams,
         icon: val('hnp-m-icon').trim(),
@@ -2556,6 +2703,39 @@
         refresh();
         return;
       }
+      // Adopt a bundled recommendation into the library. Same store call as
+      // Duplicate, but the NAME is kept: this is the user saving a meal they
+      // did not write, not copying one they did.
+      var saveCopyBtn = target.closest('[data-hnp-save-copy]');
+      if (saveCopyBtn) {
+        var saveSrc = _mealById(saveCopyBtn.getAttribute('data-hnp-save-copy'));
+        var savedCopy = _duplicateMeal(saveSrc, { asIs: true });
+        if (savedCopy) {
+          _selectedMealId = savedCopy.id;
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.savedToMyMeals', 'Saved to My meals'), 'success');
+          }
+        }
+        refresh();
+        return;
+      }
+      // The source mode's own way out: when a mode hides every idea the plan
+      // offers this button, so the empty state is never a dead end.
+      if (target.closest('[data-hnp-mode-reset]')) {
+        _mode = 'blend';
+        // Only the plan body is repainted, so the toolbar's select has to be
+        // brought back in line by hand — otherwise the control would keep
+        // showing the mode that was just left.
+        var modeSel = slotEl.querySelector('[data-hnp-plan-mode]');
+        if (modeSel) modeSel.value = 'blend';
+        _applyPlanFilter(slotEl);
+        return;
+      }
+      var goTabBtn = target.closest('[data-hnp-go-tab]');
+      if (goTabBtn) {
+        applyTab(goTabBtn.getAttribute('data-hnp-go-tab') || 'plan', goTabBtn);
+        return;
+      }
       // Shopping list bulk actions.
       if (target.closest('[data-hnp-copy-list]')) {
         var copyStore = _meals();
@@ -2839,6 +3019,16 @@
       if (sortSelect) {
         _planSort = String(sortSelect.value || 'fit');
         refresh();
+        return;
+      }
+      // The Plan's idea source. The toolbar lives OUTSIDE `[data-hnp-plan-body]`
+      // (see _applyPlanFilter), so only the lists are repainted and the select
+      // keeps its focus and its own value.
+      var planModeSelect = target.closest('[data-hnp-plan-mode]');
+      if (planModeSelect) {
+        var wanted = String(planModeSelect.value || 'blend');
+        _mode = (wanted === 'myMealsOnly' || wanted === 'recommendations') ? wanted : 'blend';
+        _applyPlanFilter(slotEl);
       }
     };
     // WAI-ARIA tabs: Left/Right wrap between the two, Home/End jump. The keys

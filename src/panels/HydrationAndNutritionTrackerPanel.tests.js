@@ -1046,6 +1046,202 @@ tester.group('plan toolbar: search and sort narrow the OFFERED meals', (t) => {
     'the sort choice survives the repaint');
 });
 
+/**
+ * A plan where the SAME slot offers one of the user's meals and one bundled
+ * recommendation. The two are distinguished only by `userOwned` — which is the
+ * point of the test: the source filter must read that flag and nothing else.
+ */
+function mkMixedPlan() {
+  const mine = { id: 'u_1', name: 'My stew', icon: '🍲', userOwned: true };
+  const theirs = { id: 'oat', name: 'Oats & nuts', icon: '🥣' };
+  return {
+    days: 1,
+    kcalPerDay: 2350,
+    chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+    slots: [
+      { key: 'breakfast', kcalTarget: 700, ideas: [
+        { meal: mine, fit: 'spot', servings: 1, kcalTotal: 600, needsFuel: false },
+        { meal: theirs, fit: 'close', servings: 1, kcalTotal: 500, needsFuel: false },
+      ] },
+      { key: 'trail', kcalTarget: 900, ideas: [] },
+      { key: 'dinner', kcalTarget: 750, ideas: [] },
+    ],
+  };
+}
+
+tester.group('plan mode: the source filter runs without a search query', (t) => {
+  const mine = { id: 'u_1', name: 'My stew', icon: '🍲', userOwned: true };
+  const theirs = { id: 'oat', name: 'Oats & nuts', icon: '🥣' };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ listLibrary() { return [mine, theirs]; }, listUserMeals() { return [mine]; } }),
+      MealPlanner: mkMealPlanner(() => mkMixedPlan()),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-plan-mode="1"') !== -1 && html.indexOf('value="recommendations"') !== -1,
+    'the toolbar offers all three sources');
+  t.assert(html.indexOf('data-hnp-select="u_1"') !== -1 && html.indexOf('data-hnp-select="oat"') !== -1,
+    'blend (the default) offers both');
+
+  const slot = mkFilterSlot();
+  api.mount(slot);
+  const pickMode = function (value) {
+    slot.handlers.input({ target: { value: value, closest: (sel) => (sel === '[data-hnp-plan-mode]' ? { value: value } : null) } });
+  };
+  pickMode('myMealsOnly');
+  t.assert(slot.body.innerHTML.indexOf('data-hnp-select="u_1"') !== -1 &&
+    slot.body.innerHTML.indexOf('data-hnp-select="oat"') === -1,
+    'my meals only hides the bundled recommendations with NO search typed');
+  pickMode('recommendations');
+  t.assert(slot.body.innerHTML.indexOf('data-hnp-select="oat"') !== -1 &&
+    slot.body.innerHTML.indexOf('data-hnp-select="u_1"') === -1,
+    'recommendations only hides the user\u2019s own meals');
+  t.assert(slot.body.innerHTML.indexOf('No recommendations left for this meal time.') !== -1,
+    'and a slot it empties says which filter did it, not "no meals match this search"');
+  pickMode('blend');
+  t.assert(slot.body.innerHTML.indexOf('data-hnp-select="u_1"') !== -1 &&
+    slot.body.innerHTML.indexOf('data-hnp-select="oat"') !== -1,
+    'blend brings both sources back');
+});
+
+tester.group('plan mode: a filter that hides everything offers the way back', (t) => {
+  const body = { innerHTML: '' };
+  const modeSelect = { value: 'blend' };
+  const slot = mkSlot();
+  slot.querySelector = function (sel) {
+    if (sel === '[data-hnp-plan-body]') return body;
+    if (sel === '[data-hnp-plan-mode]') return modeSelect;
+    return null;
+  };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      // No user meals at all, so "My meals only" admits nothing.
+      MealLibrary: mkMealLibrary({ listUserMeals() { return []; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  api.mount(slot);
+  modeSelect.value = 'myMealsOnly';
+  slot.handlers.input({ target: { value: 'myMealsOnly', closest: (sel) => (sel === '[data-hnp-plan-mode]' ? modeSelect : null) } });
+  t.assert(body.innerHTML.indexOf('None of your own meals are in this plan yet') !== -1,
+    'the empty state names the mode instead of printing three "nothing here" boxes');
+  t.assert(body.innerHTML.indexOf('data-hnp-mode-reset="1"') !== -1,
+    'and carries a one-tap way out of the filter');
+
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-mode-reset]' ? {} : null) } });
+  t.assert(body.innerHTML.indexOf('data-hnp-select="oat"') !== -1,
+    'the way out restores the whole plan');
+  t.assert(modeSelect.value === 'blend',
+    'and the toolbar select is brought back in line, so it cannot lie about the mode');
+});
+
+tester.group('the details pane offers Save to My meals for a recommendation', (t) => {
+  const inspector = mkInspector();
+  const store = mkRichLibrary();
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+      globalRightInspector: inspector,
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'oat' } : null) } });
+  const html = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+  t.assert(/data-hnp-save-copy="oat"/.test(html), 'a bundled meal offers the one-tap save');
+  t.assert(/data-hnp-save-copy="u_1"/.test(html) === false, 'a meal the user already owns does not');
+
+  store._writes.length = 0;
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-save-copy]' ? { getAttribute: () => 'oat' } : null) } });
+  const added = store._writes.filter((w) => w[0] === 'add')[0];
+  t.assert(added && added[1].en.name === 'Oats & nuts',
+    'saving a recommendation keeps its name (no "(copy)" suffix on a meal the user never had)');
+});
+
+tester.group('the Add meal dialog asks slot/kind as pills and folds the recipe away', (t) => {
+  let showed = null;
+  const store = mkRichLibrary({
+    updateMeal(id, patch) { return Object.assign({ id: id, userOwned: true }, patch); },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+      globalShowSharedModal(opts) { showed = opts; return { addEventListener() {}, querySelector() { return null; } }; },
+      globalShowToast() {},
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-meal]' ? {} : null) } });
+  const addBody = (showed && showed.bodyHtml) || '';
+  t.assert(/name="hnp-m-slot"/.test(addBody) && /name="hnp-m-kind"/.test(addBody) &&
+    addBody.indexOf('<select id="hnp-m-slot"') === -1,
+    'slot and kind are native radio groups, not selects');
+  t.assert((addBody.match(/type="radio" id="hnp-m-slot-/g) || []).length === 3 &&
+    (addBody.match(/type="radio" id="hnp-m-kind-/g) || []).length === 2,
+    'three meal times and two kinds, each once');
+  t.assert(addBody.indexOf('role="radiogroup"') !== -1 && addBody.indexOf('aria-labelledby="hnp-m-slot-label"') !== -1,
+    'each pill group is a named radio group');
+  t.assert(/<details class="hnp-recipe">/.test(addBody) && !/<details class="hnp-recipe" open>/.test(addBody),
+    'the recipe starts collapsed when creating');
+  t.assert(addBody.indexOf('id="hnp-m-ing"') !== -1 && addBody.indexOf('id="hnp-m-steps"') !== -1,
+    'and its fields are still in the form, so an opened section submits');
+
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-edit]' ? { getAttribute: () => 'u_1' } : null) } });
+  const editBody = (showed && showed.bodyHtml) || '';
+  t.assert(/<details class="hnp-recipe" open>/.test(editBody),
+    'editing opens the recipe: an existing meal has one, and it is why the dialog was opened');
+});
+
+tester.group('the library\u2019s empty state offers both first steps', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ listUserMeals() { return []; } }),
+      MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('Add your first meal') !== -1, 'the empty library can create the first meal');
+  t.assert(html.indexOf('data-hnp-go-tab="plan"') !== -1 && html.indexOf('See recommendations') !== -1,
+    'and can reach the recommendations the plan already ranked');
+});
+
+tester.group('the simulator says the ideas are a preview; the day header counts servings', (t) => {
+  const sim = loadPanel({
+    storage: {},
+    bridges: {
+      MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+    },
+  }).api.getContent();
+  t.assert(sim.indexOf('Preview only — plan a trip to add these meals.') !== -1,
+    'a simulated plan states why its add controls are missing');
+
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getDayPlan() { return { oat: [2, 0, 0] }; } }),
+      MealPlanner: mkMealPlanner(() => { const p = mkPlan(); p.days = 3; return p; }),
+      HydrationScenarioCalculator: scenarioBridge({ totalWater: 2.1, totalCalories: 2350, electrolytes: 4, foodKg: 0.59, tripDays: 3, protein: 90 }),
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]' ? { getAttribute: () => 'day' } : null) } });
+  const html = api.getContent();
+  t.assert(/hnp-day-total">2 servings</.test(html),
+    'Day 1 states what it already holds, in the header');
+  t.assert((html.match(/hnp-day-total/g) || []).length === 1,
+    'an empty day says nothing rather than "0 servings"');
+});
+
 tester.group('bulk picks: add-best and Fill day write through the store', (t) => {
   const writes = [];
   const library = mkMealLibrary({
@@ -1110,14 +1306,19 @@ tester.group('Add meal: the shared dialog validates and writes through the store
   let showed = null;
   let added = null;
   const values = {
-    'hnp-m-name': 'Test stew', 'hnp-m-kcal': '640', 'hnp-m-grams': '300', 'hnp-m-slot': 'dinner',
-    'hnp-m-kind': 'hot', 'hnp-m-icon': '🍲', 'hnp-m-ing': 'Beans\nRice', 'hnp-m-steps': 'Boil',
+    'hnp-m-name': 'Test stew', 'hnp-m-kcal': '640', 'hnp-m-grams': '300',
+    'hnp-m-icon': '🍲', 'hnp-m-ing': 'Beans\nRice', 'hnp-m-steps': 'Boil',
   };
+  // Slot and kind are native radio groups now (a pill picker), so the dialog
+  // reads them by NAME from the checked input rather than from a select value.
+  const picked = { 'hnp-m-slot': 'dinner', 'hnp-m-kind': 'hot' };
   const overlay = {
     _handlers: {},
     addEventListener(type, fn) { this._handlers[type] = fn; },
     querySelector(sel) {
       if (sel === '#hnp-m-err') return null;
+      const radio = /^input\[name="([^"]+)"\]:checked$/.exec(sel);
+      if (radio) return picked[radio[1]] ? { value: picked[radio[1]] } : null;
       const key = sel.replace('#', '');
       return Object.prototype.hasOwnProperty.call(values, key) ? { value: values[key], focus() {} } : null;
     },

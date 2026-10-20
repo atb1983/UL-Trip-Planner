@@ -101,7 +101,7 @@ globalThis.tdActivityAvailable = function tdActivityAvailable(activityId) {
 // Surprise Me mood whose activity is unavailable, lands on a hiking trip
 // rather than on a walk the plugin-off UI cannot name.
 globalThis.tdFirstAvailableActivity = function tdFirstAvailableActivity() {
-  var defaults = ['walk', 'hike', 'run', 'cycle'];
+  var defaults = ['walk', 'hike', 'cycle', 'run'];
   for (var i = 0; i < defaults.length; i++) {
     if (tdActivityAvailable(defaults[i])) return defaults[i];
   }
