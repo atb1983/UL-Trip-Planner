@@ -539,9 +539,8 @@
    it would be a button that does nothing, so it steps aside. The estimate
    footnote under it stays — that sentence is not about the layout. */
 /* Only the WIDEN CTA retires in fullscreen — it has nothing left to widen.
-   Scoped by id, not by class: the no-trip footer's "Plan a trip" shares the
-   .panel-open-full-btn styling, and hiding it in fullscreen (where the panel
-   always opens) left that state with no forward action at all. */
+   Scoped by id, not by class: `.panel-open-full-btn` is a shared primitive and
+   only THIS footer's instance is the redundant one. */
 .rail-sheet-wrapper.fullscreen .hnp-foot>#hnp-open-full{display:none}
 /* A phone gives the query its own row and lets the two selects share the next
    one — a 164px mode control next to a squeezed search was unreadable. */

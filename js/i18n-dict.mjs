@@ -830,7 +830,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.needsFood': 'Food to pack',
     // The no-trip footer: the panel has nothing to plan, so it hands the user
     // to the Trip Designer instead of widening an empty sheet.
-    'panel.hydrationNutrition.planTripCta': 'Plan a trip',
     // Meal library + details + the add/edit dialog (the panel's CRUD surface).
     'panel.hydrationNutrition.title': 'Hydration & Nutrition',
     'panel.hydrationNutrition.addMeal': 'Add meal',
@@ -8628,7 +8627,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.needsKcal': 'Kcal totales',
     'panel.hydrationNutrition.needsTabs': 'Pastillas de electrolitos',
     'panel.hydrationNutrition.needsFood': 'Comida para llevar',
-    'panel.hydrationNutrition.planTripCta': 'Planifica un viaje',
     'panel.hydrationNutrition.title': 'Hidratación y nutrición',
     'panel.hydrationNutrition.addMeal': 'Añadir comida',
     'panel.hydrationNutrition.gearPack': 'Equipo de mochila',

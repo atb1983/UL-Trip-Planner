@@ -756,12 +756,12 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // The "Open full planner" CTA widened the sheet we are already on — in the
   // full sheet it would be a dead control, so it steps aside; the estimate
   // footnote under it stays.
-  // Scoped by ID, not class: the no-trip "Plan a trip" CTA shares the
-  // .panel-open-full-btn styling and must stay reachable in the full sheet.
+  // Scoped by ID, not class: `.panel-open-full-btn` is a shared primitive, so
+  // only this footer's own instance may be hidden.
   t.assert(/\.rail-sheet-wrapper\.fullscreen \.hnp-foot>#hnp-open-full\{display:none\}/.test(css),
     'the widen-the-sheet CTA is hidden once the sheet IS full');
   t.assert(!/\.rail-sheet-wrapper\.fullscreen \.hnp-foot>\.panel-open-full-btn\{/.test(css),
-    'and the hide rule does not swallow the no-trip forward action');
+    'and the hide rule is scoped to that one button, not the shared primitive');
 });
 
 // ── 6b. Library, details, collapse and the two new doorways ────────────────
@@ -980,7 +980,7 @@ tester.group('no trip: the picks are real, under the draft bucket', (t) => {
   t.assert(html.indexOf('hnp-card--shop') !== -1, 'with a real list under it');
 });
 
-tester.group('no trip: Plan a trip, and the library still works', (t) => {
+tester.group('no trip: no footer, and the library still works', (t) => {
   const { api } = loadPanel({
     storage: {},
     bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
@@ -988,8 +988,12 @@ tester.group('no trip: Plan a trip, and the library still works', (t) => {
   const slot = mkSlot();
   api.mount(slot);
   const html = slot._html;
-  t.assert(html.indexOf('data-hnp-plan-trip="1"') !== -1, 'the footer offers Plan a trip');
-  t.assert(html.indexOf('id="hnp-open-full"') === -1, 'and NOT the dead full-sheet CTA');
+  // The footer is the TRIP's: without one there is no sheet to widen and no
+  // estimate of this trip to disclaim, so the whole block — CTA and footnote —
+  // is gone rather than replaced by a "go make a trip" button.
+  t.assert(html.indexOf('data-hnp-plan-trip') === -1, 'there is no Plan a trip CTA');
+  t.assert(html.indexOf('class="hnp-foot"') === -1, 'and no footer block at all');
+  t.assert(html.indexOf('id="hnp-open-full"') === -1, 'including the full-sheet CTA');
   t.assert(html.indexOf('data-hnp-meal-row') !== -1,
     'the meals list without a trip — they are the scenario preview rows');
   t.assert(html.indexOf('hnp-card--library') === -1,
