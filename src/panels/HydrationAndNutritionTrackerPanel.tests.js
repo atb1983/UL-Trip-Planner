@@ -1776,10 +1776,16 @@ tester.group('Add meal: the shared dialog validates and writes through the store
   t.assert(body.indexOf('class="hnp-meal-head"') !== -1 && body.indexOf('id="hnp-m-preview-name"') !== -1 &&
     body.indexOf('id="hnp-m-preview-kcal"') !== -1,
     'the form opens with a live preview of the meal being typed');
-  t.assert(body.indexOf('data-hnp-icon-pick="🥣"') !== -1 && body.indexOf('id="hnp-m-icon"') !== -1,
-    'icon shortcuts sit beside the free-text icon field');
-  t.assert(body.indexOf('class="hnp-form-sec"') !== -1 && body.indexOf('>The meal<') !== -1 &&
-    body.indexOf('>Recipe<') !== -1, 'the form is divided into sections');
+  // The icon is the GRID, not a text box: eight one-tap tiles and a hidden
+  // field that carries the value (the “or type one” input was a second way to
+  // do the one thing, and the only field in the dialog nobody needed).
+  t.assert(body.indexOf('data-hnp-icon-pick="🥣"') !== -1 &&
+    body.indexOf('id="hnp-m-icon" type="hidden"') !== -1,
+    'the icon is a one-tap grid with its value in a hidden field');
+  t.assert(body.indexOf('hnp-field--icon') === -1, 'and no free-text icon field beside it');
+  t.assert(body.indexOf('>The meal<') === -1, 'no “The meal” divider over fields that label themselves');
+  t.assert(body.indexOf('class="hnp-form-sec"') !== -1 && body.indexOf('>Recipe<') !== -1,
+    'the recipe is the one section that still needs a heading');
   t.assert(body.indexOf('class="hnp-input-unit"') !== -1, 'kcal and grams fields show their unit');
   t.assert(body.indexOf('placeholder=') !== -1, 'the empty fields hint at what to type');
 });
@@ -1833,7 +1839,7 @@ tester.group('the meal dialog previews the meal live and icon picks fill the fie
   t.assert(typeof overlay._handlers.input === 'function', 'the dialog wires its live preview');
   overlay._handlers.input({});
   t.assert(previewName.textContent === 'Oats' && previewMeta.textContent === 'Breakfast · Cold meal' &&
-    previewKcal.textContent === '520 kcal',
+    previewKcal.textContent === '520 kcal · 110 g',
     'typing mirrors the name, slot/type and kcal into the preview (got ' +
     JSON.stringify([previewName.textContent, previewMeta.textContent, previewKcal.textContent]) + ')');
   overlay._handlers.click({ target: { closest: (sel) => (sel === '[data-hnp-icon-pick]'
@@ -2528,6 +2534,82 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     // A meal nobody packed is never written by a stepper.
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'oat' } : null) } });
     t.assert(Object.keys(ghosts).length === 1, 'and meals outside the pack are left alone');
+  });
+
+  // ── Cooking mode: cold soak vs hot, and every row says which ───────────────
+  tester.group('the plan scopes to cold-soak or hot, and every row states which', (t) => {
+    const hotMeal = { id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150, icon: '🍜' };
+    const coldMeal = { id: 'cold1', name: 'Overnight oats', kind: 'cold', kcal: 500, grams: 200, icon: '🥣' };
+    const plan = () => ({
+      days: 1, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [{ key: 'dinner', kcalTarget: 700, ideas: [
+        { meal: hotMeal, fit: 'spot', servings: 1, kcalTotal: 600, needsFuel: false },
+        { meal: coldMeal, fit: 'close', servings: 1, kcalTotal: 500, needsFuel: false },
+      ] }],
+    });
+    const planBody = { innerHTML: '' };
+    const slot = mkSlot();
+    // The list repaint targets [data-hnp-plan-body]; the toolbar is not rebuilt
+    // (that is what keeps the search caret and these buttons' focus).
+    slot.querySelector = (sel) => (sel === '[data-hnp-plan-body]' ? planBody : null);
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ listLibrary() { return [hotMeal, coldMeal]; }, getSelection() { return {}; } }),
+        MealPlanner: mkMealPlanner(plan), HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    api.mount(slot);
+    const html = slot._html;
+    t.assert(/data-hnp-fuel="any"[^>]*aria-pressed="true"/.test(html),
+      'the toolbar states the mode, and Any is the default');
+    t.assert(html.indexOf('data-hnp-fuel="cold"') !== -1 && html.indexOf('data-hnp-fuel="hot"') !== -1,
+      'Cold soak and Hot are each one tap');
+    t.assert(html.indexOf('hnp-idea-cook is-hot') !== -1 && html.indexOf('hnp-idea-cook is-cold') !== -1,
+      'every row states hot or cold');
+    t.assert(html.indexOf('</span> Cold soak</span>') !== -1 && html.indexOf('</span> Hot</span>') !== -1,
+      'in words, not colour alone');
+
+    const pick = (value) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
+      ? { getAttribute: (k) => (k === 'data-hnp-fuel' ? value : null) } : null) } });
+    pick('cold');
+    t.assert(planBody.innerHTML.indexOf('Miso noodles') === -1 && planBody.innerHTML.indexOf('Overnight oats') !== -1,
+      'Cold soak drops the meal that needs a stove');
+    pick('hot');
+    t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1 && planBody.innerHTML.indexOf('Overnight oats') === -1,
+      'Hot keeps only the cooked meal');
+    pick('any');
+    t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1 && planBody.innerHTML.indexOf('Overnight oats') !== -1,
+      'Any brings both back');
+  });
+
+  tester.group('a cooking mode that empties a slot names itself in the empty state', (t) => {
+    const hotMeal = { id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150, icon: '🍜' };
+    const plan = () => ({
+      days: 1, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [{ key: 'dinner', kcalTarget: 700, ideas: [
+        { meal: hotMeal, fit: 'spot', servings: 1, kcalTotal: 600, needsFuel: false },
+      ] }],
+    });
+    const planBody = { innerHTML: '' };
+    const slot = mkSlot();
+    slot.querySelector = (sel) => (sel === '[data-hnp-plan-body]' ? planBody : null);
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ listLibrary() { return [hotMeal]; }, getSelection() { return {}; } }),
+        MealPlanner: mkMealPlanner(plan), HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    api.mount(slot);
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
+      ? { getAttribute: () => 'cold' } : null) } });
+    t.assert(planBody.innerHTML.indexOf('No cold-soak meals for this meal time') !== -1,
+      'the empty slot says which mode emptied it');
+    t.assert(planBody.innerHTML.indexOf('switch to Hot or Any') !== -1,
+      'and offers the way back');
   });
 
   process.exit(tester.report() ? 0 : 1);
