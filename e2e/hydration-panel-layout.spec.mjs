@@ -381,6 +381,16 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp-tab="shop"]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-tabpanel="plan"] .hnp-card--library')).toHaveCount(0);
 
+    // The picks card is shown as a MOCK: the trip surface's shape, with its own
+    // empty line (there are no add controls here to "tap above").
+    const chosen = page.locator('.hnp-card--chosen');
+    await expect(chosen).toBeVisible();
+    await expect(chosen).toContainText('On this trip');
+    await expect(chosen).toContainText(/0 \/ [\d,]+ kcal · day/);
+    await expect(chosen.locator('.hnp-progress-pct')).toHaveText('0%');
+    await expect(chosen).toContainText('this list fills in once you plan a trip');
+    await expect(chosen.locator('[data-hnp-clear]')).toHaveCount(0);
+
     // The preview is a real plan list, so it keeps the plan toolbar: search
     // narrows it without leaving the tab.
     const planSearch = page.locator('.hnp-plan-search');

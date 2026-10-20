@@ -1449,7 +1449,14 @@
       '</button></div>';
   }
 
-  function _chosenHtml(plan, chosen) {
+  /**
+   * `opts.mock` renders the card for a trip that does not exist yet (the
+   * no-trip simulator): same frame and same 0 / target headline, but the empty
+   * line cannot tell the reader to "tap one of the ideas above" — the preview
+   * has no add controls on purpose, and there is no trip list to start.
+   */
+  function _chosenHtml(plan, chosen, opts) {
+    var mock = !!(opts && opts.mock);
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
     // The PLAN is the engine's output; the PICKS are the user's own state. A
     // trip whose planner failed (or never loaded) still owns the meals it
@@ -1461,7 +1468,8 @@
     var progress = '';
     if (hasPlan) {
       meta = '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
-        .replace('{chosen}', String(plan.chosen.kcalPerDay)).replace('{target}', String(plan.kcalPerDay))) + '</strong>';
+        .replace('{chosen}', Number(plan.chosen.kcalPerDay || 0).toLocaleString())
+        .replace('{target}', Number(plan.kcalPerDay || 0).toLocaleString())) + '</strong>';
       // How much of a day the picks actually cover: the card's headline. A number
       // in the head said "1,450 / 2,350 kcal" and left the reader to do the
       // arithmetic; the bar makes the gap the first thing you see.
@@ -1482,7 +1490,9 @@
     var h = progress;
     if (!ids.length) {
       var empty = hasPlan
-        ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
+        ? (mock
+            ? _t('panel.hydrationNutrition.chosenEmptySim', 'No meals picked yet — this list fills in once you plan a trip.')
+            : _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.'))
         : _t('panel.hydrationNutrition.chosenEmptyNoPlan', 'The meal plan could not be built, so there are no meal ideas to pick from yet.');
       return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
         h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenClearHtml());
@@ -1891,8 +1901,15 @@
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…')) + '</div>');
       }
       var simActive = (_activeTab === 'library') ? 'library' : 'plan';
+      // The trip's own picks card as a MOCK: same frame, same "0 / target kcal"
+      // headline and the same coverage bar, so the no-trip state shows the shape
+      // of the trip surface instead of describing it. It is deliberately inert —
+      // with no picks there is nothing to step or clear, and the row's empty
+      // line says the list fills in after a trip exists, not "tap an idea above"
+      // (the preview has no add controls).
+      var mockChosen = plan ? _chosenHtml(plan, chosen, { mock: true }) : '';
       h += _tabsHtml('', chosen, simActive) +
-        _tabPanelHtml(simActive, 'plan', _simHtml() + simPlan) +
+        _tabPanelHtml(simActive, 'plan', _simHtml() + simPlan + mockChosen, 'hnp-body--sim') +
         _tabPanelHtml(simActive, 'library', _libraryHtml());
       return h + _footHtml(slot, chosen, false);
     }
@@ -1953,8 +1970,8 @@
    * as two tabs, so "My meals" is a tab in BOTH states rather than a card in
    * one and a tab in the other.
    */
-  function _tabPanelHtml(active, name, inner) {
-    return '<div class="hnp-body" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
+  function _tabPanelHtml(active, name, inner, extraClass) {
+    return '<div class="hnp-body' + (extraClass ? ' ' + extraClass : '') + '" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
       ' aria-labelledby="hnp-tabbtn-' + name + '"' + (active === name ? '' : ' hidden') + '>' + inner + '</div>';
   }
 

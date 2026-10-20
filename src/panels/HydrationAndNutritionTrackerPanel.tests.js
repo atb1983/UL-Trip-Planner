@@ -309,7 +309,10 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
   // The HERO must not wear the DEFAULTS scenario's numbers (the simulator's own
   // figures are a different claim, and they are labelled as one).
   const heroStart = html.indexOf('hnp-hero');
-  const bodyStart = html.indexOf('class="hnp-body"');
+  // `hnp-body` may carry a modifier (`hnp-body--sim`), so match the class prefix
+  // rather than the exact attribute: a miss here silently widened the slice to
+  // the whole panel and failed on numbers that were never in the hero.
+  const bodyStart = html.indexOf('class="hnp-body');
   const heroSlice = heroStart !== -1 && bodyStart > heroStart ? html.slice(heroStart, bodyStart) : html;
   t.assert(!/\d{1,3}(,\d{3})+/.test(heroSlice) && heroSlice.indexOf('2.1') === -1,
     'and none of the default scenario numbers leak into the hero');
@@ -344,6 +347,18 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'and both tabpanels exist, so the library CTA has somewhere to go');
   t.assert(html.indexOf('hnp-card-title">Meal plan<') === -1,
     'no trip meal-plan card \u2014 the only plan card here is the scenario preview');
+  // The picks card as a MOCK: the shape of the trip surface, with its own
+  // honest empty line (the preview has no add controls to "tap above").
+  t.assert(html.indexOf('hnp-card--chosen') !== -1 && html.indexOf('On this trip') !== -1,
+    'the mock "On this trip" card is shown, not described');
+  t.assert(/hnp-card-meta">0 \/ [\d,]+ kcal · day</.test(html),
+    'it states 0 of the scenario\u2019s daily target, so the shape is real');
+  t.assert(html.indexOf('this list fills in once you plan a trip') !== -1,
+    'and its empty line does not tell the reader to tap ideas that cannot be added');
+  t.assert(html.indexOf('tap one of the ideas above') === -1,
+    'the trip-only empty copy is not reused here');
+  t.assert(html.indexOf('data-hnp-clear') === -1,
+    'an empty mock card offers nothing to clear');
 });
 
 // ── 3. Trip + no engine: exactly one honest line, and no trip claim ─────────
