@@ -134,7 +134,7 @@
 .hnp-lib-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:750 11.5px/1.2 Inter,system-ui,sans-serif}
 .hnp-lib-meta{color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:650}
 .hnp-lib-acts{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
-.hnp-lib-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-size:12px;line-height:1;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
+.hnp-lib-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-family:Inter,system-ui,sans-serif;font-size:12px;line-height:1;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
 .hnp-lib-btn:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
 .hnp-lib-btn--danger:hover{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.45)}
 .hnp-lib-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -207,7 +207,23 @@
 .hnp-details-block ol{counter-reset:hnp-step}
 .hnp-details-block ol li{counter-increment:hnp-step;display:flex;align-items:flex-start;gap:9px;padding:6px 9px;border-radius:8px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.14);color:var(--text-secondary,#94a3b8)}
 .hnp-details-block ol li::before{content:counter(hnp-step);flex-shrink:0;display:grid;place-items:center;width:19px;height:19px;margin-top:1px;border-radius:50%;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#bae6fd;font:800 9.5px/1 Sora,Inter,sans-serif}
-.hnp-details-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+/* Two rows at most: [Pin] [⋯] then the primary action across both columns.
+   Six equal-weight buttons in a 420px pane read as a wall (and put Delete
+   next to Pin); the secondary actions fold into the ⋯ menu. */
+.hnp-details-acts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:2px}
+.hnp-more{position:relative;display:flex;grid-column:2;justify-self:end}
+.hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px}
+.hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
+/* Opens UPWARD: the footer is the last element in a scrolling pane, so a list
+   dropping down would be clipped by the overlay's bottom edge. */
+.hnp-more-list{position:absolute;right:0;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;gap:2px;min-width:190px;padding:5px;border-radius:11px;background:#0b1220;border:1px solid rgba(148,163,184,.26);box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.hnp-more-list[hidden]{display:none}
+.hnp-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text-primary,#f8fafc);font:inherit;font-size:11.5px;font-weight:650;text-align:left;cursor:pointer}
+.hnp-menu-item:hover:not(:disabled){background:rgba(56,189,248,.14);color:#e0f2fe}
+.hnp-menu-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
+.hnp-menu-item:disabled{color:var(--text-tertiary,#64748b);cursor:default}
+.hnp-menu-item--danger{color:#fca5a5}
+.hnp-menu-item--danger:hover:not(:disabled){background:rgba(248,113,113,.16);color:#fecaca}
 .hnp-details-acts .hnp-btn{min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The forward action and the no-trip note take the whole row. */
 .hnp-details-acts .hnp-btn--primary,.hnp-details-acts .hnp-details-note{grid-column:1 / -1}
@@ -235,7 +251,7 @@
 /* Icon: one-tap choices beside the free-text field (a custom glyph is still
    allowed, so this is a shortcut row, not a replacement). */
 .hnp-icon-picks{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px}
-.hnp-icon-pick{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-size:18px;line-height:1;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.hnp-icon-pick{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-family:Inter,system-ui,sans-serif;font-size:18px;line-height:1;cursor:pointer;transition:background .15s ease,border-color .15s ease}
 .hnp-icon-pick:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
 .hnp-icon-pick[aria-pressed="true"]{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.6);box-shadow:inset 0 0 0 1px rgba(56,189,248,.35)}
 .hnp-icon-pick:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -268,7 +284,9 @@
 .hnp-progress-fill{position:absolute;left:0;top:0;bottom:0;width:var(--hnp-pct,0%);border-radius:999px;background:linear-gradient(90deg,#fbbf24,#38bdf8);box-shadow:0 0 10px rgba(56,189,248,.45);transition:width .3s ease}
 .hnp-progress.is-low .hnp-progress-fill{background:linear-gradient(90deg,#f59e0b,#fbbf24);box-shadow:0 0 10px rgba(251,191,36,.4)}
 .hnp-progress.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#22c55e);box-shadow:0 0 10px rgba(52,211,153,.45)}
-.hnp-progress-meta{display:flex;align-items:baseline;gap:6px;margin-top:-3px}
+/* The bar and its caption were touching (a -3px pull): the percentage read as
+   part of the track instead of as its label. A real gap separates them. */
+.hnp-progress-meta{display:flex;align-items:baseline;gap:6px;margin-top:5px}
 .hnp-progress-pct{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-progress-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
 .hnp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);margin-top:6px}
@@ -318,6 +336,22 @@
 .hnp-shop-group{display:flex;align-items:center;gap:7px;margin:10px 0 4px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-shop-group:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .hnp-shop-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:0}
+.hnp-shop-group-ico{flex-shrink:0;font-size:11px;line-height:1}
+/* The item is the control: a checkbox-shaped tap target at a 36px height, so
+   ticking something off does not mean aiming at a 30px pill on the far edge.
+   The pill beside it stays as the labelled action. */
+.hnp-row--shop .hnp-shop-main{grid-column:1 / 3;display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:36px;margin:0;padding:2px 4px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hnp-row--shop span.hnp-shop-main{cursor:default}
+.hnp-shop-main:hover .hnp-row-name{color:#bae6fd}
+.hnp-row--got .hnp-shop-main:hover .hnp-row-name{color:var(--text-tertiary,#64748b)}
+.hnp-shop-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-shop-box{display:grid;place-items:center;flex-shrink:0;width:23px;height:23px;border-radius:7px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.03);color:#34d399;font-size:12px;font-weight:900;line-height:1;transition:background .15s ease,border-color .15s ease}
+.hnp-row--got .hnp-shop-box{border-color:rgba(52,211,153,.75);background:rgba(52,211,153,.2)}
+.hnp-shop-box--owned{border-style:dashed;border-color:rgba(255,255,255,.16);font-size:11px}
+/* Past 100% the bar reads as covered (same tone as the picks card). */
+.hnp-progress-of{font:700 10px/1 Sora,Inter,sans-serif;color:var(--text-tertiary,#64748b)}
+.hnp-shop-done{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;padding:9px 11px;border-radius:9px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.28);color:#bbf7d0;font-size:11px;font-weight:700;line-height:1.4}
+.hnp-shop-done .hnp-btn{margin-left:auto}
 /* ── Library toolbar (search / filter / import / export) ────────────────── */
 .hnp-lib-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
 .hnp-lib-search{flex:1;min-width:120px;margin:0;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-primary,#f8fafc);font:600 11px/1.3 Inter,system-ui,sans-serif}
