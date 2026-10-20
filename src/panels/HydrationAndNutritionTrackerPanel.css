@@ -534,7 +534,14 @@
   .hnp-body--sim>.hnp-card--sim{grid-column:1 / -1;grid-row:1}
   .hnp-body--sim>.hnp-card--plan{grid-column:1;grid-row:2}
   .hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}
-  /* The shopping panel is a single card, so it spans both columns. */
+  /* The shopping panel is the same two-column shape as Meals, for its own two
+     jobs: the LIST (aisles to walk, then what is ticked off) on the left and
+     the PANTRY on the right. Side by side they answer "what do I still need"
+     and "what have I already got" without scrolling past one to read the other;
+     stacked, the list comes first because it is the one you act on. */
+  .hnp-card--shop{grid-column:1;grid-row:1}
+  .hnp-card--pantry{grid-column:2;grid-row:1}
+  /* A panel with a single card (the no-picks hint) still spans both columns. */
   .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child{grid-column:1 / -1}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column

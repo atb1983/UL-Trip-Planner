@@ -24,6 +24,12 @@
   // Pack READS it when deciding whether to render a derived row, so the chip
   // that writes it goes through the one owner rather than restating the key.
   import { _writeChecklist, _getPackedState, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState } from '/js/widgets/GearPackCore.mjs';
+  // How far the MEAL plan has got — the same summary the compact card reads, so
+  // the two surfaces state one progress figure (the panel's own coverage).
+  import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
+  // The meal planner's doorway (canonical opener + pre-load fallback), shared
+  // with the compact card — one opener, not one per surface.
+  import { openMealsPanel } from '/js/widgets/MealPlanDoorway.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -593,13 +599,43 @@
    * pre-load fallback (the panel is registered in index-shell.html, so both
    * paths land on the same surface).
    */
+  /** The draft the brief keys the meal list by (the same seam the plan uses). */
+  function _mealDraft() {
+    try {
+      if (typeof window !== 'undefined' && window.draftTripData) return window.draftTripData;
+      var key = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey() : 'td_shell_designer_draft';
+      var raw = typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) { return {}; }
+  }
+
   function _mealsCtaHtml(result) {
     var kcal = result && typeof result.totalCalories === 'number' ? Math.round(result.totalCalories) : 0;
     var foodKg = result && typeof result.foodKg === 'number' ? Number(result.foodKg).toFixed(2) + ' kg' : '';
-    var lead = kcal > 0
-      ? _t('widget.hydration.mealsCtaBasis', '{kcal} kcal and {kg} of food to cover — plan the meals, shop for them, and tick them off.')
-          .replace('{kcal}', kcal.toLocaleString()).replace('{kg}', foodKg)
-      : _t('widget.hydration.mealsCtaNoTrip', 'Plan the meals this trip needs, then shop for them and tick them off.');
+    // The card states the REQUIREMENT and the PROGRESS. It used to state only
+    // the requirement ("3,240 kcal and 1.8 kg to cover") — which is the
+    // planner's target, not the user's work — so a trip with every meal picked
+    // and a finished shopping list looked identical to an empty one. The
+    // numbers are `mealPlanBrief`'s, measured against THIS result's own scenario,
+    // so they agree with the panel's coverage bar.
+    var brief = null;
+    try { brief = mealPlanBrief(_mealDraft(), result); } catch (_) { brief = null; }
+    var picked = !!(brief && brief.hasPicks);
+    var lead;
+    if (picked && kcal > 0) {
+      lead = _t('widget.hydration.mealsCtaPicked', '{kcal} kcal and {kg} of food to cover — {n} servings picked, {pct}% of the day.')
+        .replace('{kcal}', kcal.toLocaleString()).replace('{kg}', foodKg)
+        .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct));
+    } else if (picked) {
+      lead = _t('widget.hydration.mealsCtaPickedNoTrip', 'Plan the meals this trip needs — {n} servings picked, {pct}% of the day.')
+        .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct));
+    } else if (kcal > 0) {
+      lead = _t('widget.hydration.mealsCtaBasis', '{kcal} kcal and {kg} of food to cover — plan the meals, shop for them, and tick them off.')
+        .replace('{kcal}', kcal.toLocaleString()).replace('{kg}', foodKg);
+    } else {
+      lead = _t('widget.hydration.mealsCtaNoTrip', 'Plan the meals this trip needs, then shop for them and tick them off.');
+    }
     return '<div class="htfp-meals">'
       + '<div class="htfp-meals-ico" aria-hidden="true">🍱</div>'
       + '<div class="htfp-meals-main">'
@@ -611,20 +647,6 @@
       + ' title="' + _esc(_t('widget.hydration.mealsCtaAria', 'Open the Hydration & Nutrition meal planner')) + '">'
       + _esc(_t('widget.hydration.mealsCtaOpen', 'Open meal planner')) + '</button>'
       + '</div>';
-  }
-
-  function _openMealsPanel() {
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        if (window.globalShowPanel('hydration-and-nutrition')) return;
-      }
-    } catch (_) { /* fall through to the direct mount */ }
-    try {
-      if (typeof window !== 'undefined' && window.globalRightInspector &&
-          typeof window.globalRightInspector.mountPanel === 'function') {
-        window.globalRightInspector.mountPanel('hydration-and-nutrition');
-      }
-    } catch (_) { /* best-effort — the sidebar button is the other way in */ }
   }
 
   function _packStatusHtml(result, inTrip, adjust) {
@@ -1203,7 +1225,7 @@
       // Meal planner doorway → the hydration-and-nutrition inspector panel.
       var mealsBtn = event.target.closest ? event.target.closest('[data-htfp-meals-open]') : null;
       if (mealsBtn) {
-        _openMealsPanel();
+        openMealsPanel();
         return;
       }
       var openGearBtn = event.target.closest ? event.target.closest('[data-htfp-open-gear]') : null;

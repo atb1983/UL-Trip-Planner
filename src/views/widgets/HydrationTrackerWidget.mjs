@@ -25,6 +25,14 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 // pack renders (`deriveHydrationRows`) — a private derivation would track a
 // different set and the "in your gear pack" claim would be about nothing.
 import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C } from '/js/services/HydrationScenario.mjs';
+// How far the MEAL plan has got (servings picked + coverage of the day), from
+// the ONE summary the full widget reads too. It calls the panel's own planner
+// over the store's own picks, so this card can state the planner's progress
+// without growing a second opinion about it.
+import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
+// The line that states it and the door it opens — shared with the full widget
+// (one opener, one wiring contract, no second copy to fall behind).
+import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -134,6 +142,21 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite}'
     + '.ht-intensity:hover .ht-intensity-dot{animation:htDotPulse 1.2s ease-in-out infinite;box-shadow:0 0 14px currentColor}'
     + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
+    // The FOOD half of the same trip: how much of the meal plan is picked. It
+    // was missing entirely — the card stated the water target and the fuel
+    // target, while the meals the user had actually chosen (the panel's
+    // headline) were invisible here. A BUTTON, because it is the doorway to the
+    // panel where those meals live; its shape is the pack status line's, so the
+    // two facts read as peers.
+    + '.ht-meals{display:flex;align-items:center;gap:6px;width:100%;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    + '.ht-meals:hover{background:rgba(251,146,60,0.1);border-color:rgba(251,146,60,0.36)}'
+    + '.ht-meals:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.ht-meals-ico{font-size:12px;line-height:1;flex:0 0 auto}'
+    + '.ht-meals-txt{min-width:0;flex:1}'
+    + '.ht-meals-chev{flex:0 0 auto;font-size:13px;opacity:0.7}'
+    + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
+    + '.ht-meals.is-empty{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
+    + '@media (pointer:coarse){.ht-meals{min-height:44px}}'
     + '@keyframes htDotPulse{0%,100%{transform:scale(1);opacity:0.85}50%{transform:scale(1.2);opacity:1}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
@@ -424,8 +447,9 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
   // said 0.7 L trip total). Uses the shared HydrationScenarioCalculator
   // bridge (same math the full planner and the pack run) and labels the
   // result explicitly: total to carry + per-hour pace.
-  function _scenarioData(scen) {
-    var water = Math.round(scen.totalWater * 10) / 10;
+  function _scenarioData(scen, div) {
+    var d = Math.max(1, Number(div) || 1);
+    var water = Math.round((scen.totalWater / d) * 10) / 10;
     var rate = Number(scen.perPersonWaterRate) || 0;
     var act = scen.activity || {};
     var scenObj = scen.scenario || {};
@@ -442,7 +466,8 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
       vol: _volumeParts(water),
       volText: _volumeText(water),
       rate: rate,
-      lytes: scen.electrolytes || 0,
+      // Tabs are a trip total; a per-day card asks for a day's share of them.
+      lytes: Math.round((Number(scen.electrolytes) || 0) / d),
       sources: '',
       label: label,
       tempC: null,
@@ -543,11 +568,16 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     // THAT scenario (persisted across mounts — user request) instead of the
     // daily heuristic; the mini preview follows automatically.
     var scen = null;
+    // Where those numbers came from: a trip total (AT / a saved sandbox) or the
+    // draft measured per day. The label, the unit suffix and the plan's coverage
+    // all depend on it, so it is tracked rather than inferred from `scen`.
+    var scenScope = 'none';   // none | trip | saved | draft
     if (typeof window !== 'undefined' && window.HydrationScenarioCalculator) {
       try {
         var hsc = window.HydrationScenarioCalculator;
         if (_inActiveTrip() && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
           scen = hsc.calculate(hsc.tripDraftScenario(draft, { weatherPrimary: true }));
+          scenScope = 'trip';
         } else if (!_inActiveTrip() && typeof hsc.readSavedScenario === 'function' && typeof hsc.calculate === 'function') {
           var saved = hsc.readSavedScenario();
           if (saved && typeof saved === 'object') {
@@ -558,7 +588,23 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
             };
             if (typeof hsc.normalizeScenario === 'function') sc = hsc.normalizeScenario(sc);
             scen = hsc.calculate(sc);
+            scenScope = 'saved';
           }
+        }
+        // Dashboard with no saved scenario: the user's own DRAFT, through the
+        // SAME engine the planner runs, expressed per day.
+        //
+        // Before this branch the dashboard fell through to a private model
+        // (`getHydrationData`/`getNutritionData`) whose bases were invented
+        // here: 2.5/3.5/5.5 L by effort grade, ×0.85 for solo, kcal on a
+        // separate 2,200/2,800/3,600 table. Measured against the planner for
+        // one ordinary hiking draft, the two disagreed (3.4 L/day here vs the
+        // planner's own per-day figure) — on the same screen, about the same
+        // draft. The heuristic is now the FALLBACK for a page without the
+        // engine (partial boot, Node suites), never a second model in the app.
+        if (!scen && !_inActiveTrip() && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
+          scen = hsc.calculate(hsc.tripDraftScenario(draft));
+          scenScope = 'draft';
         }
       } catch (_) {}
     }
@@ -566,11 +612,39 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     // scenario, not demo data, so the weather demo pill is never shown there
     // (user request: "if dashboard don't show the demo data badge, instead use
     // a Your scenario badge"). The badge is informational only.
-    var hasSavedScen = !_inActiveTrip() && scen !== null;
-    var hData = scen ? _scenarioData(scen) : getHydrationData(draft);
+    var hasSavedScen = scenScope === 'saved';
+    // A trip's scenario is a TRIP TOTAL; this card is a dashboard card, so the
+    // draft-derived one is shown per day — the same arithmetic the planner's
+    // own per-day figures use, not a different model's answer.
+    var perDay = scenScope === 'draft';
+    var scenDiv = perDay ? Math.max(1, Number(scen && scen.tripDays) || 1) : 1;
+    var hData = scen ? _scenarioData(scen, scenDiv) : getHydrationData(draft);
     var nData = scen
-      ? { cals: Math.round(scen.totalCalories || 0), foodKg: scen.foodKg || 0, protein: scen.protein || 0 }
+      ? {
+          cals: Math.round((Number(scen.totalCalories) || 0) / scenDiv),
+          foodKg: (Number(scen.foodKg) || 0) / scenDiv,
+          protein: Math.round((Number(scen.protein) || 0) / scenDiv)
+        }
       : getNutritionData(draft, hData);
+    // The per-day card keeps the CONTEXT line the heuristic used to own (the
+    // heat/cold advisory or the effort band): the scenario's label is a pace,
+    // and losing "Heat advisory · 30 °C" to gain a consistent number would
+    // trade one missing fact for another.
+    if (perDay) {
+      var ctx = getHydrationData(draft);
+      hData.label = ctx.label;
+      hData.tempC = ctx.tempC;
+      hData.envMult = ctx.envMult;
+    }
+    var scenTotals = scenScope === 'trip' || scenScope === 'saved';
+    // The meal half, from the ONE summary the full widget also reads. Only the
+    // DRAFT-derived scenario is handed over — that is the panel's own input. The
+    // saved sandbox is not a trip's target, and the Active Trip scenario is
+    // weather-primary (the card's headline choice), while the panel measures
+    // coverage against the standard resolution: passing either would let the
+    // card's percentage differ from the panel's for the same picks.
+    var brief = null;
+    try { brief = mealPlanBrief(draft, scenScope === 'draft' ? scen : null); } catch (_) { brief = null; }
     // Orb fill: heuristic scales the daily target (0–6 L); the scenario
     // mode mirrors the full planner's meter, which scales the per-hour pace.
     var waterPct = scen
@@ -602,9 +676,9 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     var miniSub = nData.cals.toLocaleString() + ' kcal'
       + lytesTxt
       + ' · ' + _esc(labelTxt)
-      + (scen
+      + (scenTotals
         ? ' · ' + _t('widget.hydration.compactTotal', 'total')
-        : ' · est. nutrition');
+        : (scen ? ' · ' + _t('widget.hydration.perDay', 'per day') : ' · est. nutrition'));
 
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-row">'
@@ -621,17 +695,17 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     + '</div>';
 
     var bodyHtml = '<div class="ht-body">'
-      + '<div class="ht-visual" role="img" aria-label="' + _esc(scen
+      + '<div class="ht-visual" role="img" aria-label="' + _esc(scenTotals
           ? _t('widget.hydration.tripWaterAria', 'Trip water {water} liters total ({rate} L/h) and fuel {cals} calories')
             .replace('{water}', hData.water).replace('{rate}', hData.rate.toFixed(2)).replace('{cals}', nData.cals)
           : _t('widget.hydration.waterTargetAria', 'Water target {water} liters and fuel target {cals} calories')
             .replace('{water}', hData.water).replace('{cals}', nData.cals)) + '">'
-        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scen ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
+        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
           + '<div class="ht-water-fill" aria-hidden="true"></div>'
           + '<div class="ht-water-content">'
             + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
             + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
-            + '<span class="ht-orb-label">' + (scen
+            + '<span class="ht-orb-label">' + (scenTotals
               ? _t('widget.hydration.compactTotal', 'total')
               : _t('widget.hydration.perDay', 'per day')) + '</span>'
           + '</div>'
@@ -639,10 +713,13 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
         + '<div class="ht-fuel">'
           + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">🍎</span><span>' + _esc(_t('widget.hydration.fuelTarget', 'Fuel target')) + '</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '</strong></div>'
           + '<div class="ht-fuel-track" aria-hidden="true"><div class="ht-fuel-fill" style="--ht-fuel-pct:' + fuelPct + '%"></div></div>'
-          + '<div class="ht-fuel-caption"><span>' + (scen ? _t('widget.hydration.kcalTotal', 'kcal · total') : _t('widget.hydration.kcalPerDay', 'kcal / day')) + '</span><span>' + fuelPct + '% ' + _esc(_t('widget.hydration.energyLoad', 'energy load')) + '</span></div>'
+          + '<div class="ht-fuel-caption"><span>' + (scenTotals ? _t('widget.hydration.kcalTotal', 'kcal · total') : _t('widget.hydration.kcalPerDay', 'kcal / day')) + '</span><span>' + fuelPct + '% ' + _esc(_t('widget.hydration.energyLoad', 'energy load')) + '</span></div>'
         + '</div>'
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
+      // The FOOD half: the panel's own progress figure, stated here (it used to
+      // be invisible on the card). '' when no plan can be built — never a zero.
+      + mealPlanLineHtml(brief, _t, _esc)
       + _buildPackStatusHtml()
       // Carry-limit advisory (user request). It was WRITTEN but never rendered:
       // `_buildResupplyWarningHtml` had no caller, so the widget the user asked
@@ -688,6 +765,7 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     _wireTrackerFullTap(slotEl);
     _wireResupplyRoute(slotEl);
     _wirePackLink(slotEl);
+    wireMealPlanLine(slotEl);
 
     // Resupply warning (user request: warn when a trip needs water/food
   // resupply stops because the carry capacity per leg is exceeded).

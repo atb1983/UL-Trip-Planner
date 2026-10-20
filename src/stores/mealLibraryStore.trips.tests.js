@@ -105,6 +105,37 @@ globalThis.window = {
   M.clearSelection('trip:e');
   assert.deepStrictEqual(M.getDayPlan('trip:e', 2), {}, 'clearing the trip clears the day plan');
 
+  // ── Which bucket a SURFACE reads (`surfaceTripKey`) ──────────────────────
+  // ONE rule for the panel, the compact card and its full widget. The failure
+  // it prevents: a draft the user has typed into but never created has no
+  // dates yet, so `mealTripKey` answers with a fingerprint that changes as
+  // they type — the picks made a second ago would vanish from the card while
+  // the panel (which uses the shared bucket) still listed them.
+  const typed = { origin: 'Sierra', destination: 'Whitney', startDate: '' };
+  assert.strictEqual(M.hasSurfaceTrip(typed), false, 'an undated draft is not a trip');
+  assert.strictEqual(M.surfaceTripKey(typed), 'draft:current',
+    'an undated draft reads the ONE shared trip-less bucket, not a fingerprint');
+
+  const dated = { origin: 'Sierra', destination: 'Whitney', startDate: '2026-08-01' };
+  assert.strictEqual(M.hasSurfaceTrip(dated), true, 'a date is what the planner needs');
+  assert.strictEqual(M.surfaceTripKey(dated), M.mealTripKey(dated),
+    'a dated trip uses the same identity every meal write already used');
+  assert.strictEqual(M.surfaceTripKey(dated), 'fp:Sierra|Whitney|2026-08-01', 'the fingerprint is unchanged');
+  assert.strictEqual(M.surfaceTripKey({ tripId: '42', startDate: '2026-08-01' }), 'id:42',
+    'a created trip rides its real id');
+
+  // The CREATED marker is the other half of the question: a prefilled or merely
+  // viewed form carries dates without being the user's trip.
+  globalThis.window.tdDraftIsCreated = () => false;
+  assert.strictEqual(M.hasSurfaceTrip(dated), false, 'the created marker vetoes a dated draft');
+  assert.strictEqual(M.surfaceTripKey(dated), 'draft:current', 'and the bucket follows it');
+  globalThis.window.tdDraftIsCreated = () => true;
+  assert.strictEqual(M.surfaceTripKey(dated), 'fp:Sierra|Whitney|2026-08-01', 'a created trip keeps its bucket');
+  globalThis.window.tdDraftIsCreated = () => { throw new Error('seam failed'); };
+  assert.strictEqual(M.hasSurfaceTrip(dated), true, 'a throwing seam degrades to the date test');
+  delete globalThis.window.tdDraftIsCreated;
+  assert.strictEqual(M.surfaceTripKey(null), 'draft:current', 'no draft at all is the trip-less bucket');
+
   console.log('mealLibraryStore.trips: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.trips: FAILED —', err && err.message);
