@@ -3367,6 +3367,9 @@
       if (target.closest('[data-hnp-fill-day]')) {
         var fillDay = Number(target.closest('[data-hnp-fill-day]').getAttribute('data-hnp-fill-day')) || 0;
         withStore(function () { _fillDay(fillDay, planNow.plan); });
+        // A filled day changes several meals' totals at once: re-weigh every
+        // pick that is already in the pack, not just the one that was tapped.
+        Object.keys(_chosenNow()).forEach(function (fillId) { _syncPackWeight(fillId); });
         refresh();
         return;
       }
@@ -3381,6 +3384,7 @@
         withStore(function () {
           manyStore.setSelectionCount(tripKey, manyId, Number(manyStore.getSelection(tripKey)[manyId] || 0) + manyCount);
         });
+        _syncPackWeight(manyId);
         refresh();
         return;
       }
@@ -3394,6 +3398,7 @@
           var counts = dayStore.getDayPlan(tripKey, planDays)[dayMealId] || [];
           dayStore.setDayServings(tripKey, dayMealId, dayIdx, (Number(counts[dayIdx]) || 0) + 1, planDays);
         });
+        _syncPackWeight(dayMealId);
         refresh();
         return;
       }
@@ -3406,6 +3411,7 @@
           var counts = dIncStore.getDayPlan(tripKey, planDays)[dIncId] || [];
           dIncStore.setDayServings(tripKey, dIncId, dIncDay, (Number(counts[dIncDay]) || 0) + 1, planDays);
         });
+        _syncPackWeight(dIncId);
         refresh();
         return;
       }
@@ -3418,6 +3424,7 @@
           var counts = dDecStore.getDayPlan(tripKey, planDays)[dDecId] || [];
           dDecStore.setDayServings(tripKey, dDecId, dDecDay, Math.max(0, (Number(counts[dDecDay]) || 0) - 1), planDays);
         });
+        _syncPackWeight(dDecId);
         refresh();
         return;
       }

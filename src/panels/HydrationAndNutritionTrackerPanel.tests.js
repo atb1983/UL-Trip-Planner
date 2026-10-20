@@ -2516,6 +2516,15 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'u_pack' } : null) } });
     t.assert(ghosts[label].wt === 900, 'a serving change re-weighs the same row (3 \u00d7 300)');
 
+    // The slot's bulk add (\uff0bN) is the same write with a number, and the
+    // day view writes the same total through the store: both must keep the
+    // pack in step, or the plan and the pack drift again.
+    const manyBtn = {
+      getAttribute(k) { return k === 'data-hnp-add-many' ? 'u_pack' : (k === 'data-hnp-count' ? '2' : null); },
+    };
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-add-many]' ? manyBtn : null) } });
+    t.assert(ghosts[label].wt === 1500, 'a bulk add re-weighs it too (5 \u00d7 300)');
+
     // A meal nobody packed is never written by a stepper.
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'oat' } : null) } });
     t.assert(Object.keys(ghosts).length === 1, 'and meals outside the pack are left alone');
