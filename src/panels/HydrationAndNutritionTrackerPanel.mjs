@@ -281,14 +281,6 @@
   }
 
   /**
-   * A CSV cell. Quotes doubled, and every cell quoted, so a name that contains a
-   * comma or a quoted ingredient cannot shift the columns of every later row.
-   */
-  function _csvCell(value) {
-    return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
-  }
-
-  /**
    * Parse CSV text into rows of cells. Hand-rolled because the app carries no
    * CSV dependency and the format here is narrow: quoted cells, doubled quotes,
    * CRLF or LF, and a comma separator. A malformed trailing quote simply ends
@@ -1179,37 +1171,35 @@
         '</select>' +
       '</label>' +
       '</div>' +
-      // The library's own controls, now the plan's: adding a meal and moving the
-      // library in and out are things you do TO the list you are looking at, so
-      // they sit above it rather than in a section of their own. The hidden
-      // file input lives beside Import so the button has something to click.
+      // ONE primary action and one disclosure. Add meal is what this strip is
+      // for; importing, exporting and wiping the library are occasional, and
+      // three quiet buttons beside the primary one competed with it for the same
+      // line. The menu is ALWAYS rendered — Import is what a user with an empty
+      // library needs most, so it cannot be hidden behind "you have meals".
+      // The hidden file input lives here so Import has something to click.
       '<div class="hnp-plan-acts">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-import-meals="1">' +
-          '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals="1">' +
-          '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals-csv="1"' +
-          ' title="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '">' +
-          '⬇ CSV</button>' +
-        // Library-wide actions behind one ⋯, at the end of the strip: "delete
-        // every meal I wrote" is the neighbour of "delete this one", and a
-        // destructive control does not sit inline next to Import. Only rendered
-        // when there is something of the user's to delete.
-        (_ownMealsCount() > 0
-          ? '<span class="hnp-more hnp-plan-more">' +
-              '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
-                ' aria-haspopup="true" aria-expanded="false" aria-label="' +
-                _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '"' +
-                ' title="' + _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '">⋯</button>' +
-              '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
-                '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">' +
-                  '🗑️ ' + _esc(_t('panel.hydrationNutrition.deleteAllMeals', 'Delete all my meals')) + '</button>' +
-              '</div>' +
-            '</span>'
-          : '') +
+        '<span class="hnp-more hnp-plan-more">' +
+          '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
+            ' aria-haspopup="true" aria-expanded="false" aria-label="' +
+            _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '"' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '">⋯</button>' +
+          '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
+            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-export-meals="1">' +
+              '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
+            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-import-meals="1">' +
+              '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
+            // Destructive last, as in every other menu here.
+            (_ownMealsCount() > 0
+              ? '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">' +
+                  '🗑️ ' + _esc(_t('panel.hydrationNutrition.deleteAllMeals', 'Delete all my meals')) + '</button>'
+              : '') +
+          '</div>' +
+        '</span>' +
+        // Both formats: the CALLER does not choose a format, the file does. One
+        // Export writes JSON (lossless: both languages, icon, metadata) and the
+        // importer reads JSON or CSV either way.
         '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
       '</div>' +
       '</div>';
@@ -2445,26 +2435,6 @@
   // ═══ Meal import ═══════════════════════════════════════════════════════════
 
   /**
-   * The user's meals as CSV — the same columns the importer reads, so an
-   * export/import round trip is lossless for everything a spreadsheet can hold
-   * (both names, numbers, icon, ingredient and method lines). JSON remains the
-   * lossless format for the Spanish recipe and the meal metadata.
-   */
-  function _mealsCsv(mine) {
-    var rows = [['name', 'name_es', 'slot', 'kind', 'kcal', 'grams', 'icon', 'ingredients', 'steps']];
-    (mine || []).forEach(function (m) {
-      if (!m || !m.id) return;
-      var en = m.en || {};
-      var es = m.es || {};
-      rows.push([
-        en.name || '', es.name || '', m.slot || '', m.kind || '', m.kcal || '', m.grams || '', m.icon || '',
-        _csvLines(en.ingredients || []).join(' | '), _csvLines(en.steps || []).join(' | ')
-      ]);
-    });
-    return rows.map(function (r) { return r.map(_csvCell).join(','); }).join('\n');
-  }
-
-  /**
    * CSV rows → meal payloads. Header names are matched case-insensitively and a
    * missing column simply means "not provided": the store's validator decides
    * whether what remains is a meal, so a hand-edited sheet is allowed to be
@@ -3253,12 +3223,6 @@
         var libStore = _meals();
         var mine = libStore && typeof libStore.listUserMeals === 'function' ? libStore.listUserMeals() : [];
         _downloadText('my-meals.json', JSON.stringify({ version: 1, meals: mine }, null, 2), 'application/json');
-        return;
-      }
-      if (target.closest('[data-hnp-export-meals-csv]')) {
-        var csvStore = _meals();
-        var csvMine = csvStore && typeof csvStore.listUserMeals === 'function' ? csvStore.listUserMeals() : [];
-        _downloadText('my-meals.csv', _mealsCsv(csvMine), 'text/csv;charset=utf-8');
         return;
       }
       if (target.closest('[data-hnp-import-meals]')) {

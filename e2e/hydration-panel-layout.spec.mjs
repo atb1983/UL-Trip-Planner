@@ -282,8 +282,21 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fill.span).toBeLessThanOrEqual(fill.track + 1);
     expect(fill.pct).toMatch(/%$/);
 
-    // Add meal / Import live in the plan toolbar, above the list they change.
+    // The strip is Add meal plus one ⋯ — import/export/delete-all are behind it.
     await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
+    await expect(page.locator('.hnp-plan-acts > .hnp-btn:visible'),
+      'only one primary button stands beside the menu').toHaveCount(1);
+    await page.locator('.hnp-plan-acts [data-hnp-more-toggle]').click();
+    const planMenu = page.locator('.hnp-plan-acts [data-hnp-more-list]');
+    await expect(planMenu).toBeVisible();
+    await expect(planMenu.locator('.hnp-menu-item')).toContainText(['Export', 'Import']);
+    // It opens DOWNWARD from the toolbar; a menu clipped inside the card would
+    // still be "visible" to Playwright, so measure that it is on screen.
+    const menuBox = await planMenu.boundingBox();
+    expect(menuBox.y + menuBox.height, 'the whole menu is inside the viewport')
+      .toBeLessThanOrEqual(page.viewportSize().height + 1);
+    await page.locator('.hnp-plan-acts [data-hnp-more-toggle]').click();
+    await expect(planMenu).toBeHidden();
 
     // The row menu opens IN the row, with the actions that belong to the meal.
     const firstRow = page.locator('.hnp-card--plan [data-hnp-meal-row]').first();
