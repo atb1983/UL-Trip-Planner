@@ -1019,9 +1019,21 @@ function mkRenderSlot() {
 
 function mkFilterSlot() {
   const body = { innerHTML: '' };
+  // The real toolbar is OUTSIDE the repainted list, so the mode control is a
+  // long-lived element whose selected value and class are updated in place.
+  const classes = new Set();
+  const modeWrap = { classList: { toggle: (name, on) => { if (on) classes.add(name); else classes.delete(name); } } };
+  const modeSelect = { value: 'blend' };
   const slot = mkSlot();
-  slot.querySelector = function (sel) { return sel === '[data-hnp-plan-body]' ? body : null; };
+  slot.querySelector = function (sel) {
+    if (sel === '[data-hnp-plan-body]') return body;
+    if (sel === '.hnp-plan-mode-wrap') return modeWrap;
+    if (sel === '[data-hnp-plan-mode]') return modeSelect;
+    return null;
+  };
   slot.body = body;
+  slot.modeClasses = classes;
+  slot.modeSelect = modeSelect;
   return slot;
 }
 
@@ -1107,10 +1119,15 @@ tester.group('plan mode: the source filter runs without a search query', (t) => 
 
   const slot = mkFilterSlot();
   api.mount(slot);
+  // The control's chrome says whether the plan is filtered (dot + accent). It is
+  // updated in place — the repaint path deliberately skips the toolbar — so the
+  // toggle is asserted here, not just the filtered rows.
   const pickMode = function (value) {
     slot.handlers.input({ target: { value: value, closest: (sel) => (sel === '[data-hnp-plan-mode]' ? { value: value } : null) } });
   };
   pickMode('myMealsOnly');
+  t.assert(slot.modeClasses.has('is-filtered'),
+    'a filtered plan marks the mode control, so "My meals only" left on is visible');
   t.assert(slot.body.innerHTML.indexOf('data-hnp-select="u_1"') !== -1 &&
     slot.body.innerHTML.indexOf('data-hnp-select="oat"') === -1,
     'my meals only hides the bundled recommendations with NO search typed');
@@ -1121,6 +1138,10 @@ tester.group('plan mode: the source filter runs without a search query', (t) => 
   t.assert(slot.body.innerHTML.indexOf('No recommendations left for this meal time.') !== -1,
     'and a slot it empties says which filter did it, not "no meals match this search"');
   pickMode('blend');
+  t.assert(!slot.modeClasses.has('is-filtered'),
+    'and back to Blend clears the mark');
+  t.assert(slot.modeSelect.value === 'blend',
+    'the select\u2019s own value is brought back in line by hand');
   t.assert(slot.body.innerHTML.indexOf('data-hnp-select="u_1"') !== -1 &&
     slot.body.innerHTML.indexOf('data-hnp-select="oat"') !== -1,
     'blend brings both sources back');

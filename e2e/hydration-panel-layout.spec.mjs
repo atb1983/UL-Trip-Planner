@@ -449,11 +449,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await mode.selectOption('myMealsOnly');
     await expect(plan.locator('.hnp-idea')).toHaveCount(0);
     await expect(plan.locator('.hnp-empty--cta')).toContainText('None of your own meals are in this plan yet');
+    // The control wears its own state, so a filter left on is visible without
+    // opening the select: lit dot + accent border on the wrapper.
+    await expect(page.locator('.hnp-plan-mode-wrap')).toHaveClass(/is-filtered/);
 
     // One tap out of the filter, and the toolbar stops claiming the old mode.
     await plan.locator('[data-hnp-mode-reset]').click();
     await expect(plan.locator('.hnp-idea').first()).toBeVisible();
     await expect(mode).toHaveValue('blend');
+    await expect(page.locator('.hnp-plan-mode-wrap')).not.toHaveClass(/is-filtered/);
 
     // Recommendations-only still offers the bundled ideas, with no search typed.
     await mode.selectOption('recommendations');
