@@ -1079,11 +1079,20 @@
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
         '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
     }
-    if (_hasTrip() && packAvailable) {
+    // Available in BOTH states, exactly as the picked row is: the pack is a
+    // device-level checklist, not a trip's, so a meal picked for a scenario can
+    // be packaged without creating a trip first.
+    if (packAvailable) {
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-pack="' + _esc(meal.id) + '"' +
         (inPack ? ' disabled' : '') + '>' +
         '🎒 ' +
         _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) + '</button>';
+    } else {
+      // Not available is a FACT the reader needs: the pack action was here a
+      // moment ago and the plugin is off. A silently missing item reads as a
+      // bug; a disabled one that says why is an instruction.
+      menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" disabled>' +
+        '🎒 ' + _esc(_t('panel.hydrationNutrition.packOff', 'Gear pack is off — enable Gear Manager to pack meals')) + '</button>';
     }
     if (meal.userOwned) {
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-edit="' + _esc(meal.id) + '">' +
@@ -2474,6 +2483,15 @@
     var n = Math.max(1, Math.round(Number(servings) || 1));
     var grams = Math.round(Number(meal && meal.grams) * n);
     try {
+      // The button is not rendered while the plugin is off, but the pack may be
+      // switched off between a paint and a tap — refuse rather than write into
+      // a surface the user cannot see.
+      if (!_packAvailable()) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packOff', 'Gear pack is off — enable Gear Manager to pack meals'), 'error');
+        }
+        return false;
+      }
       var core = window.GearPackCore;
       if (!core) {
         // GearPackCore not available — this panel depends on GearPackCore for pack mutations.
@@ -2492,6 +2510,36 @@
       core.gearPackChecklistMutation('add', { name: label, unpacked: true });
       return true;
     } catch (_) { return false; }
+  }
+
+  /**
+   * Keep the pack's copy of a meal in step with the plan.
+   *
+   * "Add to pack" writes the row's weight once, from servings × grams. Changing
+   * the servings afterwards used to leave the pack carrying the old number —
+   * the plan and the pack disagreed about the same meal, which is the one thing
+   * a pack exists to get right. Only rows THIS panel put there are touched (the
+   * ghost entry is the marker), and only when the weight actually moved.
+   */
+  function _syncPackWeight(id) {
+    try {
+      var core = (typeof window !== 'undefined') ? window.GearPackCore : null;
+      if (!core || typeof core._getGhostPacked !== 'function' || typeof core._setGhostPacked !== 'function') return;
+      var meal = _mealById(id);
+      if (!meal) return;
+      var label = _mealName(meal);
+      var ghosts = core._getGhostPacked() || {};
+      if (!label || !ghosts[label]) return;
+      var M = _meals();
+      var servings = M ? Number(M.getSelection(_tripKey())[id] || 0) : 0;
+      // Zero servings means it left the plan, not that it weighs nothing: the
+      // pack row stays as the user last packed it.
+      if (servings <= 0) return;
+      var grams = Math.round(Number(meal.grams) * servings);
+      if (Number(ghosts[label].wt) === grams) return;
+      ghosts[label].wt = grams;
+      core._setGhostPacked(ghosts);
+    } catch (_) { /* no pack bridge → nothing to coordinate */ }
   }
 
   // ═══ Meal import ═══════════════════════════════════════════════════════════
@@ -3379,6 +3427,7 @@
         var addStore = _meals();
         var cur = addStore ? Number(addStore.getSelection(tripKey)[addId] || 0) : 0;
         withStore(function () { addStore.setSelectionCount(tripKey, addId, cur + 1); });
+        _syncPackWeight(addId);
         refresh();
         return;
       }
@@ -3387,6 +3436,7 @@
         var incId = incBtn.getAttribute('data-hnp-inc');
         var incStore = _meals();
         withStore(function () { incStore.setSelectionCount(tripKey, incId, Number(incStore.getSelection(tripKey)[incId] || 0) + 1); });
+        _syncPackWeight(incId);
         refresh();
         return;
       }
@@ -3395,6 +3445,7 @@
         var decId = decBtn.getAttribute('data-hnp-dec');
         var decStore = _meals();
         withStore(function () { decStore.setSelectionCount(tripKey, decId, Math.max(0, Number(decStore.getSelection(tripKey)[decId] || 0) - 1)); });
+        _syncPackWeight(decId);
         refresh();
         return;
       }
@@ -3474,6 +3525,7 @@
         if (servingsStore) {
           withStore(function () { servingsStore.setSelectionCount(_tripKey(), servingsId, count); });
         }
+        _syncPackWeight(servingsId);
         return;
       }
       var fileEl = target.closest('[data-hnp-meal-file]');

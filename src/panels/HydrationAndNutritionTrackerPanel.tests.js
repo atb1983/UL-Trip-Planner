@@ -2428,5 +2428,98 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(healed.indexOf('could not load') === -1, 'and the failure line is gone');
   });
 
+  // ── The pack action: mock trip, plugin state, and the pack's own numbers ───
+  const PACK_MEAL = {
+    id: 'u_pack', name: 'Pack curry', slot: 'dinner', kind: 'hot', kcal: 700, grams: 300, icon: '🍛',
+    userOwned: true, en: { name: 'Pack curry', ingredients: ['Rice'], steps: ['Boil'] },
+  };
+
+  function packStore(sel) {
+    return mkMealLibrary({
+      getSelection() { return sel; },
+      setSelectionCount(trip, id, n) { sel[id] = n; return true; },
+      listLibrary() { return LIBRARY.concat([PACK_MEAL]); },
+      listUserMeals() { return [PACK_MEAL]; },
+    });
+  }
+
+  tester.group('the pack action works without a trip, and says why when its plugin is off', (t) => {
+    // No trip: the pack is a device checklist, not a trip's, so a meal picked
+    // for a scenario can be packed too — the row already allowed it, and the
+    // pane hid the same action behind `_hasTrip()`.
+    const inspector = mkInspector();
+    const on = loadPanel({
+      storage: {},
+      bridges: {
+        MealLibrary: packStore({ u_pack: 1 }), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; }, globalRightInspector: inspector,
+      },
+    });
+    const slot = mkSlot();
+    on.api.mount(slot);
+    t.assert(/data-hnp-pack="u_pack"/.test(slot._html), 'the row offers Add to pack without a trip');
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_pack' } : null) } });
+    const pane = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+    t.assert(/data-hnp-pack="u_pack"/.test(pane), 'and so does the detail pane');
+
+    // Gear Manager off: the control is hidden (it cannot work), and the pane
+    // menu states the reason rather than dropping the item silently.
+    const inspector2 = mkInspector();
+    const off = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({ u_pack: 1 }), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return false; }, globalRightInspector: inspector2,
+      },
+    });
+    const slot2 = mkSlot();
+    off.api.mount(slot2);
+    t.assert(slot2._html.indexOf('data-hnp-pack') === -1,
+      'no Add to pack button while Gear Manager is off');
+    t.assert(slot2._html.indexOf('data-hnp-inc="u_pack"') !== -1,
+      'but the steppers are still there — they are not the pack\u2019s');
+    slot2.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_pack' } : null) } });
+    const pane2 = (inspector2.opened[0] && inspector2.opened[0].opts.props.html) || '';
+    t.assert(pane2.indexOf('data-hnp-pack') === -1, 'the pane does not offer it either');
+    t.assert(pane2.indexOf('Gear pack is off') !== -1,
+      'and says why, in the menu where the action would have been');
+  });
+
+  tester.group('the pack weighs what the plan says', (t) => {
+    const ghosts = {};
+    const mutations = [];
+    const core = {
+      _getGhostPacked() { return ghosts; },
+      _setGhostPacked(next) { Object.keys(next).forEach((k) => { ghosts[k] = next[k]; }); },
+      gearPackChecklistMutation(action, payload) { mutations.push([action, payload]); return true; },
+    };
+    const sel = { u_pack: 2 };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore(sel), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+      },
+      later: [(win) => { win.GearPackCore = core; }],
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack]' ? { getAttribute: () => 'u_pack' } : null) } });
+    const label = Object.keys(ghosts)[0];
+    t.assert(!!label && ghosts[label].wt === 600, 'packing writes servings \u00d7 grams (2 \u00d7 300)');
+    t.assert(mutations.length === 1 && mutations[0][0] === 'add', 'through the pack\u2019s own mutation seam');
+
+    // One more serving: the same pack row must carry the new weight, or the
+    // plan and the pack disagree about one meal.
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'u_pack' } : null) } });
+    t.assert(ghosts[label].wt === 900, 'a serving change re-weighs the same row (3 \u00d7 300)');
+
+    // A meal nobody packed is never written by a stepper.
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'oat' } : null) } });
+    t.assert(Object.keys(ghosts).length === 1, 'and meals outside the pack are left alone');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
