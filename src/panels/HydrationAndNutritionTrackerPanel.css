@@ -456,6 +456,14 @@
      pinned to a column that no longer exists. */
   .hnp-card--plan{grid-column:1;grid-row:1 / span 2}
   .hnp-card--chosen{grid-column:2;grid-row:1}
+  /* The no-trip plan tab is a different arrangement: the simulator is a control
+     STRIP across the top, and below it the read-only preview pairs with the
+     mock "On this trip" card — the same plan | picks pair the trip layout uses.
+     Spanning the preview over both rows instead would leave the mock card
+     floating at the bottom of a 500px void. */
+  .hnp-body--sim>.hnp-card--sim{grid-column:1 / -1;grid-row:1}
+  .hnp-body--sim>.hnp-card--plan{grid-column:1;grid-row:2}
+  .hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}
   .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child{grid-column:1 / -1}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column
