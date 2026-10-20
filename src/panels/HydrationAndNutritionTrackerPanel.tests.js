@@ -210,8 +210,7 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
 
   t.assert(!!api, 'the panel module published its API');
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-toggle="plan"') !== -1 &&
-    html.indexOf('class="hnp-card-title">Meal plan<') !== -1,
+  t.assert(html.indexOf('class="hnp-card-title">Meal plan<') !== -1,
     'a later-arriving planner still renders the Meal plan card');
   t.assert(html.indexOf('meal planner has not loaded') === -1,
     'and the panel does NOT claim the engine never loaded');
@@ -220,8 +219,7 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
   t.assert(html.indexOf('hnp-slot-name">Breakfast') !== -1 && html.indexOf('hnp-slot-name">Dinner') !== -1,
     'the three slots render');
   t.assert(html.indexOf('data-hnp-add="oat"') !== -1, 'an idea carries its add-to-trip action');
-  t.assert(html.indexOf('data-hnp-toggle="shop"') !== -1 &&
-    html.indexOf('class="hnp-card-title">Shopping list<') !== -1,
+  t.assert(html.indexOf('class="hnp-card-title">Shopping list<') !== -1,
     'and the shopping list card is there');
   t.assert(html.indexOf('A guide built on this trip') !== -1,
     'the sub-line states the day the plan is built on');
@@ -777,9 +775,10 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
   const html = api.getContent();
   t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1 && html.indexOf('data-hnp-menu-toggle="1"') !== -1,
     'the hero carries Add meal and the ⋯ menu');
-  t.assert(html.indexOf('data-hnp-toggle="library"') !== -1,
-    'the library is a collapsible card like the rest');
-  t.assert(html.indexOf('data-hnp-toggle="details"') === -1 && html.indexOf('hnp-card--details') === -1,
+  t.assert(html.indexOf('class="hnp-card-title">My meals<') !== -1 ||
+    html.indexOf('hnp-card--library') !== -1,
+    'the library is a card like the rest');
+  t.assert(html.indexOf('hnp-card--details') === -1,
     'no details card is rendered in the sheet — the meal opens in the inspector');
   t.assert(html.indexOf('data-hnp-edit="u_1"') !== -1 && html.indexOf('data-hnp-del="u_1"') !== -1,
     'a user meal can be edited and deleted from the library');
@@ -799,43 +798,33 @@ tester.group('no trip: Plan a trip, and the library still works', (t) => {
   const html = slot._html;
   t.assert(html.indexOf('data-hnp-plan-trip="1"') !== -1, 'the footer offers Plan a trip');
   t.assert(html.indexOf('id="hnp-open-full"') === -1, 'and NOT the dead full-sheet CTA');
-  t.assert(html.indexOf('data-hnp-toggle="library"') !== -1,
+  t.assert(html.indexOf('hnp-card--library') !== -1,
     'the library renders without a trip');
   t.assert(html.indexOf('hnp-card--details') === -1,
     'and no details column is invented for it');
   t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is available without a trip');
 });
 
-tester.group('collapse/expand: stored state renders collapsed, click flips it in place', (t) => {
+tester.group('the cards are always open: no collapse toggle on the card head', (t) => {
   const storage = withTrip();
+  // A stale preference from an older build must not hide a card: the feature
+  // is gone, so the key is no longer read at all.
   storage['td_hnp_collapsed'] = JSON.stringify({ plan: true });
-  const { api, win } = loadPanel({
+  const { api } = loadPanel({
     storage,
     bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('hnp-card hnp-card--plan is-collapsed') !== -1,
-    'a stored collapse is applied on the first paint');
-  t.assert(/data-hnp-toggle="plan"[^>]*aria-expanded="false"/.test(html),
-    'the plan toggle reports aria-expanded=false');
-  t.assert(/data-hnp-toggle="chosen"[^>]*aria-expanded="true"/.test(html),
-    'cards without stored state stay expanded');
-
-  const classes = new Set(['hnp-card', 'is-collapsed']);
-  const cardEl = { classList: { contains: (c) => classes.has(c), toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); } } };
-  const headEl = {
-    _a: { 'data-hnp-toggle': 'plan', 'aria-expanded': 'false' },
-    getAttribute(k) { return this._a[k]; },
-    setAttribute(k, v) { this._a[k] = v; },
-    closest(sel) { return sel === '.hnp-card' ? cardEl : null; },
-  };
-  const slot = mkSlot();
-  api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-toggle]' ? headEl : null) } });
-  t.assert(!classes.has('is-collapsed'), 'clicking the head expands the card in place');
-  t.assert(headEl._a['aria-expanded'] === 'true', 'and flips aria-expanded');
-  t.assert(JSON.parse(win.localStorage.getItem('td_hnp_collapsed')).plan === false,
-    'and persists the new state for the next render');
+  t.assert(html.indexOf('is-collapsed') === -1,
+    'a card is never rendered collapsed');
+  t.assert(html.indexOf('data-hnp-toggle') === -1,
+    'the card head is not a control');
+  t.assert(html.indexOf('<div class="hnp-card-head">') !== -1,
+    'the head is still there — as a label row');
+  t.assert(html.indexOf('<button type="button" class="hnp-card-head"') === -1,
+    'and it is not a button');
+  t.assert(html.indexOf('hnp-card-chevron') === -1,
+    'the collapse chevron is gone');
 });
 
 tester.group('the hero ⋯ menu holds the panel\u2019s less-frequent actions', (t) => {
@@ -850,8 +839,8 @@ tester.group('the hero ⋯ menu holds the panel\u2019s less-frequent actions', (
     'the menu list starts hidden');
   t.assert(/data-hnp-clear="1"/.test(html),
     'Clear this trip\u2019s meals lives in the menu');
-  t.assert(/data-hnp-collapse-all="1"/.test(html) && /data-hnp-expand-all="1"/.test(html),
-    'and so do Collapse/Expand all');
+  t.assert(/data-hnp-collapse-all="1"/.test(html) === false && /data-hnp-expand-all="1"/.test(html) === false,
+    'and nothing else does: Collapse/Expand all are retired');
   // The group-by control moved OUT of this menu and into the plan's own
   // toolbar — it is a view of the plan, and the menu made it unfindable.
   t.assert(html.indexOf('role="menuitemradio"') === -1 &&
@@ -1425,7 +1414,7 @@ tester.group('the meal pane folds its extra actions into one ⋯ menu', (t) => {
     'pressing it again closes the menu');
 });
 
-tester.group('collapse-all / expand-all set every card', (t) => {
+tester.group('the panel writes no collapse preference any more', (t) => {
   const { api, win } = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: mkRichLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
@@ -1433,15 +1422,9 @@ tester.group('collapse-all / expand-all set every card', (t) => {
   const slot = mkSlot();
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-collapse-all]' ? {} : null) } });
-  const collapsed = JSON.parse(win.localStorage.getItem('td_hnp_collapsed'));
-  ['plan', 'chosen', 'shop', 'library'].forEach(function (k) {
-    t.assert(collapsed[k] === true, 'collapse-all marks ' + k);
-  });
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-expand-all]' ? {} : null) } });
-  const expanded = JSON.parse(win.localStorage.getItem('td_hnp_collapsed'));
-  ['plan', 'chosen', 'shop', 'library'].forEach(function (k) {
-    t.assert(expanded[k] === false, 'expand-all clears ' + k);
-  });
+  t.assert(win.localStorage.getItem('td_hnp_collapsed') === null,
+    'the retired collapse key is neither written nor read');
 });
 
 tester.group('duplicate keeps the Spanish side and the meal metadata', (t) => {

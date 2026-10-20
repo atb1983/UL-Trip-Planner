@@ -648,42 +648,20 @@
 
   // ═══ Markup ═══════════════════════════════════════════════════════════════
 
-  // ── Collapsed cards (panel-owned layout preference) ──────────────────────
-  // Key `td_hnp_collapsed`, JSON `{ plan?: true, chosen?: true, shop?: true }`.
-  // A missing/false entry means expanded. This is a LAYOUT preference, not trip
-  // data: it belongs to the panel, so it survives re-renders and reloads on this
-  // device and is never synced. Same shape as `td_fav_collapsed_cats` /
-  // `td_disc_collapsed_cats`, which is the repo's existing collapse convention.
-  var COLLAPSED_KEY = 'td_hnp_collapsed';
-
-  function _readCollapsed() {
-    try {
-      var raw = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(COLLAPSED_KEY) : null;
-      var parsed = raw ? JSON.parse(raw) : null;
-      return (parsed && typeof parsed === 'object') ? parsed : {};
-    } catch (_) { return {}; }
-  }
-
-  function _saveCollapsed(state) {
-    try { window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(state || {})); } catch (_) { /* quota/private mode */ }
-  }
-
   /**
-   * One collapsible card: a head BUTTON (the whole label row is the target, so
-   * it is keyboard-operable and needs no inline handler) plus the body it
-   * controls. State is read at render time, so a refresh after a store write
-   * cannot re-expand a section the user closed.
+   * One card: a plain head (a label row, NOT a control) plus the body it
+   * introduces. The head used to be a collapse button with a chevron, and the
+   * panel offered "collapse all" beside it: four cards that are each a screen
+   * tall did not need a second way to hide them, and the button read as a
+   * control that did nothing else. The cards are always open now, and the
+   * retired `td_hnp_collapsed` preference is simply no longer read.
    */
   function _cardHtml(kind, title, metaHtml, bodyHtml) {
-    var collapsed = !!_readCollapsed()[kind];
-    return '<div class="hnp-card hnp-card--' + kind + (collapsed ? ' is-collapsed' : '') + '">' +
-      '<button type="button" class="hnp-card-head" data-hnp-toggle="' + kind + '"' +
-        ' aria-expanded="' + (collapsed ? 'false' : 'true') + '"' +
-        ' aria-controls="hnp-card-' + kind + '">' +
+    return '<div class="hnp-card hnp-card--' + kind + '">' +
+      '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
-        '<span class="hnp-card-chevron" aria-hidden="true">▾</span>' +
-      '</button>' +
+      '</div>' +
       '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + '</div>' +
       '</div>';
   }
@@ -968,10 +946,6 @@
           '<div class="hnp-menu-list" id="hnp-menu-list" data-hnp-menu-list="1" role="menu" hidden>' +
             '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-clear="1">' +
               '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) + '</button>' +
-            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-collapse-all="1">' +
-              '<span aria-hidden="true">⊟</span> ' + _esc(_t('panel.hydrationNutrition.collapseAll', 'Collapse all')) + '</button>' +
-            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-expand-all="1">' +
-              '<span aria-hidden="true">⊞</span> ' + _esc(_t('panel.hydrationNutrition.expandAll', 'Expand all')) + '</button>' +
           '</div>' +
         '</span>' +
       '</div>' +
@@ -2419,24 +2393,6 @@
         return;
       }
 
-      // Collapse/expand one card IN PLACE: no re-render, so the reader's scroll
-      // position and focus stay where they are. The stored state is what a
-      // later refresh reads.
-      var toggleBtn = target.closest('[data-hnp-toggle]');
-      if (toggleBtn) {
-        var kind = toggleBtn.getAttribute('data-hnp-toggle');
-        var card = toggleBtn.closest ? toggleBtn.closest('.hnp-card') : null;
-        if (kind && card) {
-          var nowCollapsed = !card.classList.contains('is-collapsed');
-          card.classList.toggle('is-collapsed', nowCollapsed);
-          toggleBtn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
-          var state = _readCollapsed();
-          state[kind] = nowCollapsed;
-          _saveCollapsed(state);
-        }
-        return;
-      }
-
       // No trip yet → the only useful action is to go make one.
       if (target.closest('[data-hnp-plan-trip]')) {
         try {
@@ -2526,16 +2482,6 @@
             window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.duplicatedToast', 'Meal duplicated'), 'success');
           }
         }
-        refresh();
-        return;
-      }
-      // Collapse all / expand all — one stored flag per card, then repaint.
-      if (target.closest('[data-hnp-collapse-all]') || target.closest('[data-hnp-expand-all]')) {
-        var collapseAll = !!target.closest('[data-hnp-collapse-all]');
-        var kinds = ['plan', 'chosen', 'shop', 'library'];
-        var nextState = _readCollapsed();
-        for (var k = 0; k < kinds.length; k++) nextState[kinds[k]] = collapseAll;
-        _saveCollapsed(nextState);
         refresh();
         return;
       }
