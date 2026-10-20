@@ -260,8 +260,8 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   const slot = mkRenderSlot();
   api.mount(slot);
   const simClick = (key, value) => slot.clickHandler({
-    target: { closest: (sel) => (sel === '[data-sim-pill]'
-      ? { getAttribute: (k) => ({ 'data-sim-pill': key, 'data-sim-pill-value': String(value) }[k]) } : null) },
+    target: { closest: (sel) => (sel === '[data-hnp-sim]'
+      ? { getAttribute: (k) => ({ 'data-hnp-sim': key, 'data-hnp-sim-value': String(value) }[k]) } : null) },
   });
 
   const simInputs = scenarios.filter((s) => s && s.resupplyDays);
@@ -284,12 +284,59 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
 
   simClick('temp', 'hot');
   t.assert(scenarios[scenarios.length - 1].temperature === 'hot',
-    'the weather chip changes the scenario');
+    'the weather option changes the scenario');
   const html = api.getContent();
-  t.assert(/data-sim-pill="temp" data-sim-pill-value="hot" aria-pressed="true"/.test(html),
-    'the chosen chips report themselves after the repaint');
+  t.assert(/class="sim-opt-card active" data-hnp-sim="temp" data-hnp-sim-value="hot"/.test(html),
+    'the chosen option reports itself after the repaint');
+  t.assert(/id="hnp-pill-temp-val">Hot</.test(html),
+    'the pill states the current value, so the choice is legible without opening it');
   t.assert(html.indexOf('kcal a day, per person') !== -1,
     'the live numbers name their unit (per person), not a bare number');
+});
+
+tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
+  const { api } = loadPanel({
+    storage: {},
+    bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkPickerSlot();
+  api.mount(slot);
+  const html = api.getContent();
+
+  t.assert(html.indexOf('class="sim-pills-row"') !== -1,
+    'the controls are ONE row of pills, not a few rows of chips');
+  t.assert((html.match(/class="sim-param-pill"/g) || []).length === 5,
+    'one pill per parameter: length, weather, activity, intensity, people');
+  t.assert((html.match(/class="sim-popover-picker"/g) || []).length === 5,
+    'each pill owns a picker, so the choices are not a wall of inline chips');
+  t.assert((html.match(/class="sim-opt-card/g) || []).length === 7 + 4 + 3 + 3 + 4,
+    'the pickers hold the real options for their parameter');
+  t.assert(html.indexOf('class="sim-opt-card active" data-hnp-sim="temp" data-hnp-sim-value="mild"') !== -1,
+    'the current weather is the active option in its picker');
+  t.assert(html.indexOf('hnp-chip') === -1 && html.indexOf('hnp-sim-row') === -1,
+    'the old chip rows are gone: the app has ONE behaviour for this control');
+  t.assert(/id="hnp-pill-days-val">2 days</.test(html),
+    'the length pill states the current value in words, not a bare number');
+
+  // Clicking a pill opens the picker it owns.
+  slot.clickHandler({
+    target: { closest: (sel) => (sel === '[data-hnp-pill]'
+      ? { getAttribute: () => 'temp' } : null) },
+  });
+  t.assert(slot.picker.classList.contains('open'),
+    'clicking a pill opens the picker that holds the choices');
+  t.assert(slot.pillBtn.getAttribute('aria-expanded') === 'true',
+    'the pill tells assistive tech that its picker is open');
+
+  // Clicking it again closes it: the same control opens and closes.
+  slot.clickHandler({
+    target: { closest: (sel) => (sel === '[data-hnp-pill]'
+      ? { getAttribute: () => 'temp' } : null) },
+  });
+  t.assert(!slot.picker.classList.contains('open'),
+    'clicking the pill again closes its picker');
+  t.assert(slot.pillBtn.getAttribute('aria-expanded') === 'false',
+    'the pill reports the picker as closed again');
 });
 
 tester.group('no trip: the header explains it, the targets are dashes, nothing contradicts', (t) => {
@@ -318,7 +365,7 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'and none of the default scenario numbers leak into the hero');
   t.assert((html.match(/No trip plan yet/g) || []).length === 1,
     'no empty box repeats what the header already said');
-  t.assert(html.indexOf('data-sim-pill="days"') !== -1 && html.indexOf('data-sim-pill="people"') !== -1,
+  t.assert(html.indexOf('data-hnp-pill="days"') !== -1 && html.indexOf('data-hnp-pill="people"') !== -1,
     'the no-trip state is a live simulator, not a dead end');
   t.assert(html.indexOf('data-hnp-add="') === -1 && html.indexOf('data-hnp-add-many') === -1,
     'the simulated plan is read-only \u2014 there is no trip for a pick to belong to');
@@ -1062,6 +1109,43 @@ function mkRenderSlot() {
   const slot = mkSlot();
   slot.querySelector = function (sel) { return sel === '[data-hnp]' ? root : null; };
   slot.root = root;
+  return slot;
+}
+
+// A slot whose simulator pickers are real elements, so the pill -> picker
+// wiring can be exercised: clicking a pill opens the picker it owns, clicking
+// it again closes it, and the pill's aria-expanded follows.
+function mkPickerSlot() {
+  const root = { innerHTML: '' };
+  const slot = mkSlot();
+  const open = new Set();
+  const pillAttrs = { 'aria-expanded': 'false' };
+  const pillBtn = {
+    getAttribute: (k) => pillAttrs[k],
+    setAttribute: (k, v) => { pillAttrs[k] = v; },
+  };
+  const picker = {
+    classList: {
+      contains: (n) => open.has(n),
+      add: (n) => open.add(n),
+      remove: (n) => open.delete(n),
+    },
+    parentElement: {
+      querySelector: (sel) => (sel === '[data-hnp-pill]' ? pillBtn : null),
+    },
+  };
+  slot.querySelector = function (sel) {
+    if (sel === '[data-hnp]') return root;
+    if (sel === '#hnp-picker-temp') return picker;
+    return null;
+  };
+  slot.querySelectorAll = function (sel) {
+    if (sel === '.sim-popover-picker') return [picker];
+    return [];
+  };
+  slot.root = root;
+  slot.picker = picker;
+  slot.pillBtn = pillBtn;
   return slot;
 }
 

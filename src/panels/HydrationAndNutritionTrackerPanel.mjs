@@ -1766,70 +1766,150 @@
    * It is deliberately NOT a trip form. Nothing is saved, so leaving the panel
    * loses nothing and there is no half-created trip to come back to; the copy
    * says so, and the footer still points at the one real action (plan a trip).
-   * Chips are buttons with `aria-pressed`, the same control the plan's tag
-   * filter uses, so the whole card is keyboard-operable without new widgets.
+   * The five inputs are the Gear Optimizer's pills, so the whole card is
+   * keyboard-operable without new widgets.
    */
+  // ── The simulator's scenario controls ─────────────────────────────
+  //
+  // The Gear Optimizer's simulator already owns this pattern: a row of
+  // `sim-param-pill` buttons, each opening a `sim-popover-picker` of
+  // `sim-opt-card` rows. The meal planner carried a SECOND shape for the same
+  // idea — labelled rows of inline chips — so the app had two behaviours for
+  // "change the scenario". This is the Gear Optimizer's shape, used here
+  // unchanged: ONE pill per parameter, the pill states the CURRENT value, and
+  // the picker holds the choices.
+  //
+  // Only one picker is open at a time, and the open one is dismissed like a
+  // dialog: a click outside it, Escape, or picking an option.
+  function _simPickers(slotEl) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return [];
+    try {
+      return Array.prototype.slice.call(slotEl.querySelectorAll('.sim-popover-picker'));
+    } catch (_) { return []; }
+  }
+
+  function _closeSimPickers(slotEl) {
+    var picks = _simPickers(slotEl);
+    for (var i = 0; i < picks.length; i++) {
+      var picker = picks[i];
+      if (picker && picker.classList) picker.classList.remove('open');
+      var wrap = picker && picker.parentElement;
+      var btn = wrap && typeof wrap.querySelector === 'function' ? wrap.querySelector('[data-hnp-pill]') : null;
+      if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function _toggleSimPicker(slotEl, name) {
+    if (!slotEl || !name) return;
+    var picker = null;
+    try { picker = slotEl.querySelector('#hnp-picker-' + name); } catch (_) { picker = null; }
+    if (!picker || !picker.classList) return;
+    var isOpen = picker.classList.contains('open');
+    _closeSimPickers(slotEl);
+    if (isOpen) return;
+    picker.classList.add('open');
+    var wrap = picker.parentElement;
+    var btn = wrap && typeof wrap.querySelector === 'function' ? wrap.querySelector('[data-hnp-pill]') : null;
+    if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'true');
+  }
+
   function _simHtml() {
     var scen = _simScenario();
-    var chips = function (name, value, label, current, ariaLabel) {
-      var on = String(current) === String(value);
-      var ico = '';
-      var on = String(current) === String(value);
-      if (name === 'temp') ico = '❄️';
-      else if (name === 'activity') ico = '🥾';
-      else if (name === 'intensity') ico = '';
-      else if (name === 'people') ico = String(value);
-      else if (name === 'days') ico = '';
-      else if (name === 'weather') ico = '🌤️';
+    // One simulator option — the Gear Optimizer's `sim-opt-card` shape: an
+    // icon and a title/description column. The `data-hnp-sim` /
+    // `data-hnp-sim-value` attributes are the contract the click handler
+    // already read for the old chips, so an option card IS the old chip,
+    // wearing the Optimizer's clothes.
+    var simOpt = function (name, value, ico, title, desc, active) {
+      return '<button type="button" class="sim-opt-card' + (active ? ' active' : '') + '"' +
+        ' data-hnp-sim="' + name + '" data-hnp-sim-value="' + _esc(String(value)) + '">' +
+        '<span class="sim-opt-ico" aria-hidden="true">' + ico + '</span>' +
+        '<span class="sim-opt-body"><strong class="sim-opt-title">' + _esc(title) + '</strong>' +
+        '<span class="sim-opt-desc">' + _esc(desc) + '</span></span>' +
+        '</button>';
+    };
+    // One parameter pill: the CURRENT value on the button, the choices in the
+    // picker it opens. `aria-expanded` is what tells a screen reader whether
+    // the picker is open.
+    var simPill = function (name, ico, label, value, options) {
       return '<div class="sim-pill-wrap">' +
-        '<button type="button" class="sim-param-pill" id="pill-' + name + '" data-sim-pill="' + name + '" data-sim-pill-value="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        '<span class="pill-ico" id="pill-' + name + '-ico">' + ico + '</span>' +
-        '<span class="pill-lbl">' + label + ':</span>' +
-        '<span class="pill-val" id="pill-' + name + '-val">' + value + '</span>' +
-        '<span class="pill-caret">▼</span>' +
-      '</button>' +
-        '<div class="sim-popover-picker" id="picker-' + name + '">' +
-          '<div class="sim-pop-head"><span>' + label + '</span></div>' +
-          '<div class="sim-picker-options">' +
-            '<button type="button" class="sim-opt-card active" data-sim-opt="' + name + '-cold" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Coldest">' + ico + ' Coldest</button>' +
-            '<button type="button" class="sim-opt-card" data-sim-opt="' + name + '-mild" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Mild">' + ico + ' Mild</button>' +
-            '<button type="button" class="sim-opt-card" data-sim-opt="' + name + '-warm" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Warm">' + ico + ' Warm</button>' +
-            '<button type="button" class="sim-opt-card" data-sim-opt="' + name + '-hot" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Hot">' + ico + ' Hot</button>' +
-          '</div>' +
+        '<button type="button" class="sim-param-pill" id="hnp-pill-' + name + '" data-hnp-pill="' + name + '"' +
+        ' aria-haspopup="true" aria-expanded="false" aria-controls="hnp-picker-' + name + '">' +
+        '<span class="pill-ico" aria-hidden="true">' + ico + '</span>' +
+        '<span class="pill-lbl">' + _esc(label) + ':</span>' +
+        '<span class="pill-val" id="hnp-pill-' + name + '-val">' + _esc(value) + '</span>' +
+        '<span class="pill-caret" aria-hidden="true">▼</span>' +
+        '</button>' +
+        '<div class="sim-popover-picker" id="hnp-picker-' + name + '" role="group" aria-label="' + _esc(label) + '">' +
+        '<div class="sim-pop-head"><span>' + _esc(label) + '</span></div>' +
+        '<div class="sim-picker-options">' + options + '</div>' +
         '</div>' +
-      '</div>';
+        '</div>';
     };
-    var row = function (label, inner, ariaLabel) {
-      return '<div class="hnp-sim-row"><span class="hnp-sim-label">' + _esc(label) + '</span>' +
-        '<div class="hnp-sim-chips" role="group" aria-label="' + _esc(ariaLabel || label) + '">' + inner + '</div></div>';
-    };
-    var dayChips = '';
+    // ── Length: how many days the trip runs ─────────────────────────
+    var dayOpts = '';
     for (var i = 0; i < _SIM_DAYS.length; i++) {
       var d = _SIM_DAYS[i];
-      dayChips += chips('days', d, d === 1
+      var dLabel = d === 1
         ? _t('panel.hydrationNutrition.simOneDay', '1 day')
-        : _t('panel.hydrationNutrition.simDays', '{n} days').replace('{n}', String(d)), _simDays);
+        : _t('panel.hydrationNutrition.simDays', '{n} days').replace('{n}', String(d));
+      var dDesc = d === 1
+        ? _t('panel.hydrationNutrition.simDayTripDesc', 'Day trip, no overnight resupply')
+        : _t('panel.hydrationNutrition.simDaysDesc', '{n} days on the trail').replace('{n}', String(d));
+      dayOpts += simOpt('days', d, '📅', dLabel, dDesc, _simDays === d);
     }
-    var tempChips = '';
-    var temps = [['cool', _t('panel.hydrationNutrition.simCool', 'Cool'), '❄️'],
-      ['mild', _t('panel.hydrationNutrition.simMild', 'Mild'), '🌤️'],
-      ['warm', _t('panel.hydrationNutrition.simWarm', 'Warm'), '☀️'],
-      ['hot', _t('panel.hydrationNutrition.simHot', 'Hot'), '🔥']];
+    var daysValue = _simDays === 1
+      ? _t('panel.hydrationNutrition.simOneDay', '1 day')
+      : _t('panel.hydrationNutrition.simDays', '{n} days').replace('{n}', String(_simDays));
+    // ── Weather: the temperature band the engine is given ───────────
+    var temps = [
+      ['cool', '❄️', _t('panel.hydrationNutrition.simCool', 'Cool'), _t('panel.hydrationNutrition.simCoolDesc', 'Cold conditions')],
+      ['mild', '🌤️', _t('panel.hydrationNutrition.simMild', 'Mild'), _t('panel.hydrationNutrition.simMildDesc', 'Mild conditions')],
+      ['warm', '☀️', _t('panel.hydrationNutrition.simWarm', 'Warm'), _t('panel.hydrationNutrition.simWarmDesc', 'Warm conditions')],
+      ['hot', '🔥', _t('panel.hydrationNutrition.simHot', 'Hot'), _t('panel.hydrationNutrition.simHotDesc', 'Hot conditions')]
+    ];
+    var tempOpts = '';
+    var tempValue = temps[1][2];
+    var tempIco = temps[1][1];
     for (var t = 0; t < temps.length; t++) {
-      tempChips += chips('temp', temps[t][0], temps[t][2] + ' ' + temps[t][1], _simTemp);
+      tempOpts += simOpt('temp', temps[t][0], temps[t][1], temps[t][2], temps[t][3], _simTemp === temps[t][0]);
+      if (_simTemp === temps[t][0]) { tempValue = temps[t][2]; tempIco = temps[t][1]; }
     }
-    var actChips = chips('activity', 'hike', '🥾 ' + _t('panel.hydrationNutrition.simHike', 'Hike'), _simActivity) +
-      chips('activity', 'run', '🏃 ' + _t('panel.hydrationNutrition.simRun', 'Run'), _simActivity) +
-      chips('activity', 'cycle', '🚴 ' + _t('panel.hydrationNutrition.simCycle', 'Cycle'), _simActivity);
-    var effortChips = chips('intensity', 'easy', _t('panel.hydrationNutrition.simEasy', 'Easy'), _simIntensity) +
-      chips('intensity', 'moderate', _t('panel.hydrationNutrition.simModerate', 'Moderate'), _simIntensity) +
-      chips('intensity', 'hard', _t('panel.hydrationNutrition.simHard', 'Hard'), _simIntensity);
-    var peopleChips = '';
+    // ── Activity: what the party is doing ──────────────────────────
+    var acts = [
+      ['hike', '🥾', _t('panel.hydrationNutrition.simHike', 'Hike'), _t('panel.hydrationNutrition.simHikeDesc', 'Walking with a pack')],
+      ['run', '🏃', _t('panel.hydrationNutrition.simRun', 'Run'), _t('panel.hydrationNutrition.simRunDesc', 'Running')],
+      ['cycle', '🚴', _t('panel.hydrationNutrition.simCycle', 'Cycle'), _t('panel.hydrationNutrition.simCycleDesc', 'Cycling')]
+    ];
+    var actOpts = '';
+    var actValue = acts[0][2];
+    var actIco = acts[0][1];
+    for (var a = 0; a < acts.length; a++) {
+      actOpts += simOpt('activity', acts[a][0], acts[a][1], acts[a][2], acts[a][3], _simActivity === acts[a][0]);
+      if (_simActivity === acts[a][0]) { actValue = acts[a][2]; actIco = acts[a][1]; }
+    }
+    // ── Intensity: how hard that activity is ───────────────────────
+    var efforts = [
+      ['easy', _t('panel.hydrationNutrition.simEasy', 'Easy'), _t('panel.hydrationNutrition.simEasyDesc', 'Easy effort')],
+      ['moderate', _t('panel.hydrationNutrition.simModerate', 'Moderate'), _t('panel.hydrationNutrition.simModerateDesc', 'Moderate effort')],
+      ['hard', _t('panel.hydrationNutrition.simHard', 'Hard'), _t('panel.hydrationNutrition.simHardDesc', 'Hard effort')]
+    ];
+    var effortOpts = '';
+    var effortValue = efforts[1][1];
+    for (var e = 0; e < efforts.length; e++) {
+      effortOpts += simOpt('intensity', efforts[e][0], '💪', efforts[e][1], efforts[e][2], _simIntensity === efforts[e][0]);
+      if (_simIntensity === efforts[e][0]) effortValue = efforts[e][1];
+    }
+    // ── People: the party the totals are for ───────────────────────
+    var peopleOpts = '';
+    var peopleValue = '';
     for (var p = 1; p <= 4; p++) {
-      // A bare "3" reads as a number, not a party size: the accessible name
-      // says what it counts while the visible chip stays short.
-      peopleChips += chips('people', p, String(p), _simPeople,
-        _t('panel.hydrationNutrition.simPeopleAria', '{n} people').replace('{n}', String(p)));
+      var pTitle = p === 1
+        ? _t('panel.hydrationNutrition.simOnePerson', '1 person')
+        : _t('panel.hydrationNutrition.simPeopleAria', '{n} people').replace('{n}', String(p));
+      var pDesc = _t('panel.hydrationNutrition.simCookingFor', 'Cooking for {n}').replace('{n}', String(p));
+      peopleOpts += simOpt('people', p, '👥', pTitle, pDesc, _simPeople === p);
+      if (_simPeople === p) peopleValue = pTitle;
     }
 
     // The live numbers: what ONE person eats and drinks a day, plus the food the
@@ -1863,11 +1943,13 @@
       '<p class="hnp-sim-hint">' + _esc(_t('panel.hydrationNutrition.simHint',
         'No trip yet? Change the scenario and the meal plan below follows. Nothing here is saved.')) + '</p>' +
       stats +
-      row(_t('panel.hydrationNutrition.simLength', 'Length'), dayChips, _t('panel.hydrationNutrition.simLength', 'Length')) +
-      row(_t('panel.hydrationNutrition.simWeather', 'Weather'), tempChips, _t('panel.hydrationNutrition.simWeather', 'Weather')) +
-      row(_t('panel.hydrationNutrition.simActivity', 'Activity'), actChips + '<span class="hnp-sim-gap" aria-hidden="true"></span>' + effortChips,
-        _t('panel.hydrationNutrition.simActivity', 'Activity')) +
-      row(_t('panel.hydrationNutrition.simPeople', 'People'), peopleChips, _t('panel.hydrationNutrition.simPeople', 'People')) +
+      '<div class="sim-pills-row">' +
+        simPill('days', '📅', _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
+        simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +
+        simPill('activity', actIco, _t('panel.hydrationNutrition.simActivity', 'Activity'), actValue, actOpts) +
+        simPill('intensity', '💪', _t('panel.hydrationNutrition.simIntensity', 'Intensity'), effortValue, effortOpts) +
+        simPill('people', '👥', _t('panel.hydrationNutrition.simPeople', 'People'), peopleValue, peopleOpts) +
+      '</div>' +
       '</div>';
     return _cardHtml('sim', _t('panel.hydrationNutrition.simTitle', 'Try a scenario'), '', body);
   }
@@ -2934,17 +3016,28 @@
         return;
       }
 
-      // Simulator chips: a scenario input, not a trip edit. Re-derive in place;
-      // nothing is written, so the card can be changed freely.
-      var simBtn = target.closest('[data-sim-pill]');
+      // The simulator's controls are TWO controls: a PILL opens the picker
+      // that holds the choices, and an OPTION in that picker picks one. The
+      // pill is a sibling of its picker, never inside it, so the two lookups
+      // cannot both match the same click.
+      var simPillBtn = target.closest('[data-hnp-pill]');
+      if (simPillBtn) {
+        _toggleSimPicker(slotEl, simPillBtn.getAttribute('data-hnp-pill'));
+        return;
+      }
+      // A scenario input, not a trip edit. Re-derive in place; nothing is
+      // written, so the card can be changed freely.
+      var simBtn = target.closest('[data-hnp-sim]');
       if (simBtn) {
-        var simKey = simBtn.getAttribute('data-sim-pill');
-        var simVal = String(simBtn.getAttribute('data-sim-pill-value') || '');
+        var simKey = simBtn.getAttribute('data-hnp-sim');
+        var simVal = String(simBtn.getAttribute('data-hnp-sim-value') || '');
         if (simKey === 'days') _simDays = Math.max(1, Math.min(7, Math.round(Number(simVal) || 2)));
         else if (simKey === 'people') _simPeople = Math.max(1, Math.min(4, Math.round(Number(simVal) || 1)));
         else if (simKey === 'temp' && simVal) _simTemp = simVal;
         else if (simKey === 'activity' && simVal) _simActivity = simVal;
         else if (simKey === 'intensity' && simVal) _simIntensity = simVal;
+        // The picker is a dialog: taking an option dismisses it.
+        _closeSimPickers(slotEl);
         refresh();
         return;
       }
@@ -3153,7 +3246,13 @@
     // the library search box.
     var onKey = function (event) {
       var target = event && event.target;
-      if (!target || typeof target.closest !== 'function' || !target.closest('[data-hnp-tab]')) return;
+      if (!target || typeof target.closest !== 'function') return;
+      // The simulator's picker is a dialog: Escape dismisses it.
+      if (event && event.key === 'Escape' && target.closest('[data-hnp-pill], .sim-popover-picker')) {
+        _closeSimPickers(slotEl);
+        return;
+      }
+      if (!target.closest('[data-hnp-tab]')) return;
       // The strip's own order, read from the DOM: the shopping tab is absent
       // when there is nothing to buy, and a hard-coded list would walk the
       // arrow keys onto a tab that is not rendered.
@@ -3175,6 +3274,24 @@
     slotEl.addEventListener('change', onChange);
     slotEl.addEventListener('input', onInput);
     slotEl.addEventListener('keydown', onKey);
+    // The simulator's picker is dismissed like a dialog, and a click OUTSIDE
+    // it is the other way to dismiss it. The panel's own click handler only
+    // sees clicks inside the slot, so this one listens on the document.
+    var onDocClick = function (event) {
+      var docTarget = event && event.target;
+      if (!docTarget || typeof docTarget.closest !== 'function') return;
+      if (docTarget.closest('[data-hnp-pill]') || docTarget.closest('.sim-popover-picker')) return;
+      _closeSimPickers(slotEl);
+    };
+    // A second mount without an unmount would leave the first listener behind,
+    // so the slot's own listener is replaced rather than stacked.
+    if (slotEl.__hnpDocClick && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('click', slotEl.__hnpDocClick);
+    }
+    slotEl.__hnpDocClick = onDocClick;
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', onDocClick);
+    }
     // The bottom CTA is the SHARED full-sheet control (AGENTS.md §4.4 — the
     // shell owns fullscreen chrome). `_sharedPanel.wireOpenFullBtn` is what the
     // Gear Closet's "Open Full Gear Closet" uses: the inspector sheet widens
@@ -3193,6 +3310,10 @@
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKey);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('click', onDocClick);
+      }
+      slotEl.__hnpDocClick = null;
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', onMealsChanged);
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
