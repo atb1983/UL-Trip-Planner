@@ -146,7 +146,6 @@
 .hnp-plan-search{flex:1;min-width:0;margin:0;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-primary,#f8fafc);font:600 11px/1.3 Inter,system-ui,sans-serif}
 .hnp-plan-sort{flex:0 0 auto;margin:0;padding:6px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-secondary,#94a3b8);font:700 10.5px/1.3 Inter,system-ui,sans-serif}
 .hnp-plan-search:focus-visible,.hnp-plan-sort:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
-.hnp-plan-tags{display:flex;flex-wrap:wrap;gap:5px}
 .hnp-chip{min-height:26px;padding:0 9px;margin:0;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:750 9.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
 .hnp-chip:hover{border-color:rgba(56,189,248,.4);color:var(--text-primary,#f8fafc)}
 .hnp-chip.is-active{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.5);color:#e0f2fe}
@@ -189,16 +188,20 @@
 .hnp-details-block ol{counter-reset:hnp-step}
 .hnp-details-block ol li{counter-increment:hnp-step;display:flex;align-items:flex-start;gap:9px;padding:6px 9px;border-radius:8px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.14);color:var(--text-secondary,#94a3b8)}
 .hnp-details-block ol li::before{content:counter(hnp-step);flex-shrink:0;display:grid;place-items:center;width:19px;height:19px;margin-top:1px;border-radius:50%;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#bae6fd;font:800 9.5px/1 Sora,Inter,sans-serif}
-/* ONE row: [Pin/Unpin] [⋯] [Add to this trip]. The grid put the primary
+/* ONE row: [Pin/Unpin] [Add to this trip] [⋯]. The grid put the primary
    action on a row of its own, which split a three-button footer in two and
-   left the pane's forward action below the fold. The quiet buttons keep their
-   size, the primary action takes the slack, and nothing wraps. */
+   left the pane's forward action below the fold. The row now reads in the
+   order the buttons act — pin, the forward action, then the rest behind one
+   disclosure at the right edge. The quiet buttons keep their size, the
+   primary action takes the slack, and nothing wraps. */
 .hnp-details-acts{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:2px}
 .hnp-more{position:relative;display:flex;flex:0 0 auto}
 .hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px}
 .hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
-/* Opens UPWARD: the footer is the last element in a scrolling pane, so a list
-   dropping down would be clipped by the overlay's bottom edge. */
+/* Opens UPWARD and to the LEFT: the footer is the last element in a
+   scrolling pane, so a list dropping down would be clipped by the overlay's
+   bottom edge — and the disclosure now sits at the RIGHT edge of the row, so
+   the list hangs off its left side rather than off the pane's edge. */
 .hnp-more-list{position:absolute;right:0;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;gap:2px;min-width:190px;padding:5px;border-radius:11px;background:#0b1220;border:1px solid rgba(148,163,184,.26);box-shadow:0 14px 34px rgba(0,0,0,.55)}
 .hnp-more-list[hidden]{display:none}
 .hnp-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text-primary,#f8fafc);font:inherit;font-size:11.5px;font-weight:650;text-align:left;cursor:pointer}
@@ -263,6 +266,14 @@
 .hnp-form-acts{display:flex;justify-content:flex-end;gap:8px;padding-top:11px;border-top:1px solid rgba(255,255,255,.08)}
 .hnp-note{margin-top:10px;padding:9px 11px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.2);color:#fde68a;font-size:10.5px;line-height:1.45}
 .hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45}
+/* The state box inside a card needs a step of its own above it. MEASURED in
+   the served panel: the box's top sat at 291.23px and the coverage caption
+   above it ended at 291.23px too — zero gap, so the dashed border touched the
+   line it belonged to. The card's own rhythm is 9–10px (`.hnp-slot`,
+   `.hnp-note`), so the box takes the same 9px. Scoped to a card body: the
+   panel-level state box is spaced by the body's own flex gap, and the plan's
+   "no match" box lives inside a slot, not directly under a card head. */
+.hnp-card-body>.hnp-empty{margin-top:9px}
 /* A QUIET hint (the library is empty, nothing selected) — visually a step below
    `.hnp-empty`, which is the panel's state box. Keeping them separate means a
    reader can tell "this card is waiting for input" from "this surface has no

@@ -342,6 +342,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('#gconfirm-confirm-btn').click();
     await expect(chosen.locator('.hnp-row--pick')).toHaveCount(0);
     await expect(chosen).toContainText('No meals picked yet');
+
+    // The empty state is a STEP below the coverage caption, not welded to it.
+    // MEASURED before the fix: the box's top sat at 291.23px and the caption
+    // above it ended at 291.23px — zero gap, so the dashed border touched the
+    // line it belonged to.
+    const capBox = await chosen.locator('.hnp-progress-meta').boundingBox();
+    const emptyBox = await chosen.locator('.hnp-empty').boundingBox();
+    expect(emptyBox.y, 'the empty state clears the caption above it')
+      .toBeGreaterThan(capBox.y + capBox.height);
   });
 
   test('with no trip, the simulator derives a live plan from its own scenario', async ({ page }) => {
@@ -380,7 +389,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp-plan-trip]')).toBeVisible();
   });
 
-  test('the plan can be searched, tagged and sorted without leaving the tab', async ({ page }) => {
+  test('the plan can be searched and sorted without leaving the tab', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
@@ -391,19 +400,63 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await search.fill('');
     await expect(page.locator('.hnp-card--plan .hnp-idea').first()).toBeVisible();
 
-    // A chip narrows to that quality; pressing All restores the full plan.
-    const chip = page.locator('.hnp-plan-tags [data-hnp-plan-tag="hot"]');
-    if (await chip.count()) {
-      await chip.click();
-      await expect(chip).toHaveAttribute('aria-pressed', 'true');
-      await page.locator('.hnp-plan-tags [data-hnp-plan-tag=""]').click();
-      await expect(chip).toHaveAttribute('aria-pressed', 'false');
-    }
+    // The tag-filter chips are GONE: the toolbar offers the search and the
+    // sort, and no row of quality filters above them.
+    await expect(page.locator('.hnp-plan-tags')).toHaveCount(0);
+    await expect(page.locator('[data-hnp-plan-tag]')).toHaveCount(0);
 
     await page.locator('.hnp-plan-sort').selectOption('name');
     await expect(page.locator('.hnp-plan-sort')).toHaveValue('name');
     // "Add best" stays the planner's recommendation, not the alphabetical first.
     await expect(page.locator('.hnp-slot-add').first()).toBeVisible();
+  });
+
+  test('a planner that fails leaves the trip\u2019s meals and the clear action reachable', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => !!(window._sharedPanel && window.globalShellMode && window.MealPlanner),
+      null,
+      { timeout: 20_000 },
+    );
+    // The planner is here but THROWS on this trip's inputs — the case where
+    // the engine's output is missing while the user's own picks are not.
+    await page.evaluate(() => {
+      const real = window.MealPlanner;
+      window.MealPlanner = {
+        deriveMealPlan() { throw new Error('e2e: planner exploded'); },
+        mealText(meal, locale, kind) { return real.mealText(meal, locale, kind); },
+      };
+    });
+    await dismissOverlays(page);
+    await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
+    await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+    await page.waitForTimeout(600);
+
+    // The failure is stated once, in the plan tab.
+    await expect(page.locator('#hnp-tab-plan')).toContainText('Could not build a meal plan');
+
+    // The trip's PICKS are the user's own state: the card is still there with
+    // the pick, and the action that clears it.
+    const chosen = page.locator('.hnp-card--chosen');
+    await expect(chosen).toBeVisible();
+    await expect(chosen.locator('.hnp-row--pick')).toHaveCount(1);
+    await expect(chosen.locator('[data-hnp-clear]')).toBeVisible();
+    // Without a plan there is no target, so no coverage bar and no "covers
+    // the day" claim.
+    await expect(chosen.locator('.hnp-progress')).toHaveCount(0);
+    await expect(chosen).not.toContainText('covers the day');
+
+    // And it still works: ask first, then clear.
+    await chosen.locator('[data-hnp-clear]').click();
+    await expect(page.locator('#gconfirm-overlay')).toBeVisible();
+    await page.locator('#gconfirm-cancel-btn').click();
+    await expect(page.locator('#gconfirm-overlay')).toHaveCount(0);
+    await expect(chosen.locator('.hnp-row--pick')).toHaveCount(1);
+
+    await chosen.locator('[data-hnp-clear]').click();
+    await page.locator('#gconfirm-confirm-btn').click();
+    await expect(chosen.locator('.hnp-row--pick')).toHaveCount(0);
   });
 
   test('the Add meal dialog is a labelled form, not a stack of boxes', async ({ page }) => {
@@ -464,16 +517,25 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const footer = await overlay.evaluate((el) => {
       const acts = el.querySelector('.hnp-details-acts');
       const visible = acts ? [...acts.children].filter((n) => n.offsetParent !== null) : [];
+      const boxes = visible.map((n) => n.getBoundingClientRect());
       return {
         buttons: acts ? acts.querySelectorAll('button').length : 0,
-        // The VISIBLE controls: Pin, the ⋯ toggle and the primary action. The
+        // The VISIBLE controls: Pin, the primary action and the ⋯ toggle. The
         // menu items exist in the DOM but live inside a hidden list.
         visible: visible.length,
         // Their tops: ONE row means the three controls share a line.
         topSpread: visible.length
-          ? Math.max(...visible.map((n) => n.getBoundingClientRect().top))
-            - Math.min(...visible.map((n) => n.getBoundingClientRect().top))
+          ? Math.max(...boxes.map((b) => b.top)) - Math.min(...boxes.map((b) => b.top))
           : -1,
+        // Their lefts: the row reads left-to-right in the order the buttons
+        // act — pin, the forward action, then the disclosure LAST. The ⋯
+        // button lives inside a wrapper span, so the wrapper is what carries
+        // the mark.
+        order: visible.map((n) => (
+          (n.hasAttribute('data-hnp-more-toggle') || n.querySelector('[data-hnp-more-toggle]')) ? 'more'
+            : n.hasAttribute('data-hnp-add') ? 'add'
+              : n.hasAttribute('data-hnp-fav') ? 'fav' : 'other'
+        )),
         menuHidden: !!(el.querySelector('[data-hnp-more-list]') || {}).hidden,
         expanded: el.querySelector('[data-hnp-more-toggle]').getAttribute('aria-expanded'),
       };
@@ -481,6 +543,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(footer.buttons, 'the footer holds the visible controls plus the menu').toBeGreaterThan(3);
     expect(footer.visible, 'only three controls are on screen at once').toBe(3);
     expect(footer.topSpread, 'the three controls share ONE row').toBeLessThanOrEqual(2);
+    expect(footer.order, 'the disclosure is LAST: pin, forward action, then ⋯')
+      .toEqual(['fav', 'add', 'more']);
     expect(footer.menuHidden, 'the menu starts closed').toBe(true);
     expect(footer.expanded).toBe('false');
 

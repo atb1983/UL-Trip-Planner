@@ -97,7 +97,6 @@
   // Plan toolbar state (session only). A filter narrows what the planner
   // OFFERS; it never changes what is stored — the trip's picks stay whole.
   var _planQuery = '';
-  var _planTag = '';
   var _planSort = 'fit';   // fit | kcal | name
 
   function _meals() {
@@ -682,18 +681,6 @@
   }
 
   /**
-   * A meal tag as a chip label: `no-cook` → "No cook".
-   *
-   * Tags are DATA (they live in the meal documents, including ones the user
-   * imports), so they are humanised here rather than translated key by key — a
-   * new tag in an imported meal still renders as a readable chip.
-   */
-  function _tagName(tag) {
-    var s = String(tag || '').replace(/[-_]+/g, ' ').trim();
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
-  }
-
-  /**
    * The user's OWN meals — the only entries the store lets this panel write.
    * Rendered in every state: managing the library is not trip work, so it must
    * stay available when there is no trip to plan for.
@@ -884,6 +871,15 @@
       '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-fav="' + _esc(meal.id) + '"' +
         ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
         (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
+      (_hasTrip()
+        ? '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '">' +
+            _esc(_t('panel.hydrationNutrition.addToTrip', 'Add to this trip')) + '</button>'
+        : '<span class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.detailsNoTrip', 'Plan a trip first to add meals to it.')) + '</span>') +
+      // The ⋯ menu is LAST, at the right edge: the row reads left-to-right in
+      // the order of what the buttons DO — pin, the forward action, then the
+      // rest behind one disclosure — and a menu in the middle of the row read
+      // as a gap between two unrelated controls. Its list opens UP and to the
+      // LEFT of the button, so the last item is the last thing on the line.
       '<span class="hnp-more">' +
         '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
           ' aria-haspopup="true" aria-expanded="false" aria-label="' +
@@ -891,10 +887,6 @@
           ' title="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '">⋯</button>' +
         '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' + menuItems + '</div>' +
       '</span>' +
-      (_hasTrip()
-        ? '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '">' +
-            _esc(_t('panel.hydrationNutrition.addToTrip', 'Add to this trip')) + '</button>'
-        : '<span class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.detailsNoTrip', 'Plan a trip first to add meals to it.')) + '</span>') +
       // No ✕ here: the sub-panel head owns Close (plus the backdrop and Escape),
       // so a second close control inside the actions would duplicate the shell's.
       '</div></div>';
@@ -983,32 +975,6 @@
         seg('day', _t('panel.hydrationNutrition.groupByDay', 'Day'), '📅') +
         '</div>';
     }
-    // Tag filter: only the tags the plan actually contains, so a chip can never
-    // lead to an empty view for a tag nothing carries.
-    var tags = [];
-    for (var i = 0; i < plan.slots.length; i++) {
-      var ideas = plan.slots[i].ideas || [];
-      for (var j = 0; j < ideas.length; j++) {
-        var list = (ideas[j].meal && ideas[j].meal.tags) || [];
-        for (var t = 0; t < list.length; t++) {
-          if (tags.indexOf(list[t]) === -1) tags.push(list[t]);
-        }
-      }
-    }
-    var chips = '';
-    if (tags.length > 1) {
-      var chip = function (value, label) {
-        var on = (value === '' ? !_planTag : _planTag === value);
-        return '<button type="button" class="hnp-chip' + (on ? ' is-active' : '') + '"' +
-          ' data-hnp-plan-tag="' + _esc(value) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-          _esc(label) + '</button>';
-      };
-      chips = '<div class="hnp-plan-tags" role="group" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.planFilterAria', 'Filter meals by quality')) + '">' +
-        chip('', _t('panel.hydrationNutrition.allTags', 'All')) +
-        tags.map(function (tag) { return chip(tag, _tagName(tag)); }).join('') +
-        '</div>';
-    }
     h += '<div class="hnp-plan-row">' +
       '<input class="hnp-plan-search" type="search" data-hnp-plan-search="1"' +
         ' value="' + _esc(_planQuery) + '"' +
@@ -1023,7 +989,7 @@
         '<option value="name"' + (_planSort === 'name' ? ' selected' : '') + '>' +
           _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
       '</select>' +
-      '</div>' + chips +
+      '</div>' +
       '</div>';
     return h;
   }
@@ -1188,8 +1154,7 @@
     // disabled — a disabled ＋ invites a click that never explains itself.
     var simMode = !_hasTrip();
     var query = String(_planQuery || '').trim().toLowerCase();
-    var tag = String(_planTag || '');
-    var filtered = !!(query || tag);
+    var filtered = !!query;
     for (var i = 0; i < plan.slots.length; i++) {
       var slot = plan.slots[i];
       var ideas = (slot.ideas || []).slice();
@@ -1203,13 +1168,12 @@
         var shift = rotate % ideas.length;
         ideas = ideas.slice(shift).concat(ideas.slice(0, shift));
       }
-      // The search/tag filter runs AFTER the ranking and the rotation, so the
+      // The search filter runs AFTER the ranking and the rotation, so the
       // first row is still the best match of what the user asked for.
       if (filtered) {
         ideas = ideas.filter(function (idea) {
           var meal = idea && idea.meal;
           if (!meal) return false;
-          if (tag && (meal.tags || []).indexOf(tag) === -1) return false;
           if (query && _mealDisplayName(meal).toLowerCase().indexOf(query) === -1) return false;
           return true;
         });
@@ -1328,35 +1292,53 @@
 
   function _chosenHtml(plan, chosen) {
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
-    var meta = '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
-      .replace('{chosen}', String(plan.chosen.kcalPerDay)).replace('{target}', String(plan.kcalPerDay))) + '</strong>';
-    // How much of a day the picks actually cover: the card's headline. A number
-    // in the head said "1,450 / 2,350 kcal" and left the reader to do the
-    // arithmetic; the bar makes the gap the first thing you see.
-    var pct = plan.kcalPerDay > 0 ? Math.round((plan.chosen.kcalPerDay / plan.kcalPerDay) * 100) : 0;
-    var fill = Math.max(0, Math.min(100, pct));
-    var tone = pct >= 100 ? ' is-full' : (pct >= 60 ? '' : ' is-low');
-    var progress = '<div class="hnp-progress' + tone + '" role="img" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day’s calories covered').replace('{pct}', String(pct))) + '">' +
-        // A custom property, not a width in the markup: the fill is painted by
-        // the stylesheet (the same pattern the hydration orb uses).
-        '<span class="hnp-progress-fill" style="--hnp-pct:' + fill + '%"></span>' +
-      '</div>' +
-      '<div class="hnp-progress-meta">' +
-        '<span class="hnp-progress-pct">' + pct + '%</span>' +
-        '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
-      '</div>';
+    // The PLAN is the engine's output; the PICKS are the user's own state. A
+    // trip whose planner failed (or never loaded) still owns the meals it
+    // picked, so this card renders without a plan: no coverage bar (no target
+    // to measure against) and no "these meals cover the day" note — but the
+    // picks, their steppers and the clear action all stay.
+    var hasPlan = !!(plan && plan.chosen);
+    var meta = '';
+    var progress = '';
+    if (hasPlan) {
+      meta = '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
+        .replace('{chosen}', String(plan.chosen.kcalPerDay)).replace('{target}', String(plan.kcalPerDay))) + '</strong>';
+      // How much of a day the picks actually cover: the card's headline. A number
+      // in the head said "1,450 / 2,350 kcal" and left the reader to do the
+      // arithmetic; the bar makes the gap the first thing you see.
+      var pct = plan.kcalPerDay > 0 ? Math.round((plan.chosen.kcalPerDay / plan.kcalPerDay) * 100) : 0;
+      var fill = Math.max(0, Math.min(100, pct));
+      var tone = pct >= 100 ? ' is-full' : (pct >= 60 ? '' : ' is-low');
+      progress = '<div class="hnp-progress' + tone + '" role="img" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day’s calories covered').replace('{pct}', String(pct))) + '">' +
+          // A custom property, not a width in the markup: the fill is painted by
+          // the stylesheet (the same pattern the hydration orb uses).
+          '<span class="hnp-progress-fill" style="--hnp-pct:' + fill + '%"></span>' +
+        '</div>' +
+        '<div class="hnp-progress-meta">' +
+          '<span class="hnp-progress-pct">' + pct + '%</span>' +
+          '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
+        '</div>';
+    }
     var h = progress;
     if (!ids.length) {
+      var empty = hasPlan
+        ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
+        : _t('panel.hydrationNutrition.chosenEmptyNoPlan', 'The meal plan could not be built, so there are no meal ideas to pick from yet.');
       return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-        h + '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')) + '</div>' + _chosenClearHtml());
+        h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenClearHtml());
     }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
       var meal = _mealById(id);
       if (!meal) continue;
+      // The pack key is the planner's own meal text (that is what the pack
+      // stores); the VISIBLE name falls back to the meal document's own name
+      // when the planner is not there to translate it, so a row never renders
+      // blank in the plan-less state.
       var label = _mealName(meal);
+      var displayLabel = _mealDisplayName(meal);
       var inPack = _packHasMeal(label);
       // The row's icon + name is the DOOR to the right-hand details pane (the
       // recipe, per-serving numbers and pack action live there). The pack and
@@ -1364,10 +1346,10 @@
       h += '<div class="hnp-row hnp-row--pick' + (_selectedMealId === id ? ' is-selected' : '') + '">' +
         '<button type="button" class="hnp-row-main" data-hnp-select="' + _esc(id) + '"' +
           ' data-hnp-sel-key="chosen:' + _esc(id) + '"' +
-          ' title="' + _esc(label) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', label)) + '">' +
+          ' title="' + _esc(displayLabel) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', displayLabel)) + '">' +
           '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-          '<span class="hnp-row-name">' + _esc(label) + '</span>' +
+          '<span class="hnp-row-name">' + _esc(displayLabel) + '</span>' +
           '<span class="hnp-row-chevron" aria-hidden="true">›</span>' +
         '</button>' +
         '<span class="hnp-row-acts">' +
@@ -1384,9 +1366,15 @@
             _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '">+</button>' +
         '</span></div>';
     }
-    h += '<div class="hnp-note">' + _esc(plan.chosen.coversDay
-      ? _t('panel.hydrationNutrition.coversNote', 'These meals cover the day, so the pack does not add its single “Food Rations” row on top — pack these instead.')
-      : _t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
+    // The "covers the day" note compares the picks with the PLAN's target, so
+    // it only exists when there is a plan. Without one the picks are still the
+    // user's own meals; they just cannot be measured against a target that
+    // was never built.
+    if (hasPlan) {
+      h += '<div class="hnp-note">' + _esc(plan.chosen.coversDay
+        ? _t('panel.hydrationNutrition.coversNote', 'These meals cover the day, so the pack does not add its single “Food Rations” row on top — pack these instead.')
+        : _t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
+    }
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenClearHtml());
   }
 
@@ -1704,6 +1692,13 @@
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
         : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
       cards += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
+      // The trip's PICKS are the user's own state, not the planner's output: a
+      // planner that failed (or is still loading) must not take the trip's
+      // meals away with it. The card renders without a plan — no coverage bar,
+      // no target — so the picks, their steppers and the clear action all stay
+      // reachable. It is only shown when the trip actually owns something:
+      // an empty card next to an error says nothing.
+      if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen);
     } else {
       cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '',
         _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
@@ -2638,21 +2633,6 @@
           dDecStore.setDayServings(tripKey, dDecId, dDecDay, Math.max(0, (Number(counts[dDecDay]) || 0) - 1), planDays);
         });
         refresh();
-        return;
-      }
-      // Tag chips: filtered in place, like the search, so the plan does not
-      // jump back to the top on every chip press.
-      var tagBtn = target.closest('[data-hnp-plan-tag]');
-      if (tagBtn) {
-        _planTag = String(tagBtn.getAttribute('data-hnp-plan-tag') || '');
-        var chips = slotEl.querySelectorAll('[data-hnp-plan-tag]');
-        for (var c = 0; c < chips.length; c++) {
-          var chipVal = String(chips[c].getAttribute('data-hnp-plan-tag') || '');
-          var on = _planTag === '' ? chipVal === '' : chipVal === _planTag;
-          chips[c].setAttribute('aria-pressed', on ? 'true' : 'false');
-          chips[c].classList.toggle('is-active', on);
-        }
-        _applyPlanFilter(slotEl);
         return;
       }
       var addBtn = target.closest('[data-hnp-add]');
