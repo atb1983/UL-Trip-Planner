@@ -320,11 +320,30 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
   t.assert(html.indexOf('data-hnp-add="') === -1 && html.indexOf('data-hnp-add-many') === -1,
     'the simulated plan is read-only \u2014 there is no trip for a pick to belong to');
   t.assert(html.indexOf('Meals for this scenario') !== -1, 'the derived plan is labelled as a scenario');
+  // The preview is a real plan list, so it keeps the plan's toolbar: a 15-row
+  // read-only list with no search was the one place the user could not find a
+  // meal in the panel.
+  t.assert(html.indexOf('data-hnp-plan-search') !== -1,
+    'the preview is searchable (it is the same slot list as a planned trip)');
+  t.assert(html.indexOf('data-hnp-plan-body="1"') !== -1,
+    'and the toolbar repaints only the list, not the whole panel');
   t.assert(html.indexOf('data-hnp-groupby') === -1,
     'no "Day" switch in the simulator \u2014 its days carry no stored assignment');
-  t.assert(html.indexOf('Shopping list<') === -1,
+  t.assert(html.indexOf('data-hnp-tab="shop"') === -1 && html.indexOf('Shopping list<') === -1,
     'no shopping list for a trip that does not exist');
-  t.assert(html.indexOf('Meal plan<') === -1, 'no meal plan card either');
+  // SAME tabs as a planned trip, minus Shopping: "My meals" is its own surface
+  // here too, not a card stacked under the simulator. It used to be the third
+  // card in the plan column, which is exactly the "footnote under the plan"
+  // shape the trip branch's tab comment rules out — and it left the library's
+  // "See recommendations" CTA pointing at a tab strip that did not exist.
+  t.assert(html.indexOf('role="tablist"') !== -1 &&
+    html.indexOf('data-hnp-tab="plan"') !== -1 && html.indexOf('data-hnp-tab="library"') !== -1,
+    'the no-trip state renders Plan and My meals as tabs');
+  t.assert(html.indexOf('data-hnp-tabpanel="plan"') !== -1 &&
+    html.indexOf('data-hnp-tabpanel="library"') !== -1,
+    'and both tabpanels exist, so the library CTA has somewhere to go');
+  t.assert(html.indexOf('hnp-card-title">Meal plan<') === -1,
+    'no trip meal-plan card \u2014 the only plan card here is the scenario preview');
 });
 
 // ── 3. Trip + no engine: exactly one honest line, and no trip claim ─────────
