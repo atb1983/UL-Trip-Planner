@@ -289,10 +289,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fill.span).toBeLessThanOrEqual(fill.track + 1);
     expect(fill.pct).toMatch(/%$/);
 
-    // The strip is Add meal plus one ⋯ — import/export/delete-all are behind it.
+    // The strip is one PRIMARY action, the quiet Auto-fill helper, and one ⋯ —
+    // import/export/delete-all stay behind the menu, and nothing competes with
+    // Add meal for the primary slot.
     await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
-    await expect(page.locator('.hnp-plan-acts > .hnp-btn:visible'),
-      'only one primary button stands beside the menu').toHaveCount(1);
+    await expect(page.locator('.hnp-plan-acts .hnp-btn--primary:visible'),
+      'exactly one primary action stands in the strip').toHaveCount(1);
+    await expect(page.locator('.hnp-plan-acts [data-hnp-autofill]'),
+      'and auto-fill is a quiet helper beside it, not a second primary')
+      .toHaveClass(/hnp-btn--quiet/);
     await page.locator('.hnp-plan-acts [data-hnp-more-toggle]').click();
     const planMenu = page.locator('.hnp-plan-acts [data-hnp-more-list]');
     await expect(planMenu).toBeVisible();
@@ -619,6 +624,28 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await fuel.locator('[data-hnp-fuel="any"]').click();
     const allRows = await page.locator('.hnp-card--plan .hnp-idea[data-hnp-meal-row]').count();
     expect(allRows, 'Any brings the other mode back').toBeGreaterThanOrEqual(coldRows);
+  });
+
+  test('Auto-fill adds the best meal for every meal time, once', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    const fill = page.locator('.hnp-plan-acts [data-hnp-autofill]');
+    await expect(fill).toBeVisible();
+    await expect(fill).toBeEnabled();
+    const picks = page.locator('.hnp-card--chosen .hnp-row--pick');
+    const before = await picks.count();
+
+    await fill.click();
+    await expect.poll(async () => picks.count(), { timeout: 5000 }).toBeGreaterThan(before);
+    const after = await picks.count();
+    // Every added row is a real pick, so the Meals tab counts them.
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count')).toBeVisible();
+
+    // A second tap must not double the trip something it already has.
+    await page.waitForTimeout(500);
+    await fill.click();
+    await expect(picks).toHaveCount(after);
   });
 
   test('the plan can be searched and sorted without leaving the tab', async ({ page }) => {

@@ -1273,6 +1273,14 @@
       '<div class="hnp-plan-acts">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
+        // Auto-fill: the whole plan in one tap, from the same best-fit pick the
+        // slot's ＋N makes. Disabled when there is no plan to fill (a planner
+        // that failed or is still loading has no ideas to recommend).
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1"' +
+          (plan && plan.slots && plan.slots.length ? '' : ' disabled') +
+          ' title="' + _esc(_t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time')) + '">' +
+          '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill')) + '</button>' +
         '<span class="hnp-more hnp-plan-more">' +
           '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
             ' aria-haspopup="true" aria-expanded="false" aria-label="' +
@@ -1493,6 +1501,42 @@
       var onDay = Number(counts[dayIndex]) || 0;
       M.setDayServings(tripKey, best.meal.id, dayIndex, onDay + n, days);
       added += n;
+    }
+    return added;
+  }
+
+  /**
+   * Add the best-fit meal for EVERY meal time, in one tap.
+   *
+   * This is the same pick the slot's ＋N makes, repeated across the plan: the
+   * lowest fit rank among the ideas the current scope allows (source mode,
+   * cooking mode, dismissals). A slot whose best meal is ALREADY picked is
+   * skipped, so a second tap cannot double the trip — the button means "give me
+   * a plan", not "give me more".
+   *
+   * @returns {number} meals added
+   */
+  function _autoFill(plan) {
+    var M = _meals();
+    if (!M || !plan || typeof M.setSelectionCount !== 'function') return 0;
+    var tripKey = _tripKey();
+    var off = _dismissedIds();
+    var slots = plan.slots || [];
+    var added = 0;
+    for (var i = 0; i < slots.length; i++) {
+      var ideas = (slots[i] && slots[i].ideas) || [];
+      var best = null;
+      for (var j = 0; j < ideas.length; j++) {
+        var meal = ideas[j] && ideas[j].meal;
+        if (!meal || off[meal.id] || !_modeAllows(meal)) continue;
+        if (!best || _fitRank(ideas[j].fit) < _fitRank(best.fit)) best = ideas[j];
+      }
+      if (!best || !best.meal) continue;
+      var id = best.meal.id;
+      var already = Number(M.getSelection(tripKey)[id] || 0);
+      if (already > 0) continue;
+      M.setSelectionCount(tripKey, id, Math.max(1, Math.round(Number(best.servings) || 1)));
+      added++;
     }
     return added;
   }
@@ -3456,6 +3500,24 @@
 
       var planNow = _planResult();
       var planDays = planNow && planNow.plan ? Math.max(1, Number(planNow.plan.days) || 1) : 1;
+      // Auto-fill reads the plan through the same `planNow` the slot controls
+      // use, so it is dispatched AFTER the result is in hand.
+      var autoFillBtn = target.closest('[data-hnp-autofill]');
+      if (autoFillBtn && !autoFillBtn.disabled) {
+        var filled = 0;
+        withStore(function () { filled = _autoFill(planNow && planNow.plan); });
+        if (typeof window.globalShowToast === 'function') {
+          if (filled > 0) {
+            window.globalShowToast('✓ ' + (filled === 1
+              ? _t('panel.hydrationNutrition.autoFillOne', 'Added 1 meal to this trip')
+              : _t('panel.hydrationNutrition.autoFillMany', 'Added {n} meals to this trip').replace('{n}', String(filled))), 'success');
+          } else {
+            window.globalShowToast(_t('panel.hydrationNutrition.autoFillNone', 'Every meal time already has its best option.'), 'info');
+          }
+        }
+        refresh();
+        return;
+      }
       if (target.closest('[data-hnp-fill-day]')) {
         var fillDay = Number(target.closest('[data-hnp-fill-day]').getAttribute('data-hnp-fill-day')) || 0;
         withStore(function () { _fillDay(fillDay, planNow.plan); });
