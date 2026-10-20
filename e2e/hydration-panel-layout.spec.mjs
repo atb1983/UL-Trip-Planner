@@ -411,22 +411,40 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(sim).toContainText('kcal a day, per person');
     await expect(sim).toContainText('kg of food to carry');
 
-    // A real plan, read-only: picks need a trip to belong to.
+    // A real plan with the SAME controls as a planned trip: its picks belong to
+    // the draft bucket, so there is nothing read-only about it.
     const plan = page.locator('.hnp-card--plan');
     await expect(plan).toContainText('Meals for this scenario');
     await expect(plan.locator('.hnp-idea').first()).toBeVisible();
-    await expect(page.locator('.hnp-idea-add')).toHaveCount(0);
-
-    // ONE surface, no strip: the scenario's plan card IS the library, so there is
-    // nothing to switch between — and the only thing a user WITHOUT a trip can
-    // actually do (write a meal) is not behind a click.
-    await expect(page.locator('[data-hnp] [role="tablist"]')).toHaveCount(0);
-    await expect(page.locator('[data-hnp-tabpanel]')).toHaveCount(0);
-    await expect(page.locator('.hnp-card--plan .hnp-lib-section'), 'no second list').toHaveCount(0);
-    // The rows are editable even though the plan is preview-only: the ＋ is what
-    // a trip-less surface removes, not the library work.
-    await expect(plan.locator('[data-hnp-edit]').first(), 'edit survives the simulator').toBeAttached();
+    await expect(plan.locator('.hnp-idea-add').first(), 'the ＋ is here too').toBeVisible();
+    await expect(plan.locator('[data-hnp-edit]').first(), 'and the library actions').toBeAttached();
     await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
+
+    // PARITY: the same two tabs and the same picks card, so the no-trip state is
+    // the panel with a different scenario — not a different panel.
+    await expect(page.locator('[data-hnp] [role="tablist"]')).toHaveCount(1);
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tabbtn-shop'), 'the shopping list exists').toHaveCount(1);
+    await expect(page.locator('#hnp-tab-plan')).toBeVisible();
+    await expect(page.locator('#hnp-tab-shop')).toBeHidden();
+    await expect(page.locator('#hnp-tab-plan .hnp-card--chosen'), 'the picks card is real').toBeVisible();
+    await expect(page.locator('.hnp-card--plan .hnp-lib-section'), 'no second list').toHaveCount(0);
+
+    // Adding a meal builds the list for real: the pick, the count and the
+    // shopping tab all move.
+    await plan.locator('.hnp-idea-add').first().click();
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the Meals tab counts the pick').toHaveText('1');
+    await expect(page.locator('#hnp-tab-plan .hnp-servings').first()).toHaveValue('1');
+    await page.locator('#hnp-tabbtn-shop').click();
+    await expect(page.locator('#hnp-tab-shop .hnp-card--shop'), 'a real shopping list').toBeVisible();
+    await expect(page.locator('#hnp-tab-shop .hnp-shop-main').first()).toBeVisible();
+    await page.locator('#hnp-tabbtn-plan').click();
+    // Clearing it puts the state back where it started — through the shared
+    // danger dialog, exactly as on a planned trip.
+    await page.locator('[data-hnp-clear]').click();
+    await expect(page.locator('#gconfirm-overlay')).toBeVisible();
+    await page.locator('#gconfirm-confirm-btn').click();
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the pick is gone').toHaveCount(0);
 
     const simCols = await page.evaluate(() => {
       const box = (sel) => {
@@ -448,14 +466,16 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(simCols.inBody, 'every row lives in the list the search repaints')
       .toBe(simCols.rows);
 
-    // The picks card is shown as a MOCK: the trip surface's shape, with its own
-    // empty line (there are no add controls here to "tap above").
+    // The picks card is the TRIP's card, not a mock of one: it measures the
+    // scenario's picks against the scenario's target, and its empty line points
+    // at the ideas above — because they can be added. (The pick made above was
+    // cleared, so it is empty here.)
     const chosen = page.locator('.hnp-card--chosen');
     await expect(chosen).toBeVisible();
     await expect(chosen).toContainText('On this trip');
     await expect(chosen).toContainText(/0 \/ [\d,]+ kcal · day/);
     await expect(chosen.locator('.hnp-progress-pct')).toHaveText('0%');
-    await expect(chosen).toContainText('this list fills in once you plan a trip');
+    await expect(chosen).toContainText('tap one of the ideas above');
     await expect(chosen.locator('[data-hnp-clear]')).toHaveCount(0);
 
     // The preview is a real plan list, so it keeps the plan toolbar: search
