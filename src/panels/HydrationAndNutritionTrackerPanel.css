@@ -127,6 +127,10 @@
 .hnp-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .hnp-day-name{font:800 12px/1.2 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-day-kcal{font:800 10.5px/1.2 Sora,Inter,sans-serif;color:#fbbf24;white-space:nowrap;margin-left:auto}
+/* What the day already holds, in its header — the per-day sum sits under the
+   rows, which is off-screen on a five-day plan. Muted: it is context for the
+   ⨯−/+ steppers below, not a target like the kcal figure beside it. */
+.hnp-day-total{font:750 9.5px/1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);white-space:nowrap;margin-left:2px}
 /* "Fill day": the day's fast path, kept quiet (it writes data the user can then
    edit) and pushed to the far end of the head from the day's own numbers. */
 .hnp-day-fill{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 8px;margin:0 0 0 2px;border-radius:999px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.08);color:#bae6fd;font:750 9.5px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,border-color .15s ease}
@@ -242,6 +246,26 @@
 /* Section dividers: the dialog is four decisions, not fifteen boxes. */
 .hnp-form-sec{display:flex;align-items:center;gap:8px;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-form-sec::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.1),transparent)}
+/* The recipe is OPTIONAL depth: collapsed while adding a meal, opened by
+   default when editing one (see _openMealDialog). It reuses the section-divider
+   type so the dialog still reads as two sections, not three. */
+.hnp-form>.hnp-recipe{margin:0;display:flex;flex-direction:column;gap:11px}
+.hnp-recipe>summary{list-style:none;margin-top:2px;cursor:pointer;border-radius:6px}
+.hnp-recipe>summary::-webkit-details-marker{display:none}
+.hnp-recipe>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-recipe-caret{display:inline-block;transition:transform .15s ease}
+.hnp-recipe[open] .hnp-recipe-caret{transform:rotate(90deg)}
+.hnp-recipe-opt{margin-left:1px;text-transform:none;letter-spacing:0;font-weight:600;font-style:italic}
+.hnp-recipe-body{display:flex;flex-direction:column;gap:11px}
+/* Slot / kind: a three-way choice shown as pills, not hidden in a select. The
+   radio itself is visually hidden but still focusable, so arrows, grouping and
+   form semantics stay native; the label is the target. */
+.hnp-pick{display:flex;flex-wrap:wrap;gap:5px}
+.hnp-pick>input{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hnp-pick>label{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:750 10.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.hnp-pick>label:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
+.hnp-pick>input:checked+label{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.6);color:#e0f2fe}
+.hnp-pick>input:focus-visible+label{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* Icon: one-tap choices beside the free-text field (a custom glyph is still
    allowed, so this is a shortcut row, not a replacement). */
 .hnp-icon-picks{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px}
@@ -274,6 +298,11 @@
    panel-level state box is spaced by the body's own flex gap, and the plan's
    "no match" box lives inside a slot, not directly under a card head. */
 .hnp-card-body>.hnp-empty{margin-top:9px}
+/* A state box that also offers the way out (library empty, a source mode that
+   hid every idea): the sentence and its actions sit on one line, wrapping on a
+   phone rather than stacking a 44px button under a 2-line hint. */
+.hnp-empty--cta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hnp-empty-acts{display:flex;gap:6px;flex-wrap:wrap}
 /* A QUIET hint (the library is empty, nothing selected) — visually a step below
    `.hnp-empty`, which is the panel's state box. Keeping them separate means a
    reader can tell "this card is waiting for input" from "this surface has no
@@ -430,6 +459,9 @@
   .hnp-icon-pick{width:44px;height:44px}
   .hnp-step,.hnp-lib-btn{width:44px;height:44px}
   .hnp-lib-tools{gap:8px}
+  /* The slot/kind pills are choices, so they take the same touch floor as the
+     buttons beside them (the desktop 34px is a mouse-only rhythm). */
+  .hnp-pick>label{min-height:44px}
 }
-@media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill{transition:none}}
+@media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill,.hnp-recipe-caret,.hnp-pick>label{transition:none}}
 

@@ -411,6 +411,30 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-slot-add').first()).toBeVisible();
   });
 
+  test('the plan mode filters the offered meals, and its empty state offers the way back', async ({ page }) => {
+    // An EMPTY own-library: "My meals only" then admits nothing, which is the
+    // state the control used to hide behind a live search query.
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: [] });
+    await openPanel(page);
+
+    const plan = page.locator('.hnp-card--plan');
+    const mode = page.locator('.hnp-plan-mode');
+    await expect(plan.locator('.hnp-idea').first()).toBeVisible();
+
+    await mode.selectOption('myMealsOnly');
+    await expect(plan.locator('.hnp-idea')).toHaveCount(0);
+    await expect(plan.locator('.hnp-empty--cta')).toContainText('None of your own meals are in this plan yet');
+
+    // One tap out of the filter, and the toolbar stops claiming the old mode.
+    await plan.locator('[data-hnp-mode-reset]').click();
+    await expect(plan.locator('.hnp-idea').first()).toBeVisible();
+    await expect(mode).toHaveValue('blend');
+
+    // Recommendations-only still offers the bundled ideas, with no search typed.
+    await mode.selectOption('recommendations');
+    await expect(plan.locator('.hnp-idea').first()).toBeVisible();
+  });
+
   test('a planner that fails leaves the trip\u2019s meals and the clear action reachable', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -495,6 +519,18 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('#hnp-m-icon')).toHaveValue('🥣');
     await expect(page.locator('#hnp-m-preview')).toHaveText('🥣');
     await expect(page.locator('[data-hnp-icon-pick="🥣"]')).toHaveAttribute('aria-pressed', 'true');
+    // Slot and kind are PILL PICKERS over real radios: a three-way choice you
+    // can see, not a select that hides its options behind a platform menu.
+    await expect(page.locator('.hnp-pick input[name="hnp-m-slot"]')).toHaveCount(3);
+    await expect(page.locator('.hnp-pick input[name="hnp-m-kind"]')).toHaveCount(2);
+    await page.locator('label[for="hnp-m-slot-dinner"]').click();
+    await expect(page.locator('#hnp-m-slot-dinner')).toBeChecked();
+    await expect(page.locator('#hnp-m-preview-meta')).toContainText('Dinner');
+    // The recipe is optional depth: collapsed while creating…
+    await expect(page.locator('details.hnp-recipe')).toHaveJSProperty('open', false);
+    await page.locator('details.hnp-recipe > summary').click();
+    await expect(page.locator('details.hnp-recipe')).toHaveJSProperty('open', true);
+    await expect(page.locator('#hnp-m-ing')).toBeVisible();
     // The number fields state their unit, and the preview is tinted like the
     // hero (a plain box would mean the overlay missed these rules).
     const units = await page.evaluate(() => ({
