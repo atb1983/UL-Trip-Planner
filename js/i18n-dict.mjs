@@ -881,7 +881,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.savedToMyMeals': 'Saved to My meals',
     'panel.hydrationNutrition.recipeOptional': 'optional',
     'panel.hydrationNutrition.addFirstMeal': 'Add your first meal',
-    'panel.hydrationNutrition.browseRecommendations': 'See recommendations',
     'panel.hydrationNutrition.ingredients': 'What goes in',
     'panel.hydrationNutrition.steps': 'How',
     'panel.hydrationNutrition.errName': 'Give the meal a name.',
@@ -896,6 +895,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Translation pass: the strings the panel has always rendered (they were
     // English-only fallbacks), plus the library/list toolbar.
     'panel.hydrationNutrition.basis': 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.',
+    'panel.hydrationNutrition.mealsTab': 'Meals',
     'panel.hydrationNutrition.planTitle': 'Meal plan',
     'panel.hydrationNutrition.chosenTitle': 'On this trip',
     'panel.hydrationNutrition.chosenKcal': '{chosen} / {target} kcal · day',
@@ -8624,7 +8624,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.savedToMyMeals': 'Guardada en Mis comidas',
     'panel.hydrationNutrition.recipeOptional': 'opcional',
     'panel.hydrationNutrition.addFirstMeal': 'Añade tu primera comida',
-    'panel.hydrationNutrition.browseRecommendations': 'Ver recomendaciones',
     'panel.hydrationNutrition.editTitle': 'Editar comida',
     'panel.hydrationNutrition.fieldName': 'Nombre de la comida',
     'panel.hydrationNutrition.fieldSlot': 'Cuándo',
@@ -8651,6 +8650,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.deleteMessage': '¿Quitar «{name}» de tus comidas? También se quitará de los viajes que la tengan elegida.',
     'panel.hydrationNutrition.editorUnavailable': 'La biblioteca de comidas aún se está cargando: inténtalo en un momento.',
     'panel.hydrationNutrition.basis': 'Una guía basada en las {kcal} kcal al día de este viaje. Nada de esto cambia tu estimación.',
+    'panel.hydrationNutrition.mealsTab': 'Comidas',
     'panel.hydrationNutrition.planTitle': 'Plan de comidas',
     'panel.hydrationNutrition.chosenTitle': 'En este viaje',
     'panel.hydrationNutrition.chosenKcal': '{chosen} / {target} kcal · día',
