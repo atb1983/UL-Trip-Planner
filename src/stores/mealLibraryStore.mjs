@@ -427,6 +427,51 @@ export function removeMeal(id) {
   return true;
 }
 
+/**
+ * Delete every meal the user wrote, and nothing else.
+ *
+ * "Delete all" is a real neighbour of "delete this one": a user who imported a
+ * spreadsheet of 40 meals and does not like them should not have to tap 40 menus.
+ * It is deliberately NOT `resetLibrary`, which also drops the favourites, the
+ * trip's picks, its pantry and its shopping list — those are not meals, and a
+ * control labelled "all my meals" must not take them.
+ *
+ * Picks and day splits that pointed at a deleted meal are pruned with it (the
+ * same contract as `removeMeal`), so a trip cannot keep a serving of a recipe
+ * that no longer exists.
+ *
+ * @returns {number} how many meals were removed
+ */
+export function removeAllUserMeals() {
+  var state = readState();
+  if (!state.meals.length) return 0;
+  var removed = {};
+  var count = 0;
+  for (var i = 0; i < state.meals.length; i++) {
+    var id = state.meals[i] && state.meals[i].id;
+    if (!id) continue;
+    removed[id] = true;
+    count++;
+  }
+  if (!count) return 0;
+  state.meals = [];
+  Object.keys(removed).forEach(function (id) {
+    delete state.favorites[id];
+    delete state.dismissed[id];
+    Object.keys(state.selection).forEach(function (trip) {
+      delete state.selection[trip][id];
+      if (!Object.keys(state.selection[trip]).length) delete state.selection[trip];
+      if (state.days[trip]) {
+        delete state.days[trip][id];
+        if (!Object.keys(state.days[trip]).length) delete state.days[trip];
+      }
+    });
+  });
+  if (!writeState(state)) return 0;
+  notify({ action: 'remove-all', count: count });
+  return count;
+}
+
 export function toggleFavorite(id) {
   var state = readState();
   var key = _str(id, 64);
@@ -791,6 +836,7 @@ export default {
   mealTripKey,
   normalizeItemKey,
   normalizeMeal,
+  removeAllUserMeals,
   removeMeal,
   resetLibrary,
   restoreDismissed,

@@ -759,17 +759,59 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('#hnp-tab-shop .hnp-row--got'), 'the bought item keeps a row').toHaveCount(1);
   });
 
+  test('the pantry answers “can I make this?” on the plan row', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // The own breakfast has two ingredient lines (oats, almonds) and an empty
+    // shelf, so the row asks for both — before opening any other tab.
+    const row = page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"]');
+    await expect(row).toBeVisible();
+    const chip = row.locator('.hnp-idea-pantry');
+    await expect(chip).toHaveText('2 to buy');
+    await expect(chip).toHaveClass(/is-short/);
+
+    // Mark one line as already owned in the Shopping tab…
+    await page.locator('#hnp-tabbtn-shop').click();
+    const oats = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Rolled oats' }).first();
+    await oats.locator('[data-hnp-own]').click();
+    await expect(page.locator('#hnp-tab-shop .hnp-shop-box--owned'),
+      'the item moves to “already own”').toHaveCount(1);
+
+    // …and the plan row counts one fewer, without a reload: the chip and the
+    // list are the same arithmetic.
+    await page.locator('#hnp-tabbtn-plan').click();
+    await expect(chip).toHaveText('1 to buy');
+
+    // Owning the last line turns the row green and says so in words.
+    await page.locator('#hnp-tabbtn-shop').click();
+    const almonds = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Almonds' }).first();
+    await almonds.locator('[data-hnp-own]').click();
+    await page.locator('#hnp-tabbtn-plan').click();
+    await expect(chip).toHaveText('All in your cupboard');
+    await expect(chip).toHaveClass(/is-ready/);
+
+    // The state is the trip's, so it survives a repaint of the list (search).
+    await page.locator('.hnp-plan-search').fill('overnight');
+    await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-pantry'))
+      .toHaveText('All in your cupboard');
+    await page.locator('.hnp-plan-search').fill('');
+  });
+
   test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
+    // The name element now also carries the origin tag ("Suggested" / "Mine"),
+    // so read the meal's own text and not the whole element's string.
     const en = await page.evaluate(() => ({
       title: document.querySelector('.hnp-hero-title').textContent,
-      ideas: [...document.querySelectorAll('.hnp-idea-name')].map((el) => el.textContent),
+      ideas: [...document.querySelectorAll('.hnp-idea-name')].map(
+        (el) => el.textContent.replace(/Suggested|Mine/g, '').trim()),
     }));
     expect(en.title).toBe('Hydration & Nutrition');
     expect(en.ideas).toContain('Noodle soup, miso style');
-    expect(en.ideas).not.toContain('Sopa de fideos al estilo miso');
+    expect(en.ideas.join(' ')).not.toContain('Sopa de fideos al estilo miso');
 
     // A FRESH context: localStorage is shared per origin inside one context,
     // so the English page would race the Spanish init script and could write
@@ -780,7 +822,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await openPanel(esPage);
     const es = await esPage.evaluate(() => ({
       title: document.querySelector('.hnp-hero-title').textContent,
-      ideas: [...document.querySelectorAll('.hnp-idea-name')].map((el) => el.textContent),
+      ideas: [...document.querySelectorAll('.hnp-idea-name')].map(
+        (el) => el.textContent.replace(/Sugerida|Mía/g, '').trim()),
     }));
     expect(es.title).toBe('Hidratación y nutrición');
     expect(es.ideas).toContain('Sopa de fideos al estilo miso');
