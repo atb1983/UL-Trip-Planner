@@ -237,36 +237,37 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('#hnp-tab-shop')).toBeHidden();
     await expect(page.locator('.hnp-card--plan')).toBeVisible();
     await expect(page.locator('.hnp-card--chosen')).toBeVisible();
-    await expect(page.locator('#hnp-tab-plan .hnp-lib-section')).toBeVisible();
 
-    // My meals is a SECTION of the plan card, not a card of its own, and the
-    // picks card sits beside the plan — one meals card, one place to act.
+    // ONE meal list: the user's meals are rows of the plan's own slot lists, so
+    // there is no second "My meals" section — the duplication the merge removed.
+    await expect(page.locator('#hnp-tab-plan .hnp-lib-section'), 'no separate My meals section').toHaveCount(0);
     await expect(page.locator('.hnp-card--library'), 'no library card').toHaveCount(0);
     await expect(page.locator('.hnp-col'), 'no right-hand stack wrapper').toHaveCount(0);
+    await expect(page.locator('.hnp-card--plan [data-hnp-meal-row]').first()).toBeVisible();
+    await expect(page.locator('.hnp-card--plan .hnp-idea-own').first(),
+      'a user meal is marked as yours inside the plan list').toBeVisible();
     const cols = await page.evaluate(() => {
       const box = (sel) => {
         const el = document.querySelector(sel);
         const r = el && el.getBoundingClientRect();
         return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
       };
-      const section = document.querySelector('.hnp-card--plan .hnp-lib-section');
+      const row = document.querySelector('.hnp-card--plan [data-hnp-meal-row]');
+      const menu = row && row.querySelector('[data-hnp-more-list]');
       return {
         plan: box('.hnp-card--plan'), chosen: box('.hnp-card--chosen'),
-        lib: box('.hnp-card--plan .hnp-lib-section'),
-        libInPlan: !!section && !!section.closest('.hnp-card--plan'),
-        libAfterList: !!section && !!section.previousElementSibling &&
-          !!section.previousElementSibling.matches('[data-hnp-plan-body]'),
+        row: box('.hnp-card--plan [data-hnp-meal-row]'),
+        rowInList: !!row && !!row.closest('[data-hnp-plan-body]'),
+        menuHidden: !!menu && menu.hidden,
       };
     });
     expect(cols.chosen.x).toBeGreaterThan(cols.plan.x + cols.plan.w - 2);
     expect(Math.abs(cols.chosen.y - cols.plan.y), 'the picks card starts at the plan’s top edge')
       .toBeLessThanOrEqual(2);
-    expect(cols.libInPlan, 'the library is INSIDE the plan card').toBe(true);
-    expect(cols.libAfterList, 'and it follows the plan list, not the other way round').toBe(true);
-    expect(cols.lib.y, 'rendered below the plan list, inside the card')
+    expect(cols.rowInList, 'the meal rows are inside the plan list it filters').toBe(true);
+    expect(cols.row.y, 'rendered inside the plan card')
       .toBeGreaterThan(cols.plan.y);
-    expect(cols.lib.y + cols.lib.h, 'and inside the plan card’s own box')
-      .toBeLessThanOrEqual(cols.plan.y + cols.plan.h + 1);
+    expect(cols.menuHidden, 'the row menu starts closed').toBe(true);
 
     // "On this trip" opens with a coverage bar, painted from --hnp-pct.
     const bar = page.locator('#hnp-tab-plan .hnp-progress');
@@ -281,8 +282,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fill.span).toBeLessThanOrEqual(fill.track + 1);
     expect(fill.pct).toMatch(/%$/);
 
-    // The library carries its own Add meal button, beside the list it lands in.
-    await expect(page.locator('.hnp-lib-section [data-hnp-add-meal]')).toBeVisible();
+    // Add meal / Import live in the plan toolbar, above the list they change.
+    await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
+
+    // The row menu opens IN the row, with the actions that belong to the meal.
+    const firstRow = page.locator('.hnp-card--plan [data-hnp-meal-row]').first();
+    await firstRow.locator('[data-hnp-more-toggle]').click();
+    await expect(firstRow.locator('[data-hnp-more-list]')).toBeVisible();
+    await firstRow.locator('[data-hnp-more-toggle]').click();
+    await expect(firstRow.locator('[data-hnp-more-list]')).toBeHidden();
 
     // The shopping list is NOT below the plan: it is a hidden sibling panel.
     await expect(page.locator('.hnp-card--shop')).toBeHidden();
@@ -304,13 +312,21 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const fit = await page.evaluate(() => {
       const strip = document.querySelector('.hnp-tabs');
       const root = document.querySelector('[data-hnp]');
+      // A meal row now carries name + meta + fit + ＋ + ⋯: the third control is
+      // new, and at 320px it is the row (not the panel) that would blow out.
+      let rowOverflow = 0;
+      document.querySelectorAll('.hnp-card--plan [data-hnp-meal-row]').forEach((row) => {
+        rowOverflow = Math.max(rowOverflow, row.scrollWidth - row.clientWidth);
+      });
       return {
         stripOverflow: strip.scrollWidth - strip.clientWidth,
         rootOverflow: root.scrollWidth - root.clientWidth,
+        rowOverflow: rowOverflow,
       };
     });
     expect(fit.stripOverflow).toBeLessThanOrEqual(1);
     expect(fit.rootOverflow).toBeLessThanOrEqual(1);
+    expect(fit.rowOverflow, 'a meal row fits a 320px phone').toBeLessThanOrEqual(1);
   });
 
   test('the clear action sits on the trip card, and the plan owns its view switch', async ({ page }) => {
@@ -401,31 +417,36 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(plan.locator('.hnp-idea').first()).toBeVisible();
     await expect(page.locator('.hnp-idea-add')).toHaveCount(0);
 
-    // ONE surface, no strip: My meals is a section of the scenario's plan card,
-    // so there is nothing to switch between — and the only thing a user WITHOUT
-    // a trip can actually do (write a meal) is not behind a click.
+    // ONE surface, no strip: the scenario's plan card IS the library, so there is
+    // nothing to switch between — and the only thing a user WITHOUT a trip can
+    // actually do (write a meal) is not behind a click.
     await expect(page.locator('[data-hnp] [role="tablist"]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-tabpanel]')).toHaveCount(0);
-    await expect(page.locator('.hnp-card--plan .hnp-lib-section')).toBeVisible();
+    await expect(page.locator('.hnp-card--plan .hnp-lib-section'), 'no second list').toHaveCount(0);
+    // The rows are editable even though the plan is preview-only: the ＋ is what
+    // a trip-less surface removes, not the library work.
+    await expect(plan.locator('[data-hnp-edit]').first(), 'edit survives the simulator').toBeAttached();
+    await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
 
-    // The library is INSIDE the plan card, under the preview list; the mock
-    // picks card is the plan's neighbour, top-aligned one row below the strip.
     const simCols = await page.evaluate(() => {
       const box = (sel) => {
         const el = document.querySelector(sel);
         const r = el && el.getBoundingClientRect();
         return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
       };
-      const section = document.querySelector('.hnp-card--plan .hnp-lib-section');
+      const rows = document.querySelectorAll('.hnp-card--plan [data-hnp-meal-row]');
+      const body = document.querySelector('.hnp-card--plan [data-hnp-plan-body]');
+      let inBody = 0;
+      rows.forEach((r) => { if (body && body.contains(r)) inBody++; });
       return {
         plan: box('.hnp-card--plan'), chosen: box('.hnp-card--chosen'),
-        lib: box('.hnp-card--plan .hnp-lib-section'),
-        libInPlan: !!section && !!section.closest('.hnp-card--plan'),
+        rows: rows.length, inBody,
       };
     });
     expect(simCols.chosen.x).toBeGreaterThan(simCols.plan.x + simCols.plan.w - 2);
-    expect(simCols.libInPlan, 'the library is a section of the plan card').toBe(true);
-    expect(simCols.lib.y, 'under the preview list').toBeGreaterThan(simCols.plan.y);
+    expect(simCols.rows, 'the scenario lists meals').toBeGreaterThan(0);
+    expect(simCols.inBody, 'every row lives in the list the search repaints')
+      .toBe(simCols.rows);
 
     // The picks card is shown as a MOCK: the trip surface's shape, with its own
     // empty line (there are no add controls here to "tap above").
@@ -446,10 +467,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await planSearch.fill('');
     await expect(page.locator('.hnp-card--plan .hnp-idea').first()).toBeVisible();
 
-    // The library is right there, in the same card, with the same management
-    // tools as on a trip — and the same Add meal entry point.
-    await expect(page.locator('.hnp-card--plan .hnp-lib-section')).toContainText('Overnight oats with almonds');
-    await expect(page.locator('.hnp-lib-section [data-hnp-add-meal]')).toBeVisible();
+    // The user's own meal is a ROW of that same list, marked as theirs — not a
+    // second list under it.
+    const ownRow = page.locator('.hnp-card--plan [data-hnp-meal-row]', { hasText: 'Overnight oats with almonds' });
+    await expect(ownRow).toBeVisible();
+    await expect(ownRow.locator('.hnp-idea-own')).toHaveText('Mine');
+    await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
 
     // Changing the length re-derives the scenario: the per-DAY plate stays the
     // same (that is what a daily figure means), while the food to CARRY grows.
@@ -694,13 +717,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // The overlay's backdrop owns the pointer until the pane is closed.
     await overlay.locator('.insp-subpanel-close').click();
     await expect(overlay).toHaveCount(0);
-    // The copy joined the library, which is a section of the plan card.
-    await expect(page.locator('#hnp-tab-plan .hnp-lib-section'),
-      'the copy joined the library').toBeVisible();
-    await expect(page.locator('#hnp-tab-plan .hnp-lib-section .hnp-card-meta'),
-      'the library now holds the copy too').toHaveText('3');
-    const copies = await page.locator('#hnp-tab-plan [data-lib-row="1"]').count();
-    expect(copies, 'the duplicate is a third row in the library').toBe(3);
+    // The copy joined the plan's own list — the one place meals live now.
+    const ownRows = page.locator('#hnp-tab-plan [data-hnp-meal-row] .hnp-idea-own');
+    expect(await ownRows.count(), 'the duplicate is a third row of your own meals').toBe(3);
 
     // ── The shopping list: the ITEM is the tick target ────────────────────
     await page.locator('#hnp-tabbtn-shop').click();
