@@ -708,8 +708,9 @@
    *
    * It used to state the problem and stop: a new user landing on "No meals of
    * your own yet" had the Add-meal button in the hero, one tab away and easy to
-   * miss. Both actions that sentence implies are here — write the first meal,
-   * or read the recommendations the Plan already ranked.
+   * miss. It now carries the action itself. The second button here used to be
+   * "See recommendations", a tab switch to the plan — pointless now that the
+   * plan IS the surface this card sits on.
    */
   function _libraryEmptyHtml() {
     return '<div class="hnp-empty hnp-empty--cta">' +
@@ -717,8 +718,6 @@
       '<span class="hnp-empty-acts">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           _esc(_t('panel.hydrationNutrition.addFirstMeal', 'Add your first meal')) + '</button>' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-go-tab="plan">' +
-          _esc(_t('panel.hydrationNutrition.browseRecommendations', 'See recommendations')) + '</button>' +
       '</span></div>';
   }
 
@@ -736,11 +735,14 @@
     if (!mine.length) {
       return _cardHtml('library', title, meta, _libraryEmptyHtml());
     }
-    // Toolbar: search + slot filter appear once the list is long enough to
-    // scan; import/export are always available (they are how the library
-    // leaves and returns). The hidden file input lives beside them so the
-    // Import button has something real to click.
-    var tools = '<div class="hnp-lib-tools">';
+    // Toolbar: adding a meal leads it (the hero's button is a scroll away when
+    // the reader is already scanning their own list); search + slot filter
+    // appear once the list is long enough to scan; import/export are always
+    // available (they are how the library leaves and returns). The hidden file
+    // input lives beside them so the Import button has something real to click.
+    var tools = '<div class="hnp-lib-tools">' +
+      '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
+        '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>';
     if (mine.length > 8) {
       tools += '<input class="hnp-lib-search" type="search" data-hnp-lib-search="1"' +
         ' value="' + _esc(_libQuery) + '" placeholder="' + _esc(_t('panel.hydrationNutrition.searchMeals', 'Search meals')) + '"' +
@@ -753,14 +755,19 @@
           }).join('') +
         '</select>';
     }
-    tools += '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-import-meals="1">' +
-        '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals="1">' +
-        '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals-csv="1"' +
-        ' title="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '"' +
-        ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '">' +
-        '⬇ CSV</button>' +
+    // Import / export travel as ONE group: in the narrow right column the card
+    // has room for three controls and a search, so the transfers wrap together
+    // instead of leaving "CSV" alone on a line of its own.
+    tools += '<span class="hnp-lib-transfers">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-import-meals="1">' +
+          '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals="1">' +
+          '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals-csv="1"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '">' +
+          '⬇ CSV</button>' +
+      '</span>' +
       // Both formats the importer reads: JSON keeps the full bilingual document,
       // CSV is the one a user can open in a spreadsheet and edit by hand.
       '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
@@ -1900,7 +1907,6 @@
             ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…')) + '</div>');
       }
-      var simActive = (_activeTab === 'library') ? 'library' : 'plan';
       // The trip's own picks card as a MOCK: same frame, same "0 / target kcal"
       // headline and the same coverage bar, so the no-trip state shows the shape
       // of the trip surface instead of describing it. It is deliberately inert —
@@ -1908,17 +1914,22 @@
       // line says the list fills in after a trip exists, not "tap an idea above"
       // (the preview has no add controls).
       var mockChosen = plan ? _chosenHtml(plan, chosen, { mock: true }) : '';
-      h += _tabsHtml('', chosen, simActive) +
-        _tabPanelHtml(simActive, 'plan', _simHtml() + simPlan + mockChosen, 'hnp-body--sim') +
-        _tabPanelHtml(simActive, 'library', _libraryHtml());
+      // ONE surface, no tab strip: the library now lives in the plan panel,
+      // under the trip's picks, so there is nothing left to switch between
+      // here. As a second tab it hid the only thing a user WITHOUT a trip can
+      // actually do — write a meal — behind a click.
+      h += _panelBodyHtml(_simHtml() + simPlan +
+        '<div class="hnp-col">' + mockChosen + _libraryHtml() + '</div>', 'hnp-body--sim');
       return h + _footHtml(slot, chosen, false);
     }
 
     var shopItems = _shopItems(chosen);
-    // Two TABS, because the panel is two different jobs: PLANNING (the meal
-    // plan, this trip's picks, the library) and SHOPPING (the ingredient list,
-    // walked in a shop). Stacking both down one column made the sheet a long
-    // scroll where the list a user needs at the till sat under the plan.
+    // TWO tabs, because the panel is two different jobs: MEALS (the plan, this
+    // trip's picks and the user's own library — ONE surface, because adding,
+    // editing and picking a meal are the same job) and SHOPPING (the ingredient
+    // list, walked in a shop). The library used to be a third tab, which meant
+    // writing a meal pulled the plan out from under you and picking a meal from
+    // your own list started a tab switch.
     //
     // Both panels are rendered and the inactive one is `hidden` (not merely
     // styled away): the markup stays one state → one DOM, so a repaint cannot
@@ -1933,29 +1944,34 @@
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
         : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
       cards += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
-      // The trip's PICKS are the user's own state, not the planner's output: a
-      // planner that failed (or is still loading) must not take the trip's
-      // meals away with it. The card renders without a plan — no coverage bar,
-      // no target — so the picks, their steppers and the clear action all stay
-      // reachable. It is only shown when the trip actually owns something:
-      // an empty card next to an error says nothing.
-      if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen);
     } else {
       cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '',
         _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
-      cards += _chosenHtml(plan, chosen);
     }
-    // THREE tabs, one job each: planning (the plan + this trip's picks), the
-    // user's own library (its own surface, not a footnote under the plan), and
-    // the shopping list. The shopping tab only exists when it can say
-    // something; with a broken planner and nothing picked it would be a tab of
-    // guidance for a step that is blocked.
+    // The right column is ONE grid item — a stack of cards — not two cards
+    // dropped into two grid rows. The plan is much taller than the picks card,
+    // so row 2 would start where the PLAN's height ends: MEASURED that way, the
+    // library sat at y=688 under a 225px void.
+    //
+    // The trip's PICKS are the user's own state, not the planner's output: a
+    // planner that failed (or is still loading) must not take the trip's meals
+    // away with it. The card renders without a plan — no coverage bar, no
+    // target — so the picks, their steppers and the clear action all stay
+    // reachable. It is only shown when the trip actually owns something: an
+    // empty card next to an error says nothing.
+    var side = '';
+    if (plan) side += _chosenHtml(plan, chosen);
+    else if (_tripMealCount() > 0) side += _chosenHtml(null, chosen);
+    side += _libraryHtml();
+    cards += '<div class="hnp-col">' + side + '</div>';
+    // The shopping tab only exists when it can say something; with a broken
+    // planner and nothing picked it would be a tab of guidance for a step that
+    // is blocked.
     var showShop = !!(plan || shopItems.length);
     var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
     var shopCards = showShop ? _shopHtml(shopItems, pantry, shopping) : '';
     h += _tabsHtml(shopCards, chosen, activeTab) +
       _tabPanelHtml(activeTab, 'plan', cards) +
-      _tabPanelHtml(activeTab, 'library', _libraryHtml()) +
       (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '');
     return h + _footHtml(slot, chosen, hasTrip);
   }
@@ -1964,34 +1980,38 @@
    * One tabpanel wrapper. The `hidden` attribute — not a CSS class — is what
    * keeps the off-screen panel out of the accessibility tree, and it is what
    * `applyTab` toggles in place.
-   *
-   * Shared by the trip and the no-trip surface, because they are the same
-   * surface: the no-trip state renders Plan (simulator + preview) and My meals
-   * as two tabs, so "My meals" is a tab in BOTH states rather than a card in
-   * one and a tab in the other.
    */
-  function _tabPanelHtml(active, name, inner, extraClass) {
-    return '<div class="hnp-body' + (extraClass ? ' ' + extraClass : '') + '" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
+  function _tabPanelHtml(active, name, inner) {
+    return '<div class="hnp-body" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
       ' aria-labelledby="hnp-tabbtn-' + name + '"' + (active === name ? '' : ' hidden') + '>' + inner + '</div>';
   }
 
   /**
+   * The no-trip body: the same `.hnp-body` layout container, WITHOUT tab
+   * semantics. That state has no strip (the library sits in the plan panel, so
+   * there is nothing to switch to), and a `role="tabpanel"` with no tab to
+   * label it is a promise the markup cannot keep.
+   */
+  function _panelBodyHtml(inner, extraClass) {
+    return '<div class="hnp-body' + (extraClass ? ' ' + extraClass : '') + '">' + inner + '</div>';
+  }
+
+  /**
    * The tab strip. Real tab semantics (roving tabindex + arrow keys, wired in
-   * `mount`) rather than toggle buttons: a screen reader announces "tab 1
-   * of 3", and each panel below is its `aria-labelledby` tabpanel.
+   * `mount`) rather than toggle buttons: a screen reader announces "tab 1 of
+   * 2", and each panel below is its `aria-labelledby` tabpanel.
    *
-   * Every tab carries a COUNT, because a count is what makes a tab worth
-   * opening: how many meals this trip carries (plan), how many meals of your
-   * own (library), and how many ingredients are still to buy (shopping) — the
-   * OUTSTANDING number, not the total on the list.
+   * Two tabs: Meals (plan, this trip's picks, the user's library — one job) and
+   * Shopping (the list only exists when it has something on it). Each carries
+   * the number that makes it worth opening: the servings this trip carries, and
+   * how many ingredients are still to buy — the OUTSTANDING number, not the
+   * total on the list.
    */
   function _tabsHtml(shopCards, chosen, active) {
     var served = 0;
     var ids = Object.keys(chosen || {});
     for (var i = 0; i < ids.length; i++) served += Number(chosen[ids[i]]) || 0;
     var M = _meals();
-    var mine = [];
-    try { mine = (M && typeof M.listUserMeals === 'function') ? (M.listUserMeals() || []) : []; } catch (_) { mine = []; }
     // The shop badge is computed where the list is: a zero would be a lie only
     // if the tab had nothing to open, and the tab is not rendered then at all.
     var shopLeft = 0;
@@ -2017,8 +2037,10 @@
     };
     return '<div class="hnp-tabs" role="tablist" aria-label="' +
         _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' +
-      tab('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), served ? String(served) : '') +
-      tab('library', _t('panel.hydrationNutrition.libraryTitle', 'My meals'), mine.length ? String(mine.length) : '') +
+      // "Meals", not "Meal plan": the tab holds the plan, this trip's picks AND
+      // the user's own library, so naming it after one of the three would send
+      // them looking for a tab that no longer exists.
+      tab('plan', _t('panel.hydrationNutrition.mealsTab', 'Meals'), served ? String(served) : '') +
       (shopCards ? tab('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), shopLeft ? String(shopLeft) : '') : '') +
       '</div>';
   }
@@ -2556,8 +2578,17 @@
      * work and keeps the tab order inside the strip.
      */
     var applyTab = function (name, focusBtn) {
-      _activeTab = (name === 'shop' || name === 'library') ? name : 'plan';
+      // A panel that is not in the DOM is not a destination: the shop tab steps
+      // aside when it has nothing to list, and switching to a missing tab would
+      // hide every panel and leave the reader on a blank sheet.
       var buttons = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tab]') : [];
+      var panels = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tabpanel]') : [];
+      var wanted = (name === 'shop') ? 'shop' : 'plan';
+      var hasPanel = false;
+      for (var p = 0; p < panels.length; p++) {
+        if (panels[p].getAttribute('data-hnp-tabpanel') === wanted) { hasPanel = true; break; }
+      }
+      _activeTab = hasPanel ? wanted : 'plan';
       for (var i = 0; i < buttons.length; i++) {
         var btn = buttons[i];
         var on = btn.getAttribute('data-hnp-tab') === _activeTab;
@@ -2565,7 +2596,6 @@
         btn.setAttribute('tabindex', on ? '0' : '-1');
         if (btn.classList) btn.classList.toggle('is-active', on);
       }
-      var panels = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tabpanel]') : [];
       for (var j = 0; j < panels.length; j++) {
         panels[j].hidden = panels[j].getAttribute('data-hnp-tabpanel') !== _activeTab;
       }
@@ -2797,11 +2827,6 @@
       // offers this button, so the empty state is never a dead end.
       if (target.closest('[data-hnp-mode-reset]')) {
         _setMode('blend', slotEl);
-        return;
-      }
-      var goTabBtn = target.closest('[data-hnp-go-tab]');
-      if (goTabBtn) {
-        applyTab(goTabBtn.getAttribute('data-hnp-go-tab') || 'plan', goTabBtn);
         return;
       }
       // Shopping list bulk actions.
@@ -3101,7 +3126,13 @@
     var onKey = function (event) {
       var target = event && event.target;
       if (!target || typeof target.closest !== 'function' || !target.closest('[data-hnp-tab]')) return;
-      var order = ['plan', 'library', 'shop'];
+      // The strip's own order, read from the DOM: the shopping tab is absent
+      // when there is nothing to buy, and a hard-coded list would walk the
+      // arrow keys onto a tab that is not rendered.
+      var order = [];
+      var stripBtns = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tab]') : [];
+      for (var b = 0; b < stripBtns.length; b++) order.push(stripBtns[b].getAttribute('data-hnp-tab'));
+      if (!order.length) return;
       var i = Math.max(0, order.indexOf(_activeTab));
       if (event.key === 'ArrowRight') i = (i + 1) % order.length;
       else if (event.key === 'ArrowLeft') i = (i - 1 + order.length) % order.length;

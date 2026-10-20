@@ -334,17 +334,21 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'no "Day" switch in the simulator \u2014 its days carry no stored assignment');
   t.assert(html.indexOf('data-hnp-tab="shop"') === -1 && html.indexOf('Shopping list<') === -1,
     'no shopping list for a trip that does not exist');
-  // SAME tabs as a planned trip, minus Shopping: "My meals" is its own surface
-  // here too, not a card stacked under the simulator. It used to be the third
-  // card in the plan column, which is exactly the "footnote under the plan"
-  // shape the trip branch's tab comment rules out — and it left the library's
-  // "See recommendations" CTA pointing at a tab strip that did not exist.
-  t.assert(html.indexOf('role="tablist"') !== -1 &&
-    html.indexOf('data-hnp-tab="plan"') !== -1 && html.indexOf('data-hnp-tab="library"') !== -1,
-    'the no-trip state renders Plan and My meals as tabs');
-  t.assert(html.indexOf('data-hnp-tabpanel="plan"') !== -1 &&
-    html.indexOf('data-hnp-tabpanel="library"') !== -1,
-    'and both tabpanels exist, so the library CTA has somewhere to go');
+  // ONE surface, no strip: the library lives in the plan panel now, under this
+  // trip's mock picks, so there is nothing left to switch between. It used to
+  // be a second tab, which hid the only thing a user without a trip can
+  // actually do — write a meal — behind a click.
+  t.assert(html.indexOf('role="tablist"') === -1 && html.indexOf('data-hnp-tab=') === -1,
+    'the no-trip state is one surface — no strip to switch away from the library');
+  t.assert(html.indexOf('data-hnp-tabpanel') === -1,
+    'and no tabpanel role without a tab to label it');
+  t.assert(html.indexOf('class="hnp-body hnp-body--sim"') !== -1,
+    'the body keeps the layout container (the full sheet grids it)');
+  const colStart = html.indexOf('class="hnp-col"');
+  t.assert(colStart !== -1 &&
+    colStart < html.indexOf('hnp-card--chosen') &&
+    html.indexOf('hnp-card--chosen') < html.indexOf('hnp-card--library'),
+    'the picks card and the library share the right-hand stack, in that order');
   t.assert(html.indexOf('hnp-card-title">Meal plan<') === -1,
     'no trip meal-plan card \u2014 the only plan card here is the scenario preview');
   // The picks card as a MOCK: the shape of the trip surface, with its own
@@ -650,13 +654,17 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   const wide = (/@container hnp \(min-width:900px\)\{([\s\S]*?)\n\}/.exec(css) || [])[1] || '';
   t.assert(wide.indexOf('.hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)') !== -1,
     'the cards split into a plan column and a trip/shopping column');
-  // The plan tab is plan | picks; the library and shopping tabs are one card
-  // each, so they span instead of being pinned to a column that no longer
-  // exists (a `grid-area` naming an absent area places items off-track).
-  t.assert(wide.indexOf('.hnp-card--plan{grid-column:1;grid-row:1 / span 2}') !== -1,
-    'the plan card spans both rows of the plan tab');
-  t.assert(wide.indexOf('.hnp-card--chosen{grid-column:2;grid-row:1}') !== -1,
-    'and this trip\u2019s picks sit beside it');
+  // The Meals panel is plan | (picks + library). The right side is ONE grid
+  // item (`.hnp-col`, a flex stack): two row-placed cards would start where the
+  // taller plan ends — measured, the library sat at y=688 under a 225px void.
+  t.assert(wide.indexOf('.hnp-card--plan{grid-column:1;grid-row:1}') !== -1,
+    'the plan owns the left column');
+  t.assert(wide.indexOf('.hnp-col{grid-column:2;grid-row:1}') !== -1,
+    'and the picks + library stack is a single item in the right column');
+  t.assert(wide.indexOf('.hnp-body--sim>.hnp-col{grid-column:2;grid-row:2}') !== -1,
+    'the no-trip body pairs the preview with that stack, one row under the simulator strip');
+  t.assert(wide.indexOf('.hnp-card--chosen{grid-column:2;grid-row:1}') === -1,
+    'the picks card is not row-placed any more — it lives inside the stack');
   t.assert(wide.indexOf('grid-area:shop') === -1 && wide.indexOf('grid-area:library') === -1,
     'no card is pinned to an area the plan tab does not have');
   t.assert(wide.indexOf('.hnp-body>.hnp-card:only-child') !== -1,
@@ -688,7 +696,7 @@ const USER_MEAL = {
   en: { name: 'My curry', ingredients: ['Rice', 'Curry paste'], steps: ['Boil rice'] },
 };
 
-tester.group('plan, my meals and the shopping list are TABS, not one long column', (t) => {
+tester.group('the Meals tab holds the plan, the picks and the library; Shopping is the other tab', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -703,27 +711,32 @@ tester.group('plan, my meals and the shopping list are TABS, not one long column
   const html = api.getContent();
   t.assert(/role="tablist"/.test(html), 'the strip is a real tablist');
   t.assert(/role="tab" id="hnp-tabbtn-plan"[^>]*aria-selected="true"/.test(html),
-    'the plan tab starts selected');
-  t.assert(/role="tab" id="hnp-tabbtn-library"[^>]*aria-selected="false"/.test(html),
-    'My meals has its OWN tab');
+    'the Meals tab starts selected');
+  t.assert(/>Meals<span class="hnp-tab-count">/.test(html),
+    'and it is named for the job, not for one of the three cards it holds');
+  t.assert(html.indexOf('id="hnp-tabbtn-library"') === -1 && html.indexOf('>My meals<span') === -1,
+    'there is no separate My meals tab');
   t.assert(/role="tab" id="hnp-tabbtn-shop"[^>]*aria-selected="false"/.test(html),
     'the shopping tab is not selected');
-  // Every tab carries a count: what the trip carries, how many meals are yours,
-  // and — for the shop — what is LEFT to buy (oat contributes two ingredients),
-  // not the total on the list.
-  t.assert(/hnp-tab-count">1</.test(html), 'the meal-plan tab counts the picked servings');
+  // Both tabs carry a count: the servings this trip carries, and — for the shop
+  // — what is LEFT to buy (oat contributes two ingredients), not the total.
+  t.assert(/hnp-tab-count">1</.test(html), 'the Meals tab counts the picked servings');
   t.assert(/hnp-tab-count">2</.test(html), 'the shopping tab carries the outstanding-item count');
-  t.assert(/id="hnp-tabbtn-library"[^>]*>My meals<span class="hnp-tab-count">1</.test(html),
-    'the library tab counts the user\u2019s meals');
   t.assert(html.indexOf('id="hnp-tab-plan" role="tabpanel" data-hnp-tabpanel="plan" aria-labelledby="hnp-tabbtn-plan">') !== -1,
-    'the plan panel is rendered and visible');
-  t.assert(html.indexOf('id="hnp-tab-library" role="tabpanel" data-hnp-tabpanel="library" aria-labelledby="hnp-tabbtn-library" hidden>') !== -1,
-    'the library panel is rendered but hidden');
+    'the Meals panel is rendered and visible');
   t.assert(html.indexOf('id="hnp-tab-shop" role="tabpanel" data-hnp-tabpanel="shop" aria-labelledby="hnp-tabbtn-shop" hidden>') !== -1,
     'the shopping panel is rendered but hidden (one DOM, not two views to sync)');
-  // The library card lives in ITS panel, never in the plan panel.
-  const planPanel = html.slice(html.indexOf('id="hnp-tab-plan"'), html.indexOf('id="hnp-tab-library"'));
-  t.assert(planPanel.indexOf('hnp-card--library') === -1, 'My meals is moved out of the meal-plan panel');
+  // The library is IN the Meals panel, in the right-hand stack with the picks:
+  // adding, editing and picking a meal are one job, so they share one surface.
+  const planPanel = html.slice(html.indexOf('id="hnp-tab-plan"'), html.indexOf('id="hnp-tab-shop"'));
+  t.assert(planPanel.indexOf('hnp-card--library') !== -1 && planPanel.indexOf('hnp-card--chosen') !== -1,
+    'the picks card and the library both live in the Meals panel');
+  const planColStart = planPanel.indexOf('class="hnp-col"');
+  t.assert(planColStart !== -1 && planColStart < planPanel.indexOf('hnp-card--chosen') &&
+    planPanel.indexOf('hnp-card--chosen') < planPanel.indexOf('hnp-card--library'),
+    'stacked in the right column, picks above the library');
+  t.assert(planPanel.indexOf('data-hnp-add-meal="1"') !== -1,
+    'the library carries its own Add meal button, beside the list it lands in');
 
   // Switching is IN PLACE: the strip moves aria-selected + tabindex and the
   // panels swap `hidden`, so the reader keeps their scroll position.
@@ -734,10 +747,9 @@ tester.group('plan, my meals and the shopping list are TABS, not one long column
     getAttribute(k) { return this.attrs[k]; },
     focus() { this.focused = true; },
   });
-  const tabs = [mk('plan'), mk('library'), mk('shop')];
+  const tabs = [mk('plan'), mk('shop')];
   const panels = [
     { hidden: false, getAttribute() { return 'plan'; } },
-    { hidden: true, getAttribute() { return 'library'; } },
     { hidden: true, getAttribute() { return 'shop'; } },
   ];
   const slot = mkSlot();
@@ -746,26 +758,32 @@ tester.group('plan, my meals and the shopping list are TABS, not one long column
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-tab]'
     ? { getAttribute: () => 'shop' } : null) } });
-  t.assert(tabs[2].attrs['aria-selected'] === 'true' && tabs[0].attrs['aria-selected'] === 'false',
+  t.assert(tabs[1].attrs['aria-selected'] === 'true' && tabs[0].attrs['aria-selected'] === 'false',
     'the shopping tab becomes selected');
-  t.assert(tabs[2].attrs.tabindex === '0' && tabs[0].attrs.tabindex === '-1',
+  t.assert(tabs[1].attrs.tabindex === '0' && tabs[0].attrs.tabindex === '-1',
     'the roving tabindex follows the selection');
-  t.assert(panels[2].hidden === false && panels[0].hidden === true,
-    'the shopping panel is shown and the plan panel hidden');
+  t.assert(panels[1].hidden === false && panels[0].hidden === true,
+    'the shopping panel is shown and the Meals panel hidden');
 
-  // Arrow keys belong to the strip (and to nothing else).
-  slot.handlers.keydown({
-    key: 'ArrowLeft', preventDefault() {},
-    target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
-  });
-  t.assert(panels[1].hidden === false && panels[2].hidden === true,
-    'ArrowLeft moves to My meals');
+  // Arrow keys belong to the strip (and to nothing else). With two tabs the
+  // walk wraps, so Left from Shopping lands on Meals and Left again returns.
   slot.handlers.keydown({
     key: 'ArrowLeft', preventDefault() {},
     target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
   });
   t.assert(panels[0].hidden === false && panels[1].hidden === true,
-    'and again to the plan tab');
+    'ArrowLeft moves to Meals');
+  slot.handlers.keydown({
+    key: 'ArrowLeft', preventDefault() {},
+    target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
+  });
+  t.assert(panels[1].hidden === false && panels[0].hidden === true,
+    'and wraps back to the other tab');
+  slot.handlers.keydown({
+    key: 'ArrowLeft', preventDefault() {},
+    target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
+  });
+  t.assert(panels[0].hidden === false, 'one more Left is Meals again');
   slot.handlers.keydown({
     key: 'ArrowLeft', preventDefault() {},
     target: { closest: () => null },
@@ -1255,7 +1273,7 @@ tester.group('the Add meal dialog asks slot/kind as pills and folds the recipe a
     'editing opens the recipe: an existing meal has one, and it is why the dialog was opened');
 });
 
-tester.group('the library\u2019s empty state offers both first steps', (t) => {
+tester.group('the library\u2019s empty state offers the first step, in place', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -1265,8 +1283,10 @@ tester.group('the library\u2019s empty state offers both first steps', (t) => {
   });
   const html = api.getContent();
   t.assert(html.indexOf('Add your first meal') !== -1, 'the empty library can create the first meal');
-  t.assert(html.indexOf('data-hnp-go-tab="plan"') !== -1 && html.indexOf('See recommendations') !== -1,
-    'and can reach the recommendations the plan already ranked');
+  // "See recommendations" used to sit here, switching to the plan tab. The plan
+  // is now the surface this card sits on, so the button (and its key) is gone.
+  t.assert(html.indexOf('data-hnp-go-tab') === -1 && html.indexOf('See recommendations') === -1,
+    'no button pointing at a tab that no longer exists');
 });
 
 tester.group('the simulator says the ideas are a preview; the day header counts servings', (t) => {
