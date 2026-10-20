@@ -99,9 +99,14 @@
 .hnp-idea-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea-star{margin-right:4px;color:#fbbf24;font-size:10px}
 .hnp-idea-ico{font-size:15px;line-height:1;flex-shrink:0}
-.hnp-idea-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hnp-idea-meta{font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hnp-fit{font-size:9px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 7px;border-radius:999px;flex-shrink:0;border:1px solid transparent}
+/* TWO lines inside the row: what it is, then what it costs and whether you
+   already have it. One flex line could not hold a name, an origin tag, a fit
+   verdict, a weight and a shopping answer without each one truncating the next. */
+.hnp-idea-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.hnp-idea-name{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hnp-idea-meta{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b)}
+.hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
+.hnp-fit{font-size:8.5px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 6px;border-radius:999px;flex-shrink:0;border:1px solid transparent}
 .hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
 .hnp-fit--close{color:#fbbf24;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .hnp-fit--stretch{color:var(--text-tertiary,#64748b);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
@@ -114,7 +119,18 @@
 
 /* "Mine" rides inside the name so it travels with the ellipsis instead of
    being a second column competing with the calories for a 320px row. */
-.hnp-idea-own{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:999px;border:1px solid rgba(52,211,153,.32);background:rgba(52,211,153,.12);color:#a7f3d0;font:800 8.5px/1.5 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;vertical-align:middle}
+/* Origin, on EVERY row: "Mine" or "Suggested". Both are quiet — the meal name
+   is the subject and this is a qualifier, not a status light. */
+.hnp-idea-own,.hnp-idea-suggested{flex:0 0 auto;padding:1px 5px;border-radius:999px;border:1px solid rgba(52,211,153,.32);background:rgba(52,211,153,.12);color:#a7f3d0;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase}
+.hnp-idea-suggested{border-color:rgba(148,163,184,.3);background:rgba(148,163,184,.1);color:#cbd5e1}
+/* The count already on this trip. Amber, because it is the user's own state —
+   the same tone the slot target uses for "how much this slot needs". */
+.hnp-idea-picked{flex:0 0 auto;padding:1px 5px;border-radius:999px;border:1px solid rgba(251,191,36,.34);background:rgba(251,191,36,.12);color:#fde68a;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
+/* Pantry readiness: the one thing the plan could not say before. Green = cook it
+   now; neutral = a shopping line. Never colour alone (the words say it too). */
+.hnp-idea-pantry{flex:0 0 auto;padding:1px 5px;border-radius:999px;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
+.hnp-idea-pantry.is-ready{border:1px solid rgba(52,211,153,.3);background:rgba(52,211,153,.1);color:#a7f3d0}
+.hnp-idea-pantry.is-short{border:1px solid rgba(148,163,184,.26);background:rgba(148,163,184,.1);color:#cbd5e1}
 
 /* The row's ⋯ sits at the same weight as the ＋ beside it, and a touch
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
@@ -134,6 +150,11 @@
    own at 375px. */
 .hnp-plan-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .hnp-plan-acts .hnp-btn{min-height:32px;font-size:10.5px;white-space:nowrap}
+/* The library's ⋯ opens DOWNWARD: it sits at the top of the card, so there is
+   nothing above it to show the menu over (the row menus open up for the same
+   reason, mirrored). */
+.hnp-plan-more .hnp-more-toggle{min-height:32px}
+.hnp-plan-more .hnp-more-list{top:calc(100% + 6px);bottom:auto}
 
 /* ── Day grouping (the ⋯ menu's "Group by → Day") ────────────────────────
    One section per trip day, divided by a rule so the days read as days rather
@@ -221,6 +242,13 @@
 .hnp-details-block ul,.hnp-details-block ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;color:var(--text-primary,#f8fafc);font-size:11.5px;line-height:1.45}
 .hnp-details-block ul li{display:flex;align-items:flex-start;gap:9px;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.055)}
 .hnp-details-block ul li::before{content:'';flex-shrink:0;width:6px;height:6px;margin-top:5px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px rgba(56,189,248,.7)}
+/* Ingredient lines state their stock: the dot is the shopping marker, the tag is
+   the word (never colour alone). */
+.hnp-ing-line{flex:1;min-width:0}
+.hnp-ing-state{flex:0 0 auto;font:800 8px/1.6 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;padding:1px 5px;border-radius:999px;white-space:nowrap}
+.hnp-ing.is-have::before{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.7)}
+.hnp-ing.is-have .hnp-ing-state{border:1px solid rgba(52,211,153,.3);background:rgba(52,211,153,.1);color:#a7f3d0}
+.hnp-ing.is-buy .hnp-ing-state{border:1px solid rgba(148,163,184,.26);background:rgba(148,163,184,.1);color:#cbd5e1}
 .hnp-details-block ol{counter-reset:hnp-step}
 .hnp-details-block ol li{counter-increment:hnp-step;display:flex;align-items:flex-start;gap:9px;padding:6px 9px;border-radius:8px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.14);color:var(--text-secondary,#94a3b8)}
 .hnp-details-block ol li::before{content:counter(hnp-step);flex-shrink:0;display:grid;place-items:center;width:19px;height:19px;margin-top:1px;border-radius:50%;background:rgba(56,189,248,.22);border:1px solid rgba(56,189,248,.45);color:#bae6fd;font:800 9.5px/1 Sora,Inter,sans-serif}
@@ -492,7 +520,23 @@
 /* A phone gives the query its own row and lets the two selects share the next
    one — a 164px mode control next to a squeezed search was unreadable. */
 @media (max-width:420px){.hnp-plan-search{flex:1 1 100%}.hnp-plan-mode-wrap{flex:1 1 auto}}
-@media (max-width:420px){.hnp-idea-meta{display:none}.hnp-hero{padding:11px 12px;gap:10px}.hnp-hero-ico{width:40px;height:40px}.hnp-hero-title{font-size:17px}}
+@media (max-width:420px){.hnp-hero{padding:11px 12px;gap:10px}.hnp-hero-ico{width:40px;height:40px}.hnp-hero-title{font-size:17px}}
+/* A NARROW SHEET (the rail, and every phone) drops the row down to the facts it
+   cannot do without: the name, what it costs, what is missing, and how to add
+   it. MEASURED at 320px with everything on, the row gave the meal name 67px and
+   the words to buy had to share the line — the fit pill (68px) and the picked
+   count were eating a 194px row.
+
+   The panel is its own width container, so this keys off the SHEET's width, not
+   the window: the rail is narrow on a 1440px desktop and this is the layout it
+   needs there too. The fit verdict is the one thing that goes — the slot header
+   already states the target and the row states the calories, so the verdict is
+   the only fact on the row that is derivable. */
+@container hnp (max-width:560px){
+  .hnp-idea .hnp-fit,.hnp-idea-picked,.hnp-idea-serv{display:none}
+  .hnp-idea-name{gap:4px}
+  .hnp-idea-copy{min-width:0}
+}
 /* A narrow full sheet (a phone, or a laptop window dragged small) keeps the
    condensed rhythm: the 4-up targets need ~640px to stay readable. */
 @media (max-width:420px){.hnp{padding:4px 6px 6px}}

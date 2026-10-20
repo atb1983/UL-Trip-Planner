@@ -678,9 +678,49 @@
    * Order is first-seen, which follows the slot order of the plan — so the list
    * reads breakfast → trail → dinner rather than in library order.
    */
+  /**
+   * One meal's ingredient lines, as written (and translated) for the reader.
+   *
+   * ONE extractor, used by the shopping list and by the row's pantry chip, so
+   * "what this meal needs" cannot mean two different things on one screen.
+   */
+  function _mealIngredients(meal) {
+    var P = _planner();
+    try { return (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { return []; }
+  }
+
+  /**
+   * How much of this meal the user already has: `{ total, missing }`.
+   *
+   * `missing` counts the meal's ingredient LINES that are not on the trip's
+   * shelf, using the same normalised keys the shopping list ticks off — so the
+   * chip on a row and the list in the Shopping tab are the same arithmetic, and
+   * putting an item back changes both.
+   *
+   * A meal with no ingredient lines reports `total: 0` and the caller renders no
+   * chip: "all in your cupboard" about a recipe we know nothing about would be
+   * a claim, not a fact.
+   */
+  function _mealPantry(meal, pantry) {
+    var M = _meals();
+    var lines = _mealIngredients(meal);
+    var shelf = pantry || {};
+    var total = 0;
+    var missing = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var raw = String(lines[i] || '').trim();
+      if (!raw) continue;
+      var key = '';
+      try { key = M ? M.normalizeItemKey(raw) : raw.toLowerCase(); } catch (_) { key = raw.toLowerCase(); }
+      if (!key) continue;
+      total++;
+      if (!shelf[key]) missing++;
+    }
+    return { total: total, missing: missing };
+  }
+
   function _shopItems(chosen) {
     var M = _meals();
-    var P = _planner();
     var out = [];
     var byKey = {};
     var ids = Object.keys(chosen || {});
@@ -688,8 +728,7 @@
       var meal = _mealById(ids[i]);
       if (!meal) continue;
       var servings = Math.max(1, Math.round(Number(chosen[ids[i]]) || 1));
-      var lines = [];
-      try { lines = (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { lines = []; }
+      var lines = _mealIngredients(meal);
       for (var j = 0; j < lines.length; j++) {
         var raw = String(lines[j] || '').trim();
         if (!raw) continue;
@@ -859,6 +898,18 @@
     try { return (M && typeof M.dismissed === 'function') ? (M.dismissed() || {}) : {}; } catch (_) { return {}; }
   }
 
+  /** This key's shelf and picks, read the same way the body reads them.
+   *  `_applyPlanFilter` repaints only the list, so it has to fetch them itself. */
+  function _pantryNow() {
+    var M = _meals();
+    try { return (M && typeof M.getPantry === 'function') ? (M.getPantry(_tripKey()) || {}) : {}; } catch (_) { return {}; }
+  }
+
+  function _chosenNow() {
+    var M = _meals();
+    try { return (M && typeof M.getSelection === 'function') ? (M.getSelection(_tripKey()) || {}) : {}; } catch (_) { return {}; }
+  }
+
   /** Is the pack's plugin available on this surface? */
   function _packAvailable() {
     try {
@@ -924,9 +975,25 @@
           : '') +
       '</div>';
     if (ingredients.length) {
+      // Each line says whether the trip's shelf already covers it. This is the
+      // pane where the decision is made, so "can I cook this tonight?" belongs
+      // beside the recipe and not only as a count on the row behind it.
+      var shelf = _pantryNow();
+      var keyOf = function (line) {
+        var M = _meals();
+        try { return M ? M.normalizeItemKey(line) : String(line || '').toLowerCase(); } catch (_) { return String(line || '').toLowerCase(); }
+      };
       body += '<div class="hnp-details-block"><div class="hnp-details-label">' +
         _esc(_t('panel.hydrationNutrition.ingredients', 'What goes in')) + '</div><ul>' +
-        ingredients.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ul></div>';
+        ingredients.map(function (line) {
+          var key = keyOf(line);
+          var have = !!key && !!shelf[key];
+          return '<li class="hnp-ing' + (have ? ' is-have' : ' is-buy') + '">' +
+            '<span class="hnp-ing-line">' + _esc(line) + '</span>' +
+            '<span class="hnp-ing-state">' + _esc(have
+              ? _t('panel.hydrationNutrition.haveIt', 'in your cupboard')
+              : _t('panel.hydrationNutrition.buyIt', 'to buy')) + '</span></li>';
+        }).join('') + '</ul></div>';
     }
     if (steps.length) {
       body += '<div class="hnp-details-block"><div class="hnp-details-label">' +
@@ -1127,6 +1194,22 @@
           ' title="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '"' +
           ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '">' +
           '⬇ CSV</button>' +
+        // Library-wide actions behind one ⋯, at the end of the strip: "delete
+        // every meal I wrote" is the neighbour of "delete this one", and a
+        // destructive control does not sit inline next to Import. Only rendered
+        // when there is something of the user's to delete.
+        (_ownMealsCount() > 0
+          ? '<span class="hnp-more hnp-plan-more">' +
+              '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
+                ' aria-haspopup="true" aria-expanded="false" aria-label="' +
+                _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '"' +
+                ' title="' + _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '">⋯</button>' +
+              '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
+                '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">' +
+                  '🗑️ ' + _esc(_t('panel.hydrationNutrition.deleteAllMeals', 'Delete all my meals')) + '</button>' +
+              '</div>' +
+            '</span>'
+          : '') +
         '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
       '</div>' +
       '</div>';
@@ -1178,7 +1261,7 @@
    * five-day plan from becoming twenty slot rows before the user has assigned
    * anything.
    */
-  function _slotsHtml(plan) {
+  function _slotsHtml(plan, pantry, chosen) {
     var days = Math.max(1, Number(plan.days) || 1);
     // Read the dismissal map ONCE for the whole render (see `_dismissedIds`).
     var hidden = _dismissedIds();
@@ -1224,12 +1307,12 @@
           assigned.html +
           '<details class="hnp-day-add"><summary>' +
             '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addAMeal', 'Add a meal')) +
-          '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d, hidden) + '</div></details>' +
+          '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d, hidden, pantry, chosen) + '</div></details>' +
           '</div>';
       }
       return h + _hiddenNoteHtml(hidden) + ownHint;
     }
-    return _slotListHtml(plan, 0, null, hidden) + _hiddenNoteHtml(hidden) + ownHint;
+    return _slotListHtml(plan, 0, null, hidden, pantry, chosen) + _hiddenNoteHtml(hidden) + ownHint;
   }
 
   /**
@@ -1337,7 +1420,7 @@
     if (!body) return;
     var result = _planResult();
     if (!result || !result.plan) return;
-    body.innerHTML = _slotsHtml(result.plan);
+    body.innerHTML = _slotsHtml(result.plan, _pantryNow(), _chosenNow());
   }
 
   /**
@@ -1430,7 +1513,7 @@
    * with the day it belongs to. `hidden` is the dismissal map, read once by
    * `_slotsHtml` and passed down.
    */
-  function _slotListHtml(plan, rotate, dayIndex, hidden) {
+  function _slotListHtml(plan, rotate, dayIndex, hidden, pantry, chosen) {
     var off = hidden || {};
     var slotNames = {
       breakfast: _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast'),
@@ -1543,17 +1626,56 @@
           // actions they own. The grams are here because the library row used
           // to carry them and weight is how a packer judges a meal; the origin
           // badge is here so "Blend" can never be mistaken for "all mine".
-          var gramsTxt = Math.round(Number(meal.grams) || 0);
+          // BOTH numbers on this line are for the SERVINGS the slot needs, i.e.
+          // the same basis as `idea.kcalTotal`. The row is what you would add, so
+          // a per-serving weight beside a multiplied calorie figure read as
+          // "2480 kcal, 240 g" for a meal that is 620 kcal alone — two different
+          // units on one line, and no way to tell which was which.
+          var gramsTxt = Math.round((Number(meal.grams) || 0) * (Number(idea.servings) || 1));
+          // ALREADY PICKED: without this the row is identical before and after a
+          // tap, so "did that work?" and "am I about to double it?" had no answer
+          // in the plan (the count lived in a different card).
+          var picked = Math.max(0, Math.round(Number((chosen || {})[meal.id]) || 0));
+          // PANTRY READINESS: the one question a meal list cannot answer from
+          // calories — can I make this from what I already have?
+          var stock = _mealPantry(meal, pantry);
+          var pantryChip = '';
+          if (stock.total > 0) {
+            pantryChip = stock.missing === 0
+              ? '<span class="hnp-idea-pantry is-ready">' + _esc(_t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')) + '</span>'
+              : '<span class="hnp-idea-pantry is-short">' + _esc(_t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) + '</span>';
+          }
           h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
-              (meal.userOwned ? ' is-own' : '') + '" data-hnp-meal-row="' + _esc(meal.id) + '">' +
+              (meal.userOwned ? ' is-own' : '') + (picked ? ' is-picked' : '') +
+              '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
             '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
               ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '">' +
+              // The accessible name carries the states a screen reader would
+              // otherwise have to infer from three separate spans.
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name) +
+                (picked ? ' · ' + _t('panel.hydrationNutrition.inTripAria', '{n} in this trip').replace('{n}', String(picked)) : '') +
+                (stock.total > 0 ? ' · ' + (stock.missing === 0
+                  ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
+                  : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) : '')) + '">' +
               '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-              '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
-                (meal.userOwned ? '<span class="hnp-idea-own">' + _esc(_t('panel.hydrationNutrition.mine', 'Mine')) + '</span>' : '') +
+              '<span class="hnp-idea-copy">' +
+                '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
+                  // EVERY row says where it came from: a suggestion used to be
+                  // identified only by the ABSENCE of "Mine", which reads as
+                  // "unknown" in Blend.
+                  (meal.userOwned
+                    ? '<span class="hnp-idea-own">' + _esc(_t('panel.hydrationNutrition.mine', 'Mine')) + '</span>'
+                    : '<span class="hnp-idea-suggested">' + _esc(_t('panel.hydrationNutrition.suggested', 'Suggested')) + '</span>') +
+                  (picked
+                    ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
+                    : '') +
+                '</span>' +
+                '<span class="hnp-idea-meta">' +
+                  '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
+                  '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
+                  pantryChip +
+                '</span>' +
               '</span>' +
-              '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
               '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
             '</button>' +
             '<button type="button" class="hnp-idea-add"' +
@@ -2161,10 +2283,10 @@
       cards += _cardHtml('plan', planTitle, planMeta,
         _planToolsHtml({ days: 1 }) +
         '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' +
-        '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan()) + '</div>');
+        '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan(), pantry, chosen) + '</div>');
     } else {
       cards += _cardHtml('plan', planTitle, planMeta,
-        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
+        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan, pantry, chosen) + '</div>');
     }
     // The picks are the user's own state, not the planner's output: a planner
     // that failed (or is still loading) must not take the picked meals away with
@@ -3038,6 +3160,34 @@
           withStore(function () { restoreStore.restoreDismissed(); });
         }
         refresh();
+        return;
+      }
+      // Delete every meal the user wrote. Irreversible and plural → the shared
+      // danger dialog, and a store call that clears MEALS only: the trip's
+      // picks, its shelf and its buy list are not "my meals".
+      if (target.closest('[data-hnp-del-all-meals]')) {
+        var wipeStore = _meals();
+        var wipeCount = _ownMealsCount();
+        var doWipe = function () {
+          if (wipeStore && typeof wipeStore.removeAllUserMeals === 'function') {
+            withStore(function () { wipeStore.removeAllUserMeals(); });
+          }
+          _selectedMealId = null;
+          refresh();
+        };
+        if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: _t('panel.hydrationNutrition.deleteAllTitle', 'Delete all {n} of your meals?')
+              .replace('{n}', String(wipeCount)),
+            message: _t('panel.hydrationNutrition.deleteAllMessage', 'This removes the meals you wrote, and any servings of them on this trip. Recommended meals, your trip’s picks, the pantry and the shopping list stay.'),
+            confirmLabel: _t('panel.hydrationNutrition.deleteAllConfirm', 'Delete my meals'),
+            cancelLabel: _t('panel.hydrationNutrition.cancel', 'Cancel'),
+            type: 'danger',
+            onConfirm: doWipe,
+          });
+        } else {
+          doWipe();
+        }
         return;
       }
       // Shopping list bulk actions.

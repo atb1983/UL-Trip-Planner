@@ -933,6 +933,11 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
     'a meal row carries select, add and ⋯ (row: ' + oatRow.slice(0, 160) + ')');
   t.assert(oatRow.indexOf('</button><button type="button" class="hnp-idea-add"') !== -1,
     'and they are siblings — the main button closes before ＋ opens');
+  // The row states the ADDED amount: the plan's `bar` is 60 g a serving, two
+  // servings in this slot, so 120 g. A per-serving weight beside a multiplied
+  // calorie figure ("850 kcal · 60 g") is two different bases on one line.
+  t.assert(html.indexOf('850 kcal · 120 g') !== -1 && html.indexOf('· 2× servings') !== -1,
+    'kcal and grams are both for the servings the slot needs, and the serving count follows them');
 });
 
 tester.group('no trip: the picks are real, under the draft bucket', (t) => {
@@ -1088,6 +1093,112 @@ tester.group('a planner that fails does not take the trip\u2019s meals with it',
   }).api.getContent();
   t.assert(bare.indexOf('id="hnp-card-chosen"') === -1,
     'a trip with no meals gets no \u201cOn this trip\u201d card when the planner fails');
+});
+
+tester.group('every row says where it came from, what it stocks and what is picked', (t) => {
+  // The planner's ingredients are the same two lines for every meal, so the
+  // shelf below covers them exactly; `oat` is on the trip twice.
+  const store = mkRichLibrary();
+  store.getPantry = () => ({ 'rolled oats': true, almonds: true });
+  store.getSelection = () => ({ oat: 2 });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store,
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  const rowFor = (id) => {
+    const start = html.indexOf('data-hnp-meal-row="' + id + '"');
+    const next = html.indexOf('data-hnp-meal-row="', start + 1);
+    return start === -1 ? '' : html.slice(start, next === -1 ? start + 1600 : next);
+  };
+  const oat = rowFor('oat');
+  const own = rowFor('u_1');
+
+  // ORIGIN — both directions, so "no badge" never has to mean anything.
+  t.assert(oat.indexOf('hnp-idea-suggested">Suggested<') !== -1,
+    'a bundled meal is labelled Suggested');
+  t.assert(own.indexOf('hnp-idea-own">Mine<') !== -1, 'your own meal is labelled Mine');
+  t.assert(oat.indexOf('hnp-idea-own') === -1, 'and the two labels never share a row');
+
+  // PANTRY — the same arithmetic the Shopping tab uses, so they cannot disagree.
+  t.assert(oat.indexOf('is-ready">All in your cupboard<') !== -1,
+    'a meal whose ingredients are all on the shelf says so');
+  t.assert(own.indexOf('is-short') === -1, 'and does not also claim a shopping line');
+
+  // PICKED — the count of the servings already on this trip.
+  t.assert(oat.indexOf('hnp-idea-picked') !== -1 && oat.indexOf('2 in trip') !== -1,
+    'a picked meal states how many servings this trip carries');
+  t.assert(own.indexOf('hnp-idea-picked') === -1, 'an unpicked one says nothing about a count');
+
+  // The same facts reach a screen reader through the row button's own name.
+  t.assert(/aria-label="[^"]*Show details for [^"]*[^"]*2 in this trip/.test(oat) ||
+    oat.indexOf('2 in this trip') !== -1,
+    'the accessible name carries the picked count');
+});
+
+tester.group('an empty shelf turns the pantry chip into a shopping line', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      // `mkRichLibrary`'s default shelf is empty.
+      MealLibrary: mkRichLibrary(),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  // Two ingredient lines, nothing on the shelf.
+  t.assert(html.indexOf('is-short">2 to buy<') !== -1,
+    'a meal with nothing in stock states how many lines to buy');
+  t.assert(html.indexOf('All in your cupboard') === -1, 'and claims nothing is ready');
+});
+
+tester.group('deleting every meal asks first, and leaves the trip’s picks', (t) => {
+  const dialogs = [];
+  const store = mkRichLibrary({ meals: [USER_MEAL] });
+  let wiped = 0;
+  store.removeAllUserMeals = function () { wiped++; return 1; };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store,
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalShowConfirmDialogV2(opts) { dialogs.push(opts); },
+    },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-del-all-meals="1"') !== -1,
+    'the library menu offers “delete all my meals” when there are any');
+  t.assert(/Delete all my meals/.test(html), 'with its own label');
+
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-del-all-meals]' ? {} : null) } });
+  t.assert(dialogs.length === 1 && dialogs[0].type === 'danger', 'it opens the shared danger dialog');
+  t.assert(wiped === 0, 'and nothing is deleted until the user confirms');
+  t.assert(/picks, the pantry and the shopping list stay/.test(dialogs[0].message),
+    'the dialog states what is NOT touched');
+  dialogs[0].onConfirm();
+  t.assert(wiped === 1, 'confirming writes through the store');
+});
+
+tester.group('no meals of your own: no delete-all menu to offer', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ listUserMeals() { return []; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-del-all-meals') === -1,
+    'a destructive action is not offered when it would delete nothing');
 });
 
 tester.group('clearing this trip\u2019s meals asks first', (t) => {
@@ -1948,6 +2059,33 @@ tester.group('the inspector pane states trip usage and offers pin/duplicate', (t
   t.assert(html.indexOf('Used in 1 trips') !== -1, 'the pane counts the trips using this meal');
   t.assert(/data-hnp-fav="u_1"/.test(html) && /data-hnp-dup="u_1"/.test(html),
     'pin and duplicate live in the inspector pane too');
+});
+
+tester.group('the recipe marks each ingredient you already have', (t) => {
+  const inspector = mkInspector();
+  const store = mkRichLibrary();
+  // The mock planner's two lines are "Rolled oats" and "Almonds"; the shelf has
+  // one of them.
+  store.getPantry = () => ({ 'rolled oats': true });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+      globalRightInspector: inspector,
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_1' } : null) } });
+  const html = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+  t.assert(/class="hnp-ing is-have"><span class="hnp-ing-line">Rolled oats<\/span><span class="hnp-ing-state">in your cupboard</.test(html),
+    'an ingredient on the shelf says so, on its own line');
+  t.assert(/class="hnp-ing is-buy"><span class="hnp-ing-line">Almonds<\/span><span class="hnp-ing-state">to buy</.test(html),
+    'and one that is missing says to buy it');
+  // The state is a word, not just a colour: the dot changes too, but the label
+  // is what a colour-blind reader and a screen reader get.
+  t.assert(html.indexOf('in your cupboard') !== -1 && html.indexOf('to buy') !== -1,
+    'both states are stated in words');
 });
 
 tester.group('the meal pane folds its extra actions into one ⋯ menu', (t) => {
