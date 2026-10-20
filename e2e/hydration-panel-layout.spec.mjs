@@ -284,26 +284,19 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fit.rootOverflow).toBeLessThanOrEqual(1);
   });
 
-  test('the hero ⋯ menu holds clear, and the plan owns its view switch', async ({ page }) => {
+  test('the clear action sits on the trip card, and the plan owns its view switch', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    // The banner is the CTA plus the overflow button — no third button row.
+    // The banner is the CTA alone — no overflow button, and no Gear button.
     await expect(page.locator('.hnp-hero-actions [data-hnp-open-gear]')).toHaveCount(0);
-    const toggle = page.locator('[data-hnp-menu-toggle]');
-    const menu = page.locator('[data-hnp-menu-list]');
-    await expect(menu).toBeHidden();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu).toBeVisible();
-    await expect(menu.getByText('Clear this trip’s meals')).toBeVisible();
-    // The view switch is a toolbar control, not a menu item nobody opens.
-    await expect(menu.locator('[data-hnp-groupby]')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(menu).toBeHidden();
+    // The hero's ⋯ menu is GONE: its only item was the destructive clear,
+    // which now lives on the card it clears.
+    await expect(page.locator('[data-hnp-menu-toggle]')).toHaveCount(0);
+    await expect(page.locator('[data-hnp-menu-list]')).toHaveCount(0);
 
     // The cards are always open: no collapse button on the head, and no
-    // Collapse/Expand all in the menu (both were retired).
+    // Collapse/Expand all anywhere (both were retired).
     await expect(page.locator('[data-hnp-toggle]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-collapse-all]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-expand-all]')).toHaveCount(0);
@@ -326,11 +319,29 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(dayOne.locator('.hnp-day-row')).not.toHaveCount(0);
     await expect(dayOne.locator('.hnp-day-sum')).toBeVisible();
 
-    // Clearing is a menu action, not a footer button beside the primary CTA.
-    await page.locator('[data-hnp-menu-toggle]').click();
-    await page.locator('[data-hnp-menu-list] [data-hnp-clear]').click();
-    await expect(page.locator('.hnp-card--chosen .hnp-row--pick')).toHaveCount(0);
-    await expect(page.locator('.hnp-card--chosen')).toContainText('No meals picked yet');
+    // The clear action is at the BOTTOM of the "On this trip" card, under the
+    // picks it empties — not a footer button beside the primary CTA and not
+    // an item in a menu.
+    const chosen = page.locator('.hnp-card--chosen');
+    const clearBtn = chosen.locator('[data-hnp-clear]');
+    await expect(clearBtn).toBeVisible();
+    await expect(chosen.locator('.hnp-chosen-foot')).toBeVisible();
+    const footBox = await chosen.locator('.hnp-chosen-foot').boundingBox();
+    const lastPick = await chosen.locator('.hnp-row--pick').last().boundingBox();
+    expect(footBox.y).toBeGreaterThan(lastPick.y);
+
+    // It ASKS first: the shared danger dialog, not a silent wipe.
+    await clearBtn.click();
+    await expect(page.locator('#gconfirm-overlay')).toBeVisible();
+    await expect(page.locator('#gconfirm-title')).toHaveText('Clear this trip’s meals?');
+    await page.locator('#gconfirm-cancel-btn').click();
+    await expect(page.locator('#gconfirm-overlay')).toHaveCount(0);
+    await expect(chosen.locator('.hnp-row--pick')).not.toHaveCount(0);
+
+    await clearBtn.click();
+    await page.locator('#gconfirm-confirm-btn').click();
+    await expect(chosen.locator('.hnp-row--pick')).toHaveCount(0);
+    await expect(chosen).toContainText('No meals picked yet');
   });
 
   test('with no trip, the simulator derives a live plan from its own scenario', async ({ page }) => {
@@ -452,17 +463,24 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     const footer = await overlay.evaluate((el) => {
       const acts = el.querySelector('.hnp-details-acts');
+      const visible = acts ? [...acts.children].filter((n) => n.offsetParent !== null) : [];
       return {
         buttons: acts ? acts.querySelectorAll('button').length : 0,
         // The VISIBLE controls: Pin, the ⋯ toggle and the primary action. The
         // menu items exist in the DOM but live inside a hidden list.
-        visible: acts ? [...acts.children].filter((n) => n.offsetParent !== null).length : 0,
+        visible: visible.length,
+        // Their tops: ONE row means the three controls share a line.
+        topSpread: visible.length
+          ? Math.max(...visible.map((n) => n.getBoundingClientRect().top))
+            - Math.min(...visible.map((n) => n.getBoundingClientRect().top))
+          : -1,
         menuHidden: !!(el.querySelector('[data-hnp-more-list]') || {}).hidden,
         expanded: el.querySelector('[data-hnp-more-toggle]').getAttribute('aria-expanded'),
       };
     });
     expect(footer.buttons, 'the footer holds the visible controls plus the menu').toBeGreaterThan(3);
     expect(footer.visible, 'only three controls are on screen at once').toBe(3);
+    expect(footer.topSpread, 'the three controls share ONE row').toBeLessThanOrEqual(2);
     expect(footer.menuHidden, 'the menu starts closed').toBe(true);
     expect(footer.expanded).toBe('false');
 
