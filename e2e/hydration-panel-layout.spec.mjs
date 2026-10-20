@@ -284,7 +284,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fit.rootOverflow).toBeLessThanOrEqual(1);
   });
 
-  test('the hero ⋯ menu holds clear / collapse, and the plan owns its view switch', async ({ page }) => {
+  test('the hero ⋯ menu holds clear, and the plan owns its view switch', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
@@ -301,6 +301,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(menu.locator('[data-hnp-groupby]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
+
+    // The cards are always open: no collapse button on the head, and no
+    // Collapse/Expand all in the menu (both were retired).
+    await expect(page.locator('[data-hnp-toggle]')).toHaveCount(0);
+    await expect(page.locator('[data-hnp-collapse-all]')).toHaveCount(0);
+    await expect(page.locator('[data-hnp-expand-all]')).toHaveCount(0);
+    await expect(page.locator('.hnp-card-body').first()).toBeVisible();
 
     // Group by day: one section per trip day, each with the day's target and
     // its own assignment controls — a real per-day plan, not a rotation.
@@ -432,6 +439,70 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     }));
     expect(units.unit.toLowerCase()).toBe('kcal');
     expect(units.previewBg).toContain('gradient');
+  });
+
+  test('the meal pane keeps three controls and the shopping list ticks off from the row', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // ── The meal pane: the secondary actions live in ONE ⋯ menu ──────────
+    await page.locator('.hnp-card--chosen [data-hnp-select]').first().click();
+    const overlay = page.locator('#shell-inspector .insp-subpanel-overlay[data-subpanel="hnp-detail"]');
+    await expect(overlay).toBeVisible();
+
+    const footer = await overlay.evaluate((el) => {
+      const acts = el.querySelector('.hnp-details-acts');
+      return {
+        buttons: acts ? acts.querySelectorAll('button').length : 0,
+        // The VISIBLE controls: Pin, the ⋯ toggle and the primary action. The
+        // menu items exist in the DOM but live inside a hidden list.
+        visible: acts ? [...acts.children].filter((n) => n.offsetParent !== null).length : 0,
+        menuHidden: !!(el.querySelector('[data-hnp-more-list]') || {}).hidden,
+        expanded: el.querySelector('[data-hnp-more-toggle]').getAttribute('aria-expanded'),
+      };
+    });
+    expect(footer.buttons, 'the footer holds the visible controls plus the menu').toBeGreaterThan(3);
+    expect(footer.visible, 'only three controls are on screen at once').toBe(3);
+    expect(footer.menuHidden, 'the menu starts closed').toBe(true);
+    expect(footer.expanded).toBe('false');
+
+    await overlay.locator('[data-hnp-more-toggle]').click();
+    await expect(overlay.locator('[data-hnp-more-list]'), '⋯ opens the menu').toBeVisible();
+    await expect(overlay.locator('[data-hnp-more-toggle]')).toHaveAttribute('aria-expanded', 'true');
+    const items = await overlay.locator('[data-hnp-more-list] .hnp-menu-item').allTextContents();
+    expect(items.map((s) => s.trim())).toEqual(['⧉ Duplicate', '🎒 Add to pack', '✏️ Edit', '🗑️ Delete']);
+
+    // A menu item acts and the menu closes behind it.
+    await overlay.locator('[data-hnp-dup]').click();
+    await expect(overlay.locator('[data-hnp-more-list]'), 'the menu closes after an action').toBeHidden();
+    await expect(overlay.locator('[data-hnp-more-toggle]')).toHaveAttribute('aria-expanded', 'false');
+    // The overlay's backdrop owns the pointer until the pane is closed.
+    await overlay.locator('.insp-subpanel-close').click();
+    await expect(overlay).toHaveCount(0);
+    await page.locator('#hnp-tabbtn-library').click();
+    await expect(page.locator('#hnp-tab-library .hnp-card--library'),
+      'the copy joined My meals').toBeVisible();
+    await expect(page.locator('#hnp-tabbtn-library .hnp-tab-count'),
+      'My meals now holds the copy too').toHaveText('3');
+    const copies = await page.locator('#hnp-tab-library [data-lib-row="1"]').count();
+    expect(copies, 'the duplicate is a third row in the library').toBe(3);
+
+    // ── The shopping list: the ITEM is the tick target ────────────────────
+    await page.locator('#hnp-tabbtn-shop').click();
+    await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
+    await expect(page.locator('#hnp-tab-shop .hnp-progress'), 'the list states its progress').toBeVisible();
+
+    const first = page.locator('#hnp-tab-shop .hnp-shop-main').first();
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    const key = await first.getAttribute('data-hnp-got');
+    await first.click();
+    // The ticked item MOVES to the bought group, so the assertion follows the
+    // item (its key), not its position.
+    await expect(page.locator('#hnp-tab-shop .hnp-shop-main[data-hnp-got="' + key + '"]'),
+      'tapping the item ticks it off').toHaveAttribute('aria-pressed', 'true');
+    const caption = await page.locator('#hnp-tab-shop .hnp-progress-meta').innerText();
+    expect(caption, 'the bar counts what is bought of the total').toMatch(/1\s*\/\s*2/);
+    await expect(page.locator('#hnp-tab-shop .hnp-row--got'), 'the bought item keeps a row').toHaveCount(1);
   });
 
   test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {
