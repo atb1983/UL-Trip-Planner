@@ -5,7 +5,7 @@
 const fs = require('fs');
 const vm = require('vm');
 
-function makeSandbox(draft, confirm) {
+function makeSandbox(draft, confirm, weather) {
   const store = {
     td_shell_designer_draft: JSON.stringify(draft || {}),
     td_active_trip_confirm_state: JSON.stringify(confirm || {
@@ -34,6 +34,10 @@ function makeSandbox(draft, confirm) {
     matchMedia: () => ({ matches: true }),
     scrollTo: () => {},
   };
+  // A RED forecast, only where a test needs one: the hazard gate is what the
+  // assertion is about, and with no weather service the view (correctly) finds
+  // no advisories and Start Trip proceeds — so the case would pass vacuously.
+  if (weather) window.__tdWeatherService = { getWeatherData: () => weather };
   const document = { getElementById: () => null, querySelector: () => null };
   const sandbox = { window, document, console, setTimeout, clearTimeout };
   vm.createContext(sandbox);
@@ -138,13 +142,25 @@ assert(state.tripState === 'active' && state.weatherConfirmed === true,
   'zero-hazard trips auto-satisfy the Brief step — Start Trip proceeds');
 // The REAL bypass protection: RED/unacknowledged hazards block Start and
 // open the hazard-review surface instead (never silently starts).
-ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'run', startDate: '2026-08-20', intensity: 'high' });
+// One RED payload for both halves of the gate (the Start attempt and the
+// review surface): `atHasRedHazards()` re-reads the DRAFT from storage, so a
+// sandbox without a weather service reports zero advisories however severe the
+// object handed to `atDeriveAdvisories` was.
+const RED_WEATHER = {
+  location: 'Alpine Basecamp',
+  current: { temp: 39, wind: 65, rain: 0, uvi: 11 },
+  days: [{
+    dt: Math.floor(new Date(2026, 7, 20, 0, 0, 0).getTime() / 1000),
+    tempMin: 26, tempMax: 39, wind: 65, rain: 0, uvi: 11, hourly: [],
+  }],
+};
+ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'run', startDate: '2026-08-20', intensity: 'high' }, null, RED_WEATHER);
 ctx.window.globalDeployMission();
 state = JSON.parse(ctx.store.td_active_trip_confirm_state);
 assert(state.tripState === 'pre-deploy' && ctx.modal !== null,
   'Start Trip cannot bypass hazard acknowledgment (RED opens the review surface)');
 
-ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'run', startDate: '2026-08-20', intensity: 'high', durationDays: 1 });
+ctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'run', startDate: '2026-08-20', intensity: 'high', durationDays: 1 }, null, RED_WEATHER);
 assert(ctx.window.atDeriveAdvisories({ intensity: 'high' }).some((item) => item.severity === 'high'), 'high conditions derive a RED advisory');
 assert(ctx.window.atHasRedHazards() === true, 'high conditions are classified as RED by the production gate');
 assert(ctx.window.atHazardsNeedAcknowledgement() === true, 'RED conditions are unacknowledged initially');

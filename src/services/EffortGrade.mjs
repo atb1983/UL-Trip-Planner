@@ -122,6 +122,12 @@ export var GRADE_ALIASES = {
   medium: 'mod',
   hard: 'high',
   extreme: 'high',
+  // The hydration scenario's own two spellings for the TOP tier: a drafts's
+  // `veryHard` is `veryHigh`, and `severe` is that module's legacy alias for the
+  // same band (see SCENARIO_ALIASES there). Without these two, a run planned in
+  // that vocabulary normalized to '' and fell back to mod.
+  veryHard: 'veryHigh',
+  severe: 'veryHigh',
   // Already canonical — listed so a lookup can answer for every level.
   low: 'low',
   mod: 'mod',
@@ -131,6 +137,14 @@ export var GRADE_ALIASES = {
 
 // ─── The resolver ────────────────────────────────────────────────────────────
 
+// The resolver lowercases what it is given, and the table spells the promoted
+// tiers in camelCase (`veryHigh`, `veryHard`), so a literal lookup could never
+// match them: `normalizeGrade('veryHard')` answered '' and every caller fell
+// back to mod. One lowercased index over the same table fixes every key at once
+// instead of relying on each new alias being written in one casing.
+var _ALIAS_LOOKUP = {};
+Object.keys(GRADE_ALIASES).forEach(function (k) { _ALIAS_LOOKUP[k.toLowerCase()] = GRADE_ALIASES[k]; });
+
 /**
  * Normalize ANY stored spelling to a canonical level, or '' when the value
  * carries no grade at all (so a caller can tell "unset" from "low").
@@ -138,7 +152,7 @@ export var GRADE_ALIASES = {
 export function normalizeGrade(raw) {
   var key = String(raw == null ? '' : raw).toLowerCase().trim();
   if (!key) return '';
-  return Object.prototype.hasOwnProperty.call(GRADE_ALIASES, key) ? GRADE_ALIASES[key] : '';
+  return Object.prototype.hasOwnProperty.call(_ALIAS_LOOKUP, key) ? _ALIAS_LOOKUP[key] : '';
 }
 
 /**
@@ -217,9 +231,12 @@ export function isLowEffort(source) {
  * buffer so a hot cycling trip is not forced into a pre-dawn departure.
  */
 export function sunriseBufferMinutes(source, options) {
+  // Top tier only: a run starts at first light. Everyone else keeps a daylight
+  // buffer, and a HOT day shortens it to 15 minutes — the rule this function
+  // documents. The previous version asked `isHighEffort && hot`, so a hot hike
+  // (mod) and a hot cycle (high, not veryHigh) both kept the full hour.
   if (isVeryHighEffort(source)) return 0;
-  if (isHighEffort(source) && options && options.hot) return 15;
-  return 60;
+  return (options && options.hot) ? 15 : 60;
 }
 
 // ── Legacy bridge (sanctioned window global) ─────────────────────────────

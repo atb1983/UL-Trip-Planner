@@ -3749,8 +3749,11 @@ async function runTests() {
     //     never consumed them left the selection with zero visual feedback.)
     t.assert(!/class="td-int-opt active"/.test(mjsSrc),
       'static: no stale .active on the default intensity opt markup');
-    t.assert(/class="td-int-opt td-active"/.test(mjsSrc),
-      'static: default intensity opt carries .td-active');
+    // The active class is derived per option (`on ? ' td-active' : ''`), not a
+    // literal on one option: the default's markup is the same builder, so the
+    // contract is that the builder emits .td-active, not that a string exists.
+    t.assert(/class="td-int-opt' \+ \(on \? ' td-active'/.test(mjsSrc),
+      'static: the intensity opt builder emits .td-active for the selected one');
     t.assert(!/#td-custom-intensity-panel \.td-int-opt\.active/.test(mjsSrc),
       'static: save path no longer queries .td-int-opt.active');
     t.assert(/#td-custom-intensity-panel \.td-int-opt\.td-active/.test(mjsSrc),

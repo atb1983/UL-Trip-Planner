@@ -285,9 +285,18 @@ var TripTimeAdvisor = (function () {
     return null;
   }
 
+  /**
+   * The tier that starts AT first light. That is EffortGrade's TOP tier
+   * (`veryHigh`, i.e. a run); `high` is the middle tier (cycle) since the
+   * promotion, and it keeps a daylight buffer. Asking `isHighEffort` here graded
+   * a run as not-high while the buffer it reads said 0 — the advice then
+   * recommended sunrise for the wrong reason.
+   */
   function _isHighEffort(state) {
     var g = _effortApi();
-    return g ? g.isHighEffort(state) : false;
+    if (!g) return false;
+    if (typeof g.isVeryHighEffort === 'function') return !!g.isVeryHighEffort(state);
+    return !!g.isHighEffort(state);
   }
 
   function _sunriseBuffer(state, hot) {

@@ -344,8 +344,12 @@ function _scoreSlot(slot, actId, intensity) {
   var w = _num(slot.wind);
   var r = _num(slot.rain);
   var u = _num(slot.uvi);
-  var highEffort = intensity === 'high' || actId === 'cycle';
-  var veryHighEffort = intensity === 'veryHigh' || actId === 'run';
+  // Both effort tiers above `mod` share the heat-strain band: a run is the
+  // TOP tier (`veryHigh`) and a cycle the middle one (`high`). The veryHigh
+  // flag used to be computed and never read, which fell a run through to the
+  // walking branch: at 27° a run scored as a shaded walk (28° cut-off), so the
+  // "best window" kept extending into the hot part of the day.
+  var highEffort = intensity === 'high' || intensity === 'veryHigh' || actId === 'cycle' || actId === 'run';
   if (t != null) {
     if (highEffort) {
       if (t >= TH.PRIME_LOW && t <= TH.PRIME_HIGH) score += 25;        // prime band

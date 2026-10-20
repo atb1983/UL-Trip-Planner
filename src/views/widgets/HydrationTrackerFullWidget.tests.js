@@ -386,8 +386,8 @@ function assert(condition, message) {
   // over-counts because each option also carries .htfp-opt-ico and
   // .htfp-opt-label child spans (would yield 11 * 3 = 33).
   assert((dashSlot.innerHTML.match(/role="option"/g) || []).length ===
-    (4 + 3 + 4),
-    'dashboard: all options live inside the picker menus (4 activities + 3 intensities + 4 temps)');
+    (4 + 4 + 4),
+    'dashboard: all options live inside the picker menus (4 activities + 4 intensities + 4 temps)');
   assert(dashSlot.innerHTML.indexOf('class="htfp-picker-pill" data-htfp-picker="activity"') !== -1 &&
     dashSlot.innerHTML.indexOf('aria-haspopup="listbox"') !== -1 &&
     dashSlot.innerHTML.indexOf('aria-expanded="false"') !== -1,
@@ -1208,9 +1208,9 @@ function assert(condition, message) {
 (function resupplyPlanNamesTheStopsItUses() {
   const waypointSource = fs.readFileSync(
     path.join(__dirname, '..', '..', '..', 'js', 'waypoint-checkins.mjs'), 'utf8');
-  // A 4-day high-intensity hike: 2 trip days, 6.7 L / 2.04 kg of load against
-  // the default 3 L / 1.5 kg carry limit, so a leg breaks it whichever way the
-  // trip is split.
+  // A 4-day high-intensity hike: the trip is FOUR days (the draft's own
+  // length — the overnight tag no longer collapses it to two), split in half by
+  // the tagged stop, so each 2-day leg exceeds the 3 L / 1.5 kg carry limit.
   const draft = { origin: 'Sierra', activity: 'hike', intensity: 'high', durationDays: 4, durationSource: 'overnight' };
   function mountWith(storage) {
     const win = Object.assign({}, window, {
@@ -1258,7 +1258,7 @@ function assert(condition, message) {
   assert(tagged.indexOf('carry limit 3L \u00b7 1.5kg') !== -1,
     'and it states the LIMIT the leg exceeded, not only the shortfall');
   const legLine = (tagged.match(/Leg 1[^<]*/) || [''])[0];
-  assert(/Leg 1 \(1d\) \u2014 gather [\d.]+L water before Fuente de los Navarros/.test(legLine),
+  assert(/Leg 1 \(2d\) \u2014 gather [\d.]+L water(?: \u00b7 [\d.]+kg food)? before Fuente de los Navarros/.test(legLine),
     'the leg that ends at the tagged stop NAMES it (got "' + legLine + '")');
   assert(tagged.indexOf('restock at Fuente de los Navarros') !== -1,
     'the note states the plan is built from the user\'s own tagged stops');
