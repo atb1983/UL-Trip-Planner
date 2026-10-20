@@ -934,20 +934,11 @@
       '<div class="hnp-hero-actions">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
-        // The overflow menu: the panel's less-frequent actions live here instead
-        // of as a row of icon glyphs in the banner (⊟ ⊞ were unreadable and ate
-        // the width the targets need). `aria-haspopup` + `aria-expanded` make it
-        // a real menu button; the list is a `role=menu` of menuitems.
-        '<span class="hnp-menu">' +
-          '<button type="button" class="hnp-hero-icon-btn hnp-menu-toggle" data-hnp-menu-toggle="1"' +
-            ' aria-haspopup="true" aria-expanded="false" aria-controls="hnp-menu-list"' +
-            ' title="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '">⋯</button>' +
-          '<div class="hnp-menu-list" id="hnp-menu-list" data-hnp-menu-list="1" role="menu" hidden>' +
-            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-clear="1">' +
-              '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) + '</button>' +
-          '</div>' +
-        '</span>' +
+        // NO overflow menu here any more. Its only item was "Clear this trip's
+        // meals", and a destructive action that empties a whole trip does not
+        // belong behind a ⋯ glyph in the banner: it now sits at the BOTTOM of
+        // the "On this trip" card, next to the things it clears, and it asks
+        // for confirmation first.
       '</div>' +
       // CLOSE THE HERO. Without this the panel body (plan, shopping, library,
       // details) nested INSIDE the hero's flex row: MEASURED in the served app
@@ -1295,6 +1286,46 @@
     return h;
   }
 
+  /**
+   * How much meal state this trip owns — its picks, its shelf and its buy
+   * list. The clear action empties all three at once, so it is only offered
+   * when the count is above zero: a "clear" button with nothing to clear is
+   * a control that does nothing.
+   */
+  function _tripMealCount() {
+    var M = _meals();
+    if (!M) return 0;
+    var key = _tripKey();
+    var count = 0;
+    var add = function (fn) {
+      if (typeof fn !== 'function') return;
+      try {
+        var bag = fn.call(M, key);
+        if (bag && typeof bag === 'object') count += Object.keys(bag).length;
+      } catch (_) { /* a missing bucket is not a count */ }
+    };
+    add(M.getSelection);
+    add(M.getPantry);
+    add(M.getShopping);
+    return count;
+  }
+
+  /**
+   * The trip's own "start over": ONE button for the three things a trip owns
+   * (its picks, its shelf, its buy list). It lives at the BOTTOM of this
+   * card, next to the things it clears, instead of behind a ⋯ glyph in the
+   * hero — a destructive action that empties a whole trip should be where
+   * its effect is, and it asks for confirmation first (see the click
+   * handler).
+   */
+  function _chosenClearHtml() {
+    if (_tripMealCount() <= 0) return '';
+    return '<div class="hnp-chosen-foot">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
+        '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) +
+      '</button></div>';
+  }
+
   function _chosenHtml(plan, chosen) {
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
     var meta = '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
@@ -1318,7 +1349,7 @@
     var h = progress;
     if (!ids.length) {
       return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-        h + '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')) + '</div>');
+        h + '<div class="hnp-empty">' + _esc(_t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')) + '</div>' + _chosenClearHtml());
     }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -1356,7 +1387,7 @@
     h += '<div class="hnp-note">' + _esc(plan.chosen.coversDay
       ? _t('panel.hydrationNutrition.coversNote', 'These meals cover the day, so the pack does not add its single “Food Rations” row on top — pack these instead.')
       : _t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h);
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenClearHtml());
   }
 
   /**
@@ -2253,23 +2284,6 @@
       if (focusBtn && typeof focusBtn.focus === 'function') focusBtn.focus();
     };
 
-    /** Open/close the hero's ⋯ menu. A click anywhere else closes it, which is
-     * why the listener is registered on the document only while it is open. */
-    var setMenu = function (open) {
-      var list = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-list]') : null;
-      var toggle = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-toggle]') : null;
-      if (list) list.hidden = !open;
-      if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
-      if (open) document.addEventListener('click', onDocClick, true);
-      else document.removeEventListener('click', onDocClick, true);
-    };
-    var onDocClick = function (event) {
-      var t = event && event.target;
-      if (t && typeof t.closest === 'function' && t.closest('.hnp-menu')) return;
-      setMenu(false);
-    };
-
     var refresh = function () {
       var root = slotEl.querySelector('[data-hnp]');
       if (!root) return;
@@ -2343,16 +2357,6 @@
       var target = event.target;
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
-
-      // The ⋯ menu: a menu button + a menuitem list, not a dropdown of links.
-      if (target.closest('[data-hnp-menu-toggle]')) {
-        var menuList = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-list]') : null;
-        setMenu(!!(menuList && menuList.hidden));
-        return;
-      }
-      // A menu item acts and closes; closing FIRST means a repaint cannot leave
-      // a detached list open behind the new DOM.
-      if (target.closest('[data-hnp-menu-list]')) setMenu(false);
 
       // The DETAIL pane's ⋯ menu (pin / add stay visible, the rest fold away).
       // Its list lives in the shell's overlay, NOT in `slotEl`, so the toggle
@@ -2710,9 +2714,26 @@
       }
       var clearBtn = target.closest('[data-hnp-clear]');
       if (clearBtn) {
-        var clearStore = _meals();
-        withStore(function () { clearStore.clearTrip(tripKey); });
-        refresh();
+        var doClear = function () {
+          var clearStore = _meals();
+          withStore(function () { clearStore.clearTrip(tripKey); });
+          refresh();
+        };
+        // Destructive and irreversible (it empties the trip's picks, its shelf
+        // and its buy list) → the shared danger dialog, never the browser's
+        // native confirmation prompt (AGENTS.md §5.3).
+        if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2({
+            title: _t('panel.hydrationNutrition.clearTitle', 'Clear this trip’s meals?'),
+            message: _t('panel.hydrationNutrition.clearMessage', 'This removes the meals picked for this trip, its shopping list and the items you marked as already owned. Your own meals stay in the library.'),
+            confirmLabel: _t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals'),
+            cancelLabel: _t('panel.hydrationNutrition.cancel', 'Cancel'),
+            type: 'danger',
+            onConfirm: doClear,
+          });
+        } else {
+          doClear();
+        }
         return;
       }
     };
@@ -2773,16 +2794,6 @@
     // the library search box.
     var onKey = function (event) {
       var target = event && event.target;
-      // Escape closes the ⋯ menu from anywhere inside the panel.
-      if (event.key === 'Escape') {
-        var openList = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('[data-hnp-menu-list]') : null;
-        if (openList && !openList.hidden) {
-          setMenu(false);
-          var menuToggle = slotEl.querySelector('[data-hnp-menu-toggle]');
-          if (menuToggle && typeof menuToggle.focus === 'function') menuToggle.focus();
-        }
-        return;
-      }
       if (!target || typeof target.closest !== 'function' || !target.closest('[data-hnp-tab]')) return;
       var order = ['plan', 'library', 'shop'];
       var i = Math.max(0, order.indexOf(_activeTab));
@@ -2817,7 +2828,6 @@
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKey);
-      setMenu(false);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', onMealsChanged);
         window.removeEventListener('td:gear-closet-changed', onGearChanged);

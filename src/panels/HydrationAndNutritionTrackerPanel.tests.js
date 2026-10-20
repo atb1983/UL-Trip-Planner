@@ -587,6 +587,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   t.assert(/min-width:0/.test(rule('hnp-idea')), 'and a long name cannot widen the row');
   t.assert(/width:100%;margin:0/.test(css.replace(/\s+/g, '')) || /\.hnp-foot>\.panel-open-full-btn\{[^}]*margin:0/.test(css),
     'the footer CTA fits its own container instead of the shared margins');
+  // The details pane's footer is ONE row: [Pin/Unpin] [⋯] [Add to this trip].
+  // The grid it used to be put the primary action on a row of its own, so a
+  // three-button footer was split in two and the forward action sat low.
+  t.assert(/display:flex/.test(rule('hnp-details-acts')) && /flex-wrap:nowrap/.test(rule('hnp-details-acts')),
+    'the details actions share a single row');
+  t.assert(!/grid-column/.test(rule('hnp-details-acts')),
+    'and the primary action is not pushed onto a row of its own');
+  // The clear action sits in the "On this trip" card, in its own footer row.
+  t.assert(/justify-content:flex-end/.test(rule('hnp-chosen-foot')),
+    'the card\'s clear row is right-aligned under the picks it empties');
   // Every rule stays scoped to the panel — the cascade rule (AGENTS.md §5.1).
   const unscoped = css.split('\n').filter((line) => line.trim() && !line.trim().startsWith('/*')
     && !line.trim().startsWith('*') && !line.trim().startsWith('@') && !line.includes('.hnp') && line.includes('{'));
@@ -773,8 +783,10 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
     },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1 && html.indexOf('data-hnp-menu-toggle="1"') !== -1,
-    'the hero carries Add meal and the ⋯ menu');
+  t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1,
+    'the hero carries Add meal');
+  t.assert(html.indexOf('data-hnp-menu-toggle="1"') === -1 && html.indexOf('data-hnp-menu-list') === -1,
+    'and no ⋯ menu: its only item was the destructive clear, which now lives on the card it clears');
   t.assert(html.indexOf('class="hnp-card-title">My meals<') !== -1 ||
     html.indexOf('hnp-card--library') !== -1,
     'the library is a card like the rest');
@@ -827,22 +839,30 @@ tester.group('the cards are always open: no collapse toggle on the card head', (
     'the collapse chevron is gone');
 });
 
-tester.group('the hero ⋯ menu holds the panel\u2019s less-frequent actions', (t) => {
+tester.group('the clear action lives at the bottom of the \u201cOn this trip\u201d card', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
-    bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
   });
   const html = api.getContent();
-  t.assert(/aria-haspopup="true"[^>]*aria-expanded="false"/.test(html),
-    'the toggle is a menu button, closed to start');
-  t.assert(/data-hnp-menu-list="1" role="menu" hidden/.test(html),
-    'the menu list starts hidden');
-  t.assert(/data-hnp-clear="1"/.test(html),
-    'Clear this trip\u2019s meals lives in the menu');
+  const chosenStart = html.indexOf('id="hnp-card-chosen"');
+  t.assert(chosenStart !== -1, 'the \u201cOn this trip\u201d card is rendered');
+  const nextCard = html.indexOf('id="hnp-card-', chosenStart + 10);
+  const chosenBody = html.slice(chosenStart, nextCard === -1 ? html.length : nextCard);
+  t.assert(chosenBody.indexOf('data-hnp-clear="1"') !== -1,
+    'the clear button sits INSIDE the card body it clears');
+  t.assert(chosenBody.indexOf('hnp-chosen-foot') !== -1,
+    'in its own footer row at the bottom of that card');
+  t.assert(html.indexOf('data-hnp-menu-toggle="1"') === -1 && html.indexOf('data-hnp-menu-list') === -1,
+    'the hero\u2019s \u22ef menu is gone: a destructive action does not hide behind a glyph');
   t.assert(/data-hnp-collapse-all="1"/.test(html) === false && /data-hnp-expand-all="1"/.test(html) === false,
-    'and nothing else does: Collapse/Expand all are retired');
-  // The group-by control moved OUT of this menu and into the plan's own
-  // toolbar — it is a view of the plan, and the menu made it unfindable.
+    'and nothing else took its place: Collapse/Expand all stay retired');
+  // The group-by control lives in the plan's own toolbar — a view of the plan,
+  // not a setting that belongs in a menu.
   t.assert(html.indexOf('role="menuitemradio"') === -1 &&
     /data-hnp-menu-item[^>]*data-hnp-groupby/.test(html) === false,
     'the menu no longer carries the view switch');
@@ -852,8 +872,42 @@ tester.group('the hero ⋯ menu holds the panel\u2019s less-frequent actions', (
     'the footer no longer carries the destructive clear action');
 });
 
-tester.group('\u22ef menu: group by day regroups the plan, and clearing stays honest', (t) => {
+tester.group('nothing to clear, no clear button', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-clear="1"') === -1,
+    'a trip with no picks, no shelf and no buy list has no clear action');
+});
+
+tester.group('clearing this trip\u2019s meals asks first', (t) => {
+  const dialogs = [];
   const { api, win } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalShowConfirmDialogV2(opts) { dialogs.push(opts); },
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  let cleared = 0;
+  win.MealLibrary.clearTrip = function () { cleared++; };
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-clear]' ? {} : null) } });
+  t.assert(dialogs.length === 1, 'the clear action opens the shared confirm dialog');
+  t.assert(dialogs[0] && dialogs[0].type === 'danger', 'and it is the danger variant');
+  t.assert(typeof dialogs[0].onConfirm === 'function', 'the dialog owns the write');
+  t.assert(cleared === 0, 'nothing is cleared until the user confirms');
+  dialogs[0].onConfirm();
+  t.assert(cleared === 1, 'confirming writes through the store');
+});
+
+tester.group('\u22ef menu: group by day regroups the plan', (t) => {
+  const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
       MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
@@ -880,11 +934,6 @@ tester.group('\u22ef menu: group by day regroups the plan, and clearing stays ho
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]'
     ? { getAttribute: () => 'slot' } : null) } });
   t.assert(api.getContent().indexOf('class="hnp-day"') === -1, 'switching back removes the day sections');
-
-  let cleared = 0;
-  win.MealLibrary.clearTrip = function () { cleared++; };
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-clear]' ? {} : null) } });
-  t.assert(cleared === 1, 'Clear this trip\u2019s meals writes through the store');
 });
 
 /** Two breakfast ideas with different tags, so the filter has something to do. */
