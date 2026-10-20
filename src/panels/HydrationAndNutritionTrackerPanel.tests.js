@@ -882,6 +882,48 @@ tester.group('nothing to clear, no clear button', (t) => {
     'a trip with no picks, no shelf and no buy list has no clear action');
 });
 
+tester.group('a planner that fails does not take the trip\u2019s meals with it', (t) => {
+  // The planner is here but throws on this trip's inputs (the derive-failed
+  // case). The PICKS are the user's own state, so they — and the action that
+  // clears them — must survive the planner's failure.
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(function () { throw new Error('planner exploded'); }),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('Could not build a meal plan') !== -1,
+    'the failure is stated once, in the plan tab');
+  t.assert(html.indexOf('id="hnp-card-chosen"') !== -1,
+    'and the \u201cOn this trip\u201d card is still there');
+  const chosenStart = html.indexOf('id="hnp-card-chosen"');
+  const nextCard = html.indexOf('id="hnp-card-', chosenStart + 10);
+  const chosenBody = html.slice(chosenStart, nextCard === -1 ? html.length : nextCard);
+  t.assert(chosenBody.indexOf('Oats &amp; nuts') !== -1,
+    'the trip\u2019s pick is still listed');
+  t.assert(chosenBody.indexOf('data-hnp-clear="1"') !== -1,
+    'and so is the action that clears it');
+  t.assert(chosenBody.indexOf('hnp-progress') === -1,
+    'without a plan there is no coverage bar: there is no target to measure against');
+  t.assert(chosenBody.indexOf('covers the day') === -1 && chosenBody.indexOf('Still short of the day') === -1,
+    'and no note that claims the picks cover (or miss) a day nobody planned');
+  // A trip that owns NOTHING renders no card at all: an empty card beside an
+  // error says nothing.
+  const bare = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary(),
+      MealPlanner: mkMealPlanner(function () { throw new Error('planner exploded'); }),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  }).api.getContent();
+  t.assert(bare.indexOf('id="hnp-card-chosen"') === -1,
+    'a trip with no meals gets no \u201cOn this trip\u201d card when the planner fails');
+});
+
 tester.group('clearing this trip\u2019s meals asks first', (t) => {
   const dialogs = [];
   const { api, win } = loadPanel({
@@ -958,27 +1000,13 @@ function mkRenderSlot() {
 
 function mkFilterSlot() {
   const body = { innerHTML: '' };
-  const chips = [];
   const slot = mkSlot();
   slot.querySelector = function (sel) { return sel === '[data-hnp-plan-body]' ? body : null; };
-  slot.querySelectorAll = function (sel) { return sel === '[data-hnp-plan-tag]' ? chips : []; };
   slot.body = body;
-  slot.chips = chips;
   return slot;
 }
 
-function mkChip(value) {
-  const attrs = { 'data-hnp-plan-tag': value, 'aria-pressed': 'false' };
-  const classes = new Set();
-  return {
-    getAttribute(k) { return attrs[k]; },
-    setAttribute(k, v) { attrs[k] = v; },
-    classList: { toggle(name, on) { if (on) classes.add(name); else classes.delete(name); } },
-    classes,
-  };
-}
-
-tester.group('plan toolbar: search, tag chips and sort narrow the OFFERED meals', (t) => {
+tester.group('plan toolbar: search and sort narrow the OFFERED meals', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -990,8 +1018,8 @@ tester.group('plan toolbar: search, tag chips and sort narrow the OFFERED meals'
   const html = api.getContent();
   t.assert(html.indexOf('data-hnp-plan-search="1"') !== -1 && html.indexOf('data-hnp-plan-sort="1"') !== -1,
     'the plan carries its own search and sort controls');
-  t.assert(html.indexOf('data-hnp-plan-tag="no-cook"') !== -1 && html.indexOf('data-hnp-plan-tag="quick-energy"') !== -1,
-    'every tag the plan contains is offered as a chip');
+  t.assert(html.indexOf('data-hnp-plan-tag') === -1 && html.indexOf('hnp-plan-tags') === -1,
+    'the tag-filter chips are gone: the toolbar offers search and sort only');
   t.assert(/data-hnp-groupby="slot"[^>]*aria-pressed="true"/.test(html),
     'meal time is the default arrangement, and the control is visible');
   t.assert(/data-hnp-add-many="oat" data-hnp-count="1"/.test(html),
@@ -1008,13 +1036,8 @@ tester.group('plan toolbar: search, tag chips and sort narrow the OFFERED meals'
     'a slot with no match says so instead of showing a stale idea');
 
   slot.handlers.input({ target: { value: '', closest: (sel) => (sel === '[data-hnp-plan-search]' ? {} : null) } });
-  const chip = mkChip('quick-energy');
-  slot.chips.length = 0;
-  slot.chips.push(mkChip(''), chip);
-  slot.handlers.click({ target: { closest: (sel) => (sel === '[data-hnp-plan-tag]' ? chip : null) } });
-  t.assert(chip.getAttribute('aria-pressed') === 'true', 'the pressed chip reports itself');
-  t.assert(slot.body.innerHTML.indexOf('Trail bar') !== -1 && slot.body.innerHTML.indexOf('Oats & nuts') === -1,
-    'a tag chip filters the offered meals');
+  t.assert(slot.body.innerHTML.indexOf('Trail bar') !== -1 && slot.body.innerHTML.indexOf('Oats &amp; nuts') !== -1,
+    'clearing the search brings the whole plan back');
 
   const sortSlot = mkFilterSlot();
   api.mount(sortSlot);
@@ -1444,8 +1467,8 @@ tester.group('the meal pane folds its extra actions into one ⋯ menu', (t) => {
   ['data-hnp-dup', 'data-hnp-pack', 'data-hnp-edit', 'data-hnp-del'].forEach(function (attr) {
     t.assert(html.indexOf(attr) > listAt, attr + ' lives inside the menu, not in the footer strip');
   });
-  t.assert(html.indexOf('data-hnp-add="u_1"') > html.indexOf('data-hnp-more-toggle'),
-    'the primary action keeps its own full-width row below the menu button');
+  t.assert(html.indexOf('data-hnp-add="u_1"') < html.indexOf('data-hnp-more-toggle'),
+    'the disclosure is LAST: the row reads pin, the forward action, then the rest');
   // The toggle is owned by the click handler: the list is resolved from the
   // button's own parent, which is what makes this work in the shell overlay.
   const list = { hidden: true };
