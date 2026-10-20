@@ -2088,7 +2088,11 @@
       // The popup's screen view IS the sheet of paper about to be saved, so the
       // print palette is applied here rather than waiting for @media print.
       'html, body { background: #fff; }',
-      'body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; font-size: 12px; }',
+      // The print document is a bare popup: no tokens, no @font-face list of
+      // its own, so it names the ONE shipped face and lets the platform generic
+      // cover the rest. "Segoe UI" / Roboto are installed on some machines and
+      // absent on others — the sheet would change shape by OS (font gate).
+      'body { margin: 0; font-family: "Inter", system-ui, -apple-system, sans-serif; font-size: 12px; }',
       '.cp-panel { background: #fff; color: #000; }',
       '.cp-panel * { color: #000 !important; border-color: #000 !important; }',
       // The shell renders BOTH the condensed digest and the full view; on

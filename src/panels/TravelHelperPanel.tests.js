@@ -662,20 +662,20 @@ function dictTranslator(dict, locale) {
       {
         label: 'a planned trip (phase pre-deploy)',
         ctx: { hasTrip: true, phase: 'pre-deploy', season: 'summer' },
-        en: 'Planned \u2022 Summer',
-        es: 'Planificado \u2022 Verano'
+        en: 'Trip: Planned \u00b7 Summer',
+        es: 'Viaje: Planificado \u00b7 Verano'
       },
       {
         label: 'a deployed trip (phase active)',
         ctx: { hasTrip: true, phase: 'active', season: 'fall' },
-        en: 'On trail \u2022 Fall',
-        es: 'En ruta \u2022 Oto\u00f1o'
+        en: 'Trip: On trail \u00b7 Fall',
+        es: 'Viaje: En ruta \u00b7 Oto\u00f1o'
       },
       {
         label: 'a finished trip (phase complete)',
         ctx: { hasTrip: true, phase: 'complete', season: 'winter' },
-        en: 'Complete \u2022 Winter',
-        es: 'Completado \u2022 Invierno'
+        en: 'Trip: Complete \u00b7 Winter',
+        es: 'Viaje: Completado \u00b7 Invierno'
       }
     ];
 
@@ -722,8 +722,8 @@ function dictTranslator(dict, locale) {
       sharedT: dictTranslator(dict, 'en')
     });
     const seasonHtml = seasonWin.TravelHelperPanel.getContent({});
-    tester.assert(seasonHtml.indexOf('\u2022 Fall') >= 0, 'the season is capitalised ("Fall", not "fall")');
-    tester.assert(seasonHtml.indexOf('\u2022 fall') < 0, 'the raw lower-case season token is not printed');
+    tester.assert(seasonHtml.indexOf('\u00b7 Fall') >= 0, 'the season is capitalised ("Fall", not "fall")');
+    tester.assert(seasonHtml.indexOf('\u00b7 fall') < 0, 'the raw lower-case season token is not printed');
 
     // A trip the context has no weather for (no temp AND no season — the note's
     // own condition) says so rather than leaving the line half-empty, and it
@@ -737,13 +737,16 @@ function dictTranslator(dict, locale) {
       sharedT: dictTranslator(dict, 'en')
     });
     const noWxHtml = noWx.TravelHelperPanel.getContent({});
-    tester.assert(noWxHtml.indexOf(dict.en['travelHelper.panel.noLiveConditions']) >= 0,
-      'a trip with no weather context reads the dictionary\u2019s "' + dict.en['travelHelper.panel.noLiveConditions'] + '"');
-    // The compact string is not a second answer for the same question: the hero
-    // stat chip has the trip's own fact ("Active") to print, so nothing bare is
-    // left over for the condensed line to fall back to.
+    // The long "No live conditions available — showing general advice…" sentence
+    // went with the condensed head (f5225a1c, deliberate). The surface that
+    // remains is the hero's stat chip, which cannot carry a second line, so it
+    // names the missing input compactly instead.
+    tester.assert(noWxHtml.indexOf('Trip: On trail') >= 0,
+      'a trip with a phase but no weather still names the trip in the hero stat');
+    tester.assert(noWxHtml.indexOf(dict.en['travelHelper.panel.noLiveConditions']) < 0,
+      'the retired condensed sentence is not printed by any surface');
     tester.assert(noWxHtml.indexOf(dict.en['travelHelper.panel.noWeather']) < 0,
-      'the compact "' + dict.en['travelHelper.panel.noWeather'] + '" is not printed when a fuller sentence is available');
+      'nor does a trip with a fact fall back to the compact "missing input" string');
 
     // The compact string still has exactly one home: a trip whose context holds
     // no facts at all (no phase, no temp, no season), where the hero's stat chip
@@ -762,8 +765,8 @@ function dictTranslator(dict, locale) {
       sharedT: dictTranslator(dict, 'en')
     });
     const wxHtml = withWx.TravelHelperPanel.getContent({});
-    tester.assert(wxHtml.indexOf('On trail \u2022 17\u00b0C \u2022 Fall') >= 0,
-      'a trip with a live forecast reads "On trail \u2022 17\u00b0C \u2022 Fall"');
+    tester.assert(wxHtml.indexOf('Trip: On trail \u00b7 17\u00b0C \u00b7 Fall') >= 0,
+      'a trip with a live forecast reads "Trip: On trail \u00b7 17\u00b0C \u00b7 Fall"');
     tester.assert(wxHtml.indexOf('(no live forecast)') < 0, 'the forecast replaces the note');
 
     // Genuinely trip-less: the sentence is the honest one.
