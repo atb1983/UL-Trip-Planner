@@ -81,6 +81,7 @@
   // How the meal plan is laid out (session only): one section per meal time, or
   // one section per trip day. A view choice — it never changes what is stored.
   var _groupBy = 'slot';   // slot | day
+  var _mode = 'blend';   // blend | myMealsOnly — controls idea source filtering in the Plan tab'
   // ── No-trip SIMULATOR (session only) ────────────────────────────────────
   // Without a created trip the panel used to be a dead end: targets dashed out
   // and only the library to manage. The simulator gives it a live plan from
@@ -655,13 +656,13 @@
    * control that did nothing else. The cards are always open now, and the
    * retired `td_hnp_collapsed` preference is simply no longer read.
    */
-  function _cardHtml(kind, title, metaHtml, bodyHtml) {
+  function _cardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml) {
     return '<div class="hnp-card hnp-card--' + kind + '">' +
       '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
       '</div>' +
-      '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + '</div>' +
+      '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + (packSyncHtml || '') + '</div>' +
       '</div>';
   }
 
@@ -989,6 +990,13 @@
         '<option value="name"' + (_planSort === 'name' ? ' selected' : '') + '>' +
           _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
       '</select>' +
+      '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.planMode', 'Plan mode')) + '">' +
+        '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
+          _esc(_t('panel.hydrationNutrition.modeBlend', 'Blend')) + '</option>' +
+        '<option value="myMealsOnly"' + (_mode === 'myMealsOnly' ? ' selected' : '') + '>' +
+          _esc(_t('panel.hydrationNutrition.modeMyMealsOnly', 'My meals only')) + '</option>' +
+      '</select>' +
       '</div>' +
       '</div>';
     return h;
@@ -1175,6 +1183,8 @@
           var meal = idea && idea.meal;
           if (!meal) return false;
           if (query && _mealDisplayName(meal).toLowerCase().indexOf(query) === -1) return false;
+          // Mode filter: blend shows all, myMealsOnly shows only user-owned
+          if (_mode === 'myMealsOnly' && !meal.userOwned) return false;
           return true;
         });
       }
@@ -1375,7 +1385,51 @@
         ? _t('panel.hydrationNutrition.coversNote', 'These meals cover the day, so the pack does not add its single “Food Rations” row on top — pack these instead.')
         : _t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenClearHtml());
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenClearHtml(), _panelPackSyncHtml());
+  }
+
+  /**
+   * The same "Gear Pack sync" strip the full planner renders, so the
+   * Hydration & Nutrition panel and the planner state the one pack verdict.
+   * It is a reader here: mode toggles stay in the full planner (the strip's
+   * declared owner), and this card only mirrors the current verdict.
+   */
+  function _panelPackSyncHtml() {
+    try {
+      var core = (typeof window !== 'undefined') ? window.GearPackCore : null;
+      if (!core || typeof core.gearPackPlanSyncState !== 'function') return '';
+      var rows = (typeof window !== 'undefined' && window.HydrationScenarioCalculator && typeof window.HydrationScenarioCalculator.deriveHydrationRows === 'function')
+        ? (function () {
+            try {
+              var hsc = window.HydrationScenarioCalculator;
+              if (typeof hsc.readTripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
+                var result = hsc.calculate(hsc.readTripDraftScenario());
+                if (result && typeof result === 'object') return hsc.deriveHydrationRows(result, _t);
+              }
+            } catch (_) { /* no trip scenario here */ }
+            return null;
+          }())
+        : null;
+      if (!rows || !rows.length) return '';
+      var names = rows.map(function (r) { return r.name || ''; }).filter(Boolean);
+      var sync = core.gearPackPlanSyncState(names.map(function (n) { return { name: n }; }));
+      if (!sync || !sync.total) return '';
+      var chipCls = sync.mode === 'MANUAL' ? ' manual' : ' ok';
+      var chipTxt = sync.mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
+      var chipAria = _t('widget.hydration.packModeAria', 'Gear Pack sync mode — click to switch between AUTO (keeps the checklist in sync) and MANUAL (add it yourself)');
+      var listLabel = _t('widget.hydration.packAddedCta', 'Already added · {packed} of {total} packed')
+        .replace('{packed}', sync.packed).replace('{total}', names.length);
+      return '<div class="htfp-pack-sync">'
+        + '<div class="htfp-pack-ico" aria-hidden="true">🎒</div>'
+        + '<div class="htfp-pack-main">'
+        + '<div class="htfp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</div>'
+        + '<div class="htfp-pack-rows">' + _esc(names.join(' · ')) + '</div>'
+        + '<button type="button" class="htfp-pack-action" data-htfp-open-gear aria-label="' + _esc(_t('widget.hydration.packOpenPackAria', 'Open the Gear Pack')) + '" title="' + _esc(_t('widget.hydration.packOpenPackAria', 'Open the Gear Pack')) + '">🎒 ' + _esc(listLabel) + '</button>'
+        + '</div>'
+        + '<button type="button" class="htfp-pack-chip' + chipCls + '" data-htfp-pack-mode aria-pressed="' + (sync.mode === 'AUTO' ? 'true' : 'false') + '" title="' + _esc(chipAria) + '" aria-label="' + _esc(chipAria) + '">' + chipTxt + '</button>'
+        + '</div>';
+    } catch (_) { /* no pack bridge → no strip */ }
+    return '';
   }
 
   /**
@@ -1822,7 +1876,14 @@
     var grams = Math.round(Number(meal && meal.grams) * n);
     try {
       var core = window.GearPackCore;
-      if (!core) return false;
+      if (!core) {
+        // GearPackCore not available — this panel depends on GearPackCore for pack mutations.
+        // Fall back to showing the user the limitation rather than silently failing.
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packUnavailable', 'Gear pack is not available on this surface.'), 'error');
+        }
+        return false;
+      }
       if (typeof core._getGhostPacked === 'function' && typeof core._setGhostPacked === 'function') {
         var ghosts = core._getGhostPacked() || {};
         ghosts[label] = { cat: 'Cook & Hydration', sub: 'Food', layer: 'food', wt: grams, weightType: 'consumable' };
