@@ -149,6 +149,10 @@ async function run() {
     location: 'Ridge', notes: 'note', createdAt: 'x', updatedAt: 'y', secret: 'nope',
   }), {
     id: 'pt-9', name: 'Ridge', activity: 'walk', startDate: '2026-11-02',
+    // Always-present strings (the planner row's colour, reminder, status and
+    // recurrence), mirroring `name`/`activity`: empty is a value, not a gap.
+    color: '', remind: '', status: '', recurrence: null,
+    // The optional MEASUREMENTS stay absent when unstated (see §4 above).
     durationDays: 2, distanceKm: 12, elevationGain: 300, location: 'Ridge', notes: 'note',
   });
   assert.equal(toPlannedTripDto({ name: 'no id' }), null, 'a row with no id is dropped, not rendered');
