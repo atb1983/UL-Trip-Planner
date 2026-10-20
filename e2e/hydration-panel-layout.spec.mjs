@@ -526,6 +526,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('label[for="hnp-m-slot-dinner"]').click();
     await expect(page.locator('#hnp-m-slot-dinner')).toBeChecked();
     await expect(page.locator('#hnp-m-preview-meta')).toContainText('Dinner');
+    // The radio behind the pill is CLIPPED to a 1px box, not a 100%-wide input
+    // (the shared `.hnp-field input` rule would do that at equal specificity).
+    const radioBox = await page.locator('#hnp-m-slot-dinner').boundingBox();
+    expect(Math.round(radioBox.width)).toBeLessThanOrEqual(1);
     // The recipe is optional depth: collapsed while creating…
     await expect(page.locator('details.hnp-recipe')).toHaveJSProperty('open', false);
     await page.locator('details.hnp-recipe > summary').click();
