@@ -334,21 +334,28 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'no "Day" switch in the simulator \u2014 its days carry no stored assignment');
   t.assert(html.indexOf('data-hnp-tab="shop"') === -1 && html.indexOf('Shopping list<') === -1,
     'no shopping list for a trip that does not exist');
-  // ONE surface, no strip: the library lives in the plan panel now, under this
-  // trip's mock picks, so there is nothing left to switch between. It used to
-  // be a second tab, which hid the only thing a user without a trip can
-  // actually do — write a meal — behind a click.
+  // ONE surface, no strip: My meals is a section of the plan card, so there is
+  // nothing left to switch between. It used to be a second tab, which hid the
+  // only thing a user without a trip can actually do — write a meal — behind a
+  // click.
   t.assert(html.indexOf('role="tablist"') === -1 && html.indexOf('data-hnp-tab=') === -1,
     'the no-trip state is one surface — no strip to switch away from the library');
   t.assert(html.indexOf('data-hnp-tabpanel') === -1,
     'and no tabpanel role without a tab to label it');
   t.assert(html.indexOf('class="hnp-body hnp-body--sim"') !== -1,
     'the body keeps the layout container (the full sheet grids it)');
-  const colStart = html.indexOf('class="hnp-col"');
-  t.assert(colStart !== -1 &&
-    colStart < html.indexOf('hnp-card--chosen') &&
-    html.indexOf('hnp-card--chosen') < html.indexOf('hnp-card--library'),
-    'the picks card and the library share the right-hand stack, in that order');
+  // The library is INSIDE the scenario's plan card, after the preview list: one
+  // card for the meals job, not a second card the reader has to leave the plan
+  // for. The picks card is its own card beside the plan.
+  const simPlanStart = html.indexOf('hnp-card--plan');
+  const chosenStart = html.indexOf('hnp-card--chosen');
+  const libStart = html.indexOf('hnp-lib-section');
+  t.assert(simPlanStart !== -1 && simPlanStart < libStart && libStart < chosenStart,
+    'the library is a section of the scenario plan card, before the picks card');
+  t.assert(html.indexOf('class="hnp-col"') === -1,
+    'no right-hand stack wrapper \u2014 the picks card is a plain body child');
+  t.assert(html.indexOf('hnp-card--library') === -1,
+    'the library is not a card of its own');
   t.assert(html.indexOf('hnp-card-title">Meal plan<') === -1,
     'no trip meal-plan card \u2014 the only plan card here is the scenario preview');
   // The picks card as a MOCK: the shape of the trip surface, with its own
@@ -654,17 +661,20 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   const wide = (/@container hnp \(min-width:900px\)\{([\s\S]*?)\n\}/.exec(css) || [])[1] || '';
   t.assert(wide.indexOf('.hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)') !== -1,
     'the cards split into a plan column and a trip/shopping column');
-  // The Meals panel is plan | (picks + library). The right side is ONE grid
-  // item (`.hnp-col`, a flex stack): two row-placed cards would start where the
-  // taller plan ends — measured, the library sat at y=688 under a 225px void.
+  // The Meals panel is plan | picks. The library is a SECTION of the plan card,
+  // so the right column holds the trip's picks only — no stack wrapper.
   t.assert(wide.indexOf('.hnp-card--plan{grid-column:1;grid-row:1}') !== -1,
     'the plan owns the left column');
-  t.assert(wide.indexOf('.hnp-col{grid-column:2;grid-row:1}') !== -1,
-    'and the picks + library stack is a single item in the right column');
-  t.assert(wide.indexOf('.hnp-body--sim>.hnp-col{grid-column:2;grid-row:2}') !== -1,
-    'the no-trip body pairs the preview with that stack, one row under the simulator strip');
-  t.assert(wide.indexOf('.hnp-card--chosen{grid-column:2;grid-row:1}') === -1,
-    'the picks card is not row-placed any more — it lives inside the stack');
+  t.assert(wide.indexOf('.hnp-card--chosen{grid-column:2;grid-row:1}') !== -1,
+    'the picks card sits beside it, top-aligned');
+  t.assert(wide.indexOf('.hnp-col') === -1,
+    'no right-hand stack wrapper \u2014 the library is inside the plan card');
+  t.assert(wide.indexOf('.hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}') !== -1,
+    'the no-trip body pairs the preview with the picks card, one row under the simulator strip');
+  t.assert(rule('hnp-lib-section').indexOf('border-top') !== -1,
+    'My meals is separated from the plan list by a rule, not a card head');
+  t.assert(/display:flex/.test(rule('hnp-lib-head')),
+    'its head is one row: title, count, then the tools below');
   t.assert(wide.indexOf('grid-area:shop') === -1 && wide.indexOf('grid-area:library') === -1,
     'no card is pinned to an area the plan tab does not have');
   t.assert(wide.indexOf('.hnp-body>.hnp-card:only-child') !== -1,
@@ -726,15 +736,16 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the Meals panel is rendered and visible');
   t.assert(html.indexOf('id="hnp-tab-shop" role="tabpanel" data-hnp-tabpanel="shop" aria-labelledby="hnp-tabbtn-shop" hidden>') !== -1,
     'the shopping panel is rendered but hidden (one DOM, not two views to sync)');
-  // The library is IN the Meals panel, in the right-hand stack with the picks:
-  // adding, editing and picking a meal are one job, so they share one surface.
+  // The library is a SECTION of the plan card, inside the Meals panel: adding,
+  // editing and picking a meal are one job, so they share one card.
   const planPanel = html.slice(html.indexOf('id="hnp-tab-plan"'), html.indexOf('id="hnp-tab-shop"'));
-  t.assert(planPanel.indexOf('hnp-card--library') !== -1 && planPanel.indexOf('hnp-card--chosen') !== -1,
-    'the picks card and the library both live in the Meals panel');
-  const planColStart = planPanel.indexOf('class="hnp-col"');
-  t.assert(planColStart !== -1 && planColStart < planPanel.indexOf('hnp-card--chosen') &&
-    planPanel.indexOf('hnp-card--chosen') < planPanel.indexOf('hnp-card--library'),
-    'stacked in the right column, picks above the library');
+  t.assert(planPanel.indexOf('hnp-card--plan') !== -1 && planPanel.indexOf('hnp-card--chosen') !== -1,
+    'the plan card and the picks card live in the Meals panel');
+  const libStart = planPanel.indexOf('hnp-lib-section');
+  t.assert(libStart !== -1 && libStart < planPanel.indexOf('hnp-card--chosen'),
+    'the library section is inside the plan card, which comes before the picks card');
+  t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
+    'and it is neither a card of its own nor a separate right-hand stack');
   t.assert(planPanel.indexOf('data-hnp-add-meal="1"') !== -1,
     'the library carries its own Add meal button, beside the list it lands in');
 
@@ -839,9 +850,11 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
     'the hero carries Add meal');
   t.assert(html.indexOf('data-hnp-menu-toggle="1"') === -1 && html.indexOf('data-hnp-menu-list') === -1,
     'and no ⋯ menu: its only item was the destructive clear, which now lives on the card it clears');
-  t.assert(html.indexOf('class="hnp-card-title">My meals<') !== -1 ||
-    html.indexOf('hnp-card--library') !== -1,
-    'the library is a card like the rest');
+  t.assert(html.indexOf('class="hnp-lib-section"') !== -1 &&
+    html.indexOf('class="hnp-card-title">My meals<') !== -1,
+    'the library is a section of the plan card, with its own head');
+  t.assert(html.indexOf('hnp-card--library') === -1,
+    'and not a card of its own');
   t.assert(html.indexOf('hnp-card--details') === -1,
     'no details card is rendered in the sheet — the meal opens in the inspector');
   t.assert(html.indexOf('data-hnp-edit="u_1"') !== -1 && html.indexOf('data-hnp-del="u_1"') !== -1,
@@ -862,8 +875,10 @@ tester.group('no trip: Plan a trip, and the library still works', (t) => {
   const html = slot._html;
   t.assert(html.indexOf('data-hnp-plan-trip="1"') !== -1, 'the footer offers Plan a trip');
   t.assert(html.indexOf('id="hnp-open-full"') === -1, 'and NOT the dead full-sheet CTA');
-  t.assert(html.indexOf('hnp-card--library') !== -1,
+  t.assert(html.indexOf('class="hnp-lib-section"') !== -1,
     'the library renders without a trip');
+  t.assert(html.indexOf('hnp-card--library') === -1,
+    'as a section of the scenario plan card, not a card of its own');
   t.assert(html.indexOf('hnp-card--details') === -1,
     'and no details column is invented for it');
   t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is available without a trip');
@@ -1284,7 +1299,7 @@ tester.group('the library\u2019s empty state offers the first step, in place', (
   const html = api.getContent();
   t.assert(html.indexOf('Add your first meal') !== -1, 'the empty library can create the first meal');
   // "See recommendations" used to sit here, switching to the plan tab. The plan
-  // is now the surface this card sits on, so the button (and its key) is gone.
+  // is now the surface this section sits on, so the button (and its key) is gone.
   t.assert(html.indexOf('data-hnp-go-tab') === -1 && html.indexOf('See recommendations') === -1,
     'no button pointing at a tab that no longer exists');
 });

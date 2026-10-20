@@ -710,7 +710,7 @@
    * your own yet" had the Add-meal button in the hero, one tab away and easy to
    * miss. It now carries the action itself. The second button here used to be
    * "See recommendations", a tab switch to the plan — pointless now that the
-   * plan IS the surface this card sits on.
+   * plan IS the surface this section sits on.
    */
   function _libraryEmptyHtml() {
     return '<div class="hnp-empty hnp-empty--cta">' +
@@ -723,6 +723,11 @@
 
   /**
    * The user's OWN meals — the only entries the store lets this panel write.
+   *
+   * A SECTION inside the plan card, not a card (and not a tab) of its own: a
+   * meal is PICKED in the plan and WRITTEN or fixed in this list, and those are
+   * one job. As a tab it pulled the plan out from under you; as a card beside
+   * the plan the two still read as separate surfaces you had to move between.
    * Rendered in every state: managing the library is not trip work, so it must
    * stay available when there is no trip to plan for.
    */
@@ -730,11 +735,14 @@
     var M = _meals();
     var mine = [];
     try { mine = (M && typeof M.listUserMeals === 'function') ? (M.listUserMeals() || []) : []; } catch (_) { mine = []; }
-    var title = _t('panel.hydrationNutrition.libraryTitle', 'My meals');
-    var meta = mine.length ? '<strong class="hnp-card-meta">' + mine.length + '</strong>' : '';
-    if (!mine.length) {
-      return _cardHtml('library', title, meta, _libraryEmptyHtml());
-    }
+    // `id="hnp-card-library"` is kept: it is the anchor the panel's own tests
+    // and jump targets already use, even though the wrapper is a section now.
+    var open = '<div class="hnp-lib-section" id="hnp-card-library">' +
+      '<div class="hnp-lib-head">' +
+        '<span class="hnp-card-title">' + _esc(_t('panel.hydrationNutrition.libraryTitle', 'My meals')) + '</span>' +
+        (mine.length ? '<strong class="hnp-card-meta">' + mine.length + '</strong>' : '') +
+      '</div>';
+    if (!mine.length) return open + _libraryEmptyHtml() + '</div>';
     // Toolbar: adding a meal leads it (the hero's button is a scroll away when
     // the reader is already scanning their own list); search + slot filter
     // appear once the list is long enough to scan; import/export are always
@@ -755,9 +763,9 @@
           }).join('') +
         '</select>';
     }
-    // Import / export travel as ONE group: in the narrow right column the card
-    // has room for three controls and a search, so the transfers wrap together
-    // instead of leaving "CSV" alone on a line of its own.
+    // Import / export travel as ONE group: on a narrow sheet the row has room
+    // for three controls and a search, so the transfers wrap together instead
+    // of leaving "CSV" alone on a line of its own.
     tools += '<span class="hnp-lib-transfers">' +
         '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-import-meals="1">' +
           '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
@@ -772,14 +780,14 @@
       // CSV is the one a user can open in a spreadsheet and edit by hand.
       '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
       '</div>';
-    var body = tools;
+    var rows = '';
     for (var i = 0; i < mine.length; i++) {
       var meal = mine[i];
       if (!meal || !meal.id) continue;
       var name = _mealName(meal) || (meal.en && meal.en.name) || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
       var kcal = Math.round(Number(meal.kcal) || 0);
       var grams = Math.round(Number(meal.grams) || 0);
-      body += '<div class="hnp-lib-row' + (_selectedMealId === meal.id ? ' is-selected' : '') + '"' +
+      rows += '<div class="hnp-lib-row' + (_selectedMealId === meal.id ? ' is-selected' : '') + '"' +
         ' data-lib-row="1" data-lib-name="' + _esc(name.toLowerCase()) + '" data-lib-slot="' + _esc(meal.slot || '') + '">' +
         '<button type="button" class="hnp-lib-main" data-hnp-select="' + _esc(meal.id) + '"' +
           ' data-hnp-sel-key="library:' + _esc(meal.id) + '"' +
@@ -806,7 +814,7 @@
             _svgIcon('svgTrash', '✕') + '</button>' +
         '</span></div>';
     }
-    return _cardHtml('library', title, meta, body || _libraryEmptyHtml());
+    return open + tools + rows + '</div>';
   }
 
   /** Is the pack's plugin available on this surface? */
@@ -1877,13 +1885,11 @@
       // before a trip exists. The plan is read-only here — a pick needs a trip
       // to belong to, and inventing one would be a silent write.
       //
-      // Same TABS as the trip surface, minus Shopping (nothing is bought for a
-      // trip that does not exist): Plan holds the simulator and its preview,
-      // My meals is its own tab. It used to be a third card stacked under the
-      // simulator, which made the library "a footnote under the plan" — the
-      // exact shape the trip branch's tab comment says it must not take — and
-      // it left the library empty state's "See recommendations" pointing at a
-      // tab strip that was not there, so that button did nothing.
+      // The plan card holds the preview AND the user's own meals, exactly like
+      // the trip surface: the library is a section of the plan, never a card of
+      // its own. It used to be a third card stacked under the simulator, which
+      // made it "a footnote under the plan", and a tab before that, which hid
+      // the only thing a user without a trip can actually do.
       var simPlan = '';
       if (plan) {
         simPlan = _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'),
@@ -1900,12 +1906,19 @@
           '<div class="hnp-hint hnp-plan-preview">' +
             _esc(_t('panel.hydrationNutrition.simPreviewNote', 'Preview only — plan a trip to add these meals.')) +
           '</div>' +
-          '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
-      } else if (result.reason === 'engine-missing') {
+          '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>' +
+          _libraryHtml());
+      } else {
+        // No preview to show, but the card and the library are still the one
+        // meals surface, so the reason sits above the library rather than
+        // replacing it.
         simPlan = _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'), '',
-          '<div class="hnp-hint">' + _esc(_engineLoad === 'failed'
-            ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
-            : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…')) + '</div>');
+          '<div class="hnp-hint">' + _esc(result.reason === 'engine-missing'
+            ? (_engineLoad === 'failed'
+                ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
+                : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
+            : _t('panel.hydrationNutrition.simFailed', 'Could not build a preview for this scenario.')) + '</div>' +
+          _libraryHtml());
       }
       // The trip's own picks card as a MOCK: same frame, same "0 / target kcal"
       // headline and the same coverage bar, so the no-trip state shows the shape
@@ -1914,27 +1927,28 @@
       // line says the list fills in after a trip exists, not "tap an idea above"
       // (the preview has no add controls).
       var mockChosen = plan ? _chosenHtml(plan, chosen, { mock: true }) : '';
-      // ONE surface, no tab strip: the library now lives in the plan panel,
-      // under the trip's picks, so there is nothing left to switch between
-      // here. As a second tab it hid the only thing a user WITHOUT a trip can
-      // actually do — write a meal — behind a click.
-      h += _panelBodyHtml(_simHtml() + simPlan +
-        '<div class="hnp-col">' + mockChosen + _libraryHtml() + '</div>', 'hnp-body--sim');
+      // ONE surface, no tab strip: My meals is a section of the plan card, so
+      // there is nothing left to switch between here.
+      h += _panelBodyHtml(_simHtml() + simPlan + mockChosen, 'hnp-body--sim');
       return h + _footHtml(slot, chosen, false);
     }
 
     var shopItems = _shopItems(chosen);
-    // TWO tabs, because the panel is two different jobs: MEALS (the plan, this
-    // trip's picks and the user's own library — ONE surface, because adding,
-    // editing and picking a meal are the same job) and SHOPPING (the ingredient
-    // list, walked in a shop). The library used to be a third tab, which meant
-    // writing a meal pulled the plan out from under you and picking a meal from
-    // your own list started a tab switch.
+    // TWO tabs, because the panel is two different jobs: MEALS and SHOPPING (the
+    // ingredient list, walked in a shop). MEALS is ONE card — the plan, this
+    // trip's picks and the user's own library — because adding, editing and
+    // picking a meal are the same job. The library used to be a third tab
+    // (writing a meal pulled the plan out from under you) and then a card beside
+    // the plan (a rival meals surface you had to move between); it is a SECTION
+    // of the plan card now, so there is one meals card and one place to act.
     //
     // Both panels are rendered and the inactive one is `hidden` (not merely
     // styled away): the markup stays one state → one DOM, so a repaint cannot
     // desynchronise the tabs, and assistive tech skips the panel it is not on.
+    // A broken planner still gets a plan card, so the library keeps its home
+    // instead of floating loose in the column.
     var cards = '';
+    var planTitle = _t('panel.hydrationNutrition.planTitle', 'Meal plan');
     if (!plan) {
       // The engine case has two truths now that the panel loads its own copy:
       // still arriving is "loading", only a failed load earns the reload line.
@@ -1943,27 +1957,20 @@
             ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
         : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
-      cards += '<div class="hnp-empty" role="status">' + _esc(why) + '</div>';
+      cards += _cardHtml('plan', planTitle, '',
+        '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' + _libraryHtml());
     } else {
-      cards += _cardHtml('plan', _t('panel.hydrationNutrition.planTitle', 'Meal plan'), '',
-        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
+      cards += _cardHtml('plan', planTitle, '',
+        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>' + _libraryHtml());
     }
-    // The right column is ONE grid item — a stack of cards — not two cards
-    // dropped into two grid rows. The plan is much taller than the picks card,
-    // so row 2 would start where the PLAN's height ends: MEASURED that way, the
-    // library sat at y=688 under a 225px void.
-    //
     // The trip's PICKS are the user's own state, not the planner's output: a
     // planner that failed (or is still loading) must not take the trip's meals
     // away with it. The card renders without a plan — no coverage bar, no
     // target — so the picks, their steppers and the clear action all stay
     // reachable. It is only shown when the trip actually owns something: an
     // empty card next to an error says nothing.
-    var side = '';
-    if (plan) side += _chosenHtml(plan, chosen);
-    else if (_tripMealCount() > 0) side += _chosenHtml(null, chosen);
-    side += _libraryHtml();
-    cards += '<div class="hnp-col">' + side + '</div>';
+    if (plan) cards += _chosenHtml(plan, chosen);
+    else if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen);
     // The shopping tab only exists when it can say something; with a broken
     // planner and nothing picked it would be a tab of guidance for a step that
     // is blocked.
