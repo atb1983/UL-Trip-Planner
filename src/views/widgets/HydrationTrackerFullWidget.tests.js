@@ -104,6 +104,12 @@ vm.createContext(sandbox);
 vm.runInContext(source, sandbox);
 
 const calculate = window.HydrationScenarioCalculator.calculate;
+// The bridge is what classic surfaces read the scenario through, and the meal
+// planner's simulator plans the USER's body through it: a bridge without this
+// reader silently plans a default stranger.
+if (typeof window.HydrationScenarioCalculator.readProfileBody !== 'function') {
+  throw new Error('HydrationScenarioCalculator must publish readProfileBody');
+}
 let passed = 0;
 let failed = 0;
 function assert(condition, message) {

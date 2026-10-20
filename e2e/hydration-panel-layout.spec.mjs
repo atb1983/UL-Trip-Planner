@@ -478,11 +478,34 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const sim = page.locator('.hnp-card--sim');
     await expect(sim).toBeVisible();
     await expect(sim).toContainText('Try a scenario');
-    // The no-trip state is honest about the other four targets (dashes)…
-    await expect(page.locator('.hnp-hero-stat-val').first()).toHaveText('—');
-    // …while the simulator states its own numbers, with their unit.
+    // The hero's four targets are the SIMULATOR's numbers, not dashes: the
+    // banner used to sit empty while the card below computed the same totals.
+    const hero = page.locator('.hnp-hero-stat-val');
+    await expect(hero).toHaveCount(4);
+    const heroBefore = await hero.allTextContents();
+    expect(heroBefore.every((v) => v.trim() !== '—'),
+      `every hero target carries a number (got ${JSON.stringify(heroBefore)})`).toBe(true);
+    expect(heroBefore[0]).toMatch(/^[\d.]+ L$/);
+    // Turning a scenario dial moves those numbers: the hero is not a stale
+    // snapshot of the defaults.
+    await page.locator('[data-hnp-pill="people"]').click();
+    await page.locator('[data-hnp-sim="people"][data-hnp-sim-value="3"]').click();
+    await expect.poll(async () => (await hero.allTextContents())[0]).not.toBe(heroBefore[0]);
+    // The simulator states its own per-person, per-day numbers, with their unit.
     await expect(sim).toContainText('kcal a day, per person');
-    await expect(sim).toContainText('kg of food to carry');
+    await expect(sim).toContainText('L a day, per person');
+    // …and NOT the food weight the hero above already states (one fact, one place).
+    await expect(sim).not.toContainText('kg of food to carry');
+    // The scenario dials are the ENGINE's whole vocabulary, not a subset: a walk
+    // is a real trip, and so is the top effort band. Each pill is toggled shut
+    // again so the popover cannot swallow the clicks below.
+    await page.locator('[data-hnp-pill="activity"]').click();
+    await expect(page.locator('[data-hnp-sim="activity"][data-hnp-sim-value="walk"]')).toBeVisible();
+    await page.locator('[data-hnp-pill="activity"]').click();
+    await expect(page.locator('#hnp-picker-activity')).not.toHaveClass(/open/);
+    await page.locator('[data-hnp-pill="intensity"]').click();
+    await expect(page.locator('[data-hnp-sim="intensity"][data-hnp-sim-value="veryHard"]')).toBeVisible();
+    await page.locator('[data-hnp-pill="intensity"]').click();
 
     // A real plan with the SAME controls as a planned trip: its picks belong to
     // the draft bucket, so there is nothing read-only about it.
@@ -572,16 +595,18 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     // Changing the length re-derives the scenario: the per-DAY plate stays the
     // same (that is what a daily figure means), while the food to CARRY grows.
+    // The carry total is the HERO's "Food to pack" pill — the sim card states
+    // only the two per-day figures, so the same weight is not printed twice.
     // The controls are the Gear Optimizer's pills: the pill OPENS the picker
     // that holds the choices, and the choice itself is an option card.
-    const foodBefore = await sim.locator('.hnp-sim-stat strong').nth(2).textContent();
+    const foodBefore = await hero.nth(3).textContent();
     await sim.locator('#hnp-pill-days').click();
     await expect(sim.locator('#hnp-picker-days')).toHaveClass(/open/);
     await expect(sim.locator('#hnp-pill-days')).toHaveAttribute('aria-expanded', 'true');
     await sim.locator('#hnp-picker-days [data-hnp-sim="days"][data-hnp-sim-value="5"]').click();
     await expect(sim.locator('#hnp-pill-days-val')).toHaveText('5 days');
     await expect(sim.locator('#hnp-picker-days [data-hnp-sim="days"][data-hnp-sim-value="5"]')).toHaveClass(/active/);
-    await expect.poll(async () => sim.locator('.hnp-sim-stat strong').nth(2).textContent()).not.toBe(foodBefore);
+    await expect.poll(async () => hero.nth(3).textContent()).not.toBe(foodBefore);
     // A real daily figure, not a trip total wearing a "per day" label.
     await expect(sim.locator('.hnp-sim-stat strong').first()).toHaveText(/^\d{1,2}(,\d{3})?$/);
 
@@ -940,17 +965,19 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
     await expect(page.locator('#hnp-tab-shop .hnp-progress'), 'the list states its progress').toBeVisible();
 
-    const first = page.locator('#hnp-tab-shop .hnp-shop-main').first();
+    const shop = page.locator('#hnp-tab-shop .hnp-card--shop');
+    const first = shop.locator('.hnp-shop-main').first();
     await expect(first).toHaveAttribute('aria-pressed', 'false');
-    const key = await first.getAttribute('data-hnp-got');
+    const name = (await first.locator('.hnp-row-name').innerText()).split('\n')[0].trim();
     await first.click();
-    // The ticked item MOVES to the bought group, so the assertion follows the
-    // item (its key), not its position.
-    await expect(page.locator('#hnp-tab-shop .hnp-shop-main[data-hnp-got="' + key + '"]'),
-      'tapping the item ticks it off').toHaveAttribute('aria-pressed', 'true');
-    const caption = await page.locator('#hnp-tab-shop .hnp-progress-meta').innerText();
-    expect(caption, 'the bar counts what is bought of the total').toMatch(/1\s*\/\s*2/);
-    await expect(page.locator('#hnp-tab-shop .hnp-row--got'), 'the bought item keeps a row').toHaveCount(1);
+    // Ticking a row IS putting it in the cupboard: there is no separate bought
+    // state, so the row moves to the pantry column and the list loses it.
+    await expect(shop.locator('.hnp-row', { hasText: name }),
+      'the ticked item leaves the list').toHaveCount(0);
+    await expect(page.locator('#hnp-tab-shop .hnp-card--pantry .hnp-row', { hasText: name }),
+      'and appears on the pantry shelf').toHaveCount(1);
+    const caption = await page.locator('#hnp-tab-shop .hnp-card--shop .hnp-progress-meta').innerText();
+    expect(caption, 'the bar counts what is in the pantry of the total').toMatch(/1\s*\/\s*2/);
   });
 
   test('the pantry answers “can I make this?” on the plan row', async ({ page }) => {
@@ -968,7 +995,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // Mark one line as already owned in the Shopping tab…
     await page.locator('#hnp-tabbtn-shop').click();
     const oats = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Rolled oats' }).first();
-    await oats.locator('[data-hnp-own]').click();
+    // The row itself is also a tick target, so aim at the labelled pill.
+    await oats.locator('.hnp-row-acts [data-hnp-own]').click();
     await expect(page.locator('#hnp-tab-shop .hnp-shop-box--owned'),
       'the item moves to “already own”').toHaveCount(1);
 
@@ -980,7 +1008,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // Owning the last line turns the row green and says so in words.
     await page.locator('#hnp-tabbtn-shop').click();
     const almonds = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Almonds' }).first();
-    await almonds.locator('[data-hnp-own]').click();
+    await almonds.locator('.hnp-row-acts [data-hnp-own]').click();
     await page.locator('#hnp-tabbtn-plan').click();
     await expect(chip).toHaveText('All in your cupboard');
     await expect(chip).toHaveClass(/is-ready/);

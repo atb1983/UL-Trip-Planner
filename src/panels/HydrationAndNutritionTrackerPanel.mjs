@@ -183,6 +183,8 @@
               normalizeScenario: mod.normalizeScenario,
               tripDraftScenario: mod.tripDraftScenario,
               readTripDraftScenario: mod.readTripDraftScenario,
+              // The simulator plans the USER's body, not a default stranger.
+              readProfileBody: mod.readProfileBody,
               activities: mod.ACTIVITIES,
               intensities: mod.INTENSITIES,
               temperatures: mod.TEMPERATURES
@@ -542,6 +544,10 @@
    * edges from it), and companions are ordinary selected participants so the
    * party totals are real rather than a multiplier someone invented here.
    * Returns null when the engine is not loaded — the card then stays hidden.
+   *
+   * The BODY comes from the user's profile, exactly as `tripDraftScenario`
+   * reads it: a simulator that assumed a 70 kg stranger planned a different trip
+   * from the one the user would create, which is the one promise this card makes.
    */
   function _simScenario() {
     try {
@@ -551,6 +557,10 @@
       for (var i = 1; i < _simPeople; i++) {
         participants.push({ id: 'sim-' + i, name: 'Companion ' + i, selected: true, weight: 68 });
       }
+      var body = {};
+      try {
+        if (typeof calc.readProfileBody === 'function') body = calc.readProfileBody() || {};
+      } catch (_) { body = {}; }
       // `calculate` normalizes its own input, and `normalizeScenario` DROPS
       // fields it does not model — `resupplyDays` among them. Passing the
       // normalized copy therefore lost the day count and planned every scenario
@@ -561,7 +571,13 @@
         activity: _simActivity,
         intensity: _simIntensity,
         temperature: _simTemp,
-        participants: participants
+        participants: participants,
+        // Absent fields stay absent (the engine keeps its flat rate); a
+        // malformed profile already reads as `null` there.
+        userWeight: body.weight || undefined,
+        userHeight: body.height || undefined,
+        userAge: body.age || undefined,
+        userSex: body.sex || undefined
       });
     } catch (_) { return null; }
   }
@@ -1085,13 +1101,15 @@
     // read as peers. The forward actions (add to trip, pin) stay visible; the
     // rest live behind ⋯ with their own labels.
     var menuItems = '';
-    menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
-      '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>';
-    // Adopting a recommendation into the library is a DIFFERENT action from
-    // duplicating one of your own meals: the bundled meal keeps its (possibly
-    // translated) name, and the user gains something they can edit. Without
-    // this the only route was Plan → add → My meals → duplicate.
-    if (!meal.userOwned) {
+    // ONE library action per ownership, exactly as the row's ⋯ menu reads:
+    // Duplicate is for a meal you own (it makes "X (copy)"); a bundled one is
+    // ADOPTED with Save to My meals, which keeps its own (possibly translated)
+    // name. Both used to sit in every pane, so a recommendation offered two
+    // near-identical buttons whose only difference was the word "(copy)".
+    if (meal.userOwned) {
+      menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
+        '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>';
+    } else {
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
         '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
     }
@@ -1153,7 +1171,8 @@
    * The four targets live in the hero as pills instead of in their own
    * "What this trip needs" card: they were the first thing on the surface
    * and the card cost a whole block of vertical space between the title and
-   * the meal plan. One banner now states the trip's numbers.
+   * the meal plan. One banner now states the scenario's numbers — the trip's
+   * when there is one, the simulator's otherwise.
    */
   function _heroHtml(sub, scen) {
     var water = scen ? Number(scen.totalWater || 0).toFixed(1) + ' L' : '—';
@@ -1904,7 +1923,6 @@
     };
     add(M.getSelection);
     add(M.getPantry);
-    add(M.getShopping);
     return count;
   }
 
@@ -2075,34 +2093,37 @@
    * cupboard" — so they get the same shape. .hnp-body's grid places the two
    * cards; stacked, the list comes first (the thing you act on in the shop).
    */
-  function _shopHtml(items, pantry, shopping) {
-    var tripKey = _tripKey();
+  function _shopHtml(items, pantry) {
     var need = [];
-    var got = [];
-    var owned = [];
+    var shelf = [];
     for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (pantry[it.key]) owned.push(it);
-      else if (shopping[it.key] === 'got') got.push(it);
-      else need.push(it);
+      if (pantry[items[i].key]) shelf.push(items[i]);
+      else need.push(items[i]);
     }
-    var total = items.length - owned.length;
-    var meta = total ? '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.shopProgress', '{got} of {total} bought')
-      .replace('{got}', String(got.length)).replace('{total}', String(total))) + '</strong>' : '';
+    // ONE state for "I have this": the pantry. A bought item IS owned, so the
+    // list is simply the items not on the shelf — there is no separate check
+    // mark that could disagree with the cupboard. (There used to be: the list
+    // said "everything bought" while the Pantry card said "nothing here yet".)
+    var total = items.length;
+    var have = shelf.length;
+    // NO card-head count here: the bar below already states "N / M in your
+    // pantry" with an accessible name, and the head repeated that sentence one
+    // line above it. The shelf keeps its own count because nothing else states it.
+    var meta = '';
     // Same bar as the picks card: the list's progress is a line you can read at
     // a glance from across the aisle instead of arithmetic on "7 of 19".
-    var gotPct = total > 0 ? Math.round((got.length / total) * 100) : 0;
-    var gotFill = Math.max(0, Math.min(100, gotPct));
-    var gotTone = gotPct >= 100 ? ' is-full' : (gotPct >= 50 ? '' : ' is-low');
+    var havePct = total > 0 ? Math.round((have / total) * 100) : 0;
+    var haveFill = Math.max(0, Math.min(100, havePct));
+    var haveTone = havePct >= 100 ? ' is-full' : (havePct >= 50 ? '' : ' is-low');
     var progress = total
-      ? '<div class="hnp-progress' + gotTone + '" role="img" aria-label="' +
-          _esc(_t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items bought')
-            .replace('{got}', String(got.length)).replace('{total}', String(total))) + '">' +
-          '<span class="hnp-progress-fill" style="--hnp-pct:' + gotFill + '%"></span>' +
+      ? '<div class="hnp-progress' + haveTone + '" role="img" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items in your pantry')
+            .replace('{got}', String(have)).replace('{total}', String(total))) + '">' +
+          '<span class="hnp-progress-fill" style="--hnp-pct:' + haveFill + '%"></span>' +
         '</div>' +
         '<div class="hnp-progress-meta">' +
-          '<span class="hnp-progress-pct">' + got.length + '<span class="hnp-progress-of"> / ' + total + '</span></span>' +
-          '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'bought')) + '</span>' +
+          '<span class="hnp-progress-pct">' + have + '<span class="hnp-progress-of"> / ' + total + '</span></span>' +
+          '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'in your pantry')) + '</span>' +
         '</div>'
       : '';
     var h = progress;
@@ -2113,54 +2134,54 @@
         '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals and their ingredients show up here.')) + '</div>');
     }
     /**
-     * One item. The icon + name is a TOGGLE for "bought" (tick it off by
-     * tapping the item, not by aiming at a 30px pill at the far edge), and the
-     * explicit pill stays beside it for the same action. `aria-pressed` lives
-     * on the control that was tapped, which is what the handler reads back.
-     * Owned rows are not toggles: they are not on the list at all.
+     * One item. On the LIST the icon + name is a TOGGLE for "I have this"
+     * (tick it by tapping the item, not by aiming at a 30px pill at the far
+     * edge) and the explicit "I own this" pill stays beside it for the same
+     * action; `aria-pressed` lives on the control that was tapped, which is
+     * what the handler reads back. A row on the SHELF is not a toggle — its one
+     * action is Put back.
      */
     function row(it, state) {
       var ownedRow = state === 'owned';
-      var gotRow = state === 'got';
-      var gotAttrs = ' data-hnp-got="' + _esc(it.key) + '" aria-pressed="' + (gotRow ? 'true' : 'false') + '"';
-      var gotLabel = gotRow
-        ? _t('panel.hydrationNutrition.unmarkAria', 'Put {name} back on the list').replace('{name}', it.label)
-        : _t('panel.hydrationNutrition.gotAria', 'Mark {name} as bought').replace('{name}', it.label);
+      var ownLabel = _t('panel.hydrationNutrition.ownAria', 'I already own {name}').replace('{name}', it.label);
+      var sub = ownedRow
+        ? _t('panel.hydrationNutrition.ownedSub', 'In your cupboard — not on the list')
+        : _t('panel.hydrationNutrition.itemFrom', 'for {meal}').replace('{meal}', it.meal);
       var main = ownedRow
         ? '<span class="hnp-shop-main">' +
             '<span class="hnp-shop-box hnp-shop-box--owned" aria-hidden="true">🏠</span>' +
             '<span class="hnp-row-name">' + _esc(it.label) +
-              '<span class="hnp-row-sub">' + _esc(_t('panel.hydrationNutrition.ownedSub', 'In your cupboard — not on the list')) + '</span></span>' +
+              '<span class="hnp-row-sub">' + _esc(sub) + '</span></span>' +
           '</span>'
-        : '<button type="button" class="hnp-shop-main"' + gotAttrs +
-            ' aria-label="' + _esc(gotLabel) + '" title="' + _esc(gotLabel) + '">' +
-            '<span class="hnp-shop-box" aria-hidden="true">' + (gotRow ? '✓' : '') + '</span>' +
+        : '<button type="button" class="hnp-shop-main" data-hnp-own="' + _esc(it.key) + '"' +
+            ' aria-pressed="false"' +
+            ' aria-label="' + _esc(ownLabel) + '" title="' + _esc(ownLabel) + '">' +
+            '<span class="hnp-shop-box" aria-hidden="true"></span>' +
             '<span class="hnp-row-name">' + _esc(it.label) +
-              '<span class="hnp-row-sub">' + _esc(_t('panel.hydrationNutrition.itemFrom', 'for {meal}').replace('{meal}', it.meal)) + '</span></span>' +
+              '<span class="hnp-row-sub">' + _esc(sub) + '</span></span>' +
           '</button>';
-      return '<div class="hnp-row hnp-row--shop' + (ownedRow ? ' hnp-row--owned' : (gotRow ? ' hnp-row--got' : '')) + '">' +
+      return '<div class="hnp-row hnp-row--shop' + (ownedRow ? ' hnp-row--owned' : '') + '">' +
         main +
         '<span class="hnp-row-acts">' +
           (ownedRow
             ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-own="' + _esc(it.key) + '"' +
                 ' aria-pressed="true" aria-label="' +
-                _esc(_t('panel.hydrationNutrition.ownAria', 'I already own {name}').replace('{name}', it.label)) + '">' +
+                _esc(_t('panel.hydrationNutrition.unmarkAria', 'Put {name} back on the list').replace('{name}', it.label)) + '">' +
                 _esc(_t('panel.hydrationNutrition.putBack', 'Put back')) + '</button>'
-            : '<button type="button" class="hnp-btn' + (gotRow ? ' hnp-btn--quiet' : '') + '"' + gotAttrs +
-                ' aria-label="' + _esc(gotLabel) + '">' +
-                _esc(gotRow ? _t('panel.hydrationNutrition.got', 'Got it') : _t('panel.hydrationNutrition.need', 'To buy')) + '</button>' +
-              '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-own="' + _esc(it.key) + '"' +
-                ' aria-pressed="false" aria-label="' +
-                _esc(_t('panel.hydrationNutrition.ownAria', 'I already own {name}').replace('{name}', it.label)) + '">' +
+            : '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-own="' + _esc(it.key) + '"' +
+                ' aria-pressed="false" aria-label="' + _esc(ownLabel) + '">' +
                 _esc(_t('panel.hydrationNutrition.own', 'I own this')) + '</button>') +
         '</span></div>';
     }
     // ── The LIST ───────────────────────────────────────────────────────────
     // Only when there is something to shop for. A list where every line is
     // already in the cupboard is a DONE list, not an empty one, and it says so
-    // instead of showing a toolbar over nothing.
-    if (!total) {
-      h += '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.shopAllOwned', 'Everything this trip needs is already in your pantry — nothing to buy.')) + '</div>';
+    // instead of showing a toolbar over nothing — with the one undo it needs.
+    if (!need.length) {
+      h += '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
+        _esc(_t('panel.hydrationNutrition.shopAllDone', 'Everything on this list is in your pantry.')) +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
+          _esc(_t('panel.hydrationNutrition.shopReset', 'Start the list over')) + '</button></div>';
     } else {
       // Actions that belong to the LIST, not to a row.
       h += '<div class="hnp-shop-tools">' +
@@ -2168,10 +2189,8 @@
           '📋 ' + _esc(_t('panel.hydrationNutrition.copyList', 'Copy list')) + '</button>' +
         '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-list="1">' +
           '⬇ ' + _esc(_t('panel.hydrationNutrition.exportList', 'Export CSV')) + '</button>' +
-        (need.length
-          ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-buy-all="1">' +
-              '✓ ' + _esc(_t('panel.hydrationNutrition.buyAll', 'Mark all bought')) + '</button>'
-          : '') +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-buy-all="1">' +
+          '✓ ' + _esc(_t('panel.hydrationNutrition.buyAll', 'Mark all bought')) + '</button>' +
         '</div>';
       // Aisle order inside the "to buy" block: the list is walked in the shop,
       // so grouping by where the ingredient lives is the useful order.
@@ -2190,38 +2209,23 @@
           '<span class="hnp-shop-group-count">' + byAisle[key].length + '</span></div>' +
           byAisle[key].map(function (it) { return row(it, 'need'); }).join('');
       }
-      // Nothing left to buy: say so, and give the list its own undo — "mark all
-      // bought" had no way back, so a mid-shop list could only be cleared one
-      // row at a time.
-      if (!need.length && got.length) {
-        h += '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
-          _esc(_t('panel.hydrationNutrition.shopAllDone', 'Everything on this list is bought.')) +
-          '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
-            _esc(_t('panel.hydrationNutrition.shopReset', 'Start the list over')) + '</button></div>';
-      }
-      if (got.length) {
-        h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">✓</span>' +
-          '<span class="hnp-shop-group-name">' +
-          _esc(_t('panel.hydrationNutrition.shopBought', 'Bought')) + '</span>' +
-          '<span class="hnp-shop-group-count">' + got.length + '</span></div>' +
-          got.map(function (it) { return row(it, 'got'); }).join('');
-      }
     }
+
     // ── The PANTRY (the other column) ──────────────────────────────────────
     // The shelf is a column of its own, not a group inside the shop: it answers
     // the other question ("can I make this already?") and it has its own one
     // action, Put back. An empty shelf says how to fill it — otherwise the
-    // column reads as a feature that is not working.
-    var pantryMeta = owned.length
-      ? '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.pantryCount', '{n} items')
-          .replace('{n}', String(owned.length))) + '</strong>'
-      : '';
-    var pantryBody = owned.length
+    // column reads as a feature that is not working. Every item on it is there
+    // for the same reason now: the user has it (bought here or at home).
+    // No head count: the one group heading below carries the same number, and
+    // the list card has no head count either — the two columns read alike.
+    var pantryMeta = '';
+    var pantryBody = shelf.length
       ? '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">🏠</span>' +
           '<span class="hnp-shop-group-name">' +
-          _esc(_t('panel.hydrationNutrition.shopOwned', 'Already own')) + '</span>' +
-          '<span class="hnp-shop-group-count">' + owned.length + '</span></div>' +
-          owned.map(function (it) { return row(it, 'owned'); }).join('') +
+          _esc(_t('panel.hydrationNutrition.shopOwned', 'In your cupboard')) + '</span>' +
+          '<span class="hnp-shop-group-count">' + shelf.length + '</span></div>' +
+          shelf.map(function (it) { return row(it, 'owned'); }).join('') +
           '<div class="hnp-footnote hnp-footnote--inset">' + _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) + '</div>'
       : '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.pantryEmpty', 'Nothing here yet — tap “I own this” on a list item and it moves here, off the shop.')) + '</div>';
     return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta, h)
@@ -2357,7 +2361,11 @@
       if (_simTemp === temps[t][0]) { tempValue = temps[t][2]; tempIco = temps[t][1]; }
     }
     // ── Activity: what the party is doing ──────────────────────────
+    // FOUR options, the same four the Trip Designer and the engine's ACTIVITIES
+    // table carry (a walker could not simulate their own trip before, because
+    // `walk` was the one activity this card omitted).
     var acts = [
+      ['walk', '🚶', _t('panel.hydrationNutrition.simWalk', 'Walk'), _t('panel.hydrationNutrition.simWalkDesc', 'On foot, no pack')],
       ['hike', '🥾', _t('panel.hydrationNutrition.simHike', 'Hike'), _t('panel.hydrationNutrition.simHikeDesc', 'Walking with a pack')],
       ['run', '🏃', _t('panel.hydrationNutrition.simRun', 'Run'), _t('panel.hydrationNutrition.simRunDesc', 'Running')],
       ['cycle', '🚴', _t('panel.hydrationNutrition.simCycle', 'Cycle'), _t('panel.hydrationNutrition.simCycleDesc', 'Cycling')]
@@ -2370,10 +2378,14 @@
       if (_simActivity === acts[a][0]) { actValue = acts[a][2]; actIco = acts[a][1]; }
     }
     // ── Intensity: how hard that activity is ───────────────────────
+    // FOUR bands, the engine's own list (`INTENSITIES`): the missing top band was
+    // `veryHard`, which is what the app's shared effort grade gives a run — so
+    // the old three-choice dial could not reproduce a run's real estimate.
     var efforts = [
       ['easy', _t('panel.hydrationNutrition.simEasy', 'Easy'), _t('panel.hydrationNutrition.simEasyDesc', 'Easy effort')],
       ['moderate', _t('panel.hydrationNutrition.simModerate', 'Moderate'), _t('panel.hydrationNutrition.simModerateDesc', 'Moderate effort')],
-      ['hard', _t('panel.hydrationNutrition.simHard', 'Hard'), _t('panel.hydrationNutrition.simHardDesc', 'Hard effort')]
+      ['hard', _t('panel.hydrationNutrition.simHard', 'Hard'), _t('panel.hydrationNutrition.simHardDesc', 'Hard effort')],
+      ['veryHard', _t('panel.hydrationNutrition.simVeryHard', 'Very hard'), _t('panel.hydrationNutrition.simVeryHardDesc', 'All-out effort')]
     ];
     var effortOpts = '';
     var effortValue = efforts[1][1];
@@ -2394,8 +2406,10 @@
     }
 
     // The live numbers: what ONE person eats and drinks a day, plus the food the
-    // whole party carries. The same three facts the trip hero shows, scoped to
-    // the party so a group is not silently planned as one person.
+    // TWO per-person, per-day numbers. Food weight is deliberately NOT repeated
+    // here: the hero above already states the party's "Food to pack" from this
+    // same scenario, and the same number twice in two labels (kg to carry /
+    // Food to pack) is not a second fact.
     var stats = '';
     if (scen && isFinite(Number(scen.totalCalories))) {
       // The scenario's totals are for the WHOLE trip and party, so a "per day,
@@ -2405,7 +2419,6 @@
       var people = Math.max(1, _simPeople);
       var perPerson = Math.round(Number(scen.totalCalories) / days / people);
       var perPersonWater = (Number(scen.totalWater) / days / people).toFixed(1);
-      var food = (Number(scen.foodKg) || 0).toFixed(2);
       var stat = function (icon, value, label) {
         return '<span class="hnp-sim-stat"><span aria-hidden="true">' + icon + '</span>' +
           '<strong>' + _esc(value) + '</strong> <span>' + _esc(label) + '</span></span>';
@@ -2413,16 +2426,18 @@
       stats = '<div class="hnp-sim-stats">' +
         stat('🔥', perPerson.toLocaleString(), _t('panel.hydrationNutrition.simKcalDay', 'kcal a day, per person')) +
         stat('💧', perPersonWater, _t('panel.hydrationNutrition.simLitresDay', 'L a day, per person')) +
-        stat('🎒', food, _t('panel.hydrationNutrition.simFoodKg', 'kg of food to carry')) +
         '</div>';
     }
 
-    // The ANSWER comes first: the three live numbers sit under the hint, and
-    // the controls that change them sit below — a reader opens the card, sees
-    // what they would eat, and only then starts turning dials.
+    // The ANSWER comes first: the live numbers sit under the hint, and the
+    // controls that change them sit below — a reader opens the card, sees what
+    // they would eat, and only then starts turning dials.
     var body = '<div class="hnp-sim">' +
+      // The fallback is the dictionary's own English line: a partial boot shows
+      // this string, and a stale one here ("nothing is saved") was a claim the
+      // store disagrees with — the picks travel to the real trip.
       '<p class="hnp-sim-hint">' + _esc(_t('panel.hydrationNutrition.simHint',
-        'No trip yet? Change the scenario and the meal plan below follows. Nothing here is saved.')) + '</p>' +
+        'No trip yet? Change the scenario and the targets and the plan below follow it. Pick meals and they come with you when you plan the trip.')) + '</p>' +
       stats +
       '<div class="sim-pills-row">' +
         simPill('days', '📅', _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
@@ -2437,29 +2452,31 @@
 
   function _bodyHtml(slot) {
     var hasTrip = _hasTrip();
-    // With no trip there is nothing to take a scenario FROM: the plan uses the
-    // simulator's own, and computing the DEFAULTS scenario here only to hide it
-    // would be work whose result is deliberately discarded.
-    var scen = hasTrip ? _scenario() : null;
+    // No trip -> the SIMULATOR's scenario: the same one the plan below is
+    // derived from. The hero's four numbers are the live answer to the
+    // scenario's dials. They used to be dashes in this state, so the banner sat
+    // blank while the simulator underneath computed the very same totals — two
+    // surfaces disagreeing about one scenario.
+    var scen = hasTrip ? _scenario() : _simScenario();
     var result = _planResult();
     var plan = result.plan;
     var tripKey = _tripKey();
     var M = _meals();
     var chosen = M ? M.getSelection(tripKey) : {};
     var pantry = M ? M.getPantry(tripKey) : {};
-    var shopping = M ? M.getShopping(tripKey) : {};
     // The sub-line speaks ONLY about the trip, and the TRIP is the first
     // question: without one there is no basis to state, whatever the defaults
     // scenario happens to compute.
     var sub = '';
     if (!hasTrip) {
-      sub = _t('panel.hydrationNutrition.basisNoTrip', 'No trip plan yet — set a destination and dates in the Trip Designer and these targets fill in.');
+      sub = _t('panel.hydrationNutrition.basisNoTrip', 'No trip plan yet — change the scenario below and these targets follow it.');
     } else if (plan && plan.kcalPerDay > 0) {
       sub = _t('panel.hydrationNutrition.basis', 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.').replace('{kcal}', String(plan.kcalPerDay));
     }
-    // Hero banner (Gear Closet shape) with the four targets as pills. They
-    // come from THIS trip's scenario or they are not targets at all.
-    var h = _heroHtml(sub, hasTrip ? scen : null);
+    // Hero banner (Gear Closet shape) with the four targets as pills. In BOTH
+    // states they come from the scenario the plan below is built on: this
+    // trip's, or the simulator's when there is no trip.
+    var h = _heroHtml(sub, scen);
 
     // ── ONE body for both states ───────────────────────────────────────────
     // The no-trip state is not a different panel: it is the same panel with a
@@ -2513,7 +2530,7 @@
     // is blocked.
     var showShop = !!(plan || shopItems.length);
     var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
-    var shopCards = showShop ? _shopHtml(shopItems, pantry, shopping) : '';
+    var shopCards = showShop ? _shopHtml(shopItems, pantry) : '';
     // Both panels are rendered and the inactive one is `hidden` (not merely
     // styled away): the markup stays one state → one DOM, so a repaint cannot
     // desynchronise the tabs, and assistive tech skips the panel it is not on.
@@ -2557,10 +2574,9 @@
     if (shopCards) {
       var tripKey = _tripKey();
       var pantry = M ? M.getPantry(tripKey) : {};
-      var shopping = M ? M.getShopping(tripKey) : {};
       var items = _shopItems(chosen);
       for (var s = 0; s < items.length; s++) {
-        if (!pantry[items[s].key] && shopping[items[s].key] !== 'got') shopLeft++;
+        if (!pantry[items[s].key]) shopLeft++;
       }
     }
     var tab = function (name, label, badge) {
@@ -2580,7 +2596,10 @@
       // the user's own library, so naming it after one of the three would send
       // them looking for a tab that no longer exists.
       tab('plan', _t('panel.hydrationNutrition.mealsTab', 'Meals'), served ? String(served) : '') +
-      (shopCards ? tab('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), shopLeft ? String(shopLeft) : '') : '') +
+      // The tab is BOTH cards it opens (the buy list and the shelf): a purchase
+      // lands on the shelf, so naming the tab after the list alone hid where the
+      // thing the shopper just ticked had gone.
+      (shopCards ? tab('shop', _t('panel.hydrationNutrition.shopTab', 'Shopping list / Pantry'), shopLeft ? String(shopLeft) : '') : '') +
       '</div>';
   }
 
@@ -3170,7 +3189,7 @@
       var focused = (typeof document !== 'undefined' && document) ? document.activeElement : null;
       var focusKey = null;
       if (focused && slotEl.contains(focused) && focused.getAttribute) {
-        var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-pack', 'data-hnp-got', 'data-hnp-own'];
+        var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-pack', 'data-hnp-own'];
         for (var i = 0; i < attrs.length; i++) {
           var v = focused.getAttribute(attrs[i]);
           if (v) { focusKey = '[' + attrs[i] + '="' + v.replace(/"/g, '\\"') + '"]'; break; }
@@ -3456,11 +3475,10 @@
         var expStore = _meals();
         var expChosen = expStore ? expStore.getSelection(tripKey) : {};
         var expPantry = expStore ? expStore.getPantry(tripKey) : {};
-        var expShop = expStore ? expStore.getShopping(tripKey) : {};
         var rowsCsv = [['item', 'for meal', 'status']];
         _shopItems(expChosen).forEach(function (it) {
-          var status = expPantry[it.key] ? 'owned' : (expShop[it.key] === 'got' ? 'bought' : 'to buy');
-          rowsCsv.push([it.label, it.meal, status]);
+          // Two states, because the app has two: in the cupboard, or still to buy.
+          rowsCsv.push([it.label, it.meal, expPantry[it.key] ? 'owned' : 'to buy']);
         });
         var csv = rowsCsv.map(function (r) {
           return r.map(function (cell) { return '"' + String(cell || '').replace(/"/g, '""') + '"'; }).join(',');
@@ -3472,9 +3490,12 @@
         var resetStore = _meals();
         if (!resetStore) return;
         var resetChosen = resetStore.getSelection(tripKey);
+        // "Start the list over" means "I am doing this shop again": every item
+        // goes back on the list, so the shelf is cleared for this trip's items.
+        var resetPantry = resetStore.getPantry(tripKey) || {};
         withStore(function () {
           _shopItems(resetChosen).forEach(function (it) {
-            resetStore.setShoppingItem(tripKey, it.key, 'need');
+            if (resetPantry[it.key]) resetStore.setPantryItem(tripKey, it.key, false);
           });
         });
         refresh();
@@ -3485,11 +3506,12 @@
         if (!allStore) return;
         var allChosen = allStore.getSelection(tripKey);
         var allPantry = allStore.getPantry(tripKey);
-        var allShop = allStore.getShopping(tripKey);
         withStore(function () {
           _shopItems(allChosen).forEach(function (it) {
-            if (allPantry[it.key] || allShop[it.key] === 'got') return;
-            allStore.setShoppingItem(tripKey, it.key, 'got');
+            if (allPantry[it.key]) return;
+            // Bought everything on the list: that IS the shelf, not a second
+            // "ticked" state beside it.
+            allStore.setPantryItem(tripKey, it.key, true);
           });
         });
         refresh();
@@ -3660,15 +3682,9 @@
         refresh();
         return;
       }
-      var gotBtn = target.closest('[data-hnp-got]');
-      if (gotBtn) {
-        var gotKey = gotBtn.getAttribute('data-hnp-got');
-        var isGot = gotBtn.getAttribute('aria-pressed') === 'true';
-        var gotStore = _meals();
-        withStore(function () { gotStore.setShoppingItem(tripKey, gotKey, isGot ? 'need' : 'got'); });
-        refresh();
-        return;
-      }
+      // ONE control for "I have this": the pantry. There is no separate bought
+      // state to tick against, so the row toggle and the Put back pill are the
+      // same write in two directions.
       var ownBtn = target.closest('[data-hnp-own]');
       if (ownBtn) {
         var ownKey = ownBtn.getAttribute('data-hnp-own');

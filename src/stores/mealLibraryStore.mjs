@@ -30,8 +30,7 @@
  *     favorites: { [mealId]: true },                                     // bundled + user
  *     dismissed: { [mealId]: true },                                     // bundled, "don't offer this"
  *     selection: { [tripKey]: { [mealId]: count } },                     // per trip
- *     pantry:    { [tripKey]: { [itemKey]: true } },                     // "I own this"
- *     shopping:  { [tripKey]: { [itemKey]: 'need'|'got' } }              // the buy list
+ *     pantry:    { [tripKey]: { [itemKey]: true } }                      // what the user has
  *   }
  *
  * DISMISSED IS A PREFERENCE, NOT A DELETION
@@ -44,17 +43,24 @@
  * clearing one entry — the panel offers exactly that, because a one-way door
  * would be a worse answer than no control at all.
  *
- * THE SHOPPING/PANTRY MAPS ARE PER TRIP TOO
- * -----------------------------------------
+ * THE PANTRY IS PER TRIP, AND IT IS THE ONLY "HAVE IT" STATE
+ * ---------------------------------------------------------
  * Whether the user already has oats in the cupboard is a fact about a TRIP's
  * list, not about the app: the same meal on a different trip is a different
  * shopping decision, and a global "got it" would silently empty the next list.
- * Both maps are keyed by the same `mealTripKey`, so they travel (and are cleared)
- * with the trip they describe.
+ * The map is keyed by the same `mealTripKey`, so it travels (and is cleared)
+ * with the trip it describes.
  *
- * Only 'got' is stored. "Need to buy" is the absence of a state — storing it
- * would double the document to record a default, and an item added to the list
- * since the user last looked is exactly an item with no entry.
+ * "Still to buy" is the absence of an entry — storing it would double the
+ * document to record a default, and an item added to the list since the user
+ * last looked is exactly an item with no entry.
+ *
+ * There is no second `shopping` map. It used to hold `'got'` marks beside this
+ * one, so "I bought it" and "I have it" were two answers to one question and
+ * the list could say "everything bought" while the pantry said "nothing here".
+ * A purchase is ownership: ticking a row off writes THIS map. Documents written
+ * before that change are migrated on read — every `'got'` mark becomes a pantry
+ * entry, and the `shopping` field is dropped by the next write.
  *
  * Item keys are NORMALISED (`normalizeItemKey`): the list is built from the
  * chosen meals' ingredient lines, and the same ingredient written "Olive oil" by
@@ -174,7 +180,7 @@ export function normalizeMeal(raw, idPrefix) {
 }
 
 function emptyState() {
-  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, dismissed: {}, selection: {}, pantry: {}, shopping: {}, days: {} };
+  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, dismissed: {}, selection: {}, pantry: {}, days: {} };
 }
 
 /**
@@ -244,9 +250,8 @@ function readState() {
       }
     }
   }
-  // The two per-trip item maps. An unknown shopping state is DROPPED rather
-  // than coerced: 'need' is the absence of an entry (see the header), so a
-  // stale third state must not become a checkbox that says nothing.
+  // The per-trip shelf. "Still to buy" is the absence of an entry (see the
+  // header), so an unknown value is DROPPED rather than coerced.
   if (parsed.pantry && typeof parsed.pantry === 'object') {
     for (var ptrip in parsed.pantry) {
       if (!Object.prototype.hasOwnProperty.call(parsed.pantry, ptrip)) continue;
@@ -262,20 +267,26 @@ function readState() {
       if (anyOwned) state.pantry[_str(ptrip, 96)] = shelf;
     }
   }
+  // MIGRATION: a document written before "bought is ownership" carries a
+  // `shopping` map whose 'got' marks were the app's second "have it" state.
+  // Every one of them means the user has that item — fold it into the shelf,
+  // so their ticks survive the change instead of vanishing with the field. The
+  // field itself is not copied into `state`, so the next write drops it.
   if (parsed.shopping && typeof parsed.shopping === 'object') {
     for (var strip in parsed.shopping) {
       if (!Object.prototype.hasOwnProperty.call(parsed.shopping, strip)) continue;
       var list = parsed.shopping[strip];
       if (!list || typeof list !== 'object') continue;
-      var cart = {};
-      var anyItem = false;
+      var migrateTrip = _str(strip, 96);
+      if (!migrateTrip) continue;
       for (var skey in list) {
         if (!Object.prototype.hasOwnProperty.call(list, skey)) continue;
         if (list[skey] !== 'got') continue;
         var sk = normalizeItemKey(skey);
-        if (sk) { cart[sk] = 'got'; anyItem = true; }
+        if (!sk) continue;
+        if (!state.pantry[migrateTrip]) state.pantry[migrateTrip] = {};
+        state.pantry[migrateTrip][sk] = true;
       }
-      if (anyItem) state.shopping[_str(strip, 96)] = cart;
     }
   }
   if (parsed.selection && typeof parsed.selection === 'object') {
@@ -332,7 +343,6 @@ function writeState(state) {
       dismissed: state.dismissed || {},
       selection: state.selection || {},
       pantry: state.pantry || {},
-      shopping: state.shopping || {},
       days: state.days || {},
     }));
     return true;
@@ -621,18 +631,15 @@ export function adoptTrip(fromKey, toKey) {
   if (!from || !to || from === to) return false;
   var state = readState();
   var sel = state.selection[from] || {};
-  var owned = Object.keys(sel).length > 0 || !!state.days[from] ||
-    !!state.pantry[from] || !!state.shopping[from];
+  var owned = Object.keys(sel).length > 0 || !!state.days[from] || !!state.pantry[from];
   if (!owned) return false;
   if (Object.keys(state.selection[to] || {}).length) return false;
   if (sel && Object.keys(sel).length) state.selection[to] = sel;
   if (state.days[from]) state.days[to] = state.days[from];
   if (state.pantry[from]) state.pantry[to] = state.pantry[from];
-  if (state.shopping[from]) state.shopping[to] = state.shopping[from];
   delete state.selection[from];
   delete state.days[from];
   delete state.pantry[from];
-  delete state.shopping[from];
   if (!writeState(state)) return false;
   notify({ action: 'adopt', from: from, to: to });
   return true;
@@ -783,9 +790,13 @@ export function getPantry(tripKey) {
 }
 
 /**
- * Mark an ingredient line as already owned (or give it back to the list).
- * Owning an item DELETES its shopping state: a check mark on something the user
- * has at home is a claim about a purchase that did not happen.
+ * Mark an ingredient line as owned (or give it back to the list).
+ *
+ * This IS the shopping list's checkbox: the list is the items this map does not
+ * name, so putting one in the cupboard takes it off the list, and putting it
+ * back returns it there. There is no parallel "bought" mark — a purchase is
+ * ownership, and two states for one fact is how the list and the shelf came to
+ * disagree.
  */
 export function setPantryItem(tripKey, item, owned) {
   var state = readState();
@@ -795,10 +806,6 @@ export function setPantryItem(tripKey, item, owned) {
   if (owned) {
     if (!state.pantry[trip]) state.pantry[trip] = {};
     state.pantry[trip][key] = true;
-    if (state.shopping[trip]) {
-      delete state.shopping[trip][key];
-      if (!Object.keys(state.shopping[trip]).length) delete state.shopping[trip];
-    }
   } else if (state.pantry[trip]) {
     delete state.pantry[trip][key];
     if (!Object.keys(state.pantry[trip]).length) delete state.pantry[trip];
@@ -808,33 +815,9 @@ export function setPantryItem(tripKey, item, owned) {
   return true;
 }
 
-/** The trip's buy list: `{ [itemKey]: 'got' }` — absence means still to buy. */
-export function getShopping(tripKey) {
-  var list = readState().shopping[_str(tripKey, 96)];
-  return list && typeof list === 'object' ? list : {};
-}
-
-/** Tick an item off the list ('got'), or put it back ('need'/null). */
-export function setShoppingItem(tripKey, item, state) {
-  var doc = readState();
-  var trip = _str(tripKey, 96);
-  var key = normalizeItemKey(item);
-  if (!trip || !key) return false;
-  if (state === 'got') {
-    if (!doc.shopping[trip]) doc.shopping[trip] = {};
-    doc.shopping[trip][key] = 'got';
-  } else if (doc.shopping[trip]) {
-    delete doc.shopping[trip][key];
-    if (!Object.keys(doc.shopping[trip]).length) delete doc.shopping[trip];
-  }
-  if (!writeState(doc)) return false;
-  notify({ action: 'shopping', trip: trip, item: key, state: state === 'got' ? 'got' : 'need' });
-  return true;
-}
-
 /**
- * Forget everything this trip owns — its picks, its shelf and its buy list.
- * One call, because the three are one decision ("start this trip's food over").
+ * Forget everything this trip owns — its picks and its shelf.
+ * One call, because they are one decision ("start this trip's food over").
  */
 export function clearTrip(tripKey) {
   var state = readState();
@@ -843,7 +826,6 @@ export function clearTrip(tripKey) {
   var changed = false;
   if (state.selection[trip]) { delete state.selection[trip]; changed = true; }
   if (state.pantry[trip]) { delete state.pantry[trip]; changed = true; }
-  if (state.shopping[trip]) { delete state.shopping[trip]; changed = true; }
   if (!changed) return false;
   if (!writeState(state)) return false;
   notify({ action: 'clear', trip: trip });
@@ -871,7 +853,6 @@ export default {
   getDayPlan,
   getPantry,
   getSelection,
-  getShopping,
   isDismissed,
   isFavorite,
   listLibrary,
@@ -887,7 +868,6 @@ export default {
   setPantryItem,
   setDayServings,
   setSelectionCount,
-  setShoppingItem,
   toggleFavorite,
   tripsUsingMeal,
   updateMeal,

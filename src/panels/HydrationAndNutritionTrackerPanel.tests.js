@@ -79,12 +79,11 @@ function mkMealLibrary(overrides) {
     listLibrary() { return LIBRARY.slice(); },
     getSelection() { return {}; },
     getPantry() { return {}; },
-    getShopping() { return {}; },
     normalizeItemKey(s) { return String(s).toLowerCase(); },
     dismissed() { return {}; },
     setDismissed() { return true; },
     restoreDismissed() { return 0; },
-    setSelectionCount() {}, setShoppingItem() {}, setPantryItem() {}, clearTrip() {},
+    setSelectionCount() {}, setPantryItem() {}, clearTrip() {},
   }, overrides || {});
 }
 
@@ -239,6 +238,9 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   const bridge = {
     normalizeScenario(d) { return d; },
     readTripDraftScenario() { return {}; },
+    // The same profile a real trip reads: the simulator must not plan a 70 kg
+    // stranger's trip and then hand the user a different one after Create Trip.
+    readProfileBody() { return { weight: 92, height: 180, age: 41, sex: 'male' }; },
     calculate(s) {
       scenarios.push(s);
       const people = 1 + (s.participants ? s.participants.length : 0);
@@ -270,6 +272,9 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   const simInputs = scenarios.filter((s) => s && s.resupplyDays);
   t.assert(simInputs.length >= 1 && simInputs[0].resupplyDays === 2,
     'the simulator hands the engine a day count, not a made-up single outing');
+  t.assert(simInputs[0].userWeight === 92 && simInputs[0].userAge === 41,
+    'and the user’s own body profile, like a real trip (got ' +
+    JSON.stringify({ userWeight: simInputs[0].userWeight, userAge: simInputs[0].userAge }) + ')');
   t.assert(plans.length && plans[0].tripDays === 2 && plans[0].totalCalories === 2350,
     'the plan is derived for those days at one person\u2019s calories');
 
@@ -288,6 +293,13 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   simClick('temp', 'hot');
   t.assert(scenarios[scenarios.length - 1].temperature === 'hot',
     'the weather option changes the scenario');
+  // The two options that used to be missing reach the engine verbatim.
+  simClick('activity', 'walk');
+  t.assert(scenarios[scenarios.length - 1].activity === 'walk',
+    'a walk is a real scenario, not a hike');
+  simClick('intensity', 'veryHard');
+  t.assert(scenarios[scenarios.length - 1].intensity === 'veryHard',
+    'and the top effort band reaches the engine');
   const html = api.getContent();
   t.assert(/class="sim-opt-card active" data-hnp-sim="temp" data-hnp-sim-value="hot"/.test(html),
     'the chosen option reports itself after the repaint');
@@ -312,8 +324,18 @@ tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
     'one pill per parameter: length, weather, activity, intensity, people');
   t.assert((html.match(/class="sim-popover-picker"/g) || []).length === 5,
     'each pill owns a picker, so the choices are not a wall of inline chips');
-  t.assert((html.match(/class="sim-opt-card/g) || []).length === 7 + 4 + 3 + 3 + 4,
+  t.assert((html.match(/class="sim-opt-card/g) || []).length === 7 + 4 + 4 + 4 + 4,
     'the pickers hold the real options for their parameter');
+  // The ENGINE's whole vocabulary, not a subset: a walker and a very-hard
+  // effort are real trips, and the widget's own simulator already offers both.
+  ['walk', 'hike', 'run', 'cycle'].forEach(function (act) {
+    t.assert(html.indexOf('data-hnp-sim="activity" data-hnp-sim-value="' + act + '"') !== -1,
+      'activity option: ' + act);
+  });
+  ['easy', 'moderate', 'hard', 'veryHard'].forEach(function (level) {
+    t.assert(html.indexOf('data-hnp-sim="intensity" data-hnp-sim-value="' + level + '"') !== -1,
+      'intensity option: ' + level);
+  });
   t.assert(html.indexOf('class="sim-opt-card active" data-hnp-sim="temp" data-hnp-sim-value="mild"') !== -1,
     'the current weather is the active option in its picker');
   t.assert(html.indexOf('hnp-chip') === -1 && html.indexOf('hnp-sim-row') === -1,
@@ -342,30 +364,33 @@ tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
     'the pill reports the picker as closed again');
 });
 
-tester.group('no trip: the header explains it, the targets are dashes, nothing contradicts', (t) => {
+tester.group('no trip: the header explains it, the targets follow the scenario', (t) => {
   const { api } = loadPanel({
     storage: {},   // no draft at all
     bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
 
-  t.assert(html.indexOf('No trip plan yet') !== -1, 'the header line asks for a destination and dates');
+  t.assert(html.indexOf('No trip plan yet') !== -1, 'the header line says the plan comes from a scenario');
   t.assert(html.indexOf('meal planner has not loaded') === -1,
     'the engine line is NOT printed (the engine is loaded — it was the reported lie)');
   t.assert(html.indexOf('planFailed') === -1);
+  // The hero is the SIMULATOR's answer, not dashes: the banner used to sit
+  // blank while the simulator below computed the same totals from the same
+  // engine. Four dashes here were the reported bug.
   const cells = needsCells(html);
-  t.assert(cells.length === 4 && cells.every((c) => c === '—'),
-    'all four targets are dashes, not the DEFAULTS scenario (got ' + JSON.stringify(cells) + ')');
-  // The HERO must not wear the DEFAULTS scenario's numbers (the simulator's own
-  // figures are a different claim, and they are labelled as one).
+  t.assert(cells.length === 4 && cells.every((c) => c !== '—'),
+    'all four targets carry the scenario’s numbers, not dashes (got ' + JSON.stringify(cells) + ')');
+  t.assert(cells[0] === '2.1 L' && cells[1] === '2,350' && cells[2] === '4' && cells[3] === '0.59 kg',
+    'and they are the simulator scenario’s four numbers (got ' + JSON.stringify(cells) + ')');
   const heroStart = html.indexOf('hnp-hero');
   // `hnp-body` may carry a modifier (`hnp-body--sim`), so match the class prefix
   // rather than the exact attribute: a miss here silently widened the slice to
   // the whole panel and failed on numbers that were never in the hero.
   const bodyStart = html.indexOf('class="hnp-body');
   const heroSlice = heroStart !== -1 && bodyStart > heroStart ? html.slice(heroStart, bodyStart) : html;
-  t.assert(!/\d{1,3}(,\d{3})+/.test(heroSlice) && heroSlice.indexOf('2.1') === -1,
-    'and none of the default scenario numbers leak into the hero');
+  t.assert(heroSlice.indexOf('2.1 L') !== -1,
+    'the numbers are in the HERO pills, where the reader looks first');
   t.assert((html.match(/No trip plan yet/g) || []).length === 1,
     'no empty box repeats what the header already said');
   t.assert(html.indexOf('data-hnp-pill="days"') !== -1 && html.indexOf('data-hnp-pill="people"') !== -1,
@@ -959,7 +984,6 @@ tester.group('no trip: the picks are real, under the draft bucket', (t) => {
   const store = mkMealLibrary({
     getSelection(k) { seenKey = k; return { oat: 2 }; },
     getPantry() { return {}; },
-    getShopping() { return {}; },
   });
   const { api } = loadPanel({
     storage: {},
@@ -1572,6 +1596,11 @@ tester.group('the details pane offers Save to My meals for a recommendation', (t
   const html = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
   t.assert(/data-hnp-save-copy="oat"/.test(html), 'a bundled meal offers the one-tap save');
   t.assert(/data-hnp-save-copy="u_1"/.test(html) === false, 'a meal the user already owns does not');
+  // ONE library action per ownership: a recommendation is adopted (name kept),
+  // never also "duplicated" — the pane used to offer both, and they differed
+  // only by the word "(copy)" in the name.
+  t.assert(/data-hnp-dup="oat"/.test(html) === false,
+    'and it is not also offered as a duplicate of a meal the user never owned');
 
   store._writes.length = 0;
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-save-copy]' ? { getAttribute: () => 'oat' } : null) } });
@@ -1865,8 +1894,6 @@ function mkRichLibrary(opts) {
     toggleFavorite(id) { if (favs[id]) delete favs[id]; else favs[id] = true; return !!favs[id]; },
     tripsUsingMeal(id) { return id === 'u_1' ? [{ trip: 't1', count: 2 }] : []; },
     addMeal(raw) { writes.push(['add', raw]); return Object.assign({ id: 'u_new', userOwned: true }, raw); },
-    setShoppingItem(trip, key, state) { writes.push(['shop', key, state]); return true; },
-    getShopping() { return {}; },
     _writes: writes,
   });
 }
@@ -1953,7 +1980,10 @@ tester.group('the shopping tab is two columns: the list and the pantry', (t) => 
   const shopHtml = html.slice(shopAt, pantryAt);
   const pantryHtml = html.slice(pantryAt);
   t.assert(/hnp-card-title">Pantry</.test(pantryHtml), 'the second column is titled Pantry');
-  t.assert(/hnp-card-meta">1 items</.test(pantryHtml), 'and counts what is on the shelf');
+  // ONE count, in the group heading — the card head used to repeat it.
+  t.assert(/hnp-shop-group-name">In your cupboard<\/span><span class="hnp-shop-group-count">1</.test(pantryHtml),
+    'and counts what is on the shelf');
+  t.assert(/hnp-card-meta/.test(pantryHtml) === false, 'without a second copy of the count in the head');
   t.assert(pantryHtml.indexOf('Almonds') !== -1, 'the owned ingredient is in the pantry column');
   t.assert(shopHtml.indexOf('Almonds') === -1, 'and no longer among the ones to buy');
   t.assert(pantryHtml.indexOf('data-hnp-own="almonds"') !== -1 && pantryHtml.indexOf('Put back') !== -1,
@@ -1980,36 +2010,63 @@ tester.group('the shopping tab is two columns: the list and the pantry', (t) => 
     bridges: { MealLibrary: allOwned, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   }).api.getContent();
   const allShop = allHtml.slice(allHtml.indexOf('hnp-card--shop'), allHtml.indexOf('hnp-card--pantry'));
-  t.assert(allShop.indexOf('nothing to buy') !== -1, 'a fully-owned list says there is nothing to buy');
+  t.assert(allShop.indexOf('Everything on this list is in your pantry') !== -1,
+    'a fully-owned list says so instead of showing an empty shop');
+  t.assert(allShop.indexOf('data-hnp-reset-shop="1"') !== -1, 'and offers a way to start over');
   t.assert(allShop.indexOf('data-hnp-buy-all') === -1, 'with no list actions over an empty shop');
 });
 
-tester.group('the shopping list shows progress and ticks off from the row itself', (t) => {
-  const writes = [];
+tester.group('a bought item lands on the pantry shelf — the only "have it" state', (t) => {
+  // A purchase is ownership, and the store has ONE map for it. The bug this
+  // pins: the list said "1 of 1 bought" while the Pantry card still said
+  // "Nothing here yet" — one fact with two answers.
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
-  store.getShopping = () => ({ 'rolled oats': 'got' });
-  store.setShoppingItem = (trip, key, state) => { writes.push([key, state]); return true; };
+  store.getPantry = () => ({ 'rolled oats': true });
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  t.assert(/class="hnp-progress"/.test(html) && html.indexOf('aria-label="1 of 2 items bought"') !== -1,
+  const shopHtml = html.slice(html.indexOf('hnp-card--shop'), html.indexOf('hnp-card--pantry'));
+  const pantryHtml = html.slice(html.indexOf('hnp-card--pantry'));
+
+  t.assert(shopHtml.indexOf('Rolled oats') === -1, 'the owned row is not repeated in the list column');
+  t.assert(pantryHtml.indexOf('Rolled oats') !== -1, 'it is on the shelf');
+  t.assert(/hnp-card-title">Pantry</.test(pantryHtml) && /hnp-shop-group-count">1</.test(pantryHtml),
+    'the shelf counts it');
+  t.assert(pantryHtml.indexOf('data-hnp-own="rolled oats"') !== -1 && pantryHtml.indexOf('Put back') !== -1,
+    'with its one action: put it back on the list');
+  t.assert(html.indexOf('hnp-card-title">Bought<') === -1, 'there is no Bought group to disagree with');
+  t.assert(html.indexOf('data-hnp-got') === -1, 'and no bought checkbox besides the shelf');
+  t.assert(html.indexOf('Shopping list / Pantry') !== -1,
+    'the tab is named for the two cards it opens');
+});
+
+tester.group('the shopping list shows progress and ticks off from the row itself', (t) => {
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  store.getPantry = () => ({ 'rolled oats': true });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+  t.assert(/class="hnp-progress"/.test(html) && html.indexOf('aria-label="1 of 2 items in your pantry"') !== -1,
     'the list states its progress as a bar with an accessible name (got ' + html.slice(html.indexOf('hnp-progress'), html.indexOf('hnp-progress') + 160) + ')');
   t.assert(/hnp-progress-pct">1<span class="hnp-progress-of"> \/ 2</.test(html),
-    'the bar caption is bought of total, not a bare percentage');
-  t.assert(/class="hnp-shop-main" data-hnp-got="almonds" aria-pressed="false"/.test(html),
+    'the bar caption is what is in the pantry of the total, not a bare percentage');
+  t.assert(/class="hnp-shop-main" data-hnp-own="almonds" aria-pressed="false"/.test(html),
     'the item itself is the toggle (icon + name), so ticking is not aimed at a far-edge pill');
   t.assert(/hnp-shop-box/.test(html), 'the row carries a checkbox-shaped target');
 });
 
-tester.group('a fully bought list says so and can start over', (t) => {
+tester.group('a fully owned list says so and can start over', (t) => {
   const writes = [];
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
-  store.getShopping = () => ({ 'rolled oats': 'got', almonds: 'got' });
-  store.setShoppingItem = (trip, key, state) => { writes.push([key, state]); return true; };
+  store.getPantry = () => ({ 'rolled oats': true, almonds: true });
+  store.setPantryItem = (trip, key, on) => { writes.push([key, on]); return true; };
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
@@ -2017,12 +2074,12 @@ tester.group('a fully bought list says so and can start over', (t) => {
   const slot = mkSlot();
   api.mount(slot);
   const html = api.getContent();
-  t.assert(html.indexOf('hnp-shop-done') !== -1 && html.indexOf('Everything on this list is bought.') !== -1,
-    'the all-bought state is stated instead of an empty aisle list');
+  t.assert(html.indexOf('hnp-shop-done') !== -1 && html.indexOf('Everything on this list is in your pantry.') !== -1,
+    'the all-owned state is stated instead of an empty aisle list');
   t.assert(html.indexOf('data-hnp-reset-shop="1"') !== -1, 'and it offers a way back');
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-reset-shop]' ? {} : null) } });
-  t.assert(writes.length === 2 && writes.every((w) => w[1] === 'need'),
-    'starting over returns every item to "to buy" (writes: ' + JSON.stringify(writes) + ')');
+  t.assert(writes.length === 2 && writes.every((w) => w[1] === false),
+    'starting over puts every item back on the list (writes: ' + JSON.stringify(writes) + ')');
 });
 
 tester.group('an owned item can be put back on the list', (t) => {
@@ -2198,6 +2255,8 @@ tester.group('the inspector pane states trip usage and offers pin/duplicate', (t
     'the pane counts the trips using this meal, and says "1 trip"');
   t.assert(/data-hnp-fav="u_1"/.test(html) && /data-hnp-dup="u_1"/.test(html),
     'pin and duplicate live in the inspector pane too');
+  t.assert(/data-hnp-save-copy="u_1"/.test(html) === false,
+    'and the user\u2019s own meal is not offered as a "save" of itself');
 });
 
 tester.group('the details pane adds in both states and offers a way out of an empty recipe', (t) => {

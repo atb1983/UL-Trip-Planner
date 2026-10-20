@@ -48,13 +48,13 @@ globalThis.window = {
   // is that an explicit split travels, not just the totals.
   M.setDayServings(MOCK, 'oat', 0, 2, 1);
   M.setPantryItem(MOCK, 'rolled oats', true);
-  M.setShoppingItem(MOCK, 'almonds', 'got');
+  M.setPantryItem(MOCK, 'almonds', true);
 
   assert.strictEqual(M.adoptTrip(MOCK, TRIP), true, 'the draft bucket moves into the trip');
   assert.deepStrictEqual(M.getSelection(TRIP), { oat: 2, bar: 1 }, 'the picks arrive with their servings');
   assert.deepStrictEqual(M.getDayPlan(TRIP, 1), { oat: [2], bar: [1] }, 'and the per-day split comes too');
-  assert.deepStrictEqual(M.getPantry(TRIP), { 'rolled oats': true }, 'the shelf comes too');
-  assert.deepStrictEqual(M.getShopping(TRIP), { almonds: 'got' }, 'and the buy list');
+  assert.deepStrictEqual(M.getPantry(TRIP), { 'rolled oats': true, almonds: true },
+    'the shelf comes too — it is the only "have it" state');
 
   // The source is emptied, so a second mount cannot replay the migration.
   assert.deepStrictEqual(M.getSelection(MOCK), {}, 'the draft bucket is empty afterwards');

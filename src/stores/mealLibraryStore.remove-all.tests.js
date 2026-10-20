@@ -41,7 +41,7 @@ globalThis.window = {
   assert.strictEqual(M.listLibrary().filter((m) => m.userOwned).length, 0, 'and writes nothing');
 
   // Two of the user's own, one bundled pick, a favourite on each kind, and a
-  // shelf + buy list that must survive.
+  // shelf that must survive.
   M.addMeal({ slot: 'breakfast', kind: 'cold', kcal: 500, grams: 180, en: { name: 'Mine one' } });
   M.addMeal({ slot: 'dinner', kind: 'hot', kcal: 700, grams: 300, en: { name: 'Mine two' } });
   const mine = M.listUserMeals().map((m) => m.id);
@@ -54,7 +54,7 @@ globalThis.window = {
   M.toggleFavorite(mine[0]);
   M.toggleFavorite(b1);
   M.setPantryItem(TRIP, 'rolled oats', true);
-  M.setShoppingItem(TRIP, 'almonds', 'got');
+  M.setPantryItem(TRIP, 'almonds', true);
 
   assert.strictEqual(M.removeAllUserMeals(), 2, 'both of the user’s meals are deleted');
   assert.strictEqual(M.listUserMeals().length, 0, 'and the library holds none of them');
@@ -75,9 +75,8 @@ globalThis.window = {
   assert.strictEqual(M.isFavorite(mine[0]), false, 'a favourite on a deleted meal goes with it');
   assert.strictEqual(M.isFavorite(b1), true, 'a favourite on a recommendation stays');
 
-  // The shelf and the buy list are items, not recipes.
-  assert.deepStrictEqual(M.getPantry(TRIP), { 'rolled oats': true }, 'the pantry survives');
-  assert.deepStrictEqual(M.getShopping(TRIP), { almonds: 'got' }, 'and the buy list');
+  // The shelf is items, not recipes — deleted meals must not empty it.
+  assert.deepStrictEqual(M.getPantry(TRIP), { 'rolled oats': true, almonds: true }, 'the pantry survives');
 
   console.log('mealLibraryStore.remove-all: all assertions passed');
 })().catch((err) => {

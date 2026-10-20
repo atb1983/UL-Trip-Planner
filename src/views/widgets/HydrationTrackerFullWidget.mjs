@@ -1386,6 +1386,10 @@
       temperatures: TEMPERATURES,
       tripDraftScenario: tripDraftScenario,
       readTripDraftScenario: readTripDraftScenario,
+      // The user's own body profile (weight/height/age/sex). The meal planner's
+      // simulator reads it so a sandbox scenario plans the SAME body as a real
+      // trip; a bridge without it silently planned a 70 kg stranger.
+      readProfileBody: readProfileBody,
       // Persisted dashboard mock scenario (user request): returns the saved
       // {duration, activity, intensity, temperature, userWeight} the user
       // last set in the dashboard planner, or null when never customized.
