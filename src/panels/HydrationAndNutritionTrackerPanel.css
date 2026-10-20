@@ -77,24 +77,12 @@
    ~320px while the panel is ~1000px, so rules that depend on the card's width
    (the picked row's stacking) must ask the CARD, not the panel. */
 .hnp-card{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.015));padding:11px 12px;container-type:inline-size}
-/* The head is the collapse toggle (a real <button>, so Enter/Space work and no
-   inline handler is needed). It stays a normal 28px row so the card's rhythm
-   does not grow; the ::after gives it a ~46px touch target, expanding upward
-   into the card padding where nothing else can be clicked. */
-.hnp-card-head{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:28px;margin:-9px 0 0;padding:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px}
-.hnp-card-head::after{content:'';position:absolute;left:-6px;right:-6px;top:-11px;bottom:-7px}
-.hnp-card-head:active{transform:none}
-.hnp-card-head:hover .hnp-card-title{color:var(--text-secondary,#94a3b8)}
-.hnp-card-head:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-card-title{flex:1;min-width:0;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase;transition:color .15s ease}
+/* The head is a LABEL row, not a control: the cards are always open, so the
+   head carries no button chrome, no pointer cursor and no focus ring. It keeps
+   the card's 28px rhythm. */
+.hnp-card-head{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;margin:-9px 0 0;padding:0;color:inherit;font:inherit;text-align:left}
+.hnp-card-title{flex:1;min-width:0;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-card-meta{color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;letter-spacing:0;text-transform:none;white-space:nowrap}
-.hnp-card-chevron{color:var(--text-tertiary,#64748b);font-size:10px;line-height:1;transition:transform .18s ease}
-.hnp-card.is-collapsed .hnp-card-chevron{transform:rotate(-90deg)}
-.hnp-card.is-collapsed .hnp-card-body{display:none}
-/* Collapsed cards are the whole body hidden, so the card is its head only — one
-   neat strip that keeps the trip's numbers in reach without the scroll. */
-.hnp-card.is-collapsed{padding-bottom:10px}
-@media (prefers-reduced-motion:reduce){.hnp-card-chevron{transition:none}}
 .hnp-slot{margin-top:9px}
 .hnp-slot:first-of-type{margin-top:0}
 .hnp-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
