@@ -809,8 +809,8 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the plan card lists meals as rows — there is no second list inside it');
   t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
     'and it is neither a card of its own nor a separate right-hand stack');
-  // The strip is ONE primary action and one ⋯: Add meal stays a button, and
-  // import/export/delete-all live in the menu beside it.
+  // The strip is ONE primary action, the quiet Auto-fill helper and one ⋯:
+  // import/export/delete-all live in the menu beside them.
   const acts = planPanel.slice(planPanel.indexOf('hnp-plan-acts'), planPanel.indexOf('data-hnp-plan-body'));
   t.assert(acts.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is in the plan toolbar');
   t.assert(acts.indexOf('data-hnp-more-list="1"') !== -1 && acts.indexOf('data-hnp-import-meals="1"') !== -1 &&
@@ -2610,6 +2610,102 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'the empty slot says which mode emptied it');
     t.assert(planBody.innerHTML.indexOf('switch to Hot or Any') !== -1,
       'and offers the way back');
+  });
+
+  // ── Auto-fill: the whole plan in one tap ───────────────────────────────────
+  const HOT_MEAL = { id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150, icon: '🍜' };
+  const COLD_BFAST = { id: 'cold1', name: 'Overnight oats', kind: 'cold', kcal: 500, grams: 200, icon: '🥣' };
+  const COLD_DINNER = { id: 'din1', name: 'Couscous', kind: 'cold', kcal: 700, grams: 250, icon: '🍚' };
+  function autoFillPlan() {
+    return {
+      days: 2, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [
+        { key: 'breakfast', kcalTarget: 600, ideas: [
+          { meal: COLD_BFAST, fit: 'close', servings: 1, kcalTotal: 500, needsFuel: false },
+          { meal: HOT_MEAL, fit: 'spot', servings: 2, kcalTotal: 1200, needsFuel: false },
+        ] },
+        { key: 'dinner', kcalTarget: 700, ideas: [
+          { meal: COLD_DINNER, fit: 'spot', servings: 1, kcalTotal: 700, needsFuel: false },
+        ] },
+      ],
+    };
+  }
+
+  function autoFillPanel(store, toasts) {
+    return loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store, MealPlanner: mkMealPlanner(autoFillPlan),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalShowToast(msg, type) { if (toasts) toasts.push([msg, type]); },
+      },
+    });
+  }
+
+  tester.group('Auto-fill gives every meal time its best fit, once', (t) => {
+    const sel = {};
+    const writes = [];
+    const toasts = [];
+    const store = mkMealLibrary({
+      listLibrary() { return [HOT_MEAL, COLD_BFAST, COLD_DINNER]; },
+      getSelection() { return sel; },
+      setSelectionCount(trip, id, n) { sel[id] = n; writes.push([id, n]); return true; },
+    });
+    const { api } = autoFillPanel(store, toasts);
+    const slot = mkSlot();
+    api.mount(slot);
+    t.assert(/data-hnp-autofill="1"/.test(slot._html) && slot._html.indexOf('Auto-fill') !== -1,
+      'the plan toolbar carries the auto-fill action');
+    const clickFill = () => slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+    });
+    clickFill();
+    t.assert(writes.length === 2 && writes[0][0] === 'hot1' && writes[0][1] === 2,
+      'it adds the best fit per meal time at the planner\u2019s servings (got ' + JSON.stringify(writes) + ')');
+    t.assert(writes[1][0] === 'din1' && writes[1][1] === 1, 'and the dinner pick too');
+    t.assert(toasts.length === 1 && /Added 2 meals to this trip/.test(toasts[0][0]),
+      'and reports how many it added');
+    writes.length = 0;
+    toasts.length = 0;
+    clickFill();
+    t.assert(writes.length === 0, 'a second tap does not double the trip');
+    t.assert(toasts.length === 1 && /already has its best option/.test(toasts[0][0]),
+      'it says the plan is already filled');
+  });
+
+  tester.group('Auto-fill respects the cooking scope and is disabled without a plan', (t) => {
+    const sel = {};
+    const writes = [];
+    const store = mkMealLibrary({
+      listLibrary() { return [HOT_MEAL, COLD_BFAST, COLD_DINNER]; },
+      getSelection() { return sel; },
+      setSelectionCount(trip, id, n) { sel[id] = n; writes.push([id, n]); return true; },
+    });
+    const { api } = autoFillPanel(store);
+    const slot = mkSlot();
+    api.mount(slot);
+    // Cold soak: the hot breakfast is no longer the best option, the cold one is.
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-fuel]'
+      ? { getAttribute: () => 'cold' } : null) } });
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) } });
+    t.assert(writes.length === 2 && writes[0][0] === 'cold1',
+      'a cold-soak plan is filled with the cold meal (got ' + JSON.stringify(writes) + ')');
+
+    // A planner that failed has no ideas: the control is present but disabled,
+    // never a button that quietly does nothing.
+    const none = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary(),
+        MealPlanner: { deriveMealPlan() { return null; }, mealText() { return []; } },
+        HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    const slot2 = mkSlot();
+    none.api.mount(slot2);
+    t.assert(/data-hnp-autofill="1" disabled/.test(slot2._html),
+      'auto-fill is disabled when there is no plan to fill');
   });
 
   process.exit(tester.report() ? 0 : 1);
