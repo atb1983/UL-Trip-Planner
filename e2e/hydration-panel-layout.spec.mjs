@@ -503,6 +503,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await plan.locator('.hnp-idea-add').first().click();
     await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the Meals tab counts the pick').toHaveText('1');
     await expect(page.locator('#hnp-tab-plan .hnp-servings').first()).toHaveValue('1');
+    // The pack action is not a trip's: a scenario pick can be packed too.
+    await expect(page.locator('.hnp-card--chosen [data-hnp-pack]').first(),
+      'Add to pack works without a trip').toBeVisible();
     await page.locator('#hnp-tabbtn-shop').click();
     await expect(page.locator('#hnp-tab-shop .hnp-card--shop'), 'a real shopping list').toBeVisible();
     await expect(page.locator('#hnp-tab-shop .hnp-shop-main').first()).toBeVisible();
