@@ -154,6 +154,12 @@
 .hnp-idea-pantry{flex:0 0 auto;padding:1px 5px;border-radius:999px;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
 .hnp-idea-pantry.is-ready{border:1px solid rgba(52,211,153,.3);background:rgba(52,211,153,.1);color:#a7f3d0}
 .hnp-idea-pantry.is-short{border:1px solid rgba(148,163,184,.26);background:rgba(148,163,184,.1);color:#cbd5e1}
+/* Hot or cold, on every row: the one fact that decides whether a stove and
+   fuel go in the pack, and the fact the cooking-mode filter above filters on.
+   Cold is cyan (a soak needs nothing), hot is amber (it needs fire). The glyph
+   reads first; the word carries it for anyone who cannot use colour. */
+.hnp-idea-cook{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;border:1px solid rgba(125,211,252,.3);background:rgba(125,211,252,.1);color:#bae6fd;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
+.hnp-idea-cook.is-hot{border-color:rgba(251,146,60,.34);background:rgba(251,146,60,.12);color:#fed7aa}
 
 /* The row's ⋯ sits at the same weight as the ＋ beside it, and a touch
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
@@ -354,18 +360,21 @@
    the later rule would un-hide the radio and re-pad it as a text field. */
 .hnp-pick{display:flex;flex-wrap:wrap;gap:5px}
 .hnp-pick>input[type="radio"]{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.hnp-pick>label{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:750 10.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.hnp-pick>label{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:750 10.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+/* The glyph on a slot/kind pill is decoration next to the word, so it never
+   takes the pill's height or its own line. */
+.hnp-pick-ico{font-size:12px;line-height:1}
 .hnp-pick>label:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
 .hnp-pick>input[type="radio"]:checked+label{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.6);color:#e0f2fe}
 .hnp-pick>input[type="radio"]:focus-visible+label{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-/* Icon: one-tap choices beside the free-text field (a custom glyph is still
-   allowed, so this is a shortcut row, not a replacement). */
-.hnp-icon-picks{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px}
-.hnp-icon-pick{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-family:Inter,system-ui,sans-serif;font-size:18px;line-height:1;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+/* Icon: the eight tiles ARE the field (the value rides in a hidden input), so
+   they are laid out as one picker with a clear selected state instead of as
+   shortcuts beside a free-text box nobody needed to fill in. */
+.hnp-icon-picks{display:flex;flex-wrap:wrap;gap:7px}
+.hnp-icon-pick{width:40px;height:40px;display:grid;place-items:center;margin:0;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-family:Inter,system-ui,sans-serif;font-size:19px;line-height:1;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}
 .hnp-icon-pick:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
-.hnp-icon-pick[aria-pressed="true"]{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.6);box-shadow:inset 0 0 0 1px rgba(56,189,248,.35)}
+.hnp-icon-pick[aria-pressed="true"]{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.65);box-shadow:inset 0 0 0 1px rgba(56,189,248,.35),0 0 0 2px rgba(56,189,248,.18)}
 .hnp-icon-pick:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-icon-picks .hnp-field--icon{flex:1 1 96px;min-width:84px;margin:0}
 /* Unit adornment inside the number fields ("kcal" / "g") — a bare 2,350 says
    nothing about what was counted. */
 .hnp-input-wrap{position:relative;display:flex;align-items:center}
@@ -377,7 +386,6 @@
 .hnp-field input:focus-visible,.hnp-field select:focus-visible,.hnp-field textarea:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;border-color:rgba(56,189,248,.55);background:rgba(8,47,73,.5)}
 .hnp-field-row{display:flex;gap:9px;flex-wrap:wrap;padding:9px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}
 .hnp-field-row>.hnp-field{flex:1;min-width:104px}
-.hnp-field-row>.hnp-field--icon{flex:0 0 74px}
 .hnp-form-err{min-height:14px;color:#fca5a5;font-size:11px;line-height:1.4}
 .hnp-form-acts{display:flex;justify-content:flex-end;gap:8px;padding-top:11px;border-top:1px solid rgba(255,255,255,.08)}
 .hnp-note{margin-top:10px;padding:9px 11px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.2);color:#fde68a;font-size:10.5px;line-height:1.45}

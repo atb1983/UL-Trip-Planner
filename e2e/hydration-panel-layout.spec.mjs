@@ -592,6 +592,35 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-foot .hnp-footnote')).toHaveCount(0);
   });
 
+  test('the plan scopes to cold-soak or hot, and each row says which', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    const fuel = page.locator('.hnp-seg--fuel');
+    await expect(fuel).toBeVisible();
+    await expect(fuel.locator('[data-hnp-fuel="any"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // The row chip is the fact the filter filters on, so it is on every row and
+    // says the mode in words (not a tint alone).
+    const chipTexts = await page.locator('.hnp-card--plan .hnp-idea-cook').allTextContents();
+    expect(chipTexts.length).toBeGreaterThan(0);
+    for (const txt of chipTexts) expect(txt).toMatch(/Cold soak|Hot/);
+
+    await fuel.locator('[data-hnp-fuel="cold"]').click();
+    await expect(fuel.locator('[data-hnp-fuel="cold"]')).toHaveAttribute('aria-pressed', 'true');
+    // A cold-soak trip can carry no stove, so no hot row may survive the scope.
+    await expect(page.locator('.hnp-card--plan .hnp-idea-cook.is-hot')).toHaveCount(0);
+    const coldRows = await page.locator('.hnp-card--plan .hnp-idea[data-hnp-meal-row]').count();
+    expect(coldRows).toBe(await page.locator('.hnp-card--plan .hnp-idea-cook.is-cold').count());
+
+    await fuel.locator('[data-hnp-fuel="hot"]').click();
+    await expect(page.locator('.hnp-card--plan .hnp-idea-cook.is-cold')).toHaveCount(0);
+
+    await fuel.locator('[data-hnp-fuel="any"]').click();
+    const allRows = await page.locator('.hnp-card--plan .hnp-idea[data-hnp-meal-row]').count();
+    expect(allRows, 'Any brings the other mode back').toBeGreaterThanOrEqual(coldRows);
+  });
+
   test('the plan can be searched and sorted without leaving the tab', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
@@ -725,6 +754,24 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.fill('#hnp-m-kcal', '380');
     await expect(page.locator('#hnp-m-preview-name')).toHaveText('Chia pudding');
     await expect(page.locator('#hnp-m-preview-kcal')).toHaveText('380 kcal');
+    // Both per-serving numbers in the one chip, so the preview answers "how big"
+    // without looking back at the fields.
+    await page.fill('#hnp-m-grams', '120');
+    await expect(page.locator('#hnp-m-preview-kcal')).toHaveText('380 kcal · 120 g');
+    // The icon is a picker, not a text box: eight 40px tiles, and the value
+    // rides in a hidden field the grid drives.
+    await expect(page.locator('.hnp-icon-pick')).toHaveCount(8);
+    const tile = await page.locator('.hnp-icon-pick').first().boundingBox();
+    expect(Math.round(tile.width)).toBe(40);
+    expect(Math.round(tile.height)).toBe(40);
+    const tileRows = await page.evaluate(() => new Set([...document.querySelectorAll('.hnp-icon-pick')]
+      .map((n) => Math.round(n.getBoundingClientRect().top))).size);
+    expect(tileRows, 'the eight tiles share one row at desktop width').toBe(1);
+    await expect(page.locator('#hnp-m-icon')).toHaveAttribute('type', 'hidden');
+    await expect(page.locator('.hnp-field--icon')).toHaveCount(0);
+    // The pills carry their glyph: When and Type are read at a glance.
+    await expect(page.locator('label[for="hnp-m-slot-dinner"]')).toContainText('🍲');
+    await expect(page.locator('label[for="hnp-m-kind-hot"]')).toContainText('🔥');
     await page.locator('[data-hnp-icon-pick="🥣"]').click();
     await expect(page.locator('#hnp-m-icon')).toHaveValue('🥣');
     await expect(page.locator('#hnp-m-preview')).toHaveText('🥣');
@@ -753,6 +800,19 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     }));
     expect(units.unit.toLowerCase()).toBe('kcal');
     expect(units.previewBg).toContain('gradient');
+
+    // The eight 40px tiles must WRAP on a phone, not run off the dialog.
+    await page.setViewportSize({ width: 320, height: 800 });
+    const fit = await page.evaluate(() => {
+      const form = document.querySelector('form.hnp-form');
+      const picks = document.querySelector('.hnp-icon-picks');
+      return {
+        form: form.scrollWidth - form.clientWidth,
+        picks: picks.scrollWidth - picks.clientWidth,
+      };
+    });
+    expect(fit.form, 'the form fits 320px').toBeLessThanOrEqual(1);
+    expect(fit.picks, 'the icon grid wraps instead of overflowing').toBeLessThanOrEqual(1);
   });
 
   test('a meal with no recipe says so and offers the edit that fixes it', async ({ page }) => {

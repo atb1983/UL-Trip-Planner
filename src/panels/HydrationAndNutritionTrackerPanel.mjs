@@ -94,6 +94,11 @@
   // the user's own meals ('myMealsOnly'), or only the bundled recommendations.
   // Filtering happens in _slotListHtml on EVERY render — see _modeAllows.
   var _mode = 'blend';   // blend | myMealsOnly | recommendations
+  // How the user intends to COOK (session only): `any` shows both, `cold` is a
+  // cold-soak trip (no stove, no fuel), `hot` is a cooked trip. A cold-soak
+  // meal is not a lesser hot meal — it is the only kind that works without
+  // fuel, so this is a SCOPE like the source mode, not a sort.
+  var _fuel = 'any';   // any | cold | hot
   // ── No-trip SIMULATOR (session only) ────────────────────────────────────
   // Without a created trip the panel used to be a dead end: targets dashed out
   // and only the library to manage. The simulator gives it a live plan from
@@ -1212,7 +1217,22 @@
         seg('day', _t('panel.hydrationNutrition.groupByDay', 'Day'), '📅') +
         '</div>';
     }
+    // Cooking mode is the FIRST control in the row: it is a scope (hot meals
+    // need a stove and fuel; a cold-soak trip carries neither), so it decides
+    // which meals exist before search, sort or source do anything.
+    var fuelSeg = function (value, label, icon) {
+      var on = _fuel === value;
+      return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
+        ' data-hnp-fuel="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        (icon ? '<span aria-hidden="true">' + icon + '</span> ' : '') + _esc(label) + '</button>';
+    };
     h += '<div class="hnp-plan-row">' +
+      '<div class="hnp-seg hnp-seg--fuel" role="group" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.fuelLabel', 'Cooking mode')) + '">' +
+        fuelSeg('any', _t('panel.hydrationNutrition.fuelAny', 'Any'), '') +
+        fuelSeg('cold', _t('panel.hydrationNutrition.fuelCold', 'Cold soak'), '❄️') +
+        fuelSeg('hot', _t('panel.hydrationNutrition.fuelHot', 'Hot'), '🔥') +
+      '</div>' +
       '<input class="hnp-plan-search" type="search" data-hnp-plan-search="1"' +
         ' value="' + _esc(_planQuery) + '"' +
         ' placeholder="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '"' +
@@ -1289,6 +1309,11 @@
    */
   function _modeAllows(meal) {
     if (!meal) return false;
+    // Cooking mode first: it is the harder constraint of the two (a cold-soak
+    // trip cannot use a hot meal however well it fits), and a meal that cannot
+    // be cooked is not an option at all.
+    if (_fuel === 'cold' && meal.kind === 'hot') return false;
+    if (_fuel === 'hot' && meal.kind !== 'hot') return false;
     if (_mode === 'myMealsOnly') return meal.userOwned === true;
     if (_mode === 'recommendations') return meal.userOwned !== true;
     return true;
@@ -1455,8 +1480,11 @@
       var best = null;
       for (var j = 0; j < ideas.length; j++) {
         if (!ideas[j].meal) continue;
-        // "Fill day" must not quietly pick the meal the user just hid.
+        // "Fill day" must not quietly pick the meal the user just hid, nor one
+        // the current scope excluded: a cold-soak trip is not filled with a
+        // meal that needs a stove.
         if (off[ideas[j].meal.id]) continue;
+        if (!_modeAllows(ideas[j].meal)) continue;
         if (!best || _fitRank(ideas[j].fit) < _fitRank(best.fit)) best = ideas[j];
       }
       if (!best) continue;
@@ -1484,6 +1512,28 @@
     var result = _planResult();
     if (!result || !result.plan) return;
     body.innerHTML = _slotsHtml(result.plan, _pantryNow(), _chosenNow());
+  }
+
+  /**
+   * Set the cooking mode, and repaint only the lists.
+   *
+   * Same contract as `_setMode`: the toolbar sits outside `[data-hnp-plan-body]`
+   * so its controls are not rebuilt (focus and the search caret stay put), which
+   * means the pressed state is brought in line here by hand.
+   */
+  function _setFuel(value, slotEl) {
+    _fuel = (value === 'cold' || value === 'hot') ? value : 'any';
+    if (slotEl && typeof slotEl.querySelectorAll === 'function') {
+      var btns = slotEl.querySelectorAll('[data-hnp-fuel]');
+      for (var i = 0; i < btns.length; i++) {
+        var on = btns[i].getAttribute('data-hnp-fuel') === _fuel;
+        if (btns[i].classList && typeof btns[i].classList.toggle === 'function') {
+          btns[i].classList.toggle('is-active', on);
+        }
+        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    _applyPlanFilter(slotEl);
   }
 
   /**
@@ -1665,11 +1715,15 @@
         // mode excluded them.
         var emptyCopy = filtered
           ? _t('panel.hydrationNutrition.planNoMatch', 'No meals match this search.')
-          : (_mode === 'myMealsOnly'
-              ? _t('panel.hydrationNutrition.planNoOwnMeals', 'No meals of your own for this meal time yet.')
-              : (_mode === 'recommendations'
+          : (_fuel === 'cold'
+            ? _t('panel.hydrationNutrition.planNoCold', 'No cold-soak meals for this meal time — switch to Hot or Any.')
+            : (_fuel === 'hot'
+              ? _t('panel.hydrationNutrition.planNoHot', 'No hot meals for this meal time — switch to Cold soak or Any.')
+              : (_mode === 'myMealsOnly'
+                ? _t('panel.hydrationNutrition.planNoOwnMeals', 'No meals of your own for this meal time yet.')
+                : (_mode === 'recommendations'
                   ? _t('panel.hydrationNutrition.planNoRecommendations', 'No recommendations left for this meal time.')
-                  : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')));
+                  : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')))));
         h += '<div class="hnp-empty">' + _esc(emptyCopy) + '</div>';
       } else {
         h += '<div class="hnp-ideas">';
@@ -1708,6 +1762,24 @@
               ? '<span class="hnp-idea-pantry is-ready">' + _esc(_t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')) + '</span>'
               : '<span class="hnp-idea-pantry is-short">' + _esc(_t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) + '</span>';
           }
+          // HOT or COLD, on every row and never by colour alone: the word says
+          // which way it is cooked, and the glyph reads first. This is the fact
+          // the cooking-mode filter above is filtering on, so a filtered list
+          // still shows what it kept.
+          var isHot = meal.kind === 'hot';
+          var cookLabel = isHot
+            ? _t('panel.hydrationNutrition.fuelHot', 'Hot')
+            : _t('panel.hydrationNutrition.fuelCold', 'Cold soak');
+          var cookChip = '<span class="hnp-idea-cook ' + (isHot ? 'is-hot' : 'is-cold') + '">' +
+            '<span aria-hidden="true">' + (isHot ? '🔥' : '❄️') + '</span> ' + _esc(cookLabel) + '</span>';
+          // Built first, escaped ONCE: an attribute is text, so the pieces are
+          // joined as plain strings and the whole label goes through `_esc`.
+          var detailAria = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name) +
+            ' · ' + cookLabel +
+            (picked ? ' · ' + _t('panel.hydrationNutrition.inTripAria', '{n} in this trip').replace('{n}', String(picked)) : '') +
+            (stock.total > 0 ? ' · ' + (stock.missing === 0
+              ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
+              : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) : '');
           h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
               (meal.userOwned ? ' is-own' : '') + (picked ? ' is-picked' : '') +
               '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
@@ -1715,11 +1787,7 @@
               ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
               // The accessible name carries the states a screen reader would
               // otherwise have to infer from three separate spans.
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name) +
-                (picked ? ' · ' + _t('panel.hydrationNutrition.inTripAria', '{n} in this trip').replace('{n}', String(picked)) : '') +
-                (stock.total > 0 ? ' · ' + (stock.missing === 0
-                  ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
-                  : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) : '')) + '">' +
+              ' aria-label="' + _esc(detailAria) + '">' +
               '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
               '<span class="hnp-idea-copy">' +
                 '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
@@ -1736,6 +1804,7 @@
                 '<span class="hnp-idea-meta">' +
                   '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
                   '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
+                  cookChip +
                   pantryChip +
                 '</span>' +
               '</span>' +
@@ -2691,24 +2760,33 @@
      * submission and the screen-reader group announcement, which a row of
      * buttons with `aria-pressed` would all have to re-implement.
      */
+    // Each pill carries its glyph: the three slots and two kinds are read at a
+    // glance, and the icon column below is about the meal, not about WHEN.
+    var SLOT_ICO = { breakfast: '🥣', trail: '🥾', dinner: '🍲' };
+    var KIND_ICO = { cold: '🥗', hot: '🔥' };
     var slotPicks = ['breakfast', 'trail', 'dinner'].map(function (s) {
       return '<input type="radio" id="hnp-m-slot-' + s + '" name="hnp-m-slot" value="' + s + '"' +
         (slotVal === s ? ' checked' : '') + ' />' +
-        '<label for="hnp-m-slot-' + s + '">' + _esc(_slotName(s)) + '</label>';
+        '<label for="hnp-m-slot-' + s + '"><span class="hnp-pick-ico" aria-hidden="true">' +
+          SLOT_ICO[s] + '</span>' + _esc(_slotName(s)) + '</label>';
     }).join('');
     var kindPicks = ['cold', 'hot'].map(function (k) {
       return '<input type="radio" id="hnp-m-kind-' + k + '" name="hnp-m-kind" value="' + k + '"' +
         (kind === k ? ' checked' : '') + ' />' +
-        '<label for="hnp-m-kind-' + k + '">' +
+        '<label for="hnp-m-kind-' + k + '"><span class="hnp-pick-ico" aria-hidden="true">' +
+          KIND_ICO[k] + '</span>' +
           _esc(k === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) +
         '</label>';
     }).join('');
-    var iconVal = (meal && meal.icon) || '';
+    // A new meal starts on the glyph its row will show, so the grid has a
+    // selected tile from the first paint instead of reading as "nothing chosen".
+    var iconVal = (meal && meal.icon) || '🍽️';
     // A row of usual suspects instead of a bare text box for one emoji — the
     // field stays free-text (a custom glyph is still allowed), these are the
     // one-tap choices.
     var ICON_PICKS = ['🍽️', '🥣', '🍫', '🌯', '🍜', '🥜', '🥤', '🍚'];
     var kcalVal = meal && meal.kcal ? String(meal.kcal) : '';
+    var gramsVal = meal && meal.grams ? String(meal.grams) : '';
     var bodyHtml = '<form class="hnp-form" id="hnp-meal-form" novalidate>' +
       // The preview is decorative: every value it mirrors is in a real field
       // right below, so it is hidden from assistive tech (no double reading and
@@ -2723,10 +2801,14 @@
             _esc(kind === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) +
           '</span>' +
         '</span>' +
+        // Both per-serving numbers, one chip: the preview answers "how big is
+        // this meal" without the reader looking back down at the fields.
         '<span class="hnp-meal-preview-kcal" id="hnp-m-preview-kcal">' +
-          _esc(kcalVal ? kcalVal + ' kcal' : '— kcal') + '</span>' +
+          _esc((kcalVal ? kcalVal + ' kcal' : '— kcal') + (gramsVal ? ' · ' + gramsVal + ' g' : '')) + '</span>' +
       '</div>' +
-      '<div class="hnp-form-sec"><span>' + _esc(_t('panel.hydrationNutrition.sectionMeal', 'The meal')) + '</span></div>' +
+      // No "The meal" divider: the preview above already says what is being
+      // filled in, and the recipe details further down are the only section
+      // that needs a heading (it can be skipped).
       '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldName', 'Meal name')) + '</span>' +
         '<input id="hnp-m-name" name="name" type="text" maxlength="80" autocomplete="off"' +
           ' placeholder="' + _esc(_t('panel.hydrationNutrition.fieldNameHint', 'e.g. Overnight oats & nut butter')) + '"' +
@@ -2738,13 +2820,13 @@
           '<div class="hnp-pick" role="radiogroup" aria-labelledby="hnp-m-kind-label">' + kindPicks + '</div></div>' +
       '</div>' +
       '<div class="hnp-field-row">' +
-        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldKcal', 'kcal per serving')) + '</span>' +
+        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldKcal', 'Calories')) + '</span>' +
           '<span class="hnp-input-wrap">' +
             '<input id="hnp-m-kcal" type="number" min="1" max="10000" inputmode="numeric" value="' + _esc(kcalVal) + '" />' +
             '<span class="hnp-input-unit" aria-hidden="true">kcal</span></span></label>' +
-        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldGrams', 'grams per serving')) + '</span>' +
+        '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldGrams', 'Weight')) + '</span>' +
           '<span class="hnp-input-wrap">' +
-            '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(meal && meal.grams ? meal.grams : '') + '" />' +
+            '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(gramsVal) + '" />' +
             '<span class="hnp-input-unit" aria-hidden="true">g</span></span></label>' +
       '</div>' +
       '<div class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
@@ -2756,10 +2838,11 @@
               ' aria-label="' + _esc(_t('panel.hydrationNutrition.useIconAria', 'Use {icon} as the meal icon').replace('{icon}', glyph)) + '">' +
               _esc(glyph) + '</button>';
           }).join('') +
-          '<label class="hnp-field hnp-field--icon"><span>' +
-            _esc(_t('panel.hydrationNutrition.fieldIconCustom', 'Or type one')) + '</span>' +
-            '<input id="hnp-m-icon" type="text" maxlength="8" autocomplete="off" value="' + _esc(iconVal) + '" /></label>' +
-        '</div></div>' +
+        '</div>' +
+        // Hidden, not a second field above the grid: the tiles ARE the choice.
+        // It stays in the DOM so the preview and the submit read one value.
+        '<input id="hnp-m-icon" type="hidden" value="' + _esc(iconVal) + '" />' +
+      '</div>' +
       // The recipe is optional depth, not part of "add a quick meal": name,
       // numbers, slot and icon are the essentials. It stays one tap away and
       // opens by default when EDITING (an existing meal has a recipe, and the
@@ -2830,8 +2913,12 @@
           (choice('hnp-m-kind', 'cold') === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal'));
       }
       var kcal = Math.round(Number(val('hnp-m-kcal')));
+      var grams = Math.round(Number(val('hnp-m-grams')));
       var kcalEl = overlay.querySelector('#hnp-m-preview-kcal');
-      if (kcalEl) kcalEl.textContent = (isFinite(kcal) && kcal > 0 ? kcal.toLocaleString() + ' kcal' : '— kcal');
+      if (kcalEl) {
+        kcalEl.textContent = (isFinite(kcal) && kcal > 0 ? kcal.toLocaleString() + ' kcal' : '— kcal') +
+          (isFinite(grams) && grams > 0 ? ' · ' + grams.toLocaleString() + ' g' : '');
+      }
       var picks = overlay.querySelectorAll('[data-hnp-icon-pick]');
       for (var i = 0; i < picks.length; i++) {
         picks[i].setAttribute('aria-pressed', picks[i].getAttribute('data-hnp-icon-pick') === icon ? 'true' : 'false');
@@ -3109,6 +3196,11 @@
           var wrapToggle = (wrapEl && wrapEl.querySelector) ? wrapEl.querySelector('[data-hnp-more-toggle]') : null;
           if (wrapToggle) wrapToggle.setAttribute('aria-expanded', 'false');
         }
+      }
+      var fuelBtn = target.closest('[data-hnp-fuel]');
+      if (fuelBtn) {
+        _setFuel(fuelBtn.getAttribute('data-hnp-fuel'), slotEl);
+        return;
       }
       var groupBtn = target.closest('[data-hnp-groupby]');
       if (groupBtn) {
