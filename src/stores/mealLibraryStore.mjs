@@ -28,10 +28,21 @@
  *     meals:    [ { id:'u_…', slot, kind, kcal, grams, temps, tags, icon,
  *                  en:{name,desc,ingredients[],steps[]}, es:{…} } ],   // the user's own
  *     favorites: { [mealId]: true },                                     // bundled + user
+ *     dismissed: { [mealId]: true },                                     // bundled, "don't offer this"
  *     selection: { [tripKey]: { [mealId]: count } },                     // per trip
  *     pantry:    { [tripKey]: { [itemKey]: true } },                     // "I own this"
  *     shopping:  { [tripKey]: { [itemKey]: 'need'|'got' } }              // the buy list
  *   }
+ *
+ * DISMISSED IS A PREFERENCE, NOT A DELETION
+ * -----------------------------------------
+ * The user cannot delete a bundled meal (it ships with the app), but "stop
+ * offering me this" is a real answer to a recommendation they will never eat.
+ * It is stored as a GLOBAL id map like `favorites`, not per trip: not eating
+ * peanut noodles is a fact about the person, not about one weekend. The meals
+ * themselves stay in the bundled catalogue, so the dismissal is reversible by
+ * clearing one entry — the panel offers exactly that, because a one-way door
+ * would be a worse answer than no control at all.
  *
  * THE SHOPPING/PANTRY MAPS ARE PER TRIP TOO
  * -----------------------------------------
@@ -163,7 +174,7 @@ export function normalizeMeal(raw, idPrefix) {
 }
 
 function emptyState() {
-  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, selection: {}, pantry: {}, shopping: {}, days: {} };
+  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, dismissed: {}, selection: {}, pantry: {}, shopping: {}, days: {} };
 }
 
 /**
@@ -221,6 +232,15 @@ function readState() {
     for (var fid in parsed.favorites) {
       if (Object.prototype.hasOwnProperty.call(parsed.favorites, fid) && parsed.favorites[fid]) {
         state.favorites[_str(fid, 64)] = true;
+      }
+    }
+  }
+  // Additive, like `days`: a document written before this field existed simply
+  // has no dismissals, and every read treats that as "nothing hidden".
+  if (parsed.dismissed && typeof parsed.dismissed === 'object') {
+    for (var did in parsed.dismissed) {
+      if (Object.prototype.hasOwnProperty.call(parsed.dismissed, did) && parsed.dismissed[did]) {
+        state.dismissed[_str(did, 64)] = true;
       }
     }
   }
@@ -309,6 +329,7 @@ function writeState(state) {
       version: MEAL_LIBRARY_VERSION,
       meals: state.meals || [],
       favorites: state.favorites || {},
+      dismissed: state.dismissed || {},
       selection: state.selection || {},
       pantry: state.pantry || {},
       shopping: state.shopping || {},
@@ -423,6 +444,53 @@ export function isFavorite(id) {
 
 export function favorites() {
   return readState().favorites;
+}
+
+/**
+ * Hide (or restore) a bundled recommendation.
+ *
+ * Only meaningful for the bundled catalogue: the user's own meals are theirs to
+ * edit or delete, and a "don't recommend" on one would be a second, quieter
+ * delete that leaves a row in the library saying it will never appear. The
+ * caller (the row menu) only offers it on `!meal.userOwned`, and this refuses
+ * the rest so a stray call cannot shadow a user's own recipe.
+ *
+ * @returns {boolean|null} the new state, or null when the id is not bundled
+ */
+export function setDismissed(id, on) {
+  var key = _str(id, 64);
+  if (!key) return null;
+  var bundled = false;
+  for (var i = 0; i < BUNDLED_MEALS.length; i++) {
+    if (BUNDLED_MEALS[i] && BUNDLED_MEALS[i].id === key) { bundled = true; break; }
+  }
+  if (!bundled) return null;
+  var state = readState();
+  if (on) state.dismissed[key] = true;
+  else delete state.dismissed[key];
+  if (!writeState(state)) return null;
+  notify({ action: on ? 'dismiss' : 'restore', id: key });
+  return !!on;
+}
+
+export function isDismissed(id) {
+  return !!readState().dismissed[id];
+}
+
+/** The ids the user has asked not to be offered. Never null. */
+export function dismissed() {
+  return readState().dismissed;
+}
+
+/** Restore every hidden recommendation at once (the "Show" action). */
+export function restoreDismissed() {
+  var state = readState();
+  var ids = Object.keys(state.dismissed);
+  if (!ids.length) return 0;
+  state.dismissed = {};
+  if (!writeState(state)) return 0;
+  notify({ action: 'restore-all', count: ids.length });
+  return ids.length;
 }
 
 /**
@@ -670,11 +738,13 @@ export default {
   addMeal,
   clearSelection,
   clearTrip,
+  dismissed,
   favorites,
   getDayPlan,
   getPantry,
   getSelection,
   getShopping,
+  isDismissed,
   isFavorite,
   listLibrary,
   listUserMeals,
@@ -683,6 +753,8 @@ export default {
   normalizeMeal,
   removeMeal,
   resetLibrary,
+  restoreDismissed,
+  setDismissed,
   setPantryItem,
   setDayServings,
   setSelectionCount,

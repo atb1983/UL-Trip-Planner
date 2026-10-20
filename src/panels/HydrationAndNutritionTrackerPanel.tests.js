@@ -81,6 +81,9 @@ function mkMealLibrary(overrides) {
     getPantry() { return {}; },
     getShopping() { return {}; },
     normalizeItemKey(s) { return String(s).toLowerCase(); },
+    dismissed() { return {}; },
+    setDismissed() { return true; },
+    restoreDismissed() { return 0; },
     setSelectionCount() {}, setShoppingItem() {}, setPantryItem() {}, clearTrip() {},
   }, overrides || {});
 }
@@ -396,9 +399,13 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
   // for. The picks card is its own card beside the plan.
   const simPlanStart = html.indexOf('hnp-card--plan');
   const chosenStart = html.indexOf('hnp-card--chosen');
-  const libStart = html.indexOf('hnp-lib-section');
-  t.assert(simPlanStart !== -1 && simPlanStart < libStart && libStart < chosenStart,
-    'the library is a section of the scenario plan card, before the picks card');
+  t.assert(simPlanStart !== -1 && simPlanStart < chosenStart,
+    'the scenario plan card comes before the picks card');
+  // ONE list. The user's meals used to render twice on this screen — ranked
+  // inside their slot AND again in a "My meals" section below — which is the
+  // duplication the merge removed.
+  t.assert(html.indexOf('hnp-lib-section') === -1,
+    'no separate My meals section to scroll past');
   t.assert(html.indexOf('class="hnp-col"') === -1,
     'no right-hand stack wrapper \u2014 the picks card is a plain body child');
   t.assert(html.indexOf('hnp-card--library') === -1,
@@ -718,10 +725,12 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'no right-hand stack wrapper \u2014 the library is inside the plan card');
   t.assert(wide.indexOf('.hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}') !== -1,
     'the no-trip body pairs the preview with the picks card, one row under the simulator strip');
-  t.assert(rule('hnp-lib-section').indexOf('border-top') !== -1,
-    'My meals is separated from the plan list by a rule, not a card head');
-  t.assert(/display:flex/.test(rule('hnp-lib-head')),
-    'its head is one row: title, count, then the tools below');
+  t.assert(rule('hnp-plan-acts').indexOf('flex-wrap') !== -1,
+    'Add meal / Import / Export wrap as a group under the filter row');
+  t.assert(css.indexOf('.hnp-idea .hnp-more-list{top:') !== -1,
+    'a row menu opens DOWNWARD into the card, unlike the details footer one');
+  t.assert(rule('hnp-hidden-note').indexOf('display:flex') !== -1,
+    'the hidden-recommendations note is one line with its Show button');
   t.assert(wide.indexOf('grid-area:shop') === -1 && wide.indexOf('grid-area:library') === -1,
     'no card is pinned to an area the plan tab does not have');
   t.assert(wide.indexOf('.hnp-body>.hnp-card:only-child') !== -1,
@@ -788,13 +797,12 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
   const planPanel = html.slice(html.indexOf('id="hnp-tab-plan"'), html.indexOf('id="hnp-tab-shop"'));
   t.assert(planPanel.indexOf('hnp-card--plan') !== -1 && planPanel.indexOf('hnp-card--chosen') !== -1,
     'the plan card and the picks card live in the Meals panel');
-  const libStart = planPanel.indexOf('hnp-lib-section');
-  t.assert(libStart !== -1 && libStart < planPanel.indexOf('hnp-card--chosen'),
-    'the library section is inside the plan card, which comes before the picks card');
+  t.assert(planPanel.indexOf('hnp-lib-section') === -1 && planPanel.indexOf('data-hnp-meal-row') !== -1,
+    'the plan card lists meals as rows — there is no second list inside it');
   t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
     'and it is neither a card of its own nor a separate right-hand stack');
-  t.assert(planPanel.indexOf('data-hnp-add-meal="1"') !== -1,
-    'the library carries its own Add meal button, beside the list it lands in');
+  t.assert(planPanel.indexOf('data-hnp-add-meal="1"') !== -1 && planPanel.indexOf('data-hnp-import-meals="1"') !== -1,
+    'Add meal and Import sit in the plan toolbar, above the list they change');
 
   // Switching is IN PLACE: the strip moves aria-selected + tabindex and the
   // panels swap `hidden`, so the reader keeps their scroll position.
@@ -887,7 +895,12 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
-      MealLibrary: mkMealLibrary({ listUserMeals() { return [USER_MEAL]; } }),
+      // `listLibrary` is bundled + the user's own (the store's own contract),
+      // so the merged plan list is the one place both kinds of meal render.
+      MealLibrary: mkMealLibrary({
+        listLibrary() { return LIBRARY.concat([USER_MEAL]); },
+        listUserMeals() { return [USER_MEAL]; },
+      }),
       MealPlanner: mkMealPlanner(),
       HydrationScenarioCalculator: scenarioBridge(),
     },
@@ -897,19 +910,25 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
     'the hero carries Add meal');
   t.assert(html.indexOf('data-hnp-menu-toggle="1"') === -1 && html.indexOf('data-hnp-menu-list') === -1,
     'and no ⋯ menu: its only item was the destructive clear, which now lives on the card it clears');
-  t.assert(html.indexOf('class="hnp-lib-section"') !== -1 &&
-    html.indexOf('class="hnp-card-title">My meals<') !== -1,
-    'the library is a section of the plan card, with its own head');
+  t.assert(html.indexOf('hnp-lib-section') === -1 && html.indexOf('data-hnp-meal-row="u_1"') !== -1,
+    'a user meal renders as ONE row of the plan, in its own meal time');
   t.assert(html.indexOf('hnp-card--library') === -1,
-    'and not a card of its own');
+    'and not as a card of its own');
   t.assert(html.indexOf('hnp-card--details') === -1,
     'no details card is rendered in the sheet — the meal opens in the inspector');
   t.assert(html.indexOf('data-hnp-edit="u_1"') !== -1 && html.indexOf('data-hnp-del="u_1"') !== -1,
-    'a user meal can be edited and deleted from the library');
-  // A row is two SIBLING buttons: the meal selects, the ＋ adds. A button inside
-  // a button would be invalid HTML and would swallow one of the two actions.
-  t.assert(/class="hnp-idea[^"]*"><button[^>]*data-hnp-select="[^"]+"[\s\S]*?<\/button><button[^>]*data-hnp-add="/.test(html),
-    'an idea row has sibling select and add buttons (never nested)');
+    'a user meal keeps its edit and delete actions, now behind the row’s ⋯');
+  // A row is SIBLING controls: the meal selects, the ＋ adds, the ⋯ opens the
+  // rest. A button inside a button is invalid HTML and would swallow one of the
+  // actions.
+  const rowStart = html.indexOf('data-hnp-meal-row="oat"');
+  const nextRow = html.indexOf('data-hnp-meal-row="', rowStart + 1);
+  const oatRow = rowStart === -1 ? '' : html.slice(rowStart, nextRow === -1 ? rowStart + 1400 : nextRow);
+  t.assert(oatRow.indexOf('data-hnp-select="oat"') !== -1 && oatRow.indexOf('data-hnp-add="oat"') !== -1 &&
+    oatRow.indexOf('hnp-more hnp-idea-more') !== -1,
+    'a meal row carries select, add and ⋯ (row: ' + oatRow.slice(0, 160) + ')');
+  t.assert(oatRow.indexOf('</button><button type="button" class="hnp-idea-add"') !== -1,
+    'and they are siblings — the main button closes before ＋ opens');
 });
 
 tester.group('no trip: Plan a trip, and the library still works', (t) => {
@@ -922,10 +941,10 @@ tester.group('no trip: Plan a trip, and the library still works', (t) => {
   const html = slot._html;
   t.assert(html.indexOf('data-hnp-plan-trip="1"') !== -1, 'the footer offers Plan a trip');
   t.assert(html.indexOf('id="hnp-open-full"') === -1, 'and NOT the dead full-sheet CTA');
-  t.assert(html.indexOf('class="hnp-lib-section"') !== -1,
-    'the library renders without a trip');
+  t.assert(html.indexOf('data-hnp-meal-row') !== -1,
+    'the meals list without a trip — they are the scenario preview rows');
   t.assert(html.indexOf('hnp-card--library') === -1,
-    'as a section of the scenario plan card, not a card of its own');
+    'and never as a card of their own');
   t.assert(html.indexOf('hnp-card--details') === -1,
     'and no details column is invented for it');
   t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is available without a trip');
@@ -1628,6 +1647,10 @@ tester.group('favourites pin to the top, and the details pane can pin/duplicate'
       slots: [{ key: 'breakfast', kcalTarget: 700, ideas: [
         { meal: LIBRARY[0], fit: 'spot', servings: 1, kcalTotal: 690, needsFuel: false },
         { meal: LIBRARY[1], fit: 'close', servings: 1, kcalTotal: 850, needsFuel: false },
+        // The user's own meal, ranked by the real planner like any other. It is
+        // here so the row actions are observable: the merged list only renders
+        // what the plan returns.
+        { meal: USER_MEAL, fit: 'spot', servings: 1, kcalTotal: 400, needsFuel: false },
       ] }],
     };
   };
@@ -1641,8 +1664,8 @@ tester.group('favourites pin to the top, and the details pane can pin/duplicate'
   t.assert(bar !== -1 && oat !== -1, 'both ideas render');
   t.assert(bar < oat, 'the favourite (bar) sorts above the non-favourite (oat)');
   t.assert(html.indexOf('hnp-idea-star') !== -1, 'the pinned idea carries its star');
-  t.assert(html.indexOf('data-hnp-fav="u_1"') !== -1, 'the library row has a pin toggle');
-  t.assert(html.indexOf('data-hnp-dup="u_1"') !== -1, 'the library row has a duplicate action');
+  t.assert(html.indexOf('data-hnp-fav="u_1"') !== -1, 'the row menu has a pin toggle for your own meal');
+  t.assert(html.indexOf('data-hnp-dup="u_1"') !== -1, 'the row menu has a duplicate action');
 });
 
 tester.group('servings are editable in "On this trip"', (t) => {
@@ -1739,67 +1762,137 @@ tester.group('an owned item can be put back on the list', (t) => {
     'the pressed control clears the pantry flag (writes: ' + JSON.stringify(writes) + ')');
 });
 
-tester.group('the library gains search, slot filter and import/export when it is long', (t) => {
+tester.group('a long library: one search, no cap, import/export in the toolbar', (t) => {
   const meals = [];
   for (let i = 0; i < 10; i++) {
     meals.push({ id: 'u_' + i, slot: ['breakfast', 'trail', 'dinner'][i % 3], kind: 'cold', kcal: 400, grams: 150, icon: '🍽️', userOwned: true, en: { name: 'Meal ' + i, ingredients: [], steps: [] } });
   }
+  // The planner returns EVERY meal in its slot (the panel asks for
+  // `limit = library.length`), which is what makes the merged list the library.
+  const allIdeas = function () {
+    const bySlot = { breakfast: [], trail: [], dinner: [] };
+    meals.forEach((m) => { bySlot[m.slot].push({ meal: m, fit: 'close', servings: 1, kcalTotal: 400, needsFuel: false }); });
+    return {
+      days: 2, kcalPerDay: 2350, chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: ['breakfast', 'trail', 'dinner'].map((key) => ({ key, kcalTarget: 700, ideas: bySlot[key] })),
+    };
+  };
   const { api } = loadPanel({
     storage: withTrip(),
-    bridges: { MealLibrary: mkRichLibrary({ meals }), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+    bridges: { MealLibrary: mkRichLibrary({ meals }), MealPlanner: mkMealPlanner(allIdeas), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-lib-search="1"') !== -1 && html.indexOf('data-hnp-lib-slot="1"') !== -1,
-    'search + slot filter appear once there are more than 8 meals');
+  // The five-idea cap is what hid the user's own meals and made a second list
+  // necessary. Every meal in a slot now has a row.
+  const rows = (html.match(/data-hnp-meal-row=/g) || []).length;
+  t.assert(rows === 10, 'every meal renders a row (no idea cap) — got ' + rows);
+  t.assert(html.indexOf('data-hnp-lib-search="1"') === -1 && html.indexOf('data-hnp-lib-slot="1"') === -1,
+    'no second search box and no slot filter — the sections ARE the slot filter');
+  t.assert(html.indexOf('data-hnp-plan-search="1"') !== -1,
+    'the plan’s one search covers the whole library');
   t.assert(html.indexOf('data-hnp-import-meals="1"') !== -1 && html.indexOf('data-hnp-export-meals="1"') !== -1 &&
     html.indexOf('data-hnp-meal-file="1"') !== -1,
     'import (with a real file input) and export are always there');
-  t.assert(/data-lib-row="1" data-lib-name="meal 0" data-lib-slot="breakfast"/.test(html),
-    'rows carry the filter attributes');
+  t.assert(html.indexOf('hnp-idea-own">Mine<') !== -1,
+    '"Mine" marks a user meal so Blend cannot be mistaken for all-yours');
 });
 
-tester.group('an active search survives a repaint (pin under a filter)', (t) => {
+tester.group('the plan search survives a repaint (pin under a query)', (t) => {
   const meals = [];
   for (let i = 0; i < 10; i++) {
     meals.push({ id: 'u_' + i, slot: ['breakfast', 'trail', 'dinner'][i % 3], kind: 'cold', kcal: 400, grams: 150, icon: '🍽️', userOwned: true, en: { name: 'Meal ' + i, ingredients: [], steps: [] } });
   }
-  // A slot stub with the two queries refresh()/filter actually use: the panel
-  // root (repaint target) and the library rows (filter target).
-  const rows = meals.map((m, i) => ({
-    hidden: false,
-    getAttribute(a) { return a === 'data-lib-name' ? 'meal ' + i : (a === 'data-lib-slot' ? m.slot : null); },
-  }));
+  const allIdeas = function () {
+    const bySlot = { breakfast: [], trail: [], dinner: [] };
+    meals.forEach((m) => { bySlot[m.slot].push({ meal: m, fit: 'close', servings: 1, kcalTotal: 400, needsFuel: false }); });
+    return {
+      days: 2, kcalPerDay: 2350, chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: ['breakfast', 'trail', 'dinner'].map((key) => ({ key, kcalTarget: 700, ideas: bySlot[key] })),
+    };
+  };
+  // The panel root is refreshed by `refresh()`; `_bodyHtml` rebuilds the slots
+  // from the session's query, so the repaint keeps the filter with no second
+  // pass over the DOM.
   const root = { innerHTML: '' };
+  const body = { innerHTML: '' };
   const slot = mkSlot();
-  slot.querySelector = (sel) => (sel === '[data-hnp]' ? root : null);
-  slot.querySelectorAll = (sel) => (sel === '[data-lib-row]' ? rows : []);
+  // `_applyPlanFilter` repaints ONLY `[data-hnp-plan-body]`, which is why typing
+  // keeps the caret; `refresh()` rebuilds the whole `[data-hnp]` root.
+  slot.querySelector = (sel) => (sel === '[data-hnp]' ? root : (sel === '[data-hnp-plan-body]' ? body : null));
 
   const { api } = loadPanel({
     storage: withTrip(),
-    bridges: { MealLibrary: mkRichLibrary({ meals }), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+    bridges: { MealLibrary: mkRichLibrary({ meals }), MealPlanner: mkMealPlanner(allIdeas), HydrationScenarioCalculator: scenarioBridge() },
     globals: { document: { activeElement: null } },
   });
   api.mount(slot);
-  slot.handlers.input({ target: { value: 'meal 3', closest: (sel) => (sel === '[data-hnp-lib-search]' ? {} : null) } });
-  t.assert(rows.filter((r) => !r.hidden).length === 1 && rows[3].hidden === false,
-    'typing in the search hides every other row');
+  slot.handlers.input({ target: { value: 'meal 3', closest: (sel) => (sel === '[data-hnp-plan-search]' ? {} : null) } });
+  t.assert(body.innerHTML.indexOf('data-hnp-meal-row="u_3"') !== -1 &&
+    body.innerHTML.indexOf('data-hnp-meal-row="u_4"') === -1,
+    'typing in the plan search leaves only the matching meal');
 
-  // Pin a meal → the store write refreshes the panel; the filter must still be
-  // applied to the rows the refresh rebuilt.
-  rows.forEach((r) => { r.hidden = false; });
+  // Pin it → the store write refreshes the whole panel; the query is state, so
+  // the rebuilt list is still filtered.
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fav]' ? { getAttribute: () => 'u_3' } : null) } });
-  t.assert(rows.filter((r) => !r.hidden).length === 1 && rows[3].hidden === false,
+  t.assert(root.innerHTML.indexOf('data-hnp-meal-row="u_3"') !== -1 &&
+    root.innerHTML.indexOf('data-hnp-meal-row="u_4"') === -1,
     'the search is re-applied after a refresh, not just after typing');
 });
 
-tester.group('the tiny library hides the filter bar', (t) => {
+tester.group('a dismissed recommendation leaves the list, and Show restores it', (t) => {
+  const store = mkRichLibrary();
+  const hidden = {};
+  store.dismissed = () => Object.assign({}, hidden);
+  store.setDismissed = (id) => { hidden[id] = true; return true; };
+  store.restoreDismissed = () => { const n = Object.keys(hidden).length; Object.keys(hidden).forEach((k) => delete hidden[k]); return n; };
   const { api } = loadPanel({
     storage: withTrip(),
-    bridges: { MealLibrary: mkRichLibrary({ meals: [USER_MEAL] }), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+    globals: { document: { activeElement: null } },
+  });
+  const root = { innerHTML: '' };
+  const slot = mkSlot();
+  slot.querySelector = (sel) => (sel === '[data-hnp]' ? root : null);
+  api.mount(slot);
+  // Mount writes the slot itself; a store-driven refresh repaints the root the
+  // panel looks its shell up through. Read whichever holds the current markup.
+  const view = () => (root.innerHTML || slot._html);
+
+  t.assert(view().indexOf('data-hnp-meal-row="oat"') !== -1, 'the recommendation starts in the list');
+  t.assert(view().indexOf('data-hnp-dismiss="oat"') !== -1,
+    'and offers “don’t recommend this” — the bundled row owns no delete');
+  t.assert(view().indexOf('hnp-hidden-note') === -1, 'nothing is hidden yet, so there is no note');
+
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-dismiss]' ? { getAttribute: () => 'oat' } : null) } });
+  t.assert(view().indexOf('data-hnp-meal-row="oat"') === -1, 'the dismissed meal is gone from the plan');
+  t.assert(view().indexOf('1 recommendations hidden') !== -1, 'and the note says how many are hidden');
+  t.assert(view().indexOf('data-hnp-restore-hidden="1"') !== -1, 'with a Show control');
+
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-restore-hidden]' ? {} : null) } });
+  t.assert(view().indexOf('data-hnp-meal-row="oat"') !== -1, 'Show puts it back — hiding is reversible');
+  t.assert(view().indexOf('hnp-hidden-note') === -1, 'and the note goes away with the last hidden meal');
+});
+
+tester.group('the row menu differs by ownership', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: mkRichLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-lib-search="1"') === -1, 'no search box for a short list');
-  t.assert(html.indexOf('data-hnp-import-meals="1"') !== -1, 'import/export remain');
+  // Carve the two rows' menus out of the markup and read their items.
+  const menuFor = function (id) {
+    const start = html.indexOf('data-hnp-meal-row="' + id + '"');
+    return start === -1 ? '' : html.slice(start, start + 2000);
+  };
+  const bundled = menuFor('oat');
+  const own = menuFor('u_1');
+  t.assert(bundled.indexOf('data-hnp-dismiss="oat"') !== -1 && bundled.indexOf('data-hnp-del="oat"') === -1,
+    'a recommendation can be stopped, never deleted');
+  t.assert(bundled.indexOf('data-hnp-save-copy="oat"') !== -1,
+    'and can be adopted into My meals');
+  t.assert(own.indexOf('data-hnp-del="u_1"') !== -1 && own.indexOf('data-hnp-dismiss="u_1"') === -1,
+    'your own meal can be deleted, and is never “dismissed”');
+  t.assert(own.indexOf('data-hnp-edit="u_1"') !== -1, 'and edited');
 });
 
 tester.group('the inspector pane states trip usage and offers pin/duplicate', (t) => {

@@ -50,6 +50,11 @@
 
   var _S = (typeof window !== 'undefined' && window._sharedPanel) || { t: function (_, f) { return f || ''; } };
 
+  // The planner's own slot order, copied as a literal because this is a CLASSIC
+  // include and `MealCatalog` is not on the page yet at include time (see the
+  // bridge note below). It is the order the three sections render in.
+  var MEAL_SLOT_KEYS = ['breakfast', 'trail', 'dinner'];
+
   // ── The two bridges are read AT CALL TIME, never captured at include time ──
   // This panel is a CLASSIC include, so its IIFE runs BEFORE the shell's module
   // block — and `window.MealLibrary` / `window.MealPlanner` are published at the
@@ -72,9 +77,6 @@
   // the pane is closed.
   var _selectedMealId = null;
   var _LAST_MEAL_KEY = 'td_hnp_last_meal';
-  // Library toolbar state (session only): search text + slot filter.
-  var _libQuery = '';
-  var _libSlotFilter = '';
   // Which tab is showing (session only, like the library toolbar): the panel is
   // two jobs — plan and shop — and the last one read is the one to reopen on.
   var _activeTab = 'plan';
@@ -547,18 +549,23 @@
     var calories = scen && scen.totalCalories;
     if (sim && scen && _simPeople > 1) calories = scen.totalCalories / _simPeople;
     try {
+      var lib = M.listLibrary();
       var plan = P.deriveMealPlan({
         totalCalories: calories,
         protein: scen && scen.protein,
         tripDays: days,
-        library: M.listLibrary(),
+        library: lib,
         chosen: sim ? {} : M.getSelection(_tripKey()),
         hotAvailable: sim ? (_simDays > 1) : _hotAvailable(),
         tempKey: sim ? _simTemp : undefined,
-        limit: 5
+        // The panel IS the library now, so every meal in a slot has to be
+        // present: the old cap of five was exactly what forced "My meals" to be
+        // a second, longer list of the same meals. Ranking is unchanged — the
+        // cap only ever hid the tail.
+        limit: Math.max(1, lib.length)
       });
       if (!plan) return { plan: null, reason: 'derive-failed' };
-      return { plan: plan, reason: null };
+      return { plan: _withOwnMeals(plan, lib), reason: null };
     } catch (_) { return { plan: null, reason: 'derive-failed' }; }
   }
 
@@ -704,117 +711,111 @@
   }
 
   /**
-   * The library's empty state.
+   * The one hint the merged list needs: a brand-new account sees recommendations
+   * and nothing says it can write its own meal.
    *
-   * It used to state the problem and stop: a new user landing on "No meals of
-   * your own yet" had the Add-meal button in the hero, one tab away and easy to
-   * miss. It now carries the action itself. The second button here used to be
-   * "See recommendations", a tab switch to the plan — pointless now that the
-   * plan IS the surface this section sits on.
+   * Deliberately NOT `.hnp-empty` — this is an invitation under a full list, not
+   * an empty state, and it must never be mistaken for one (the plan's mode-empty
+   * box is the real empty state, and two of them in one card read as two
+   * different problems).
    */
   function _libraryEmptyHtml() {
-    return '<div class="hnp-empty hnp-empty--cta">' +
+    return '<div class="hnp-own-hint">' +
       '<span>' + _esc(_t('panel.hydrationNutrition.libraryEmpty', 'No meals of your own yet — Add meal creates one you can plan with.')) + '</span>' +
-      '<span class="hnp-empty-acts">' +
-        '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
-          _esc(_t('panel.hydrationNutrition.addFirstMeal', 'Add your first meal')) + '</button>' +
-      '</span></div>';
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-add-meal="1">' +
+        _esc(_t('panel.hydrationNutrition.addFirstMeal', 'Add your first meal')) + '</button>' +
+    '</div>';
   }
 
   /**
-   * The user's OWN meals — the only entries the store lets this panel write.
+   * Guarantee the user's OWN meals are in the list.
    *
-   * A SECTION inside the plan card, not a card (and not a tab) of its own: a
-   * meal is PICKED in the plan and WRITTEN or fixed in this list, and those are
-   * one job. As a tab it pulled the plan out from under you; as a card beside
-   * the plan the two still read as separate surfaces you had to move between.
-   * Rendered in every state: managing the library is not trip work, so it must
-   * stay available when there is no trip to plan for.
+   * The planner ranks the whole library, so in production every meal comes back.
+   * But this list is now the only place a user can see their own recipes, and a
+   * planner that caps, filters or skips one must not be able to hide it — that is
+   * exactly the failure the old capped list had. Anything missing is appended to
+   * its slot at one serving with no ranking, which is what is true: nothing
+   * scored it. It lands after the ranked rows so a non-scored row never pushes a
+   * scored one down.
    */
-  function _libraryHtml() {
+  function _withOwnMeals(plan, lib) {
+    if (!plan || !Array.isArray(plan.slots)) return plan;
+    var seen = {};
+    for (var s = 0; s < plan.slots.length; s++) {
+      var ideas = (plan.slots[s] && plan.slots[s].ideas) || [];
+      for (var k = 0; k < ideas.length; k++) {
+        if (ideas[k] && ideas[k].meal && ideas[k].meal.id) seen[ideas[k].meal.id] = true;
+      }
+    }
+    for (var i = 0; i < lib.length; i++) {
+      var meal = lib[i];
+      if (!meal || !meal.userOwned || !meal.id || seen[meal.id]) continue;
+      var target = null;
+      for (var t = 0; t < plan.slots.length; t++) {
+        if (plan.slots[t] && plan.slots[t].key === meal.slot) { target = plan.slots[t]; break; }
+      }
+      if (!target) continue;
+      if (!target.ideas) target.ideas = [];
+      target.ideas.push({
+        meal: meal, fit: 'stretch', kcalTarget: target.kcalTarget || 0, servings: 1,
+        kcalTotal: Math.round(Number(meal.kcal) || 0), needsFuel: false, tempFit: true,
+      });
+    }
+    return plan;
+  }
+
+  /**
+   * The library as a plan-shaped list, for the case where the planner itself is
+   * missing or threw.
+   *
+   * The panel is the library now, so a broken engine must not take the user's
+   * own recipes off the screen — that is the one thing here they cannot get
+   * back anywhere else. Every meal is listed at one serving with no target and
+   * a neutral fit, which is exactly what is true: nothing ranked it.
+   */
+  function _fallbackPlan() {
     var M = _meals();
-    var mine = [];
-    try { mine = (M && typeof M.listUserMeals === 'function') ? (M.listUserMeals() || []) : []; } catch (_) { mine = []; }
-    // `id="hnp-card-library"` is kept: it is the anchor the panel's own tests
-    // and jump targets already use, even though the wrapper is a section now.
-    var open = '<div class="hnp-lib-section" id="hnp-card-library">' +
-      '<div class="hnp-lib-head">' +
-        '<span class="hnp-card-title">' + _esc(_t('panel.hydrationNutrition.libraryTitle', 'My meals')) + '</span>' +
-        (mine.length ? '<strong class="hnp-card-meta">' + mine.length + '</strong>' : '') +
-      '</div>';
-    if (!mine.length) return open + _libraryEmptyHtml() + '</div>';
-    // Toolbar: adding a meal leads it (the hero's button is a scroll away when
-    // the reader is already scanning their own list); search + slot filter
-    // appear once the list is long enough to scan; import/export are always
-    // available (they are how the library leaves and returns). The hidden file
-    // input lives beside them so the Import button has something real to click.
-    var tools = '<div class="hnp-lib-tools">' +
-      '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
-        '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>';
-    if (mine.length > 8) {
-      tools += '<input class="hnp-lib-search" type="search" data-hnp-lib-search="1"' +
-        ' value="' + _esc(_libQuery) + '" placeholder="' + _esc(_t('panel.hydrationNutrition.searchMeals', 'Search meals')) + '"' +
-        ' aria-label="' + _esc(_t('panel.hydrationNutrition.searchMeals', 'Search meals')) + '" />' +
-        '<select class="hnp-lib-slot" data-hnp-lib-slot="1" aria-label="' +
-          _esc(_t('panel.hydrationNutrition.filterSlot', 'Filter by when')) + '">' +
-          '<option value="">' + _esc(_t('panel.hydrationNutrition.allSlots', 'All')) + '</option>' +
-          ['breakfast', 'trail', 'dinner'].map(function (s) {
-            return '<option value="' + s + '"' + (_libSlotFilter === s ? ' selected' : '') + '>' + _esc(_slotName(s)) + '</option>';
-          }).join('') +
-        '</select>';
+    var lib = [];
+    try { lib = (M && typeof M.listLibrary === 'function') ? (M.listLibrary() || []) : []; } catch (_) { lib = []; }
+    var slots = [];
+    for (var i = 0; i < MEAL_SLOT_KEYS.length; i++) {
+      var key = MEAL_SLOT_KEYS[i];
+      var ideas = [];
+      for (var j = 0; j < lib.length; j++) {
+        var meal = lib[j];
+        if (!meal || meal.slot !== key) continue;
+        ideas.push({
+          meal: meal, fit: 'stretch', kcalTarget: 0, servings: 1,
+          kcalTotal: Math.round(Number(meal.kcal) || 0), needsFuel: false, tempFit: true,
+        });
+      }
+      // Empty slots are omitted: with no target and no ranking, "Dinner —
+      // nothing here" is three more boxes saying the error box's sentence.
+      if (ideas.length) slots.push({ key: key, kcalTarget: 0, ideas: ideas });
     }
-    // Import / export travel as ONE group: on a narrow sheet the row has room
-    // for three controls and a search, so the transfers wrap together instead
-    // of leaving "CSV" alone on a line of its own.
-    tools += '<span class="hnp-lib-transfers">' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-import-meals="1">' +
-          '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals="1">' +
-          '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals-csv="1"' +
-          ' title="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '">' +
-          '⬇ CSV</button>' +
-      '</span>' +
-      // Both formats the importer reads: JSON keeps the full bilingual document,
-      // CSV is the one a user can open in a spreadsheet and edit by hand.
-      '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
-      '</div>';
-    var rows = '';
-    for (var i = 0; i < mine.length; i++) {
-      var meal = mine[i];
-      if (!meal || !meal.id) continue;
-      var name = _mealName(meal) || (meal.en && meal.en.name) || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
-      var kcal = Math.round(Number(meal.kcal) || 0);
-      var grams = Math.round(Number(meal.grams) || 0);
-      rows += '<div class="hnp-lib-row' + (_selectedMealId === meal.id ? ' is-selected' : '') + '"' +
-        ' data-lib-row="1" data-lib-name="' + _esc(name.toLowerCase()) + '" data-lib-slot="' + _esc(meal.slot || '') + '">' +
-        '<button type="button" class="hnp-lib-main" data-hnp-select="' + _esc(meal.id) + '"' +
-          ' data-hnp-sel-key="library:' + _esc(meal.id) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '">' +
-          '<span class="hnp-lib-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-          '<span class="hnp-lib-copy"><span class="hnp-lib-name">' + _esc(name) + '</span>' +
-            '<span class="hnp-lib-meta">' + _esc(_slotName(meal.slot)) + ' · ' + kcal + ' kcal · ' + grams + ' g</span></span>' +
-        '</button>' +
-        '<span class="hnp-lib-acts">' +
-          '<button type="button" class="hnp-lib-btn" data-hnp-fav="' + _esc(meal.id) + '"' +
-            ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '"' +
-            ' title="' + _esc(_t('panel.hydrationNutrition.favouriteAria', 'Pin {name} to the top of its slot').replace('{name}', name)) + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.favouriteAria', 'Pin {name} to the top of its slot').replace('{name}', name)) + '">' +
-            (_isFav(meal.id) ? '★' : '☆') + '</button>' +
-          '<button type="button" class="hnp-lib-btn" data-hnp-dup="' + _esc(meal.id) + '"' +
-            ' title="' + _esc(_t('panel.hydrationNutrition.duplicateAria', 'Duplicate {name}').replace('{name}', name)) + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.duplicateAria', 'Duplicate {name}').replace('{name}', name)) + '">⧉</button>' +
-          '<button type="button" class="hnp-lib-btn" data-hnp-edit="' + _esc(meal.id) + '"' +
-            ' title="' + _esc(_t('panel.hydrationNutrition.editAria', 'Edit {name}').replace('{name}', name)) + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.editAria', 'Edit {name}').replace('{name}', name)) + '">✏️</button>' +
-          '<button type="button" class="hnp-lib-btn hnp-lib-btn--danger" data-hnp-del="' + _esc(meal.id) + '"' +
-            ' title="' + _esc(_t('panel.hydrationNutrition.deleteAria', 'Delete {name}').replace('{name}', name)) + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.deleteAria', 'Delete {name}').replace('{name}', name)) + '">' +
-            _svgIcon('svgTrash', '✕') + '</button>' +
-        '</span></div>';
-    }
-    return open + tools + rows + '</div>';
+    return { days: 1, kcalPerDay: 0, slots: slots };
+  }
+
+  /**
+   * Are there meals of the user's own? Used for the one hint the merged list
+   * still needs: a brand-new account sees only recommendations, and nothing on
+   * screen says they can write their own.
+   */
+  function _ownMealsCount() {
+    var M = _meals();
+    try { return (M && typeof M.listUserMeals === 'function') ? (M.listUserMeals() || []).length : 0; } catch (_) { return 0; }
+  }
+
+  /**
+   * The ids the user has asked not to be offered, read ONCE per render.
+   *
+   * `isDismissed` re-parses the whole library document, so calling it per row
+   * would parse localStorage once per meal; the panel reads the map once and
+   * passes it down instead.
+   */
+  function _dismissedIds() {
+    var M = _meals();
+    try { return (M && typeof M.dismissed === 'function') ? (M.dismissed() || {}) : {}; } catch (_) { return {}; }
   }
 
   /** Is the pack's plugin available on this surface? */
@@ -1070,6 +1071,23 @@
         '</select>' +
       '</label>' +
       '</div>' +
+      // The library's own controls, now the plan's: adding a meal and moving the
+      // library in and out are things you do TO the list you are looking at, so
+      // they sit above it rather than in a section of their own. The hidden
+      // file input lives beside Import so the button has something to click.
+      '<div class="hnp-plan-acts">' +
+        '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
+          '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-import-meals="1">' +
+          '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals="1">' +
+          '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-meals-csv="1"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportMealsCsvAria', 'Export your meals as a CSV spreadsheet')) + '">' +
+          '⬇ CSV</button>' +
+        '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
+      '</div>' +
       '</div>';
     return h;
   }
@@ -1090,12 +1108,15 @@
   }
 
   /** Is there at least one idea the current mode admits, anywhere in the plan? */
-  function _hasAnyIdea(plan) {
+  function _hasAnyIdea(plan, hidden) {
+    var off = hidden || _dismissedIds();
     var slots = (plan && plan.slots) || [];
     for (var i = 0; i < slots.length; i++) {
       var ideas = (slots[i] && slots[i].ideas) || [];
       for (var j = 0; j < ideas.length; j++) {
-        if (_modeAllows(ideas[j] && ideas[j].meal)) return true;
+        var meal = ideas[j] && ideas[j].meal;
+        if (meal && off[meal.id]) continue;
+        if (_modeAllows(meal)) return true;
       }
     }
     return false;
@@ -1118,16 +1139,22 @@
    */
   function _slotsHtml(plan) {
     var days = Math.max(1, Number(plan.days) || 1);
+    // Read the dismissal map ONCE for the whole render (see `_dismissedIds`).
+    var hidden = _dismissedIds();
+    // A brand-new account sees only recommendations, so nothing on screen says
+    // it can write its own meal. The hint rides at the end of the list, never
+    // above it: the plan is the answer and the note is the invitation.
+    var ownHint = _ownMealsCount() ? '' : _libraryEmptyHtml();
     // A source mode that hides EVERY suggestion is not an empty library: name
     // the filter that is on and give the one tap back. Without this, "My meals
     // only" on a fresh account painted three identical "nothing here" boxes and
     // the only way out was a select most users never look at.
-    if (_mode !== 'blend' && !_hasAnyIdea(plan)) {
+    if (_mode !== 'blend' && !_hasAnyIdea(plan, hidden)) {
       return '<div class="hnp-empty hnp-empty--cta">' +
         '<span>' + _esc(_modeEmptyCopy()) + '</span>' +
         '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-mode-reset="1">' +
           _esc(_t('panel.hydrationNutrition.showAllMeals', 'Show all meals')) + '</button>' +
-        '</div>';
+        '</div>' + _hiddenNoteHtml(hidden) + ownHint;
     }
     // The simulator has no stored day plan, so it always shows meal times: a
     // "Day" section there would claim a plan the store does not hold.
@@ -1156,12 +1183,12 @@
           assigned.html +
           '<details class="hnp-day-add"><summary>' +
             '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addAMeal', 'Add a meal')) +
-          '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d) + '</div></details>' +
+          '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d, hidden) + '</div></details>' +
           '</div>';
       }
-      return h;
+      return h + _hiddenNoteHtml(hidden) + ownHint;
     }
-    return _slotListHtml(plan, 0, null);
+    return _slotListHtml(plan, 0, null, hidden) + _hiddenNoteHtml(hidden) + ownHint;
   }
 
   /**
@@ -1234,12 +1261,15 @@
     if (!M || !plan || typeof M.setDayServings !== 'function') return 0;
     var tripKey = _tripKey();
     var days = Math.max(1, Number(plan.days) || 1);
+    var off = _dismissedIds();
     var added = 0;
     for (var i = 0; i < plan.slots.length; i++) {
       var ideas = plan.slots[i].ideas || [];
       var best = null;
       for (var j = 0; j < ideas.length; j++) {
         if (!ideas[j].meal) continue;
+        // "Fill day" must not quietly pick the meal the user just hid.
+        if (off[ideas[j].meal.id]) continue;
         if (!best || _fitRank(ideas[j].fit) < _fitRank(best.fit)) best = ideas[j];
       }
       if (!best) continue;
@@ -1292,13 +1322,75 @@
   }
 
   /**
+   * One row's ⋯ menu — the actions that belong to THAT meal, behind one
+   * disclosure.
+   *
+   * The list is the library now, so a row has to carry what the separate "My
+   * meals" rows used to: edit and delete for the user's own meals, and “save a
+   * copy” / “stop offering this” for a bundled one. They live behind ⋯ rather
+   * than as four buttons per row because a 40-row list of six-button rows is a
+   * wall of chrome, and Delete sitting next to Pin reads as a peer.
+   *
+   * The toggle is a SIBLING of `hnp-idea-main`, never a child: a button inside a
+   * button is invalid, and the row's selection action must not swallow a tap on
+   * the menu.
+   */
+  function _rowMenuHtml(meal, name) {
+    var fav = _isFav(meal.id);
+    var items = '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-fav="' + _esc(meal.id) + '">' +
+      (fav
+        ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin'))
+        : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>';
+    if (meal.userOwned) {
+      items += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
+          '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>' +
+        '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-edit="' + _esc(meal.id) + '">' +
+          '✏️ ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
+        '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del="' + _esc(meal.id) + '">' +
+          '🗑️ ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>';
+    } else {
+      items += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
+          '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>' +
+        '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dismiss="' + _esc(meal.id) + '">' +
+          '🚫 ' + _esc(_t('panel.hydrationNutrition.dontRecommend', 'Don’t recommend this')) + '</button>';
+    }
+    return '<span class="hnp-more hnp-idea-more">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
+        ' aria-haspopup="true" aria-expanded="false" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.rowMoreAria', 'More actions for {name}').replace('{name}', name)) + '"' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.rowMoreAria', 'More actions for {name}').replace('{name}', name)) + '">⋯</button>' +
+      '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' + items + '</div>' +
+    '</span>';
+  }
+
+  /**
+   * "N recommendations hidden · Show" — the way back from "don't recommend this".
+   *
+   * Hiding is stored, so without this the control would be a one-way door and a
+   * user who hid the whole catalogue could not put it back. It only renders when
+   * something is hidden, so the normal card says nothing about it.
+   */
+  function _hiddenNoteHtml(hidden) {
+    var ids = Object.keys(hidden || {});
+    if (!ids.length) return '';
+    return '<div class="hnp-hidden-note">' +
+      '<span>' + _esc(_t('panel.hydrationNutrition.hiddenRecommendations', '{n} recommendations hidden')
+        .replace('{n}', String(ids.length))) + '</span>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-restore-hidden="1">' +
+        _esc(_t('panel.hydrationNutrition.showHidden', 'Show')) + '</button>' +
+    '</div>';
+  }
+
+  /**
    * The three slots for one day. `rotate` starts each idea list that many rows
    * in, so the day view does not print Day 1's top pick under every heading —
    * the suggestions stay the SAME ranked set, just offered in turn.
    * `dayIndex` (0-based, or null in the meal-time view) tags every add action
-   * with the day it belongs to.
+   * with the day it belongs to. `hidden` is the dismissal map, read once by
+   * `_slotsHtml` and passed down.
    */
-  function _slotListHtml(plan, rotate, dayIndex) {
+  function _slotListHtml(plan, rotate, dayIndex, hidden) {
+    var off = hidden || {};
     var slotNames = {
       breakfast: _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast'),
       trail: _t('panel.hydrationNutrition.slotTrail', 'On the trail'),
@@ -1340,6 +1432,11 @@
       ideas = ideas.filter(function (idea) {
         var meal = idea && idea.meal;
         if (!meal) return false;
+        // A dismissed recommendation is gone from BLEND and RECOMMENDATIONS —
+        // the two modes that would have offered it. “My meals only” cannot show
+        // one anyway (dismissal is only offered on bundled meals), so one check
+        // here covers all three.
+        if (off[meal.id]) return false;
         if (!_modeAllows(meal)) return false;
         if (query && _mealDisplayName(meal).toLowerCase().indexOf(query) === -1) return false;
         return true;
@@ -1370,7 +1467,11 @@
       }
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
         '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
-        '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span>' +
+        // No target to print when nothing computed one (the fallback list for a
+        // planner that failed): "≈0 kcal" would be a target, and a wrong one.
+        (slot.kcalTarget > 0
+          ? '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span>'
+          : '') +
         addBest + '</div>';
       if (!ideas.length) {
         // Name the filter that emptied the slot. "Nothing in your library for
@@ -1397,13 +1498,22 @@
           // Two distinct actions in one row, as siblings (a button inside a
           // button is invalid): the meal itself SELECTS it into the details
           // pane, the ＋ quick-adds it to this trip.
-          h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') + '">' +
+          // ONE row type for the whole library — a bundled recommendation and
+          // a meal the user wrote are the same entry, differing only in which
+          // actions they own. The grams are here because the library row used
+          // to carry them and weight is how a packer judges a meal; the origin
+          // badge is here so "Blend" can never be mistaken for "all mine".
+          var gramsTxt = Math.round(Number(meal.grams) || 0);
+          h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
+              (meal.userOwned ? ' is-own' : '') + '" data-hnp-meal-row="' + _esc(meal.id) + '">' +
             '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
               ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
               ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '">' +
               '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-              '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) + '</span>' +
-              '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal</span>' +
+              '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
+                (meal.userOwned ? '<span class="hnp-idea-own">' + _esc(_t('panel.hydrationNutrition.mine', 'Mine')) + '</span>' : '') +
+              '</span>' +
+              '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
               '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
             '</button>' +
             (simMode ? '' : '<button type="button" class="hnp-idea-add"' +
@@ -1412,6 +1522,9 @@
                 : ' data-hnp-add-day="' + _esc(meal.id) + '" data-hnp-day="' + dayTag + '"') +
               ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
               ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>') +
+            // Edit/delete survive the simulator: they are library work, not trip
+            // work, and the read-only preview only removes the ＋.
+            _rowMenuHtml(meal, name) +
             '</div>';
         }
         h += '</div>';
@@ -2009,19 +2122,19 @@
           '<div class="hnp-hint hnp-plan-preview">' +
             _esc(_t('panel.hydrationNutrition.simPreviewNote', 'Preview only — plan a trip to add these meals.')) +
           '</div>' +
-          '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>' +
-          _libraryHtml());
+          '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
       } else {
-        // No preview to show, but the card and the library are still the one
-        // meals surface, so the reason sits above the library rather than
-        // replacing it.
+        // No preview to show, so the reason sits where the plan would be. The
+        // toolbar still renders: Add meal / Import work without a plan, which
+        // is the whole point of the library being this card.
         simPlan = _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'), '',
+          _planToolsHtml({ days: 1 }) +
           '<div class="hnp-hint">' + _esc(result.reason === 'engine-missing'
             ? (_engineLoad === 'failed'
                 ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
                 : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
             : _t('panel.hydrationNutrition.simFailed', 'Could not build a preview for this scenario.')) + '</div>' +
-          _libraryHtml());
+          '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan()) + '</div>');
       }
       // The trip's own picks card as a MOCK: same frame, same "0 / target kcal"
       // headline and the same coverage bar, so the no-trip state shows the shape
@@ -2061,10 +2174,12 @@
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
         : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
       cards += _cardHtml('plan', planTitle, '',
-        '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' + _libraryHtml());
+        _planToolsHtml({ days: 1 }) +
+        '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' +
+        '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan()) + '</div>');
     } else {
       cards += _cardHtml('plan', planTitle, '',
-        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>' + _libraryHtml());
+        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
     }
     // The trip's PICKS are the user's own state, not the planner's output: a
     // planner that failed (or is still loading) must not take the trip's meals
@@ -2225,23 +2340,7 @@
     } catch (_) { return false; }
   }
 
-  // ═══ Library filter + import ══════════════════════════════════════════════
-
-  /** Filter the library rows IN PLACE (no re-render → the search box keeps
-   *  focus and the caret). */
-  function _applyLibFilter(slotEl) {
-    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
-    var q = String(_libQuery || '').trim().toLowerCase();
-    var rows = [];
-    try { rows = slotEl.querySelectorAll('[data-lib-row]'); } catch (_) { rows = []; }
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      var name = String(row.getAttribute('data-lib-name') || '');
-      var rowSlot = String(row.getAttribute('data-lib-slot') || '');
-      var match = (!q || name.indexOf(q) !== -1) && (!_libSlotFilter || rowSlot === _libSlotFilter);
-      if (row.hidden !== !match) row.hidden = !match;
-    }
-  }
+  // ═══ Meal import ═══════════════════════════════════════════════════════════
 
   /**
    * The user's meals as CSV — the same columns the importer reads, so an
@@ -2626,9 +2725,6 @@
     }
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
-    // The toolbar's query/filter are session state: reopening the panel must
-    // land on the same slice of the library it was showing.
-    _applyLibFilter(slotEl);
     // This panel IS the planner surface, so it asks the sheet for the whole
     // width the moment it mounts — the same destination the footer's "Open
     // full planner" reached, minus the second tap. In a ~420px rail the four
@@ -2725,11 +2821,9 @@
         }
       }
       root.innerHTML = _bodyHtml(slotEl);
-      // A repaint rebuilds every row, so the active search/filter must be
-      // re-applied to the new DOM: without this, pinning a meal while filtered
-      // repainted the list unfiltered under a search box that still showed the
-      // query.
-      _applyLibFilter(slotEl);
+      // The plan's search + source mode are re-applied by `_bodyHtml` itself
+      // (`_slotsHtml` reads both), so a repaint keeps the list filtered under
+      // the box that still shows the query — no second pass needed.
       if (focusKey) {
         var next = slotEl.querySelector(focusKey);
         if (next && typeof next.focus === 'function') next.focus();
@@ -2937,6 +3031,26 @@
       // offers this button, so the empty state is never a dead end.
       if (target.closest('[data-hnp-mode-reset]')) {
         _setMode('blend', slotEl);
+        return;
+      }
+      // "Don't recommend this" — stored, so it survives the reload, and
+      // reversible through the note that appears under the lists.
+      var dismissBtn = target.closest('[data-hnp-dismiss]');
+      if (dismissBtn) {
+        var dismissStore = _meals();
+        var dismissId = dismissBtn.getAttribute('data-hnp-dismiss');
+        if (dismissStore && typeof dismissStore.setDismissed === 'function') {
+          withStore(function () { dismissStore.setDismissed(dismissId, true); });
+        }
+        refresh();
+        return;
+      }
+      if (target.closest('[data-hnp-restore-hidden]')) {
+        var restoreStore = _meals();
+        if (restoreStore && typeof restoreStore.restoreDismissed === 'function') {
+          withStore(function () { restoreStore.restoreDismissed(); });
+        }
+        refresh();
         return;
       }
       // Shopping list bulk actions.
@@ -3204,23 +3318,12 @@
         }
         return;
       }
-      var slotSelect = target.closest('[data-hnp-lib-slot]');
-      if (slotSelect) {
-        _libSlotFilter = String(slotSelect.value || '');
-        _applyLibFilter(slotEl);
-        return;
-      }
       var fileEl = target.closest('[data-hnp-meal-file]');
       if (fileEl) _importMeals(fileEl, refresh);
     };
     var onInput = function (event) {
       var target = event && event.target;
       if (!target || typeof target.closest !== 'function') return;
-      if (target.closest('[data-hnp-lib-search]')) {
-        _libQuery = String(target.value || '');
-        _applyLibFilter(slotEl);
-        return;
-      }
       if (target.closest('[data-hnp-plan-search]')) {
         _planQuery = String(target.value || '');
         _applyPlanFilter(slotEl);
