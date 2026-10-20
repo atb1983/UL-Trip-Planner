@@ -83,6 +83,13 @@
   // How the meal plan is laid out (session only): one section per meal time, or
   // one section per trip day. A view choice — it never changes what is stored.
   var _groupBy = 'slot';   // slot | day
+  // Which cards the reader has folded away (session only, keyed by card kind).
+  // Deliberately NOT a storage preference: `td_hnp_collapsed` was retired, and
+  // reading it again would let a stale value from an older build hide a card
+  // whose header the user cannot connect to it. In memory it survives every
+  // repaint — a store write must not re-open what the reader closed — and it
+  // resets on reload, which is what "session only" means elsewhere here.
+  var _cardCollapsed = {};
   // Which ideas the Plan offers: everything the planner ranked ('blend'), only
   // the user's own meals ('myMealsOnly'), or only the bundled recommendations.
   // Filtering happens in _slotListHtml on EVERY render — see _modeAllows.
@@ -750,18 +757,33 @@
   // ═══ Markup ═══════════════════════════════════════════════════════════════
 
   /**
-   * One card: a plain head (a label row, NOT a control) plus the body it
-   * introduces. The head used to be a collapse button with a chevron, and the
-   * panel offered "collapse all" beside it: four cards that are each a screen
-   * tall did not need a second way to hide them, and the button read as a
-   * control that did nothing else. The cards are always open now, and the
-   * retired `td_hnp_collapsed` preference is simply no longer read.
+   * One card: a label head (title + optional meta), then the body it introduces,
+   * then — at the FAR RIGHT of the head — the chevron BUTTON that folds the body
+   * away.
+   *
+   * The head itself is not the control: when the whole label row was the button
+   * it read as card chrome that happened to also hide things, and a click on
+   * the title (to select text, or just to aim at nothing) collapsed a card. A
+   * separate button says what it does, keeps the title a label, and still sits
+   * on the head's right edge where a disclosure belongs. There is no
+   * "Collapse all": four cards, four buttons, one decision each.
+   *
+   * The state is read at render time, so a repaint after a store write cannot
+   * re-open a card the reader closed.
    */
   function _cardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml) {
-    return '<div class="hnp-card hnp-card--' + kind + '">' +
+    var folded = !!_cardCollapsed[kind];
+    var toggleLabel = _t('panel.hydrationNutrition.cardToggle', 'Show or hide {card}').replace('{card}', title);
+    return '<div class="hnp-card hnp-card--' + kind + (folded ? ' is-collapsed' : '') + '">' +
       '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
+        '<button type="button" class="hnp-card-toggle" data-hnp-card-toggle="' + kind + '"' +
+          ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
+          ' aria-controls="hnp-card-' + kind + '"' +
+          ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
+          '<span class="hnp-card-chevron" aria-hidden="true">▾</span>' +
+        '</button>' +
       '</div>' +
       '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + (packSyncHtml || '') + '</div>' +
       '</div>';
@@ -2958,6 +2980,22 @@
       var target = event.target;
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
+
+      // Fold/unfold one card IN PLACE: no repaint, so the reader's scroll
+      // position and focus stay where they are. `_cardCollapsed` is what the
+      // next render reads, so the fold survives the store writes that follow.
+      var cardToggle = target.closest('[data-hnp-card-toggle]');
+      if (cardToggle) {
+        var foldKind = cardToggle.getAttribute('data-hnp-card-toggle');
+        var cardEl = cardToggle.closest ? cardToggle.closest('.hnp-card') : null;
+        if (foldKind && cardEl && cardEl.classList) {
+          var nowFolded = !_cardCollapsed[foldKind];
+          _cardCollapsed[foldKind] = nowFolded;
+          cardEl.classList.toggle('is-collapsed', nowFolded);
+          cardToggle.setAttribute('aria-expanded', nowFolded ? 'false' : 'true');
+        }
+        return;
+      }
 
       // The DETAIL pane's ⋯ menu (pin / add stay visible, the rest fold away).
       // Its list lives in the shell's overlay, NOT in `slotEl`, so the toggle
