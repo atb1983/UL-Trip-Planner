@@ -352,6 +352,11 @@
     return 'other';
   }
 
+  // Aisle glyphs: a numbered block of text rows is hard to scan in a shop, and
+  // the aisle is what the shopper is walking to. The name stays (a glyph alone
+  // is not a label), the emoji is decorative.
+  var _AISLE_ICON = { produce: '🥬', protein: '🍗', dairy: '🧀', bakery: '🥖', pantry: '🥫', other: '🛒' };
+
   function _aisleName(key) {
     var names = {
       produce: _t('panel.hydrationNutrition.aisleProduce', 'Produce'),
@@ -878,27 +883,40 @@
       body += '<div class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.usedInTrips', 'Used in {n} trips')
         .replace('{n}', String(uses))) + '</div>';
     }
+    // THREE controls at most, one of them the ⋯ menu: six equal-weight buttons
+    // in a 420px pane made the sheet a wall of chrome, and Pin next to Delete
+    // read as peers. The forward actions (add to trip, pin) stay visible; the
+    // rest live behind ⋯ with their own labels.
+    var menuItems = '';
+    menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
+      '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>';
+    if (_hasTrip() && packAvailable) {
+      menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-pack="' + _esc(meal.id) + '"' +
+        (inPack ? ' disabled' : '') + '>' +
+        '🎒 ' +
+        _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) + '</button>';
+    }
+    if (meal.userOwned) {
+      menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-edit="' + _esc(meal.id) + '">' +
+        '✏️ ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
+        '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del="' + _esc(meal.id) + '">' +
+        '🗑️ ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>';
+    }
     body += '<div class="hnp-details-acts">' +
       '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-fav="' + _esc(meal.id) + '"' +
         ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
         (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-dup="' + _esc(meal.id) + '">' +
-        '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>' +
-      (_hasTrip() && packAvailable
-        ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-pack="' + _esc(meal.id) + '"' +
-            (inPack ? ' disabled' : '') + '>' +
-            _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) + '</button>'
-        : '') +
+      '<span class="hnp-more">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
+          ' aria-haspopup="true" aria-expanded="false" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.moreActions', 'More actions')) + '">⋯</button>' +
+        '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' + menuItems + '</div>' +
+      '</span>' +
       (_hasTrip()
         ? '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '">' +
             _esc(_t('panel.hydrationNutrition.addToTrip', 'Add to this trip')) + '</button>'
         : '<span class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.detailsNoTrip', 'Plan a trip first to add meals to it.')) + '</span>') +
-      (meal.userOwned
-        ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-edit="' + _esc(meal.id) + '">' +
-            '✏️ ' + _esc(_t('panel.hydrationNutrition.edit', 'Edit')) + '</button>' +
-          '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-del="' + _esc(meal.id) + '">' +
-            '🗑️ ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>'
-        : '') +
       // No ✕ here: the sub-panel head owns Close (plus the backdrop and Escape),
       // so a second close control inside the actions would duplicate the shell's.
       '</div></div>';
@@ -1386,31 +1404,70 @@
     var total = items.length - owned.length;
     var meta = total ? '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.shopProgress', '{got} of {total} bought')
       .replace('{got}', String(got.length)).replace('{total}', String(total))) + '</strong>' : '';
-    var h = '';
+    // Same bar as the picks card: the list's progress is a line you can read at
+    // a glance from across the aisle instead of arithmetic on "7 of 19".
+    var gotPct = total > 0 ? Math.round((got.length / total) * 100) : 0;
+    var gotFill = Math.max(0, Math.min(100, gotPct));
+    var gotTone = gotPct >= 100 ? ' is-full' : (gotPct >= 50 ? '' : ' is-low');
+    var progress = total
+      ? '<div class="hnp-progress' + gotTone + '" role="img" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items bought')
+            .replace('{got}', String(got.length)).replace('{total}', String(total))) + '">' +
+          '<span class="hnp-progress-fill" style="--hnp-pct:' + gotFill + '%"></span>' +
+        '</div>' +
+        '<div class="hnp-progress-meta">' +
+          '<span class="hnp-progress-pct">' + got.length + '<span class="hnp-progress-of"> / ' + total + '</span></span>' +
+          '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'bought')) + '</span>' +
+        '</div>'
+      : '';
+    var h = progress;
     if (!items.length) {
       // A QUIET hint, not the state box: the list is waiting for picks, which is
       // a step below "this surface has no data at all".
       return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta,
         '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals and their ingredients show up here.')) + '</div>');
     }
+    /**
+     * One item. The icon + name is a TOGGLE for "bought" (tick it off by
+     * tapping the item, not by aiming at a 30px pill at the far edge), and the
+     * explicit pill stays beside it for the same action. `aria-pressed` lives
+     * on the control that was tapped, which is what the handler reads back.
+     * Owned rows are not toggles: they are not on the list at all.
+     */
     function row(it, state) {
       var ownedRow = state === 'owned';
       var gotRow = state === 'got';
-      return '<div class="hnp-row' + (ownedRow ? ' hnp-row--owned' : (gotRow ? ' hnp-row--got' : '')) + '">' +
-        '<span class="hnp-row-ico" aria-hidden="true">' + (ownedRow ? '🏠' : (gotRow ? '✅' : '🛒')) + '</span>' +
-        '<span class="hnp-row-name">' + _esc(it.label) +
-          '<span class="hnp-row-sub">' + _esc(ownedRow
-            ? _t('panel.hydrationNutrition.ownedSub', 'In your cupboard — not on the list')
-            : _t('panel.hydrationNutrition.itemFrom', 'for {meal}').replace('{meal}', it.meal)) + '</span></span>' +
+      var gotAttrs = ' data-hnp-got="' + _esc(it.key) + '" aria-pressed="' + (gotRow ? 'true' : 'false') + '"';
+      var gotLabel = gotRow
+        ? _t('panel.hydrationNutrition.unmarkAria', 'Put {name} back on the list').replace('{name}', it.label)
+        : _t('panel.hydrationNutrition.gotAria', 'Mark {name} as bought').replace('{name}', it.label);
+      var main = ownedRow
+        ? '<span class="hnp-shop-main">' +
+            '<span class="hnp-shop-box hnp-shop-box--owned" aria-hidden="true">🏠</span>' +
+            '<span class="hnp-row-name">' + _esc(it.label) +
+              '<span class="hnp-row-sub">' + _esc(_t('panel.hydrationNutrition.ownedSub', 'In your cupboard — not on the list')) + '</span></span>' +
+          '</span>'
+        : '<button type="button" class="hnp-shop-main"' + gotAttrs +
+            ' aria-label="' + _esc(gotLabel) + '" title="' + _esc(gotLabel) + '">' +
+            '<span class="hnp-shop-box" aria-hidden="true">' + (gotRow ? '✓' : '') + '</span>' +
+            '<span class="hnp-row-name">' + _esc(it.label) +
+              '<span class="hnp-row-sub">' + _esc(_t('panel.hydrationNutrition.itemFrom', 'for {meal}').replace('{meal}', it.meal)) + '</span></span>' +
+          '</button>';
+      return '<div class="hnp-row hnp-row--shop' + (ownedRow ? ' hnp-row--owned' : (gotRow ? ' hnp-row--got' : '')) + '">' +
+        main +
         '<span class="hnp-row-acts">' +
-          (ownedRow ? '' : '<button type="button" class="hnp-btn' + (gotRow ? '' : ' hnp-btn--quiet') + '" data-hnp-got="' + _esc(it.key) + '"' +
-            ' aria-pressed="' + (gotRow ? 'true' : 'false') + '" aria-label="' +
-            _esc(_t('panel.hydrationNutrition.gotAria', 'Mark {name} as bought').replace('{name}', it.label)) + '">' +
-            _esc(gotRow ? _t('panel.hydrationNutrition.got', 'Got it') : _t('panel.hydrationNutrition.need', 'To buy')) + '</button>') +
-          '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-own="' + _esc(it.key) + '"' +
-            ' aria-pressed="' + (ownedRow ? 'true' : 'false') + '" aria-label="' +
-            _esc(_t('panel.hydrationNutrition.ownAria', 'I already own {name}').replace('{name}', it.label)) + '">' +
-            _esc(_t('panel.hydrationNutrition.own', 'I own this')) + '</button>' +
+          (ownedRow
+            ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-own="' + _esc(it.key) + '"' +
+                ' aria-pressed="true" aria-label="' +
+                _esc(_t('panel.hydrationNutrition.ownAria', 'I already own {name}').replace('{name}', it.label)) + '">' +
+                _esc(_t('panel.hydrationNutrition.putBack', 'Put back')) + '</button>'
+            : '<button type="button" class="hnp-btn' + (gotRow ? ' hnp-btn--quiet' : '') + '"' + gotAttrs +
+                ' aria-label="' + _esc(gotLabel) + '">' +
+                _esc(gotRow ? _t('panel.hydrationNutrition.got', 'Got it') : _t('panel.hydrationNutrition.need', 'To buy')) + '</button>' +
+              '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-own="' + _esc(it.key) + '"' +
+                ' aria-pressed="false" aria-label="' +
+                _esc(_t('panel.hydrationNutrition.ownAria', 'I already own {name}').replace('{name}', it.label)) + '">' +
+                _esc(_t('panel.hydrationNutrition.own', 'I own this')) + '</button>') +
         '</span></div>';
     }
     // Actions that belong to the LIST, not to a row.
@@ -1436,18 +1493,31 @@
     for (var a = 0; a < _AISLE_ORDER.length; a++) {
       var key = _AISLE_ORDER[a];
       if (!byAisle[key] || !byAisle[key].length) continue;
-      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-name">' + _esc(_aisleName(key)) + '</span>' +
+      var icon = _AISLE_ICON[key] || _AISLE_ICON.other;
+      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">' + icon + '</span>' +
+        '<span class="hnp-shop-group-name">' + _esc(_aisleName(key)) + '</span>' +
         '<span class="hnp-shop-group-count">' + byAisle[key].length + '</span></div>' +
         byAisle[key].map(function (it) { return row(it, 'need'); }).join('');
     }
+    // Nothing left to buy: say so, and give the list its own undo — "mark all
+    // bought" had no way back, so a mid-shop list could only be cleared one
+    // row at a time.
+    if (total > 0 && !need.length && got.length) {
+      h += '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
+        _esc(_t('panel.hydrationNutrition.shopAllDone', 'Everything on this list is bought.')) +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
+          _esc(_t('panel.hydrationNutrition.shopReset', 'Start the list over')) + '</button></div>';
+    }
     if (got.length) {
-      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-name">' +
+      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">✓</span>' +
+        '<span class="hnp-shop-group-name">' +
         _esc(_t('panel.hydrationNutrition.shopBought', 'Bought')) + '</span>' +
         '<span class="hnp-shop-group-count">' + got.length + '</span></div>' +
         got.map(function (it) { return row(it, 'got'); }).join('');
     }
     if (owned.length) {
-      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-name">' +
+      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">🏠</span>' +
+        '<span class="hnp-shop-group-name">' +
         _esc(_t('panel.hydrationNutrition.shopOwned', 'Already own')) + '</span>' +
         '<span class="hnp-shop-group-count">' + owned.length + '</span></div>' +
         owned.map(function (it) { return row(it, 'owned'); }).join('');
@@ -2309,6 +2379,32 @@
       // A menu item acts and closes; closing FIRST means a repaint cannot leave
       // a detached list open behind the new DOM.
       if (target.closest('[data-hnp-menu-list]')) setMenu(false);
+
+      // The DETAIL pane's ⋯ menu (pin / add stay visible, the rest fold away).
+      // Its list lives in the shell's overlay, NOT in `slotEl`, so the toggle
+      // resolves it from its own parent and the close-out below walks whichever
+      // root the click landed in.
+      var moreToggle = target.closest('[data-hnp-more-toggle]');
+      if (moreToggle) {
+        var moreWrap = moreToggle.parentNode;
+        var moreList = (moreWrap && moreWrap.querySelector) ? moreWrap.querySelector('[data-hnp-more-list]') : null;
+        if (moreList) {
+          var moreOpen = !!moreList.hidden;
+          moreList.hidden = !moreOpen;
+          moreToggle.setAttribute('aria-expanded', moreOpen ? 'true' : 'false');
+        }
+        return;
+      }
+      if (typeof document !== 'undefined' && document.querySelectorAll) {
+        var openMenus = document.querySelectorAll('[data-hnp-more-list]');
+        for (var om = 0; om < openMenus.length; om++) {
+          var wrapEl = openMenus[om].parentNode;
+          if (wrapEl && typeof wrapEl.contains === 'function' && wrapEl.contains(target)) continue;
+          openMenus[om].hidden = true;
+          var wrapToggle = (wrapEl && wrapEl.querySelector) ? wrapEl.querySelector('[data-hnp-more-toggle]') : null;
+          if (wrapToggle) wrapToggle.setAttribute('aria-expanded', 'false');
+        }
+      }
       var groupBtn = target.closest('[data-hnp-groupby]');
       if (groupBtn) {
         var nextGroup = groupBtn.getAttribute('data-hnp-groupby') === 'day' ? 'day' : 'slot';
@@ -2472,6 +2568,18 @@
           return r.map(function (cell) { return '"' + String(cell || '').replace(/"/g, '""') + '"'; }).join(',');
         }).join('\n');
         _downloadText('shopping-list.csv', csv, 'text/csv;charset=utf-8');
+        return;
+      }
+      if (target.closest('[data-hnp-reset-shop]')) {
+        var resetStore = _meals();
+        if (!resetStore) return;
+        var resetChosen = resetStore.getSelection(tripKey);
+        withStore(function () {
+          _shopItems(resetChosen).forEach(function (it) {
+            resetStore.setShoppingItem(tripKey, it.key, 'need');
+          });
+        });
+        refresh();
         return;
       }
       if (target.closest('[data-hnp-buy-all]')) {

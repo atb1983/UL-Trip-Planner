@@ -1240,6 +1240,69 @@ tester.group('the shopping list groups by aisle and can bulk-act', (t) => {
   });
 });
 
+tester.group('the shopping list shows progress and ticks off from the row itself', (t) => {
+  const writes = [];
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  store.getShopping = () => ({ 'rolled oats': 'got' });
+  store.setShoppingItem = (trip, key, state) => { writes.push([key, state]); return true; };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+  t.assert(/class="hnp-progress"/.test(html) && html.indexOf('aria-label="1 of 2 items bought"') !== -1,
+    'the list states its progress as a bar with an accessible name (got ' + html.slice(html.indexOf('hnp-progress'), html.indexOf('hnp-progress') + 160) + ')');
+  t.assert(/hnp-progress-pct">1<span class="hnp-progress-of"> \/ 2</.test(html),
+    'the bar caption is bought of total, not a bare percentage');
+  t.assert(/class="hnp-shop-main" data-hnp-got="almonds" aria-pressed="false"/.test(html),
+    'the item itself is the toggle (icon + name), so ticking is not aimed at a far-edge pill');
+  t.assert(/hnp-shop-box/.test(html), 'the row carries a checkbox-shaped target');
+});
+
+tester.group('a fully bought list says so and can start over', (t) => {
+  const writes = [];
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  store.getShopping = () => ({ 'rolled oats': 'got', almonds: 'got' });
+  store.setShoppingItem = (trip, key, state) => { writes.push([key, state]); return true; };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = api.getContent();
+  t.assert(html.indexOf('hnp-shop-done') !== -1 && html.indexOf('Everything on this list is bought.') !== -1,
+    'the all-bought state is stated instead of an empty aisle list');
+  t.assert(html.indexOf('data-hnp-reset-shop="1"') !== -1, 'and it offers a way back');
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-reset-shop]' ? {} : null) } });
+  t.assert(writes.length === 2 && writes.every((w) => w[1] === 'need'),
+    'starting over returns every item to "to buy" (writes: ' + JSON.stringify(writes) + ')');
+});
+
+tester.group('an owned item can be put back on the list', (t) => {
+  const writes = [];
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  store.getPantry = () => ({ almonds: true });
+  store.setPantryItem = (trip, key, on) => { writes.push([key, on]); return true; };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = api.getContent();
+  t.assert(html.indexOf('In your cupboard — not on the list') !== -1, 'the owned row explains why it is out of the way');
+  t.assert(/data-hnp-own="almonds" aria-pressed="true"/.test(html), 'and its control reads as pressed');
+  t.assert(html.indexOf('Put back') !== -1, 'the owned row says what the click will do');
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-own]'
+    ? { getAttribute: (k) => (k === 'data-hnp-own' ? 'almonds' : 'true') } : null) } });
+  t.assert(writes.length === 1 && writes[0][0] === 'almonds' && writes[0][1] === false,
+    'the pressed control clears the pantry flag (writes: ' + JSON.stringify(writes) + ')');
+});
+
 tester.group('the library gains search, slot filter and import/export when it is long', (t) => {
   const meals = [];
   for (let i = 0; i < 10; i++) {
@@ -1320,6 +1383,46 @@ tester.group('the inspector pane states trip usage and offers pin/duplicate', (t
   t.assert(html.indexOf('Used in 1 trips') !== -1, 'the pane counts the trips using this meal');
   t.assert(/data-hnp-fav="u_1"/.test(html) && /data-hnp-dup="u_1"/.test(html),
     'pin and duplicate live in the inspector pane too');
+});
+
+tester.group('the meal pane folds its extra actions into one ⋯ menu', (t) => {
+  const inspector = mkInspector();
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkRichLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+      globalRightInspector: inspector,
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_1' } : null) } });
+  const html = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+  t.assert(/data-hnp-more-toggle="1"/.test(html) && html.indexOf('aria-haspopup="true"') !== -1,
+    'the footer has a menu button, and it announces that it opens one');
+  t.assert(/aria-expanded="false"/.test(html) && /data-hnp-more-list="1" role="menu" hidden/.test(html),
+    'the list starts closed and says so');
+  const listAt = html.indexOf('data-hnp-more-list');
+  ['data-hnp-dup', 'data-hnp-pack', 'data-hnp-edit', 'data-hnp-del'].forEach(function (attr) {
+    t.assert(html.indexOf(attr) > listAt, attr + ' lives inside the menu, not in the footer strip');
+  });
+  t.assert(html.indexOf('data-hnp-add="u_1"') > html.indexOf('data-hnp-more-toggle'),
+    'the primary action keeps its own full-width row below the menu button');
+  // The toggle is owned by the click handler: the list is resolved from the
+  // button's own parent, which is what makes this work in the shell overlay.
+  const list = { hidden: true };
+  const toggle = {
+    attrs: {},
+    parentNode: { querySelector: (sel) => (sel === '[data-hnp-more-list]' ? list : null) },
+    closest: (sel) => (sel === '[data-hnp-more-toggle]' ? toggle : null),
+    setAttribute(k, v) { this.attrs[k] = v; },
+  };
+  slot.clickHandler({ target: toggle });
+  t.assert(list.hidden === false && toggle.attrs['aria-expanded'] === 'true',
+    'pressing ⋯ opens the menu and flips aria-expanded');
+  slot.clickHandler({ target: toggle });
+  t.assert(list.hidden === true && toggle.attrs['aria-expanded'] === 'false',
+    'pressing it again closes the menu');
 });
 
 tester.group('collapse-all / expand-all set every card', (t) => {
