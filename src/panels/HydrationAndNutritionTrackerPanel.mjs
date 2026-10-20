@@ -973,21 +973,42 @@
     var inPack = false;
     try { inPack = _packHasMeal(name); } catch (_) { inPack = false; }
     var packAvailable = _packAvailable();
-    var body = '<div class="hnp-details" aria-live="polite">' +
+    // NOT an `aria-live` region: the pane is a document, and the panel repaints
+    // it after every store write (a stepper elsewhere, a pin, a pack toggle), so
+    // a live region here re-announced the whole recipe — taxonomy, every
+    // ingredient, every step — each time. Focus already lands in the pane when
+    // it opens, which is what tells a screen reader there is something new.
+    var body = '<div class="hnp-details">' +
       // The sub-panel head already names the meal and carries its icon; this
       // line is the taxonomy the head has no room for.
       '<div class="hnp-details-meta hnp-details-meta--lead">' + _esc(_slotName(meal.slot)) + ' · ' +
         _esc(meal.kind === 'hot'
           ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
           : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) + '</div>' +
-      '<div class="hnp-details-stats">' +
-        _detailStat(perKcal + ' kcal', _t('panel.hydrationNutrition.perServing', 'per serving')) +
-        _detailStat(perGrams + ' g', _t('panel.hydrationNutrition.perServing', 'per serving')) +
-        (picked > 0
-          ? _detailStat(String(picked), _t('panel.hydrationNutrition.servingsThisTrip', 'servings this trip')) +
-            _detailStat((picked * perKcal).toLocaleString(), _t('panel.hydrationNutrition.tripKcal', 'kcal on this trip'))
-          : '') +
-      '</div>';
+      // One basis per group, stated ONCE. The old grid had two tiles labelled
+      // "per serving" and two labelled "this trip" in the same row, so a
+      // 620 kcal row read "per serving" beside a number that was not — the
+      // same mixed-basis defect the list rows had.
+      '<div class="hnp-details-block">' +
+        '<div class="hnp-details-label">' +
+          _esc(_t('panel.hydrationNutrition.perServing', 'per serving')) + '</div>' +
+        '<div class="hnp-details-stats">' +
+          _detailStat(perKcal + ' kcal', _t('panel.hydrationNutrition.energy', 'energy')) +
+          _detailStat(perGrams + ' g', _t('panel.hydrationNutrition.weight', 'weight')) +
+        '</div>' +
+      '</div>' +
+      (picked > 0
+        ? '<div class="hnp-details-block">' +
+            '<div class="hnp-details-label">' +
+              _esc(_hasTrip()
+                ? _t('panel.hydrationNutrition.chosenTitle', 'On this trip')
+                : _t('panel.hydrationNutrition.inYourPlan', 'In your plan')) + '</div>' +
+            '<div class="hnp-details-stats">' +
+              _detailStat(String(picked), _t('panel.hydrationNutrition.servingsWord', 'servings')) +
+              _detailStat((picked * perKcal).toLocaleString() + ' kcal', _t('panel.hydrationNutrition.total', 'total')) +
+            '</div>' +
+          '</div>'
+        : '');
     if (ingredients.length) {
       // Each line says whether the trip's shelf already covers it. This is the
       // pane where the decision is made, so "can I cook this tonight?" belongs
@@ -1015,7 +1036,21 @@
         steps.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ol></div>';
     }
     if (!ingredients.length && !steps.length) {
-      body += '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.detailsNoRecipe', 'This meal has no ingredients or method yet.')) + '</div>';
+      // A dead end reads as a fact. The way OUT differs by who owns the meal:
+      // your own can be edited in place, a bundled suggestion has to be saved
+      // before it can be — and it is the ingredients that make the pantry chip
+      // on the list row (and the shopping list) say anything at all.
+      var canEditMeal = !!meal.userOwned;
+      body += '<div class="hnp-details-block hnp-details-block--empty">' +
+        '<div class="hnp-hint">' + _esc(canEditMeal
+          ? _t('panel.hydrationNutrition.detailsNoRecipe', 'No ingredients or method yet. Add them and this meal starts stocking your shopping list.')
+          : _t('panel.hydrationNutrition.detailsNoRecipeSuggested', 'This suggestion has no recipe. Save it to My meals to add your own.')) + '</div>' +
+        (canEditMeal
+          ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-edit="' + _esc(meal.id) + '">' +
+              '✏️ ' + _esc(_t('panel.hydrationNutrition.addRecipe', 'Add ingredients & method')) + '</button>'
+          : '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-save-copy="' + _esc(meal.id) + '">' +
+              '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>') +
+        '</div>';
     }
     var uses = 0;
     try {
@@ -1023,8 +1058,11 @@
       uses = (useStore && typeof useStore.tripsUsingMeal === 'function') ? useStore.tripsUsingMeal(meal.id).length : 0;
     } catch (_) { uses = 0; }
     if (uses > 0) {
-      body += '<div class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.usedInTrips', 'Used in {n} trips')
-        .replace('{n}', String(uses))) + '</div>';
+      // "Used in 1 trips" was the pane's most visible English defect: the
+      // singular is its own sentence, not a number glued to a plural.
+      body += '<div class="hnp-details-note">' + _esc(uses === 1
+        ? _t('panel.hydrationNutrition.usedInOneTrip', 'Used in 1 trip')
+        : _t('panel.hydrationNutrition.usedInTrips', 'Used in {n} trips').replace('{n}', String(uses))) + '</div>';
     }
     // THREE controls at most, one of them the ⋯ menu: six equal-weight buttons
     // in a 420px pane made the sheet a wall of chrome, and Pin next to Delete
@@ -1057,10 +1095,14 @@
       '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-fav="' + _esc(meal.id) + '"' +
         ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
         (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
-      (_hasTrip()
-        ? '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '">' +
-            _esc(_t('panel.hydrationNutrition.addToTrip', 'Add to this trip')) + '</button>'
-        : '<span class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.detailsNoTrip', 'Plan a trip first to add meals to it.')) + '</span>') +
+      // The forward action exists in BOTH states. Without a trip the pick goes
+      // to the draft bucket, which `adoptTrip` carries into the first real trip
+      // — so telling the reader to "plan a trip first" was not a limitation,
+      // it was a leftover from before that bucket was real.
+      '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '">' +
+        _esc(_hasTrip()
+          ? _t('panel.hydrationNutrition.addToTrip', 'Add to this trip')
+          : _t('panel.hydrationNutrition.addToPlan', 'Add to the plan')) + '</button>' +
       // The ⋯ menu is LAST, at the right edge: the row reads left-to-right in
       // the order of what the buttons DO — pin, the forward action, then the
       // rest behind one disclosure — and a menu in the middle of the row read

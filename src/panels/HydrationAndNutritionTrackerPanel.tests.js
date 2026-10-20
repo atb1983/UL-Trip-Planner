@@ -626,8 +626,12 @@ tester.group('a picked row opens the meal in the RIGHT INSPECTOR (sub-panel), no
   t.assert(!!inspector.overlay && typeof inspector.overlay.listeners.click === 'function',
     'the overlay gets an action listener');
   const pane = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
-  t.assert(pane.indexOf('servings this trip') !== -1, 'the pane states the picked serving count');
-  t.assert(pane.indexOf('kcal on this trip') !== -1, 'and the trip total for that meal');
+  // ONE basis per group: the old grid put "per serving" on two tiles and the
+  // trip numbers on two more in the same row, so the basis was ambiguous.
+  t.assert((pane.match(/per serving/g) || []).length === 1,
+    'the pane states the per-serving basis exactly once');
+  t.assert(pane.indexOf('On this trip') !== -1, 'the picks have their own labelled group');
+  t.assert(pane.indexOf('kcal</strong><span>total') !== -1, 'with the meal\u2019s total beside the serving count');
   t.assert(pane.indexOf('What goes in') !== -1 && pane.indexOf('Rolled oats') !== -1 &&
     pane.indexOf('Almonds') !== -1, 'the ingredients live in the pane');
   t.assert(pane.indexOf('How') !== -1 && pane.indexOf('Mix') !== -1, 'and so does the method');
@@ -2129,9 +2133,63 @@ tester.group('the inspector pane states trip usage and offers pin/duplicate', (t
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_1' } : null) } });
   const html = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
-  t.assert(html.indexOf('Used in 1 trips') !== -1, 'the pane counts the trips using this meal');
+  t.assert(html.indexOf('Used in 1 trip<') !== -1 && html.indexOf('Used in 1 trips') === -1,
+    'the pane counts the trips using this meal, and says "1 trip"');
   t.assert(/data-hnp-fav="u_1"/.test(html) && /data-hnp-dup="u_1"/.test(html),
     'pin and duplicate live in the inspector pane too');
+});
+
+tester.group('the details pane adds in both states and offers a way out of an empty recipe', (t) => {
+  // No meal text at all: the empty-recipe branch is what a meal typed into the
+  // Add dialog looks like, and it was a dead end with only a sentence in it.
+  const noText = mkMealPlanner();
+  noText.mealText = function (meal, locale, kind) { return kind === 'name' ? meal.name : []; };
+  const inspector = mkInspector();
+  const { api } = loadPanel({
+    storage: {},
+    bridges: {
+      MealLibrary: mkRichLibrary(), MealPlanner: noText, HydrationScenarioCalculator: scenarioBridge(),
+      globalRightInspector: inspector,
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+    ? { getAttribute: () => 'u_1' } : null) } });
+  const pane = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+  // Without a trip the pick lands in the draft bucket that adoptTrip carries
+  // into the first real trip, so the action exists — the old "Plan a trip first
+  // to add meals to it" note contradicted that.
+  t.assert(/data-hnp-add="u_1"/.test(pane), 'Add is available without a trip');
+  t.assert(pane.indexOf('Add to the plan') !== -1, 'and is named for what it does there');
+  t.assert(pane.indexOf('Plan a trip first') === -1, 'the pre-adoptTrip dead-end note is gone');
+  t.assert(pane.indexOf('aria-live') === -1,
+    'the pane is not a live region: a repaint must not re-read the whole recipe');
+  t.assert(pane.indexOf('No ingredients or method yet') !== -1, 'an empty recipe says so');
+  t.assert(/data-hnp-edit="u_1"/.test(pane) && pane.indexOf('Add ingredients &amp; method') !== -1,
+    'and carries the action that fixes it, in the pane the reader is in');
+});
+
+tester.group('an empty suggestion points at Save to My meals, not Edit', (t) => {
+  const noText = mkMealPlanner();
+  noText.mealText = function (meal, locale, kind) { return kind === 'name' ? meal.name : []; };
+  const inspector = mkInspector();
+  const { api } = loadPanel({
+    storage: {},
+    bridges: {
+      MealLibrary: mkMealLibrary(), MealPlanner: noText, HydrationScenarioCalculator: scenarioBridge(),
+      globalRightInspector: inspector,
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+    ? { getAttribute: () => 'oat' } : null) } });
+  const pane = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+  t.assert(pane.indexOf('This suggestion has no recipe') !== -1,
+    'a bundled meal is not blamed for missing text the user cannot add');
+  t.assert(/data-hnp-save-copy="oat"/.test(pane),
+    'the way forward is adopting it into My meals');
 });
 
 tester.group('the recipe marks each ingredient you already have', (t) => {

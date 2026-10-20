@@ -260,6 +260,9 @@
 .hnp-details-label{display:flex;align-items:center;gap:7px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-details-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.09),transparent)}
 .hnp-details-block{display:flex;flex-direction:column;gap:6px}
+/* The empty-recipe block: the hint, then the one action that fixes it. The
+   button is content-sized, not stretched across the pane. */
+.hnp-details-block--empty .hnp-btn{min-height:32px;align-self:flex-start}
 /* Ingredients and steps are ITEMS, not prose: each line is its own little row,
    so a recipe reads at a glance instead of as a paragraph of text. */
 .hnp-details-block ul,.hnp-details-block ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;color:var(--text-primary,#f8fafc);font-size:11.5px;line-height:1.45}
