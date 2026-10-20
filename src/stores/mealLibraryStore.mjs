@@ -367,6 +367,49 @@ export function mealTripKey(draft) {
   return parts === '||' ? 'draft:current' : 'fp:' + parts;
 }
 
+/**
+ * Does this draft describe a trip the user actually CREATED, with the dates the
+ * planner needs to size a plan?
+ *
+ * ONE predicate, because the answer decides which meal bucket a surface reads.
+ * The panel asked it with its own copy and the widgets had no copy at all, so a
+ * second surface could name a different bucket for the same trip — a meal list
+ * that looks empty on the dashboard and full in the planner.
+ *
+ * Two things are required and each is a different failure:
+ *   - a DATE, because that is what the designer calls a planned trip (and what
+ *     sizes the plan's day count);
+ *   - the CREATED marker (`tdDraftIsCreated`, stamped by the Create Trip
+ *     writer), because a prefill hand-off or a form the user merely looked at
+ *     is not a trip the user owns.
+ *
+ * Without the marker seam (partial boot, Node suites) the date test alone
+ * decides — the same degradation the panel has always had.
+ */
+export function hasSurfaceTrip(draft) {
+  var d = draft && typeof draft === 'object' ? draft : {};
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdDraftIsCreated === 'function') {
+      if (!window.tdDraftIsCreated(d)) return false;
+    }
+  } catch (_) { /* seam threw → the date test decides */ }
+  return !!(d.startDate || d.endDate);
+}
+
+/**
+ * The key THIS surface's meal state lives under.
+ *
+ * A created trip keeps its own identity (`mealTripKey`); anything else is the
+ * ONE trip-less bucket every surface shares, which is also the bucket a created
+ * trip adopts its work out of. Never the draft's fingerprint for a draft the
+ * user has not created: typing a destination would move the picks they were
+ * just making.
+ */
+export function surfaceTripKey(draft) {
+  var d = draft && typeof draft === 'object' ? draft : {};
+  return hasSurfaceTrip(d) ? mealTripKey(d) : 'draft:current';
+}
+
 /** Everything rankable: the bundled library plus the user's own meals. */
 export function listLibrary() {
   var state = readState();

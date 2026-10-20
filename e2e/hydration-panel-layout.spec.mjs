@@ -1023,4 +1023,69 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(es.ideas).toContain('Sopa de fideos al estilo miso');
     await esCtx.close();
   });
+
+  test('the Shopping tab is two columns: the list and the pantry', async ({ page }) => {
+    // The pantry used to be a GROUP inside the list, so on a real shop you
+    // scrolled past everything you owned to reach the last aisle. It is its own
+    // column now — and on a phone the columns stack, list first. Only a browser
+    // can see that: the markup is identical either way, the container query is
+    // what decides.
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+    await page.locator('[data-hnp-tab="shop"]').click();
+    await page.waitForSelector('[data-hnp-tabpanel="shop"] .hnp-card--pantry');
+
+    const measure = async () => page.evaluate(() => {
+      const panel = document.querySelector('[data-hnp-tabpanel="shop"]');
+      const shop = panel.querySelector('.hnp-card--shop');
+      const pantry = panel.querySelector('.hnp-card--pantry');
+      const r = (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width) }; };
+      return { shop: r(shop), pantry: r(pantry), overflow: panel.scrollWidth - panel.clientWidth };
+    });
+
+    const wide = await measure();
+    expect(wide.pantry.left).toBeGreaterThanOrEqual(wide.shop.right - 2);
+    expect(Math.abs(wide.pantry.top - wide.shop.top)).toBeLessThanOrEqual(4);
+    expect(wide.pantry.w).toBeGreaterThan(120);
+    expect(wide.overflow).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.waitForTimeout(400);
+    const narrow = await measure();
+    expect(narrow.pantry.top).toBeGreaterThanOrEqual(narrow.shop.bottom - 2);
+    expect(narrow.overflow).toBeLessThanOrEqual(1);
+  });
+
+  test('the compact widget states the same meal progress as the panel', async ({ page }) => {
+    // The food half used to be invisible outside the panel: the card named water
+    // and a fuel target, never the meals the user had picked. It now reads the
+    // SAME summary (planner over the store's picks), so the seeded selection
+    // (two servings of one breakfast) has to show up on the dashboard card and
+    // open the panel from there.
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => !!(window.MealLibrary && window.MealPlanner && window.HydrationScenarioCalculator
+        && document.querySelector('.hydration-tracker-widget [data-ht-meals]')),
+      null,
+      { timeout: 20_000 },
+    );
+    await dismissOverlays(page);
+
+    // Retrying assertion: the card is painted by the widget registry after the
+    // shell boot, so a one-shot read can catch the frame before `brief` lands.
+    const cardLine = page.locator('.hydration-tracker-widget [data-ht-meals]').first();
+    await expect(cardLine).toContainText(/2 servings/);
+    const cardText = await cardLine.textContent();
+    const cardPct = (cardText.match(/(\d+)% of the day/) || [])[1];
+    expect(cardPct, `the card states a coverage (got "${cardText}")`).toBeTruthy();
+
+    // …and the panel's own coverage headline is that same number.
+    await openPanel(page);
+    const panelPct = await page.evaluate(() => {
+      const el = document.querySelector('[data-hnp] .hnp-progress-pct');
+      return el ? el.textContent.trim() : '';
+    });
+    expect(panelPct).toContain(cardPct + '%');
+  });
 });

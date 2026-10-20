@@ -28,6 +28,16 @@ const scenarioSource = fs.readFileSync(path.join(__dirname, '..', '..', 'service
 // place of the import, the same way the scenario service is inlined below.
 const gearCoreSource = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
+// The meal-plan progress summary: inlined in place of its import (its own
+// import of the scenario service is dropped — that service is already in the
+// sandbox scope by then). Without the seams it reads (`MealLibrary`,
+// `MealPlanner`) it answers null, which is exactly the fallback the card takes.
+const mealPlanBriefSource = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8')
+  .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+  .replace(/^\s*export\s+/gm, '');
+// The meal planner's doorway, shared with the compact card (the canonical
+// opener and the line's markup live there, so a surface cannot drift).
+const mealPlanDoorwaySource = fs.readFileSync(path.join(__dirname, 'MealPlanDoorway.mjs'), 'utf8');
 const widgetSource = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8');
 // The scenario inline publishes ONLY the names the widget's own import
 // statement declares. A whole-module inline makes EVERY export a global, which
@@ -49,6 +59,11 @@ const source = widgetSource
   .replace(/import\s+\{[^}]*\}\s+from\s+'[^']+'\s*;?\s*/m,
     effortGradeSource + '\nvar __scenarioExports = ' + scenarioInline + ';\n' + scenarioBindings + '\n')
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/GearPackCore\.mjs'\s*;?\s*/m, gearCoreSource + '\n')
+  .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/services\/MealPlanBrief\.mjs'\s*;?\s*/m, 'var __mealPlanBrief = (function () {\n'
+    + mealPlanBriefSource + '\nreturn { mealPlanBrief: mealPlanBrief };\n})();\nvar mealPlanBrief = __mealPlanBrief.mealPlanBrief;\n')
+  // The shared doorway (line markup + canonical opener) — no imports of its own.
+  .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/MealPlanDoorway\.mjs'\s*;?\s*/m, '\n'
+    + mealPlanDoorwaySource.replace(/^\s*export\s+/gm, '') + '\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
   localStorage: { getItem: () => null },
@@ -1275,6 +1290,77 @@ function assert(condition, message) {
     'an untagged trip is asked for stops instead');
   assert(!/Leg 1[^<]*before/.test(derived),
     'and no leg names a stop that does not exist');
+})();
+
+// ── The food card states the plan's PROGRESS, not just its requirement ──────
+// The card used to name only what the trip NEEDS ("3,240 kcal and 1.8 kg to
+// cover"), so a trip whose meals were all picked and shopped looked identical to
+// an empty one. The progress numbers are MealPlanBrief's — the panel's planner
+// over the same picks — and they are measured against THIS result's scenario, so
+// the card and the panel's coverage bar cannot disagree.
+(function () {
+  function mountMeals(lib, planner) {
+    const w = Object.assign({}, window, {
+      globalShellMode: { currentMode: 'deployed' },
+      globalIsPluginEnabled: () => false,
+      globalShowToast: function () {},
+      globalUpdateTripUI: function () {},
+      localStorage: { getItem: () => null, setItem: () => {} },
+      MealLibrary: lib,
+      MealPlanner: planner
+    });
+    const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    vm.runInContext(source, sb);
+    let markup = '';
+    const slot = {
+      set innerHTML(v) { markup = String(v); },
+      get innerHTML() { return markup; },
+      addEventListener() {}, removeEventListener() {},
+      querySelector() { return null; }, querySelectorAll() { return []; },
+      __htfpCleanup: null
+    };
+    sb.window.mountHydrationTrackerFull(slot, {});
+    return markup;
+  }
+
+  const planned = mountMeals(
+    {
+      surfaceTripKey() { return 'trip:1'; },
+      getSelection() { return { u_1: 1 }; },
+      listLibrary() { return [{ id: 'u_1', slot: 'breakfast', kcal: 400, grams: 150 }]; }
+    },
+    {
+      deriveMealPlan() {
+        return { days: 1, kcalPerDay: 2000, chosen: { count: 4, kcalPerDay: 1500, coverage: 0.75 } };
+      }
+    }
+  );
+  assert(planned.indexOf('4 servings picked, 75% of the day') !== -1,
+    'the meal card states the planner’s servings and coverage');
+  assert(planned.indexOf('of food to cover') !== -1,
+    'and keeps the requirement it is progress against');
+
+  const unplanned = mountMeals(
+    {
+      surfaceTripKey() { return 'trip:1'; },
+      getSelection() { return {}; },
+      listLibrary() { return [{ id: 'u_1', slot: 'breakfast', kcal: 400, grams: 150 }]; }
+    },
+    {
+      deriveMealPlan() {
+        return { days: 1, kcalPerDay: 2000, chosen: { count: 0, kcalPerDay: 0, coverage: 0 } };
+      }
+    }
+  );
+  assert(unplanned.indexOf('servings picked') === -1,
+    'no picks → no progress claim (the invitation copy stays)');
+  assert(unplanned.indexOf('plan the meals, shop for them') !== -1,
+    'and the card keeps the one action it is for');
+
+  // Without the meal seams the card must not invent progress.
+  const bare = mountMeals(undefined, undefined);
+  assert(bare.indexOf('servings picked') === -1, 'no store/planner → no progress claim');
 })();
 
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');

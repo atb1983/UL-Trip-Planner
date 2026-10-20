@@ -460,8 +460,15 @@
    * exists — which is exactly what `_hasTrip()` asks.
    */
   function _tripKey() {
-    if (!_hasTrip()) return MOCK_TRIP_KEY;
     var M = _meals();
+    // The bucket rule is the STORE's (`surfaceTripKey`): the compact card and
+    // its full widget name the same bucket, so a pick made here cannot be
+    // invisible there. Older stores (and the panel's test doubles) only have
+    // `mealTripKey`; the fallback below is that same rule, kept for them.
+    if (M && typeof M.surfaceTripKey === 'function') {
+      try { return M.surfaceTripKey(_draft()); } catch (_) { /* fall through */ }
+    }
+    if (!_hasTrip()) return MOCK_TRIP_KEY;
     try { return M ? M.mealTripKey(_draft()) : MOCK_TRIP_KEY; } catch (_) { return MOCK_TRIP_KEY; }
   }
 
@@ -495,6 +502,10 @@
    */
   function _hasTrip() {
     var d = _draft() || {};
+    var M = _meals();
+    if (M && typeof M.hasSurfaceTrip === 'function') {
+      try { return !!M.hasSurfaceTrip(d); } catch (_) { /* fall back to the local test */ }
+    }
     // Two questions, and the panel needs BOTH: does this draft describe a trip
     // (a date), and is it a trip the user actually CREATED? A draft is only the
     // latter when the Create Trip writer stamped it (the created-trip marker
@@ -2052,9 +2063,17 @@
   }
 
   /**
-   * The list: what to buy, what is bought, and what the user already has.
-   * Three groups in the order a shopper needs them — an item you own is not a
-   * row in the middle of the ones you have to go and get.
+   * The shopping tab, as TWO columns: the LIST (to buy, then bought) and the
+   * PANTRY (what the user already has).
+   *
+   * They used to be three groups in one column, which put the shelf in the
+   * middle of the shop: an item you own was a row between the aisle groups and
+   * the ticked-off ones, and on a 20-line list the pantry was the only part a
+   * shopper had to scroll past to reach the last aisle. The Meals tab already
+   * splits its two jobs (plan | picks) across the body's two columns, and these
+   * are two jobs too — "what do I still have to get" and "what is already in my
+   * cupboard" — so they get the same shape. .hnp-body's grid places the two
+   * cards; stacked, the list comes first (the thing you act on in the shop).
    */
   function _shopHtml(items, pantry, shopping) {
     var tripKey = _tripKey();
@@ -2136,60 +2155,77 @@
                 _esc(_t('panel.hydrationNutrition.own', 'I own this')) + '</button>') +
         '</span></div>';
     }
-    // Actions that belong to the LIST, not to a row.
-    h += '<div class="hnp-shop-tools">' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-copy-list="1">' +
-        '📋 ' + _esc(_t('panel.hydrationNutrition.copyList', 'Copy list')) + '</button>' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-list="1">' +
-        '⬇ ' + _esc(_t('panel.hydrationNutrition.exportList', 'Export CSV')) + '</button>' +
-      (need.length
-        ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-buy-all="1">' +
-            '✓ ' + _esc(_t('panel.hydrationNutrition.buyAll', 'Mark all bought')) + '</button>'
-        : '') +
-      '</div>';
-    // Aisle order inside the "to buy" block: the list is walked in the shop, so
-    // grouping by where the ingredient lives is the useful order. Bought and
-    // owned keep their own blocks at the end.
-    var byAisle = {};
-    for (var n = 0; n < need.length; n++) {
-      var aisle = _aisleOf(need[n].label);
-      if (!byAisle[aisle]) byAisle[aisle] = [];
-      byAisle[aisle].push(need[n]);
+    // ── The LIST ───────────────────────────────────────────────────────────
+    // Only when there is something to shop for. A list where every line is
+    // already in the cupboard is a DONE list, not an empty one, and it says so
+    // instead of showing a toolbar over nothing.
+    if (!total) {
+      h += '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.shopAllOwned', 'Everything this trip needs is already in your pantry — nothing to buy.')) + '</div>';
+    } else {
+      // Actions that belong to the LIST, not to a row.
+      h += '<div class="hnp-shop-tools">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-copy-list="1">' +
+          '📋 ' + _esc(_t('panel.hydrationNutrition.copyList', 'Copy list')) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-list="1">' +
+          '⬇ ' + _esc(_t('panel.hydrationNutrition.exportList', 'Export CSV')) + '</button>' +
+        (need.length
+          ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-buy-all="1">' +
+              '✓ ' + _esc(_t('panel.hydrationNutrition.buyAll', 'Mark all bought')) + '</button>'
+          : '') +
+        '</div>';
+      // Aisle order inside the "to buy" block: the list is walked in the shop,
+      // so grouping by where the ingredient lives is the useful order.
+      var byAisle = {};
+      for (var n = 0; n < need.length; n++) {
+        var aisle = _aisleOf(need[n].label);
+        if (!byAisle[aisle]) byAisle[aisle] = [];
+        byAisle[aisle].push(need[n]);
+      }
+      for (var a = 0; a < _AISLE_ORDER.length; a++) {
+        var key = _AISLE_ORDER[a];
+        if (!byAisle[key] || !byAisle[key].length) continue;
+        var icon = _AISLE_ICON[key] || _AISLE_ICON.other;
+        h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">' + icon + '</span>' +
+          '<span class="hnp-shop-group-name">' + _esc(_aisleName(key)) + '</span>' +
+          '<span class="hnp-shop-group-count">' + byAisle[key].length + '</span></div>' +
+          byAisle[key].map(function (it) { return row(it, 'need'); }).join('');
+      }
+      // Nothing left to buy: say so, and give the list its own undo — "mark all
+      // bought" had no way back, so a mid-shop list could only be cleared one
+      // row at a time.
+      if (!need.length && got.length) {
+        h += '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
+          _esc(_t('panel.hydrationNutrition.shopAllDone', 'Everything on this list is bought.')) +
+          '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
+            _esc(_t('panel.hydrationNutrition.shopReset', 'Start the list over')) + '</button></div>';
+      }
+      if (got.length) {
+        h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">✓</span>' +
+          '<span class="hnp-shop-group-name">' +
+          _esc(_t('panel.hydrationNutrition.shopBought', 'Bought')) + '</span>' +
+          '<span class="hnp-shop-group-count">' + got.length + '</span></div>' +
+          got.map(function (it) { return row(it, 'got'); }).join('');
+      }
     }
-    for (var a = 0; a < _AISLE_ORDER.length; a++) {
-      var key = _AISLE_ORDER[a];
-      if (!byAisle[key] || !byAisle[key].length) continue;
-      var icon = _AISLE_ICON[key] || _AISLE_ICON.other;
-      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">' + icon + '</span>' +
-        '<span class="hnp-shop-group-name">' + _esc(_aisleName(key)) + '</span>' +
-        '<span class="hnp-shop-group-count">' + byAisle[key].length + '</span></div>' +
-        byAisle[key].map(function (it) { return row(it, 'need'); }).join('');
-    }
-    // Nothing left to buy: say so, and give the list its own undo — "mark all
-    // bought" had no way back, so a mid-shop list could only be cleared one
-    // row at a time.
-    if (total > 0 && !need.length && got.length) {
-      h += '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
-        _esc(_t('panel.hydrationNutrition.shopAllDone', 'Everything on this list is bought.')) +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
-          _esc(_t('panel.hydrationNutrition.shopReset', 'Start the list over')) + '</button></div>';
-    }
-    if (got.length) {
-      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">✓</span>' +
-        '<span class="hnp-shop-group-name">' +
-        _esc(_t('panel.hydrationNutrition.shopBought', 'Bought')) + '</span>' +
-        '<span class="hnp-shop-group-count">' + got.length + '</span></div>' +
-        got.map(function (it) { return row(it, 'got'); }).join('');
-    }
-    if (owned.length) {
-      h += '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">🏠</span>' +
-        '<span class="hnp-shop-group-name">' +
-        _esc(_t('panel.hydrationNutrition.shopOwned', 'Already own')) + '</span>' +
-        '<span class="hnp-shop-group-count">' + owned.length + '</span></div>' +
-        owned.map(function (it) { return row(it, 'owned'); }).join('');
-    }
-    h += '<div class="hnp-footnote hnp-footnote--inset">' + _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) + '</div>';
-    return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta, h);
+    // ── The PANTRY (the other column) ──────────────────────────────────────
+    // The shelf is a column of its own, not a group inside the shop: it answers
+    // the other question ("can I make this already?") and it has its own one
+    // action, Put back. An empty shelf says how to fill it — otherwise the
+    // column reads as a feature that is not working.
+    var pantryMeta = owned.length
+      ? '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.pantryCount', '{n} items')
+          .replace('{n}', String(owned.length))) + '</strong>'
+      : '';
+    var pantryBody = owned.length
+      ? '<div class="hnp-shop-group"><span class="hnp-shop-group-ico" aria-hidden="true">🏠</span>' +
+          '<span class="hnp-shop-group-name">' +
+          _esc(_t('panel.hydrationNutrition.shopOwned', 'Already own')) + '</span>' +
+          '<span class="hnp-shop-group-count">' + owned.length + '</span></div>' +
+          owned.map(function (it) { return row(it, 'owned'); }).join('') +
+          '<div class="hnp-footnote hnp-footnote--inset">' + _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) + '</div>'
+      : '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.pantryEmpty', 'Nothing here yet — tap “I own this” on a list item and it moves here, off the shop.')) + '</div>';
+    return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta, h)
+      + _cardHtml('pantry', _t('panel.hydrationNutrition.pantryTitle', 'Pantry'), pantryMeta, pantryBody);
   }
 
   /**

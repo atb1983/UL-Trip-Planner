@@ -1933,6 +1933,57 @@ tester.group('the shopping list groups by aisle and can bulk-act', (t) => {
   });
 });
 
+tester.group('the shopping tab is two columns: the list and the pantry', (t) => {
+  // The shelf used to be a group INSIDE the list, between the aisles and the
+  // ticked-off rows — the one part of the shop a user had to scroll past to
+  // reach the last aisle. It is its own column now, beside the list, the same
+  // shape the Meals tab uses for plan | picks.
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  store.getPantry = () => ({ almonds: true });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+  const shopAt = html.indexOf('hnp-card--shop');
+  const pantryAt = html.indexOf('hnp-card--pantry');
+  t.assert(shopAt !== -1 && pantryAt !== -1, 'the tab renders two cards (list + pantry)');
+  t.assert(shopAt < pantryAt, 'the list comes first — it is the column you act on');
+  const shopHtml = html.slice(shopAt, pantryAt);
+  const pantryHtml = html.slice(pantryAt);
+  t.assert(/hnp-card-title">Pantry</.test(pantryHtml), 'the second column is titled Pantry');
+  t.assert(/hnp-card-meta">1 items</.test(pantryHtml), 'and counts what is on the shelf');
+  t.assert(pantryHtml.indexOf('Almonds') !== -1, 'the owned ingredient is in the pantry column');
+  t.assert(shopHtml.indexOf('Almonds') === -1, 'and no longer among the ones to buy');
+  t.assert(pantryHtml.indexOf('data-hnp-own="almonds"') !== -1 && pantryHtml.indexOf('Put back') !== -1,
+    'its row keeps its one action (put it back on the list)');
+  t.assert(shopHtml.indexOf('Rolled oats') !== -1, 'the un-owned ingredient stays on the list');
+
+  // An empty shelf says how to fill it rather than leaving a blank column.
+  const empty = mkRichLibrary({});
+  empty.getSelection = () => ({ u_1: 1 });
+  const emptyHtml = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: empty, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  }).api.getContent();
+  t.assert(emptyHtml.indexOf('hnp-card--pantry') !== -1, 'the pantry column is there even when empty');
+  t.assert(emptyHtml.indexOf('Nothing here yet') !== -1 && emptyHtml.indexOf('I own this') !== -1,
+    'and it names the action that fills it');
+
+  // Everything owned: a DONE list, not a toolbar over nothing.
+  const allOwned = mkRichLibrary({});
+  allOwned.getSelection = () => ({ u_1: 1 });
+  allOwned.getPantry = () => ({ 'rolled oats': true, almonds: true });
+  const allHtml = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: allOwned, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  }).api.getContent();
+  const allShop = allHtml.slice(allHtml.indexOf('hnp-card--shop'), allHtml.indexOf('hnp-card--pantry'));
+  t.assert(allShop.indexOf('nothing to buy') !== -1, 'a fully-owned list says there is nothing to buy');
+  t.assert(allShop.indexOf('data-hnp-buy-all') === -1, 'with no list actions over an empty shop');
+});
+
 tester.group('the shopping list shows progress and ticks off from the row itself', (t) => {
   const writes = [];
   const store = mkRichLibrary({});

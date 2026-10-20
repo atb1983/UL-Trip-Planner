@@ -1,0 +1,93 @@
+/**
+ * MealPlanDoorway.mjs — the meal planner's doorway, for the hydration surfaces.
+ * ============================================================================
+ *
+ * The compact card and its full widget both point at the Hydration & Nutrition
+ * panel, and both had their own copy of the same three-part action: build the
+ * line that states the plan's progress, open the panel (canonical
+ * `globalShowPanel`, direct inspector mount as the pre-load fallback), and wire
+ * the control so its tap does not fall through to the card's whole-surface tap.
+ * Two copies of an opener is how one surface gains a fallback the other lacks,
+ * so the doorway lives here once.
+ *
+ * WHAT IT IS NOT
+ * --------------
+ * It does not compute progress: that is `services/MealPlanBrief.mjs` (the
+ * planner over the user's picks), and the numbers arrive as `brief`. This module
+ * only turns them into one line of UI and the door it sits on.
+ *
+ * Text goes through the caller's `t` and `esc`: the two widgets own their i18n
+ * and escaping helpers, and a third copy of either is the drift this
+ * consolidation is meant to stop.
+ */
+
+/**
+ * The compact card's meal line.
+ *
+ * A planned trip reads "3 servings · 50% of the day" — the panel's own headline
+ * — and an unplanned one says so plainly rather than reporting "0%", which
+ * looks like a measured shortfall instead of a step not taken yet.
+ *
+ * @param {?{servings: number, coveragePct: number, hasPicks: boolean}} brief
+ * @param {function(string, string=): string} t
+ * @param {function(*): string} esc
+ * @returns {string} markup, or '' when there is no plan to state
+ */
+export function mealPlanLineHtml(brief, t, esc) {
+  if (!brief) return '';
+  var has = !!brief.hasPicks;
+  var txt = has
+    ? t('widget.hydration.mealsLine', '{n} servings · {pct}% of the day')
+        .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct))
+    : t('widget.hydration.mealsNone', 'No meals picked yet');
+  var aria = has
+    ? t('widget.hydration.mealsAria', 'Open the meal planner — {n} servings picked, {pct}% of the day covered')
+        .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct))
+    : t('widget.hydration.mealsAriaNone', 'Open the meal planner — no meals picked yet');
+  return '<button type="button" class="ht-meals' + (has ? ' is-planned' : ' is-empty') + '" data-ht-meals="1"'
+    + ' title="' + esc(aria) + '" aria-label="' + esc(aria) + '">'
+    + '<span class="ht-meals-ico" aria-hidden="true">🍱</span>'
+    + '<span class="ht-meals-txt">' + esc(txt) + '</span>'
+    + '<span class="ht-meals-chev" aria-hidden="true">›</span>'
+    + '</button>';
+}
+
+/**
+ * Open the Hydration & Nutrition panel.
+ *
+ * `globalShowPanel` is the canonical opener (the same one the sidebar uses); the
+ * direct inspector mount covers a page where the shell's panel registry is not
+ * answering yet. Both land on the same surface — the panel is registered in
+ * index-shell.html.
+ */
+export function openMealsPanel() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      if (window.globalShowPanel('hydration-and-nutrition')) return;
+    }
+  } catch (_) { /* fall through to the direct mount */ }
+  try {
+    if (typeof window !== 'undefined' && window.globalRightInspector &&
+        typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('hydration-and-nutrition');
+    }
+  } catch (_) { /* the sidebar button is the other way in */ }
+}
+
+/**
+ * Wire the line. It stops the click: the card it sits on opens the hydration
+ * PLANNER on a tap, and this control opens the MEAL planner, so without this a
+ * press would open the wrong surface underneath it.
+ */
+export function wireMealPlanLine(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var btn = null;
+  try { btn = slotEl.querySelector('[data-ht-meals]'); } catch (_) { btn = null; }
+  if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
+  btn._wired = true;
+  btn.addEventListener('click', function (e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    openMealsPanel();
+  });
+}
+

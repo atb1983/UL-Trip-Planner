@@ -1,0 +1,106 @@
+/**
+ * MealPlanBrief.mjs — how far the meal plan has got, for surfaces that are not
+ * the planner itself.
+ * ============================================================================
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * Two surfaces outside the panel state facts about the same meal plan: the
+ * compact Hydration & Nutrition card and its full widget. Both used to report
+ * only the REQUIREMENT ("3,240 kcal and 1.8 kg of food to cover"), which is the
+ * planner's target and says nothing about the user's own work — a trip with a
+ * complete meal list and a shopping list read exactly like an empty one.
+ *
+ * The arithmetic that answers "how much is planned" already exists in the panel:
+ * the scenario sizes the day, `MealPlanner.deriveMealPlan` allocates the kcal
+ * across meal times, and the difference between `chosen.kcalPerDay` and
+ * `kcalPerDay` is the coverage bar. Recomputing any of that here would be a
+ * second answer to the same question, so this module CALLS those seams with the
+ * panel's own inputs and returns their numbers:
+ *
+ *   1. the scenario — `HydrationScenario.calculateScenario` over the draft (or
+ *      the caller's already-computed result, so a surface showing 2,400 kcal
+ *      measures coverage against those same 2,400);
+ *   2. the plan — the SAME `deriveMealPlan` call the panel makes;
+ *   3. the picks — `MealLibrary.getSelection` under the ONE bucket rule
+ *      (`surfaceTripKey`), so the panel and both widgets read one list.
+ *
+ * Reads only: nothing here is stored and nothing is written. A surface that
+ * cannot reach a seam (engine not loaded, partial boot) gets `null` and must
+ * say nothing rather than showing 0% as if it were a measurement.
+ *
+ * The bridges are resolved at CALL time: the shell publishes `MealLibrary` and
+ * `MealPlanner` in its module block, after the widgets are imported.
+ */
+
+import { calculateScenario, tripDraftScenario } from './HydrationScenario.mjs';
+
+/**
+ * @param {Object} draft — the trip draft (any shape the designer writes)
+ * @param {Object=} scenario — the caller's own scenario result; omitted, the
+ *   draft is measured through the shared engine
+ * @returns {?{tripKey: string, days: number, servings: number,
+ *   kcalPerDay: number, chosenKcalPerDay: number, coveragePct: number,
+ *   hasPicks: boolean}}
+ */
+export function mealPlanBrief(draft, scenario) {
+  var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+  var P = (typeof window !== 'undefined') ? window.MealPlanner : null;
+  if (!M || !P) return null;
+  if (typeof M.surfaceTripKey !== 'function'
+    || typeof M.getSelection !== 'function'
+    || typeof M.listLibrary !== 'function') return null;
+  if (typeof P.deriveMealPlan !== 'function') return null;
+
+  var d = draft && typeof draft === 'object' ? draft : {};
+  var key = '';
+  try { key = M.surfaceTripKey(d); } catch (_) { return null; }
+  if (!key) return null;
+
+  var scen = scenario && typeof scenario === 'object' ? scenario : null;
+  if (!scen) {
+    try { scen = calculateScenario(tripDraftScenario(d)); } catch (_) { scen = null; }
+  }
+  // A scenario carrying a warning did not measure anything (`calculateScenario`
+  // answers a missing nutrition config with zeros and a warning). Those zeros
+  // are not a target, so the planner's own defaults are used instead of a
+  // coverage of 0% against nothing.
+  var calories = (scen && typeof scen.totalCalories === 'number' && scen.totalCalories > 0)
+    ? scen.totalCalories : undefined;
+
+  var lib = [];
+  try { lib = M.listLibrary() || []; } catch (_) { return null; }
+
+  var plan = null;
+  try {
+    plan = P.deriveMealPlan({
+      totalCalories: calories,
+      protein: scen && scen.protein,
+      tripDays: (scen && scen.tripDays) || 1,
+      library: lib,
+      chosen: M.getSelection(key),
+      // Coverage is a property of the picks, not of what could be cooked: the
+      // stove question belongs to which IDEAS are offered, not to how much of
+      // the day the user's own meals already cover.
+      hotAvailable: true,
+      limit: Math.max(1, lib.length || 1),
+    });
+  } catch (_) { return null; }
+  if (!plan || !plan.chosen) return null;
+
+  var target = Math.round(Number(plan.kcalPerDay) || 0);
+  var chosenKcal = Math.round(Number(plan.chosen.kcalPerDay) || 0);
+  var servings = Math.round(Number(plan.chosen.count) || 0);
+  var pct = target > 0 ? Math.round((chosenKcal / target) * 100) : 0;
+
+  return {
+    tripKey: key,
+    days: Math.max(1, Number(plan.days) || 1),
+    servings: servings,
+    kcalPerDay: target,
+    chosenKcalPerDay: chosenKcal,
+    coveragePct: Math.max(0, pct),
+    hasPicks: servings > 0,
+  };
+}
+

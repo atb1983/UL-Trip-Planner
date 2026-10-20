@@ -64,6 +64,13 @@ const effortGradeSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'servic
 // stripEsm loader removes, so the sandbox injects the REAL core source first —
 // same MapWidget pattern as the two services above.
 const gearPackCoreSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackCore.mjs'), 'utf8');
+// How far the meal plan has got — the ONE summary the card and its full widget
+// share. Injected like the other services: the page gets it from the module
+// import stripEsm removes, so the sandbox gets the REAL source.
+const mealPlanBriefSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+// The meal planner's doorway (line markup + opener + wiring), shared with the
+// full widget. No imports of its own, so it is inlined as-is.
+const mealPlanDoorwaySrc = fs.readFileSync(path.join(WIDGET_DIR, 'MealPlanDoorway.mjs'), 'utf8');
 
 function loadWidget(sandbox) {
   vm.runInContext(stripEsm(effortGradeSrc), sandbox, { filename: 'EffortGrade.mjs' });
@@ -71,6 +78,11 @@ function loadWidget(sandbox) {
   // Row NAMES are the checklist keys, so the widget derives them through the
   // shared scenario service — the same derivation the pack renders.
   vm.runInContext(stripEsm(hydrationScenarioSrc), sandbox, { filename: 'HydrationScenario.mjs' });
+  // The meal-progress summary, which reads the scenario + the planner + the
+  // store. Its own import of the scenario service is what stripEsm removes, so
+  // the sandbox already holds those functions by the time it is evaluated.
+  vm.runInContext(stripEsm(mealPlanBriefSrc), sandbox, { filename: 'MealPlanBrief.mjs' });
+  vm.runInContext(stripEsm(mealPlanDoorwaySrc), sandbox, { filename: 'MealPlanDoorway.mjs' });
   vm.runInContext(stripEsm(mjsSrc), sandbox);
 }
 
@@ -256,9 +268,11 @@ async function runTests() {
     const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []).map(function (s) {
       return s.replace(/\s+/g, ' ').trim();
     });
-    t.assert(imports.length === 3
+    t.assert(imports.length === 5
       && imports.some(function (i) { return /from '\/js\/services\/EffortGrade\.mjs';$/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/HydrationScenario\.mjs';$/.test(i) && /deriveHydrationRows/.test(i); })
+      && imports.some(function (i) { return /from '\/js\/services\/MealPlanBrief\.mjs';$/.test(i) && /mealPlanBrief/.test(i); })
+      && imports.some(function (i) { return /from '\/js\/widgets\/MealPlanDoorway\.mjs';$/.test(i) && /mealPlanLineHtml/.test(i) && /wireMealPlanLine/.test(i); })
       && imports.some(function (i) { return /from '\/js\/widgets\/GearPackCore\.mjs';$/.test(i) && /gearPackPlanSyncState/.test(i) && /_isPluginEnabled/.test(i); }),
       'imports are the sanctioned shared seams only (' + imports.join(' | ') + ')');
     // The verdict has exactly ONE owner: this card reads it, never re-derives
@@ -273,6 +287,12 @@ async function runTests() {
     t.assert(/window\.unmountHydrationTrackerWidget\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/Hydration & Nutrition/.test(mjsSrc), 'title remains Hydration & Nutrition');
     t.assert(/function getNutritionData/.test(mjsSrc), 'getNutritionData heuristic present');
+    // The heuristic is the FALLBACK for a page without the engine, not a second
+    // model: the dashboard derives its numbers from the shared scenario too.
+    t.assert(/scenScope = 'draft'/.test(mjsSrc),
+      'the dashboard derives its per-day numbers from the shared scenario engine');
+    t.assert(/ht-meals/.test(mjsSrc) && /mealPlanLineHtml\(brief/.test(mjsSrc),
+      'the card states the meal plan progress (not just the requirement)');
     t.assert(/ht-water-orb/.test(mjsSrc), 'compact view has a visual water orb');
     // User request: the orb is interactive on hover — it scales, the water
     // rises + waves faster, the content pops, and a tooltip shows the amount.
@@ -707,6 +727,84 @@ async function runTests() {
     sbDash.sandbox.window.mountHydrationTrackerWidget(slotDash);
     t.assert(slotDash._innerHTML.indexOf('>per day<') !== -1,
       'dashboard (no trip) labels the heuristic amount per day');
+  });
+
+  await tester.group('dashboard numbers come from the shared engine (per day)', (t) => {
+    // The dashboard used to run a PRIVATE model (2.5/3.5/5.5 L by effort grade,
+    // its own kcal table). On one ordinary hiking draft that model and the
+    // planner disagreed about the same trip. The card is a dashboard card, so it
+    // still speaks per DAY — but the day is now the planner's own trip total
+    // divided by the planner's own day count.
+    const sb = buildSandbox({});
+    sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
+    loadWidget(sb.sandbox);
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      calculate: sb.sandbox.calculateScenario
+    };
+    const draft = { origin: 'Sierra', activity: 'hike', durationDays: 3, startDate: '2026-08-01', endDate: '2026-08-03' };
+    const scen = sb.sandbox.calculateScenario(sb.sandbox.tripDraftScenario(draft));
+    t.assert(scen.tripDays === 3, 'precondition: the scenario spans the trip’s three days');
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
+    const perDay = (Math.round((scen.totalWater / scen.tripDays) * 10) / 10).toFixed(1);
+    t.assert(new RegExp('data-bind="ht-amt">' + perDay + '<').test(slot._innerHTML),
+      'the dashboard shows the planner’s per-day water (' + perDay + ' L), not a private model’s');
+    t.assert(slot._innerHTML.indexOf('>per day<') !== -1,
+      'and labels it per day (a dashboard card, not a trip total)');
+    t.assert(slot._innerHTML.indexOf('>total<') === -1,
+      'never presents a per-day figure as the trip total');
+    const perDayKcal = Math.round(scen.totalCalories / scen.tripDays).toLocaleString();
+    t.assert(new RegExp('data-bind="ht-cals">' + perDayKcal + '<').test(slot._innerHTML),
+      'the fuel figure is the planner’s per-day calorie target too');
+  });
+
+  await tester.group('compact card states how far the meal plan has got', (t) => {
+    // The food half of the same trip: the panel's headline (servings + coverage)
+    // was invisible on the card, which only ever talked about water and the
+    // fuel requirement. The numbers come from MealPlanBrief — the planner over
+    // the store's picks — so both surfaces read one progress figure.
+    const sb = buildAtSandbox({});
+    sb.sandbox.window.MealLibrary = {
+      surfaceTripKey() { return 'trip:1'; },
+      getSelection() { return { u_1: 2 }; },
+      listLibrary() { return [{ id: 'u_1', slot: 'breakfast', kcal: 400, grams: 150 }]; }
+    };
+    sb.sandbox.window.MealPlanner = {
+      deriveMealPlan() {
+        return { days: 1, kcalPerDay: 2000, chosen: { count: 3, kcalPerDay: 1000, coverage: 0.5 } };
+      }
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { activity: 'hike', durationDays: 1 } });
+    t.assert(slot._innerHTML.indexOf('data-ht-meals="1"') !== -1,
+      'the meal progress is a control (its doorway into the planner)');
+    t.assert(slot._innerHTML.indexOf('3 servings · 50% of the day') !== -1,
+      'it names the planner’s servings and coverage');
+    t.assert(slot._innerHTML.indexOf('class="ht-meals is-planned"') !== -1,
+      'a planned trip is styled as planned, not as pending');
+    t.assert(/aria-label="Open the meal planner — 3 servings picked, 50% of the day covered"/.test(slot._innerHTML),
+      'the accessible name states the same two numbers');
+
+    // No picks is a different message — not "0% of the day", which reads as a
+    // measured shortfall rather than a step the user has not taken yet.
+    sb.sandbox.window.MealPlanner.deriveMealPlan = () => (
+      { days: 1, kcalPerDay: 2000, chosen: { count: 0, kcalPerDay: 0, coverage: 0 } }
+    );
+    const emptySlot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(emptySlot, { draft: { activity: 'hike', durationDays: 1 } });
+    t.assert(emptySlot._innerHTML.indexOf('No meals picked yet') !== -1, 'no picks is said plainly');
+    t.assert(emptySlot._innerHTML.indexOf('class="ht-meals is-empty"') !== -1, 'and styled as pending');
+    t.assert(emptySlot._innerHTML.indexOf('0% of the day') === -1,
+      'no measured shortfall is claimed before anything is picked');
+
+    // Without the store/planner seams the line is absent, never zeroed.
+    const bare = buildSandbox({});
+    loadWidget(bare.sandbox);
+    const bareSlot = buildMockSlot();
+    bare.sandbox.window.mountHydrationTrackerWidget(bareSlot, { draft: { activity: 'hike' } });
+    t.assert(bareSlot._innerHTML.indexOf('data-ht-meals') === -1,
+      'no meal seams → no claim about meals');
   });
 
   await tester.group('active trip: the card states whether the plan is in the Gear Pack', (t) => {
