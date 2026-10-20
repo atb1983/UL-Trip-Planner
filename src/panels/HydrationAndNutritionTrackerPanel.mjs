@@ -1037,15 +1037,23 @@
         '<option value="name"' + (_planSort === 'name' ? ' selected' : '') + '>' +
           _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
       '</select>' +
-      '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
-        '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
-          _esc(_t('panel.hydrationNutrition.modeBlend', 'Blend')) + '</option>' +
-        '<option value="myMealsOnly"' + (_mode === 'myMealsOnly' ? ' selected' : '') + '>' +
-          _esc(_t('panel.hydrationNutrition.modeMyMealsOnly', 'My meals only')) + '</option>' +
-        '<option value="recommendations"' + (_mode === 'recommendations' ? ' selected' : '') + '>' +
-          _esc(_t('panel.hydrationNutrition.modeRecommendations', 'Recommendations only')) + '</option>' +
-      '</select>' +
+      // The source mode is a SCOPE, not a sort: it decides which meals exist in
+      // the plan at all. It gets its own chrome (status dot + drawn chevron)
+      // instead of the browser's select box, so a forgotten "My meals only" is
+      // visible at a glance. The wrapper is a <label>, which makes its whole
+      // padded area — not just the 20px text — the hit target.
+      '<label class="hnp-plan-mode-wrap' + (_mode === 'blend' ? '' : ' is-filtered') + '"' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
+        '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
+          '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.modeBlend', 'Blend')) + '</option>' +
+          '<option value="myMealsOnly"' + (_mode === 'myMealsOnly' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.modeMyMealsOnly', 'My meals only')) + '</option>' +
+          '<option value="recommendations"' + (_mode === 'recommendations' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.modeRecommendations', 'Recommendations only')) + '</option>' +
+        '</select>' +
+      '</label>' +
       '</div>' +
       '</div>';
     return h;
@@ -1244,6 +1252,28 @@
     var result = _planResult();
     if (!result || !result.plan) return;
     body.innerHTML = _slotsHtml(result.plan);
+  }
+
+  /**
+   * Set the plan's idea source, and repaint only the lists.
+   *
+   * The toolbar sits OUTSIDE `[data-hnp-plan-body]` on purpose (repainting it
+   * would drop the caret / the select's focus), so the control's own state is
+   * brought in line by hand here: its selected value, and the dot + accent that
+   * say the plan is filtered. Both entry points — the select and the empty
+   * state's "Show all meals" — go through this, so they cannot disagree.
+   */
+  function _setMode(value, slotEl) {
+    _mode = (value === 'myMealsOnly' || value === 'recommendations') ? value : 'blend';
+    if (slotEl && typeof slotEl.querySelector === 'function') {
+      var wrap = slotEl.querySelector('.hnp-plan-mode-wrap');
+      if (wrap && wrap.classList && typeof wrap.classList.toggle === 'function') {
+        wrap.classList.toggle('is-filtered', _mode !== 'blend');
+      }
+      var sel = slotEl.querySelector('[data-hnp-plan-mode]');
+      if (sel && sel.value !== _mode) sel.value = _mode;
+    }
+    _applyPlanFilter(slotEl);
   }
 
   /**
@@ -2749,13 +2779,7 @@
       // The source mode's own way out: when a mode hides every idea the plan
       // offers this button, so the empty state is never a dead end.
       if (target.closest('[data-hnp-mode-reset]')) {
-        _mode = 'blend';
-        // Only the plan body is repainted, so the toolbar's select has to be
-        // brought back in line by hand — otherwise the control would keep
-        // showing the mode that was just left.
-        var modeSel = slotEl.querySelector('[data-hnp-plan-mode]');
-        if (modeSel) modeSel.value = 'blend';
-        _applyPlanFilter(slotEl);
+        _setMode('blend', slotEl);
         return;
       }
       var goTabBtn = target.closest('[data-hnp-go-tab]');
@@ -3049,14 +3073,10 @@
         return;
       }
       // The Plan's idea source. The toolbar lives OUTSIDE `[data-hnp-plan-body]`
-      // (see _applyPlanFilter), so only the lists are repainted and the select
-      // keeps its focus and its own value.
+      // (see _setMode), so only the lists are repainted and the select keeps its
+      // focus and its own value.
       var planModeSelect = target.closest('[data-hnp-plan-mode]');
-      if (planModeSelect) {
-        var wanted = String(planModeSelect.value || 'blend');
-        _mode = (wanted === 'myMealsOnly' || wanted === 'recommendations') ? wanted : 'blend';
-        _applyPlanFilter(slotEl);
-      }
+      if (planModeSelect) _setMode(planModeSelect.value, slotEl);
     };
     // WAI-ARIA tabs: Left/Right wrap between the two, Home/End jump. The keys
     // are handled on the strip itself, so they never swallow arrows typed into
