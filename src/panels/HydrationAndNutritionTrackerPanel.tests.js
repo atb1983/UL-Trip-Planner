@@ -805,8 +805,15 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the plan card lists meals as rows — there is no second list inside it');
   t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
     'and it is neither a card of its own nor a separate right-hand stack');
-  t.assert(planPanel.indexOf('data-hnp-add-meal="1"') !== -1 && planPanel.indexOf('data-hnp-import-meals="1"') !== -1,
-    'Add meal and Import sit in the plan toolbar, above the list they change');
+  // The strip is ONE primary action and one ⋯: Add meal stays a button, and
+  // import/export/delete-all live in the menu beside it.
+  const acts = planPanel.slice(planPanel.indexOf('hnp-plan-acts'), planPanel.indexOf('data-hnp-plan-body'));
+  t.assert(acts.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is in the plan toolbar');
+  t.assert(acts.indexOf('data-hnp-more-list="1"') !== -1 && acts.indexOf('data-hnp-import-meals="1"') !== -1 &&
+    acts.indexOf('data-hnp-export-meals="1"') !== -1,
+    'Import and Export live behind the toolbar’s ⋯');
+  t.assert(acts.indexOf('data-hnp-import-meals="1"') > acts.indexOf('data-hnp-more-list="1"'),
+    'and inside the menu, not beside the primary button');
 
   // Switching is IN PLACE: the strip moves aria-selected + tabindex and the
   // panels swap `hidden`, so the reader keeps their scroll position.
@@ -1199,6 +1206,10 @@ tester.group('no meals of your own: no delete-all menu to offer', (t) => {
   const html = api.getContent();
   t.assert(html.indexOf('data-hnp-del-all-meals') === -1,
     'a destructive action is not offered when it would delete nothing');
+  // But the menu itself must still be there: Import is what an empty library
+  // needs most, so it cannot be conditional on having meals.
+  t.assert(html.indexOf('data-hnp-more-list="1"') !== -1 && html.indexOf('data-hnp-import-meals="1"') !== -1,
+    'the toolbar’s ⋯ and its Import remain for an empty library');
 });
 
 tester.group('clearing this trip\u2019s meals asks first', (t) => {
@@ -2211,15 +2222,19 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
   const slot = mkSlot();
   api.mount(slot);
 
-  t.assert(slot.innerHTML.indexOf('data-hnp-export-meals-csv="1"') !== -1, 'the library toolbar offers a CSV export');
+  // ONE import and ONE export, behind the library's ⋯. The file's own format
+  // decides how it is read, so a third CSV-only button was a second name for an
+  // action that already existed.
+  t.assert(slot.innerHTML.indexOf('data-hnp-export-meals-csv') === -1,
+    'no separate CSV button');
   t.assert(/accept="[^"]*\.csv/.test(slot.innerHTML), 'the file input accepts .csv as well as .json');
 
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-export-meals-csv]' ? {} : null) } });
-  const csv = files.__lastText;
-  t.assert(files.length === 1 && files[0].name === 'my-meals.csv', 'the CSV button downloads my-meals.csv');
-  t.assert(typeof csv === 'string' && csv.indexOf('"name","name_es","slot"') === 0, 'the CSV leads with a header row');
-  t.assert(csv.indexOf('"My curry"') !== -1 && csv.indexOf('"Mi curry"') !== -1, 'both meal names are exported');
-  t.assert(csv.indexOf('"Rice | Curry paste"') !== -1, 'ingredient lines are joined into one cell');
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-export-meals]' ? {} : null) } });
+  const exported = files.__lastText;
+  t.assert(files.length === 1 && files[0].name === 'my-meals.json',
+    'Export writes the lossless document, not a spreadsheet');
+  t.assert(exported.indexOf('"My curry"') !== -1 && exported.indexOf('"Mi curry"') !== -1,
+    'both languages travel');
 
   // Feed a hand-written CSV back through the same file input the button opens.
   const rowText = 'name,name_es,slot,kind,kcal,grams,icon,ingredients,steps\n'
