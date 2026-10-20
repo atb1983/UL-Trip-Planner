@@ -2,7 +2,7 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
-import { isHighEffort, sunriseBufferMinutes, effortGrade } from '/js/services/EffortGrade.mjs';
+import { isVeryHighEffort, sunriseBufferMinutes, effortGrade } from '/js/services/EffortGrade.mjs';
 
 /**
  * The activity group's ROVING TAB STOP: `activeEl` is the one option Tab
@@ -297,7 +297,11 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
   // rule (js/services/EffortGrade.mjs) — TripTimeAdvisor states the same
   // sentence for the same trip and used to carry its own copy of both.
   var activity = (state && state.activity) || '';
-  var highEffort = isHighEffort(state);
+  // The FIRST-LIGHT tier is EffortGrade's top one (`veryHigh`, i.e. a run);
+  // `high` is the middle tier (cycle) and keeps a daylight buffer. Asking
+  // `isHighEffort` here labelled a run's sunrise start "Safest departure" — the
+  // buffer was 0 while the sentence for it was never chosen.
+  var firstLight = isVeryHighEffort(state);
   var buffer = sunriseBufferMinutes(state, { hot: hot }); // minutes after sunrise
 
   var sun = tdComputeSunTimes(base);
@@ -306,7 +310,7 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
   var sunset = new Date(dayStart.getTime() + sun.sunset * 60000);
 
   var recMs = sunrise.getTime() + buffer * 60000;
-  var reasonKey = highEffort ? 'designer.when.rec.startEffort' : 'designer.when.rec.startDefault';
+  var reasonKey = firstLight ? 'designer.when.rec.startEffort' : 'designer.when.rec.startDefault';
   // Activity label for the reason: use the user's custom-activity NAME when
   // one is set (e.g. "Trail Running effort" instead of the awkward
   // "Custom effort"), else the built-in activity label.
@@ -348,7 +352,7 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
       buffer: String(buffer),
       temp: String(Math.round(temp))
     };
-  } else if (highEffort && temp !== null && temp >= 5 && temp <= 12) {
+  } else if (firstLight && temp !== null && temp >= 5 && temp <= 12) {
     reasonKey = 'designer.when.rec.primeRunning';
     reasonVars = {
       time: tdClock(sun.sunrise + buffer),

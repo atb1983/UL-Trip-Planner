@@ -37,11 +37,11 @@ function assert(cond, msg) {
 (async function run() {
   const mod = await import(pathToFileURL(MODULE_PATH).href);
   const { EFFORT_LEVELS, DEFAULT_EFFORT, ACTIVITY_GRADE, GRADE_ALIASES,
-    normalizeGrade, activityGrade, effortGrade, isHighEffort, isLowEffort,
+    normalizeGrade, activityGrade, effortGrade, isHighEffort, isVeryHighEffort, isLowEffort,
     sunriseBufferMinutes } = mod;
 
   // ── 1. the resolver's precedence ─────────────────────────────────────────
-  assert(EFFORT_LEVELS.join(',') === 'low,mod,high', 'the scale is low|mod|high');
+  assert(EFFORT_LEVELS.join(',') === 'low,mod,high,veryHigh', 'the scale is low|mod|high|veryHigh');
   assert(DEFAULT_EFFORT === 'mod', 'the default level is mod');
   assert(Object.keys(ACTIVITY_GRADE).sort().join(',') === 'cycle,hike,run,walk',
     'the activity table is exactly the four built-ins');
@@ -68,7 +68,7 @@ function assert(cond, msg) {
     'a stale intensity mirror CANNOT outvote the activity (walk stays low)');
   assert(effortGrade({ activity: 'hike', intensity: 'high' }) === 'mod',
     'and cannot raise a hike above its own grade');
-  assert(effortGrade({ activity: 'run', intensity: 'low' }) === 'high',
+  assert(effortGrade({ activity: 'run', intensity: 'low' }) === 'veryHigh',
     'nor lower a run below its own grade');
   assert(effortGrade({ activity: 'cycle', intensity: '', customIntensity: '' }) === 'high',
     'a built-in needs no stored value at all');
@@ -126,8 +126,8 @@ function assert(cond, msg) {
   // ── 5. the one departure-buffer rule ─────────────────────────────────────
   assert(sunriseBufferMinutes({ activity: 'run' }) === 0,
     'a high-effort trip starts at first light (buffer 0)');
-  assert(sunriseBufferMinutes({ activity: 'custom', customIntensity: 'high' }) === 0,
-    'including a custom one');
+  assert(sunriseBufferMinutes({ activity: 'custom', customIntensity: 'high' }) === 60,
+    'a custom middle-tier trip still keeps the full buffer (only veryHigh is first light)');
   assert(sunriseBufferMinutes({ activity: 'hike' }) === 60,
     'a walk/hike keeps the full daylight buffer');
   assert(sunriseBufferMinutes({ activity: 'hike' }, { hot: true }) === 15,
@@ -146,10 +146,10 @@ function assert(cond, msg) {
     const bridge = global.window.EffortGrade;
     assert(!!bridge, 'the module attaches window.EffortGrade (sanctioned bridge)');
     const bridgeKeys = Object.keys(bridge || {}).sort().join(',');
-    assert(bridgeKeys === 'ACTIVITY_GRADE,DEFAULT_EFFORT,EFFORT_LEVELS,GRADE_ALIASES,'
-      + 'activityGrade,effortGrade,isHighEffort,isLowEffort,normalizeGrade,sunriseBufferMinutes',
+    assert(bridgeKeys === 'ACTIVITY_GRADE,ACTIVITY_GRADE_LABELS,DEFAULT_EFFORT,EFFORT_LEVELS,GRADE_ALIASES,'
+      + 'activityGrade,effortGrade,isHighEffort,isLowEffort,isVeryHighEffort,normalizeGrade,sunriseBufferMinutes',
       'the bridge exposes exactly the module API — got: ' + bridgeKeys);
-    assert(bridge.effortGrade({ activity: 'run', intensity: 'low' }) === 'high',
+    assert(bridge.effortGrade({ activity: 'run', intensity: 'low' }) === 'veryHigh',
       'the bridge and the import answer identically');
     assert(bridge.isHighEffort({ activity: 'cycle' }) === true, 'bridge: cycle is high effort');
   assert(bridge.isHighEffort({ activity: 'run' }) === false, 'bridge: run is not high effort');

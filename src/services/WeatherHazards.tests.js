@@ -54,8 +54,9 @@ async function run() {
 
   // ── Activity-aware severity (user decision 2026-09) ───────────────────
   // Intense effort drops the heat-SEVERE line (body heat) and raises the
-  // cold-SEVERE line (sweat + wind chill): 36° low / 34° mod / 30° high;
-  // −3° low / −1° mod / +1° high. MED lines move a half-step.
+  // cold-SEVERE line (sweat + wind chill). FOUR tiers since the veryHigh
+  // promotion: 36° low / 34° mod / 32° high / 30° veryHigh; −3° / −1° / 0° /
+  // +1°. MED lines move a half-step.
   const base = bridge.activityAdjustedThresholds(undefined);
   assert.equal(base.heatSevere, 36, 'no intensity → heat severe 36 baseline');
   assert.equal(base.coldSevere, -3, 'no intensity → cold severe −3 baseline');
@@ -69,14 +70,20 @@ async function run() {
   assert.equal(mod.coldSevere, -1, 'mod effort → cold severe −1');
   assert.equal(mod.coldMed, 1, 'mod effort → cold MED 1');
   const high = bridge.activityAdjustedThresholds('high');
-  assert.equal(high.heatSevere, 30, 'high effort → heat severe 30 (a 30° run is severe)');
-  assert.equal(high.coldSevere, 1, 'high effort → cold severe +1');
+  assert.equal(high.heatSevere, 32, 'high effort → heat severe 32 (a 32° cycle is severe)');
+  assert.equal(high.coldSevere, 0, 'high effort → cold severe 0');
   assert.equal(high.coldMed, 2, 'high effort → cold MED 2');
-  assert.equal(bridge.effortHeatDrop('high'), 6, 'effortHeatDrop high = 6');
+  const veryHigh = bridge.activityAdjustedThresholds('veryHigh');
+  assert.equal(veryHigh.heatSevere, 30, 'veryHigh effort → heat severe 30 (a 30° run is severe)');
+  assert.equal(veryHigh.coldSevere, 1, 'veryHigh effort → cold severe +1');
+  assert.equal(veryHigh.coldMed, 2, 'veryHigh effort → cold MED 2');
+  assert.equal(bridge.effortHeatDrop('veryHigh'), 6, 'effortHeatDrop veryHigh = 6');
+  assert.equal(bridge.effortHeatDrop('high'), 4, 'effortHeatDrop high = 4');
   assert.equal(bridge.effortHeatDrop('mod'), 2, 'effortHeatDrop mod = 2');
   assert.equal(bridge.effortHeatDrop('low'), 0, 'effortHeatDrop low = 0');
   assert.equal(bridge.effortHeatDrop('bogus'), 0, 'unknown intensity drops nothing');
-  assert.equal(bridge.effortColdRise('high'), 4, 'effortColdRise high = 4');
+  assert.equal(bridge.effortColdRise('veryHigh'), 4, 'effortColdRise veryHigh = 4');
+  assert.equal(bridge.effortColdRise('high'), 3, 'effortColdRise high = 3');
   assert.equal(bridge.effortColdRise('mod'), 2, 'effortColdRise mod = 2');
   assert.equal(bridge.effortColdRise('low'), 0, 'effortColdRise low = 0');
 

@@ -382,9 +382,11 @@ async function runTests() {
   // full widget? maybe some integration with the trip dialer or waypoint widget
   // so the user knows that needs to get more water".
   await tester.group('carry-limit advisory: states the cap, the shortfall and where to restock', (t) => {
-    // A 4-day high-intensity hike: one 2-day leg needs 6.7 L / 2.04 kg against
-    // the default 3 L / 1.5 kg carry limit, so the plan flags it. The draft is
-    // the designer's own vocabulary (that is what Active Trip maps).
+    // A 4-day high-intensity hike: the trip is FOUR days (the draft's own
+    // length — `durationSource: 'overnight'` no longer collapses it to two),
+    // and its legs carry more than the default 3 L / 1.5 kg limit, so the plan
+    // flags it. The draft is the designer's own vocabulary (what Active Trip
+    // maps).
     const draft = { activity: 'hike', intensity: 'high', durationDays: 4, durationSource: 'overnight' };
     const sb = buildAtSandbox({ 'td_shell_designer_draft': JSON.stringify(draft) });
     const slot = buildMockSlot();
@@ -396,9 +398,9 @@ async function runTests() {
       'the card renders the carry-limit advisory at all');
     t.assert(html.indexOf('carry limit 3L \u00b7 1.5kg') !== -1,
       'it states the LIMIT the leg exceeded, not only the shortfall');
-    t.assert(html.indexOf('gather 3.7L water along the way') !== -1
-      && html.indexOf('gather 0.54kg food along the way') !== -1,
-      'and what has to be gathered across the legs that break it');
+    t.assert(html.indexOf('gather 8.8L water along the way') !== -1
+      && html.indexOf('gather 1.38kg food along the way') !== -1,
+      'and what has to be gathered across the 4-day plan\u2019s legs');
     t.assert(html.indexOf('Resupply needed') !== -1, 'with the advisory lead-in');
     // WHERE: the derived split names no stop and says so rather than inventing a
     // place; the route card is named as the surface that owns the tagging.

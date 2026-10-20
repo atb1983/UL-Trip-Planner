@@ -188,13 +188,19 @@ group('recommendedDepart: the ONE effort grade decides the buffer', (t) => {
   assert(t, run.iso === '06:20', 'a run starts AT sunrise (buffer 0) — got ' + run.iso);
   assert(t, run.reason.indexOf(highText) !== -1, '...and says why (the effort makes its own heat)');
 
+  // `high` is the MIDDLE tier since the veryHigh promotion (cycle), so it keeps
+  // the daylight buffer; only the top tier starts at first light.
   const cycle = dep({ activity: 'cycle' });
-  assert(t, cycle.iso === '06:20', 'a cycle starts at sunrise too — got ' + cycle.iso);
+  assert(t, cycle.iso === '07:20', 'a cycle keeps the full daylight buffer — got ' + cycle.iso);
 
-  // THE fix: a custom activity's grade is the user's own choice.
+  // A custom activity's grade is the user's own choice — and `high` is still the
+  // middle tier, whatever field it came from.
   const custom = dep({ activity: 'custom', customIntensity: 'high' });
-  assert(t, custom.iso === '06:20',
-    'a custom HIGH-effort trip starts at sunrise (graded through customIntensity, not the mirror) — got ' + custom.iso);
+  assert(t, custom.iso === '07:20',
+    'a custom HIGH-effort trip keeps the daylight buffer (graded through customIntensity, not the mirror) — got ' + custom.iso);
+  const customTop = dep({ activity: 'custom', customIntensity: 'veryHigh' });
+  assert(t, customTop.iso === '06:20',
+    'a custom veryHigh trip starts at sunrise — got ' + customTop.iso);
   const customLow = dep({ activity: 'custom', customIntensity: 'low' });
   assert(t, customLow.iso === '07:20', 'a custom low-effort trip keeps the full daylight buffer — got ' + customLow.iso);
 

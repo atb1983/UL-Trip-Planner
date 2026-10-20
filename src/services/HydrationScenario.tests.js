@@ -160,7 +160,9 @@ function assert(condition, message) {
   vm.createContext(coldSandbox);
   loadScenario(coldSandbox);
   const cold = coldSandbox.tripDraftScenario({ activity: 'run', intensity: 'high', durationDays: 1 });
-  assert(cold.intensity === 'hard', 'designer high intensity maps to hard');
+  // A run is the promoted top tier (EffortGrade veryHigh → scenario veryHard);
+  // the activity owns the grade, so the mirror saying 'high' does not lower it.
+  assert(cold.intensity === 'veryHard', 'a run is graded veryHard, whatever the mirror says');
   assert(cold.temperature === 'cool', '5°C weather maps to the cool band');
   assert(cold.userWeight === 68, 'no profile weight falls back to the default');
 
@@ -173,8 +175,8 @@ function assert(condition, message) {
   // be watered as a moderate hike; a stale mirror beside a renamed activity
   // over-watered the trip that replaced it.
   const runNoMirror = sandbox.tripDraftScenario({ activity: 'run', durationDays: 1 });
-  assert(runNoMirror.intensity === 'hard',
-    'a run is graded hard from its activity even when the mirror is blank (got ' + runNoMirror.intensity + ')');
+  assert(runNoMirror.intensity === 'veryHard',
+    'a run is graded veryHard from its activity even when the mirror is blank (got ' + runNoMirror.intensity + ')');
 
   const staleMirror = sandbox.tripDraftScenario({ activity: 'walk', intensity: 'high', durationDays: 1 });
   assert(staleMirror.intensity === 'easy',
