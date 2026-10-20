@@ -175,8 +175,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(pane.stats).toBeGreaterThanOrEqual(4);
     // innerText applies the label's text-transform, so compare case-insensitively.
     const paneText = pane.text.toLowerCase();
-    expect(paneText).toContain('servings this trip');
-    expect(paneText).toContain('kcal on this trip');
+    expect(paneText).toContain('on this trip');
+    expect(paneText).toContain('per serving');
+    // ONE basis statement, not one per number: the old grid repeated "per
+    // serving" on the two per-serving tiles and put the trip numbers beside
+    // them, so a reader could not tell which line had changed basis.
+    expect((paneText.match(/per serving/g) || []).length, 'the basis is stated once').toBe(1);
+    // Not a live region: every store write repaints the pane, and `aria-live`
+    // on the container re-read the whole recipe each time.
+    expect(await overlay.locator('.hnp-details').getAttribute('aria-live')).toBeNull();
     expect(pane.ingredients.length).toBeGreaterThan(0);
     expect(pane.steps.length).toBeGreaterThan(0);
     expect(pane.pack, 'the pane can carry the meal into the pack').toBe(true);
@@ -740,6 +747,39 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     }));
     expect(units.unit.toLowerCase()).toBe('kcal');
     expect(units.previewBg).toContain('gradient');
+  });
+
+  test('a meal with no recipe says so and offers the edit that fixes it', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // A meal typed into the Add dialog has no ingredients or method. That used
+    // to be a sentence and nothing else — the only route to fixing it was the
+    // ⋯ menu of the list row behind the overlay.
+    await page.locator('.hnp-hero-actions [data-hnp-add-meal]').click();
+    await page.fill('#hnp-m-name', 'Chia pudding');
+    await page.fill('#hnp-m-kcal', '380');
+    await page.fill('#hnp-m-grams', '120');
+    await page.locator('form.hnp-form .hnp-form-acts button[type="submit"]').click();
+    await expect(page.locator('form.hnp-form')).toHaveCount(0);
+
+    const row = page.locator('.hnp-card--plan [data-hnp-meal-row]', { hasText: 'Chia pudding' }).first();
+    await expect(row).toBeVisible();
+    await row.locator('[data-hnp-select]').click();
+    const overlay = page.locator('#shell-inspector .insp-subpanel-overlay[data-subpanel="hnp-detail"]');
+    await expect(overlay).toBeVisible();
+    const empty = overlay.locator('.hnp-details-block--empty');
+    await expect(empty).toContainText('No ingredients or method yet');
+    const fix = empty.locator('[data-hnp-edit]');
+    await expect(fix).toHaveText(/Add ingredients & method/);
+
+    // The button is wired through the shell overlay's forwarding listener, so a
+    // click here must reach the panel's own edit action (a dead overlay button
+    // is exactly what the forwarding exists to prevent).
+    await fix.click();
+    await expect(page.locator('#hnp-m-name')).toBeVisible();
+    await expect(page.locator('#hnp-m-name')).toHaveValue('Chia pudding');
+    await page.locator('[data-hnp-form-cancel="1"]').click();
   });
 
   test('the meal pane keeps three controls and the shopping list ticks off from the row', async ({ page }) => {
