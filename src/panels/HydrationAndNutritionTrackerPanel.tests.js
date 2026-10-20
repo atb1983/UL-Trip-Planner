@@ -370,8 +370,12 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'no empty box repeats what the header already said');
   t.assert(html.indexOf('data-hnp-pill="days"') !== -1 && html.indexOf('data-hnp-pill="people"') !== -1,
     'the no-trip state is a live simulator, not a dead end');
-  t.assert(html.indexOf('data-hnp-add="') === -1 && html.indexOf('data-hnp-add-many') === -1,
-    'the simulated plan is read-only \u2014 there is no trip for a pick to belong to');
+  // The no-trip state is NOT read-only: its picks belong to the draft's
+  // "no trip yet" key, so the same ＋ / ＋N controls render and the same list
+  // can be built, measured and shopped.
+  t.assert(html.indexOf('data-hnp-add="') !== -1 && html.indexOf('data-hnp-add-many') !== -1,
+    'the scenario plan offers the same add controls as a planned trip');
+  t.assert(html.indexOf('data-hnp-meal-row') !== -1, 'and the same meal rows');
   t.assert(html.indexOf('Meals for this scenario') !== -1, 'the derived plan is labelled as a scenario');
   // The preview is a real plan list, so it keeps the plan's toolbar: a 15-row
   // read-only list with no search was the one place the user could not find a
@@ -382,18 +386,18 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'and the toolbar repaints only the list, not the whole panel');
   t.assert(html.indexOf('data-hnp-groupby') === -1,
     'no "Day" switch in the simulator \u2014 its days carry no stored assignment');
-  t.assert(html.indexOf('data-hnp-tab="shop"') === -1 && html.indexOf('Shopping list<') === -1,
-    'no shopping list for a trip that does not exist');
-  // ONE surface, no strip: My meals is a section of the plan card, so there is
-  // nothing left to switch between. It used to be a second tab, which hid the
-  // only thing a user without a trip can actually do — write a meal — behind a
-  // click.
-  t.assert(html.indexOf('role="tablist"') === -1 && html.indexOf('data-hnp-tab=') === -1,
-    'the no-trip state is one surface — no strip to switch away from the library');
-  t.assert(html.indexOf('data-hnp-tabpanel') === -1,
-    'and no tabpanel role without a tab to label it');
-  t.assert(html.indexOf('class="hnp-body hnp-body--sim"') !== -1,
-    'the body keeps the layout container (the full sheet grids it)');
+  // PARITY: the strip is the same two tabs, and the shopping list is real —
+  // built from the picks the scenario plan just offered, under the same
+  // "no trip yet" key. The state used to hide both, so a user without a trip
+  // could not see what the feature even does.
+  t.assert(html.indexOf('role="tablist"') !== -1 && html.indexOf('data-hnp-tab="plan"') !== -1 &&
+    html.indexOf('data-hnp-tab="shop"') !== -1,
+    'the no-trip state has the same Meals | Shopping strip');
+  t.assert(html.indexOf('data-hnp-tabpanel="plan"') !== -1 && html.indexOf('data-hnp-tabpanel="shop"') !== -1,
+    'and both panels render (one hidden), like a planned trip');
+  t.assert(html.indexOf('hnp-card--shop') !== -1, 'with a real shopping list, not a promise of one');
+  t.assert(html.indexOf('hnp-body hnp-body--sim') !== -1,
+    'the plan panel keeps its no-trip grid modifier (sim strip on top, plan | picks below)');
   // The library is INSIDE the scenario's plan card, after the preview list: one
   // card for the meals job, not a second card the reader has to leave the plan
   // for. The picks card is its own card beside the plan.
@@ -412,18 +416,18 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'the library is not a card of its own');
   t.assert(html.indexOf('hnp-card-title">Meal plan<') === -1,
     'no trip meal-plan card \u2014 the only plan card here is the scenario preview');
-  // The picks card as a MOCK: the shape of the trip surface, with its own
-  // honest empty line (the preview has no add controls to "tap above").
+  // The picks card is the SAME card, with the same copy: the ideas above it can
+  // be added, so the empty line may point at them.
   t.assert(html.indexOf('hnp-card--chosen') !== -1 && html.indexOf('On this trip') !== -1,
-    'the mock "On this trip" card is shown, not described');
+    'the same "On this trip" card renders');
   t.assert(/hnp-card-meta">0 \/ [\d,]+ kcal · day</.test(html),
-    'it states 0 of the scenario\u2019s daily target, so the shape is real');
-  t.assert(html.indexOf('this list fills in once you plan a trip') !== -1,
-    'and its empty line does not tell the reader to tap ideas that cannot be added');
-  t.assert(html.indexOf('tap one of the ideas above') === -1,
-    'the trip-only empty copy is not reused here');
+    'it states 0 of the scenario\u2019s daily target');
+  t.assert(html.indexOf('tap one of the ideas above') !== -1,
+    'and its empty line points at the ideas, because they ARE addable in this state');
+  t.assert(html.indexOf('this list fills in once you plan a trip') === -1,
+    'the rehearsal copy is gone — this list is real');
   t.assert(html.indexOf('data-hnp-clear') === -1,
-    'an empty mock card offers nothing to clear');
+    'an empty card still offers nothing to clear');
 });
 
 // ── 3. Trip + no engine: exactly one honest line, and no trip claim ─────────
@@ -931,6 +935,35 @@ tester.group('the library, the inspector doorway and the hero actions', (t) => {
     'and they are siblings — the main button closes before ＋ opens');
 });
 
+tester.group('no trip: the picks are real, under the draft bucket', (t) => {
+  // The key the panel reads and writes in this state. It must be the ONE draft
+  // bucket, not the draft's own fingerprint: the fingerprint changes on the
+  // first keystroke in the designer, which would orphan every pick made here.
+  let seenKey = null;
+  const store = mkMealLibrary({
+    getSelection(k) { seenKey = k; return { oat: 2 }; },
+    getPantry() { return {}; },
+    getShopping() { return {}; },
+  });
+  const { api } = loadPanel({
+    storage: {},
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+
+  t.assert(seenKey === 'draft:current', 'a trip-less panel reads the draft bucket (got ' + seenKey + ')');
+  // The picks card is the trip's card, fed by the same read — so the scenario
+  // list has steppers, not a mock headline.
+  t.assert(/data-hnp-servings="oat"[^>]*value="2"/.test(html),
+    'the scenario picks render with their serving counts');
+  t.assert(html.indexOf('data-hnp-clear') !== -1, 'and can be cleared like a trip’s');
+  t.assert(/hnp-card-meta">[\d,]+ \/ [\d,]+ kcal · day</.test(html),
+    'the coverage headline measures them against the scenario target');
+  // The shopping list is built from those picks, so the tab is not empty.
+  t.assert(html.indexOf('data-hnp-tab="shop"') !== -1, 'the Shopping tab is there');
+  t.assert(html.indexOf('hnp-card--shop') !== -1, 'with a real list under it');
+});
+
 tester.group('no trip: Plan a trip, and the library still works', (t) => {
   const { api } = loadPanel({
     storage: {},
@@ -1407,15 +1440,18 @@ tester.group('the library\u2019s empty state offers the first step, in place', (
     'no button pointing at a tab that no longer exists');
 });
 
-tester.group('the simulator says the ideas are a preview; the day header counts servings', (t) => {
+tester.group('the simulator\u2019s plan is addable; the day header counts servings', (t) => {
   const sim = loadPanel({
     storage: {},
     bridges: {
       MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
     },
   }).api.getContent();
-  t.assert(sim.indexOf('Preview only — plan a trip to add these meals.') !== -1,
-    'a simulated plan states why its add controls are missing');
+  // The rehearsal notice is gone with the read-only plan it explained: the no-trip
+  // state's picks are stored under the draft bucket, so there is nothing to warn
+  // about.
+  t.assert(sim.indexOf('Preview only') === -1 && sim.indexOf('simPreviewNote') === -1,
+    'no "preview only" notice on a list that can be added to');
 
   const { api } = loadPanel({
     storage: withTrip(),

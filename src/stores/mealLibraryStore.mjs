@@ -511,6 +511,45 @@ export function tripsUsingMeal(mealId) {
   return out;
 }
 
+/**
+ * Move a trip-less surface's work into the first real trip.
+ *
+ * The panel lets a user plan before a trip exists (the scenario IS the trip
+ * input), so picks, day splits, a pantry and a shopping list can all be built
+ * under the `draft:current` bucket. The moment the trip is created that work
+ * belongs to it — leaving it behind would turn every action taken in the no-trip
+ * state into a rehearsal.
+ *
+ * Fails closed in three ways, because a migration that guesses is worse than one
+ * that does nothing: an unknown or identical key pair is refused, empty source
+ * buckets write nothing, and a target that ALREADY owns meals is never merged
+ * into or overwritten (a real trip's own choices are not the mock's to change).
+ *
+ * @returns {boolean} whether anything moved
+ */
+export function adoptTrip(fromKey, toKey) {
+  var from = _str(fromKey, 96);
+  var to = _str(toKey, 96);
+  if (!from || !to || from === to) return false;
+  var state = readState();
+  var sel = state.selection[from] || {};
+  var owned = Object.keys(sel).length > 0 || !!state.days[from] ||
+    !!state.pantry[from] || !!state.shopping[from];
+  if (!owned) return false;
+  if (Object.keys(state.selection[to] || {}).length) return false;
+  if (sel && Object.keys(sel).length) state.selection[to] = sel;
+  if (state.days[from]) state.days[to] = state.days[from];
+  if (state.pantry[from]) state.pantry[to] = state.pantry[from];
+  if (state.shopping[from]) state.shopping[to] = state.shopping[from];
+  delete state.selection[from];
+  delete state.days[from];
+  delete state.pantry[from];
+  delete state.shopping[from];
+  if (!writeState(state)) return false;
+  notify({ action: 'adopt', from: from, to: to });
+  return true;
+}
+
 /** What this trip is bringing: `{ [mealId]: count }`. Never null. */
 export function getSelection(tripKey) {
   var state = readState();
@@ -736,6 +775,7 @@ export default {
   MEAL_LIBRARY_KEY,
   MEAL_LIBRARY_VERSION,
   addMeal,
+  adoptTrip,
   clearSelection,
   clearTrip,
   dismissed,

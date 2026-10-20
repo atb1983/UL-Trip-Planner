@@ -439,9 +439,47 @@
     return {};
   }
 
+  /**
+   * The key a trip-less panel writes to. The store's `mealTripKey` already
+   * names this bucket, but the panel needs the literal: with no trip it is the
+   * ONE bucket, and the created-trip migration moves out of it.
+   */
+  var MOCK_TRIP_KEY = 'draft:current';
+
+  /**
+   * The key for THIS surface's meal state.
+   *
+   * With no trip it is always the one draft bucket, never the draft's own
+   * fingerprint: the fingerprint changes as soon as the user types a
+   * destination in the designer, which would orphan the picks this state
+   * deliberately allows. A fingerprint only makes sense for a trip that
+   * exists — which is exactly what `_hasTrip()` asks.
+   */
   function _tripKey() {
+    if (!_hasTrip()) return MOCK_TRIP_KEY;
     var M = _meals();
-    try { return M ? M.mealTripKey(_draft()) : 'draft:current'; } catch (_) { return 'draft:current'; }
+    try { return M ? M.mealTripKey(_draft()) : MOCK_TRIP_KEY; } catch (_) { return MOCK_TRIP_KEY; }
+  }
+
+  /**
+   * Move the trip-less picks into the first real trip.
+   *
+   * The no-trip state lets a user build a whole list — picks, servings per day,
+   * a shelf and a shopping list — and then they create the trip it was always
+   * about. Leaving that work under the old key would make every one of those
+   * actions a rehearsal, so the bucket follows them in, ONCE, and only into an
+   * empty trip: a real trip's own choices are never overwritten.
+   *
+   * Runs from `refresh`, not from the renderer: a paint must not mutate storage.
+   */
+  function _adoptMockTrip(withStore) {
+    var M = _meals();
+    if (!M || typeof M.adoptTrip !== 'function') return false;
+    var to = _tripKey();
+    if (to === MOCK_TRIP_KEY) return false;
+    var moved = false;
+    try { moved = withStore(function () { return M.adoptTrip(MOCK_TRIP_KEY, to); }); } catch (_) { moved = false; }
+    return !!moved;
   }
 
   /**
@@ -555,7 +593,10 @@
         protein: scen && scen.protein,
         tripDays: days,
         library: lib,
-        chosen: sim ? {} : M.getSelection(_tripKey()),
+        // The picks are the picks in BOTH states. With no trip `_tripKey()` is
+        // the draft's stable "no trip yet" key, so a scenario's picks are a real
+        // list (one the user can add to, measure and shop from), not a preview.
+        chosen: M.getSelection(_tripKey()),
         hotAvailable: sim ? (_simDays > 1) : _hotAvailable(),
         tempKey: sim ? _simTemp : undefined,
         // The panel IS the library now, so every meal in a slot has to be
@@ -1404,10 +1445,9 @@
     var h = '';
     var hotIdea = false;
     var dayTag = (dayIndex === null || dayIndex === undefined) ? null : Number(dayIndex);
-    // Simulated plan: ideas are for READING. There is no trip for a serving to
-    // belong to, so the add controls are not rendered at all rather than shown
-    // disabled — a disabled ＋ invites a click that never explains itself.
-    var simMode = !_hasTrip();
+    // The add controls render in BOTH states. With no trip they write to the
+    // draft's "no trip yet" key — the scenario IS a trip you can pack for, which
+    // is why the no-trip state has the same picks card and shopping list.
     var query = String(_planQuery || '').trim().toLowerCase();
     var filtered = !!query;
     for (var i = 0; i < plan.slots.length; i++) {
@@ -1454,7 +1494,7 @@
         ideas.sort(function (a, c) { return _mealDisplayName(a.meal).localeCompare(_mealDisplayName(c.meal)); });
       }
       var addBest = '';
-      if (best && best.meal && !simMode) {
+      if (best && best.meal) {
         var bestCount = Math.max(1, Math.round(Number(best.servings) || 1));
         var bestName = _mealDisplayName(best.meal);
         var bestLabel = _t('panel.hydrationNutrition.addBestAria', 'Add the best option, {name} ({n} servings)')
@@ -1516,14 +1556,12 @@
               '<span class="hnp-idea-meta">' + _esc(servingsTxt) + ' · ' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
               '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
             '</button>' +
-            (simMode ? '' : '<button type="button" class="hnp-idea-add"' +
+            '<button type="button" class="hnp-idea-add"' +
               (dayTag === null
                 ? ' data-hnp-add="' + _esc(meal.id) + '"'
                 : ' data-hnp-add-day="' + _esc(meal.id) + '" data-hnp-day="' + dayTag + '"') +
               ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>') +
-            // Edit/delete survive the simulator: they are library work, not trip
-            // work, and the read-only preview only removes the ＋.
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
             _rowMenuHtml(meal, name) +
             '</div>';
         }
@@ -1578,13 +1616,11 @@
   }
 
   /**
-   * `opts.mock` renders the card for a trip that does not exist yet (the
-   * no-trip simulator): same frame and same 0 / target headline, but the empty
-   * line cannot tell the reader to "tap one of the ideas above" — the preview
-   * has no add controls on purpose, and there is no trip list to start.
+   * The same card in both states: with no trip the picks belong to the draft's
+   * "no trip yet" key, so the list is real (steppers, coverage, clear) rather
+   * than a mock of a list.
    */
-  function _chosenHtml(plan, chosen, opts) {
-    var mock = !!(opts && opts.mock);
+  function _chosenHtml(plan, chosen) {
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
     // The PLAN is the engine's output; the PICKS are the user's own state. A
     // trip whose planner failed (or never loaded) still owns the meals it
@@ -1618,9 +1654,7 @@
     var h = progress;
     if (!ids.length) {
       var empty = hasPlan
-        ? (mock
-            ? _t('panel.hydrationNutrition.chosenEmptySim', 'No meals picked yet — this list fills in once you plan a trip.')
-            : _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.'))
+        ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
         : _t('panel.hydrationNutrition.chosenEmptyNoPlan', 'The meal plan could not be built, so there are no meal ideas to pick from yet.');
       return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
         h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenClearHtml());
@@ -2092,79 +2126,28 @@
     // Hero banner (Gear Closet shape) with the four targets as pills. They
     // come from THIS trip's scenario or they are not targets at all.
     var h = _heroHtml(sub, hasTrip ? scen : null);
-    // State A stops here: a plan derived from the DEFAULTS scenario is a day of
-    // food for a trip that does not exist, and printing it under "No trip plan
-    // yet" was the contradiction. There is nothing to plan and nothing to shop.
-    if (!hasTrip) {
-      // A live plan, not a dead end: the simulator derives one from five cheap
-      // inputs (nothing saved), so the panel answers "what would I eat?"
-      // before a trip exists. The plan is read-only here — a pick needs a trip
-      // to belong to, and inventing one would be a silent write.
-      //
-      // The plan card holds the preview AND the user's own meals, exactly like
-      // the trip surface: the library is a section of the plan, never a card of
-      // its own. It used to be a third card stacked under the simulator, which
-      // made it "a footnote under the plan", and a tab before that, which hid
-      // the only thing a user without a trip can actually do.
-      var simPlan = '';
-      if (plan) {
-        simPlan = _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'),
-          '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.simPlanMeta', '{days} days · {kcal} kcal a day')
-            .replace('{days}', String(Math.max(1, Number(plan.days) || 1)))
-            .replace('{kcal}', (Number(plan.kcalPerDay) || 0).toLocaleString())) + '</strong>',
-          // The preview answers the same questions a planned trip's list does,
-          // so it carries the same toolbar: search, sort and source mode all
-          // work on a read-only plan. Only the ＋ controls are absent.
-          _planToolsHtml(plan) +
-          // The simulator's ＋ controls are not rendered at all (a disabled
-          // control invites a tap that never explains itself), so the reason is
-          // stated once, above the list, instead of per row.
-          '<div class="hnp-hint hnp-plan-preview">' +
-            _esc(_t('panel.hydrationNutrition.simPreviewNote', 'Preview only — plan a trip to add these meals.')) +
-          '</div>' +
-          '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
-      } else {
-        // No preview to show, so the reason sits where the plan would be. The
-        // toolbar still renders: Add meal / Import work without a plan, which
-        // is the whole point of the library being this card.
-        simPlan = _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'), '',
-          _planToolsHtml({ days: 1 }) +
-          '<div class="hnp-hint">' + _esc(result.reason === 'engine-missing'
-            ? (_engineLoad === 'failed'
-                ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
-                : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
-            : _t('panel.hydrationNutrition.simFailed', 'Could not build a preview for this scenario.')) + '</div>' +
-          '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan()) + '</div>');
-      }
-      // The trip's own picks card as a MOCK: same frame, same "0 / target kcal"
-      // headline and the same coverage bar, so the no-trip state shows the shape
-      // of the trip surface instead of describing it. It is deliberately inert —
-      // with no picks there is nothing to step or clear, and the row's empty
-      // line says the list fills in after a trip exists, not "tap an idea above"
-      // (the preview has no add controls).
-      var mockChosen = plan ? _chosenHtml(plan, chosen, { mock: true }) : '';
-      // ONE surface, no tab strip: My meals is a section of the plan card, so
-      // there is nothing left to switch between here.
-      h += _panelBodyHtml(_simHtml() + simPlan + mockChosen, 'hnp-body--sim');
-      return h + _footHtml(slot, chosen, false);
-    }
 
-    var shopItems = _shopItems(chosen);
-    // TWO tabs, because the panel is two different jobs: MEALS and SHOPPING (the
-    // ingredient list, walked in a shop). MEALS is ONE card — the plan, this
-    // trip's picks and the user's own library — because adding, editing and
-    // picking a meal are the same job. The library used to be a third tab
-    // (writing a meal pulled the plan out from under you) and then a card beside
-    // the plan (a rival meals surface you had to move between); it is a SECTION
-    // of the plan card now, so there is one meals card and one place to act.
+    // ── ONE body for both states ───────────────────────────────────────────
+    // The no-trip state is not a different panel: it is the same panel with a
+    // scenario the user can dial instead of a trip they created. Meals, picks,
+    // the shopping list and the pantry all work off `_tripKey()`, which with no
+    // trip resolves to the draft's stable "no trip yet" key — so a scenario's
+    // picks are a REAL list you can add to, measure and shop from, not a
+    // preview, and the two states cannot drift apart again.
     //
-    // Both panels are rendered and the inactive one is `hidden` (not merely
-    // styled away): the markup stays one state → one DOM, so a repaint cannot
-    // desynchronise the tabs, and assistive tech skips the panel it is not on.
-    // A broken planner still gets a plan card, so the library keeps its home
-    // instead of floating loose in the column.
+    // What actually differs is stated by the state itself: the simulator card
+    // (only without a trip, because it IS the no-trip input), the plan card's
+    // title and meta, and the failure sentence.
+    var shopItems = _shopItems(chosen);
     var cards = '';
-    var planTitle = _t('panel.hydrationNutrition.planTitle', 'Meal plan');
+    var planTitle = hasTrip
+      ? _t('panel.hydrationNutrition.planTitle', 'Meal plan')
+      : _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario');
+    var planMeta = (!hasTrip && plan)
+      ? '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.simPlanMeta', '{days} days · {kcal} kcal a day')
+          .replace('{days}', String(Math.max(1, Number(plan.days) || 1)))
+          .replace('{kcal}', (Number(plan.kcalPerDay) || 0).toLocaleString())) + '</strong>'
+      : '';
     if (!plan) {
       // The engine case has two truths now that the panel loads its own copy:
       // still arriving is "loading", only a failed load earns the reload line.
@@ -2172,21 +2155,23 @@
         ? (_engineLoad === 'failed'
             ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…'))
-        : _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.');
-      cards += _cardHtml('plan', planTitle, '',
+        : (hasTrip
+            ? _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.')
+            : _t('panel.hydrationNutrition.simFailed', 'Could not build a preview for this scenario.'));
+      cards += _cardHtml('plan', planTitle, planMeta,
         _planToolsHtml({ days: 1 }) +
         '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' +
         '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan()) + '</div>');
     } else {
-      cards += _cardHtml('plan', planTitle, '',
+      cards += _cardHtml('plan', planTitle, planMeta,
         _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
     }
-    // The trip's PICKS are the user's own state, not the planner's output: a
-    // planner that failed (or is still loading) must not take the trip's meals
-    // away with it. The card renders without a plan — no coverage bar, no
-    // target — so the picks, their steppers and the clear action all stay
-    // reachable. It is only shown when the trip actually owns something: an
-    // empty card next to an error says nothing.
+    // The picks are the user's own state, not the planner's output: a planner
+    // that failed (or is still loading) must not take the picked meals away with
+    // it. The card renders without a plan — no coverage bar, no target — so the
+    // picks, their steppers and the clear action all stay reachable. It is only
+    // shown when the key actually owns something: an empty card next to an error
+    // says nothing.
     if (plan) cards += _chosenHtml(plan, chosen);
     else if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen);
     // The shopping tab only exists when it can say something; with a broken
@@ -2195,8 +2180,12 @@
     var showShop = !!(plan || shopItems.length);
     var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
     var shopCards = showShop ? _shopHtml(shopItems, pantry, shopping) : '';
+    // Both panels are rendered and the inactive one is `hidden` (not merely
+    // styled away): the markup stays one state → one DOM, so a repaint cannot
+    // desynchronise the tabs, and assistive tech skips the panel it is not on.
+    var planPanel = (hasTrip ? '' : _simHtml()) + cards;
     h += _tabsHtml(shopCards, chosen, activeTab) +
-      _tabPanelHtml(activeTab, 'plan', cards) +
+      _tabPanelHtml(activeTab, 'plan', planPanel, hasTrip ? '' : 'hnp-body--sim') +
       (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '');
     return h + _footHtml(slot, chosen, hasTrip);
   }
@@ -2206,19 +2195,10 @@
    * keeps the off-screen panel out of the accessibility tree, and it is what
    * `applyTab` toggles in place.
    */
-  function _tabPanelHtml(active, name, inner) {
-    return '<div class="hnp-body" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
+  function _tabPanelHtml(active, name, inner, extraClass) {
+    return '<div class="hnp-body' + (extraClass ? ' ' + extraClass : '') + '" id="hnp-tab-' + name + '"' +
+      ' role="tabpanel" data-hnp-tabpanel="' + name + '"' +
       ' aria-labelledby="hnp-tabbtn-' + name + '"' + (active === name ? '' : ' hidden') + '>' + inner + '</div>';
-  }
-
-  /**
-   * The no-trip body: the same `.hnp-body` layout container, WITHOUT tab
-   * semantics. That state has no strip (the library sits in the plan panel, so
-   * there is nothing to switch to), and a `role="tabpanel"` with no tab to
-   * label it is a promise the markup cannot keep.
-   */
-  function _panelBodyHtml(inner, extraClass) {
-    return '<div class="hnp-body' + (extraClass ? ' ' + extraClass : '') + '">' + inner + '</div>';
   }
 
   /**
@@ -2717,6 +2697,9 @@
     // Fire-and-forget: the first paint is honest ("Loading the meal planner…")
     // and the load's completion repaints through the store listener below.
     _ensureBridges();
+    // First paint of a trip that now exists adopts what was built without it,
+    // before the body is measured (the same step `refresh` runs).
+    _adoptMockTrip((fn) => fn());
     // Land on the meal this trip was last reading (per-trip, so switching trips
     // does not open some other trip's meal).
     if (!_selectedMealId) {
@@ -2811,6 +2794,10 @@
     var refresh = function () {
       var root = slotEl.querySelector('[data-hnp]');
       if (!root) return;
+      // A trip that now exists adopts whatever was built in its absence, before
+      // anything is measured or painted. Cheap after the first call: with an
+      // empty source bucket the reader returns false and writes nothing.
+      _adoptMockTrip(withStore);
       var focused = (typeof document !== 'undefined' && document) ? document.activeElement : null;
       var focusKey = null;
       if (focused && slotEl.contains(focused) && focused.getAttribute) {
