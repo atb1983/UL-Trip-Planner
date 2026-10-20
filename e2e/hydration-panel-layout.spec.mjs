@@ -372,6 +372,31 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(plan.locator('.hnp-idea').first()).toBeVisible();
     await expect(page.locator('.hnp-idea-add')).toHaveCount(0);
 
+    // SAME tab strip as a planned trip: the library is a tab here too, not a
+    // third card stacked under the simulator (measured before: the card sat at
+    // y=641 in the right column, under a 232px void, and the library empty
+    // state's "See recommendations" pointed at a strip that did not exist).
+    await expect(page.locator('[data-hnp] [role="tablist"]')).toBeVisible();
+    await expect(page.locator('[data-hnp-tab]')).toHaveCount(2);
+    await expect(page.locator('[data-hnp-tab="shop"]')).toHaveCount(0);
+    await expect(page.locator('[data-hnp-tabpanel="plan"] .hnp-card--library')).toHaveCount(0);
+
+    // The preview is a real plan list, so it keeps the plan toolbar: search
+    // narrows it without leaving the tab.
+    const planSearch = page.locator('.hnp-plan-search');
+    await expect(planSearch).toBeVisible();
+    await planSearch.fill('zzzz');
+    await expect(page.locator('.hnp-card--plan')).toContainText('No meals match this search.');
+    await planSearch.fill('');
+    await expect(page.locator('.hnp-card--plan .hnp-idea').first()).toBeVisible();
+
+    // My meals is one tab away — full width, with the same tools as on a trip.
+    await page.locator('[data-hnp-tab="library"]').click();
+    await expect(page.locator('[data-hnp-tabpanel="library"]')).toBeVisible();
+    await expect(page.locator('[data-hnp-tabpanel="plan"]')).toBeHidden();
+    await expect(page.locator('.hnp-card--library')).toContainText('Overnight oats with almonds');
+    await page.locator('[data-hnp-tab="plan"]').click();
+
     // Changing the length re-derives the scenario: the per-DAY plate stays the
     // same (that is what a daily figure means), while the food to CARRY grows.
     const foodBefore = await sim.locator('.hnp-sim-stat strong').nth(2).textContent();

@@ -1829,25 +1829,41 @@
       // inputs (nothing saved), so the panel answers "what would I eat?"
       // before a trip exists. The plan is read-only here — a pick needs a trip
       // to belong to, and inventing one would be a silent write.
-      h += '<div class="hnp-body">' + _simHtml();
+      //
+      // Same TABS as the trip surface, minus Shopping (nothing is bought for a
+      // trip that does not exist): Plan holds the simulator and its preview,
+      // My meals is its own tab. It used to be a third card stacked under the
+      // simulator, which made the library "a footnote under the plan" — the
+      // exact shape the trip branch's tab comment says it must not take — and
+      // it left the library empty state's "See recommendations" pointing at a
+      // tab strip that was not there, so that button did nothing.
+      var simPlan = '';
       if (plan) {
-        h += _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'),
+        simPlan = _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'),
           '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.simPlanMeta', '{days} days · {kcal} kcal a day')
             .replace('{days}', String(Math.max(1, Number(plan.days) || 1)))
             .replace('{kcal}', (Number(plan.kcalPerDay) || 0).toLocaleString())) + '</strong>',
+          // The preview answers the same questions a planned trip's list does,
+          // so it carries the same toolbar: search, sort and source mode all
+          // work on a read-only plan. Only the ＋ controls are absent.
+          _planToolsHtml(plan) +
           // The simulator's ＋ controls are not rendered at all (a disabled
           // control invites a tap that never explains itself), so the reason is
           // stated once, above the list, instead of per row.
           '<div class="hnp-hint hnp-plan-preview">' +
             _esc(_t('panel.hydrationNutrition.simPreviewNote', 'Preview only — plan a trip to add these meals.')) +
-          '</div>' + _slotsHtml(plan));
+          '</div>' +
+          '<div data-hnp-plan-body="1">' + _slotsHtml(plan) + '</div>');
       } else if (result.reason === 'engine-missing') {
-        h += _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'), '',
+        simPlan = _cardHtml('plan', _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario'), '',
           '<div class="hnp-hint">' + _esc(_engineLoad === 'failed'
             ? _t('panel.hydrationNutrition.engineMissing', 'The meal planner could not load on this screen, so meal ideas are hidden. Check your connection and reload.')
             : _t('panel.hydrationNutrition.engineLoading', 'Loading the meal planner…')) + '</div>');
       }
-      h += _libraryHtml() + '</div>';
+      var simActive = (_activeTab === 'library') ? 'library' : 'plan';
+      h += _tabsHtml('', chosen, simActive) +
+        _tabPanelHtml(simActive, 'plan', _simHtml() + simPlan) +
+        _tabPanelHtml(simActive, 'library', _libraryHtml());
       return h + _footHtml(slot, chosen, false);
     }
 
@@ -1889,16 +1905,27 @@
     // guidance for a step that is blocked.
     var showShop = !!(plan || shopItems.length);
     var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
-    var panel = function (name, inner) {
-      return '<div class="hnp-body" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
-        ' aria-labelledby="hnp-tabbtn-' + name + '"' + (activeTab === name ? '' : ' hidden') + '>' + inner + '</div>';
-    };
     var shopCards = showShop ? _shopHtml(shopItems, pantry, shopping) : '';
     h += _tabsHtml(shopCards, chosen, activeTab) +
-      panel('plan', cards) +
-      panel('library', _libraryHtml()) +
-      (showShop ? panel('shop', shopCards) : '');
+      _tabPanelHtml(activeTab, 'plan', cards) +
+      _tabPanelHtml(activeTab, 'library', _libraryHtml()) +
+      (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '');
     return h + _footHtml(slot, chosen, hasTrip);
+  }
+
+  /**
+   * One tabpanel wrapper. The `hidden` attribute — not a CSS class — is what
+   * keeps the off-screen panel out of the accessibility tree, and it is what
+   * `applyTab` toggles in place.
+   *
+   * Shared by the trip and the no-trip surface, because they are the same
+   * surface: the no-trip state renders Plan (simulator + preview) and My meals
+   * as two tabs, so "My meals" is a tab in BOTH states rather than a card in
+   * one and a tab in the other.
+   */
+  function _tabPanelHtml(active, name, inner) {
+    return '<div class="hnp-body" id="hnp-tab-' + name + '" role="tabpanel" data-hnp-tabpanel="' + name + '"' +
+      ' aria-labelledby="hnp-tabbtn-' + name + '"' + (active === name ? '' : ' hidden') + '>' + inner + '</div>';
   }
 
   /**
