@@ -260,8 +260,8 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   const slot = mkRenderSlot();
   api.mount(slot);
   const simClick = (key, value) => slot.clickHandler({
-    target: { closest: (sel) => (sel === '[data-hnp-sim]'
-      ? { getAttribute: (k) => ({ 'data-hnp-sim': key, 'data-hnp-sim-value': String(value) }[k]) } : null) },
+    target: { closest: (sel) => (sel === '[data-sim-pill]'
+      ? { getAttribute: (k) => ({ 'data-sim-pill': key, 'data-sim-pill-value': String(value) }[k]) } : null) },
   });
 
   const simInputs = scenarios.filter((s) => s && s.resupplyDays);
@@ -286,7 +286,7 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   t.assert(scenarios[scenarios.length - 1].temperature === 'hot',
     'the weather chip changes the scenario');
   const html = api.getContent();
-  t.assert(/data-hnp-sim="temp" data-hnp-sim-value="hot" aria-pressed="true"/.test(html),
+  t.assert(/data-sim-pill="temp" data-sim-pill-value="hot" aria-pressed="true"/.test(html),
     'the chosen chips report themselves after the repaint');
   t.assert(html.indexOf('kcal a day, per person') !== -1,
     'the live numbers name their unit (per person), not a bare number');
@@ -318,7 +318,7 @@ tester.group('no trip: the header explains it, the targets are dashes, nothing c
     'and none of the default scenario numbers leak into the hero');
   t.assert((html.match(/No trip plan yet/g) || []).length === 1,
     'no empty box repeats what the header already said');
-  t.assert(html.indexOf('data-hnp-sim="days"') !== -1 && html.indexOf('data-hnp-sim="people"') !== -1,
+  t.assert(html.indexOf('data-sim-pill="days"') !== -1 && html.indexOf('data-sim-pill="people"') !== -1,
     'the no-trip state is a live simulator, not a dead end');
   t.assert(html.indexOf('data-hnp-add="') === -1 && html.indexOf('data-hnp-add-many') === -1,
     'the simulated plan is read-only \u2014 there is no trip for a pick to belong to');

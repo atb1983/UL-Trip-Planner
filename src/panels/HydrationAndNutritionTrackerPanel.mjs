@@ -1773,10 +1773,31 @@
     var scen = _simScenario();
     var chips = function (name, value, label, current, ariaLabel) {
       var on = String(current) === String(value);
-      return '<button type="button" class="hnp-chip' + (on ? ' is-active' : '') + '"' +
-        ' data-hnp-sim="' + name + '" data-hnp-sim-value="' + _esc(String(value)) + '"' +
-        ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
-        (ariaLabel ? ' aria-label="' + _esc(ariaLabel) + '"' : '') + '>' + _esc(label) + '</button>';
+      var ico = '';
+      var on = String(current) === String(value);
+      if (name === 'temp') ico = '❄️';
+      else if (name === 'activity') ico = '🥾';
+      else if (name === 'intensity') ico = '';
+      else if (name === 'people') ico = String(value);
+      else if (name === 'days') ico = '';
+      else if (name === 'weather') ico = '🌤️';
+      return '<div class="sim-pill-wrap">' +
+        '<button type="button" class="sim-param-pill" id="pill-' + name + '" data-sim-pill="' + name + '" data-sim-pill-value="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="pill-ico" id="pill-' + name + '-ico">' + ico + '</span>' +
+        '<span class="pill-lbl">' + label + ':</span>' +
+        '<span class="pill-val" id="pill-' + name + '-val">' + value + '</span>' +
+        '<span class="pill-caret">▼</span>' +
+      '</button>' +
+        '<div class="sim-popover-picker" id="picker-' + name + '">' +
+          '<div class="sim-pop-head"><span>' + label + '</span></div>' +
+          '<div class="sim-picker-options">' +
+            '<button type="button" class="sim-opt-card active" data-sim-opt="' + name + '-cold" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Coldest">' + ico + ' Coldest</button>' +
+            '<button type="button" class="sim-opt-card" data-sim-opt="' + name + '-mild" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Mild">' + ico + ' Mild</button>' +
+            '<button type="button" class="sim-opt-card" data-sim-opt="' + name + '-warm" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Warm">' + ico + ' Warm</button>' +
+            '<button type="button" class="sim-opt-card" data-sim-opt="' + name + '-hot" data-sim-opt-ico="' + ico + '" data-sim-opt-label="Hot">' + ico + ' Hot</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
     };
     var row = function (label, inner, ariaLabel) {
       return '<div class="hnp-sim-row"><span class="hnp-sim-label">' + _esc(label) + '</span>' +
@@ -2915,10 +2936,10 @@
 
       // Simulator chips: a scenario input, not a trip edit. Re-derive in place;
       // nothing is written, so the card can be changed freely.
-      var simBtn = target.closest('[data-hnp-sim]');
+      var simBtn = target.closest('[data-sim-pill]');
       if (simBtn) {
-        var simKey = simBtn.getAttribute('data-hnp-sim');
-        var simVal = String(simBtn.getAttribute('data-hnp-sim-value') || '');
+        var simKey = simBtn.getAttribute('data-sim-pill');
+        var simVal = String(simBtn.getAttribute('data-sim-pill-value') || '');
         if (simKey === 'days') _simDays = Math.max(1, Math.min(7, Math.round(Number(simVal) || 2)));
         else if (simKey === 'people') _simPeople = Math.max(1, Math.min(4, Math.round(Number(simVal) || 1)));
         else if (simKey === 'temp' && simVal) _simTemp = simVal;
