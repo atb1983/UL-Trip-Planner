@@ -453,16 +453,23 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     // Changing the length re-derives the scenario: the per-DAY plate stays the
     // same (that is what a daily figure means), while the food to CARRY grows.
+    // The controls are the Gear Optimizer's pills: the pill OPENS the picker
+    // that holds the choices, and the choice itself is an option card.
     const foodBefore = await sim.locator('.hnp-sim-stat strong').nth(2).textContent();
-    await sim.locator('[data-hnp-sim="days"][data-hnp-sim-value="5"]').click();
-    await expect(sim.locator('[data-hnp-sim="days"][data-hnp-sim-value="5"]')).toHaveAttribute('aria-pressed', 'true');
+    await sim.locator('#hnp-pill-days').click();
+    await expect(sim.locator('#hnp-picker-days')).toHaveClass(/open/);
+    await expect(sim.locator('#hnp-pill-days')).toHaveAttribute('aria-expanded', 'true');
+    await sim.locator('#hnp-picker-days [data-hnp-sim="days"][data-hnp-sim-value="5"]').click();
+    await expect(sim.locator('#hnp-pill-days-val')).toHaveText('5 days');
+    await expect(sim.locator('#hnp-picker-days [data-hnp-sim="days"][data-hnp-sim-value="5"]')).toHaveClass(/active/);
     await expect.poll(async () => sim.locator('.hnp-sim-stat strong').nth(2).textContent()).not.toBe(foodBefore);
     // A real daily figure, not a trip total wearing a "per day" label.
     await expect(sim.locator('.hnp-sim-stat strong').first()).toHaveText(/^\d{1,2}(,\d{3})?$/);
 
     // Companions change the party totals, not the per-person plate.
-    await sim.locator('[data-hnp-sim="people"][data-hnp-sim-value="3"]').click();
-    await expect(sim.locator('[data-hnp-sim="people"][data-hnp-sim-value="3"]')).toHaveAttribute('aria-pressed', 'true');
+    await sim.locator('#hnp-pill-people').click();
+    await sim.locator('#hnp-picker-people [data-hnp-sim="people"][data-hnp-sim-value="3"]').click();
+    await expect(sim.locator('#hnp-pill-people-val')).toHaveText('3 people');
 
     // The only forward action is the real one.
     await expect(page.locator('[data-hnp-plan-trip]')).toBeVisible();
