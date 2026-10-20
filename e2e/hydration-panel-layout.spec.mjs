@@ -582,8 +582,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await sim.locator('#hnp-picker-people [data-hnp-sim="people"][data-hnp-sim-value="3"]').click();
     await expect(sim.locator('#hnp-pill-people-val')).toHaveText('3 people');
 
-    // The only forward action is the real one.
-    await expect(page.locator('[data-hnp-plan-trip]')).toBeVisible();
+    // No footer in this state: the panel's work (simulate, pick, shop) is all
+    // here, so it does not end with a button that leaves the surface.
+    await expect(page.locator('[data-hnp-plan-trip]')).toHaveCount(0);
+    await expect(page.locator('.hnp-foot')).toHaveCount(0);
+    await expect(page.locator('.hnp-foot .hnp-footnote')).toHaveCount(0);
   });
 
   test('the plan can be searched and sorted without leaving the tab', async ({ page }) => {

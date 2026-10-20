@@ -2427,24 +2427,22 @@
   }
 
   /**
-   * The bottom of the panel. Three different footers, because the state decides
-   * what the only useful next action is:
-   *   • no trip yet  → PLAN A TRIP (the panel has nothing to plan; "Open full
-   *     planner" widened an empty sheet, which was the dead end in this state);
-   *   • picks made   → Clear this trip's meals;
-   *   • a planned trip → the shared full-sheet CTA + the estimate note.
+   * The bottom of the panel — only for a planned trip, where the one forward
+   * action is widening the sheet everything is already shown in.
+   *
+   * There is no footer without a trip. It used to carry a "Plan a trip" button
+   * and the estimate sentence, but the button was the only thing in it: the
+   * panel's work (simulate, pick, shop) is all on this surface, and a CTA to
+   * leave it sat under a plan that did not need a trip to be built. The
+   * estimate sentence went with it — a no-trip sheet has no estimate of its
+   * own to disclaim, and the trip sheet still states it below its own CTA.
    */
   function _footHtml(slot, chosen, hasTrip) {
     // "Clear this trip's meals" moved into the hero's ⋯ menu: the footer is for
     // the ONE forward action, and a destructive reset does not belong under a
     // primary CTA where a mis-tap lands on it.
     var h = '';
-    if (!slot) return h;
-    if (!hasTrip) {
-      return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn hnp-plan-trip" data-hnp-plan-trip="1">' +
-        '<span aria-hidden="true">🧭</span> ' + _esc(_t('panel.hydrationNutrition.planTripCta', 'Plan a trip')) + '</button>' +
-        '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
-    }
+    if (!slot || !hasTrip) return h;
     return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
       '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.hydration.openFull', 'Open full planner')) + '</button>' +
       '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
@@ -3075,27 +3073,6 @@
       var tabBtn = target.closest('[data-hnp-tab]');
       if (tabBtn) {
         applyTab(tabBtn.getAttribute('data-hnp-tab'), tabBtn);
-        return;
-      }
-
-      // No trip yet → the only useful action is to go make one.
-      if (target.closest('[data-hnp-plan-trip]')) {
-        try {
-          if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-            window.globalRightInspector.close();
-          }
-        } catch (_) { /* already closed */ }
-        try {
-          if (typeof window !== 'undefined' && window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            window.globalShellMode.set('designing');
-          }
-          if (typeof window !== 'undefined' && typeof window.globalMountTripDesignerView === 'function') {
-            setTimeout(function () {
-              var canvas = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
-              if (canvas) window.globalMountTripDesignerView(canvas, {});
-            }, 50);
-          }
-        } catch (_) { /* the shell may not expose the designer on this screen */ }
         return;
       }
 
