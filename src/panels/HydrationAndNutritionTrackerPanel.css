@@ -22,11 +22,11 @@
 /* The inactive tabpanel carries the `hidden` attribute — this rule must beat
    the `.hnp-body{display:flex}` above, which would otherwise show both panels. */
 .hnp-body[hidden]{display:none}
-/* The plan tab's right column: this trip's picks and the user's own library as
-   ONE grid item. Two row-placed cards would be pushed to the bottom of the
-   plan's height (the plan is the taller column), leaving the void this stack
-   exists to remove. In the rail the body is a single flex column anyway. */
-.hnp-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* My meals is a SECTION of the plan card — a rule and a small head, not a card
+   with a head of its own. It is where a meal is written and fixed, the plan is
+   where one is picked, and both are the same job (see `_libraryHtml`). */
+.hnp-lib-section{margin-top:14px;padding-top:11px;border-top:1px solid rgba(255,255,255,.09)}
+.hnp-lib-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 /* ── Tabs: the panel is two jobs — meals, then shopping ────────────────────
    Picking a meal, writing one and keeping the list are ONE job, so the plan and
    the library share a panel; shopping is the other trip through the same data,
@@ -418,7 +418,7 @@
 /* ── Library toolbar (search / filter / import / export) ────────────────── */
 .hnp-lib-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
 /* The three transfer controls wrap as a unit — see the markup comment: alone,
-   the CSV button dropped onto a second line by itself in the right column. */
+   the CSV button dropped onto a second line by itself on a narrow sheet. */
 .hnp-lib-transfers{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .hnp-lib-search{flex:1;min-width:120px;margin:0;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-primary,#f8fafc);font:600 11px/1.3 Inter,system-ui,sans-serif}
 .hnp-lib-slot{flex:0 0 auto;margin:0;padding:6px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-secondary,#94a3b8);font:700 10.5px/1.3 Inter,system-ui,sans-serif}
@@ -460,18 +460,17 @@
    to squeeze a plan, a trip list, a shopping list AND a recipe side by side. */
 @container hnp (min-width:900px){
   .hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:start}
-  /* The Meals panel is plan | (picks + library). The right side is ONE grid
-     item (`.hnp-col`) instead of two row-placed cards: the plan is the taller
-     column, so a card in row 2 begins where the PLAN's height ends. Measured
-     before this stack existed: the library sat at y=688 under a 225px void. */
+  /* The Meals panel is plan | picks, both top-aligned: the plan carries the
+     user's own meals as a section, so the right column holds the trip's picks
+     only. */
   .hnp-card--plan{grid-column:1;grid-row:1}
-  .hnp-col{grid-column:2;grid-row:1}
+  .hnp-card--chosen{grid-column:2;grid-row:1}
   /* The no-trip body is a different arrangement: the simulator is a control
      STRIP across the top, and below it the read-only preview pairs with the
-     picks + library stack — the same plan | right-column pair, one row down. */
+     mock picks card — the same plan | picks pair, one row down. */
   .hnp-body--sim>.hnp-card--sim{grid-column:1 / -1;grid-row:1}
   .hnp-body--sim>.hnp-card--plan{grid-column:1;grid-row:2}
-  .hnp-body--sim>.hnp-col{grid-column:2;grid-row:2}
+  .hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}
   /* The shopping panel is a single card, so it spans both columns. */
   .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child{grid-column:1 / -1}
 }
