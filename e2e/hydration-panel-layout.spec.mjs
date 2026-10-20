@@ -353,11 +353,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp-menu-toggle]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-menu-list]')).toHaveCount(0);
 
-    // The cards are always open: no collapse button on the head, and no
-    // Collapse/Expand all anywhere (both were retired).
+    // One fold button per card, on the head itself — and no Collapse/Expand all
+    // (the whole-head toggle and the two menu items stay retired).
     await expect(page.locator('[data-hnp-toggle]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-collapse-all]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-expand-all]')).toHaveCount(0);
+    const cardCount = await page.locator('.hnp-card').count();
+    expect(await page.locator('.hnp-card [data-hnp-card-toggle]').count()).toBe(cardCount);
     await expect(page.locator('.hnp-card-body').first()).toBeVisible();
 
     // Group by day: one section per trip day, each with the day's target and
@@ -409,6 +411,52 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const emptyBox = await chosen.locator('.hnp-empty').boundingBox();
     expect(emptyBox.y, 'the empty state clears the caption above it')
       .toBeGreaterThan(capBox.y + capBox.height);
+  });
+
+  test('the fold button sits at the far right of each head and folds only its card', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // FURTHER RIGHT: the button is the last thing on the head, past the title
+    // (and the meta), flush with the head's right edge.
+    const place = await page.evaluate(() => {
+      const head = document.querySelector('.hnp-card--plan .hnp-card-head');
+      const title = head.querySelector('.hnp-card-title');
+      const toggle = head.querySelector('[data-hnp-card-toggle]');
+      const h = head.getBoundingClientRect();
+      const t = title.getBoundingClientRect();
+      const b = toggle.getBoundingClientRect();
+      return { titleRight: t.right, toggleLeft: b.left, toggleRight: b.right, headRight: h.right, headHeight: h.height, w: b.width, h: b.height };
+    });
+    expect(place.toggleLeft).toBeGreaterThan(place.titleRight);
+    expect(Math.abs(place.toggleRight - place.headRight)).toBeLessThanOrEqual(1);
+    expect(place.w).toBeGreaterThan(0);
+
+    const plan = page.locator('.hnp-card--plan');
+    const toggle = plan.locator('[data-hnp-card-toggle]');
+    const body = plan.locator('.hnp-card-body');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(body).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(body).toBeHidden();
+    await expect(plan).toHaveClass(/is-collapsed/);
+    // Nothing else folded.
+    await expect(page.locator('.hnp-card--chosen')).not.toHaveClass(/is-collapsed/);
+
+    // A REPAINT must not re-open it. `td:meals-changed` is the event another
+    // surface (the widget, the full planner) fires after a write, and it is
+    // what the panel repaints on — so this is the real re-render path, not a
+    // private test hook.
+    await page.evaluate(() => window.dispatchEvent(new Event('td:meals-changed')));
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(body).toBeHidden();
+    await expect(plan).toHaveClass(/is-collapsed/);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(body).toBeVisible();
   });
 
   test('with no trip, the simulator derives a live plan from its own scenario', async ({ page }) => {

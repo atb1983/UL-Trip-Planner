@@ -995,10 +995,10 @@ tester.group('no trip: Plan a trip, and the library still works', (t) => {
   t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is available without a trip');
 });
 
-tester.group('the cards are always open: no collapse toggle on the card head', (t) => {
+tester.group('each card head ends with its own fold button, and the head stays a label', (t) => {
   const storage = withTrip();
-  // A stale preference from an older build must not hide a card: the feature
-  // is gone, so the key is no longer read at all.
+  // A stale preference from an older build must not hide a card: the key is
+  // still retired, and the fold state lives in memory instead.
   storage['td_hnp_collapsed'] = JSON.stringify({ plan: true });
   const { api } = loadPanel({
     storage,
@@ -1006,15 +1006,77 @@ tester.group('the cards are always open: no collapse toggle on the card head', (
   });
   const html = api.getContent();
   t.assert(html.indexOf('is-collapsed') === -1,
-    'a card is never rendered collapsed');
+    'a stale td_hnp_collapsed never renders a card collapsed');
   t.assert(html.indexOf('data-hnp-toggle') === -1,
-    'the card head is not a control');
+    'the retired whole-head toggle is still gone');
   t.assert(html.indexOf('<div class="hnp-card-head">') !== -1,
     'the head is still there — as a label row');
   t.assert(html.indexOf('<button type="button" class="hnp-card-head"') === -1,
-    'and it is not a button');
-  t.assert(html.indexOf('hnp-card-chevron') === -1,
-    'the collapse chevron is gone');
+    'and it is not a button: clicking the title folds nothing');
+  // One button per card, and only cards that are rendered get one.
+  const cards = (html.match(/id="hnp-card-[a-z]+"/g) || []);
+  const toggles = (html.match(/data-hnp-card-toggle="[a-z]+"/g) || []);
+  t.assert(cards.length > 0, 'the panel renders cards');
+  t.assert(toggles.length === cards.length,
+    'every card has exactly one fold button (' + toggles.length + ' of ' + cards.length + ')');
+  cards.forEach(function (idAttr) {
+    const kind = idAttr.replace(/.*id="hnp-card-([a-z]+)"/, '$1');
+    t.assert(html.indexOf('aria-controls="hnp-card-' + kind + '"') !== -1,
+      'the ' + kind + ' fold button points at that card\u2019s body');
+  });
+  // FURTHER RIGHT: the button comes after the title (and the meta) inside the
+  // head, so the head reads "what card \u2192 what it holds \u2192 fold it".
+  const headStart = html.indexOf('hnp-card--plan');
+  const head = html.slice(headStart, html.indexOf('</div>', headStart));
+  t.assert(head.indexOf('hnp-card-title') < head.indexOf('data-hnp-card-toggle'),
+    'the title comes first and the fold button is last in the head');
+  t.assert(head.indexOf('</button>') > head.indexOf('data-hnp-card-toggle'),
+    'the button is inside the head, not floating after it');
+  t.assert(/class="hnp-card-toggle"[^>]*aria-expanded="true"/.test(head),
+    'an unfrozen card opens expanded');
+  t.assert(head.indexOf('aria-label="Show or hide Meal plan"') !== -1,
+    'and the icon-only button has an accessible name that states its job');
+});
+
+tester.group('the fold button hides that card in place and the fold survives a re-render', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const card = { folded: false, classList: { toggle(name, on) { card.folded = !!on; } } };
+  const toggle = {
+    attrs: {},
+    getAttribute(sel) { return sel === 'data-hnp-card-toggle' ? 'chosen' : null; },
+    closest(sel) {
+      if (sel === '[data-hnp-card-toggle]') return toggle;
+      if (sel === '.hnp-card') return card;
+      return null;
+    },
+    setAttribute(k, v) { this.attrs[k] = v; },
+  };
+  slot.clickHandler({ target: toggle });
+  t.assert(card.folded === true, 'the card is folded in place');
+  t.assert(toggle.attrs['aria-expanded'] === 'false', 'and the button says so');
+  // No repaint on the click (scroll and focus stay put); the NEXT render is
+  // what proves the state is remembered rather than applied once.
+  const after = api.getContent();
+  t.assert(/hnp-card--chosen is-collapsed/.test(after),
+    'a later paint renders the card folded');
+  t.assert(/data-hnp-card-toggle="chosen"[^>]*aria-expanded="false"/.test(after),
+    'with aria-expanded false on its own button');
+  t.assert(/hnp-card--plan(?! is-collapsed)/.test(after),
+    'and folds nothing else');
+  slot.clickHandler({ target: toggle });
+  t.assert(card.folded === false && toggle.attrs['aria-expanded'] === 'true',
+    'pressing it again unfolds the same card');
+  t.assert(api.getContent().indexOf('is-collapsed') === -1,
+    'and the next paint is expanded again');
 });
 
 tester.group('the clear action lives at the bottom of the \u201cOn this trip\u201d card', (t) => {
@@ -2148,6 +2210,14 @@ tester.group('the panel writes no collapse preference any more', (t) => {
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-collapse-all]' ? {} : null) } });
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-expand-all]' ? {} : null) } });
+  // Nor does the fold button: the fold is a session view state, so a reload
+  // always starts with every card open (and a stale key can never hide one).
+  const card = { classList: { toggle() {} } };
+  slot.clickHandler({ target: {
+    getAttribute: () => 'plan',
+    closest: (sel) => (sel === '.hnp-card' ? card : null),
+    setAttribute() {},
+  } });
   t.assert(win.localStorage.getItem('td_hnp_collapsed') === null,
     'the retired collapse key is neither written nor read');
 });

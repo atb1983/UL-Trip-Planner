@@ -78,6 +78,29 @@
 .hnp-card-head{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;margin:-9px 0 0;padding:0;color:inherit;font:inherit;text-align:left}
 .hnp-card-title{flex:1;min-width:0;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-card-meta{color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;letter-spacing:0;text-transform:none;white-space:nowrap}
+/* The fold control is the LAST thing on the head, after the title and the meta:
+   the reading order is "what card → what it holds → fold it". Its box is 24px so
+   the head keeps its 28px rhythm; the hit area is grown to 44px with a
+   pseudo-element, which clears the touch-target baseline without making every
+   card head 44px tall. */
+.hnp-card-toggle{position:relative;flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 0 0 2px;padding:0;border:0;border-radius:6px;background:none;color:var(--text-tertiary,#64748b);font:700 11px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,color .15s ease}
+/* The hit area is wider than the visual box because the head is only 28px tall:
+   44px across, and as tall as the head allows without reaching into the body's
+   first control (the plan toolbar sits directly under it). It grows LEFTWARD
+   over the title, never past the head's right edge — an overlay that hangs
+   outside the row inflates the head's scrollWidth and reads as an overflow.
+   Touch pointers get a taller head instead, so there the target IS 44x44. */
+.hnp-card-toggle::after{content:'';position:absolute;top:-10px;bottom:0;left:-20px;right:0}
+@media (pointer:coarse){.hnp-card-head{min-height:44px}.hnp-card-toggle{width:40px;height:40px}.hnp-card-toggle::after{top:-2px;bottom:-2px;left:-4px;right:0}}
+.hnp-card-toggle:hover{background:rgba(255,255,255,.07);color:var(--text-secondary,#94a3b8)}
+.hnp-card-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+.hnp-card-chevron{display:block;color:inherit;transition:transform .15s ease}
+/* Folded: the body leaves the layout AND the accessibility tree (display:none),
+   which is exactly what `aria-expanded="false"` promises. The chevron turns to
+   point at the edge the body would have come from. */
+.hnp-card.is-collapsed .hnp-card-body{display:none}
+.hnp-card.is-collapsed .hnp-card-chevron{transform:rotate(-90deg)}
+@media (prefers-reduced-motion:reduce){.hnp-card-chevron{transition:none}.hnp-card-toggle{transition:none}}
 .hnp-slot{margin-top:9px}
 .hnp-slot:first-of-type{margin-top:0}
 .hnp-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
