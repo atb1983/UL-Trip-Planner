@@ -445,7 +445,6 @@
   .hnp-row--pick .hnp-row-acts{grid-column:1;justify-content:flex-end}
 }
 .hnp-row--owned{opacity:.62}
-.hnp-row--got .hnp-row-name{text-decoration:line-through;color:var(--text-tertiary,#64748b)}
 .hnp-row-ico{font-size:14px;line-height:1;flex-shrink:0}
 .hnp-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
 .hnp-row-sub{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:600}
@@ -477,10 +476,8 @@
 .hnp-row--shop .hnp-shop-main{grid-column:1 / 3;display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:36px;margin:0;padding:2px 4px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .hnp-row--shop span.hnp-shop-main{cursor:default}
 .hnp-shop-main:hover .hnp-row-name{color:#bae6fd}
-.hnp-row--got .hnp-shop-main:hover .hnp-row-name{color:var(--text-tertiary,#64748b)}
 .hnp-shop-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-shop-box{display:grid;place-items:center;flex-shrink:0;width:23px;height:23px;border-radius:7px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.03);color:#34d399;font-size:12px;font-weight:900;line-height:1;transition:background .15s ease,border-color .15s ease}
-.hnp-row--got .hnp-shop-box{border-color:rgba(52,211,153,.75);background:rgba(52,211,153,.2)}
 .hnp-shop-box--owned{border-style:dashed;border-color:rgba(255,255,255,.16);font-size:11px}
 /* Past 100% the bar reads as covered (same tone as the picks card). */
 .hnp-progress-of{font:700 10px/1 Sora,Inter,sans-serif;color:var(--text-tertiary,#64748b)}

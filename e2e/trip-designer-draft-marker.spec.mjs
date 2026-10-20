@@ -140,13 +140,19 @@ test.describe('Trip Designer draft: a trip exists only once CREATE TRIP is press
       const text = root ? root.textContent : '';
       return {
         text,
-        targets: Array.from(root ? root.querySelectorAll('.hnp-need-val') : []).map((e) => e.textContent.trim()),
+        targets: Array.from(root ? root.querySelectorAll('.hnp-hero-stat-val') : []).map((e) => e.textContent.trim()),
       };
     });
     expect(panel.text, 'the panel states there is no trip').toContain('No trip plan yet');
-    expect(panel.targets.every((v) => v === '—'),
-      `and shows no targets (got ${JSON.stringify(panel.targets)})`).toBe(true);
-    expect(panel.text, 'no meal plan is derived for a trip that does not exist').not.toContain('Meal plan');
+    // The hero now answers the SIMULATOR (its four numbers follow the scenario
+    // dials) instead of printing four dashes, so "no trip targets" is stated by
+    // the basis line and the plan title, not by an empty banner.
+    expect(panel.text, 'no trip basis line').not.toContain('A guide built on this trip');
+    expect(panel.text, 'the plan is the scenario\u2019s, not a trip\u2019s').toContain('Meals for this scenario');
+    expect(panel.targets.length, 'four hero pills render').toBe(4);
+    expect(panel.targets.every((v) => v !== '—'),
+      `and they carry the scenario's numbers (got ${JSON.stringify(panel.targets)})`).toBe(true);
+    expect(panel.text, 'no trip meal plan is derived for a trip that does not exist').not.toContain('Meal plan');
 
     // (3) Reopening the designer is a fresh form, not the abandoned one.
     await page.evaluate(() => window.globalShellMode.set('designing'));
