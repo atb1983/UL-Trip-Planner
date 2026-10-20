@@ -845,9 +845,20 @@
       var useStore = _meals();
       uses = (useStore && typeof useStore.tripsUsingMeal === 'function') ? useStore.tripsUsingMeal(meal.id).length : 0;
     } catch (_) { uses = 0; }
+    // Global pantry consideration (td_meal_pantry_global): check if meal is owned globally
+    // When implemented, merge global pantry with per-trip pantry to determine ownership
+    var globalUses = 0;
+    try {
+      // TODO: when global pantry store is available, check for global ownership
+      // var globalStore = ...; // globalStore.tripsUsingMeal or similar
+      // globalUses = globalStore ? globalStore.tripsUsingMeal(meal.id).length : 0;
+    } catch (_) { globalUses = 0; }
     if (uses > 0) {
       body += '<div class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.usedInTrips', 'Used in {n} trips')
         .replace('{n}', String(uses))) + '</div>';
+    }
+    if (globalUses > 0) {
+      body += '<div class="hnp-details-note">' + _esc(_t('panel.hydrationNutrition.globalPantry', 'In your cupboard (global)')) + '</div>';
     }
     // THREE controls at most, one of them the ⋯ menu: six equal-weight buttons
     // in a 420px pane made the sheet a wall of chrome, and Pin next to Delete
