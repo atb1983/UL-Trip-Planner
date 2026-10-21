@@ -59,6 +59,10 @@ import {
   readAchievementCount,
   readTipsViewed,
 } from '/js/widgets/trip-dialer-facts.mjs';
+// The meal plan's progress, from the module that owns those numbers. It returns
+// null when a seam is missing, which is the rule's own gate: a card must say
+// nothing rather than report 0% as if it had measured anything.
+import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 
 // ── Scoped Design-Token CSS (.tp-*) ──────────────────────────────────────────
 var TP_CSS = ''
@@ -3236,6 +3240,36 @@ function mountTripDialerWidget(slotEl, props) {
         dismissId: 'tp-dsm-docs', rule: 'pre_trip_check'
       });
     }
+    // meal_plan_check: the one prep job with no home in the radar. The meals
+    // are planned in the Hydration & Nutrition panel, and nothing before the
+    // trailhead says they are missing.
+    //
+    // Gated exactly like the paperwork card: a 2-3h outing does not need a
+    // meal plan (the same `isQuickTrip` convention, ~5h), and the panel is
+    // owned by the weather plugin. NO BRIEF, NO CARD: `mealPlanBrief` answers
+    // null when it cannot reach a seam, and turning that into "0% planned"
+    // would be a fabricated measurement.
+    if (!isSuggestionDismissed('meal_plan_check') && !isQuickTrip && isPluginEnabled('weather')) {
+      var mealBrief = null;
+      try { mealBrief = mealPlanBrief(draft); } catch (_) { mealBrief = null; }
+      if (mealBrief && (!mealBrief.hasPicks || Number(mealBrief.coveragePct) < 100)) {
+        var mealServings = Math.max(0, Math.round(Number(mealBrief.servings) || 0));
+        var mealPct = Math.max(0, Math.round(Number(mealBrief.coveragePct) || 0));
+        var mealKcal = Math.max(0, Math.round(Number(mealBrief.kcalPerDay) || 0));
+        sugs.push({
+          // LOGISTICS, never a hazard: a missing meal plan is not a safety event.
+          cls: 'tp-tint-navy', icon: '🍱', id: 'tp-sug-meals',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleMealPlan', 'Meals & Water'),
+          html: _t(locale, 'dashboard.widget.tripDialer.sugMealPlan',
+            'Meals aren’t planned for this trip — {n} servings picked, {pct}% of the {kcal} kcal a day covered.',
+            { n: mealServings, pct: mealPct, kcal: mealKcal }),
+          actionCls: 'tp-btn-action tp-btn-sec',
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPlanMeals', '🍱 Plan meals'),
+          actionId: 'tp-act-mealplan',
+          dismissId: 'tp-dsm-mealplan', rule: 'meal_plan_check'
+        });
+      }
+    }
     // gear_pack: real unpacked checklist items
     if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
       sugs.push({
@@ -3472,6 +3506,9 @@ function mountTripDialerWidget(slotEl, props) {
     gear_pack: 80,
     prime_opportunity: 79,
     pre_trip_check: 78,
+    // Below the paperwork card: both are LOGISTICS, and the documents are the
+    // one you need before the trailhead.
+    meal_plan_check: 77,
     crew_check: 76,
     camp_pitch: 60,
     waypoint_checkin: 52,
@@ -4513,6 +4550,19 @@ function mountTripDialerWidget(slotEl, props) {
   // key NotesFullWidget owns) so the paperwork/permits/map list lands in
   // their notes instead of just opening an empty panel. Dedupes an
   // identical pending note so repeated taps never stack duplicates.
+  // The meal plan lives in the PANEL, not the estimate widget: the panel is
+  // the surface with the plan, the picks and the shopping list, and its hero
+  // still carries the water/kcal targets — so "Plan meals" lands where the
+  // work is and the hydration numbers are one scroll above it.
+  wireById('tp-act-mealplan', function () {
+    dismissSuggestionId('meal_plan_check');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('hydration-and-nutrition');
+      }
+    } catch (_) { /* best-effort, like every other card action */ }
+  });
+
   wireById('tp-act-docs', function () {
     dismissSuggestionId('pre_trip_check');
     try {
