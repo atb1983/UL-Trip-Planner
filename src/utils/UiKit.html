@@ -96,6 +96,17 @@ svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" 
      // render at, where a word alone reads as a label rather than an action.
      svgPlus: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
        + '<path d="M12 5v14"></path><path d="M5 12h14"></path></svg>',
+    // "Search" — a magnifier. A search BOX with no glyph reads as one more grey
+    // chip beside a select and a select (the hydration plan's filter row had
+    // three in a row); the glyph is what says "type here" before the
+    // placeholder is read. Diagonals + a circle, so it stays legible at 12px.
+    svgSearch: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg>',
+    // "Sort" — two opposed arrows. Not ⬍/↕ as text: a glyph has no font
+    // guarantee, and an order control that renders as a boxed hex code is a
+    // control nobody can find.
+    svgSort: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M7 4v16"></path><path d="m4 7 3-3 3 3"></path><path d="M17 20V4"></path><path d="m14 17 3 3 3-3"></path></svg>',
     // "Open the full view" — the affordance a card header uses to hand off to
     // the widget's Full panel in the right sidebar (globalOpenWidgetFullPanel).
     // It is the stroke set's answer to the ⤢ glyph a header control used to draw

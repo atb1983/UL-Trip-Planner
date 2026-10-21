@@ -289,15 +289,20 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fill.span).toBeLessThanOrEqual(fill.track + 1);
     expect(fill.pct).toMatch(/%$/);
 
-    // The strip is one PRIMARY action, the quiet Auto-fill helper, and one ⋯ —
-    // import/export/delete-all stay behind the menu, and nothing competes with
-    // Add meal for the primary slot.
+    // The strip is ONE primary action and one ⋯ — import/export/delete-all stay
+    // behind the menu, and nothing competes with Add meal for the primary slot.
     await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
     await expect(page.locator('.hnp-plan-acts .hnp-btn--primary:visible'),
       'exactly one primary action stands in the strip').toHaveCount(1);
     await expect(page.locator('.hnp-plan-acts [data-hnp-autofill]'),
-      'and auto-fill is a quiet helper beside it, not a second primary')
-      .toHaveClass(/hnp-btn--quiet/);
+      'auto-fill is not in the plan toolbar any more').toHaveCount(0);
+    await expect(page.locator('.hnp-card--chosen .hnp-chosen-foot [data-hnp-autofill]'),
+      'it is a quiet action on the list it fills').toHaveClass(/hnp-btn--quiet/);
+    // Each filter control names itself with a glyph (search, sort, source), so
+    // three grey chips are no longer interchangeable.
+    await expect(page.locator('.hnp-plan-search-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
+    await expect(page.locator('.hnp-plan-sort-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
+    await expect(page.locator('.hnp-plan-mode-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
     await page.locator('.hnp-plan-acts [data-hnp-more-toggle]').click();
     const planMenu = page.locator('.hnp-plan-acts [data-hnp-more-list]');
     await expect(planMenu).toBeVisible();
@@ -655,7 +660,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    const fill = page.locator('.hnp-plan-acts [data-hnp-autofill]');
+    const fill = page.locator('.hnp-card--chosen .hnp-chosen-foot [data-hnp-autofill]');
     await expect(fill).toBeVisible();
     await expect(fill).toBeEnabled();
     const picks = page.locator('.hnp-card--chosen .hnp-row--pick');
@@ -693,6 +698,24 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-plan-sort')).toHaveValue('name');
     // "Add best" stays the planner's recommendation, not the alphabetical first.
     await expect(page.locator('.hnp-slot-add').first()).toBeVisible();
+
+    // On a phone the three controls WRAP; the query never becomes a sliver.
+    // The glyph lives inside the field's own box, so it costs the input a few
+    // pixels of width — measure that it still has room to be typed into.
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.waitForTimeout(300);
+    const row = await page.evaluate(() => {
+      const el = document.querySelector('.hnp-plan-row');
+      const field = document.querySelector('.hnp-plan-search-wrap');
+      const input = document.querySelector('.hnp-plan-search');
+      return {
+        overflow: el.scrollWidth - el.clientWidth,
+        fieldW: Math.round(field.getBoundingClientRect().width),
+        inputW: Math.round(input.getBoundingClientRect().width),
+      };
+    });
+    expect(row.overflow, 'nothing runs off the card').toBeLessThanOrEqual(1);
+    expect(row.inputW, 'the query keeps a usable width').toBeGreaterThanOrEqual(100);
   });
 
   test('the plan mode filters the offered meals, and its empty state offers the way back', async ({ page }) => {
