@@ -1386,6 +1386,13 @@
       temperatures: TEMPERATURES,
       tripDraftScenario: tripDraftScenario,
       readTripDraftScenario: readTripDraftScenario,
+      // The rows the plan DERIVES (Water Carry / Food Rations / Electrolyte
+      // Tabs), on the same bridge because they are the same module's output.
+      // The Hydration & Nutrition panel is a classic include and cannot import
+      // the service, so it needs the derivation FROM the engine — a private
+      // re-derivation there is the second answer that drifts the moment a rate
+      // changes (it names the pack's derived rows and their verdict).
+      deriveHydrationRows: deriveHydrationRows,
       // The user's own body profile (weight/height/age/sex). The meal planner's
       // simulator reads it so a sandbox scenario plans the SAME body as a real
       // trip; a bridge without it silently planned a 70 kg stranger.

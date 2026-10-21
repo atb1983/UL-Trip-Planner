@@ -665,6 +665,27 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(row.locator('[data-hnp-pack]')).toBeDisabled();
   });
 
+  test('the pack verdict for the plan’s derived rows paints, and is read-only', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // The strip states the pack's verdict for Water Carry / Food Rations /
+    // Electrolyte Tabs. It used to read `window.GearPackCore` — a global nothing
+    // publishes — so it never painted; this is the surface that proves the
+    // bridge reaches it.
+    const strip = page.locator('.hnp-card--chosen .hnp-pack-sync');
+    await expect(strip, 'the verdict is on the picks card').toBeVisible();
+    await expect(strip).toContainText('Gear Pack sync');
+    await expect(strip.locator('.hnp-pack-rows')).toContainText('Water Carry');
+    await expect(strip.locator('.hnp-pack-chip')).toHaveText('AUTO');
+    await expect(strip.locator('.hnp-pack-note')).toContainText(/Already added · \d of 3 packed/);
+
+    // A READER: the mode switch belongs to the planner, so this card carries no
+    // control that could disagree with it (a dead-looking chip was the old bug
+    // waiting to happen).
+    expect(await strip.locator('button').count(), 'no control inside the verdict').toBe(0);
+  });
+
   test('the plan scopes to cold-soak or hot, and each row says which', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);

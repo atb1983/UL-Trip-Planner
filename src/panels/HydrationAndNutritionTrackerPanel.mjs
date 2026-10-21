@@ -2057,8 +2057,10 @@
       var empty = hasPlan
         ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
         : _t('panel.hydrationNutrition.chosenEmptyNoPlan', 'The meal plan could not be built, so there are no meal ideas to pick from yet.');
+      // The verdict describes the PACK's rows, not the picks, so an empty
+      // picks list still states it — the plan already derived those rows.
       return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-        h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan));
+        h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan), _panelPackSyncHtml());
     }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -2111,44 +2113,68 @@
   }
 
   /**
-   * The same "Gear Pack sync" strip the full planner renders, so the
-   * Hydration & Nutrition panel and the planner state the one pack verdict.
-   * It is a reader here: mode toggles stay in the full planner (the strip's
-   * declared owner), and this card only mirrors the current verdict.
+   * The rows the plan derives (Water Carry / Food Rations / Electrolyte Tabs),
+   * as the hydration engine states them for this trip — the same rows the pack
+   * draws, since both read the one scenario.
+   */
+  function _derivedPackRows() {
+    try {
+      var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (!hsc || typeof hsc.deriveHydrationRows !== 'function') return null;
+      if (typeof hsc.readTripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
+      var result = hsc.calculate(hsc.readTripDraftScenario());
+      if (!result || typeof result !== 'object') return null;
+      var rows = hsc.deriveHydrationRows(result, _t);
+      return (rows && rows.length) ? rows : null;
+    } catch (_) { return null; }
+  }
+
+  /**
+   * The "Gear Pack sync" verdict for those rows, stated on the picks card: the
+   * mode, what the checklist holds and what is ticked.
+   *
+   * It is a READER. The mode and its toggles live in the full planner, which
+   * owns this strip; a control here would be a second writer of a switch whose
+   * state this card only mirrors. The verdict itself is
+   * `gearPackPlanSyncState`, read through the pack's published bridge — it used
+   * to read `window.GearPackCore`, which nothing publishes, so the strip never
+   * painted at all (the same dead dependency that made "Add to pack" do
+   * nothing).
    */
   function _panelPackSyncHtml() {
     try {
-      var core = (typeof window !== 'undefined') ? window.GearPackCore : null;
-      if (!core || typeof core.gearPackPlanSyncState !== 'function') return '';
-      var rows = (typeof window !== 'undefined' && window.HydrationScenarioCalculator && typeof window.HydrationScenarioCalculator.deriveHydrationRows === 'function')
-        ? (function () {
-            try {
-              var hsc = window.HydrationScenarioCalculator;
-              if (typeof hsc.readTripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
-                var result = hsc.calculate(hsc.readTripDraftScenario());
-                if (result && typeof result === 'object') return hsc.deriveHydrationRows(result, _t);
-              }
-            } catch (_) { /* no trip scenario here */ }
-            return null;
-          }())
-        : null;
-      if (!rows || !rows.length) return '';
-      var names = rows.map(function (r) { return r.name || ''; }).filter(Boolean);
-      var sync = core.gearPackPlanSyncState(names.map(function (n) { return { name: n }; }));
+      var bridge = _packBridge();
+      if (!bridge || typeof bridge.planSyncState !== 'function') return '';
+      var rows = _derivedPackRows();
+      if (!rows) return '';
+      var names = [];
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i] && rows[i].name) names.push(rows[i].name);
+      }
+      if (!names.length) return '';
+      var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
       if (!sync || !sync.total) return '';
-      var chipCls = sync.mode === 'MANUAL' ? ' manual' : ' ok';
-      var chipTxt = sync.mode === 'MANUAL' ? 'MANUAL' : 'AUTO';
-      var chipAria = _t('widget.hydration.packModeAria', 'Gear Pack sync mode — click to switch between AUTO (keeps the checklist in sync) and MANUAL (add it yourself)');
-      var listLabel = _t('widget.hydration.packAddedCta', 'Already added · {packed} of {total} packed')
-        .replace('{packed}', sync.packed).replace('{total}', names.length);
-      return '<div class="htfp-pack-sync">'
-        + '<div class="htfp-pack-ico" aria-hidden="true">🎒</div>'
-        + '<div class="htfp-pack-main">'
-        + '<div class="htfp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</div>'
-        + '<div class="htfp-pack-rows">' + _esc(names.join(' · ')) + '</div>'
-        + '<button type="button" class="htfp-pack-action" data-htfp-open-gear aria-label="' + _esc(_t('widget.hydration.packOpenPackAria', 'Open the Gear Pack')) + '" title="' + _esc(_t('widget.hydration.packOpenPackAria', 'Open the Gear Pack')) + '">🎒 ' + _esc(listLabel) + '</button>'
-        + '</div>'
-        + '<button type="button" class="htfp-pack-chip' + chipCls + '" data-htfp-pack-mode aria-pressed="' + (sync.mode === 'AUTO' ? 'true' : 'false') + '" title="' + _esc(chipAria) + '" aria-label="' + _esc(chipAria) + '">' + chipTxt + '</button>'
+      var auto = sync.mode !== 'MANUAL';
+      // AUTO keeps the checklist in step with the plan, so "already added" is a
+      // fact there; MANUAL is the user's own list, and the honest line states
+      // both numbers instead of implying the plan wrote them.
+      var line = auto
+        ? _t('widget.hydration.packAddedCta', 'Already added · {packed} of {total} packed')
+          .replace('{packed}', String(sync.packed)).replace('{total}', String(sync.total))
+        : _t('panel.hydrationNutrition.packPartial', 'In your checklist · {present} of {total} · {packed} packed')
+          .replace('{present}', String(sync.present)).replace('{total}', String(sync.total))
+          .replace('{packed}', String(sync.packed));
+      var modeNote = _t('panel.hydrationNutrition.packModeNote',
+        'AUTO keeps this checklist in step with the plan; MANUAL is yours to add.');
+      return '<div class="hnp-pack-sync">'
+        + '<span class="hnp-pack-ico" aria-hidden="true">🎒</span>'
+        + '<span class="hnp-pack-main">'
+        + '<span class="hnp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</span>'
+        + '<span class="hnp-pack-rows">' + _esc(names.join(' · ')) + '</span>'
+        + '<span class="hnp-pack-note">' + _esc(line) + '</span>'
+        + '</span>'
+        + '<span class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" title="' + _esc(modeNote) + '">'
+        + _esc(auto ? 'AUTO' : 'MANUAL') + '</span>'
         + '</div>';
     } catch (_) { /* no pack bridge → no strip */ }
     return '';
