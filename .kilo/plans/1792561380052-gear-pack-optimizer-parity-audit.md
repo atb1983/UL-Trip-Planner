@@ -856,4 +856,27 @@ pinned by a test that fails on the old code; "partial" rows name what is still m
   audit:gear-parity` still exits 0 with the sibling exemption in force, and still reports the 210
   divergent detector picks and 120 severity splits it explicitly does not fail on — i.e. the
   requirement is still not enforced. Start at 0.13's gate rewrite and let it drive the rest.
+### Verification status (this slice)
+
+Green: `GearKit.tests.js` (79 exports), `panel-content.tests.js` (4,694), `GearPackCore.tests.js`
+(642), `GearPackWidget.tests.js` (2,219), `GearWeightWidget.tests.js` (215),
+`GearWeightFullWidget.tests.js` (14), `ActiveTripFullWidget.tests.js` (701),
+`PackWeightSummaryWidget.tests.js` (24), `PackWeightSummaryFullWidget.tests.js` (52);
+`audit:gear-storage-ownership` (+ its 14 tests), `audit:gear-parity`, `audit:i18n-parity`,
+`audit:attr-escaping`, `audit:console`, `audit:uikit`, `audit:dashboard-ux`, `audit:pack-mode-copy`;
+`eslint` on every edited file.
+
+`npm test`: 1,060 passing suites, 3 failing — all three pre-existing and outside this change:
+`src/views/ActiveTripView.tests.js` (25 clock/weather-hazard assertions; measured identical at
+`HEAD` with the working changes removed), `src/components/TripRangePicker.tests.js`
+("setValue seeds duration (got 2.042)" — a real-clock duration) and
+`src/views/widgets/CalendarWidget.tests.js` ("the next trip reads its start as a phrase" — a
+real-date phrase). None of the three files is in this slice's diff.
+
+`check:public-freshness` reports the tree stale: peers hold uncommitted hydration edits whose
+served copies are not rebuilt. `npm run build` is deliberately left to the last change on the
+tree, so it is not run here.
+
 - **Phase 1.12, 1.14; Phases 2–5.** Untouched. 1.12 (archive the real packed base weight so achievements stop measuring the designer's kg goal) is the next correctness slice — it spans `atComposeArchiveEntry`, both `_extractBaseWeight` readers and `StatsPanel`, and needs a migration note for entries already archived.
+  It is also the one remaining item where the fix changes an AWARDED BADGE's basis, so it wants
+  its own commit and a note in `docs/` about which entries keep the goal-based reading.
