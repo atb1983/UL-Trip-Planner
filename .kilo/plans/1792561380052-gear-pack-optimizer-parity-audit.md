@@ -866,7 +866,8 @@ Green: `GearKit.tests.js` (79 exports), `panel-content.tests.js` (4,694), `GearP
 `audit:attr-escaping`, `audit:console`, `audit:uikit`, `audit:dashboard-ux`, `audit:pack-mode-copy`;
 `eslint` on every edited file.
 
-`npm test`: 1,060 passing suites, 3 failing — all three pre-existing and outside this change:
+`npm test`: 1,060 of 1,063 test files pass; the 3 failing files are pre-existing and outside this change
+(measured on the tree after `npm run build`, and unchanged from the run before it):
 `src/views/ActiveTripView.tests.js` (25 clock/weather-hazard assertions; measured identical at
 `HEAD` with the working changes removed), `src/components/TripRangePicker.tests.js`
 ("setValue seeds duration (got 2.042)" — a real-clock duration) and
