@@ -56,6 +56,7 @@ const IMPORT_ORDER = [
   '_gear-reskin.css',    // gear optimizer + gear closet glassmorphic reskin
   '_overrides.css',    // per-modal overrides, z-index, legacy fixes
   '_panel-primitives.css',  // shared panel .panel-btn, .panel-card, .panel-field, etc.
+  '_hydration-blocks.css',  // the resupply plan + Adventure Crew blocks (widget AND panel)
   '_shared-ui.css',    // .ul-ico, .at-badge, .up-section primitives
   '_command-palette.css',   // shell command palette overlay (PR-TF.25)
   '_mobile-shell.css',  // PR-A13: safe-area insets, 44px touch targets, bottom-nav

@@ -57,6 +57,10 @@ const mealCatalogSource = inlineModule('../../services/MealCatalog.mjs');
 const mealPlannerSource = inlineModule('../../services/MealPlanner.mjs');
 const mealLibrarySource = inlineModule('../../stores/mealLibraryStore.mjs');
 const mealShoppingSource = inlineModule('../../services/MealShoppingList.mjs');
+// The scenario-consequence blocks (the resupply plan and the Adventure Crew
+// editor) — the same source the panel renders through the bridge, so a test
+// that mounts the trip body exercises the shared renderer, not a copy.
+const scenarioBlocksSource = inlineModule('HydrationScenarioBlocks.mjs');
 const widgetSource = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8');
 // The scenario inline publishes ONLY the names the widget's own import
 // statement declares. A whole-module inline makes EVERY export a global, which
@@ -94,6 +98,10 @@ const source = widgetSource
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/services\/MealShoppingList\.mjs'\s*;?\s*/m,
     'var __mealShopping = (function () {\n' + mealShoppingSource + '\nreturn { deriveShoppingItems: deriveShoppingItems, countToBuy: countToBuy };\n})();\n'
     + 'var deriveShoppingItems = __mealShopping.deriveShoppingItems;\nvar countToBuy = __mealShopping.countToBuy;\n')
+  // The two consequence blocks, inlined the same way (no imports of their own).
+  .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/HydrationScenarioBlocks\.mjs'\s*;?\s*/m,
+    'var __scenarioBlocks = (function () {\n' + scenarioBlocksSource + '\nreturn { resupplyPlanHtml: resupplyPlanHtml, adventureCrewHtml: adventureCrewHtml, crewSelectionFrom: crewSelectionFrom };\n})();\n'
+    + 'var resupplyPlanHtml = __scenarioBlocks.resupplyPlanHtml;\nvar adventureCrewHtml = __scenarioBlocks.adventureCrewHtml;\nvar crewSelectionFrom = __scenarioBlocks.crewSelectionFrom;\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -155,6 +163,25 @@ if (typeof window.HydrationScenarioCalculator.readProfileBody !== 'function') {
   const built = window.HydrationScenarioCalculator.dashboardScenario({});
   if (!built || typeof built !== 'object' || !built.resupplyDays) {
     throw new Error('dashboardScenario must answer a scenario with a length');
+  }
+})();
+// Part C: the panel draws the resupply plan and the crew editor through this
+// bridge, so each renderer must be the IMPORTED function — a name the module
+// never imported resolves to nothing in a real browser, and the panel's own
+// `catch` swallows the failure (the A-1 lesson).
+['resupplyPlanHtml', 'adventureCrewHtml', 'crewSelectionFrom', 'readCrewMembers']
+  .forEach((name) => {
+    if (typeof window.HydrationScenarioCalculator[name] !== 'function') {
+      throw new Error('HydrationScenarioCalculator must publish ' + name);
+    }
+  });
+(function theBlocksComeFromOneFile() {
+  const source = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8');
+  if (/function _resupplyHtml\s*\(/.test(source)) {
+    throw new Error('the resupply markup has one home (HydrationScenarioBlocks); the widget must not keep a copy');
+  }
+  if (!/from '\/js\/widgets\/HydrationScenarioBlocks\.mjs'/.test(source)) {
+    throw new Error('the widget must IMPORT the blocks module');
   }
 })();
 let passed = 0;

@@ -371,6 +371,17 @@ gear checklist, and packing/unpacking those rows in the pack updates the
 planner's status strip live. Contracts below are load-bearing — new consumers
 must match the exact dispatch target (see the two event rows).
 
+### Shared blocks (resupply plan, Adventure Crew)
+
+Both blocks are rendered by **one module**, `src/views/widgets/HydrationScenarioBlocks.mjs`,
+and shown by two surfaces: the full widget's Active Trip body (resupply only) and
+the Hydration & Nutrition panel (both). The widget publishes the renderers on
+`window.HydrationScenarioCalculator`; the panel (a classic include) reads them
+there and falls back to a dynamic import of the module. The block CSS lives in
+`src/styles/styles/_hydration-blocks.css` — namespaced `.htfp-*`, loaded app-wide —
+so neither surface carries a copy. The crew row's bounds are the scenario
+service's (`CREW_WEIGHT_*`), imported by the module, never re-declared.
+
 ### Events
 
 | Event | Dispatch target (producer) | Producers | Consumers (bind target) |
