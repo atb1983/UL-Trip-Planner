@@ -266,6 +266,94 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
 // J2  app-seeded (prefilled) values must not count as logged — and must stop
 //     being "app-seeded" the moment the user supplies them
 // J3  one completeness model, plugin-aware denominator
+/**
+ * The intake log (D-3).
+ *
+ * A check-in is an EVENT, not a figure: the dialer's reminder reads the events,
+ * and `waterConsumed` is only a summary the journal shows. Two contracts matter
+ * most — the log survives a save from a stale editor (the lost-update bug the
+ * journal key has already had once), and an entry without a kind is still a
+ * valid entry, because the shape grew rather than changed.
+ */
+test('JournalService — intake log: append, read, and the merge that keeps it', async function (t) {
+  var mod = await import('./JournalService.mjs');
+  var appendIntake = mod.appendIntake;
+  var readIntake = mod.readIntake;
+  var readJournalState = mod.readJournalState;
+  var saveJournalState = mod.saveJournalState;
+  var migrateJournalState = mod.migrateJournalState;
+  var STORAGE_KEY = mod.STORAGE_KEY;
+
+  var prevWindow = global.window;
+  try {
+    var store = {};
+    global.window = {
+      localStorage: {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; },
+      },
+    };
+
+    await t.test('a water check-in is stored, read back, and adds to the day\u2019s litres', function () {
+      var saved = appendIntake({ kind: 'water', amountMl: 500, time: '09:30' });
+      assert.ok(saved && saved.id && saved.kind === 'water' && saved.amountMl === 500);
+      var list = readIntake();
+      assert.strictEqual(list.length, 1);
+      assert.strictEqual(list[0].time, '09:30');
+      var day = readJournalState().days.D0;
+      assert.strictEqual(day.waterConsumed, '0.5', 'the journal\u2019s hydration figure counts the log');
+    });
+
+    await t.test('a food check-in carries a label and never invents calories', function () {
+      var saved = appendIntake({ kind: 'food', label: '  Half a   bag of nuts ', time: '11:00' });
+      assert.strictEqual(saved.kind, 'food');
+      assert.strictEqual(saved.label, 'Half a bag of nuts', 'whitespace is normalised');
+      assert.strictEqual(saved.amountMl, undefined);
+      assert.strictEqual(saved.kcal, undefined, 'no kcal is ever fabricated');
+    });
+
+    await t.test('an entry with no kind is allowed — the shape grew, it did not change', function () {
+      var saved = appendIntake({ time: '12:00' });
+      assert.ok(saved && saved.id);
+      assert.strictEqual(saved.kind, undefined);
+      assert.strictEqual(readIntake().length, 3);
+    });
+
+    await t.test('a save from a STALE editor does not drop the check-ins it never saw', function () {
+      // The editor holds the whole state in memory and writes it whole. Take a
+      // copy, log a drink behind its back, then let it save its old copy.
+      var stale = JSON.parse(JSON.stringify(readJournalState()));
+      var before = readIntake().length;
+      var logged = appendIntake({ kind: 'water', amountMl: 250, time: '13:00' });
+      assert.strictEqual(readIntake().length, before + 1);
+      stale.days.D0.title = 'Edited while the log grew';
+      saveJournalState(stale);
+      var after = readIntake();
+      assert.strictEqual(after.length, before + 1, 'the merged write keeps the entry');
+      assert.ok(after.some(function (e) { return e.id === logged.id; }), 'and keeps the exact entry');
+      assert.strictEqual(readJournalState().days.D0.title, 'Edited while the log grew',
+        'while the editor\u2019s own field still wins');
+    });
+
+    await t.test('the merge is id-based: a re-save never duplicates', function () {
+      var count = readIntake().length;
+      saveJournalState(readJournalState());
+      assert.strictEqual(readIntake().length, count);
+    });
+
+    await t.test('malformed or old data reads as an empty log, never as garbage', function () {
+      var migrated = migrateJournalState({ days: { D0: { intake: 'nonsense' } } });
+      assert.deepStrictEqual(migrated.days.D0.intake, []);
+      var kept = migrateJournalState({ days: { D0: { intake: [{ time: '08:00' }, null, { kind: 'water', amountMl: '400' }] } } });
+      assert.strictEqual(kept.days.D0.intake.length, 2, 'objects survive, junk does not');
+      assert.strictEqual(kept.days.D0.intake[1].amountMl, 400, 'a numeric string is read as a number');
+    });
+  } finally {
+    global.window = prevWindow;
+  }
+});
+
 test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async function (t) {
   var {
     createEmptyDay,

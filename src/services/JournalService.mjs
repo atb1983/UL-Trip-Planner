@@ -23,6 +23,47 @@ var LEGACY_NOTES_KEY = 'td_active_trip_journal_notes';
 var CURRENT_SCHEMA_VERSION = 1;
 
 /**
+ * The intake log's entry shape, bounded.
+ *
+ * `kind`, `amountMl` and `label` are OPTIONAL and additive — the log grows a
+ * day's shape rather than changing it, so a document written before the log
+ * existed keeps working and an entry without a kind renders like any moment.
+ * Nothing here invents calories: the app does not know a snack's energy.
+ */
+function _normalizeIntake(list) {
+  var out = [];
+  if (!Array.isArray(list)) return out;
+  for (var i = 0; i < list.length && i < 200; i++) {
+    var raw = list[i];
+    if (!raw || typeof raw !== 'object') continue;
+    var entry = {
+      id: String(raw.id || generateId('intake')),
+      // Stored data keeps the time it has; a missing one stays blank rather
+      // than being rewritten to "now" every time the day is read.
+      time: _intakeTime(raw.time, false),
+    };
+    if (raw.kind === 'water' || raw.kind === 'food') entry.kind = raw.kind;
+    var ml = Number(raw.amountMl);
+    if (isFinite(ml) && ml > 0) entry.amountMl = Math.min(5000, Math.round(ml));
+    var label = String(raw.label == null ? '' : raw.label).replace(/\s+/g, ' ').trim();
+    if (label) entry.label = label.slice(0, 120);
+    out.push(entry);
+  }
+  return out;
+}
+
+/** 'HH:MM', or the current local time when the caller did not state one. */
+function _intakeTime(value, allowNow) {
+  var s = String(value == null ? '' : value).trim();
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) return s;
+  if (allowNow === false) return '';
+  var d = new Date();
+  var hh = d.getHours();
+  var mm = d.getMinutes();
+  return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+}
+
+/**
  * Generates a unique stable ID.
  * @param {string} prefix
  * @returns {string}
@@ -75,6 +116,10 @@ function createEmptyDay(dayKey, title) {
     notes: '',
     tags: [],
     moments: [],
+    // The day's water/food CHECK-INS, in order. Additive: an entry may carry
+    // only a time (the shape the old documents could have had), and a day with
+    // no intake reads as an empty list — no migration, no new required field.
+    intake: [],
     sectionsCollapsed: [],
     pitchGround: '',
     pitchWind: '',
@@ -135,6 +180,7 @@ function migrateJournalState(raw) {
     empty.terrain = src.terrain || '';
     empty.waterConsumed = src.waterConsumed || '';
     empty.electrolytes = src.electrolytes || '';
+    empty.intake = _normalizeIntake(src.intake);
     empty.springsFound = src.springsFound || '';
     empty.hydrationNotes = src.hydrationNotes || '';
     empty.nutritionCalories = src.nutritionCalories || '';
@@ -687,6 +733,14 @@ function _noteSignature(note) {
 
 /**
  * Saves journal state to storage with schema version stamped.
+ *
+ * The INTAKE LOG is MERGED with what is already on disk before the write. The
+ * journal editor holds the whole state in memory and writes it whole, so a
+ * check-in appended while the editor was open (or on another surface, or by a
+ * backgrounded tab) would be silently dropped by the next save. The editor's
+ * own entry wins on an id collision — it is the copy the reader is looking at —
+ * but an id it does not know about is brought forward, never discarded.
+ *
  * @param {object} state
  */
 function saveJournalState(state) {
@@ -694,9 +748,92 @@ function saveJournalState(state) {
   state.version = CURRENT_SCHEMA_VERSION;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
+      var stored = null;
+      try {
+        var raw = window.localStorage.getItem(STORAGE_KEY);
+        stored = raw ? JSON.parse(raw) : null;
+      } catch (_) { stored = null; }
+      _mergeIntakeFromStored(state, stored);
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
   } catch (_) {}
+}
+
+/** Bring forward any intake entry the incoming state does not name. */
+function _mergeIntakeFromStored(state, stored) {
+  if (!state || !stored || typeof stored !== 'object') return;
+  var days = state.days;
+  var storedDays = stored.days;
+  if (!days || typeof days !== 'object' || !storedDays || typeof storedDays !== 'object') return;
+  var keys = Object.keys(days);
+  for (var i = 0; i < keys.length; i++) {
+    var day = days[keys[i]];
+    var prev = storedDays[keys[i]];
+    if (!day || typeof day !== 'object' || !prev || typeof prev !== 'object') continue;
+    var prevIntake = _normalizeIntake(prev.intake);
+    if (!prevIntake.length) continue;
+    var mine = _normalizeIntake(day.intake);
+    var seen = {};
+    for (var m = 0; m < mine.length; m++) seen[mine[m].id] = true;
+    for (var p = 0; p < prevIntake.length; p++) {
+      if (!seen[prevIntake[p].id]) { mine.push(prevIntake[p]); seen[prevIntake[p].id] = true; }
+    }
+    // Chronological, so a merged log still reads as a day.
+    mine.sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); });
+    day.intake = mine;
+  }
+}
+
+/**
+ * Append one water/food check-in to a day's log and save it.
+ *
+ * The ONE writer for the log: the dialer's cards and any future surface call
+ * this, and `saveJournalState` is what puts it on disk. A water entry also adds
+ * its amount to the day's `waterConsumed` litres, so the journal's own hydration
+ * tile reflects the check-ins — but the dialer always reads the EVENTS, never
+ * the editable slider, so a hand-edited figure can never fabricate a reminder.
+ *
+ * @param {{kind?: 'water'|'food', amountMl?: number, label?: string, time?: string, dayKey?: string}} entry
+ * @returns {?object} the stored entry
+ */
+function appendIntake(entry) {
+  var raw = entry && typeof entry === 'object' ? entry : {};
+  var kind = (raw.kind === 'water' || raw.kind === 'food') ? raw.kind : '';
+  var saved = { id: generateId('intake'), time: _intakeTime(raw.time) };
+  if (kind) saved.kind = kind;
+  var ml = Number(raw.amountMl);
+  if (kind === 'water' && isFinite(ml) && ml > 0) saved.amountMl = Math.min(5000, Math.round(ml));
+  var label = String(raw.label == null ? '' : raw.label).replace(/\s+/g, ' ').trim();
+  if (label) saved.label = label.slice(0, 120);
+
+  var state = readJournalState();
+  if (!state || !state.days) return null;
+  var dayKey = String(raw.dayKey || state.activeDay || 'D0');
+  var day = state.days[dayKey];
+  if (!day) return null;
+  day.intake = _normalizeIntake(day.intake);
+  day.intake.push(saved);
+  if (saved.kind === 'water' && saved.amountMl) {
+    var litres = Number(String(day.waterConsumed == null ? '' : day.waterConsumed).replace(/[^0-9.]/g, ''));
+    var total = (isFinite(litres) ? litres : 0) + saved.amountMl / 1000;
+    day.waterConsumed = String(Math.round(total * 10) / 10);
+  }
+  saveJournalState(state);
+  return saved;
+}
+
+/**
+ * The day's check-ins, oldest first. Reads through the same migration as every
+ * other journal read, so a caller never has to know the storage shape.
+ * @param {string=} dayKey
+ * @returns {Array}
+ */
+function readIntake(dayKey) {
+  var state = readJournalState();
+  if (!state || !state.days) return [];
+  var key = String(dayKey || state.activeDay || 'D0');
+  var day = state.days[key];
+  return day ? _normalizeIntake(day.intake) : [];
 }
 
 /**
@@ -1156,6 +1293,8 @@ export {
   hydrateJournalFromTrip,
   readJournalState,
   saveJournalState,
+  appendIntake,
+  readIntake,
   calculateGearDelta,
   countSectionsNeedingAttention,
   JOURNAL_SECTIONS,
