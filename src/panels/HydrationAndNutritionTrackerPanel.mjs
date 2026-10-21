@@ -1305,19 +1305,29 @@
         fuelSeg('cold', _t('panel.hydrationNutrition.fuelCold', 'Cold soak'), '❄️') +
         fuelSeg('hot', _t('panel.hydrationNutrition.fuelHot', 'Hot'), '🔥') +
       '</div>' +
-      '<input class="hnp-plan-search" type="search" data-hnp-plan-search="1"' +
-        ' value="' + _esc(_planQuery) + '"' +
-        ' placeholder="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '"' +
-        ' aria-label="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '" />' +
-      '<select class="hnp-plan-sort" data-hnp-plan-sort="1" aria-label="' +
+      // Each filter control carries its own glyph: a search box and two selects
+      // with identical grey chrome read as three interchangeable chips. The
+      // glyph is the only thing that says which one you type into.
+      '<span class="hnp-plan-field hnp-plan-search-wrap">' +
+        '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgSearch', '🔍') + '</span>' +
+        '<input class="hnp-plan-search" type="search" data-hnp-plan-search="1"' +
+          ' value="' + _esc(_planQuery) + '"' +
+          ' placeholder="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '" />' +
+      '</span>' +
+      '<label class="hnp-plan-field hnp-plan-sort-wrap" title="' +
         _esc(_t('panel.hydrationNutrition.planSort', 'Sort meals')) + '">' +
-        '<option value="fit"' + (_planSort === 'fit' ? ' selected' : '') + '>' +
-          _esc(_t('panel.hydrationNutrition.sortFit', 'Best fit')) + '</option>' +
-        '<option value="kcal"' + (_planSort === 'kcal' ? ' selected' : '') + '>' +
-          _esc(_t('panel.hydrationNutrition.sortKcal', 'Calories')) + '</option>' +
-        '<option value="name"' + (_planSort === 'name' ? ' selected' : '') + '>' +
-          _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
-      '</select>' +
+        '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgSort', '↕️') + '</span>' +
+        '<select class="hnp-plan-sort" data-hnp-plan-sort="1" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.planSort', 'Sort meals')) + '">' +
+          '<option value="fit"' + (_planSort === 'fit' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.sortFit', 'Best fit')) + '</option>' +
+          '<option value="kcal"' + (_planSort === 'kcal' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.sortKcal', 'Calories')) + '</option>' +
+          '<option value="name"' + (_planSort === 'name' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
+        '</select>' +
+      '</label>' +
       // The source mode is a SCOPE, not a sort: it decides which meals exist in
       // the plan at all. It gets its own chrome (status dot + drawn chevron)
       // instead of the browser's select box, so a forgotten "My meals only" is
@@ -1325,6 +1335,10 @@
       // padded area — not just the 20px text — the hit target.
       '<label class="hnp-plan-mode-wrap' + (_mode === 'blend' ? '' : ' is-filtered') + '"' +
         ' title="' + _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
+        // Where the ideas come from: layers, the same glyph the app uses for a
+        // source/stack. The status dot and chevron stay — they carry state and
+        // the open affordance, which an icon does not.
+        '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgLayers', '🍽️') + '</span>' +
         '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
           _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
           '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
@@ -1342,17 +1356,12 @@
       // line. The menu is ALWAYS rendered — Import is what a user with an empty
       // library needs most, so it cannot be hidden behind "you have meals".
       // The hidden file input lives here so Import has something to click.
+      //
+      // Auto-fill is NOT here any more: it writes PICKS, and the picks are the
+      // "On this trip" card, so the button lives with the list it grows.
       '<div class="hnp-plan-acts">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
-        // Auto-fill: the whole plan in one tap, from the same best-fit pick the
-        // slot's ＋N makes. Disabled when there is no plan to fill (a planner
-        // that failed or is still loading has no ideas to recommend).
-        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1"' +
-          (plan && plan.slots && plan.slots.length ? '' : ' disabled') +
-          ' title="' + _esc(_t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time')) + '">' +
-          '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill')) + '</button>' +
         '<span class="hnp-more hnp-plan-more">' +
           '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
             ' aria-haspopup="true" aria-expanded="false" aria-label="' +
@@ -1976,12 +1985,31 @@
    * its effect is, and it asks for confirmation first (see the click
    * handler).
    */
-  function _chosenClearHtml() {
-    if (_tripMealCount() <= 0) return '';
-    return '<div class="hnp-chosen-foot">' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
+  /**
+   * The picks card's footer: the two actions that belong to the trip's own
+   * list — fill it from the planner's best fits, and empty it.
+   *
+   * Auto-fill used to sit in the PLAN card's toolbar, one card away from the
+   * meals it writes. It is the PICKS card's action: it adds servings, and those
+   * appear right here. The button is always rendered (disabled without a plan),
+   * because an EMPTY trip is the moment it is most useful — which is exactly
+   * when the old footer disappeared (it was the Clear action's frame).
+   */
+  function _chosenFootHtml(plan) {
+    var canFill = !!(plan && plan.slots && plan.slots.length);
+    var fillLabel = _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
+    var h = '<div class="hnp-chosen-foot">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1"' +
+        (canFill ? '' : ' disabled') +
+        ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
+        '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill')) +
+      '</button>';
+    if (_tripMealCount() > 0) {
+      h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
         '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) +
-      '</button></div>';
+      '</button>';
+    }
+    return h + '</div>';
   }
 
   /**
@@ -2026,7 +2054,7 @@
         ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
         : _t('panel.hydrationNutrition.chosenEmptyNoPlan', 'The meal plan could not be built, so there are no meal ideas to pick from yet.');
       return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-        h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenClearHtml());
+        h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan));
     }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -2075,7 +2103,7 @@
         ? _t('panel.hydrationNutrition.coversNote', 'These meals cover the day, so the pack does not add its single “Food Rations” row on top — pack these instead.')
         : _t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenClearHtml(), _panelPackSyncHtml());
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenFootHtml(plan), _panelPackSyncHtml());
   }
 
   /**

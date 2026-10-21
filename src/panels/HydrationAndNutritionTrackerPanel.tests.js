@@ -755,9 +755,25 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the details actions share a single row');
   t.assert(!/grid-column/.test(rule('hnp-details-acts')),
     'and the primary action is not pushed onto a row of its own');
-  // The clear action sits in the "On this trip" card, in its own footer row.
-  t.assert(/justify-content:flex-end/.test(rule('hnp-chosen-foot')),
-    'the card\'s clear row is right-aligned under the picks it empties');
+  // The two trip actions sit in the "On this trip" card, in one footer row:
+  // Auto-fill at the leading edge, Clear at the trailing one.
+  t.assert(/display:flex/.test(rule('hnp-chosen-foot')) && /justify-content:space-between/.test(rule('hnp-chosen-foot')),
+    'the picks card\'s footer is one row with an action at each edge');
+  t.assert(/\.hnp-chosen-foot \.hnp-autofill\{[^}]*margin-right:auto/.test(css),
+    'auto-fill leads the row, so it is the first thing under an empty list');
+  // The filter row's three controls each carry a glyph: the wrappers own the
+  // chrome and the field inside drops its own box (one control, one border).
+  t.assert(/display:inline-flex/.test(rule('hnp-plan-field')) &&
+    /border:1px solid/.test(rule('hnp-plan-field')),
+    'the search/sort wrappers own the control chrome');
+  t.assert(/flex:1 1 150px/.test(rule('hnp-plan-search-wrap')),
+    'the search still takes the leftover width');
+  t.assert(/\.hnp-plan-search-wrap \.hnp-plan-search\{[^}]*border:0/.test(css),
+    'and the input inside it does not draw a second box');
+  t.assert(/\.hnp-plan-field:focus-within\{[^}]*outline:2px solid/.test(css),
+    'the focus ring is the wrapper\'s, not one inside the other');
+  t.assert(/\.hnp-plan-mode-wrap \.hnp-plan-field-ico\{[^}]*margin-right/.test(css),
+    'the idea-source control carries its glyph beside the status dot');
   // Every rule stays scoped to the panel — the cascade rule (AGENTS.md §5.1).
   const unscoped = css.split('\n').filter((line) => line.trim() && !line.trim().startsWith('/*')
     && !line.trim().startsWith('*') && !line.trim().startsWith('@') && !line.includes('.hnp') && line.includes('{'));
@@ -863,8 +879,8 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the plan card lists meals as rows — there is no second list inside it');
   t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
     'and it is neither a card of its own nor a separate right-hand stack');
-  // The strip is ONE primary action, the quiet Auto-fill helper and one ⋯:
-  // import/export/delete-all live in the menu beside them.
+  // The strip is ONE primary action and one ⋯: import/export/delete-all live
+  // in the menu beside it. Auto-fill moved to the picks card (it writes picks).
   const acts = planPanel.slice(planPanel.indexOf('hnp-plan-acts'), planPanel.indexOf('data-hnp-plan-body'));
   t.assert(acts.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is in the plan toolbar');
   t.assert(acts.indexOf('data-hnp-more-list="1"') !== -1 && acts.indexOf('data-hnp-import-meals="1"') !== -1 &&
@@ -872,6 +888,18 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'Import and Export live behind the toolbar’s ⋯');
   t.assert(acts.indexOf('data-hnp-import-meals="1"') > acts.indexOf('data-hnp-more-list="1"'),
     'and inside the menu, not beside the primary button');
+  t.assert(acts.indexOf('data-hnp-autofill') === -1,
+    'auto-fill is not in the plan toolbar any more — it belongs to the picks card');
+  t.assert(planPanel.indexOf('data-hnp-autofill="1"') > planPanel.indexOf('hnp-card--chosen'),
+    'and it renders inside the picks card, in its footer');
+  // Each filter control carries its own glyph: without one, a search box and a
+  // select read as the same grey chip.
+  t.assert(/hnp-plan-search-wrap[\s\S]*hnp-plan-field-ico[\s\S]*hnp-plan-search/.test(planPanel),
+    'the search field carries a glyph');
+  t.assert(/hnp-plan-sort-wrap[\s\S]*hnp-plan-field-ico[\s\S]*hnp-plan-sort/.test(planPanel),
+    'the sort select carries one too');
+  t.assert(/hnp-plan-mode-wrap[\s\S]*hnp-plan-field-ico[\s\S]*hnp-plan-mode/.test(planPanel),
+    'and so does the idea-source control');
 
   // Switching is IN PLACE: the strip moves aria-selected + tabindex and the
   // panels swap `hidden`, so the reader keeps their scroll position.
@@ -2897,7 +2925,10 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const slot = mkSlot();
     api.mount(slot);
     t.assert(/data-hnp-autofill="1"/.test(slot._html) && slot._html.indexOf('Auto-fill') !== -1,
-      'the plan toolbar carries the auto-fill action');
+      'the picks card carries the auto-fill action');
+    t.assert(slot._html.indexOf('hnp-chosen-foot') !== -1 &&
+      slot._html.indexOf('data-hnp-autofill="1"') > slot._html.indexOf('hnp-chosen-foot'),
+      'in the footer of the list it fills, not one card away');
     const clickFill = () => slot.clickHandler({
       target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
     });
@@ -2934,11 +2965,15 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'a cold-soak plan is filled with the cold meal (got ' + JSON.stringify(writes) + ')');
 
     // A planner that failed has no ideas: the control is present but disabled,
-    // never a button that quietly does nothing.
+    // never a button that quietly does nothing. (The picks card still renders
+    // because the trip owns a meal — the planner is not what makes it exist.)
     const none = loadPanel({
       storage: withTrip(),
       bridges: {
-        MealLibrary: mkMealLibrary(),
+        MealLibrary: mkMealLibrary({
+          listLibrary() { return [HOT_MEAL]; },
+          getSelection() { return { hot1: 1 }; },
+        }),
         MealPlanner: { deriveMealPlan() { return null; }, mealText() { return []; } },
         HydrationScenarioCalculator: scenarioBridge(),
       },
@@ -2947,6 +2982,18 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     none.api.mount(slot2);
     t.assert(/data-hnp-autofill="1" disabled/.test(slot2._html),
       'auto-fill is disabled when there is no plan to fill');
+    // …and with no picks either, there is no picks card at all — so no control
+    // that could only say "nothing to fill".
+    const empty = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary(),
+        MealPlanner: { deriveMealPlan() { return null; }, mealText() { return []; } },
+        HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    t.assert(empty.api.getContent().indexOf('data-hnp-autofill') === -1,
+      'an empty trip with no plan has no picks card, so no dead auto-fill');
   });
 
   process.exit(tester.report() ? 0 : 1);
