@@ -242,7 +242,22 @@ function _openWidgetPanel(widgetName, panelId, mountFn, unmountFn) {
 
 function runTrailAction(action) {
   if (action === 'trail-weather') return _openWidgetPanel('Forecast', 'ForecastFull', 'mountForecastFull', 'unmountForecastFull');
-  if (action === 'trail-water') return _openWidgetPanel('HydrationTracker', 'HydrationTrackerFull', 'mountHydrationTrackerFull', 'unmountHydrationTrackerFull');
+  // The water row opens the Hydration & Nutrition PANEL: it is the surface that
+  // carries the estimate AND the plan, and the full widget's dashboard body is
+  // the meal plan now (a water action landing on a meal overview is the wrong
+  // door). Same canonical opener the meal-plan actions use.
+  if (action === 'trail-water') {
+    if (typeof window !== 'undefined') {
+      if (typeof window.globalShowPanel === 'function') {
+        try { if (window.globalShowPanel('hydration-and-nutrition')) return true; } catch (_) { /* fall through */ }
+      }
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function' &&
+          typeof window.HydrationAndNutritionTrackerPanel === 'object') {
+        try { window.globalRightInspector.mountPanel('hydration-and-nutrition'); return true; } catch (_) { /* best-effort */ }
+      }
+    }
+    return false;
+  }
   if (action === 'trail-sos') {
     if (typeof window !== 'undefined' && typeof window.atOpenEmergencySetup === 'function') {
       try { window.atOpenEmergencySetup(); return true; } catch (_) {}

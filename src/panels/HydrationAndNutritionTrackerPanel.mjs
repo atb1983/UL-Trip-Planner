@@ -121,14 +121,22 @@
   // Rows or tiles. Tiles are the same rows laid out as a grid — one markup
   // path, so a tile can never behave differently from its row.
   var _shopMode = 'list';   // list | grid
-  // ── No-trip SIMULATOR (session only) ────────────────────────────────────
+  // ── No-trip SIMULATOR: a PROJECTION of the shared scenario ──────────────
   // Without a created trip the panel used to be a dead end: targets dashed out
   // and only the library to manage. The simulator gives it a live plan from
   // five cheap inputs — the same shape the Gear Optimizer's simulator uses —
-  // and NOTHING here is written: no selection, no day plan, no pack row. The
-  // numbers are derived through the trip's own scenario engine, so creating
-  // the trip afterwards reproduces them.
-  var _simDays = 2;        // 1..7
+  // and NOTHING here writes a trip, a selection, a day plan or a pack row.
+  //
+  // The STATE and the BUILDER are not this panel's any more: the patch,
+  // `dashboardScenario()` and the `td:hydration-changed` signal live in
+  // `services/HydrationScenario.mjs`, so the compact card, Nearby Trails, the
+  // Active Trip and the Gear Pack read the same answer this panel computes.
+  // This panel is the only WRITER (the five pills), and the vars below are a
+  // PROJECTION refreshed by `_syncSim()` before a paint — never a second
+  // stored copy. `duration` and `userWeight` are deliberately absent: their
+  // sliders are gone, so the builder holds the active hours as a constant and
+  // reads the user's body from the profile, like every other surface.
+  var _simDays = 2;        // 1..7 (projected from the shared patch)
   var _simTemp = 'mild';   // cool | mild | warm | hot
   var _simActivity = 'hike';
   var _simIntensity = 'moderate';
@@ -159,6 +167,55 @@
       if (typeof window !== 'undefined' && window.MealShoppingList) return window.MealShoppingList;
     } catch (_) { /* no bridge → the locally loaded copy */ }
     return _loaded.shopping;
+  }
+
+  // ── The shared dashboard scenario: ONE state, ONE builder, ONE writer ────
+  // The stored patch and its builder belong to `services/HydrationScenario.mjs`
+  // (`readDashboardScenario` / `writeDashboardScenario` / `dashboardScenario`).
+  // This panel WRITES; everything else reads. A private scenario build here
+  // would be the second answer this consolidation removed — and it did drift:
+  // the compact card used to plan a different trip from this panel's own card.
+  /**
+   * The bridge, when it carries the shared-scenario API. The widget publishes
+   * it and `_ensureBridges` imports the service on a page where the shell's
+   * module block never ran, so one of the two always answers in a real boot.
+   */
+  function _simApi() {
+    var calc = _scenarioBridge();
+    return (calc && typeof calc.dashboardScenario === 'function') ? calc : null;
+  }
+
+  /**
+   * Write ONE axis of the shared scenario. The service merges the patch,
+   * bounds it, persists it and announces it — this panel never dispatches
+   * `td:hydration-changed` (the loop guard in B.4 of the plan).
+   */
+  function _writeSim(patch) {
+    var api = _simApi();
+    if (!api || typeof api.writeDashboardScenario !== 'function') return false;
+    try { api.writeDashboardScenario(patch); return true; } catch (_) { return false; }
+  }
+
+  /**
+   * Re-read the shared scenario into the five display vars. The NUMBERS and
+   * the pill labels come from the same call, so a pill can never state a day
+   * count the totals were not measured with.
+   */
+  function _syncSim() {
+    var api = _simApi();
+    if (!api) return false;
+    var scen = null;
+    try { scen = api.dashboardScenario(_draft()); } catch (_) { scen = null; }
+    var patch = null;
+    try { patch = (typeof api.readDashboardScenario === 'function') ? api.readDashboardScenario() : null; } catch (_) { patch = null; }
+    patch = patch || {};
+    var days = (patch.resupplyDays != null) ? patch.resupplyDays : (scen && scen.resupplyDays);
+    _simDays = Math.max(1, Math.round(Number(days) || 1));
+    _simPeople = Math.max(1, Math.round(Number(patch.partySize) || 1));
+    _simTemp = (scen && scen.temperature) || patch.temperature || 'mild';
+    _simActivity = (scen && scen.activity) || patch.activity || 'hike';
+    _simIntensity = (scen && scen.intensity) || patch.intensity || 'moderate';
+    return true;
   }
 
   // ── Self-healing engine load ─────────────────────────────────────────────
@@ -216,6 +273,14 @@
               readTripDraftScenario: mod.readTripDraftScenario,
               // The simulator plans the USER's body, not a default stranger.
               readProfileBody: mod.readProfileBody,
+              // The SHARED dashboard scenario: the stored patch (the panel is its
+              // only writer), the ONE builder, and the change signal. Without
+              // these the panel would fall back to a private build — the second
+              // answer that made the card and the panel disagree.
+              dashboardScenario: mod.dashboardScenario,
+              readDashboardScenario: mod.readDashboardScenario,
+              writeDashboardScenario: mod.writeDashboardScenario,
+              subscribeDashboardScenario: mod.subscribeDashboardScenario,
               activities: mod.ACTIVITIES,
               intensities: mod.INTENSITIES,
               temperatures: mod.TEMPERATURES
@@ -664,47 +729,22 @@
   }
 
   /**
-   * The simulator's scenario, built through the SAME engine a real trip uses.
+   * The simulator's scenario: the SHARED builder over the shared patch, through
+   * the SAME engine a real trip uses.
    *
-   * `resupplyDays` is what makes it multi-day (the engine splits nights and
-   * edges from it), and companions are ordinary selected participants so the
-   * party totals are real rather than a multiplier someone invented here.
-   * Returns null when the engine is not loaded — the card then stays hidden.
-   *
-   * The BODY comes from the user's profile, exactly as `tripDraftScenario`
-   * reads it: a simulator that assumed a 70 kg stranger planned a different trip
-   * from the one the user would create, which is the one promise this card makes.
+   * `dashboardScenario()` applies the draft, the user's profile body, the
+   * stored patch, `resupplyDays` (which `normalizeScenario` would drop) and the
+   * resolved party — the user, the selected crew, then synthetic companions.
+   * Nothing about the scenario is rebuilt here, so the compact card, Nearby
+   * Trails and the Active Trip compute the identical trip from the identical
+   * state. Returns null when the engine is not loaded — the card then stays
+   * hidden rather than showing zeros as measurements.
    */
   function _simScenario() {
     try {
-      var calc = _scenarioBridge();
-      if (!calc || typeof calc.calculate !== 'function') return null;
-      var participants = [];
-      for (var i = 1; i < _simPeople; i++) {
-        participants.push({ id: 'sim-' + i, name: 'Companion ' + i, selected: true, weight: 68 });
-      }
-      var body = {};
-      try {
-        if (typeof calc.readProfileBody === 'function') body = calc.readProfileBody() || {};
-      } catch (_) { body = {}; }
-      // `calculate` normalizes its own input, and `normalizeScenario` DROPS
-      // fields it does not model — `resupplyDays` among them. Passing the
-      // normalized copy therefore lost the day count and planned every scenario
-      // as one 8h outing (measured: 2 days and 5 days both carried 0.75 kg).
-      return calc.calculate({
-        duration: 8,
-        resupplyDays: Math.max(1, Math.round(_simDays)),
-        activity: _simActivity,
-        intensity: _simIntensity,
-        temperature: _simTemp,
-        participants: participants,
-        // Absent fields stay absent (the engine keeps its flat rate); a
-        // malformed profile already reads as `null` there.
-        userWeight: body.weight || undefined,
-        userHeight: body.height || undefined,
-        userAge: body.age || undefined,
-        userSex: body.sex || undefined
-      });
+      var api = _simApi();
+      if (!api) return null;
+      return api.calculate(api.dashboardScenario(_draft()));
     } catch (_) { return null; }
   }
 
@@ -739,10 +779,15 @@
     var scen = sim ? _simScenario() : _scenario();
     var days = sim ? _simDays : ((scen && scen.tripDays) || 1);
     // The simulator's totals are for the WHOLE party; a meal plan is per person
-    // (nobody packs 9,400 kcal a day for themselves). One-person trips are
-    // unchanged — only a simulated crew is divided.
+    // (nobody packs 9,400 kcal a day for themselves). The divisor is the party
+    // the builder RESOLVED (the user + the selected crew + companions), not the
+    // pill's number — a ticked crew member that grows the party must divide it
+    // too, or the plan would feed five people from four portions.
     var calories = scen && scen.totalCalories;
-    if (sim && scen && _simPeople > 1) calories = scen.totalCalories / _simPeople;
+    if (sim && scen) {
+      var party = (Array.isArray(scen.people) && scen.people.length) ? scen.people.length : _simPeople;
+      if (party > 1) calories = scen.totalCalories / party;
+    }
     try {
       var lib = M.listLibrary();
       var plan = P.deriveMealPlan({
@@ -2948,7 +2993,9 @@
       // per person" figure divides by both. Without the day divisor a 5-day
       // scenario reported the same daily plate as a 2-day one — the label lied.
       var days = Math.max(1, Math.round(_simDays));
-      var people = Math.max(1, _simPeople);
+      // The party the builder RESOLVED (the engine returns its `people`), so a
+      // crew that grows the party divides the plate as well as the total.
+      var people = (Array.isArray(scen.people) && scen.people.length) ? scen.people.length : Math.max(1, _simPeople);
       var perPerson = Math.round(Number(scen.totalCalories) / days / people);
       var perPersonWater = (Number(scen.totalWater) / days / people).toFixed(1);
       var stat = function (icon, value, label) {
@@ -2984,6 +3031,10 @@
 
   function _bodyHtml(slot) {
     var hasTrip = _hasTrip();
+    // No trip: the five display vars are read back from the SHARED patch and
+    // the shared builder before anything is measured, so the pills, the hero
+    // and the plan are one scenario (and a change made elsewhere shows here).
+    if (!hasTrip) _syncSim();
     // No trip -> the SIMULATOR's scenario: the same one the plan below is
     // derived from. The hero's four numbers are the live answer to the
     // scenario's dials. They used to be dashes in this state, so the banner sat
@@ -4289,11 +4340,17 @@
       if (simBtn) {
         var simKey = simBtn.getAttribute('data-hnp-sim');
         var simVal = String(simBtn.getAttribute('data-hnp-sim-value') || '');
-        if (simKey === 'days') _simDays = Math.max(1, Math.min(7, Math.round(Number(simVal) || 2)));
-        else if (simKey === 'people') _simPeople = Math.max(1, Math.min(4, Math.round(Number(simVal) || 1)));
-        else if (simKey === 'temp' && simVal) _simTemp = simVal;
-        else if (simKey === 'activity' && simVal) _simActivity = simVal;
-        else if (simKey === 'intensity' && simVal) _simIntensity = simVal;
+        // Each pill writes ONE axis into the shared patch; the service merges
+        // it, bounds it (1–7 days, 1–4 people) and announces the change, so
+        // the compact card and every other reader follow this tap.
+        if (simKey === 'days') _writeSim({ resupplyDays: Number(simVal) || 2 });
+        else if (simKey === 'people') _writeSim({ partySize: Number(simVal) || 1 });
+        else if (simKey === 'temp' && simVal) _writeSim({ temperature: simVal });
+        else if (simKey === 'activity' && simVal) _writeSim({ activity: simVal });
+        else if (simKey === 'intensity' && simVal) _writeSim({ intensity: simVal });
+        // Re-read the shared answer before painting: the patch is the truth, the
+        // projection is only the label.
+        _syncSim();
         // The picker is a dialog: taking an option dismisses it.
         _closeSimPickers(slotEl);
         refresh();
@@ -4479,6 +4536,10 @@
     // picks. Our OWN writes announce too, so `writing` suppresses the echo.
     var onMealsChanged = function () { if (!writing) refresh(); };
     var onGearChanged = function () { refresh(); };
+    // The shared dashboard scenario changed (this panel wrote it, or another
+    // surface did): re-read the patch and repaint. The panel never dispatches
+    // this event, which is what keeps the signal loop-free.
+    var onScenarioChanged = function () { _syncSim(); refresh(); };
 
     // Form controls announce on `change`/`input`, not click: serving counts,
     // the library search/slot filter and the import file input live here.
@@ -4586,6 +4647,13 @@
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('td:meals-changed', onMealsChanged);
       window.addEventListener('td:gear-closet-changed', onGearChanged);
+      // The service dispatches on `document` (its own seam); listen there, and
+      // on `window` too for a host that re-targets the event. Both are probed —
+      // a pre-rendered / vm host may have neither.
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('td:hydration-changed', onScenarioChanged);
+      }
+      window.addEventListener('td:hydration-changed', onScenarioChanged);
     }
 
     slotEl.__hnpCleanup = function () {
@@ -4600,6 +4668,10 @@
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', onMealsChanged);
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
+        window.removeEventListener('td:hydration-changed', onScenarioChanged);
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('td:hydration-changed', onScenarioChanged);
+        }
       }
       slotEl.__hnpCleanup = null;
     };

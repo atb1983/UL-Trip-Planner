@@ -4708,6 +4708,21 @@ function mountTripDialerWidget(slotEl, props) {
 
   // Log a drink. NOT a dismissal: the card's whole point is to come back with
   // the new number, so the repaint is the feedback.
+  // ONE opener for the hydration actions (the panel is the surface that shows
+  // the estimate, the plan and the picks). `globalShowPanel` is canonical; the
+  // direct inspector mount is the pre-load fallback, exactly like the meal-plan
+  // action beside these.
+  function openHydrationPanel() {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalShowPanel === 'function') {
+      try { if (window.globalShowPanel('hydration-and-nutrition')) return true; } catch (_) { /* fall through */ }
+    }
+    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      try { window.globalRightInspector.mountPanel('hydration-and-nutrition'); return true; } catch (_) { /* best-effort */ }
+    }
+    return false;
+  }
+
   wireById('tp-act-water-log', function () {
     try { appendIntake({ kind: 'water', amountMl: 250 }); } catch (_) { /* no journal on this surface */ }
     mountTripDialerWidget(slotEl, props);
@@ -4861,23 +4876,25 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-sunset', function () { dismissSuggestionId('sunset_pitch'); mountTripDialerWidget(slotEl, props); });
 
-  // heat_hazard → open the Hydration Tracker and dismiss the HEAT rule
-  // (separate id from water_refill's tp-act-water, so the heat card resolves
-  // itself instead of silently dismissing the active-phase water rule).
+  // heat_hazard → open the Hydration & Nutrition PANEL and dismiss the HEAT
+  // rule (separate id from water_refill's tp-act-water, so the heat card
+  // resolves itself instead of silently dismissing the active-phase water
+  // rule).
+  //
+  // The target is the PANEL, not the full widget: the widget's dashboard body is
+  // the meal plan now, so a hydration action that opened it would land on a
+  // meal overview. The panel's hero carries the estimate AND the plan, which is
+  // what both of these actions are asking for.
   wireById('tp-act-hydrate', function () {
     dismissSuggestionId('heat_hazard');
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Hydration');
-    }
+    openHydrationPanel();
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-heat', function () { dismissSuggestionId('heat_hazard'); mountTripDialerWidget(slotEl, props); });
 
   wireById('tp-act-water', function () {
     dismissSuggestionId('water_refill');
-    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-      window.globalOpenWidgetFullPanel('Hydration');
-    }
+    openHydrationPanel();
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-water', function () { dismissSuggestionId('water_refill'); mountTripDialerWidget(slotEl, props); });

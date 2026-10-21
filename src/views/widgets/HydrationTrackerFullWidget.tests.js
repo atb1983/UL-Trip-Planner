@@ -38,6 +38,25 @@ const mealPlanBriefSource = fs.readFileSync(path.join(__dirname, '..', '..', 'se
 // The meal planner's doorway, shared with the compact card (the canonical
 // opener and the line's markup live there, so a surface cannot drift).
 const mealPlanDoorwaySource = fs.readFileSync(path.join(__dirname, 'MealPlanDoorway.mjs'), 'utf8');
+/**
+ * A module's source as a classic IIFE body: its own imports are dropped (the
+ * harness has no module loader) and every `export` keyword goes, so the
+ * functions land in the wrapper's scope and can be handed back explicitly.
+ */
+const inlineModule = (rel) => fs.readFileSync(path.join(__dirname, rel), 'utf8')
+  .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+  .replace(/^\s*export\s+\{[^}]+\}\s*(?:from\s+'[^']+')?;?[ \t]*$/gm, '')
+  .replace(/^\s*export\s+default\s+\{[\s\S]*?\n\};?[ \t]*$/m, '')
+  .replace(/^\s*export\s+/gm, '');
+// The dashboard mode states the meal store's own facts, so the harness inlines
+// the REAL catalog, store, planner text and shopping derivation rather than
+// stubbing them: a stub would let the widget keep a fact the store disagrees
+// with. The store's storage access is lazy and guarded, which is why a
+// null-storage window is a valid host here.
+const mealCatalogSource = inlineModule('../../services/MealCatalog.mjs');
+const mealPlannerSource = inlineModule('../../services/MealPlanner.mjs');
+const mealLibrarySource = inlineModule('../../stores/mealLibraryStore.mjs');
+const mealShoppingSource = inlineModule('../../services/MealShoppingList.mjs');
 const widgetSource = fs.readFileSync(path.join(__dirname, 'HydrationTrackerFullWidget.mjs'), 'utf8');
 // The scenario inline publishes ONLY the names the widget's own import
 // statement declares. A whole-module inline makes EVERY export a global, which
@@ -60,13 +79,24 @@ const source = widgetSource
     effortGradeSource + '\nvar __scenarioExports = ' + scenarioInline + ';\n' + scenarioBindings + '\n')
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/GearPackCore\.mjs'\s*;?\s*/m, gearCoreSource + '\n')
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/services\/MealPlanBrief\.mjs'\s*;?\s*/m, 'var __mealPlanBrief = (function () {\n'
-    + mealPlanBriefSource + '\nreturn { mealPlanBrief: mealPlanBrief };\n})();\nvar mealPlanBrief = __mealPlanBrief.mealPlanBrief;\n')
+    + mealPlanBriefSource + '\nreturn { mealPlanBrief: mealPlanBrief, mealPlanSummaryText: mealPlanSummaryText };\n})();\nvar mealPlanBrief = __mealPlanBrief.mealPlanBrief;\nvar mealPlanSummaryText = __mealPlanBrief.mealPlanSummaryText;\n')
   // The shared doorway (line markup + canonical opener) — no imports of its own.
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/MealPlanDoorway\.mjs'\s*;?\s*/m, '\n'
-    + mealPlanDoorwaySource.replace(/^\s*export\s+/gm, '') + '\n')
+    + mealPlanDoorwaySource.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '') + '\n')
+  // The meal store as a namespace (the widget reads counts, picks, the trip
+  // bucket rule and the user's own meals — all of them the store's answers).
+  .replace(/import\s+\*\s+as\s+MealLibrary\s+from\s+'[^']+';?\s*/m, 'var MealLibrary = (function () {\n'
+    + mealCatalogSource + '\n' + mealLibrarySource + '\nreturn { listLibrary: listLibrary, listUserMeals: listUserMeals,\n'
+    + '  favorites: favorites, surfaceTripKey: surfaceTripKey, getSelection: getSelection,\n'
+    + '  getPantry: getPantry, normalizeItemKey: normalizeItemKey };\n})();\n')
+  .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/services\/MealPlanner\.mjs'\s*;?\s*/m,
+    'var mealText = (function () {\n' + mealCatalogSource + '\n' + mealPlannerSource + '\nreturn mealText;\n})();\n')
+  .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/services\/MealShoppingList\.mjs'\s*;?\s*/m,
+    'var __mealShopping = (function () {\n' + mealShoppingSource + '\nreturn { deriveShoppingItems: deriveShoppingItems, countToBuy: countToBuy };\n})();\n'
+    + 'var deriveShoppingItems = __mealShopping.deriveShoppingItems;\nvar countToBuy = __mealShopping.countToBuy;\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
-  localStorage: { getItem: () => null },
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
   WidgetRegistry: { register: () => {} },
   globalIsPluginEnabled: () => false,
   NUTRITION_CONFIG: {
@@ -110,6 +140,23 @@ const calculate = window.HydrationScenarioCalculator.calculate;
 if (typeof window.HydrationScenarioCalculator.readProfileBody !== 'function') {
   throw new Error('HydrationScenarioCalculator must publish readProfileBody');
 }
+// Part B: ONE dashboard scenario — its stored patch, its builder and its change
+// signal — published on the same bridge, because the Hydration & Nutrition panel
+// is a classic include and cannot import the service. Each member must be the
+// IMPORTED function: a name the module never imported resolves to nothing in a
+// real browser, and the panel's own `catch` would swallow the failure.
+['dashboardScenario', 'readDashboardScenario', 'writeDashboardScenario', 'subscribeDashboardScenario']
+  .forEach((name) => {
+    if (typeof window.HydrationScenarioCalculator[name] !== 'function') {
+      throw new Error('HydrationScenarioCalculator must publish ' + name);
+    }
+  });
+(function bridgeBuildsTheSharedScenario() {
+  const built = window.HydrationScenarioCalculator.dashboardScenario({});
+  if (!built || typeof built !== 'object' || !built.resupplyDays) {
+    throw new Error('dashboardScenario must answer a scenario with a length');
+  }
+})();
 let passed = 0;
 let failed = 0;
 function assert(condition, message) {
@@ -193,85 +240,56 @@ function assert(condition, message) {
   assert(result.totalWater === result.humanWater, 'excluded pet does not change total water');
 })();
 
-(function phase3CrewSubscriptionWiring() {
-  assert(source.includes("appDataStore.subscribe('crew'"),
-    'Phase 3: widget subscribes to keyed crew notifications');
-  assert(source.includes('crewUnsub'),
-    'Phase 3: subscription handle is captured for cleanup');
-  assert(source.includes('crewUnsub();'),
-    'Phase 3: cleanup detaches the store subscription');
-  assert(source.includes('_refreshCrewSection'),
-    'Phase 3: crew refresh helper exists');
-})();
-
-// User request: the results card renders ABOVE the scenario simulator, the
-// root carries real padding, and the scenario card is condensed (tighter
-// card padding, controls gap, and pill height). Source-level contract — the
-// sandbox has no DOM, so these assert the emitted markup/CSS strings.
-(function resultsAboveSimulatorAndCondensedLayout() {
-  assert(/_\(inTrip \? '' : _scenarioControls\(scenario\) \+ _membersControls\(scenario, members\)\)/.test(source) ||
-    source.indexOf('_resultsHtml(result, inTrip, packAdjust, true)') !== -1,
-    'results render ABOVE the scenario simulator (scenario blocks gated after them)');
+// The crew editor and the scenario pickers are NOT this widget's any more:
+// both live in the Hydration & Nutrition panel (the panel suite pins the five
+// pills and their option cards), and the widget's dashboard body is the meal
+// plan. The regression that matters here is the widget keeping a private copy:
+// two editors over one selection is how a party and its estimate diverge.
+(function theWidgetKeepsNoPrivateScenarioEditor() {
+  ['_scenarioControls', '_membersControls', '_closePickers', '_refreshPickerPills',
+    '_readScenarioState', '_writeScenarioState', '_readScenarioCollapse',
+    '_profileStatureFields', '_refreshCrewSection'].forEach(function (name) {
+    assert(source.indexOf(name) === -1, 'the widget carries no private ' + name);
+  });
+  // Asserted against the WIDGET's source: `source` has the whole scenario
+  // service inlined (which legitimately names both keys).
+  assert(widgetSource.indexOf("'htfp_scenario_state'") === -1 &&
+    widgetSource.indexOf("'htfp_scenario_collapsed'") === -1,
+    'and owns neither of the scenario keys (the service owns the state, one migrated key)');
   assert(source.indexOf('padding:12px 14px 16px') !== -1,
-    'htfp-root carries real padding');
-  assert(source.indexOf('.htfp-scenario{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));padding:10px') !== -1,
-    'scenario card padding tightened to 10px');
-  assert(source.indexOf('.htfp-controls{display:grid;gap:8px}') !== -1,
-    'controls grid gap tightened to 8px');
-  assert(source.indexOf('.htfp-picker-pill{width:100%;min-height:40px') !== -1,
-    'scenario picker pills condensed to a 40px min-height');
+    'the root still carries real padding');
 })();
 
-// User request: the scenario controls are PICKERS — a compact pill per
-// attribute (Activity / Intensity / Conditions) that opens an option menu
-// on click, instead of a full grid of radio-style pills. Source-level
-// contract: pill + menu markup, aria wiring, open/close + select behavior.
-(function scenarioControlsArePickers() {
-  assert(source.indexOf('data-htfp-picker') !== -1,
-    'each attribute renders a picker pill (data-htfp-picker)');
-  assert(source.indexOf('data-htfp-menu') !== -1 && source.indexOf('role="listbox"') !== -1,
-    'each pill opens an option menu (data-htfp-menu listbox)');
-  assert(source.indexOf('aria-haspopup="listbox"') !== -1 && source.indexOf('aria-expanded="false"') !== -1,
-    'picker pill exposes listbox semantics + collapsed state');
-  assert(source.indexOf('class="htfp-opt') !== -1 && source.indexOf('role="option"') !== -1,
-    'menu options are real option buttons');
-  assert(source.indexOf('.htfp-pickers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}') !== -1,
-    'pickers sit in one compact 3-across row');
-  assert(source.indexOf('data-bind="htfp-picker-') !== -1,
-    'pill value label is bound so selections refresh it');
-  assert(source.indexOf('menu.hidden = false') !== -1 && source.indexOf('_closePickers()') !== -1,
-    'clicking a pill opens its menu and closes the others');
-  assert(source.indexOf('event.key === \'Escape\'') !== -1,
-    'Escape closes any open picker menu');
-  assert(source.indexOf('document.addEventListener(\'click\', onDocClick)') !== -1 &&
-    source.indexOf('document.removeEventListener(\'click\', onDocClick)') !== -1,
-    'outside clicks close open pickers and cleanup detaches the listener');
-})();
-
-// User request: in the ACTIVE TRIP (shell mode 'deployed') the interactive
-// .htfp-scenario simulators ("Try a scenario" + Adventure Crew) are NOT
-// rendered — the estimate comes straight from the trip plan, so only the
-// results stay. Mount-level contract with a minimal slot mock.
-(function inTripHidesScenarioSimulators() {
+// ── The mode switch is ONE explicit branch (E-4) ────────────────────────────
+// The Active Trip states the trip's own estimate; the dashboard states the meal
+// plan. The scenario card, its pickers and the Adventure Crew editor live in the
+// Hydration & Nutrition panel now, so this widget renders neither — the
+// regression here is a dashboard mount that quietly brings the simulator back
+// (two scenario surfaces again, which is what Part E removed).
+(function theModeBranchPicksTheSurface() {
+  assert(source.indexOf('return _inActiveTrip() ? _mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props);') !== -1,
+    'one explicit mode branch picks the body');
+  assert(source.indexOf('_scenarioControls') === -1 && source.indexOf('_membersControls') === -1,
+    'the widget carries no private scenario/crew editor (the panel owns both)');
   assert(source.indexOf('currentMode === \'deployed\'') !== -1,
     'in-trip detection reads the shell mode deployed flag');
-  assert(source.indexOf('(inTrip ? \'\' : _scenarioControls(scenario) + _membersControls(scenario, members))') !== -1,
-    'mount hides BOTH .htfp-scenario blocks (scenario + crew) in-trip');
 
   function makeSlot() {
     let html = '';
+    const listeners = {};
     return {
       set innerHTML(v) { html = String(v); },
       get innerHTML() { return html; },
-      addEventListener() {},
+      addEventListener(type, fn) { listeners[type] = fn; },
       removeEventListener() {},
       querySelector() { return null; },
       querySelectorAll() { return []; },
+      listeners,
       __htfpCleanup: null,
     };
   }
 
-  // Deployed (active trip): scenario hidden, results present.
+  // Deployed (active trip): the estimate, and no scenario chrome at all.
   const tripWindow = Object.assign({}, window, {
     globalShellMode: { currentMode: 'deployed' },
   });
@@ -286,15 +304,14 @@ function assert(condition, message) {
   assert(tripSlot.innerHTML.indexOf('id="htfp-scenario-controls"') === -1 &&
     tripSlot.innerHTML.indexOf('data-scenario-activity') === -1 &&
     tripSlot.innerHTML.indexOf('data-crew-id') === -1,
-    'active trip: no .htfp-scenario simulators render (no controls, no crew toggles)');
+    'active trip: no scenario simulators render (no controls, no crew toggles)');
   assert(tripSlot.innerHTML.indexOf('htfp-results') !== -1,
     'active trip: the estimate results still render');
 
-  // User request: the active trip shows REAL trip data (designer draft
-  // vocabulary) instead of the sandbox defaults — duration from
-  // durationDays, mod intensity, live weather temp, profile weight. The
-  // sandbox window has no __tdWeatherService, so temperature falls back to
-  // the mild default; duration + intensity + weight still map.
+  // The active trip shows REAL trip data (designer draft vocabulary) instead of
+  // sandbox defaults — duration from durationDays, mod intensity, live weather
+  // temp, profile weight. The sandbox window has no __tdWeatherService, so
+  // temperature falls back to the mild default; duration + intensity still map.
   const realWindow = Object.assign({}, window, {
     globalShellMode: { currentMode: 'deployed' },
     localStorage: {
@@ -309,119 +326,119 @@ function assert(condition, message) {
   const realSlot = makeSlot();
   realSandbox.window.mountHydrationTrackerFull(realSlot, {});
   assert(realSlot.innerHTML.indexOf('Trip estimate') !== -1,
-    'active trip: results kicker says Trip estimate, not Your scenario');
+    'active trip: results kicker says Trip estimate');
   assert(realSlot.innerHTML.indexOf('htfp-ctx-pill">8h<') !== -1,
     'active trip: duration comes from durationDays (1 day → 8h pill), not the 4h default');
   assert(realSlot.innerHTML.indexOf('Mild · 22°C') !== -1,
     'active trip: no live weather in sandbox → mild band fallback');
 
-  // Dashboard (no shell mode): scenario controls render as before.
-  // The scenario block is the SANDBOX (what the plan would look like under a
-  // different outing). Carry capacity per leg is NOT one of its controls
-  // (user request: the block was removed) — the estimate still reads a carry
-  // capacity, it just isn't a dial here — so this mount is the regression for
-  // the sliders coming back.
+  // Dashboard: the MEAL plan. No scenario, no crew editor, and no hydration
+  // estimate — the panel's hero carries that, and a second copy here is how the
+  // two surfaces came to disagree.
   const dashSlot = makeSlot();
   let dashThrew = null;
   try { window.mountHydrationTrackerFull(dashSlot, {}); } catch (err) { dashThrew = err; }
   assert(dashThrew === null,
-    'dashboard mount throws nothing — every scenario-service symbol it uses is imported' +
-    (dashThrew ? ' (got: ' + dashThrew.message + ')' : ''));
-  assert(dashSlot.innerHTML.indexOf('id="htfp-scenario-controls"') !== -1 &&
-    dashSlot.innerHTML.indexOf('data-scenario-activity') !== -1,
-    'dashboard: the .htfp-scenario simulators still render');
-  assert(dashSlot.innerHTML.indexOf('htfp-controls--capacity') === -1 &&
-    dashSlot.innerHTML.indexOf('htfp-water-cap') === -1 &&
-    dashSlot.innerHTML.indexOf('htfp-food-cap') === -1 &&
-    dashSlot.innerHTML.indexOf('htfp-capacity-title') === -1,
-    'dashboard: the carry-capacity-per-leg block is gone (no sliders, no section label)');
-
-  // User request: the dashboard mock scenario's settings are PERSISTED so
-  // the planner reopens at the user's last picks (and the compact widget +
-  // mini show the same scenario). The Full widget owns the key, restores it
-  // on dashboard mounts, writes it on every update, and exposes it through
-  // the shared bridge for the compact widget.
-  (function dashboardScenarioPersistence() {
-    assert(source.indexOf("SCENARIO_STATE_KEY = 'htfp_scenario_state'") !== -1,
-      'dashboard scenario persisted under the htfp_scenario_state key');
-    assert(source.indexOf('readSavedScenario: _readScenarioState') !== -1,
-      'bridge exposes readSavedScenario so the compact widget + mini agree');
-    assert(source.indexOf('normalizeScenario: normalizeScenario') !== -1,
-      'bridge exposes normalizeScenario for the compact widget to bound saved values');
-    assert(source.indexOf('_writeScenarioState(next)') !== -1 &&
-      source.indexOf('if (!inTrip) _writeScenarioState(next);') !== -1,
-      'update() persists the scenario only in dashboard (non-trip) mode');
-    // The persisted scenario still overlays the draft defaults; the profile's
-    // OPTIONAL stature is merged in as well, because the sandbox has a control
-    // for body weight but none for height/age/sex (see _profileStatureFields).
-    assert(source.indexOf(': normalizeScenario(Object.assign({}, _getDraft(props), _profileStatureFields(), _readScenarioState() || {}));') !== -1,
-      'dashboard mount restores the persisted scenario over the draft defaults');
-    assert(source.indexOf('function _profileStatureFields()') !== -1,
-      'and merges the profile stature so "You" rests at the same rate in both modes');
-
-    // Mount-time restore: a persisted dashboard scenario (walk / easy /
-    // cool / 2h / 55 kg) must re-populate the pickers + results instead of
-    // the defaults (hike/moderate/mild/4h/68kg).
-    const savedWindow = Object.assign({}, window, {
-      localStorage: {
-        getItem: (k) => (k === 'htfp_scenario_state'
-          ? JSON.stringify({ duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 })
-          : null),
-      },
-    });
-    const savedSandbox = { window: savedWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-    vm.createContext(savedSandbox);
-    vm.runInContext(source, savedSandbox);
-    const savedSlot = makeSlot();
-    savedSandbox.window.mountHydrationTrackerFull(savedSlot, {});
-    assert(savedSlot.innerHTML.indexOf('data-bind="htfp-picker-activity">Walk<') !== -1,
-      'persisted dashboard scenario restores the Activity picker (Walk)');
-    assert(savedSlot.innerHTML.indexOf('data-bind="htfp-picker-intensity">Easy<') !== -1,
-      'persisted dashboard scenario restores the Intensity picker (Easy)');
-    assert(savedSlot.innerHTML.indexOf('value="2"') !== -1 &&
-      savedSlot.innerHTML.indexOf('data-bind="htfp-duration-value">2h<') !== -1,
-      'persisted dashboard scenario restores the duration slider (2h)');
-    assert(savedSlot.innerHTML.indexOf('value="55"') !== -1 &&
-      savedSlot.innerHTML.indexOf('data-bind="htfp-user-weight-value">55 kg<') !== -1,
-      'persisted dashboard scenario restores the user-weight slider (55 kg)');
-
-    // Active-trip mounts must NOT clobber (nor be clobbered by) the saved
-    // dashboard scenario — the trip derivation stays primary.
-    const tripW = Object.assign({}, savedWindow, { globalShellMode: { currentMode: 'deployed' } });
-    const tripSandbox2 = { window: tripW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-    vm.createContext(tripSandbox2);
-    vm.runInContext(source, tripSandbox2);
-    const tripSlot2 = makeSlot();
-    tripSandbox2.window.mountHydrationTrackerFull(tripSlot2, {});
-    assert(tripSlot2.innerHTML.indexOf('Trip estimate') !== -1 &&
-      tripSlot2.innerHTML.indexOf('id="htfp-scenario-controls"') === -1,
-      'active trip with a saved dashboard scenario still shows the trip estimate, not the sandbox');
-  })();
-
-  // User request: picker pills — three compact pills (Activity / Intensity /
-  // Conditions) with the CURRENT value + caret, each opening an option menu
-  // on click instead of a 4-across grid of radio pills.
-  assert((dashSlot.innerHTML.match(/data-htfp-picker="/g) || []).length === 3,
-    'dashboard: exactly three picker pills render (activity/intensity/temperature)');
-  // Count only real option BUTTONS (role="option"). A naive /class="htfp-opt/g
-  // over-counts because each option also carries .htfp-opt-ico and
-  // .htfp-opt-label child spans (would yield 11 * 3 = 33).
-  assert((dashSlot.innerHTML.match(/role="option"/g) || []).length ===
-    (4 + 4 + 4),
-    'dashboard: all options live inside the picker menus (4 activities + 4 intensities + 4 temps)');
-  assert(dashSlot.innerHTML.indexOf('class="htfp-picker-pill" data-htfp-picker="activity"') !== -1 &&
-    dashSlot.innerHTML.indexOf('aria-haspopup="listbox"') !== -1 &&
-    dashSlot.innerHTML.indexOf('aria-expanded="false"') !== -1,
-    'dashboard: the activity pill shows the current Hike value + collapsed listbox semantics');
-  assert(dashSlot.innerHTML.indexOf('htfp-picker-val" data-bind="htfp-picker-activity">Hike<') !== -1,
-    'dashboard: activity pill value shows the current selection (Hike)');
-  assert(dashSlot.innerHTML.indexOf('data-htfp-menu="activity" hidden') !== -1,
-    'dashboard: option menus start closed (hidden)');
-  assert(dashSlot.innerHTML.indexOf('role="option" aria-selected="true" data-scenario-activity="hike"') !== -1 &&
-    dashSlot.innerHTML.indexOf('role="option" aria-selected="false" data-scenario-activity="run"') !== -1,
-    'dashboard: menu options are option buttons with data-scenario-* values');
+    'dashboard mount throws nothing' + (dashThrew ? ' (got: ' + dashThrew.message + ')' : ''));
+  assert(dashSlot.innerHTML.indexOf('id="htfp-scenario-controls"') === -1 &&
+    dashSlot.innerHTML.indexOf('data-scenario-activity') === -1 &&
+    dashSlot.innerHTML.indexOf('data-crew-id') === -1,
+    'dashboard: no scenario card and no crew editor (the panel owns the scenario)');
+  assert(dashSlot.innerHTML.indexOf('data-results="true"') === -1,
+    'dashboard: no hydration estimate — the panel hero is the one place it exists');
 })();
 
+// ── Dashboard mode: the meal plan (E-1) ─────────────────────────────────────
+// Every figure is the STORE's own (counts of library entries, picks and list
+// items) or the ONE shopping derivation (E-2), and the progress sentence is
+// `mealPlanSummaryText` — the same wording the compact card's meal line states.
+(function dashboardModeIsTheMealPlan() {
+  const TRIP = 'draft:current';
+  function mealDoc() {
+    return {
+      version: 1,
+      meals: [{
+        id: 'u_1', slot: 'dinner', kind: 'cold', kcal: 700, grams: 160, temps: [], tags: [],
+        en: { name: 'My noodles', desc: '', ingredients: ['120 g noodles', '2 tbsp soy sauce'], steps: [] },
+      }],
+      favorites: { b_oats_cold: true },
+      selection: { [TRIP]: { u_1: 2 } },
+      pantry: { [TRIP]: { '120 g noodles': true } },
+      extras: {},
+    };
+  }
+  function mountDash(doc, opts) {
+    opts = opts || {};
+    const opened = [];
+    const w = Object.assign({}, window, {
+      localStorage: {
+        getItem: (k) => (doc && k === 'td_meal_library' ? JSON.stringify(doc) : null),
+        setItem: () => {},
+      },
+      globalShowPanel(id) { opened.push(id); return true; },
+      MealPlanner: {
+        deriveMealPlan() {
+          return { days: 1, kcalPerDay: 2000, chosen: { count: 2, kcalPerDay: 1500, coverage: 0.75 } };
+        },
+      },
+    });
+    const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    vm.runInContext(source, sb);
+    sb.window.MealLibrary = sb.MealLibrary;
+    let markup = '';
+    const listeners = {};
+    const slot = {
+      set innerHTML(v) { markup = String(v); },
+      get innerHTML() { return markup; },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      removeEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      __htfpCleanup: null,
+    };
+    sb.window.mountHydrationTrackerFull(slot, {});
+    if (opts.click) listeners.click({ target: { closest: (sel) => (sel === '[data-htfp-meals-panel]' ? {} : null) }, stopPropagation() {} });
+    return { html: markup, opened };
+  }
+
+  const planned = mountDash(mealDoc());
+  assert(planned.html.indexOf('Meal Planner') !== -1,
+    'the head names the meal planner, not the hydration planner');
+  assert(planned.html.indexOf('2 servings · 75% of the day') !== -1,
+    'the badge states the SAME sentence the compact card does (one wording, two surfaces)');
+  // Stats: the store's own counts, and the shared list split.
+  assert(/class="v">1<\/span><span class="k">My meals</.test(planned.html),
+    'the "My meals" stat counts the user’s own meals from the store');
+  assert(/class="v">1<\/span><span class="k">Favourites</.test(planned.html),
+    'the "Favourites" stat counts the store’s favourites');
+  assert(/class="v">1<\/span><span class="k">To buy</.test(planned.html),
+    'the "To buy" stat is countToBuy’s own number (2 items, 1 on the shelf)');
+  // Sections.
+  assert(planned.html.indexOf('Meals for this trip') !== -1 && planned.html.indexOf('My noodles') !== -1,
+    'the picks section lists the trip’s own meals');
+  assert(planned.html.indexOf('2 servings · 700 kcal per serving') !== -1,
+    'a pick states its servings and kcal per serving');
+  // Two servings scale the AMOUNT, not the key (E-2's own rule): 2 × 120 g.
+  assert(planned.html.indexOf('240 g noodles') !== -1 && planned.html.indexOf('1 already on the shelf') !== -1,
+    'the shopping section renders the shared derivation and how much is owned');
+  assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="picks" open>/.test(planned.html),
+    'the picks section is open');
+  assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="shop" open>/.test(planned.html),
+    'the shopping section is open when there is something to buy');
+
+  const opened = mountDash(mealDoc(), { click: true });
+  assert(opened.opened[0] === 'hydration-and-nutrition',
+    'the CTA opens the meal planner panel (got ' + JSON.stringify(opened.opened) + ')');
+
+  // Empty library: the sections say so instead of showing a measured zero.
+  const empty = mountDash(null);
+  assert(empty.html.indexOf('No meals picked yet.') !== -1, 'an empty plan says so plainly');
+  assert(empty.html.indexOf('No meals of your own yet') !== -1, 'and so does an empty My meals');
+  assert(empty.html.indexOf('Nothing to buy yet') !== -1, 'and an empty shopping list');
+  assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="shop">/.test(empty.html),
+    'the shopping section is closed when there is nothing to buy');
+})();
 // User request: Gear Pack sync is a TWO-WAY component. The strip in the
 // ACTIVE TRIP (gearManager enabled) keeps the derived consumables (Water
 // Carry / Food Rations / Electrolyte Tabs) in the LIVE checklist: AUTO mode
@@ -491,8 +508,8 @@ function assert(condition, message) {
     source.indexOf("nextEl.classList.add('htfp-pulse')") === -1 &&
     source.indexOf('nextEl.classList.add') === -1,
     'no pulse/resize animation exists anymore (scenario edits do not re-animate)');
-  assert(source.indexOf("_resultsHtml(result, inTrip, packAdjust, true)") !== -1 &&
-    source.indexOf("_resultsHtml(nextResult, inTrip, packAdjust)") !== -1 &&
+  assert(source.indexOf('_resultsHtml(result, packAdjust, true)') !== -1 &&
+    source.indexOf('_resultsHtml(nextResult, packAdjust)') !== -1 &&
     source.indexOf("animFirst ? ' htfp-fill-init' : ''") !== -1,
     'fill animation plays once (mount passes animFirst → htfp-fill-init); updates re-render with zero animation');
   assert(source.indexOf("_writePackMode('MANUAL')") === -1,
@@ -889,6 +906,9 @@ function assert(condition, message) {
   // NUTRITION_CONFIG) and read the markup the user would see.
   const pmSource = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'packing-math.mjs'), 'utf8');
   const pmWindow = Object.assign({}, window, {
+    // The packing-math section is a TRIP card (the dashboard states the meal
+    // plan), so the mount must be the Active Trip's.
+    globalShellMode: { currentMode: 'deployed' },
     NUTRITION_CONFIG: Object.assign({}, window.NUTRITION_CONFIG, {
       packingMath: {
         kcalPer100g: 125, gramsPerKcal: 0.8, fuelGramsPerBoil: 4,
@@ -945,9 +965,15 @@ function assert(condition, message) {
     querySelectorAll() { return []; },
     __htfpCleanup: null,
   };
-  window.mountHydrationTrackerFull(noPmSlot, {});
+  const noPmWindow = Object.assign({}, window, { globalShellMode: { currentMode: 'deployed' } });
+  const noPmSandbox = { window: noPmWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(noPmSandbox);
+  vm.runInContext(source, noPmSandbox);
+  noPmSandbox.window.mountHydrationTrackerFull(noPmSlot, {});
   // Assert on the RENDERED element, not the class name: the injected <style>
   // block always carries the .htfp-packmath / .htfp-pm-* CSS rules.
+  assert(noPmHtml.indexOf('data-results="true"') !== -1,
+    'precondition: the trip card rendered its results');
   assert(noPmHtml.indexOf('class="htfp-packmath"') === -1,
     'mount: with no PackingMath the section is absent (no empty figures)');
 })();
@@ -1109,114 +1135,14 @@ function assert(condition, message) {
     'and the member who stated nothing is untouched');
 
   // ── The crew RECORD is where a member's stats come from ──────────────────
-  // On a real trip the draft carries no participant records, so the planner
-  // reads the crew list and the user ticks who is coming. Drive that actual
-  // path — crew list → tick → announced estimate — rather than only the
-  // snapshot shape above, because the crew list is what the Crew editor writes.
-  function mountCrewTrip(crewStore) {
-    const dispatched = [];
-    const listeners = {};
-    // Dashboard mode, not a live trip: the crew section (and so the tickable
-    // rows) is only rendered outside the trip, which is where a member is
-    // chosen. No profile record in the store → "You" stays on the flat rate.
-    const w = Object.assign({}, window, {
-      globalIsPluginEnabled: (id) => id === 'gearManager' || id === 'adventureTeam',
-      globalShowToast: function () {}, globalUpdateTripUI: function () {},
-      localStorage: makeStore(Object.assign(
-        { td_shell_designer_draft: JSON.stringify({ activity: 'hike', durationDays: 3 }) }, crewStore)),
-      CustomEvent: function (type, init) { return { type: type, detail: init && init.detail }; },
-    });
-    const doc = {
-      addEventListener: function () {}, removeEventListener: function () {},
-      createElement: function () {
-        return { innerHTML: '', firstChild: null, setAttribute: function () {}, classList: { add: function () {}, toggle: function () {} } };
-      },
-      dispatchEvent: function (e) {
-        if (e && e.type === 'td:hydration-changed') dispatched.push(e.detail.result);
-        return true;
-      },
-    };
-    const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, document: doc };
-    vm.createContext(sb);
-    vm.runInContext(source, sb);
-    let html = '';
-    const slot = {
-      set innerHTML(v) { html = String(v); }, get innerHTML() { return html; },
-      addEventListener: (type, fn) => { listeners[type] = fn; },
-      removeEventListener: function () {},
-      querySelector: function () { return null; },
-      querySelectorAll: function () { return []; },
-      __htfpCleanup: null,
-    };
-    sb.window.mountHydrationTrackerFull(slot, {});
-    return {
-      html: html,
-      last: () => dispatched[dispatched.length - 1],
-      select: function (id) {
-        listeners.input({
-          target: {
-            id: '',
-            hasAttribute: (a) => a === 'data-crew-id',
-            getAttribute: () => id,
-            checked: true,
-            closest: () => null,
-          },
-        });
-      },
-    };
-  }
-
-  const crewTrip = mountCrewTrip({
-    crew_explorers_list: JSON.stringify([
-      { memberId: 'ada', name: 'Ada', type: 'crew', weight: 80, height: 160, age: 45, sex: 'female' },
-      { memberId: 'bo', name: 'Bo', type: 'crew', weight: 80 },
-    ]),
-    crew_partners_list: JSON.stringify([
-      { memberId: 'rex', name: 'Rex', type: 'partner', weight: 25, lifeStage: 'puppy' },
-      { memberId: 'bud', name: 'Bud', type: 'partner', weight: 25 },
-    ]),
-  });
-  assert(crewTrip.html.indexOf('data-crew-id="ada"') !== -1,
-    'the crew list renders its members as tickable rows');
-  crewTrip.select('ada');
-  crewTrip.select('bo');
-  crewTrip.select('rex');
-  crewTrip.select('bud');
-  const announced = crewTrip.last();
-  assert(announced && Array.isArray(announced.people),
-    'ticking a member announces a recomputed estimate');
-  const announcedBy = {};
-  announced.people.concat(announced.pets).forEach((m) => { announcedBy[m.name] = m; });
-  assert(announcedBy.Ada && announcedBy.Ada.restRefined === true,
-    'the crew record\'s height/age/sex reach the estimate (Ada refined)');
-  assert(announcedBy.Bo && announcedBy.Bo.restRefined === false,
-    'and a member who stated nothing keeps the flat rate');
-  assert(announcedBy.Ada.restCalPerKgHr < announcedBy.Bo.restCalPerKgHr,
-    'so the two equal-weight members are no longer interchangeable ('
-    + announcedBy.Ada.restCalPerKgHr + ' < ' + announcedBy.Bo.restCalPerKgHr + ')');
-  assert(announcedBy.Rex && announcedBy.Rex.restRefined === true && announcedBy.Bud.restRefined === false,
-    'and a pet\'s life stage rides its crew record too (puppy refined, stage-less flat)');
-
-  // "You" is refined from the PROFILE, in both modes. The sandbox keeps its own
-  // body weight as the what-if control, but there is no sandbox control for
-  // height/age/sex, so those ride the profile (see _profileStatureFields).
-  const profileTrip = mountCrewTrip({
-    td_user_profile: JSON.stringify({ name: 'Alex', weight: 82, height: 171, age: 41, sex: 'female' }),
-  });
-  profileTrip.select('nobody');
-  const soloResult = profileTrip.last();
-  assert(soloResult && soloResult.people[0] && soloResult.people[0].restRefined === true,
-    'the sandbox refines "You" from the profile stature');
-  // The exact arithmetic is pinned by the service suite (0.998 male / 0.793
-  // female for a 68 kg adult); what matters HERE is that the profile's numbers
-  // reached the estimate and moved it off the flat 1.0 baseline.
-  assert(soloResult.people[0].restCalPerKgHr > 0 && soloResult.people[0].restCalPerKgHr < 1,
-    'at her own rate, below the flat baseline (got ' + soloResult.people[0].restCalPerKgHr + ')');
-
-  // …and with no profile record at all, "You" stays on the flat rate.
-  assert(crewTrip.last().people[0].restRefined === false,
-    'no stated stature leaves "You" on the flat rate');
+  // …and that mapping is the SERVICE's: the panel is the ONE crew editor now
+  // (the widget's dashboard crew block left with its simulator), so ticking a
+  // member and watching the estimate refine is driven in
+  // HydrationScenario.tests.js — resolveTripParticipants over the crew stores,
+  // with the stature / life-stage refinement pinned there. What this
+  // surface still owns is the DRAFT's own participants, asserted above.
 })();
+
 
 // ── The carry-limit plan, end to end: store → scenario → rendered block ──────
 // User request: "we need a limit of how much liters of water and kg of food the
@@ -1318,6 +1244,7 @@ function assert(condition, message) {
     const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
     vm.createContext(sb);
     vm.runInContext(source, sb);
+    sb.window.MealLibrary = sb.MealLibrary;
     let markup = '';
     const slot = {
       set innerHTML(v) { markup = String(v); },
@@ -1342,10 +1269,10 @@ function assert(condition, message) {
       }
     }
   );
-  assert(planned.indexOf('4 servings picked, 75% of the day') !== -1,
-    'the meal card states the planner’s servings and coverage');
-  assert(planned.indexOf('of food to cover') !== -1,
-    'and keeps the requirement it is progress against');
+  assert(planned.indexOf('4 servings · 75% of the day') !== -1,
+    'the meal card states the planner’s servings and coverage, in the ONE shared sentence');
+  assert(planned.indexOf('of food to cover') === -1,
+    'and does NOT restate the estimate’s own kcal/kg (the duplicate B.5 removed)');
 
   const unplanned = mountMeals(
     {
@@ -1359,14 +1286,16 @@ function assert(condition, message) {
       }
     }
   );
-  assert(unplanned.indexOf('servings picked') === -1,
-    'no picks → no progress claim (the invitation copy stays)');
-  assert(unplanned.indexOf('plan the meals, shop for them') !== -1,
-    'and the card keeps the one action it is for');
+  assert(unplanned.indexOf('servings ·') === -1,
+    'no picks → no progress claim');
+  assert(unplanned.indexOf('No meals picked yet') !== -1,
+    'and the empty plan says so plainly, like the compact card');
 
   // Without the meal seams the card must not invent progress.
   const bare = mountMeals(undefined, undefined);
-  assert(bare.indexOf('servings picked') === -1, 'no store/planner → no progress claim');
+  assert(bare.indexOf('servings ·') === -1, 'no store/planner → no progress claim');
+  assert(bare.indexOf('Plan the meals this trip needs') !== -1,
+    'and the doorway keeps the one action it is for');
 })();
 
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');

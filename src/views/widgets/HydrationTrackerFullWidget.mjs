@@ -1,10 +1,20 @@
 /**
- * HydrationTrackerFullWidget.mjs — interactive hydration & nutrition planner.
+ * HydrationTrackerFullWidget.mjs — the full surface of the hydration & nutrition
+ * widget, in its TWO modes.
  *
- * The compact widget is intentionally a glanceable summary. This full view is
- * the sandbox: users can try realistic outing scenarios (1–12 hours), compare
- * activity/intensity/temperature combinations, and include Adventure Crew
- * people or pets when that plugin is enabled.
+ *   ACTIVE TRIP — the trip's own estimate: water, kcal, tabs, food, the
+ *   per-person breakdown, the resupply plan, the packing math and the Gear Pack
+ *   sync strip. It reads the trip draft and writes nothing.
+ *
+ *   DASHBOARD — the MEAL plan: the meal store's counts, this trip's picks and
+ *   the shopping list (one derivation), with one door into the planner.
+ *
+ * There is no scenario editor here any more. The dashboard scenario — its
+ * stored patch, its builder and its `td:hydration-changed` signal — belongs to
+ * `services/HydrationScenario.mjs`, and the Hydration & Nutrition panel is its
+ * only writer. This module publishes that API on
+ * `window.HydrationScenarioCalculator` for the classic include, and renders it
+ * on neither surface.
  *
  * Mount: window.mountHydrationTrackerFull(slotEl, props)
  */
@@ -14,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -90,6 +100,32 @@
     + '.htfp-meals-btn{flex-shrink:0;width:auto;margin:0;padding:6px 11px;min-height:32px;border-radius:8px;border:1px solid rgba(251,191,36,.42);background:rgba(251,191,36,.14);color:#fde68a;font:800 9.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}'
     + '.htfp-meals-btn:hover{background:rgba(251,191,36,.24);transform:translateY(-1px)}'
     + '.htfp-meals-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    // ── Dashboard mode: the meal plan ────────────────────────────────────
+    // The stat strip is the Gear Closet's (three labelled cells), and each
+    // section is a native `<details>`: `<summary>` is keyboard-operable and
+    // announced as a disclosure, so there is no custom expander to keep in
+    // sync with aria-expanded. The 44px summary / CTA heights are the touch
+    // baseline, not a decoration.
+    + '.htfp-dash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}'
+    + '.htfp-dash-stat{min-width:0;padding:9px 6px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(0,0,0,.13);text-align:center}'
+    + '.htfp-dash-stat .v{display:block;font:850 15px/1.1 Sora,Inter,sans-serif;color:#e0f2fe}'
+    + '.htfp-dash-stat .k{display:block;margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8.5px;font-weight:750;line-height:1.15}'
+    + '.htfp-dash-sec{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.018))}'
+    + '.htfp-dash-sec>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 11px;cursor:pointer;list-style:none;border-radius:12px;color:var(--text-primary,#f8fafc);font:800 11px/1.2 Sora,Inter,sans-serif}'
+    + '.htfp-dash-sec>summary::-webkit-details-marker{display:none}'
+    + '.htfp-dash-sec>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.htfp-dash-sec-count{margin-left:auto;color:#bae6fd;font:800 10px Inter,system-ui,sans-serif;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.28);border-radius:99px;padding:1px 8px}'
+    + '.htfp-dash-sec-body{padding:0 11px 9px}'
+    + '.htfp-dash-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);font-size:10px}'
+    + '.htfp-dash-ico{flex-shrink:0;font-size:12px;line-height:1}'
+    + '.htfp-dash-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}'
+    + '.htfp-dash-meta{flex-shrink:0;color:var(--text-secondary,#94a3b8);font-size:9px;white-space:nowrap}'
+    + '.htfp-dash-empty{padding:8px 0;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.4}'
+    + '.htfp-dash-more{padding-top:6px;color:var(--text-tertiary,#64748b);font-size:8.5px}'
+    + '.htfp-dash-foot{padding-top:7px;margin-top:2px;border-top:1px dashed rgba(255,255,255,.1);color:var(--text-tertiary,#64748b);font-size:8.5px}'
+    + '.htfp-dash-cta{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin:0;padding:10px 12px;border-radius:11px;border:1px solid rgba(251,191,36,.42);background:rgba(251,191,36,.14);color:#fde68a;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}'
+    + '.htfp-dash-cta:hover{background:rgba(251,191,36,.24)}'
+    + '.htfp-dash-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
     + '@media (prefers-reduced-motion:reduce){.htfp-meter-fill,.htfp-fuel-fill,.htfp-results{animation:none!important}}'
 
@@ -129,23 +165,6 @@
         name: _t('widget.hydration.' + (isPet ? 'trailPartner' : 'crewMember'), isPet ? 'Trail partner' : 'Crew member')
       });
     });
-  }
-
-  /**
-   * The user's own stature from the Profile panel, shaped for the scenario.
-   *
-   * The sandbox's body WEIGHT stays the sandbox's own control (`_getDraft`),
-   * which is why only these three are merged: there is no sandbox control for
-   * height/age/sex, and a trip estimate for "You" has to use the same resting
-   * rate in the sandbox as it does on the real trip.
-   */
-  function _profileStatureFields() {
-    var body = readProfileBody();
-    var out = {};
-    if (body.height !== null) out.userHeight = body.height;
-    if (body.age !== null) out.userAge = body.age;
-    if (body.sex) out.userSex = body.sex;
-    return out;
   }
 
   function _isDemoMode() {
@@ -228,42 +247,10 @@
     return out;
   }
 
-  // Persisted collapse state for the scenario controls on the dashboard.
-  var SCENARIO_COLLAPSE_KEY = 'htfp_scenario_collapsed';
-  function _readScenarioCollapse() {
-    try { return window.localStorage && window.localStorage.getItem(SCENARIO_COLLAPSE_KEY) === '1'; } catch (_) { return false; }
-  }
-  function _writeScenarioCollapse(collapsed) {
-    try { if (window.localStorage) window.localStorage.setItem(SCENARIO_COLLAPSE_KEY, collapsed ? '1' : '0'); } catch (_) {}
-  }
-
-  // Persisted dashboard scenario state (user request: the mock scenario's
-  // settings survive remounts and the compact widget + mini show the SAME
-  // scenario). Owned by this widget; flat JSON of the normalized scenario's
-  // user-tweakable fields (participants stay live from the crew store). Only
-  // written in dashboard (non-trip) mode — the Active Trip derives its
-  // scenario from real trip data and must never be clobbered by a sandbox
-  // setting left behind on the dashboard.
-  var SCENARIO_STATE_KEY = 'htfp_scenario_state';
-  function _readScenarioState() {
-    try {
-      if (!window.localStorage) return null;
-      var raw = window.localStorage.getItem(SCENARIO_STATE_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (_) { return null; }
-  }
-  function _writeScenarioState(scenario) {
-    try {
-      if (!window.localStorage || !scenario) return;
-      window.localStorage.setItem(SCENARIO_STATE_KEY, JSON.stringify({
-        duration: scenario.duration,
-        activity: scenario.activity,
-        intensity: scenario.intensity,
-        temperature: scenario.temperature,
-        userWeight: scenario.userWeight
-      }));
-    } catch (_) { /* storage full/blocked — scenario survives for this render only */ }
-  }
+  // The dashboard scenario's state and its collapse key are GONE: the scenario
+  // lives in the service (`td_hydration_scenario`, migrated once from
+  // `htfp_scenario_state`), the Hydration & Nutrition panel is its only writer,
+  // and this widget has no scenario card left to collapse.
 
   function _getDraft(props) {
     if (props && props.draft) return props.draft;
@@ -289,68 +276,6 @@
       }
     } catch (_) {}
     return false;
-  }
-
-  // Shared option label lookup for the pickers (also used when refreshing
-  // a picker pill after a selection).
-  function _pickerItemLabel(attr, key, fallback) {
-    return _t('widget.hydration.' + attr + '.' + key, fallback);
-  }
-
-  function _scenarioControls(scenario) {
-    function picker(attr, items, selected, wide) {
-      var selectedItem = items[selected];
-      var options = Object.keys(items).map(function (key) {
-        var item = items[key];
-        var on = key === selected;
-        return '<button type="button" class="htfp-opt' + (on ? ' is-active' : '') + '" role="option" aria-selected="' + on + '" data-scenario-' + attr + '="' + key + '"><span aria-hidden="true" class="htfp-opt-ico">' + item.icon + '</span><span class="htfp-opt-label">' + _esc(_pickerItemLabel(attr, key, item.label)) + '</span></button>';
-      }).join('');
-      return '<div class="htfp-control' + (wide ? ' htfp-picker--wide' : '') + '">' +
-        '<label class="htfp-control-label" id="htfp-label-' + attr + '">' + _esc(_t('widget.hydration.' + attr, attr)) + '</label>' +
-        '<div class="htfp-picker">' +
-          '<button type="button" class="htfp-picker-pill" data-htfp-picker="' + attr + '" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="htfp-label-' + attr + '">' +
-            '<span class="htfp-picker-ico" aria-hidden="true">' + selectedItem.icon + '</span>' +
-            '<span class="htfp-picker-val" data-bind="htfp-picker-' + attr + '">' + _esc(_pickerItemLabel(attr, selected, selectedItem.label)) + '</span>' +
-            '<span class="htfp-picker-caret" aria-hidden="true">&#9662;</span>' +
-          '</button>' +
-          '<div class="htfp-picker-menu" role="listbox" aria-labelledby="htfp-label-' + attr + '" data-htfp-menu="' + attr + '" hidden>' + options + '</div>' +
-        '</div>' +
-      '</div>';
-    }
-    return '<div class="htfp-scenario" aria-labelledby="htfp-scenario-title">' +
-      '<div class="htfp-section-label"><span id="htfp-scenario-title">' + _esc(_t('widget.hydration.tryScenario', '🎛️ Try a scenario')) + '</span>' +
-        '<span class="htfp-label-right"><strong>' + _esc(_t('widget.hydration.updatesLive', 'Updates live')) + '</strong>' +
-        '<button type="button" class="htfp-collapse-btn" data-htfp-scenario-toggle="1" aria-expanded="true" aria-controls="htfp-scenario-controls" aria-label="' + _esc(_t('widget.hydration.collapseScenario', 'Collapse scenario controls')) + '">&#9650;</button></span>' +
-      '</div>' +
-      '<div class="htfp-controls" id="htfp-scenario-controls">' +
-        '<div class="htfp-pickers">' +
-          picker('activity', ACTIVITIES, scenario.activity, false) +
-          picker('intensity', INTENSITIES, scenario.intensity, false) +
-          picker('temperature', TEMPERATURES, scenario.temperature, true) +
-        '</div>' +
-        '<div class="htfp-control"><label class="htfp-control-label" for="htfp-duration">' + _esc(_t('widget.hydration.duration', 'Outing duration')) + '</label><div class="htfp-duration"><input id="htfp-duration" type="range" min="1" max="12" step="1" value="' + scenario.duration + '"><output class="htfp-duration-value" data-bind="htfp-duration-value">' + scenario.duration + 'h</output></div></div>' +
-        '<div class="htfp-control"><label class="htfp-control-label" for="htfp-user-weight">' + _esc(_t('widget.hydration.yourWeight', 'Your weight')) + '</label><div class="htfp-duration"><input id="htfp-user-weight" type="range" min="35" max="200" step="1" value="' + scenario.userWeight + '"><output class="htfp-duration-value" data-bind="htfp-user-weight-value">' + scenario.userWeight + ' kg</output></div></div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  function _membersControls(scenario, members) {
-    if (!_pluginEnabled('adventureTeam')) return '';
-    if (!members.length) {
-      return '<div class="htfp-scenario"><div class="htfp-section-label"><span>👥 ' + _esc(_t('widget.hydration.adventureCrew', 'Adventure Crew')) + '</span></div><div class="htfp-empty">' + _esc(_t('widget.hydration.noCrew', 'Adventure Crew is enabled, but no additional active people or pets are configured. Add them in the Crew panel to include their weights.')) + '</div></div>';
-    }
-    var selected = {};
-    (scenario.participants || []).forEach(function (member) { if (member && member.selected) selected[member.id] = true; });
-    return '<div class="htfp-scenario"><div class="htfp-section-label"><span>👥 ' + _esc(_t('widget.hydration.adventureCrew', 'Adventure Crew')) + '</span><strong>' + _esc(_t('widget.hydration.includeCrew', 'Include in estimate')) + '</strong></div><div class="htfp-members">' + members.map(function (member) {
-      var on = selected[member.id];
-      return '<label class="htfp-member' + (on ? '' : ' is-off') + '">' +
-        '<input type="checkbox" data-crew-id="' + _esc(member.id) + '"' + (on ? ' checked' : '') + ' aria-label="' + _esc(_t('widget.hydration.includeMember', 'Include')) + ' ' + _esc(member.name) + '">' +
-        '<span class="htfp-member-avatar" aria-hidden="true">' + _esc(member.icon) + '</span>' +
-        '<span class="htfp-member-name">' + _esc(member.name) + '<span class="htfp-member-type">' + (member.type === 'pet' ? _t('widget.hydration.pet', 'Pet') : _t('widget.hydration.person', 'Person')) + '</span></span>' +
-        '<input class="htfp-member-weight" type="number" min="1" max="300" step="0.5" value="' + member.weight + '" data-crew-weight="' + _esc(member.id) + '" aria-label="' + _esc(member.name) + ' ' + _esc(_t('widget.hydration.weightKg', 'weight in kilograms')) + '">' +
-        '<span class="htfp-member-unit">kg</span>' +
-      '</label>';
-    }).join('') + '</div><div class="htfp-crew-note">💡 ' + _esc(_t('widget.hydration.crewNote', 'People use human rates; pets use a separate companion rate. The solo path stays unchanged.')) + '</div></div>';
   }
 
   // ── Gear Pack sync · TWO-WAY bridge (user request) ─────────────────
@@ -585,8 +510,7 @@
   // a packed row. What remains for AUTO to report is the conflict, and the
   // strip says so with a button that resolves it — the user decides, rather
   // than a rule deciding for them.
-  function _autoManageChecklist(result, inTrip) {
-    if (!inTrip) return null;
+  function _autoManageChecklist(result) {
     if (!_pluginEnabled('gearManager')) return null;
     if (_readPackMode() !== 'AUTO') return null;
     var names = _recommendedHydrationNames(result || {});
@@ -622,31 +546,18 @@
   }
 
   function _mealsCtaHtml(result) {
-    var kcal = result && typeof result.totalCalories === 'number' ? Math.round(result.totalCalories) : 0;
-    var foodKg = result && typeof result.foodKg === 'number' ? Number(result.foodKg).toFixed(2) + ' kg' : '';
-    // The card states the REQUIREMENT and the PROGRESS. It used to state only
-    // the requirement ("3,240 kcal and 1.8 kg to cover") — which is the
-    // planner's target, not the user's work — so a trip with every meal picked
-    // and a finished shopping list looked identical to an empty one. The
-    // numbers are `mealPlanBrief`'s, measured against THIS result's own scenario,
-    // so they agree with the panel's coverage bar.
+    // The card states the PLAN'S PROGRESS, not the estimate again. It used to
+    // repeat this card's own headline ("3,240 kcal and 1.8 kg of food to cover")
+    // one block lower, so the same two numbers appeared twice on one surface —
+    // and the progress it did state was the plan's, which is the only fact here
+    // the estimate above does not already carry. The wording is the ONE sentence
+    // (`mealPlanSummaryText`), measured against THIS result's own scenario, so it
+    // agrees with the panel's coverage bar and with the dashboard badge.
     var brief = null;
     try { brief = mealPlanBrief(_mealDraft(), result); } catch (_) { brief = null; }
-    var picked = !!(brief && brief.hasPicks);
-    var lead;
-    if (picked && kcal > 0) {
-      lead = _t('widget.hydration.mealsCtaPicked', '{kcal} kcal and {kg} of food to cover — {n} servings picked, {pct}% of the day.')
-        .replace('{kcal}', kcal.toLocaleString()).replace('{kg}', foodKg)
-        .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct));
-    } else if (picked) {
-      lead = _t('widget.hydration.mealsCtaPickedNoTrip', 'Plan the meals this trip needs — {n} servings picked, {pct}% of the day.')
-        .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct));
-    } else if (kcal > 0) {
-      lead = _t('widget.hydration.mealsCtaBasis', '{kcal} kcal and {kg} of food to cover — plan the meals, shop for them, and tick them off.')
-        .replace('{kcal}', kcal.toLocaleString()).replace('{kg}', foodKg);
-    } else {
-      lead = _t('widget.hydration.mealsCtaNoTrip', 'Plan the meals this trip needs, then shop for them and tick them off.');
-    }
+    var lead = brief
+      ? mealPlanSummaryText(brief, _t)
+      : _t('widget.hydration.mealsCtaNoTrip', 'Plan the meals this trip needs, then shop for them and tick them off.');
     return '<div class="htfp-meals">'
       + '<div class="htfp-meals-ico" aria-hidden="true">🍱</div>'
       + '<div class="htfp-meals-main">'
@@ -660,8 +571,7 @@
       + '</div>';
   }
 
-  function _packStatusHtml(result, inTrip, adjust) {
-    if (!inTrip) return '';
+  function _packStatusHtml(result, adjust) {
     if (!_pluginEnabled('gearManager')) return '';
     var eff = _packEffectiveResult(result, adjust);
     var names = _recommendedHydrationNames(eff);
@@ -749,7 +659,7 @@
     + '</div>';
   }
 
-  function _resultsHtml(result, inTrip, adjust, animFirst) {
+  function _resultsHtml(result, adjust, animFirst) {
     var activityLabel = _t('widget.hydration.activity.' + result.scenario.activity, result.activity.label);
     var intensityLabel = _t('widget.hydration.intensity.' + result.scenario.intensity, result.intensity.label);
     var temperatureLabel = _t('widget.hydration.temperature.' + result.scenario.temperature, result.temperature.label);
@@ -776,9 +686,9 @@
     ].map(function (p) {
       return '<span class="htfp-ctx-pill">' + _esc(p) + '</span>';
     }).join('');
-    var kicker = inTrip
-      ? _t('widget.hydration.tripEstimate', 'Trip estimate')
-      : _t('widget.hydration.yourScenario', 'Your scenario');
+    // This body only renders in a trip now; the dashboard states the meal plan
+    // instead, so the kicker has one value (no mode ternary).
+    var kicker = _t('widget.hydration.tripEstimate', 'Trip estimate');
     // animFirst (first mount only): the meter/fuel bars play their fill
     // animation exactly once. Later updates (scenario picks, steppers) swap
     // values with NO animation — user request (no blink / pulse resize).
@@ -797,7 +707,7 @@
       _resupplyHtml(result) +
       _mealsCtaHtml(result) +
       _packingMathHtml(result) +
-      _packStatusHtml(result, inTrip, adjust) +
+      _packStatusHtml(result, adjust) +
       '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
     '</div>';
 
@@ -941,61 +851,270 @@
   }
   }
 
-  /** Phase 3 (reactive badge system): re-render the Adventure Crew section
-   *  + results when the Crew panel announces 'crew'. Preserves the user's
-   *  per-member selections by id and drops members that no longer exist.
-   *  The crew block is always the LAST .htfp-scenario (results render
-   *  above the simulator; the scenario card comes before the crew block)
-   *  when the adventureTeam plugin is enabled, so it is targeted by
-   *  position rather than translated label text. */
-  function _refreshCrewSection(slotEl, scenario) {
-    if (!slotEl || typeof document === 'undefined' || !document.createElement) return;
-    var inTrip = _inActiveTrip();
-    var members = _readCrewMembers();
-    var selected = {};
-    (scenario.participants || []).forEach(function (member) {
-      if (member && member.selected) selected[member.id] = true;
-    });
-    scenario.participants = members.map(function (member) {
-      return Object.assign({}, member, { selected: !!selected[member.id] });
-    });
-    var blocks = slotEl.querySelectorAll ? slotEl.querySelectorAll('.htfp-scenario') : null;
-    if (blocks && blocks.length > 1) {
-      var crewBlock = blocks[blocks.length - 1];
-      var holder = document.createElement('div');
-      holder.innerHTML = _membersControls(scenario, members);
-      var next = holder.firstChild;
-      if (next) crewBlock.parentNode.replaceChild(next, crewBlock);
-    }
-    var resultEl = slotEl.querySelector('[data-results="true"]');
-    if (resultEl) {
-      var holder2 = document.createElement('div');
-      holder2.innerHTML = _resultsHtml(calculateScenario(scenario), inTrip);
-      var nextResult = holder2.firstChild;
-      if (nextResult) resultEl.parentNode.replaceChild(nextResult, resultEl);
-    }
+  // ═══ Dashboard mode: the meal plan ══════════════════════════════════════
+  //
+  // Outside a trip this widget used to render a SECOND scenario surface — five
+  // pickers, two sliders and the Adventure Crew editor over a private saved
+  // state. That is what made the compact card, the panel and this widget able
+  // to disagree about one "what if", and the panel has since become the only
+  // scenario surface (`services/HydrationScenario.mjs` owns the state, its
+  // builder and its signal).
+  //
+  // The dashboard mode therefore states the MEAL plan: the store's own counts,
+  // this trip's picks and the shopping list — the ONE derivation
+  // (`services/MealShoppingList.mjs`) the panel's Shopping tab renders, so the
+  // "To buy" stat here cannot disagree with the list there. Every figure is a
+  // count of stored rows, and the only measure is the shared scenario's own
+  // coverage line (the same sentence the compact card states).
+
+  /** The locale the meal words are read in (the store keeps bilingual meals). */
+  function _mealLocale() {
+    try {
+      var loc = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('td_locale') : null;
+      return loc === 'es' ? 'es' : 'en';
+    } catch (_) { return 'en'; }
   }
 
+  /**
+   * Everything the dashboard mode states, read through the store's seams.
+   *
+   * `surfaceTripKey` is the store's own bucket rule (the one the panel's
+   * `_tripKey()` uses), so the picks listed here are the picks the planner
+   * opens. Nothing is computed twice: the brief is `mealPlanBrief` over the
+   * shared scenario, the list is `deriveShoppingItems`, the split is
+   * `countToBuy`.
+   */
+  function _dashboardMeals(draft) {
+    var locale = _mealLocale();
+    var out = {
+      locale: locale,
+      key: '',
+      brief: null,
+      picks: [],
+      mine: [],
+      favCount: 0,
+      items: [],
+      counts: { total: 0, toBuy: 0, owned: 0 },
+    };
+    var M = MealLibrary;
+    if (!M || typeof M.listLibrary !== 'function') return out;
+    var lib = [];
+    try { lib = M.listLibrary() || []; } catch (_) { lib = []; }
+    var byId = {};
+    for (var i = 0; i < lib.length; i++) {
+      if (lib[i] && lib[i].id) byId[lib[i].id] = lib[i];
+    }
+    try { out.key = M.surfaceTripKey(draft) || ''; } catch (_) { out.key = ''; }
+    var chosen = {};
+    if (out.key && typeof M.getSelection === 'function') {
+      try { chosen = M.getSelection(out.key) || {}; } catch (_) { chosen = {}; }
+    }
+    var pantry = {};
+    if (out.key && typeof M.getPantry === 'function') {
+      try { pantry = M.getPantry(out.key) || {}; } catch (_) { pantry = {}; }
+    }
+
+    // This trip's picks, in the library's own order so the list does not jump
+    // between paints (the selection is a map; its key order is not a promise).
+    var ids = Object.keys(chosen).filter(function (id) { return !!byId[id]; });
+    for (var p = 0; p < lib.length; p++) {
+      var meal = lib[p];
+      if (!meal || ids.indexOf(meal.id) === -1) continue;
+      out.picks.push({
+        id: meal.id,
+        icon: meal.icon || '🍽️',
+        name: mealText(meal, locale, 'name') || '',
+        servings: Math.max(1, Math.round(Number(chosen[meal.id]) || 1)),
+        kcal: Math.round(Number(meal.kcal) || 0),
+      });
+    }
+
+    // The user's own meals: theirs, editable, and never hidden as a
+    // recommendation (the store's own rule).
+    var mine = [];
+    try { mine = (typeof M.listUserMeals === 'function') ? (M.listUserMeals() || []) : []; } catch (_) { mine = []; }
+    for (var u = 0; u < mine.length; u++) {
+      var own = mine[u];
+      if (!own) continue;
+      out.mine.push({
+        id: own.id,
+        icon: own.icon || '🍽️',
+        name: mealText(own, locale, 'name') || '',
+        kcal: Math.round(Number(own.kcal) || 0),
+        grams: Math.round(Number(own.grams) || 0),
+      });
+    }
+    try { out.favCount = Object.keys((typeof M.favorites === 'function') ? (M.favorites() || {}) : {}).length; } catch (_) { out.favCount = 0; }
+
+    // The shopping list's ONE derivation (E-2). The resolvers are the store's
+    // and the meal's own bilingual words, exactly as the panel passes them.
+    var extras = {};
+    if (out.key && typeof M.getExtras === 'function') {
+      try { extras = M.getExtras(out.key) || {}; } catch (_) { extras = {}; }
+    }
+    try {
+      out.items = deriveShoppingItems({
+        chosen: chosen,
+        extras: extras,
+        mealById: function (id) { return byId[id] || null; },
+        ingredientLines: function (m) { return mealText(m, locale, 'ingredients') || []; },
+        mealName: function (m) { return mealText(m, locale, 'name') || ''; },
+        normalizeItemKey: (typeof M.normalizeItemKey === 'function') ? M.normalizeItemKey : null,
+      }) || [];
+    } catch (_) { out.items = []; }
+    try {
+      out.counts = countToBuy(out.items, pantry);
+    } catch (_) {
+      out.counts = { total: out.items.length, toBuy: out.items.length, owned: 0 };
+    }
+
+    // The progress line's numbers, measured against the SHARED scenario — the
+    // same one the panel's coverage bar measures against, so the badge and the
+    // panel cannot state two different percentages for one plan.
+    var scen = null;
+    try { scen = calculateScenario(dashboardScenario(draft)); } catch (_) { scen = null; }
+    try { out.brief = mealPlanBrief(draft, scen || undefined); } catch (_) { out.brief = null; }
+    if (!out.brief) out.brief = { servings: out.picks.length, coveragePct: 0, hasPicks: out.picks.length > 0 };
+    return out;
+  }
+
+  /** One row of a section: an icon, a name, and the row's own two figures. */
+  function _dashRow(icon, name, meta) {
+    return '<div class="htfp-dash-row">'
+      + '<span class="htfp-dash-ico" aria-hidden="true">' + _esc(icon) + '</span>'
+      + '<span class="htfp-dash-name">' + _esc(name) + '</span>'
+      + '<span class="htfp-dash-meta">' + _esc(meta) + '</span>'
+      + '</div>';
+  }
+
+  /** A `<details>` section with its count in the summary (native, keyboard-operable). */
+  function _dashSection(id, title, count, open, bodyHtml) {
+    return '<details class="htfp-dash-sec" data-htfp-dash-sec="' + id + '"' + (open ? ' open' : '') + '>'
+      + '<summary><span class="htfp-dash-sec-title">' + _esc(title) + '</span>'
+      + '<span class="htfp-dash-sec-count">' + _esc(String(count)) + '</span></summary>'
+      + '<div class="htfp-dash-sec-body">' + bodyHtml + '</div>'
+      + '</details>';
+  }
+
+  function _dashboardHtml(meals) {
+    var summary = mealPlanSummaryText(meals.brief, _t) || _t('widget.hydration.mealsNone', 'No meals picked yet');
+    // ── This trip's picks ───────────────────────────────────────────────
+    var picksBody = meals.picks.length
+      ? meals.picks.map(function (row) {
+        var meta = _t('widget.hydration.dashServings', '{n} servings').replace('{n}', String(row.servings))
+          + ' · ' + _t('widget.hydration.dashKcalPer', '{n} kcal per serving').replace('{n}', String(row.kcal));
+        return _dashRow(row.icon, row.name, meta);
+      }).join('')
+      : '<div class="htfp-dash-empty">' + _esc(_t('widget.hydration.dashPicksEmpty', 'No meals picked yet.')) + '</div>';
+    // ── The user's own meals ────────────────────────────────────────────
+    var mineBody = meals.mine.length
+      ? meals.mine.map(function (row) {
+        var meta = _t('widget.hydration.dashKcalPer', '{n} kcal per serving').replace('{n}', String(row.kcal))
+          + (row.grams > 0 ? ' · ' + _t('widget.hydration.dashGramsPer', '{n} g dry').replace('{n}', String(row.grams)) : '');
+        return _dashRow(row.icon, row.name, meta);
+      }).join('')
+      : '<div class="htfp-dash-empty">' + _esc(_t('widget.hydration.dashMineEmpty', 'No meals of your own yet — build one in the meal planner.')) + '</div>';
+    // ── What is left to buy ─────────────────────────────────────────────
+    var shopBody;
+    if (meals.items.length) {
+      var rows = meals.items.slice(0, 8).map(function (it) { return _dashRow('🧾', it.label, it.meal || ''); });
+      var more = meals.items.length - 8;
+      if (more > 0) {
+        rows.push('<div class="htfp-dash-more">' + _esc(_t('widget.hydration.dashMore', '+{n} more in the planner').replace('{n}', String(more))) + '</div>');
+      }
+      shopBody = rows.join('')
+        + '<div class="htfp-dash-foot">' + _esc(_t('widget.hydration.dashShopOwned', '{n} already on the shelf').replace('{n}', String(meals.counts.owned))) + '</div>';
+    } else {
+      shopBody = '<div class="htfp-dash-empty">' + _esc(_t('widget.hydration.dashShopEmpty', 'Nothing to buy yet — the ingredients of the meals you pick appear here.')) + '</div>';
+    }
+
+    return '<div class="htfp" id="htfp-root" role="region" aria-labelledby="htfp-title">'
+      + '<div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">🍱</div>'
+      + '<div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">'
+      + _esc(_t('widget.hydration.mealPlannerTitle', 'Meal Planner')) + '</div>'
+      + '<div class="htfp-subtitle">' + _esc(summary) + '</div></div></div>'
+      + '<div class="htfp-dash-stats">'
+      + '<div class="htfp-dash-stat"><span class="v">' + _esc(String(meals.mine.length)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashMyMeals', 'My meals')) + '</span></div>'
+      + '<div class="htfp-dash-stat"><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
+      + '<div class="htfp-dash-stat"><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
+      + '</div>'
+      + _dashSection('picks', _t('widget.hydration.dashTripPicks', 'Meals for this trip'), meals.picks.length, true, picksBody)
+      + _dashSection('mine', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, false, mineBody)
+      + _dashSection('shop', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, meals.counts.toBuy > 0, shopBody)
+      + '<button type="button" class="htfp-dash-cta" data-htfp-meals-panel="1"'
+      + ' aria-label="' + _esc(_t('widget.hydration.dashOpenAria', 'Open the meal planner — meals, picks and shopping list')) + '">'
+      + '<span aria-hidden="true">🍱</span> ' + _esc(_t('widget.hydration.dashOpen', 'Open the meal planner')) + '</button>'
+      + '</div>';
+  }
+
+  /**
+   * The dashboard body. It paints, wires its ONE door, and repaints when the
+   * store changes (`td:meals-changed`) or the shared scenario does — the two
+   * things every figure here reads.
+   */
+  function _mountDashboardBody(slotEl, props) {
+    props = props || {};
+    var paint = function () {
+      var meals = _dashboardMeals(_mealDraft());
+      slotEl.innerHTML = '<style>' + CSS + '</style>' + _dashboardHtml(meals);
+    };
+    paint();
+    var onClick = function (event) {
+      var target = event && event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (!target.closest('[data-htfp-meals-panel]')) return;
+      // The card's door is the SHARED doorway (one opener, one wiring
+      // contract), not a second copy of the panel lookup.
+      if (event.stopPropagation) event.stopPropagation();
+      openMealsPanel();
+    };
+    slotEl.addEventListener('click', onClick);
+    var repaint = function () { paint(); };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('td:meals-changed', repaint);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('td:hydration-changed', repaint);
+    }
+    slotEl.__htfpCleanup = function () {
+      slotEl.removeEventListener('click', onClick);
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('td:meals-changed', repaint);
+      }
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('td:hydration-changed', repaint);
+      }
+      slotEl.__htfpCleanup = null;
+    };
+  }
+
+  /**
+   * The widget's ENTRY POINT: ONE explicit mode branch (E-4).
+   *
+   * The two modes share this file, its stylesheet and its bridge, and differ by
+   * which body is composed — the Active Trip states the trip's estimate, the
+   * dashboard states the meal plan. There is no `inTrip ? … : …` scattered below:
+   * a third mode (or a mode that grows) has exactly one place to live.
+   */
   function mountHydrationTrackerFull(slotEl, props) {
     if (!slotEl) return;
     if (typeof slotEl.__htfpCleanup === 'function') slotEl.__htfpCleanup();
     props = props || {};
-    var inTrip = _inActiveTrip();
+    return _inActiveTrip() ? _mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props);
+  }
+
+
+  /**
+   * The Active Trip's body — UNCHANGED (E-4): the trip's own estimate, the
+   * resupply plan, the packing math and the Gear Pack sync strip. It reads the
+   * trip draft, writes nothing, and carries no simulator.
+   */
+  function _mountTripBody(slotEl, props) {
     // In the Active Trip the planner shows REAL trip data (durationDays,
-    // designed intensity, live weather temp, profile weight) instead of the
-    // interactive sandbox defaults — user request. Outside the trip the
-    // draft may already be scenario-shaped, so normalize directly; a
-    // PERSISTED dashboard scenario (user request: the mock scenario's
-    // settings survive remounts) then overlays the draft so the planner
-    // reopens at the user's last picks. The saved state only carries the
-    // user-tweakable fields, so draft defaults still fill the rest.
-    var scenario = inTrip
-      ? tripDraftScenario(_getDraft(props), { weatherPrimary: true })
-      : normalizeScenario(Object.assign({}, _getDraft(props), _profileStatureFields(), _readScenarioState() || {}));
-    var members = _readCrewMembers();
-    if (!scenario.participants.length) {
-      scenario.participants = members.map(function (member) { return Object.assign({}, member, { selected: false }); });
-    }
+    // designed intensity, live weather temp, profile weight): the trip is the
+    // authority here, and this body writes nothing.
+    var scenario = tripDraftScenario(_getDraft(props), { weatherPrimary: true });
     var result = calculateScenario(scenario);
     // Single source of truth bridge: announce the computed scenario so the
     // Gear Pack checklist can sync its derived Water/Food/Electrolytes rows.
@@ -1008,35 +1127,17 @@
     // itself — the user taps "Add to gear checklist" instead. Ownership:
     // if the user already packed a derived row, AUTO hands over to MANUAL
     // (one-way) so the planner never prunes/overwrites their pack.
-    _autoManageChecklist(result, inTrip);
+    _autoManageChecklist(result);
     slotEl.innerHTML = '<style>' + CSS + '</style><div class="htfp" id="htfp-root" role="region" aria-labelledby="htfp-title">' +
       '<div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">💧</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">' + _esc(_t('widget.hydration.plannerTitle', 'Hydration & Nutrition Planner')) + '</div><div class="htfp-subtitle">' + _esc(_t('widget.hydration.plannerSubtitle', 'Build a realistic outing plan and see how each choice changes your load.')) + '</div>' + _demoBadgeHtml() + '</div></div>' +
       // Results first (user request): the estimate answers the question
       // before the simulator controls, so the numbers sit above the
       // scenario card instead of buried under it.
-      _resultsHtml(result, inTrip, packAdjust, true) +
-      // In the Active Trip the .htfp-scenario simulators ("Try a scenario"
-      // + Adventure Crew) are NOT rendered (user request) — the estimate
-      // reflects the trip plan as-is; only the results stay.
-      (inTrip ? '' : _scenarioControls(scenario) + _membersControls(scenario, members)) +
+      // ONLY the results: the estimate reflects the trip plan as-is. The
+      // scenario card, its pickers and the Adventure Crew editor are the
+      // PANEL's now (the dashboard body does not render a scenario at all).
+      _resultsHtml(result, packAdjust, true) +
       '</div>';
-
-    // Persist collapse state (dashboard): restore the user's last collapse
-    // preference for the scenario controls so it survives remounts.
-    if (!inTrip) {
-      var persistedCollapsed = _readScenarioCollapse();
-      if (persistedCollapsed) {
-        var scenBlock = slotEl.querySelector('.htfp-scenario');
-        var scenBtn = scenBlock && scenBlock.querySelector('[data-htfp-scenario-toggle]');
-        if (scenBlock) {
-          scenBlock.classList.add('collapsed');
-          if (scenBtn) {
-            scenBtn.setAttribute('aria-expanded', 'false');
-            scenBtn.setAttribute('aria-label', _t('widget.hydration.expandScenario', 'Expand scenario controls'));
-          }
-        }
-      }
-    }
 
     function update() {
       var next = normalizeScenario(scenario);
@@ -1046,26 +1147,20 @@
       // handed-over MANUAL state immediately. The pack hears the plan via
       // td:hydration-changed below (idempotent).
       var nextResult = calculateScenario(next);
-      _autoManageChecklist(nextResult, inTrip);
+      _autoManageChecklist(nextResult);
       var resultEl = slotEl.querySelector('[data-results="true"]');
       if (resultEl) {
         var replacement = document.createElement('div');
-        replacement.innerHTML = _resultsHtml(nextResult, inTrip, packAdjust);
+        replacement.innerHTML = _resultsHtml(nextResult, packAdjust);
         var nextEl = replacement.firstChild;
         if (nextEl) {
           resultEl.parentNode.replaceChild(nextEl, resultEl);
         }
       }
-      var durationOutput = slotEl.querySelector('[data-bind="htfp-duration-value"]');
-      var weightOutput = slotEl.querySelector('[data-bind="htfp-user-weight-value"]');
-      if (durationOutput) durationOutput.textContent = next.duration + 'h';
-      if (weightOutput) weightOutput.textContent = next.userWeight + ' kg';
-      // Persist the dashboard mock scenario on every change (user request:
-      // the normal widget + mini must show the same scenario the next time
-      // the dashboard mounts). Never persisted on a live trip — the Active
-      // Trip scenario derives from real trip data.
-      if (!inTrip) _writeScenarioState(next);
-      // Announce the recomputed scenario to the Gear Pack checklist.
+      // Announce the recomputed scenario to the Gear Pack checklist. The trip
+      // estimate is the thing being announced here; the DASHBOARD scenario is
+      // announced by the service itself (`writeDashboardScenario`), so this
+      // body never speaks for a scenario it does not own.
       _dispatchHydrationChanged(nextResult);
     }
 
@@ -1111,50 +1206,6 @@
         }
       } catch (_) { /* best-effort */ }
     }
-
-    // ── Phase 3 (reactive badge system): reactive Adventure Crew ────────
-    // When crew members change in the Crew panel, re-read the crew list and
-    // re-render the members section + results without wiping the user's
-    // scenario selections. Detached in __htfpCleanup (mount re-calls it,
-    // so a re-mount never stacks a duplicate subscription).
-    var crewUnsub = null;
-    // Gate on the plugin: with adventureTeam disabled there is no crew section
-    // to refresh, so subscribing would only recompute results pointlessly.
-    if (typeof window !== 'undefined' && window.appDataStore &&
-        typeof window.appDataStore.subscribe === 'function' && _pluginEnabled('adventureTeam')) {
-      try {
-        crewUnsub = window.appDataStore.subscribe('crew', function () {
-          _refreshCrewSection(slotEl, scenario);
-        });
-      } catch (_) { /* best-effort */ }
-    }
-
-    // Close every open picker menu + reset the pills' aria-expanded. Shared
-    // by the pill toggle, option selection, outside-click and Escape paths.
-    function _closePickers() {
-      if (!slotEl || !slotEl.querySelectorAll) return;
-      Array.prototype.forEach.call(slotEl.querySelectorAll('.htfp-picker-menu'), function (menu) { menu.hidden = true; });
-      Array.prototype.forEach.call(slotEl.querySelectorAll('[data-htfp-picker]'), function (pill) { pill.setAttribute('aria-expanded', 'false'); });
-    }
-    // Refresh the three picker pills' value labels after a selection (the
-    // menu options + result card are re-rendered by update(); the pills are
-    // static in the initial innerHTML, so their value text must follow).
-    function _refreshPickerPills() {
-      if (!slotEl || !slotEl.querySelectorAll) return;
-      var sets = [
-        ['activity', ACTIVITIES, scenario.activity],
-        ['intensity', INTENSITIES, scenario.intensity],
-        ['temperature', TEMPERATURES, scenario.temperature]
-      ];
-      sets.forEach(function (set) {
-        var item = set[1][set[2]];
-        if (!item) return;
-        var valEl = slotEl.querySelector('[data-bind="htfp-picker-' + set[0] + '"]');
-        if (valEl) valEl.textContent = _pickerItemLabel(set[0], set[2], item.label);
-        var icoEl = valEl && valEl.parentNode && valEl.parentNode.querySelector('.htfp-picker-ico');
-        if (icoEl) icoEl.textContent = item.icon;
-      });
-    }
     var onClick = function (event) {
       // Canonical demo badge → shared demo-data dialog (confirm + API-key
       // deep link), never the card's other actions.
@@ -1182,7 +1233,7 @@
         if (nextMode === 'AUTO') {
           // Resync what the plan states right now, so switching to AUTO has a
           // visible effect immediately rather than at the next plan change.
-          _autoManageChecklist(calculateScenario(normalizeScenario(scenario)), inTrip);
+          _autoManageChecklist(calculateScenario(normalizeScenario(scenario)));
         }
         update();
         return;
@@ -1281,53 +1332,10 @@
         }
         return;
       }
-      // Scenario controls collapse/expand toggle (user request).
-      var collapseBtn = event.target.closest ? event.target.closest('[data-htfp-scenario-toggle]') : null;        if (collapseBtn) {
-          var scenarioBlock = collapseBtn.closest ? collapseBtn.closest('.htfp-scenario') : null;
-          if (scenarioBlock) {
-            var collapsed = scenarioBlock.classList.toggle('collapsed');
-            collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-            collapseBtn.setAttribute('aria-label', collapsed
-              ? _t('widget.hydration.expandScenario', 'Expand scenario controls')
-              : _t('widget.hydration.collapseScenario', 'Collapse scenario controls'));
-            _writeScenarioCollapse(collapsed);
-          }
-          return;
-        }
-      // Picker pill toggle (user request): clicking a pill opens its option
-      // menu; clicking it again (or another pill) closes/re-opens. Options
-      // are rendered inside the menu, so only one menu is open at a time.
-      var pill = event.target.closest ? event.target.closest('[data-htfp-picker]') : null;
-      if (pill) {
-        var attr = pill.getAttribute('data-htfp-picker');
-        var menu = slotEl.querySelector ? slotEl.querySelector('[data-htfp-menu="' + attr + '"]') : null;
-        var wasOpen = menu && !menu.hidden;
-        _closePickers();
-        if (!wasOpen && menu) {
-          menu.hidden = false;
-          pill.setAttribute('aria-expanded', 'true');
-        }
-        return;
-      }
-      var button = event.target.closest ? event.target.closest('[data-scenario-activity],[data-scenario-intensity],[data-scenario-temperature]') : null;
-      if (!button) {
-        // Click anywhere else in the card closes any open picker menu.
-        _closePickers();
-        return;
-      }
-      if (button.hasAttribute('data-scenario-activity')) scenario.activity = button.getAttribute('data-scenario-activity');
-      if (button.hasAttribute('data-scenario-intensity')) scenario.intensity = button.getAttribute('data-scenario-intensity');
-      if (button.hasAttribute('data-scenario-temperature')) scenario.temperature = button.getAttribute('data-scenario-temperature');
-      var group = button.parentNode;
-      if (group) Array.prototype.forEach.call(group.querySelectorAll('.htfp-opt'), function (item) { item.classList.toggle('is-active', item === button); item.setAttribute('aria-selected', item === button ? 'true' : 'false'); });
-      _closePickers();
-      _refreshPickerPills();
-      update();
     };
+    // The demo badge is the only keyboard-activated control in this body
+    // (role=button): Enter/Space opens the shared demo dialog.
     var onKeyDown = function (event) {
-      if (event && (event.key === 'Escape' || event.key === 'Esc')) _closePickers();
-      // Canonical demo badge keyboard contract (role=button): Enter/Space
-      // opens the shared demo dialog.
       if (event && (event.key === 'Enter' || event.key === ' ') &&
           event.target && typeof event.target.closest === 'function' &&
           event.target.closest('[data-gp-action="demo-api-keys"]')) {
@@ -1335,32 +1343,8 @@
         _openDemoDialog();
       }
     };
-    var onDocClick = function (event) {
-      var t = event && event.target;
-      if (t && t.nodeType === 1 && slotEl && slotEl.contains && !slotEl.contains(t)) _closePickers();
-    };
-    slotEl.addEventListener('keydown', onKeyDown);
-    if (typeof document !== 'undefined' && document.addEventListener) {
-      document.addEventListener('click', onDocClick);
-    }
-    var onInput = function (event) {
-      var target = event.target;
-      if (target.id === 'htfp-duration') scenario.duration = clamp(toNumber(target.value, DEFAULTS.duration), 1, 12);
-      if (target.id === 'htfp-user-weight') scenario.userWeight = clamp(toNumber(target.value, DEFAULTS.userWeight), 35, 200);
-      if (target.hasAttribute('data-crew-weight')) {
-        var crewId = target.getAttribute('data-crew-weight');
-        scenario.participants.forEach(function (member) { if (String(member.id) === String(crewId)) member.weight = clamp(toNumber(target.value, member.weight), 1, 300); });
-      }
-      if (target.hasAttribute('data-crew-id')) {
-        var id = target.getAttribute('data-crew-id');
-        scenario.participants.forEach(function (member) { if (String(member.id) === String(id)) member.selected = target.checked; });
-        var row = target.closest('.htfp-member');
-        if (row) row.classList.toggle('is-off', !target.checked);
-      }
-      update();
-    };
     slotEl.addEventListener('click', onClick);
-    slotEl.addEventListener('input', onInput);
+    slotEl.addEventListener('keydown', onKeyDown);
     // TWO-WAY (pack → planner): register this mount's refresh so a
     // td:gear-closet-changed from any pack mutation re-reads the checklist
     // live (packed counts + AUTO stale-name reconciliation). Bound once per
@@ -1368,12 +1352,7 @@
     _wirePackLiveSync(update);
     slotEl.__htfpCleanup = function () {
       slotEl.removeEventListener('click', onClick);
-      slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKeyDown);
-      if (typeof document !== 'undefined' && document.removeEventListener) {
-        document.removeEventListener('click', onDocClick);
-      }
-      if (typeof crewUnsub === 'function') { try { crewUnsub(); } catch (_) { /* best-effort */ } }
       slotEl.__htfpCleanup = null;
     };
   }
@@ -1408,11 +1387,19 @@
       // simulator reads it so a sandbox scenario plans the SAME body as a real
       // trip; a bridge without it silently planned a 70 kg stranger.
       readProfileBody: readProfileBody,
-      // Persisted dashboard mock scenario (user request): returns the saved
-      // {duration, activity, intensity, temperature, userWeight} the user
-      // last set in the dashboard planner, or null when never customized.
-      // The compact widget + mini consume this so the whole surface agrees.
-      readSavedScenario: _readScenarioState
+      // ── The SHARED dashboard scenario (Part B) ──────────────────────────
+      // One stored patch (`td_hydration_scenario`, migrated once from the
+      // widget's old key), one builder and one change signal, owned by the
+      // service. The Hydration & Nutrition panel is a classic include and its
+      // pills are the only WRITER; the compact card, Nearby Trails, the Active
+      // Trip and the Gear Pack read the same answer through these members.
+      // Each is the imported service function — never a bare global — because
+      // a bridge member that resolves to nothing throws in the browser and is
+      // swallowed by the panel's own `catch` (a silent failure).
+      dashboardScenario: dashboardScenario,
+      readDashboardScenario: readDashboardScenario,
+      writeDashboardScenario: writeDashboardScenario,
+      subscribeDashboardScenario: subscribeDashboardScenario
     };
     window.mountHydrationTrackerFull = mountHydrationTrackerFull;
     window.unmountHydrationTrackerFull = unmountHydrationTrackerFull;

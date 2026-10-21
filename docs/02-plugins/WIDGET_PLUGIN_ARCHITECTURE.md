@@ -375,7 +375,7 @@ must match the exact dispatch target (see the two event rows).
 
 | Event | Dispatch target (producer) | Producers | Consumers (bind target) |
 |---|---|---|---|
-| `td:hydration-changed` | **`document`** (`HydrationTrackerFullWidget` after persisting `htfp_scenario_state`) | `HydrationTrackerFullWidget` | GearPack AUTO-row re-derive, compact `HydrationTrackerWidget` live-sync — bound on `document` |
+| `td:hydration-changed` | **`document`** (`HydrationScenario.writeDashboardScenario`, and `HydrationTrackerFullWidget` in an Active Trip after the trip's estimate changes) | `services/HydrationScenario.mjs` (the dashboard scenario — the ONE dispatcher), `HydrationTrackerFullWidget` (Active Trip only) | GearPack AUTO-row re-derive, compact `HydrationTrackerWidget` live-sync, the Hydration & Nutrition panel's repaint — bound on `document`. Consumers re-read the state and never re-dispatch. |
  | `td:gear-closet-changed` | **`window`** | `GearPackCore._writeChecklist`, `HydrationTrackerFullWidget._writeGearChecklist`, TripDialer Pack All | TripDialer, BriefingPanel, `HydrationTrackerFullWidget._wirePackLiveSync` — all bound on `window` |
 
 **The asymmetry is intentional and pinned by tests:** `td:hydration-changed`
@@ -389,7 +389,8 @@ consumers from repeating the original `document`-listener bug.
 
 | Key | Owner | Shape / meaning |
 |---|---|---|
-| `htfp_scenario_state` | `HydrationTrackerFullWidget` | Raw JSON of the dashboard scenario (activity/intensity/duration/temperature/crew). Persisted on every planner change and read by compact + mini on mount and on `td:hydration-changed`. |
+| `td_hydration_scenario` | `services/HydrationScenario.mjs` (`writeDashboardScenario` is the only writer; the Hydration & Nutrition panel is its only caller) | JSON patch of the dashboard scenario: `activity`, `intensity`, `temperature`, `resupplyDays`, `partySize`, `companionWeight`, `crew` (per member `{ selected, weight }`). Merged per field, bounded where stored, announced by the service. Read by the compact widget, Nearby Trails, the Active Trip and the Gear Pack through `dashboardScenario()` — never rebuilt locally. |
+| `htfp_scenario_state` | *(migration source only)* | The full widget's former dashboard-scenario document (`activity/intensity/duration/temperature/userWeight`). Read **once** by `readDashboardScenario()` when `td_hydration_scenario` is absent, reduced to the three axes that still have a control, and written forward; the document itself is left in place for a downgrade. See `docs/adr-2026-10-21-one-hydration-scenario-and-the-widget-two-modes.md`. |
 | `htfp_pack_mode` | `HydrationTrackerFullWidget` | `'AUTO'` (default) or `'MANUAL'`. AUTO keeps derived rows in the checklist as unpacked entries; MANUAL never writes by itself. |
 | `td_gear_checklist` | `GearPackCore._writeChecklist` (canonical writer) | `{ [item name]: boolean }` pack state. The planner writes derived rows as `false` (nothing is ever auto-packed). |
 | `td_water_intake_log` | `NearbyTrailsWidget` (via `TripDialedStorage` v1, flat-key fallback pre-boot) | Per-day water/food intake log with quick-add + clear (see the widget's in-code owner/shape doc). |
