@@ -1876,6 +1876,44 @@ function _ghostRow(name, entry) {
     return byName;
   }
 
+  /**
+   * The closet indexed by the SAME normalised key the checklist writes.
+   *
+   * `_closetByName` is keyed by the closet's own spelling. The checklist is
+   * keyed by whatever row the user packed, and that can differ by case,
+   * punctuation or a trailing emoji ('Puffy Jacket 🧥' packed vs 'Puffy Jacket'
+   * in the closet) — so every drift lookup that went `byName[checklistKey]`
+   * found nothing. The consequences were all silent: a weight edit on a
+   * decorated row never toasted, a ghost whose item had since been added to the
+   * closet was never cleared (it kept rendering NOT-IN-CLOSET forever), and the
+   * "lighter alternative" scan could not exclude the packed item (its exclusion
+   * set is keyed the same way), so it could offer a row as its own replacement.
+   *
+   * First spelling wins, matching `_checklistKeyFor`: one closet item, one
+   * object, whichever key asks.
+   */
+  function _closetByKey() {
+    var owned = _getOwnedClosetItems();
+    var byKey = {};
+    for (var i = 0; i < owned.length; i++) {
+      var o = owned[i];
+      var k = _normGearName((o && (o.name || o.item)) || '');
+      if (k && !byKey[k]) byKey[k] = o;
+    }
+    return byKey;
+  }
+
+  // One closet lookup for both spellings. A caller that already holds both
+  // indexes gets the exact-match answer first and the normalised one as the
+  // fallback, so nothing that resolves today changes its answer.
+  function _closetItemFor(byName, byKey, name) {
+    if (!name) return null;
+    if (byName && Object.prototype.hasOwnProperty.call(byName, name)) return byName[name];
+    var key = _normGearName(name);
+    if (!key || !byKey) return null;
+    return byKey[key] || null;
+  }
+
   // Lightest owned item satisfying a layer (the engine's notion of the best
   // candidate for that requirement), excluding already-packed names.
   function _bestAltForLayer(owned, layerCls, excludeNames) {
@@ -1883,7 +1921,11 @@ function _ghostRow(name, entry) {
     for (var i = 0; i < owned.length; i++) {
       var o = owned[i];
       var on = (o && (o.name || o.item)) || '';
-      if (!on || (excludeNames && excludeNames[on])) continue;
+      // Normalised, like every other name comparison in this module: the
+      // exclusion set is built from the CHECKLIST's keys, so a raw
+      // `excludeNames[closetName]` missed a decorated entry and the packed item
+      // could be offered as the lighter alternative to itself.
+      if (!on || (excludeNames && (excludeNames[on] || _packedKeyHas(excludeNames, on)))) continue;
       if (!_satisfiesLayer(o, layerCls)) continue;
       var w = Number(o.weight || 0);
       if (w <= 0) continue;
@@ -1894,24 +1936,24 @@ function _ghostRow(name, entry) {
 
   // Set of currently packed item names (used to exclude packed items from
   // the "lightest alternative" scan).
+  // The exclusion set the "lightest alternative" scan tests against, in the
+  // checklist's OWN normalised shape (`_packedKeySet`). Keyed raw, a decorated
+  // checklist entry did not match the closet spelling of the same item, so the
+  // scan could name an already-packed row as the lighter alternative to itself.
   function _packedNameSet() {
-    var packed = _getPackedState();
-    var names = {};
-    for (var pn0 in packed) {
-      if (Object.prototype.hasOwnProperty.call(packed, pn0) && packed[pn0]) names[pn0] = true;
-    }
-    return names;
+    return _packedKeySet(_getPackedState());
   }
 
   function _capturePackSnapshot() {
     var packed = _getPackedState();
     var owned = _getOwnedClosetItems();
     var byName = _closetByName();
+    var byKey = _closetByKey();
     var exclude = _packedNameSet();
     var items = {}, layers = {}, alts = {}, layerSeen = {};
     for (var pn in packed) {
       if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
-      var ow = byName[pn];
+      var ow = _closetItemFor(byName, byKey, pn);
       var lyr = ow ? (_layer(ow).cls || '') : '';
       items[pn] = ow ? Number(ow.weight || 0) : 0;
       layers[pn] = lyr;
@@ -2015,6 +2057,7 @@ function _ghostRow(name, entry) {
       var packed = _getPackedState();
       var owned = _getOwnedClosetItems();
       var byName = _closetByName();
+      var byKey = _closetByKey();
       var exclude = _packedNameSet();
 
       if (snap && snap.items) {
@@ -2022,7 +2065,7 @@ function _ghostRow(name, entry) {
         for (var pn in packed) {
           if (!Object.prototype.hasOwnProperty.call(packed, pn) || !packed[pn]) continue;
           if (!Object.prototype.hasOwnProperty.call(snap.items, pn)) continue;
-          var cur = byName[pn];
+          var cur = _closetItemFor(byName, byKey, pn);
           if (!cur) continue;
           var oldWt = Number(snap.items[pn] || 0);
           var newWt = Number(cur.weight || 0);
@@ -2050,7 +2093,7 @@ function _ghostRow(name, entry) {
             if (snapLayers[pn2] === lc && packed[pn2]) { packedName = pn2; break; }
           }
           if (packedName) {
-            var pw = byName[packedName];
+            var pw = _closetItemFor(byName, byKey, packedName);
             packedWt = pw ? Number(pw.weight || 0) : 0;
           }
           if (packedWt > 0 && best.wt < packedWt) {
@@ -2069,12 +2112,12 @@ function _ghostRow(name, entry) {
       // 3) Ghost-packed items the user has since added to the closet.
       var ghosts = _getGhostPacked();
       for (var gn in ghosts) {
-        if (Object.prototype.hasOwnProperty.call(ghosts, gn) && byName[gn]) drift.ghosts.push(gn);
+        if (Object.prototype.hasOwnProperty.call(ghosts, gn) && _closetItemFor(byName, byKey, gn)) drift.ghosts.push(gn);
       }
       if (drift.ghosts.length) {
         var remaining = {};
         for (var gn2 in ghosts) {
-          if (Object.prototype.hasOwnProperty.call(ghosts, gn2) && !byName[gn2]) remaining[gn2] = ghosts[gn2];
+          if (Object.prototype.hasOwnProperty.call(ghosts, gn2) && !_closetItemFor(byName, byKey, gn2)) remaining[gn2] = ghosts[gn2];
         }
         _setGhostPacked(remaining);
       }
@@ -2974,7 +3017,11 @@ function _scanTripTemps(dayArr, draft) {
       var r = rows[ri];
       if (!r) continue;
       var rn = r.name || r.item || r._name || '';
-      if (rn && packedNames[rn]) packedRows.push(r);
+      // The set is normalised (`_packedNameSet`), so the question goes through
+      // the same normalised query every other packed check uses — a raw
+      // `packedNames[rowName]` read missed a decorated pair and the trade then
+      // offered nothing to swap.
+      if (rn && _packedKeyHas(packedNames, rn)) packedRows.push(r);
     }
     var covers = function (pick) {
       var cls = clsOf(pick);

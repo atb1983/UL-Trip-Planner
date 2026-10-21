@@ -228,6 +228,48 @@ async function runTests() {
       'checklist key rule and the weight service key rule are identical (drifted: ' + drifted.join(' | ') + ')');
   });
 
+  await tester.group('closet drift is normalized: a decorated checklist key still sees its closet row', (t) => {
+    // The snapshot/drift subsystem looked the CLOSET up by the checklist's raw
+    // key, so a packed row spelled 'Puffy Jacket 🧥' against a closet item named
+    // 'Puffy Jacket' matched nothing: the weight edit never toasted, and a ghost
+    // whose item had since been added to the closet was never cleared.
+    function build(storage) { return buildCore({ storage: storage }); }
+    const storage = {
+      'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }]),
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket 🧥': true }),
+      'td_gear_packed_missing': JSON.stringify({}),
+    };
+    const core = build(storage);
+    core.api._capturePackSnapshot();
+    const snap = JSON.parse(storage['td_gear_pack_snapshot'] || '{}');
+    t.assert(snap.items && snap.items['Puffy Jacket 🧥'] === 450,
+      'the baseline records the closet weight under the checklist key (got '
+        + JSON.stringify(snap.items) + ')');
+
+    // The closet weight changes while the trip is active.
+    storage['td_gear_closet'] = JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 380 }]);
+    const drift = core.api.gearPackCheckClosetDrift();
+    t.assert(drift.weight.length === 1 && drift.weight[0].name === 'Puffy Jacket 🧥',
+      'the weight edit is reported for the decorated row (got ' + JSON.stringify(drift.weight) + ')');
+    t.assert(drift.weight[0].oldWt === 450 && drift.weight[0].newWt === 380,
+      '…with both readings, not a zero');
+
+    // A ghost whose item the user has now ADDED to the closet is cleared —
+    // normalised, so the decorated ghost name matches the plain closet row.
+    const gStorage = {
+      'td_gear_closet': JSON.stringify([{ name: 'Flat Tarp', category: 'Shelter', weight: 400 }]),
+      'td_gear_checklist': JSON.stringify({ 'Flat Tarp 🏕️': true }),
+      'td_gear_packed_missing': JSON.stringify({ 'Flat Tarp 🏕️': { cat: 'Shelter', wt: 400 } }),
+    };
+    const gCore = build(gStorage);
+    gCore.api._capturePackSnapshot();
+    const gDrift = gCore.api.gearPackCheckClosetDrift();
+    t.assert(gDrift.ghosts.indexOf('Flat Tarp 🏕️') !== -1,
+      'a ghost whose item is now in the closet is reported (got ' + JSON.stringify(gDrift.ghosts) + ')');
+    t.assert(Object.keys(JSON.parse(gStorage['td_gear_packed_missing'] || '{}')).length === 0,
+      'and the ghost entry is dropped from the store');
+  });
+
   await tester.group('used-state lookup is normalized — the twin of the packed set', (t) => {
     const { api } = buildCore({});
     // The decision is written under the CHECKLIST's spelling; every reader that
