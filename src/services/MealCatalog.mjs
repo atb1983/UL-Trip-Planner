@@ -28,6 +28,19 @@
  *   kcal      energy per serving (the number the planner matches).
  *   grams     DRY weight per serving — the number that has to be carried. Wet
  *             weight is meaningless in a pack.
+ *             THE RULE: `grams` is everything you carry for ONE serving. The
+ *             only weight not counted is WATER YOU DRAW AT CAMP. A recipe that
+ *             makes several portions lists the whole batch, carries a
+ *             `portions` count, and `grams` is one portion — a batch figure
+ *             under a per-serving field is how a carried liquid used to hide
+ *             (chia pudding claimed 70 g against 300 g of ingredients).
+ *   portions  how many servings the ingredient list makes (default 1).
+ *   tags      a CLOSED vocabulary: a tag states a fact the other fields do not
+ *             carry. `hot` (kind), `cold-morning`/`warm-day` (temps), `ultra`
+ *             (grams) and `no-cook` (kind === 'cold') are fields, not tags — a
+ *             tag that duplicates a field goes stale the moment the field
+ *             changes. Allowed: cold-soak, one-pot, high-carb, quick-energy,
+ *             one-hand, freeze-dried.
  *   temps     the weather bands it actually suits (GearKit temp keys), so a
  *             freezing morning does not get a cold-soak breakfast suggested for
  *             it. Empty = any.
@@ -58,7 +71,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 110,
     temps: [],
     icon: '🥣',
-    tags: ['no-cook', 'high-carb'],
+    tags: ['high-carb'],
     en: {
       name: 'Overnight oats & nut butter',
       desc: 'Stirred together the night before; eats cold straight from the jar.',
@@ -77,21 +90,25 @@ export const BUNDLED_MEALS = Object.freeze([
     slot: 'breakfast',
     kind: 'cold',
     kcal: 380,
-    grams: 70,
+    // 80 g, not 70: the pudding is made with coconut-milk POWDER plus trail
+    // water, so the powder is carried (the 200 ml of tinned milk was 200 g of
+    // weight hiding under a 70 g claim — the recipe is fixed below, the number
+    // with it).
+    grams: 80,
     temps: ['lt0', 'range0_2'],
     icon: '🥛',
-    tags: ['no-cook', 'cold-morning'],
+    tags: [],
     en: {
       name: 'Chia & coconut pudding',
       desc: 'The cold-morning one: no heat, and it does not freeze solid in the jar.',
-      ingredients: ['3 tbsp chia seeds', '200 ml coconut milk', '1 tbsp honey', 'Handful of berries'],
-      steps: ['Stir the chia into the coconut milk.', 'Rest 10 minutes, stir again to break the clumps.', 'Top with berries; sweeten to taste.'],
+      ingredients: ['3 tbsp chia seeds', '40 g coconut milk powder', '1 tbsp honey', '180 ml water', 'Handful of berries'],
+      steps: ['Mix the coconut milk powder into the water, then stir the chia in.', 'Rest 10 minutes, stir again to break the clumps.', 'Top with berries; sweeten to taste.'],
     },
     es: {
       name: 'Pudin de chía y coco',
       desc: 'El del frío: sin calor y no se congela en el bote.',
-      ingredients: ['3 cdas de semillas de chía', '200 ml de leche de coco', '1 cda de miel', 'Puñado de frutos rojos'],
-      steps: ['Mezcla la chía con la leche de coco.', 'Reposa 10 minutos y vuelve a batir para quitar grumos.', 'Añade los frutos rojos y endulza al gusto.'],
+      ingredients: ['3 cdas de semillas de chía', '40 g de leche de coco en polvo', '1 cda de miel', '180 ml de agua', 'Puñado de frutos rojos'],
+      steps: ['Disuelve la leche de coco en polvo en el agua y añade la chía.', 'Reposa 10 minutos y vuelve a batir para quitar grumos.', 'Añade los frutos rojos y endulza al gusto.'],
     },
   },
   {
@@ -102,7 +119,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 120,
     temps: [],
     icon: '♨️',
-    tags: ['hot', 'one-pot'],
+    tags: ['one-pot'],
     en: {
       name: 'Oat porridge, honey & nuts',
       desc: 'One pot, ten minutes, and the only breakfast that warms you through.',
@@ -124,7 +141,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 130,
     temps: [],
     icon: '🍜',
-    tags: ['hot', 'one-pot', 'high-carb'],
+    tags: ['one-pot', 'high-carb'],
     en: {
       name: 'Noodle soup, miso style',
       desc: 'Hot, salty, and it is really soup once the noodles are in.',
@@ -146,9 +163,11 @@ export const BUNDLED_MEALS = Object.freeze([
     kind: 'cold',
     kcal: 240,
     grams: 60,
+    // The list is a four-bite batch (~200 g); the weight is one bite.
+    portions: 4,
     temps: [],
     icon: '🍪',
-    tags: ['no-cook', 'quick-energy'],
+    tags: ['quick-energy'],
     en: {
       name: 'Date & nut energy bites',
       desc: 'The trail snack that is also a meal. Roll them the night before.',
@@ -168,9 +187,11 @@ export const BUNDLED_MEALS = Object.freeze([
     kind: 'cold',
     kcal: 430,
     grams: 90,
+    // Two tortillas in the list: the weight is ONE wrap of the batch.
+    portions: 2,
     temps: [],
     icon: '🌯',
-    tags: ['no-cook', 'one-hand'],
+    tags: ['one-hand'],
     en: {
       name: 'Tortilla wrap, nut butter & honey',
       desc: 'One hand, no utensils, and it survives being squashed in a pack.',
@@ -192,7 +213,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 45,
     temps: [],
     icon: '🍘',
-    tags: ['no-cook', 'ultra'],
+    tags: [],
     en: {
       name: 'Rice cakes & honey',
       desc: 'The 45 g option when the weight budget is the constraint, not appetite.',
@@ -212,9 +233,11 @@ export const BUNDLED_MEALS = Object.freeze([
     kind: 'cold',
     kcal: 300,
     grams: 55,
+    // A two-portion batch in the list.
+    portions: 2,
     temps: [],
     icon: '🥜',
-    tags: ['no-cook', 'quick-energy'],
+    tags: ['quick-energy'],
     en: {
       name: 'Trail mix & jerky',
       desc: 'Not glamorous and reliably eaten when nothing else is.',
@@ -238,7 +261,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 150,
     temps: [],
     icon: '🍛',
-    tags: ['hot', 'freeze-dried'],
+    tags: ['freeze-dried'],
     en: {
       name: 'Freeze-dried curry & rice',
       desc: 'Hot water, wait, eat. The highest kcal-per-gram of anything here.',
@@ -260,7 +283,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 160,
     temps: [],
     icon: '🍝',
-    tags: ['hot', 'one-pot', 'high-carb'],
+    tags: ['one-pot', 'high-carb'],
     en: {
       name: 'Pasta, olive oil & tomato',
       desc: 'Boil water, cook pasta, pour oil over it. One pot if you are careful.',
@@ -280,9 +303,12 @@ export const BUNDLED_MEALS = Object.freeze([
     kind: 'cold',
     kcal: 640,
     grams: 170,
-    temps: ['range15_18', 'range18_24'],
+    // GearKit's bands, not invented ones: `range18_24` is not a key the planner
+    // can ever match, so these two dinners were invisible on any trip whose
+    // temperature was known.
+    temps: ['range15_18', 'gt18'],
     icon: '🥗',
-    tags: ['cold-soak', 'warm-day'],
+    tags: ['cold-soak'],
     en: {
       name: 'Cold-soak tortellini & olive oil',
       desc: 'No boil: soak the pasta in cold water, drain, dress it. The one-pot hot-weather dinner.',
@@ -301,10 +327,12 @@ export const BUNDLED_MEALS = Object.freeze([
     slot: 'dinner',
     kind: 'cold',
     kcal: 520,
-    grams: 140,
-    temps: ['range18_24', 'range24_32'],
+    // 190, not 140: the tin of tuna in oil is carried — only water drawn at
+    // camp is not.
+    grams: 190,
+    temps: ['gt18'],
     icon: '🥣',
-    tags: ['cold-soak', 'warm-day', 'no-cook'],
+    tags: ['cold-soak'],
     en: {
       name: 'Cold-soak couscous & tuna',
       desc: 'Couscous does not need heat at all — it only needs water and ten minutes.',

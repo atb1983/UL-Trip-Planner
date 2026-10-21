@@ -698,7 +698,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // says the mode in words (not a tint alone).
     const chipTexts = await page.locator('.hnp-card--plan .hnp-idea-cook').allTextContents();
     expect(chipTexts.length).toBeGreaterThan(0);
-    for (const txt of chipTexts) expect(txt).toMatch(/Cold soak|Hot/);
+    // The row states the MEAL's kind (Hot / Cold); the filter above states the
+    // trip's scope (Stove / No stove). Two facts, two words.
+    for (const txt of chipTexts) expect(txt).toMatch(/Cold|Hot/);
 
     await fuel.locator('[data-hnp-fuel="cold"]').click();
     await expect(fuel.locator('[data-hnp-fuel="cold"]')).toHaveAttribute('aria-pressed', 'true');

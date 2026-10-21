@@ -1,0 +1,163 @@
+/**
+ * MealCatalog.tests.js — the bundled library's own contracts.
+ * ============================================================================
+ *
+ * The catalog is DATA, so it cannot fail like code does: a wrong number is not
+ * an exception, it is a meal that quietly under-reports what you carry. Three
+ * rules are therefore asserted over every bundled entry:
+ *
+ *   1. THE CARRIED-WEIGHT RULE — `grams` is everything you carry for ONE
+ *      serving, and the only weight not counted is water drawn at camp. The
+ *      check parses the EN ingredient lines, converts the units, skips water and
+ *      unquantified lines, divides by `portions`, and requires the ratio to be
+ *      inside a band. It is a band, not equality: the lines are free text and
+ *      rounded, and seasonings are unquantified. The band catches the 4× class
+ *      of error (a carried liquid hiding under a dry-weight claim) without
+ *      flagging honest rounding.
+ *   2. THE TAG VOCABULARY — closed, and a tag never duplicates a field. `hot`
+ *      IS `kind`, `cold-morning`/`warm-day` ARE `temps`, `ultra` IS `grams`,
+ *      `no-cook` IS `kind === 'cold'`: a tag that duplicates a field goes stale
+ *      the moment the field changes.
+ *   3. THE TEMP BANDS — `temps` must name keys GearKit actually defines
+ *      (`MealPlanner` matches `temps.indexOf(tempKey)`), so a typo does not make
+ *      a meal invisible in the weather it was written for.
+ *
+ * Run: node src/services/MealCatalog.tests.js
+ */
+
+'use strict';
+
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+(async () => {
+  const { BUNDLED_MEALS, MEAL_SLOTS } = await import('./MealCatalog.mjs');
+
+  // ── The unit table ─────────────────────────────────────────────────────
+  // Grams per unit. Liquids are 1 g/ml; the countable units are the ones the
+  // catalog writes as a count ("2 tortillas", "1 tin tuna in olive oil") and
+  // whose weight is not derivable from a mass unit.
+  const UNIT_G = {
+    g: 1, gr: 1, gramo: 1, gramos: 1,
+    kg: 1000,
+    ml: 1, l: 1000,
+    tbsp: 15, tsp: 5, cda: 15, cdta: 5,
+    cup: 200, taza: 200,
+  };
+  const COUNT_G = {
+    tortilla: 60, tortillas: 60,
+    'rice cake': 10, 'rice cakes': 10,
+    tin: 120, lata: 120,
+    pouch: 100, sobre: 100,
+  };
+  // Anything whose carried weight is water: not counted. (Milk POWDER is a `g`
+  // line and IS counted — that is the whole point of the chia fix.)
+  const WATER = /\b(water|agua)\b/i;
+
+  function gramsOf(line) {
+    const text = String(line || '').trim();
+    if (!text) return 0;
+    if (WATER.test(text)) return 0;
+    // "60 g rolled oats" / "3 tbsp chia seeds" / "2 tortillas" /
+    // "1 tin tuna in olive oil" — a leading quantity, then either a known mass
+    // unit or one of the countable units (which may be multi-word).
+    const m = text.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+    if (!m) return 0;
+    const n = Number(m[1].replace(',', '.'));
+    const rest = m[2].toLowerCase();
+    const firstWord = (rest.match(/^([A-Za-záéíóúñ]+)/) || [])[1];
+    if (firstWord && Object.prototype.hasOwnProperty.call(UNIT_G, firstWord)) {
+      return n * UNIT_G[firstWord];
+    }
+    for (const key of Object.keys(COUNT_G)) {
+      if (new RegExp('^' + key.replace(/ /g, '\\s') + '\\b').test(rest)) return n * COUNT_G[key];
+    }
+    // A count with no table entry is UNQUANTIFIED, not zero: skipped, never
+    // guessed (a guess here would be a made-up weight in a weight rule).
+    return 0;
+  }
+
+  // ── 1. The carried-weight guard ────────────────────────────────────────
+  const BAND = [0.55, 1.35];
+  const unchecked = [];
+  for (const meal of BUNDLED_MEALS) {
+    const lines = (meal.en && meal.en.ingredients) || [];
+    let sum = 0;
+    let counted = 0;
+    for (const line of lines) {
+      const g = gramsOf(line);
+      if (g > 0) { sum += g; counted++; }
+    }
+    if (!counted) { unchecked.push(meal.id); continue; }
+    const perServing = sum / Math.max(1, Number(meal.portions) || 1);
+    const ratio = meal.grams / perServing;
+    assert.ok(ratio >= BAND[0] && ratio <= BAND[1],
+      `${meal.id}: grams ${meal.grams} vs ${Math.round(perServing)} g of carried ingredients `
+      + `(ratio ${ratio.toFixed(2)}, band ${BAND.join('–')}) — either the recipe carries more `
+      + 'than the weight claims, or `portions` is missing');
+  }
+  // An entry whose lines cannot be parsed is REPORTED, never silently passing.
+  assert.deepStrictEqual(unchecked, [],
+    'every bundled meal must be checkable — an unparseable recipe hides the bug this test exists for');
+
+  // The three numbers the audit fixed, pinned so they cannot regress silently.
+  const byId = (id) => BUNDLED_MEALS.filter((m) => m.id === id)[0];
+  assert.strictEqual(byId('b_chia_cold').grams, 80,
+    'chia pudding carries its coconut-milk powder (80 g, not the 70 g of a water-based claim)');
+  assert.strictEqual(byId('d_couscous_cold').grams, 190,
+    'couscous carries the tin of tuna (190 g)');
+  assert.strictEqual(byId('t_wrap_cold').portions, 2,
+    'the wrap list is a two-wrap batch');
+  assert.strictEqual(byId('t_bites_cold').portions, 4, 'the bites list is a four-portion batch');
+
+  // ── 2. The closed tag vocabulary ───────────────────────────────────────
+  const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried'];
+  for (const meal of BUNDLED_MEALS) {
+    for (const tag of meal.tags || []) {
+      assert.ok(ALLOWED_TAGS.indexOf(tag) !== -1,
+        `${meal.id}: "${tag}" is not in the closed vocabulary (${ALLOWED_TAGS.join(', ')})`);
+    }
+  }
+
+  // ── 3. Temp bands are REAL GearKit keys ────────────────────────────────
+  // Read from GearKit rather than copying the list: one source, and a rename
+  // there fails here instead of silently emptying a shelf.
+  const gearKit = fs.readFileSync(path.join(__dirname, 'GearKit.mjs'), 'utf8');
+  const tempsBlock = gearKit.slice(gearKit.indexOf('var TEMPS = ['), gearKit.indexOf('var TEMP_IDX'));
+  const gearKeys = [];
+  tempsBlock.replace(/\{\s*key:\s*'([a-z0-9_]+)'/g, (_, k) => { gearKeys.push(k); return _; });
+  assert.ok(gearKeys.length >= 6, 'GearKit TEMPS was parsed (got ' + gearKeys.length + ' bands)');
+  for (const meal of BUNDLED_MEALS) {
+    for (const band of meal.temps || []) {
+      assert.ok(gearKeys.indexOf(band) !== -1,
+        `${meal.id}: temps "${band}" is not a GearKit temp key (${gearKeys.join(', ')}) — `
+        + 'MealPlanner matches it exactly, so the meal would be invisible in that weather');
+    }
+  }
+
+  // ── 4. Coverage floor ──────────────────────────────────────────────────
+  // A slot × kind pair needs at least two meals, except trail × hot: a trail
+  // snack is eaten on the move and is never cooked.
+  const count = {};
+  for (const meal of BUNDLED_MEALS) {
+    const key = meal.slot + '×' + meal.kind;
+    count[key] = (count[key] || 0) + 1;
+  }
+  for (const slot of MEAL_SLOTS) {
+    for (const kind of ['cold', 'hot']) {
+      const key = slot + '×' + kind;
+      if (slot === 'trail' && kind === 'hot') {
+        assert.strictEqual(count[key] || 0, 0, 'trail × hot must stay empty');
+        continue;
+      }
+      assert.ok((count[key] || 0) >= 2,
+        `${key} has ${count[key] || 0} meal(s) — a slot with one option is a slot with no choice`);
+    }
+  }
+
+  console.log('✓ MealCatalog: carried weight, tag vocabulary, temp bands and coverage all hold');
+})().catch((err) => {
+  console.error('✗ MealCatalog: ' + (err && err.message));
+  process.exit(1);
+});

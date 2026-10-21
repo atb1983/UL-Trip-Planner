@@ -171,6 +171,10 @@ export function normalizeMeal(raw, idPrefix) {
     kind: kind,
     kcal: Math.round(kcal),
     grams: Math.round(grams),
+    // How many servings the ingredient list MAKES (default 1). `grams` is one
+    // serving, so a four-bite batch says 4 here and keeps an honest per-portion
+    // weight — the field exists because the carried weight depends on it.
+    portions: Math.round(_positive(raw.portions, 1, 50) || 1),
     temps: _strList(raw.temps).slice(0, 8),
     tags: _strList(raw.tags).slice(0, 8),
     icon: _str(raw.icon, 8),

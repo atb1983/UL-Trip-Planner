@@ -2488,14 +2488,33 @@ tester.group('the recipe marks each ingredient you already have', (t) => {
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_1' } : null) } });
   const html = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
-  t.assert(/class="hnp-ing is-have"><span class="hnp-ing-line">Rolled oats<\/span><span class="hnp-ing-state">in your cupboard</.test(html),
-    'an ingredient on the shelf says so, on its own line');
-  t.assert(/class="hnp-ing is-buy"><span class="hnp-ing-line">Almonds<\/span><span class="hnp-ing-state">to buy</.test(html),
-    'and one that is missing says to buy it');
+  // The line is a BUTTON now: it stated the stock and could not change it, in
+  // the one pane where the decision is made. `aria-pressed` carries the state
+  // and the aria-label names the ACTION, not the state (the shopping row's
+  // pattern).
+  t.assert(html.indexOf('class="hnp-ing is-have"><button type="button" class="hnp-ing-toggle"') !== -1
+    && html.indexOf('data-hnp-ing-key="rolled oats" aria-pressed="true"') !== -1
+    && /aria-label="Mark Rolled oats as still to buy"/.test(html)
+    && /<span class="hnp-ing-line">Rolled oats<\/span><span class="hnp-ing-state">in your cupboard</.test(html),
+    'an ingredient on the shelf says so, on a row you can tap');
+  t.assert(html.indexOf('class="hnp-ing is-buy"><button type="button" class="hnp-ing-toggle"') !== -1
+    && html.indexOf('data-hnp-ing-key="almonds" aria-pressed="false"') !== -1
+    && /aria-label="Mark Almonds as in your cupboard"/.test(html)
+    && /<span class="hnp-ing-line">Almonds<\/span><span class="hnp-ing-state">to buy</.test(html),
+    'and one that is missing says to buy it, with the action to fix that');
   // The state is a word, not just a colour: the dot changes too, but the label
   // is what a colour-blind reader and a screen reader get.
   t.assert(html.indexOf('in your cupboard') !== -1 && html.indexOf('to buy') !== -1,
     'both states are stated in words');
+
+  // The write goes through the SAME seam the Shopping tab uses, keyed the way
+  // the shelf is keyed — no second notion of "this ingredient".
+  const writes = [];
+  store.setPantryItem = (trip, key, owned) => { writes.push([trip, key, owned]); return true; };
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-ing-key]'
+    ? { getAttribute: (k) => (k === 'data-hnp-ing-key' ? 'almonds' : 'false') } : null) } });
+  t.assert(writes.length === 1 && writes[0][1] === 'almonds' && writes[0][2] === true,
+    'tapping a "to buy" line marks it owned (got ' + JSON.stringify(writes) + ')');
 });
 
 tester.group('the meal pane folds its extra actions into one ⋯ menu', (t) => {
@@ -2941,17 +2960,19 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(/data-hnp-fuel="any"[^>]*aria-pressed="true"/.test(html),
       'the toolbar states the mode, and Any is the default');
     t.assert(html.indexOf('data-hnp-fuel="cold"') !== -1 && html.indexOf('data-hnp-fuel="hot"') !== -1,
-      'Cold soak and Hot are each one tap');
+      'No stove and Stove are each one tap');
     t.assert(html.indexOf('hnp-idea-cook is-hot') !== -1 && html.indexOf('hnp-idea-cook is-cold') !== -1,
       'every row states hot or cold');
-    t.assert(html.indexOf('</span> Cold soak</span>') !== -1 && html.indexOf('</span> Hot</span>') !== -1,
+    // The ROW's own word is Hot/Cold — the meal, not the trip's gear. "Cold
+    // soak" is a technique the filter no longer claims (it is "No stove").
+    t.assert(html.indexOf('</span> Cold</span>') !== -1 && html.indexOf('</span> Hot</span>') !== -1,
       'in words, not colour alone');
 
     const pick = (value) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
       ? { getAttribute: (k) => (k === 'data-hnp-fuel' ? value : null) } : null) } });
     pick('cold');
     t.assert(planBody.innerHTML.indexOf('Miso noodles') === -1 && planBody.innerHTML.indexOf('Overnight oats') !== -1,
-      'Cold soak drops the meal that needs a stove');
+      'No stove drops the meal that needs a stove');
     pick('hot');
     t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1 && planBody.innerHTML.indexOf('Overnight oats') === -1,
       'Hot keeps only the cooked meal');
