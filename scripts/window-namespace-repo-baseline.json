@@ -1776,6 +1776,7 @@
     "src/views/index-shell.html": [
       "MealLibrary",
       "MealPlanner",
+      "MealShoppingList",
       "__bootLog",
       "__buildReport",
       "__logBuildReport",

@@ -46,6 +46,12 @@
  * storing the list itself would create a second copy of "what this trip needs"
  * that goes stale the moment a meal is added or removed.
  *
+ * The DERIVATION is not a panel decision either: it lives in
+ * `js/services/MealShoppingList.mjs`, because the full widget's dashboard mode
+ * states how many items are still to buy and a second implementation would be a
+ * second answer to "how many do I still need". This panel supplies the meals'
+ * locale-aware text and renders the rows; it does not decide what the rows are.
+ *
  * NO `import` statements — GAS include-pipeline gotcha (classic <script>).
  */
 
@@ -73,7 +79,7 @@
   //
   // The locals are declared before the accessors that read them so no call path
   // can ever see `undefined` here.
-  var _loaded = { meals: null, planner: null, scenario: null };
+  var _loaded = { meals: null, planner: null, scenario: null, shopping: null };
   var _engineLoad = 'idle';   // idle | loading | ready | failed
   // Which meal the details pane is showing. Restored per TRIP from
   // `td_hnp_last_meal` (JSON `{ [tripKey]: mealId }`) so reopening a trip lands
@@ -145,6 +151,15 @@
     } catch (_) { /* no bridge → the locally loaded copy */ }
     return _loaded.scenario;
   }
+  // The ONE shopping-list derivation (`js/services/MealShoppingList.mjs`): the
+  // page publishes it beside MealLibrary/MealPlanner for classic consumers, and
+  // `_ensureBridges` imports it when the shell's module block did not run.
+  function _shopping() {
+    try {
+      if (typeof window !== 'undefined' && window.MealShoppingList) return window.MealShoppingList;
+    } catch (_) { /* no bridge → the locally loaded copy */ }
+    return _loaded.shopping;
+  }
 
   // ── Self-healing engine load ─────────────────────────────────────────────
   // Reading the bridges at call time fixed the include-ORDER race, but it left
@@ -165,7 +180,7 @@
    * error but `import(...)` is not.
    */
   function _ensureBridges() {
-    if (_meals() && _planner() && _scenarioBridge()) return;
+    if (_meals() && _planner() && _scenarioBridge() && _shopping()) return;
     if (_engineLoad !== 'idle') return;
     _engineLoad = 'loading';
     var done = function (ok) {
@@ -206,6 +221,13 @@
               temperatures: mod.TEMPERATURES
             };
           }
+          return _shopping() ? null : import('/js/services/MealShoppingList.mjs');
+        })
+        .then(function (mod) {
+          // The shopping list's ONE derivation. Without it the list would have
+          // to be re-derived here, which is the second answer this service
+          // exists to prevent — so the panel waits one repaint instead.
+          if (mod) _loaded.shopping = mod;
           done(true);
         })
         .catch(function () { done(false); });
@@ -767,52 +789,14 @@
       _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
   }
 
-  // Units an ingredient line can lead with. A line whose second token is not
-  // one of these keeps its words (`2 eggs`) instead of being read as
-  // "2 × eggs" with a bogus unit.
-  var _UNITS = {
-    g: 1, gr: 1, gram: 1, grams: 1, kg: 1, mg: 1, ml: 1, l: 1, lt: 1, litre: 1, liter: 1,
-    tbsp: 1, tsp: 1, cup: 1, cups: 1, oz: 1, lb: 1, handful: 1, handfuls: 1, pinch: 1, pinches: 1,
-    clove: 1, cloves: 1, can: 1, cans: 1, tin: 1, tins: 1, slice: 1, slices: 1, packet: 1, packets: 1,
-    sachet: 1, sachets: 1, piece: 1, pieces: 1, scoop: 1, scoops: 1, sheet: 1, sheets: 1, sprig: 1, sprigs: 1,
-  };
+  // The ingredient-line reader, the quantity formatter and the list derivation
+  // that used to live here are `js/services/MealShoppingList.mjs` now: the full
+  // widget states the same "how many to buy" number, and a second copy of the
+  // arithmetic is the disagreement the derived list exists to prevent. The panel
+  // reaches it through `_shopping()` (below) and supplies only what it owns —
+  // the locale-aware meal names and ingredient lines — so nothing about the
+  // rows' arithmetic is a panel decision any more.
 
-  /**
-   * "3 tbsp chia seeds" → `{ qty: 3, unit: 'tbsp', name: 'chia seeds' }`.
-   * Null when the line does not start with a number ("Salt to taste"): those
-   * lines are listed once, unscaled, which is what they mean.
-   */
-  function _parseIngredient(line) {
-    var text = String(line || '').trim();
-    var m = /^(\d+(?:[.,]\d+)?)\s+([^\s]+)\s+(.*)$/.exec(text);
-    if (!m) return null;
-    var qty = Number(String(m[1]).replace(',', '.'));
-    if (!isFinite(qty) || qty <= 0) return null;
-    var unit = String(m[2] || '').toLowerCase();
-    if (!_UNITS[unit]) return null;
-    var name = String(m[3] || '').trim();
-    if (!name) return null;
-    return { qty: qty, unit: unit, name: name };
-  }
-
-  /** 3 → "3", 1.5 → "1.5", 0.333 → "0.33": no trailing zeros, no float noise. */
-  function _fmtQty(n) {
-    var v = Math.round((Number(n) || 0) * 100) / 100;
-    return String(v);
-  }
-
-  /**
-   * Every ingredient line this trip's picks imply, deduped by normalised key and
-   * **scaled by the servings the trip carries**. Two servings of a meal need
-   * twice the oats; three days of the same meal need three times.
-   *
-   * The KEY stays the first raw line's normalised text (the same key the pantry
-   * and shopping maps already store), so an "I own this"/"got it" flag set
-   * before scaling existed still matches. Only the DISPLAY label changes.
-   *
-   * Order is first-seen, which follows the slot order of the plan — so the list
-   * reads breakfast → trail → dinner rather than in library order.
-   */
   /**
    * One meal's ingredient lines, as written (and translated) for the reader.
    *
@@ -854,68 +838,59 @@
     return { total: total, missing: missing };
   }
 
+  /**
+   * The trip's shopping list: every ingredient line its picks imply, scaled by
+   * the servings it carries, plus the lines the user added by hand.
+   *
+   * The derivation is `js/services/MealShoppingList.mjs` — ONE owner, because
+   * the full widget states the same "how many to buy" number and a second copy
+   * would be a second answer. The panel supplies what only it knows: the meals
+   * by id, their locale-aware names and ingredient lines, and the store's own
+   * key normaliser. Nothing here decides what the rows contain.
+   *
+   * An empty array when the service has not arrived yet: the panel is a classic
+   * include and the shell publishes it before any panel mounts, so this is the
+   * partial-boot case only — and a list derived by a second implementation would
+   * be worse than a list that appears one repaint later.
+   */
   function _shopItems(chosen) {
+    var S = _shopping();
+    if (!S || typeof S.deriveShoppingItems !== 'function') return [];
     var M = _meals();
-    var out = [];
-    var byKey = {};
-    var ids = Object.keys(chosen || {});
-    for (var i = 0; i < ids.length; i++) {
-      var meal = _mealById(ids[i]);
-      if (!meal) continue;
-      var servings = Math.max(1, Math.round(Number(chosen[ids[i]]) || 1));
-      var lines = _mealIngredients(meal);
-      for (var j = 0; j < lines.length; j++) {
-        var raw = String(lines[j] || '').trim();
-        if (!raw) continue;
-        var key = '';
-        try { key = M.normalizeItemKey(raw); } catch (_) { key = raw.toLowerCase(); }
-        if (!key) continue;
-        var parsed = _parseIngredient(raw);
-        var hit = byKey[key];
-        if (!hit) {
-          hit = { key: key, meal: _mealName(meal), qty: 0, unit: '', name: raw, parsed: parsed };
-          byKey[key] = hit;
-          out.push(hit);
-        }
-        if (!hit.parsed) continue;
-        hit.qty += hit.parsed.qty * servings;
-      }
-    }
-    for (var k = 0; k < out.length; k++) {
-      var it = out[k];
-      it.label = it.parsed && it.qty > 0
-        ? _fmtQty(it.qty) + ' ' + it.parsed.unit + ' ' + it.parsed.name
-        : it.name;
-    }
-    // …then the lines no meal named: added by hand or by an imported list
-    // (`addExtra`). They are ordinary items from here on — same checkbox, same
-    // aisles, same shelf — so this is the ONE place that has to know they exist.
-    // A line that duplicates a meal's ingredient joins that row instead of
-    // printing twice under two different headings.
-    var seen = {};
-    for (var s = 0; s < out.length; s++) seen[out[s].key] = true;
     var extraMap = {};
     try {
       if (M && typeof M.getExtras === 'function') extraMap = M.getExtras(_tripKey()) || {};
     } catch (_) { extraMap = {}; }
-    var extraKeys = Object.keys(extraMap);
-    for (var x = 0; x < extraKeys.length; x++) {
-      var xk = extraKeys[x];
-      if (!xk || seen[xk]) continue;
-      var rec = extraMap[xk] || {};
-      var xLabel = String(rec.label || xk);
-      out.push({
-        key: xk,
-        label: xLabel,
-        name: xLabel,
-        meal: String(rec.meal || ''),
-        qty: 0,
-        unit: '',
-        parsed: null,
-        extra: true,
-      });
+    try {
+      return S.deriveShoppingItems({
+        chosen: chosen || {},
+        extras: extraMap,
+        mealById: _mealById,
+        ingredientLines: _mealIngredients,
+        mealName: _mealName,
+        normalizeItemKey: (M && typeof M.normalizeItemKey === 'function') ? M.normalizeItemKey : null,
+      }) || [];
+    } catch (_) { return []; }
+  }
+
+  /**
+   * How the list splits — `{ total, toBuy, owned }` — from the SAME service the
+   * widget's dashboard mode counts with. Ownership is the shelf and nothing
+   * else, so "to buy" is literally "the items the pantry does not name".
+   */
+  function _countToBuy(items, pantry) {
+    var S = _shopping();
+    if (S && typeof S.countToBuy === 'function') {
+      try {
+        var c = S.countToBuy(items, pantry);
+        if (c && typeof c.total === 'number') return c;
+      } catch (_) { /* fall through to the plain count */ }
     }
-    return out;
+    // No service (partial boot): count what is here rather than claiming zero.
+    var list = items || [];
+    var owned = 0;
+    for (var i = 0; i < list.length; i++) if (pantry && pantry[list[i].key]) owned++;
+    return { total: list.length, toBuy: list.length - owned, owned: owned };
   }
 
   // ═══ Markup ═══════════════════════════════════════════════════════════════
@@ -2504,8 +2479,12 @@
     // ONE state for "I have this": the shelf. A bought item IS owned, so the
     // list is simply the items not on it — there is no separate check mark that
     // could disagree with the shelf. The two views below are one filter over it.
-    var total = items.length;
-    var ownedCount = have.length;
+    // The counts come from the service's `countToBuy`, the same function the
+    // full widget states its "To buy" number with, so the two surfaces cannot
+    // count differently.
+    var counts = _countToBuy(items, pantry);
+    var total = counts.total;
+    var ownedCount = counts.owned;
     // NO card-head count here: the bar below already states "N / M in your
     // basket" with an accessible name, and the head repeated that sentence one
     // line above it.
@@ -3147,9 +3126,7 @@
       var tripKey = _tripKey();
       var pantry = M ? M.getPantry(tripKey) : {};
       var items = _shopItems(chosen);
-      for (var s = 0; s < items.length; s++) {
-        if (!pantry[items[s].key]) shopLeft++;
-      }
+      shopLeft = _countToBuy(items, pantry).toBuy;
     }
     var tab = function (name, label, badge) {
       var on = (active || 'plan') === name;

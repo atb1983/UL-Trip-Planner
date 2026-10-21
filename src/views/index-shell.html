@@ -2114,6 +2114,17 @@
     import * as MealPlanner from '/js/services/MealPlanner.mjs';
     window.MealLibrary = MealLibrary;
     window.MealPlanner = MealPlanner;
+    // The ONE shopping-list derivation (`src/services/MealShoppingList.mjs`)
+    // published beside the two above for the same reason: the Hydration &
+    // Nutrition panel is a classic include and cannot import it, and a panel
+    // that re-derived the list would be the second answer the service exists to
+    // prevent. It is pure (no storage, no `window`), so there is nothing here to
+    // keep in sync — the panel reads it at CALL time and `_ensureBridges` imports
+    // it if this block never ran. Owner: the meal-planner domain (MealLibrary +
+    // MealPlanner); it lives only for classic includes and goes when the panel
+    // becomes a module.
+    import * as MealShoppingList from '/js/services/MealShoppingList.mjs';
+    window.MealShoppingList = MealShoppingList;
     import '/js/widgets/GearCategoryWidget.mjs';
     import '/js/widgets/GearCategoryFullWidget.mjs';
     import '/js/widgets/TrailTipsWidget.mjs';

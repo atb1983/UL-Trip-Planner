@@ -59,6 +59,14 @@ class Tester {
 const MJS_SRC = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
 const DRAFT_KEY = 'td_shell_designer_draft';
 
+// The shopping list's ONE derivation. The page publishes it beside MealLibrary /
+// MealPlanner before any panel mounts (the shell's module block), so the sandbox
+// gets the REAL service — a test double here would hide exactly the drift the
+// extraction exists to remove.
+const SHOPPING_SRC = fs.readFileSync(
+  path.join(__dirname, '..', 'services', 'MealShoppingList.mjs'), 'utf8')
+  .replace(/^export /gm, '');
+
 const LIBRARY = [
   { id: 'oat', name: 'Oats & nuts', icon: '🥣', grams: 120 },
   { id: 'bar', name: 'Trail bar', icon: '🍫', grams: 60 },
@@ -155,6 +163,19 @@ function loadPanel(opts) {
   Object.keys(opts.globals || {}).forEach(function (key) { sb[key] = opts.globals[key]; });
   sb.globalThis = sb;
   vm.createContext(sb);
+  // The shell's two eateries aside, the panel also needs the shopping-list
+  // service: the production page publishes it in the same module block, so the
+  // harness publishes it too unless a test supplies its own (group 9 drives a
+  // stub to prove the panel has no private copy left).
+  if (!win.MealShoppingList) {
+    vm.runInContext(SHOPPING_SRC, sb, { filename: 'MealShoppingList.mjs' });
+    win.MealShoppingList = {
+      parseIngredient: sb.parseIngredient,
+      fmtQty: sb.fmtQty,
+      deriveShoppingItems: sb.deriveShoppingItems,
+      countToBuy: sb.countToBuy,
+    };
+  }
   vm.runInContext(MJS_SRC, sb, { filename: 'HydrationAndNutritionTrackerPanel.mjs' });
 
   (opts.later || []).forEach((fn) => fn(win));
@@ -3422,6 +3443,48 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(heroMenu.indexOf('data-hnp-export-meals="1"') !== -1 &&
       !/data-hnp-export-meals="1" disabled/.test(heroMenu),
       'and the library export stays available — the library exists without a trip');
+  });
+
+  tester.group('the shopping list is the SERVICE\u2019s derivation, not the panel\u2019s', (t) => {
+    // A stub service that answers a row no ingredient line could produce: if the
+    // panel still derived the list itself, these rows could not appear. This is
+    // the assertion that keeps one arithmetic — the widget's dashboard mode
+    // counts the same list through the same function (E-2).
+    const calls = [];
+    const stub = {
+      deriveShoppingItems(opts) {
+        calls.push(opts);
+        return [{ key: 'stub item', label: '7 kg Stub item', name: '7 kg Stub item', meal: 'Oats & nuts', qty: 7, unit: 'kg', parsed: { qty: 7, unit: 'kg', name: 'Stub item' } }];
+      },
+      countToBuy(items) { return { total: items.length, toBuy: items.length, owned: 0 }; },
+    };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(), MealShoppingList: stub,
+      },
+    });
+    api.mount(mkSlot());
+    const html = api.getContent();
+    t.assert(calls.length > 0, 'the panel asks the service for the list');
+    t.assert(html.indexOf('7 kg Stub item') !== -1,
+      'and renders what the service returned');
+    t.assert(html.indexOf('Rolled oats') === -1,
+      'nothing is derived from the ingredient lines locally any more');
+    t.assert(calls[0] && typeof calls[0].mealById === 'function' &&
+      typeof calls[0].ingredientLines === 'function' &&
+      typeof calls[0].mealName === 'function' &&
+      typeof calls[0].normalizeItemKey === 'function',
+      'the panel supplies the meal resolvers and the store’s OWN normaliser');
+    t.assert(html.indexOf('hnp-tab-count">1<') !== -1,
+      'the Shopping tab’s outstanding count comes from the service’s countToBuy');
+
+    // And the source has no second copy of the arithmetic left.
+    t.assert(!/function _parseIngredient|var _UNITS =/.test(MJS_SRC),
+      'the panel keeps no private parseIngredient / unit table');
+    t.assert(/S\.deriveShoppingItems\(/.test(MJS_SRC),
+      'the panel calls the shared derivation by name');
   });
 
   process.exit(tester.report() ? 0 : 1);
