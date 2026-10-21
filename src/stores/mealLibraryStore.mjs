@@ -30,7 +30,8 @@
  *     favorites: { [mealId]: true },                                     // bundled + user
  *     dismissed: { [mealId]: true },                                     // bundled, "don't offer this"
  *     selection: { [tripKey]: { [mealId]: count } },                     // per trip
- *     pantry:    { [tripKey]: { [itemKey]: true } }                      // what the user has
+ *     pantry:    { [tripKey]: { [itemKey]: true } },                     // what the user has
+ *     extras:    { [tripKey]: { [itemKey]: {label, meal} } }             // items they added
  *   }
  *
  * DISMISSED IS A PREFERENCE, NOT A DELETION
@@ -180,7 +181,7 @@ export function normalizeMeal(raw, idPrefix) {
 }
 
 function emptyState() {
-  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, dismissed: {}, selection: {}, pantry: {}, days: {} };
+  return { version: MEAL_LIBRARY_VERSION, meals: [], favorites: {}, dismissed: {}, selection: {}, pantry: {}, extras: {}, days: {} };
 }
 
 /**
@@ -267,6 +268,28 @@ function readState() {
       if (anyOwned) state.pantry[_str(ptrip, 96)] = shelf;
     }
   }
+  // Shopping lines the user added themselves (an imported list, batteries,
+  // sun cream): the ONE part of a trip's list that is not derived from a meal.
+  // Additive — a document written before this field existed simply has none.
+  if (parsed.extras && typeof parsed.extras === 'object') {
+    for (var xtrip in parsed.extras) {
+      if (!Object.prototype.hasOwnProperty.call(parsed.extras, xtrip)) continue;
+      var bucket = parsed.extras[xtrip];
+      if (!bucket || typeof bucket !== 'object') continue;
+      var keep = {};
+      var anyExtra = false;
+      for (var xkey in bucket) {
+        if (!Object.prototype.hasOwnProperty.call(bucket, xkey)) continue;
+        var rec = bucket[xkey];
+        var label = _str(rec && rec.label ? rec.label : '', 120) || _str(xkey, 120);
+        var itemKey = normalizeItemKey(label) || normalizeItemKey(xkey);
+        if (!itemKey) continue;
+        keep[itemKey] = { label: label, meal: _str(rec && rec.meal ? rec.meal : '', 80) };
+        anyExtra = true;
+      }
+      if (anyExtra) state.extras[_str(xtrip, 96)] = keep;
+    }
+  }
   // MIGRATION: a document written before "bought is ownership" carries a
   // `shopping` map whose 'got' marks were the app's second "have it" state.
   // Every one of them means the user has that item — fold it into the shelf,
@@ -343,6 +366,7 @@ function writeState(state) {
       dismissed: state.dismissed || {},
       selection: state.selection || {},
       pantry: state.pantry || {},
+      extras: state.extras || {},
       days: state.days || {},
     }));
     return true;
@@ -631,15 +655,18 @@ export function adoptTrip(fromKey, toKey) {
   if (!from || !to || from === to) return false;
   var state = readState();
   var sel = state.selection[from] || {};
-  var owned = Object.keys(sel).length > 0 || !!state.days[from] || !!state.pantry[from];
+  var owned = Object.keys(sel).length > 0 || !!state.days[from] ||
+    !!state.pantry[from] || !!state.extras[from];
   if (!owned) return false;
   if (Object.keys(state.selection[to] || {}).length) return false;
   if (sel && Object.keys(sel).length) state.selection[to] = sel;
   if (state.days[from]) state.days[to] = state.days[from];
   if (state.pantry[from]) state.pantry[to] = state.pantry[from];
+  if (state.extras[from]) state.extras[to] = state.extras[from];
   delete state.selection[from];
   delete state.days[from];
   delete state.pantry[from];
+  delete state.extras[from];
   if (!writeState(state)) return false;
   notify({ action: 'adopt', from: from, to: to });
   return true;
@@ -816,7 +843,49 @@ export function setPantryItem(tripKey, item, owned) {
 }
 
 /**
- * Forget everything this trip owns — its picks and its shelf.
+ * The items this trip's list carries that no meal named: added by hand or
+ * imported. `{ [itemKey]: { label, meal } }` — never null.
+ */
+export function getExtras(tripKey) {
+  var bucket = readState().extras[_str(tripKey, 96)];
+  return bucket && typeof bucket === 'object' ? bucket : {};
+}
+
+/**
+ * Add one line to the trip's list. The key is the normalised label, so the same
+ * item added twice (or added by hand and imported) is one row, and a line that
+ * matches a meal ingredient joins THAT row.
+ *
+ * @returns {string} the item key, or '' when the label is unusable
+ */
+export function addExtra(tripKey, label, meal) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  var text = _str(label, 120);
+  var key = normalizeItemKey(text);
+  if (!trip || !text || !key) return '';
+  if (!state.extras[trip]) state.extras[trip] = {};
+  state.extras[trip][key] = { label: text, meal: _str(meal, 80) };
+  if (!writeState(state)) return '';
+  notify({ action: 'extras', trip: trip, item: key, added: true });
+  return key;
+}
+
+/** Remove one added line (the list's own "forget this", not a purchase). */
+export function removeExtra(tripKey, key) {
+  var state = readState();
+  var trip = _str(tripKey, 96);
+  var item = normalizeItemKey(key);
+  if (!trip || !item || !state.extras[trip] || !state.extras[trip][item]) return false;
+  delete state.extras[trip][item];
+  if (!Object.keys(state.extras[trip]).length) delete state.extras[trip];
+  if (!writeState(state)) return false;
+  notify({ action: 'extras', trip: trip, item: item, added: false });
+  return true;
+}
+
+/**
+ * Forget everything this trip owns — its picks, its shelf and its added lines.
  * One call, because they are one decision ("start this trip's food over").
  */
 export function clearTrip(tripKey) {
@@ -826,6 +895,7 @@ export function clearTrip(tripKey) {
   var changed = false;
   if (state.selection[trip]) { delete state.selection[trip]; changed = true; }
   if (state.pantry[trip]) { delete state.pantry[trip]; changed = true; }
+  if (state.extras[trip]) { delete state.extras[trip]; changed = true; }
   if (!changed) return false;
   if (!writeState(state)) return false;
   notify({ action: 'clear', trip: trip });
@@ -844,6 +914,7 @@ export function resetLibrary() {
 export default {
   MEAL_LIBRARY_KEY,
   MEAL_LIBRARY_VERSION,
+  addExtra,
   addMeal,
   adoptTrip,
   clearSelection,
@@ -851,6 +922,7 @@ export default {
   dismissed,
   favorites,
   getDayPlan,
+  getExtras,
   getPantry,
   getSelection,
   isDismissed,
@@ -861,12 +933,13 @@ export default {
   normalizeItemKey,
   normalizeMeal,
   removeAllUserMeals,
+  removeExtra,
   removeMeal,
   resetLibrary,
   restoreDismissed,
+  setDayServings,
   setDismissed,
   setPantryItem,
-  setDayServings,
   setSelectionCount,
   toggleFavorite,
   tripsUsingMeal,
