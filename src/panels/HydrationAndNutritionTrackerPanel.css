@@ -418,6 +418,14 @@
 .hnp-progress-fill{position:absolute;left:0;top:0;bottom:0;width:var(--hnp-pct,0%);border-radius:999px;background:linear-gradient(90deg,#fbbf24,#38bdf8);box-shadow:0 0 10px rgba(56,189,248,.45);transition:width .3s ease}
 .hnp-progress.is-low .hnp-progress-fill{background:linear-gradient(90deg,#f59e0b,#fbbf24);box-shadow:0 0 10px rgba(251,191,36,.4)}
 .hnp-progress.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#22c55e);box-shadow:0 0 10px rgba(52,211,153,.45)}
+/* The shopping list's bar and its caption share ONE line: the caption is the
+   bar's label, not a paragraph under it. The track takes whatever width the
+   caption leaves (it shrinks, so a narrow card keeps the pair on one line
+   instead of wrapping the caption under it), and centring the caption against
+   the 8px track keeps the percentage on the bar's optical middle. */
+.hnp-progress-row{display:flex;align-items:center;gap:9px}
+.hnp-progress-row>.hnp-progress{flex:1 1 auto;min-width:0;margin-bottom:0}
+.hnp-progress-row>.hnp-progress-meta{flex:0 0 auto;margin-top:0}
 /* The bar and its caption were touching (a -3px pull): the percentage read as
    part of the track instead of as its label. A real gap separates them. */
 .hnp-progress-meta{display:flex;align-items:baseline;gap:6px;margin-top:5px}
@@ -464,8 +472,28 @@
 .hnp-servings{width:46px;min-height:30px;margin:0;padding:2px 4px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.2);color:#38bdf8;font:850 12px/1 Sora,Inter,sans-serif;text-align:center;-moz-appearance:textfield}
 .hnp-servings::-webkit-outer-spin-button,.hnp-servings::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .hnp-servings:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-/* ── Shopping list: aisle groups + list actions ─────────────────────────── */
-.hnp-shop-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+/* ── Shopping list: view switch, groups, items ─────────────────────────── */
+/* ONE control row: the view switch states both counts (it IS the summary),
+   and every occasional action — copy, export, import, mark-all, start-over —
+   lives behind the ⋯. As a strip of five equal buttons above the list, the
+   housekeeping was the loudest thing on the card. */
+.hnp-shop-bar{display:flex;align-items:center;gap:7px;margin-top:9px}
+.hnp-shop-switch{display:inline-flex;align-items:center;gap:2px;min-width:0;padding:2px;border-radius:999px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.1)}
+.hnp-shop-seg{display:inline-flex;align-items:center;gap:5px;min-height:28px;margin:0;padding:0 9px;border:0;border-radius:999px;background:none;color:var(--text-secondary,#94a3b8);font:750 10px/1 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s ease,color .15s ease}
+.hnp-shop-seg:hover{color:var(--text-primary,#f8fafc)}
+.hnp-shop-seg[aria-pressed="true"]{background:rgba(56,189,248,.18);color:#e0f2fe}
+.hnp-shop-seg:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+.hnp-shop-seg-n{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:15px;padding:0 4px;border-radius:999px;background:rgba(255,255,255,.08);color:inherit;font:800 9px/1 Sora,Inter,sans-serif}
+.hnp-shop-seg[aria-pressed="true"] .hnp-shop-seg-n{background:rgba(56,189,248,.28)}
+.hnp-shop-more{margin-left:auto}
+.hnp-shop-more .hnp-more-toggle{min-width:34px;min-height:30px}
+/* Opens DOWNWARD: the control row is at the top of the card body, so there is
+   room below it (the row and pane menus open up because they sit at the
+   bottom of a scrolling surface). */
+.hnp-shop-more .hnp-more-list{top:calc(100% + 6px);bottom:auto;min-width:212px}
+/* A menu section heading and an item's leading glyph: two small things that
+   make a menu with two radio groups legible as groups. */
+.hnp-menu-ico{flex:0 0 auto;width:15px;text-align:center;font-size:11px;line-height:1}
 .hnp-shop-group{display:flex;align-items:center;gap:7px;margin:10px 0 4px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-shop-group:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .hnp-shop-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:0}
@@ -483,6 +511,29 @@
 .hnp-progress-of{font:700 10px/1 Sora,Inter,sans-serif;color:var(--text-tertiary,#64748b)}
 .hnp-shop-done{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px;padding:9px 11px;border-radius:9px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.28);color:#bbf7d0;font-size:11px;font-weight:700;line-height:1.4}
 .hnp-shop-done .hnp-btn{margin-left:auto}
+/* ── Tiles (the card's Grid view) ─────────────────────────────────────────
+   The SAME items as the rows, laid out as tiles: each one leads with its
+   aisle glyph, so a list you are shopping reads as pictures as well as words.
+   A tile carries exactly one action, like the row it replaces. */
+.hnp-shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:6px;margin-top:6px}
+.hnp-shop-tile{position:relative;display:flex;min-width:0}
+.hnp-shop-tile-main{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-width:0;min-height:84px;margin:0;padding:9px;border-radius:11px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(150deg,rgba(255,255,255,.05),rgba(255,255,255,.015));color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.hnp-shop-tile-main:hover{border-color:rgba(56,189,248,.4)}
+.hnp-shop-tile-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-shop-tile.is-owned .hnp-shop-tile-main{border-color:rgba(52,211,153,.34);background:rgba(52,211,153,.09)}
+.hnp-shop-tile-ico{font-size:19px;line-height:1}
+.hnp-shop-tile-name{max-width:100%;font:750 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);overflow-wrap:anywhere}
+.hnp-shop-tile-sub{max-width:100%;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:600;line-height:1.3}
+/* The only tile control of its own: an added line can be deleted, and its ✕
+   sits in the corner so it never becomes the whole tile's action. */
+.hnp-shop-tile-x{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:7px;background:rgba(0,0,0,.35);color:var(--text-tertiary,#64748b);font:700 10px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-shop-tile-x:hover{background:rgba(248,113,113,.2);color:#fecaca}
+.hnp-shop-tile-x:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+/* The same ✕ in LIST view: quiet, and only on rows the list can delete. It
+   names its family explicitly: `font` is not inherited, so a button that only
+   sets a size renders in the platform UI font (the font-contract audit). */
+.hnp-btn--x{min-width:28px;padding:4px 6px;font:750 10px/1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b)}
+.hnp-btn--x:hover{color:#fecaca;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.12)}
 /* The item numbers are the pane's headline: tinted tiles with the value in Sora,
    not four grey boxes (same family as the hero's target pills). */
 .hnp-details-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px}
@@ -531,14 +582,11 @@
   .hnp-body--sim>.hnp-card--sim{grid-column:1 / -1;grid-row:1}
   .hnp-body--sim>.hnp-card--plan{grid-column:1;grid-row:2}
   .hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}
-  /* The shopping panel is the same two-column shape as Meals, for its own two
-     jobs: the LIST (aisles to walk, then what is ticked off) on the left and
-     the PANTRY on the right. Side by side they answer "what do I still need"
-     and "what have I already got" without scrolling past one to read the other;
-     stacked, the list comes first because it is the one you act on. */
-  .hnp-card--shop{grid-column:1;grid-row:1}
-  .hnp-card--pantry{grid-column:2;grid-row:1}
-  /* A panel with a single card (the no-picks hint) still spans both columns. */
+  /* The shopping panel is ONE card now (to buy | I have it are views of the
+     same rows), so it takes the full width — the only-child rule below is what
+     spans it. */
+  /* A panel with a single card (the no-picks hint, the shopping list) still
+     spans both columns. */
   .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child{grid-column:1 / -1}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column
@@ -595,6 +643,10 @@
   /* The slot/kind pills are choices, so they take the same touch floor as the
      buttons beside them (the desktop 34px is a mouse-only rhythm). */
   .hnp-pick>label{min-height:44px}
+  /* The list's own controls are thumb targets too: the view switch, its ⋯ and
+     the tiles. */
+  .hnp-shop-seg,.hnp-shop-more .hnp-more-toggle{min-height:44px}
+  .hnp-shop-tile-main{min-height:92px}
 }
 @media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill,.hnp-recipe-caret,.hnp-pick>label{transition:none}}
 

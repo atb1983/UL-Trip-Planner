@@ -970,14 +970,19 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(first).toHaveAttribute('aria-pressed', 'false');
     const name = (await first.locator('.hnp-row-name').innerText()).split('\n')[0].trim();
     await first.click();
-    // Ticking a row IS putting it in the cupboard: there is no separate bought
-    // state, so the row moves to the pantry column and the list loses it.
+    // Ticking a row IS owning it: there is no separate bought state, so the row
+    // leaves "To buy" and joins the "I have it" view — one row, one home.
     await expect(shop.locator('.hnp-row', { hasText: name }),
       'the ticked item leaves the list').toHaveCount(0);
-    await expect(page.locator('#hnp-tab-shop .hnp-card--pantry .hnp-row', { hasText: name }),
-      'and appears on the pantry shelf').toHaveCount(1);
+    await expect(shop.locator('[data-hnp-shop-view="have"] .hnp-shop-seg-n'),
+      'the switch counts it on the shelf side').toHaveText('1');
     const caption = await page.locator('#hnp-tab-shop .hnp-card--shop .hnp-progress-meta').innerText();
-    expect(caption, 'the bar counts what is in the pantry of the total').toMatch(/1\s*\/\s*2/);
+    expect(caption, 'the bar counts what is owned of the total').toMatch(/1\s*\/\s*2/);
+    // …and it is really there, behind the other view.
+    await shop.locator('[data-hnp-shop-view="have"]').click();
+    await expect(shop.locator('.hnp-row', { hasText: name }),
+      'and it is on the “I have it” list').toHaveCount(1);
+    await shop.locator('[data-hnp-shop-view="buy"]').click();
   });
 
   test('the pantry answers “can I make this?” on the plan row', async ({ page }) => {
@@ -997,8 +1002,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const oats = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Rolled oats' }).first();
     // The row itself is also a tick target, so aim at the labelled pill.
     await oats.locator('.hnp-row-acts [data-hnp-own]').click();
-    await expect(page.locator('#hnp-tab-shop .hnp-shop-box--owned'),
-      'the item moves to “already own”').toHaveCount(1);
+    await expect(page.locator('#hnp-tab-shop [data-hnp-shop-view="have"] .hnp-shop-seg-n'),
+      'the item moves to “I have it”').toHaveText('1');
 
     // …and the plan row counts one fewer, without a reload: the chip and the
     // list are the same arithmetic.
@@ -1052,36 +1057,78 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await esCtx.close();
   });
 
-  test('the Shopping tab is two columns: the list and the pantry', async ({ page }) => {
-    // The pantry used to be a GROUP inside the list, so on a real shop you
-    // scrolled past everything you owned to reach the last aisle. It is its own
-    // column now — and on a phone the columns stack, list first. Only a browser
-    // can see that: the markup is identical either way, the container query is
-    // what decides.
+  test('the Shopping tab is ONE card, and its controls fit a phone', async ({ page }) => {
+    // It used to be two columns — the list and a Pantry card of the same items,
+    // which read as two lists that disagreed. One card now, with To buy | I
+    // have it as views; only a browser can measure that the control row, the
+    // progress bar and its caption actually fit one line.
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
     await page.locator('[data-hnp-tab="shop"]').click();
-    await page.waitForSelector('[data-hnp-tabpanel="shop"] .hnp-card--pantry');
+    await page.waitForSelector('[data-hnp-tabpanel="shop"] .hnp-card--shop');
 
     const measure = async () => page.evaluate(() => {
       const panel = document.querySelector('[data-hnp-tabpanel="shop"]');
       const shop = panel.querySelector('.hnp-card--shop');
-      const pantry = panel.querySelector('.hnp-card--pantry');
-      const r = (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width) }; };
-      return { shop: r(shop), pantry: r(pantry), overflow: panel.scrollWidth - panel.clientWidth };
+      const r = (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
+      return {
+        cards: panel.querySelectorAll('.hnp-card').length,
+        pantry: !!panel.querySelector('.hnp-card--pantry'),
+        shop: r(shop), panel: r(panel),
+        bar: r(shop.querySelector('.hnp-progress')),
+        cap: r(shop.querySelector('.hnp-progress-meta')),
+        seg: r(shop.querySelector('.hnp-shop-seg')),
+        more: r(shop.querySelector('[data-hnp-more-toggle]')),
+        overflow: panel.scrollWidth - panel.clientWidth,
+      };
     });
 
     const wide = await measure();
-    expect(wide.pantry.left).toBeGreaterThanOrEqual(wide.shop.right - 2);
-    expect(Math.abs(wide.pantry.top - wide.shop.top)).toBeLessThanOrEqual(4);
-    expect(wide.pantry.w).toBeGreaterThan(120);
+    expect(wide.cards, 'one card, not two').toBe(1);
+    expect(wide.pantry, 'and no Pantry card').toBe(false);
+    expect(wide.shop.w, 'the card fills the sheet instead of leaving a column empty')
+      .toBeGreaterThan(wide.panel.w - 40);
+    expect(wide.more.left, 'the ⋯ closes the control row')
+      .toBeGreaterThan(wide.seg.right);
+    expect(Math.abs(wide.bar.top + wide.bar.h / 2 - (wide.cap.top + wide.cap.h / 2)),
+      'the bar and its caption share one line').toBeLessThanOrEqual(4);
     expect(wide.overflow).toBeLessThanOrEqual(1);
 
     await page.setViewportSize({ width: 375, height: 800 });
     await page.waitForTimeout(400);
     const narrow = await measure();
-    expect(narrow.pantry.top).toBeGreaterThanOrEqual(narrow.shop.bottom - 2);
-    expect(narrow.overflow).toBeLessThanOrEqual(1);
+    expect(narrow.more.top, 'the switch and the ⋯ stay on one line')
+      .toBeLessThan(narrow.seg.bottom);
+    expect(narrow.seg.top).toBeLessThan(narrow.more.bottom);
+    expect(narrow.bar.w, 'the track is still a readable length').toBeGreaterThan(80);
+    expect(narrow.overflow, 'nothing runs off a phone').toBeLessThanOrEqual(1);
+  });
+
+  test('the list’s ⋯ orders by meal and lays the list out as tiles', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+    await page.locator('[data-hnp-tab="shop"]').click();
+    const shop = page.locator('#hnp-tab-shop .hnp-card--shop');
+    const toggle = shop.locator('[data-hnp-more-toggle]');
+    await toggle.click();
+    const menu = shop.locator('[data-hnp-more-list]');
+    await expect(menu, '⋯ opens the menu').toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu.locator('[data-hnp-copy-list]')).toBeVisible();
+    await expect(menu.locator('[data-hnp-export-list]')).toBeVisible();
+    await expect(menu.locator('[data-hnp-shop-import]')).toBeVisible();
+
+    await menu.locator('[data-hnp-shop-groupby="meal"]').click();
+    await expect(menu, 'the menu closes on the choice').toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(shop.locator('.hnp-shop-group-name').first(),
+      'the headings name meals now').not.toHaveText(/Dry goods|Produce|Other/);
+
+    await toggle.click();
+    await menu.locator('[data-hnp-shop-layout="grid"]').click();
+    await expect(shop.locator('.hnp-shop-grid')).toBeVisible();
+    await expect(shop.locator('.hnp-shop-tile').first(), 'the same items, as tiles').toBeVisible();
+    await expect(shop.locator('.hnp-row--shop'), 'and not printed twice').toHaveCount(0);
   });
 
   test('the compact widget states the same meal progress as the panel', async ({ page }) => {

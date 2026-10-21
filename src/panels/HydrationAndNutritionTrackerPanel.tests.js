@@ -84,6 +84,9 @@ function mkMealLibrary(overrides) {
     setDismissed() { return true; },
     restoreDismissed() { return 0; },
     setSelectionCount() {}, setPantryItem() {}, clearTrip() {},
+    // The shopping list's added lines (an imported list, batteries). Defaults
+    // are empty so a test opts in by overriding them.
+    getExtras() { return {}; }, addExtra() { return ''; }, removeExtra() { return false; },
   }, overrides || {});
 }
 
@@ -187,6 +190,24 @@ function mkSlot(opts) {
     closest() { return null; },
   };
   return slot;
+}
+
+/** Click one of the panel's delegated controls: its selector and the attribute
+ *  value the handler reads back. Every other `closest()` answers null, so the
+ *  click can only be claimed by the control under test. */
+function clickAttr(slot, sel, attr, value) {
+  slot.clickHandler({
+    target: {
+      closest: (s) => (s === sel ? { getAttribute: (k) => (k === attr ? value : null) } : null),
+    },
+  });
+}
+
+/** The shopping card's own markup (the shop tab is the last one rendered). */
+function shopCardOf(api) {
+  const html = api.getContent();
+  const at = html.indexOf('hnp-card--shop');
+  return at === -1 ? '' : html.slice(at);
 }
 
 function emptyStates(html) {
@@ -707,6 +728,14 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   t.assert(/gap:13px/.test(rule('hnp-hero')), 'the hero icon, copy and pills sit 13px apart');
   t.assert(/gap:6px/.test(rule('hnp-hero-stats')), 'the hero pills are 6px apart, not the primitive 12px');
   t.assert(/padding:11px 12px/.test(rule('hnp-card')), 'cards carry their own padding');
+  // The list's bar STATES the ratio, so its caption belongs beside it: the
+  // track takes the leftover width and the caption is centred against it.
+  t.assert(/display:flex/.test(rule('hnp-progress-row')),
+    'the progress bar and its caption share one row');
+  t.assert(/\.hnp-progress-row>\.hnp-progress\{[^}]*flex:1 1 auto/.test(css),
+    'the track takes the width the caption leaves (and can shrink on a phone)');
+  t.assert(/\.hnp-progress-row>\.hnp-progress-meta\{[^}]*margin-top:0/.test(css),
+    'the caption loses its stacked margin inside the row');
   t.assert(/margin-top:10px/.test(rule('hnp-foot')), 'the footer block is separated from the last card');
   t.assert(/margin-top:11px/.test(rule('hnp-footnote--inset')), 'the inset footnote is separated from the last row');
   // Two MEASURED overflow defects, pinned so they cannot come back: an `auto`
@@ -1133,11 +1162,14 @@ tester.group('the clear action lives at the bottom of the \u201cOn this trip\u20
     'the hero\u2019s \u22ef menu is gone: a destructive action does not hide behind a glyph');
   t.assert(/data-hnp-collapse-all="1"/.test(html) === false && /data-hnp-expand-all="1"/.test(html) === false,
     'and nothing else took its place: Collapse/Expand all stay retired');
-  // The group-by control lives in the plan's own toolbar — a view of the plan,
-  // not a setting that belongs in a menu.
-  t.assert(html.indexOf('role="menuitemradio"') === -1 &&
-    /data-hnp-menu-item[^>]*data-hnp-groupby/.test(html) === false,
-    'the menu no longer carries the view switch');
+  // The plan's group-by control lives in the plan's own toolbar — a view of the
+  // plan, not a setting that belongs in a menu. (The SHOPPING card's menu does
+  // carry one, for its own list; that is a different surface.)
+  const planStart = html.indexOf('id="hnp-card-plan"');
+  const planEnd = html.indexOf('id="hnp-card-', planStart + 10);
+  const planCard = html.slice(planStart, planEnd === -1 ? html.length : planEnd);
+  t.assert(planCard.indexOf('role="menuitemradio"') === -1,
+    'the plan card\u2019s group-by is not a menu item');
   t.assert(html.indexOf('data-hnp-open-gear') === -1,
     'the Gear pack hero button is gone (the pack has its own panels)');
   t.assert(html.indexOf('class="hnp-foot"') === -1,
@@ -1960,11 +1992,12 @@ tester.group('the shopping list groups by aisle and can bulk-act', (t) => {
   });
 });
 
-tester.group('the shopping tab is two columns: the list and the pantry', (t) => {
-  // The shelf used to be a group INSIDE the list, between the aisles and the
-  // ticked-off rows — the one part of the shop a user had to scroll past to
-  // reach the last aisle. It is its own column now, beside the list, the same
-  // shape the Meals tab uses for plan | picks.
+tester.group('the shopping list is ONE card with two views of the same rows', (t) => {
+  // It used to be two cards — the list, and a "Pantry" column of the same
+  // items. Two columns of one fact read as two lists that disagreed, and made
+  // "pantry" a second name for "already have it" on a surface that is, from top
+  // to bottom, a shopping list. To buy | I have it are views over the SAME
+  // rows, so ticking an item moves it across instead of printing it twice.
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
   store.getPantry = () => ({ almonds: true });
@@ -1972,75 +2005,168 @@ tester.group('the shopping tab is two columns: the list and the pantry', (t) => 
     storage: withTrip(),
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
-  const html = api.getContent();
-  const shopAt = html.indexOf('hnp-card--shop');
-  const pantryAt = html.indexOf('hnp-card--pantry');
-  t.assert(shopAt !== -1 && pantryAt !== -1, 'the tab renders two cards (list + pantry)');
-  t.assert(shopAt < pantryAt, 'the list comes first — it is the column you act on');
-  const shopHtml = html.slice(shopAt, pantryAt);
-  const pantryHtml = html.slice(pantryAt);
-  t.assert(/hnp-card-title">Pantry</.test(pantryHtml), 'the second column is titled Pantry');
-  // ONE count, in the group heading — the card head used to repeat it.
-  t.assert(/hnp-shop-group-name">In your cupboard<\/span><span class="hnp-shop-group-count">1</.test(pantryHtml),
-    'and counts what is on the shelf');
-  t.assert(/hnp-card-meta/.test(pantryHtml) === false, 'without a second copy of the count in the head');
-  t.assert(pantryHtml.indexOf('Almonds') !== -1, 'the owned ingredient is in the pantry column');
-  t.assert(shopHtml.indexOf('Almonds') === -1, 'and no longer among the ones to buy');
-  t.assert(pantryHtml.indexOf('data-hnp-own="almonds"') !== -1 && pantryHtml.indexOf('Put back') !== -1,
-    'its row keeps its one action (put it back on the list)');
-  t.assert(shopHtml.indexOf('Rolled oats') !== -1, 'the un-owned ingredient stays on the list');
+  const slot = mkSlot();
+  api.mount(slot);
+  const shop = shopCardOf(api);
+  t.assert(shop !== '', 'the tab is a shopping card');
+  t.assert(shop.indexOf('hnp-card--pantry') === -1 && shop.indexOf('hnp-card-title">Pantry<') === -1,
+    'with no second "Pantry" card to disagree with it');
+  t.assert(/data-hnp-shop-view="buy" aria-pressed="true"/.test(shop), 'it opens on To buy');
+  t.assert(/data-hnp-shop-view="have" aria-pressed="false"/.test(shop), 'with the shelf one tap away');
+  // The switch IS the summary: each side states its count.
+  t.assert(/hnp-shop-seg-lbl">To buy<\/span><span class="hnp-shop-seg-n">1</.test(shop),
+    'the switch states how many are left to buy');
+  t.assert(/hnp-shop-seg-lbl">I have it<\/span><span class="hnp-shop-seg-n">1</.test(shop),
+    'and how many are already owned');
+  t.assert(shop.indexOf('Rolled oats') !== -1 && shop.indexOf('Almonds') === -1,
+    'To buy lists only what is missing');
 
-  // An empty shelf says how to fill it rather than leaving a blank column.
+  clickAttr(slot, '[data-hnp-shop-view]', 'data-hnp-shop-view', 'have');
+  const have = shopCardOf(api);
+  t.assert(/data-hnp-shop-view="have" aria-pressed="true"/.test(have), 'the switch lands on I have it');
+  t.assert(have.indexOf('Almonds') !== -1 && have.indexOf('Rolled oats') === -1,
+    'and the owned row IS the list now — one row, one home');
+  t.assert(have.indexOf('In your cupboard') !== -1 && have.indexOf('Put back') !== -1,
+    'it says where the row is and keeps its one action (put it back)');
+
+  // An empty shelf names the action that fills it; a fully-owned list is a DONE
+  // list with the one undo it needs. Neither state is a blank card.
   const empty = mkRichLibrary({});
   empty.getSelection = () => ({ u_1: 1 });
-  const emptyHtml = loadPanel({
+  const emptyPanel = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: empty, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
-  }).api.getContent();
-  t.assert(emptyHtml.indexOf('hnp-card--pantry') !== -1, 'the pantry column is there even when empty');
-  t.assert(emptyHtml.indexOf('Nothing here yet') !== -1 && emptyHtml.indexOf('I own this') !== -1,
-    'and it names the action that fills it');
+  });
+  const emptySlot = mkSlot();
+  emptyPanel.api.mount(emptySlot);
+  clickAttr(emptySlot, '[data-hnp-shop-view]', 'data-hnp-shop-view', 'have');
+  const emptyShop = shopCardOf(emptyPanel.api);
+  t.assert(emptyShop.indexOf('Nothing here yet') !== -1, 'an empty shelf says so');
+  t.assert(emptyShop.indexOf('To buy') !== -1, 'and points at the view that fills it');
 
-  // Everything owned: a DONE list, not a toolbar over nothing.
-  const allOwned = mkRichLibrary({});
-  allOwned.getSelection = () => ({ u_1: 1 });
-  allOwned.getPantry = () => ({ 'rolled oats': true, almonds: true });
-  const allHtml = loadPanel({
+  const owned = mkRichLibrary({});
+  owned.getSelection = () => ({ u_1: 1 });
+  owned.getPantry = () => ({ 'rolled oats': true, almonds: true });
+  const ownedShop = shopCardOf(loadPanel({
     storage: withTrip(),
-    bridges: { MealLibrary: allOwned, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
-  }).api.getContent();
-  const allShop = allHtml.slice(allHtml.indexOf('hnp-card--shop'), allHtml.indexOf('hnp-card--pantry'));
-  t.assert(allShop.indexOf('Everything on this list is in your pantry') !== -1,
-    'a fully-owned list says so instead of showing an empty shop');
-  t.assert(allShop.indexOf('data-hnp-reset-shop="1"') !== -1, 'and offers a way to start over');
-  t.assert(allShop.indexOf('data-hnp-buy-all') === -1, 'with no list actions over an empty shop');
+    bridges: { MealLibrary: owned, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  }).api);
+  t.assert(ownedShop.indexOf('hnp-shop-done') !== -1 && ownedShop.indexOf('You have everything on this list.') !== -1,
+    'a fully-owned list states that instead of showing an empty shop');
+  t.assert(ownedShop.indexOf('data-hnp-reset-shop="1"') !== -1, 'and offers a way to start over');
+  t.assert(ownedShop.indexOf('data-hnp-buy-all') === -1, 'with no "mark all bought" over an empty shop');
 });
 
-tester.group('a bought item lands on the pantry shelf — the only "have it" state', (t) => {
-  // A purchase is ownership, and the store has ONE map for it. The bug this
-  // pins: the list said "1 of 1 bought" while the Pantry card still said
-  // "Nothing here yet" — one fact with two answers.
+tester.group('copy, export, import and the view controls live behind one ⋯', (t) => {
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
-  store.getPantry = () => ({ 'rolled oats': true });
+  store.getPantry = () => ({ almonds: true });
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
-  const html = api.getContent();
-  const shopHtml = html.slice(html.indexOf('hnp-card--shop'), html.indexOf('hnp-card--pantry'));
-  const pantryHtml = html.slice(html.indexOf('hnp-card--pantry'));
+  const shop = shopCardOf(api);
+  t.assert(shop.indexOf('hnp-shop-tools') === -1, 'the strip of equal-weight buttons is gone');
+  t.assert(/class="hnp-shop-bar"/.test(shop) && /data-hnp-more-toggle="1"/.test(shop),
+    'one bar carries the view switch and one disclosure');
+  const menuAt = shop.indexOf('data-hnp-more-list');
+  const menu = menuAt === -1 ? '' : shop.slice(menuAt, shop.indexOf('data-hnp-shop-file', menuAt));
+  t.assert(menuAt !== -1 && /role="menu" hidden/.test(menu), 'the menu renders closed');
+  ['data-hnp-copy-list', 'data-hnp-export-list', 'data-hnp-shop-import'].forEach((attr) => {
+    t.assert(menu.indexOf(attr) !== -1, 'the menu carries ' + attr);
+  });
+  t.assert(/aria-checked="true" data-hnp-shop-groupby="aisle"/.test(menu), 'Aisles is the checked order');
+  t.assert(/aria-checked="false" data-hnp-shop-groupby="meal"/.test(menu), 'By meal is one choice away');
+  t.assert(/aria-checked="true" data-hnp-shop-layout="list"/.test(menu), 'rows are the checked layout');
+  t.assert(/aria-checked="false" data-hnp-shop-layout="grid"/.test(menu), 'and tiles are the alternative');
+  t.assert(menu.indexOf('data-hnp-buy-all="1"') !== -1, 'mark-all is there while something is left to buy');
+  t.assert(menu.indexOf('data-hnp-reset-shop="1"') !== -1, 'start-over is there while something is owned');
+  t.assert(menu.indexOf('role="menuitem"') !== -1, 'the actions are menu items, not a second toolbar');
+  t.assert(shop.indexOf('data-hnp-shop-file="1"') !== -1 && /accept="[^"]*\.txt/.test(shop),
+    'the import has a real file input that accepts a plain list as well as CSV');
+  t.assert(/aria-label="More list actions"/.test(shop), 'the ⋯ names itself for a screen reader');
+});
 
-  t.assert(shopHtml.indexOf('Rolled oats') === -1, 'the owned row is not repeated in the list column');
-  t.assert(pantryHtml.indexOf('Rolled oats') !== -1, 'it is on the shelf');
-  t.assert(/hnp-card-title">Pantry</.test(pantryHtml) && /hnp-shop-group-count">1</.test(pantryHtml),
-    'the shelf counts it');
-  t.assert(pantryHtml.indexOf('data-hnp-own="rolled oats"') !== -1 && pantryHtml.indexOf('Put back') !== -1,
-    'with its one action: put it back on the list');
-  t.assert(html.indexOf('hnp-card-title">Bought<') === -1, 'there is no Bought group to disagree with');
-  t.assert(html.indexOf('data-hnp-got') === -1, 'and no bought checkbox besides the shelf');
-  t.assert(html.indexOf('Shopping list / Pantry') !== -1,
-    'the tab is named for the two cards it opens');
+tester.group('the list groups by meal, and lays out as tiles', (t) => {
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1, bar: 1 });
+  const planner = Object.assign(mkMealPlanner(), {
+    mealText(meal, locale, kind) {
+      if (kind === 'name') return meal.name || (meal.en && meal.en.name) || '';
+      if (kind === 'ingredients') return meal.id === 'bar' ? ['Trail mix'] : ['Rolled oats', 'Almonds'];
+      return [];
+    },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: planner, HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  t.assert(shopCardOf(api).indexOf('hnp-shop-group-name">Dry goods<') !== -1,
+    'Aisles is the default order (rolled oats are dry goods)');
+
+  clickAttr(slot, '[data-hnp-shop-groupby]', 'data-hnp-shop-groupby', 'meal');
+  const byMeal = shopCardOf(api);
+  t.assert(/hnp-shop-group-name">My curry</.test(byMeal), 'by meal, the first group is the meal that asked');
+  t.assert(byMeal.indexOf('hnp-shop-group-name">Trail bar<') !== -1, 'and the second meal gets its own');
+  t.assert(byMeal.indexOf('hnp-shop-group-name">Dry goods<') === -1, 'the aisle headings step aside');
+
+  clickAttr(slot, '[data-hnp-shop-layout]', 'data-hnp-shop-layout', 'grid');
+  const tiles = shopCardOf(api);
+  t.assert(/class="hnp-shop-grid"/.test(tiles) && /class="hnp-shop-tile/.test(tiles),
+    'Grid lays the same items out as tiles');
+  t.assert(tiles.indexOf('hnp-row--shop') === -1, 'and the row markup is not rendered beside them');
+  t.assert(/data-hnp-own="rolled oats"[^>]*aria-pressed="false"/.test(tiles),
+    'a tile carries the same one action as its row');
+});
+
+tester.group('an imported list becomes ordinary rows, not a second list', (t) => {
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  const added = [];
+  store.addExtra = (trip, label, meal) => { added.push([label, meal]); return label.toLowerCase(); };
+  store.getExtras = () => ({ batteries: { label: 'Batteries', meal: '' } });
+  const toasts = [];
+  const globals = {
+    FileReader: function () {
+      const self = this;
+      this.readAsText = function (file) {
+        self.result = file.__text || '';
+        if (typeof self.onload === 'function') self.onload();
+      };
+    },
+  };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store,
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalShowToast: (msg) => toasts.push(msg),
+    },
+    globals,
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  // What the box has to swallow: the export's own header, an added line with a
+  // tick and a meal, a quoted label with a comma inside it, and plain lines.
+  const text = 'item,for meal,status\n'
+    + '\u2610 Batteries — My curry\n'
+    + '"Olive oil, extra virgin",\n'
+    + 'Tent stakes\n';
+  const fileEl = { files: [{ size: text.length, name: 'list.csv', __text: text }], value: '' };
+  slot.handlers.change({ target: { closest: (sel) => (sel === '[data-hnp-shop-file]' ? fileEl : null) } });
+
+  t.assert(added.length === 3, 'three lines are added (the header is not) — got ' + JSON.stringify(added));
+  t.assert(added[0][0] === 'Batteries' && added[0][1] === 'My curry',
+    'a ticked line keeps its item and the meal it names');
+  t.assert(added[1][0] === 'Olive oil, extra virgin', 'a quoted cell is not cut at its comma');
+  t.assert(added[2][0] === 'Tent stakes' && added[2][1] === '', 'a plain line is an item with no meal');
+  t.assert(toasts.length === 1 && toasts[0].indexOf('Added 3 items to the list') !== -1,
+    'the import says what it added (got ' + JSON.stringify(toasts) + ')');
+  t.assert(shopCardOf(api).indexOf('Batteries') !== -1 && shopCardOf(api).indexOf('Added by you') !== -1,
+    'and the added line is an ordinary row on the list');
 });
 
 tester.group('the shopping list shows progress and ticks off from the row itself', (t) => {
@@ -2052,10 +2178,13 @@ tester.group('the shopping list shows progress and ticks off from the row itself
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  t.assert(/class="hnp-progress"/.test(html) && html.indexOf('aria-label="1 of 2 items in your pantry"') !== -1,
+  t.assert(/class="hnp-progress"/.test(html) && html.indexOf('aria-label="1 of 2 items in your basket"') !== -1,
     'the list states its progress as a bar with an accessible name (got ' + html.slice(html.indexOf('hnp-progress'), html.indexOf('hnp-progress') + 160) + ')');
   t.assert(/hnp-progress-pct">1<span class="hnp-progress-of"> \/ 2</.test(html),
-    'the bar caption is what is in the pantry of the total, not a bare percentage');
+    'the bar caption is what is in the basket of the total, not a bare percentage');
+  t.assert(/class="hnp-progress-row">[\s\S]*?class="hnp-progress[ "]/.test(html) &&
+    /class="hnp-progress-row">[\s\S]*?class="hnp-progress-meta"/.test(html),
+    'the bar and its caption are one row, not a bar with a paragraph under it');
   t.assert(/class="hnp-shop-main" data-hnp-own="almonds" aria-pressed="false"/.test(html),
     'the item itself is the toggle (icon + name), so ticking is not aimed at a far-edge pill');
   t.assert(/hnp-shop-box/.test(html), 'the row carries a checkbox-shaped target');
@@ -2074,7 +2203,7 @@ tester.group('a fully owned list says so and can start over', (t) => {
   const slot = mkSlot();
   api.mount(slot);
   const html = api.getContent();
-  t.assert(html.indexOf('hnp-shop-done') !== -1 && html.indexOf('Everything on this list is in your pantry.') !== -1,
+  t.assert(html.indexOf('hnp-shop-done') !== -1 && html.indexOf('You have everything on this list.') !== -1,
     'the all-owned state is stated instead of an empty aisle list');
   t.assert(html.indexOf('data-hnp-reset-shop="1"') !== -1, 'and it offers a way back');
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-reset-shop]' ? {} : null) } });
@@ -2094,7 +2223,9 @@ tester.group('an owned item can be put back on the list', (t) => {
   });
   const slot = mkSlot();
   api.mount(slot);
-  const html = api.getContent();
+  // The owned rows live in the "I have it" view; the card opens on "To buy".
+  clickAttr(slot, '[data-hnp-shop-view]', 'data-hnp-shop-view', 'have');
+  const html = shopCardOf(api);
   t.assert(html.indexOf('In your cupboard — not on the list') !== -1, 'the owned row explains why it is out of the way');
   t.assert(/data-hnp-own="almonds" aria-pressed="true"/.test(html), 'and its control reads as pressed');
   t.assert(html.indexOf('Put back') !== -1, 'the owned row says what the click will do');
