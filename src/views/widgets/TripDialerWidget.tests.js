@@ -5859,6 +5859,118 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
       'a brief that cannot be measured renders nothing (0% is not a measurement)');
   });
 
+  /**
+   * D-2: `resupply_plan`.
+   *
+   * The card exists because the estimate cannot remind you mid-trip that a leg
+   * needs more water than you can physically carry. Everything it says comes
+   * from the engine's own `resupply` object — and the copy must say WHICH plan
+   * it is showing, because `source: 'derived'` means the app split the trip
+   * itself, not the user.
+   */
+  await tester.group('resupply_plan: a leg you cannot carry is named, with its own plan', (t) => {
+    const i18n = minimalI18nDict();
+    const now = Date.now();
+    const activeTrip = {
+      origin: 'Yosemite', destination: 'Half Dome',
+      startDate: new Date(now - 86400000).toISOString(),
+      endDate: new Date(now + 2 * 86400000).toISOString(),
+      nights: 2, durationDays: 3,
+    };
+    const resultWith = (resupply) => ({
+      totalWater: 6.4, totalCalories: 7200, electrolytes: 12, foodKg: 2.1,
+      tripDays: 3, protein: 120, resupply: resupply,
+    });
+    // The carousel is one-at-a-time, so the fixture walks EVERY position and
+    // the assertions read the union: "absent" must mean absent from the feed.
+    function activeUnion(calc) {
+      const lsMock = {
+        _store: {
+          td_shell_designer_draft: JSON.stringify(activeTrip),
+          td_gear_checklist: JSON.stringify({ Tent: true }),
+          // The deployment marker is what makes `detectPhase` answer 'active'
+          // (the same marker the Active Trip canvas writes on deploy).
+          mission_deployed_at: new Date(now - 3600000).toISOString(),
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+      sb.sandbox.window.HydrationScenarioCalculator = calc;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const props = { draft: activeTrip, span: 2 };
+      sb.sandbox.window.mountTripDialerWidget(slot, props);
+      const counter = /tp-sug-counter[^>]*>\s*1 of (\d+)</.exec(slot._innerHTML);
+      const total = counter ? parseInt(counter[1], 10) : 1;
+      let union = '';
+      let resupplyIndex = -1;
+      for (let i = 0; i < total; i++) {
+        slot._tpSugIndex = i;
+        sb.sandbox.window.mountTripDialerWidget(slot, props);
+        union += slot._innerHTML;
+        if (slot._innerHTML.indexOf('tp-sug-resupply') !== -1) resupplyIndex = i;
+      }
+      // The slot holds only the LAST page, so the card's own action is looked
+      // up with the carousel parked on the page that holds it.
+      if (resupplyIndex >= 0) {
+        slot._tpSugIndex = resupplyIndex;
+        sb.sandbox.window.mountTripDialerWidget(slot, props);
+      }
+      return { union, slot, sb };
+    }
+    const calc = (resupply) => ({
+      tripDraftScenario: function (d) { return d || {}; },
+      calculate: function () { return resultWith(resupply); },
+    });
+    const shortSupply = {
+      numLegs: 3, days: 3, source: 'user',
+      waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5,
+      waterPerLegL: 2.1, foodPerLegKg: 0.7,
+      legsNeedingResupply: [
+        { leg: 1, days: 1, waterShortfallL: 1.1, foodShortfallKg: 0, nextStopLabel: 'Little Yosemite' },
+        { leg: 2, days: 1, waterShortfallL: 1.3, foodShortfallKg: 0.2, nextStopLabel: 'Sunrise Lakes' },
+      ],
+      totalResupplyPoints: 2,
+    };
+
+    const user = activeUnion(calc(shortSupply));
+    t.assert(user.union.indexOf('id="tp-sug-resupply"') !== -1, 'a short leg raises the resupply card');
+    t.assert(user.union.indexOf('Carry limit 3 L · 1.5 kg') !== -1 &&
+      user.union.indexOf('gather 2.4 L') !== -1,
+      'it states the carry limit and the total the legs need gathered');
+    t.assert(user.union.indexOf('between your resupply stops') !== -1,
+      'with the user’s own stops, it says so');
+    t.assert(user.union.indexOf('Food is short by 0.2 kg too.') !== -1,
+      'and names a food shortfall when one exists');
+
+    // Derived: the app split the trip itself — the copy must not present that
+    // split as the user's choice.
+    const derived = activeUnion(calc(Object.assign({}, shortSupply, { source: 'derived' })));
+    t.assert(derived.union.indexOf('the legs we split this trip into') !== -1 &&
+      derived.union.indexOf('between your resupply stops') === -1,
+      'a derived plan is stated as the app’s, and offers the way to make it theirs');
+
+    // No shortfall at all: every leg fits, so there is nothing to plan.
+    const fits = activeUnion(calc(Object.assign({}, shortSupply, { legsNeedingResupply: [] })));
+    t.assert(fits.union.indexOf('tp-sug-resupply') === -1,
+      'a trip whose legs all fit is not given a resupply card');
+
+    // No scenario bridge: no card, never a fabricated one.
+    const noSeam = activeUnion({});
+    t.assert(noSeam.union.indexOf('tp-sug-resupply') === -1,
+      'no engine, no card');
+
+    // The action goes to the panel that owns the plan.
+    const action = user.slot.querySelector('#tp-act-resupply');
+    t.assert(action && action._handlers && action._handlers.click && action._handlers.click.length > 0,
+      'the action is wired');
+    action._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(user.sb.sandbox.window._openedPanels.indexOf('hydration-and-nutrition') !== -1,
+      'Resupply plan opens the Hydration & Nutrition panel');
+  });
+
   return tester.report();
 }
 
