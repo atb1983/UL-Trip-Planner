@@ -254,6 +254,15 @@ function assert(condition, message) {
     '7 days is 26.6L (got ' + week.tripDays + ' days / ' + week.totalWater + 'L)');
   assert(Math.abs((week.totalWater / 7) - 3.8) < 0.05,
     'which is ~3.8L a day, the per-day figure the resupply legs work in (got ' + (week.totalWater / 7).toFixed(2) + ')');
+  // …and that per-day figure rides the RESULT. A check-in card that compared
+  // one day's log against `totalWater` would report "behind" on every day of a
+  // long trip, so the division is the service's, not each surface's.
+  assert(Math.abs(week.waterPerDay - (week.totalWater / 7)) < 0.02,
+    'waterPerDay is the trip total over its days (got ' + week.waterPerDay + ' vs ' + (week.totalWater / 7).toFixed(2) + ')');
+  assert(Math.abs(week.foodPerDay - (week.foodKg / 7)) < 0.02,
+    'and foodPerDay divides the same way (got ' + week.foodPerDay + ' vs ' + (week.foodKg / 7).toFixed(2) + ')');
+  assert(week.waterPerDay < week.totalWater,
+    'a per-day figure that equals the trip total is the bug it exists to prevent');
 
   // The "per hour" pace divides by the trip's own clock, not by the day window —
   // otherwise a week of demand would report as one 12h day's rate.
