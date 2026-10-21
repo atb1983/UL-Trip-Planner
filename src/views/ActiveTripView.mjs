@@ -14343,6 +14343,25 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         durationDays: _archDays,
       };
     }
+    // THE PACKED BASE WEIGHT, from the pack itself (grams, carry only).
+    //
+    // Achievements and stats asked for a `baseWeight` the archive never wrote,
+    // so `_extractBaseWeight` fell through to `missionParams.packWeight` — the kg
+    // figure the user TYPED in the Trip Designer before the trip. `gear_minimalist`
+    // (≤ 3.0 kg) and `ul_pioneer` (≤ 4.5 kg) were therefore awarded against a form
+    // field rather than against what was carried. The number is already computed
+    // once for the hero BPW chip and the "CONFIRM GEAR PACK (x KG)" label, so the
+    // archive records that figure instead of deriving a fourth one.
+    //
+    // Read BEFORE the teardown: `atArchiveCompletedTrip` composes the entry while
+    // the checklist and the live result still exist, and `atClearActiveTripState`
+    // wipes both immediately after. A pre-built entry (the JournalView path) is
+    // normally already past the trip, so `atComputeBpwG()` answers 0 there and the
+    // field is simply absent — the readers' legacy chain then applies.
+    try {
+      var _archBpwG = atComputeBpwG();
+      if (_archBpwG > 0) logEntry.baseWeightG = Math.round(_archBpwG);
+    } catch (_) { /* no pack state left — omit the field rather than write 0 */ }
     // Embed the LIVE per-day journal (td_active_trip_journal — the
     // JournalService day-state the user wrote during the trip). The
     // canonical AT_JOURNAL_KEY is wiped by atClearActiveTripState right

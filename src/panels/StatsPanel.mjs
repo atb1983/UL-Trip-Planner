@@ -54,6 +54,28 @@ function _spTripKm(rec, fallback) {
  * TF.23 surface uses, so a missing module degrades the panel's units and never
  * its content.
  */
+// Trip base weight in KG — the SAME chain the two repositories read
+// (`AchievementRepository` / `UserStatsRepository._extractBaseWeight`).
+//
+// This panel had its own two-field read, so it printed 0 kg for every trip the
+// archive recorded properly (an archived entry has no `baseWeight` field; the
+// packed figure now lives in `baseWeightG`, and the legacy fallback lives under
+// `missionParams`) — "avg base weight 0" beside a badge awarded on 4.2 kg.
+// One precedence rule, three readers: packed grams, then the archived kg fields,
+// then the designer's typed goal.
+function _spBaseWeightKg(lg) {
+  if (!lg) return 0;
+  var packedG = Number(lg.baseWeightG
+    || (lg.missionParams && lg.missionParams.baseWeightG));
+  if (isFinite(packedG) && packedG > 0) return packedG / 1000;
+  if (typeof lg.baseWeight === 'number') return lg.baseWeight;
+  if (typeof lg.packWeight === 'number') return lg.packWeight;
+  var mp = lg.missionParams || {};
+  if (typeof mp.baseWeight === 'number') return mp.baseWeight;
+  if (typeof mp.packWeight === 'number') return mp.packWeight;
+  return 0;
+}
+
 function _spDist(km) {
   var n = Number(km);
   if (!isFinite(n)) return String(km == null ? '' : km);
@@ -443,8 +465,7 @@ function _spDist(km) {
         var days = (typeof lg.durationDays === 'number') ? lg.durationDays
           : (typeof lg.days === 'number' ? lg.days
           : ((lg.overnight || lg.isOvernight) ? 2 : 1));
-        var weight = (typeof lg.baseWeight === 'number') ? lg.baseWeight
-          : (typeof lg.packWeight === 'number' ? lg.packWeight : 0);
+        var weight = _spBaseWeightKg(lg);
         var d = lg.date || lg.timestamp || lg.startTs || lg.completedAt;
         calcKm += km;
         calcElev += elev;

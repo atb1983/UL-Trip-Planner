@@ -115,6 +115,12 @@ function _usrKm(rec, fallback) {
   /** Pick the base pack weight from a log doc. */
   function _extractBaseWeight(log) {
     if (!log) return 0;
+    // The packed figure the archive records (grams, carry only) outranks the
+    // designer's typed kg goal — see AchievementRepository._extractBaseWeight;
+    // the two readers must answer the same number for the same entry, or the
+    // average on this panel disagrees with the badge earned beside it.
+    var packedG = _safeNum(log.baseWeightG || (log.missionParams && log.missionParams.baseWeightG));
+    if (packedG > 0) return packedG / 1000;
     return _safeNum(log.baseWeight || log.packWeight || (log.missionParams && log.missionParams.baseWeight) || (log.missionParams && log.missionParams.packWeight) || 0);
   }
 

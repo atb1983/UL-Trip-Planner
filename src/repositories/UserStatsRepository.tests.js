@@ -100,6 +100,25 @@ var t = (function () {
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Group 3b — the average reads the PACKED base weight, like the badges
+// ═══════════════════════════════════════════════════════════════════════════
+
+(function () {
+  // `baseWeightG` is what the archive now writes from the pack (grams, carry
+  // only). The typed goal in `missionParams.packWeight` is the documented
+  // fallback for entries archived before the field existed — never the first
+  // answer, or this panel's average disagrees with the badge earned beside it.
+  var logs = [
+    { km: 10, baseWeightG: 4200, missionParams: { packWeight: 5.4 }, timestamp: '2025-04-01T00:00:00Z' },
+    { km: 10, missionParams: { packWeight: 3.6 }, timestamp: '2025-04-02T00:00:00Z' },
+  ];
+  var r = repo.computeFromLogs(logs);
+  // (4.2 + 3.6) / 2 = 3.9
+  t.assert(r.avgBaseWeight === 3.9,
+    'packed grams win over the typed goal, and a legacy entry still counts (got ' + r.avgBaseWeight + ')');
+})();
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Group 4 — computeFromLogs with multiple trips (aggregation)
 // ═══════════════════════════════════════════════════════════════════════════
 

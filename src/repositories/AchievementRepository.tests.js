@@ -347,6 +347,37 @@ var t = (function () {
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════
+// Group 14b — the badges measure the PACKED base weight, not the typed goal
+// ═══════════════════════════════════════════════════════════════════════════
+
+(function () {
+  // The archive writes `baseWeightG` (grams, carry only) from the pack itself.
+  // `missionParams.packWeight` is the kg figure the user typed in the Trip
+  // Designer before the trip, so a 5.2 kg goal beside a 4.2 kg pack awarded
+  // `ul_pioneer` only because the goal happened to be under the line — and a
+  // 2.0 kg goal beside a 6 kg pack awarded `gear_minimalist` for a wish.
+  var packed = [{ km: 5, baseWeightG: 4200, missionParams: { packWeight: 5.2 }, timestamp: '2025-08-20T00:00:00Z' }];
+  var r = repo.computeFromLogs(packed);
+  var byId = function (id) { return r.find(function (b) { return b.id === id; }); };
+  t.assert(byId('ul_pioneer').earned, 'ul_pioneer earned on the PACKED 4.2 kg (≤ 4.5)');
+  t.assert(!byId('gear_minimalist').earned,
+    'gear_minimalist NOT earned — the pack is 4.2 kg even though the typed goal said 5.2');
+
+  var goal = [{ km: 5, baseWeightG: 6100, missionParams: { packWeight: 2.0 }, timestamp: '2025-08-21T00:00:00Z' }];
+  var g = repo.computeFromLogs(goal);
+  var byIdG = function (id) { return g.find(function (b) { return b.id === id; }); };
+  t.assert(!byIdG('gear_minimalist').earned && !byIdG('ul_pioneer').earned,
+    'a 2.0 kg TYPED GOAL does not win a badge for a 6.1 kg pack');
+
+  // An entry archived before `baseWeightG` existed keeps the legacy chain — the
+  // stored number is read as it always was, never reinterpreted.
+  var legacy = [{ km: 5, missionParams: { packWeight: 2.9 }, timestamp: '2025-08-22T00:00:00Z' }];
+  var l = repo.computeFromLogs(legacy);
+  t.assert(l.find(function (b) { return b.id === 'gear_minimalist'; }).earned,
+    'a legacy entry still earns gear_minimalist from its archived packWeight');
+})();
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Group 15 — new badge: night_owl (explicit overnight flag)
 // ═══════════════════════════════════════════════════════════════════════════
 

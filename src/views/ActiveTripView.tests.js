@@ -14507,6 +14507,64 @@ tester.group('Group 36a2 — archived entry carries the real distance/ascent/day
     'atResolveTripSummaryDraft flattens the archived facts (real stats survive the teardown, got ' + JSON.stringify(summaryDraft && { d: summaryDraft.distance, dd: summaryDraft.durationDays }) + ')');
 });
 
+// ─── Group 36a2b: the archive records the PACKED base weight, not the typed goal ───
+// Achievements read `baseWeight` and, when it was absent (always, for an
+// archived trip), fell through to `missionParams.packWeight` — the kg the user
+// typed in the Trip Designer. `gear_minimalist` / `ul_pioneer` were therefore
+// awarded against a form field. The archive now writes the pack's own carry-only
+// figure (`atComputeBpwG`, grams) before the teardown wipes the pack state.
+tester.group('Group 36a2b — archived entry carries the real PACKED base weight (grams)', function () {
+  var lsStore = {};
+  var ls = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(lsStore, k) ? lsStore[k] : null; },
+    setItem: function (k, v) { lsStore[k] = String(v); },
+    removeItem: function (k) { delete lsStore[k]; },
+  };
+  var sbWindow = {
+    localStorage: ls,
+    __lsStore: lsStore,
+    __atListenerRegistered: false,
+    globalShellMode: null,
+    globalRightInspector: null,
+    i18nDict: null,
+    addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    // The typed goal lives on the draft (packWeight is the Designer field); the
+    // packed figure must come from the pack, not from it.
+    lastApiResult: {
+      origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00',
+      totalList: [
+        { name: 'Tent', weight: 1200, weightType: 'carry' },
+        { name: 'Puffy Jacket', weight: 400, weightType: 'worn' },
+        { name: 'Fuel Canister', weight: 300, weightType: 'consumable' },
+      ],
+    },
+    journalRepo: { save: function () {} },
+    globalUpdateTripUI: function () {},
+    globalShowPanel: function () {},
+    globalShowToast: function () {},
+  };
+  var sb = runOrchestratorInSandbox(sbWindow);
+  ls.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'Hike', startDate: '2026-08-01T08:00:00', durationDays: 2, packWeight: 5.4 }));
+  ls.setItem('td_gear_checklist', JSON.stringify({ Tent: true, 'Puffy Jacket': true, 'Fuel Canister': true }));
+  ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  ls.setItem('is_mission_locked', 'true');
+  ls.setItem('mission_deployed_at', String(Date.now()));
+  sb.window.globalFinishMission();
+
+  var logs = JSON.parse(ls.getItem('mission_history_logs') || '[]');
+  var entry = logs[0];
+  tester.assert(entry && entry.baseWeightG === 1200,
+    'the archived entry carries the packed CARRY weight in grams, worn and consumables excluded (got '
+      + (entry && entry.baseWeightG) + ')');
+  // No kg field is fabricated beside it: an entry archived now has ONE base-weight
+  // reading, in grams, so a reader cannot silently pick a different quantity.
+  tester.assert(entry && entry.baseWeight === undefined && entry.packWeight === undefined,
+    'the entry writes no kg base-weight field beside the packed figure (got '
+      + JSON.stringify({ bw: entry && entry.baseWeight, pw: entry && entry.packWeight }) + ')');
+});
+
 // ─── Group 36a3: partial drafts (coords-only origin / empty activity) MUST archive ───
 // User report: a trip with origin = raw coordinates and activity = ''
 // deployed and ran fine (the deployed view renders via atReadRawTripDraft)

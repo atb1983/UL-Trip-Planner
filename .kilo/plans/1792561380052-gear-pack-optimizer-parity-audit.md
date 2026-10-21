@@ -841,6 +841,7 @@ pinned by a test that fails on the old code; "partial" rows name what is still m
 | **1.10 (W4)** | The closet-drift subsystem looks the closet up through a normalised index (`_closetByKey` / `_closetItemFor`), and the "lighter alternative" exclusion set is the checklist's own normalised key set — so a decorated checklist key (`'Puffy Jacket 🧥'` vs closet `'Puffy Jacket'`) no longer hides a weight edit, leaves a ghost uncleared forever, or lets the scan name a packed row as its own replacement | `GearPackCore.tests.js`: the baseline records 450 g under the decorated key, the edit to 380 g is reported with both readings, and a ghost whose item is now in the closet is reported **and** dropped from the store |
 | **1.11** | `_gearMode()` validates on **read** (unknown value → `manual`, legacy `balanced` → `recommended`), matching `_setGearMode` | `GearPackCore.tests.js` |
 | **1.13 (G, H, H′)** | The three surfaces that rendered `totalWt` under a "base weight" name now say **"Total packed"** (mini preview, summary row, inspector hero + stat row), and the full card's hero carries a visible `widget.gearWeightFull.totalPacked` label (EN + ES) | `PackWeightSummaryWidget.tests.js`: "Total packed" present, `base weight` absent from the rendered card |
+| **1.12 (B2/B3)** | The archive records the **packed** base weight (`baseWeightG`, grams, carry only — the same `atComputeBpwG()` the hero BPW chip uses) before teardown wipes the pack state; both `_extractBaseWeight` readers prefer it (÷1000) and fall back to the documented legacy chain; `StatsPanel` reads the same chain through one helper instead of its own two-field read | `ActiveTripView.tests.js` 36a2b: the entry is `baseWeightG: 1200` for a 1,200 g carry row beside 400 g worn + 300 g consumable, with no kg field invented; `AchievementRepository.tests.js` 14b: a 4.2 kg pack earns `ul_pioneer` but **not** `gear_minimalist` even though the typed goal says 5.2 kg, and a 2.0 kg goal cannot win a badge for a 6.1 kg pack; `UserStatsRepository.tests.js` 3b + `panel-content.tests.js`: the average is 3.9 from `baseWeightG` + a legacy `packWeight`, not 0.0 |
 | **G5** | `td_gear_pack_snapshot`, `td_gear_pack_template`, `td_gear_pack_template_autoload` are in the gate's `OWNED_GEAR_KEYS` — owner-only access, so the growth gate now measures them | `npm run audit:gear-storage-ownership` exits 0; `audit-gear-storage-ownership.tests.js` 14/14 |
 | **G6** | The "no window globals" test is a real assertion: it enumerates every `window.*` write and pins the allowlist to the one documented seam (`__tdTripShapeFacts`). Mutation-proved: injecting a second write fails the new assertion, and the old regex (no `m` flag, `||` short-circuit) reported "clean" for the same input | `GearPackCore.tests.js` — "the only window global core publishes is the documented __tdTripShapeFacts seam" |
 
@@ -878,6 +879,12 @@ real-date phrase). None of the three files is in this slice's diff.
 served copies are not rebuilt. `npm run build` is deliberately left to the last change on the
 tree, so it is not run here.
 
-- **Phase 1.12, 1.14; Phases 2–5.** Untouched. 1.12 (archive the real packed base weight so achievements stop measuring the designer's kg goal) is the next correctness slice — it spans `atComposeArchiveEntry`, both `_extractBaseWeight` readers and `StatsPanel`, and needs a migration note for entries already archived.
-  It is also the one remaining item where the fix changes an AWARDED BADGE's basis, so it wants
-  its own commit and a note in `docs/` about which entries keep the goal-based reading.
+**1.12 data contract (migration + rollback).** `mission_history_logs[].baseWeightG` is a new
+optional field, **grams, carry only, absent when nothing was packed**. Readers: `baseWeightG` → the
+pre-existing `baseWeight` / `packWeight` chain, in kg — so every entry archived before this change
+keeps resolving exactly as it did, and no stored number is reinterpreted. Rollback is deleting the
+writer: the field is additive and no reader requires it. Because the fallback IS the typed designer
+goal, a badge earned on a pre-`baseWeightG` entry keeps its goal-based basis; only new entries are
+measured on the pack. No backfill is attempted (the pack state is gone by design at teardown).
+
+- **Phase 1.14; Phases 2–5.** Untouched.
