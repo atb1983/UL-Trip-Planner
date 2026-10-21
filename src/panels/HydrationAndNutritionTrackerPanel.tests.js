@@ -2851,6 +2851,67 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(toasts[0] && toasts[0][1] === 'error', 'as an error, not a success toast');
   });
 
+  tester.group('the pack verdict for the derived rows reads the bridge, and offers no control', (t) => {
+    // The strip is a READER: the mode switch lives in the full planner, so a
+    // button here would be a second writer of a switch this card only mirrors.
+    // It also has to paint at all — it read `window.GearPackCore` (nothing
+    // publishes it) and so never rendered.
+    const ROWS = [{ name: 'Water Carry 1.0L' }, { name: 'Food Rations 0.28kg' }, { name: 'Electrolyte Tabs x2' }];
+    const seen = [];
+    const mkBridge = (verdict) => ({
+      addMealRow() { return { changed: true }; },
+      hasRow() { return false; },
+      planSyncState(rows) { seen.push(rows); return verdict; },
+    });
+    const scenario = Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } });
+    const mkStrip = (verdict) => {
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenario,
+          globalIsPluginEnabled() { return true; },
+          gearPackChecklistProgress: mkBridge(verdict),
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      const at = slot._html.indexOf('hnp-pack-sync');
+      if (at === -1) return '';
+      return slot._html.slice(at, slot._html.indexOf('hnp-pack-chip', at) + 200);
+    };
+
+    const auto = mkStrip({ mode: 'AUTO', total: 3, present: 3, packed: 1, added: true });
+    t.assert(auto.indexOf('Gear Pack sync') !== -1, 'the strip paints on the picks card');
+    t.assert(auto.indexOf('Water Carry 1.0L · Food Rations 0.28kg · Electrolyte Tabs x2') !== -1,
+      'naming the rows the plan derives');
+    t.assert(auto.indexOf('Already added · 1 of 3 packed') !== -1,
+      'and the pack\u2019s own verdict (got ' + auto.slice(0, 400) + ')');
+    t.assert(auto.indexOf('is-auto') !== -1 && auto.indexOf('AUTO') !== -1, 'with the mode in words');
+    t.assert(auto.indexOf('<button') === -1, 'and no control \u2014 the planner owns the switch');
+    t.assert(seen[0] && seen[0].length === 3 && seen[0][0].name === 'Water Carry 1.0L',
+      'the rows reach the OWNER, never a local count');
+
+    // MANUAL is the user\u2019s own list: state both numbers instead of claiming
+    // the plan added rows it did not.
+    const manual = mkStrip({ mode: 'MANUAL', total: 3, present: 2, packed: 1, added: false });
+    t.assert(manual.indexOf('is-manual') !== -1 && manual.indexOf('MANUAL') !== -1, 'MANUAL states its mode');
+    t.assert(manual.indexOf('In your checklist · 2 of 3 · 1 packed') !== -1,
+      'and what the checklist actually holds (got ' + manual.slice(0, 400) + ')');
+    t.assert(manual.indexOf('Already added') === -1, 'without claiming the plan wrote them');
+
+    // No bridge → no strip (rather than a strip asserting the plan added rows).
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    const bare = mkSlot();
+    api.mount(bare);
+    t.assert(bare._html.indexOf('hnp-pack-sync') === -1, 'no pack bridge, no verdict');
+  });
+
   // ── Cooking mode: cold soak vs hot, and every row says which ───────────────
   tester.group('the plan scopes to cold-soak or hot, and every row states which', (t) => {
     const hotMeal = { id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150, icon: '🍜' };

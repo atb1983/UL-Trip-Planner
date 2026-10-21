@@ -12331,6 +12331,33 @@ async function runTests() {
     t.assert(ghosts2['Pack curry'] && ghosts2['Pack curry'].wt === 1200,
       'and the weight it weighs from moves with the plan (got '
         + JSON.stringify(ghosts2['Pack curry'] && ghosts2['Pack curry'].wt) + ')');
+
+    // The plan→pack VERDICT, on the same bridge: the planner's "Gear Pack sync"
+    // strip is an inlined include too, and its `window.GearPackCore` read was
+    // dead for the same reason — so the mode/counts it states come from here.
+    t.assert(typeof bridge.planSyncState === 'function', 'and the verdict for the plan-derived rows');
+    // A name the sandbox resolves as a global (the REAL Core source is injected
+    // here) but the module forgot to import is invisible to every call above and
+    // throws only in the browser — where the bridge's catch turned it into
+    // `null` and the strip silently disappeared. Pin the import itself.
+    t.assert(/import \{[^}]*\bgearPackPlanSyncState\b[^}]*\} from '[^']*GearPackCore\.mjs'/.test(mjsSrc),
+      'and the verdict function is really IMPORTED, not resolved from the harness\u2019s injection');
+    const verdict = bridge.planSyncState([{ name: 'Water Carry 1.0L' }, { name: 'Food Rations 0.28kg' }]);
+    t.assert(verdict && verdict.mode === 'AUTO', 'answers the stored mode (AUTO by default)');
+    t.assert(verdict && verdict.total === 2 && verdict.present === 0 && verdict.packed === 0,
+      'and counts the rows it was handed (got ' + JSON.stringify(verdict) + ')');
+    const sbMode = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbMode.sandbox);
+    const verdict2 = sbMode.sandbox.window.gearPackChecklistProgress
+      .planSyncState([{ name: 'Water Carry 1.0L' }, { name: 'Food Rations 0.28kg' }]);
+    t.assert(verdict2.mode === 'MANUAL' && verdict2.present === 1 && verdict2.packed === 1,
+      'and reads the checklist the pack actually holds (got ' + JSON.stringify(verdict2) + ')');
   });
 
   await tester.group('Pack All packs the checklist, never the whole gear closet', (t) => {
