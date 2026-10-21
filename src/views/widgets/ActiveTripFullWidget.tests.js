@@ -2677,6 +2677,83 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       + btn.getAttribute('aria-pressed') + ', label="' + btn.getAttribute('aria-label') + '")');
   });
 
+  // ── the used-state READ is normalized, like the packed read already is ────
+  // The decision is stored under the CHECKLIST's spelling ('Puffy Jacket 🧥');
+  // the pane lists the item under its own name ('Puffy Jacket'). A raw
+  // `usedState[item.name]` lookup missed the decorated key, so the Dead Weight
+  // audit reported 0 g for an item the rows below it showed as unused.
+  await tester.group('active trip: dead weight audit reads decorated used-state keys', (t) => {
+    function mountWith(used) {
+      const sb = buildSandbox({
+        storage: {
+          'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+          'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Puffy Jacket 🧥': true }),
+          'td_gear_used_state': JSON.stringify(used),
+        },
+      });
+      sb.sandbox.window.lastApiResult = {
+        totalList: [
+          { name: 'Tent', category: 'Shelter', weight: 1800 },
+          { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        ],
+      };
+      sb.sandbox.window.weatherData = {
+        sunriseRaw: 1750000000,
+        sunsetRaw: 1750050000,
+        current: { temp: 18, condition: 'Clear', wind: 10 },
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return slot._innerHTML;
+    }
+
+    const html = mountWith({ 'Puffy Jacket 🧥': false });
+    t.assert(/id="atf-g-dead">450 g</.test(html),
+      'a decision stored under the decorated checklist key reaches the tile (got: '
+        + (html.match(/id="atf-g-dead">[^<]*/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('450 g (1 unused)') !== -1,
+      'and the status line counts the same item once');
+
+    // The carve-out matters as much as the match: a value that is not a
+    // boolean is not a decision, so it must not be reported as dead weight.
+    const junk = mountWith({ 'Puffy Jacket 🧥': 'false' });
+    t.assert(junk.indexOf('id="atf-g-dead"') === -1,
+      'a non-boolean used value is undecided, not 450 g of dead weight (got: '
+        + (junk.match(/id="atf-g-dead">[^<]*/) || ['none'])[0] + ')');
+  });
+
+  // ── the deploy summary's weight comes from the pack's ONE seam ───────────
+  await tester.group('active trip: gear rows read the pack\'s typed weight override', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_gear_pack_weight_overrides': JSON.stringify({ Tent: 900 }),
+      },
+    });
+    sb.sandbox.window.lastApiResult = {
+      totalList: [{ name: 'Tent', category: 'Shelter', weight: 1800 }],
+    };
+    sb.sandbox.window.weatherData = {
+      sunriseRaw: 1750000000,
+      sunsetRaw: 1750050000,
+      current: { temp: 18, condition: 'Clear', wind: 10 },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    // The row used to read `it.weight || it.weightG` raw, so the weight the
+    // user typed into the gear pack applied everywhere except the deploy
+    // summary — the same pack weighing two amounts depending on the card.
+    t.assert(/data-weight="900" data-type="[^"]*" data-name="Tent"/.test(html),
+      'the row carries the typed override, not the item\'s own weight (got: '
+        + (html.match(/data-weight="[^"]*" data-type="[^"]*" data-name="Tent"/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('data-weight="1800"') === -1,
+      'and the superseded 1,800 g reading is gone');
+  });
+
   // ── 2026-09 audit pass: correctness + briefing-parity additions ──────────
   await tester.group('completed trip: badge + gear tab become a Pack Report, no stale checklist actions', (t) => {
     const sb = buildSandbox({

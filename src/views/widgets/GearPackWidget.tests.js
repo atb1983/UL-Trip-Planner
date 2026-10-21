@@ -13121,6 +13121,45 @@ async function runTests() {
       'the closet-sync prompt fires at most once per item per session');
   });
 
+  await tester.group('weight override: a cleared (0 g) entry is deleted, never stored, and never offered to the closet', (t) => {
+    // The write path stored `Number(grams) || 0`, so a cleared picker left a 0
+    // in the override map: a value the READ side ignores (its `> 0` guard), that
+    // looks in the JSON like a decision, and that used to trigger the closet-sync
+    // prompt offering to overwrite a real closet weight with 0 g.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 1200 }]),
+        'td_gear_pack_weight_overrides': JSON.stringify({ 'Tent': 999 }),
+      },
+    });
+    let dialogOpts = null;
+    sb.sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogOpts = opts; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    slot._els['[data-gp-weight-overlay]'] = {
+      hidden: false,
+      removeAttribute: function () {},
+      setAttribute: function () {},
+      querySelector: function (sel) { return sel === '[data-gp-weight-num]' ? { value: '0' } : null; },
+    };
+    const card = slot._card;
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          if (sel === '.gp-weight') return { getAttribute: function (a) { return a === 'data-gp-wt-name' ? 'Tent' : '1200'; } };
+          return null;
+        },
+      },
+    });
+    card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-weight-confirm]' ? { getAttribute: function () { return null; } } : null; } } });
+    const ovrs = JSON.parse(sb.storage['td_gear_pack_weight_overrides'] || '{}');
+    t.assert(ovrs['Tent'] === undefined,
+      'a 0 g confirm CLEARS the entry instead of storing 0 (got ' + JSON.stringify(ovrs) + ')');
+    t.assert(dialogOpts === null,
+      'and it offers no closet sync — there is no pack number to reconcile');
+  });
+
   await tester.group('ghost add-to-closet: reuse ghost name + delete ghost map entry immediately', (t) => {
     // Ghost rows (packed NOT-IN-CLOSET placeholders) offer "+ Add to Closet"
     // in the popover instead of Edit, and the save callback clears the ghost

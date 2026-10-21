@@ -40,7 +40,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -326,13 +326,23 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // so the two never drift apart.
   function _commitWeightOverride(slotEl, props, wName, gramsC) {
     if (!wName) return;
+    var grams = Number(gramsC);
     var wOver = _getWeightOverrides();
-    wOver[wName] = Number(gramsC) || 0;
+    // The same `> 0` rule the READ side applies (gearResolvedWeight ignores a
+    // zero/negative override), enforced at the WRITE so the junk never lands:
+    // a stored 0 is not a weight, and it used to sit in the map re-overriding
+    // nothing while looking, in the JSON, like a decision the user made.
+    // Clearing an existing entry is the honest semantics for a cleared input.
+    if (!isFinite(grams) || grams <= 0) delete wOver[_checklistKeyFor(wOver, wName)];
+    else wOver[_checklistKeyFor(wOver, wName)] = grams;
     _setWeightOverrides(wOver);
     _closeWeightPicker(slotEl);
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
-    _offerClosetWeightSync(slotEl, props, wName, Number(gramsC) || 0);
+    // No sync offer for a CLEARED override: there is no pack number to reconcile
+    // the closet with, and the old `|| 0` prompt asked the user to overwrite a
+    // real closet weight with 0 g.
+    if (isFinite(grams) && grams > 0) _offerClosetWeightSync(slotEl, props, wName, grams);
   }
   var _swapActiveItem = null;
   var _swapTriggerEl = null;
@@ -2451,7 +2461,15 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // NOT-IN-CLOSET badge on it, and these rows are exactly that — packed
       // placeholders with nothing in the closet behind them. Built without the
       // flag they read as owned gear and told the reader the opposite.
-      list.push({ name: ghostName, item: ghostName, _ghost: true, weight: (ghostRows[ghostName] && Number(ghostRows[ghostName].wt)) || 0, category: ghostRows[ghostName] && ghostRows[ghostName].cat });
+      // Same weight rule as Core's merge path (`_ghostWeight`): a placeholder
+      // stored without a `wt` keeps the engine's estimate here instead of
+      // reading 0 g on one surface and 350 g on the next.
+      var ghostEntry = ghostRows[ghostName];
+      list.push({
+        name: ghostName, item: ghostName, _ghost: true,
+        weight: _ghostWeight(ghostEntry, ghostName, ghostEntry && ghostEntry.sub),
+        category: ghostEntry && ghostEntry.cat
+      });
     }
     return {
       items: list,

@@ -17308,6 +17308,9 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   }
 
   // One flagged item on the trail (450 g, as the snapshot records it).
+  // Written under the LEGACY field spelling on purpose: documents from the
+  // build before the kg unit was put in the name are still in localStorage, and
+  // the read accepts both (same number, unit-suffixed name written from now on).
   const dwSb = makeCompleteSandbox();
   dwSb.window.localStorage.setItem('td_active_trip_dead_weight_audit',
     JSON.stringify({ items: ['Puffy Jacket'], deadWeight: 0.45 }));
@@ -17346,7 +17349,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // the fix must not make every trip look outstanding.
   const cleanSb = makeCompleteSandbox();
   cleanSb.window.localStorage.setItem('td_active_trip_dead_weight_audit',
-    JSON.stringify({ items: [], deadWeight: 0 }));
+    JSON.stringify({ items: [], deadWeightKg: 0 }));
   const cleanCards = mkWrapCards();
   const cleanBinds = {};
   cleanSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(cleanCards), cleanBinds));

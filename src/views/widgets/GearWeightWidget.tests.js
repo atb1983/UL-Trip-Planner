@@ -363,6 +363,49 @@ async function runTests() {
       'the BPW hero still counts the carry bar only — a worn ghost never inflates it');
   });
 
+  await tester.group('a TYPED weight override moves this card\'s segments', (t) => {
+    // The card read `item.weight` directly, so a weight the user typed into the
+    // gear pack applied on every other surface and was silently dropped here —
+    // the same pack weighed two different amounts depending on which card you
+    // looked at. gearResolvedWeight is the one seam (typed override → row weight
+    // → engine estimate).
+    function mountWith(overrides) {
+      const sb = buildSandbox({
+        lastApiResult: {
+          totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }],
+        },
+        storage: {
+          'td_gear_checklist': JSON.stringify({ Tent: true }),
+          'td_gear_packed_missing': JSON.stringify({}),
+          'td_gear_pack_weight_overrides': JSON.stringify(overrides),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearWeightWidget(slot);
+      return slot._innerHTML;
+    }
+    const barValue = (html, label) => {
+      const at = html.indexOf(label);
+      if (at === -1) return '';
+      const m = html.slice(at, at + 400).match(/([0-9,]+) g<\/span>/);
+      return m ? m[1] : '';
+    };
+
+    const html = mountWith({ 'Tent': 900 });
+    t.assert(barValue(html, 'Packable Base') === '900',
+      'the typed override reaches the carry bar (got ' + barValue(html, 'Packable Base') + ' g)');
+    t.assert(html.indexOf('>0.90</span><span class="gw-bpw-unit">kg</span>') !== -1,
+      'and the BPW hero, which measures the same carry grams');
+
+    // A zero or negative override is not a usable weight; the seam falls
+    // through to the row's own (the sibling readers guard on `> 0` too).
+    const junk = mountWith({ 'Tent': 0 });
+    t.assert(barValue(junk, 'Packable Base') === '1,200',
+      'a 0 override falls through to the row weight, never zeroes the pack (got '
+        + barValue(junk, 'Packable Base') + ' g)');
+  });
+
   // The reported regression: a PACKED derived row carries no ghost. Pack All
   // deliberately never ghosts the plan-derived rows (a ghost rendered them
   // twice), so the checklist entry plus the mount's PUBLICATION are their only

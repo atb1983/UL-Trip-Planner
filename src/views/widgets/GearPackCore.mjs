@@ -814,7 +814,11 @@ function _ghostRow(name, entry) {
         // lets `resolveCategory` file the row correctly; a category without this
         // half is the state that rendered everything as Clothing.
         subcategory: gSubKept ? gCat + '>' + gSubKept : undefined,
-        weight: (gd && Number(gd.wt)) || 0, _name: gk, _ghost: true, packed: true,
+        // THE ghost weight rule, not a raw field read. `(gd && Number(gd.wt)) || 0`
+        // made a placeholder written without a `wt` read 0 g here and the engine's
+        // estimate elsewhere (_ghostRow / _ghostWeight), so the same NOT-IN-CLOSET
+        // row weighed two different amounts depending on which path merged it.
+        weight: _ghostWeight(gd, gk, gSubKept), _name: gk, _ghost: true, packed: true,
         // The Counts-As travels WITH the ghost. Without it a packed NOT-IN-CLOSET
         // row is unconditionally 🎒 Carry: the reader picked Worn or Consumed on
         // the recommendation row, packing promoted the row to a ghost, and the
@@ -1521,6 +1525,37 @@ function _ghostRow(name, entry) {
   function _packedKeyHas(packedKeys, name) {
     var key = _normGearName(name);
     return !!key && !!packedKeys && packedKeys[key] === true;
+  }
+
+  // The USED/UNUSED decisions, re-keyed through the same normaliser the write
+  // path uses — the normalised twin of _packedKeySet. `_toggleUsedState` stores
+  // the decision under the CHECKLIST's spelling ('Puffy Jacket 🧥'); a reader
+  // that asks `used[name]` with the row's display name ('Puffy Jacket') gets
+  // `undefined`, and `undefined === false` is false, so a row the user marked
+  // unused is counted as not-dead: the Dead Weight tile read 0 g while the row
+  // beside it said unused. Build the index once per render and ask through
+  // _usedKeyValue — never reopen the raw key space at a new call site.
+  //
+  // Only BOOLEAN values enter the index. `false` is the only value that means
+  // "carried and not used"; anything else (a legacy string, a nested object) is
+  // not a decision and must read as undecided rather than as dead weight.
+  function _usedKeyMap(usedState) {
+    var map = usedState || {};
+    var out = {};
+    for (var k in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+      var key = _normGearName(k);
+      if (!key) continue;
+      if (typeof map[k] !== 'boolean') continue;
+      out[key] = map[k];
+    }
+    return out;
+  }
+
+  function _usedKeyValue(usedMap, name) {
+    var key = _normGearName(name);
+    if (!key || !usedMap) return undefined;
+    return usedMap[key];
   }
 
   // The checklist KEY a RECOMMENDATION row packs under — ONE rule for the row's
@@ -2711,11 +2746,17 @@ function _scanTripTemps(dayArr, draft) {
     return added;
   }
 
+  // Reading validates too. The write path already refused an unknown strategy;
+  // the READ returned it verbatim, so a stale or hand-edited value ("ultra",
+  // an old "balanced" twin, a stray boolean) flowed into `strategyPlan`, where
+  // an unrecognised mode silently resolves to RECOMMENDED — i.e. a MANUAL pack
+  // flipped itself to AUTO on the next mount and started rewriting rows.
   function _gearMode() {
     var mode = 'manual';
     try {
       var stored = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || mode;
-      mode = stored === 'balanced' ? 'recommended' : stored;
+      var alias = stored === 'balanced' ? 'recommended' : stored;
+      mode = (alias === 'manual' || alias === 'recommended' || alias === 'ultralight') ? alias : 'manual';
     } catch (_) {}
     return mode;
   }
@@ -3965,16 +4006,32 @@ function _scanTripTemps(dayArr, draft) {
     var wo = overrides === undefined ? _getWeightOverrides() : (overrides || null);
     if (wo) {
       var weightKey = _checklistKeyFor(wo, name);
-      if (wo[weightKey] != null) return Number(wo[weightKey]) || 0;
+      // A typed weight wins only when it is a USABLE weight. The sibling readers
+      // guard on `> 0`; this one returned whatever `Number()` made of it, so a
+      // negative override produced a negative pack weight and a `0` silently
+      // replaced the engine's estimate. Both fall through to the row's own
+      // resolved weight, which is the honest answer.
+      if (wo[weightKey] != null) {
+        var typed = Number(wo[weightKey]);
+        if (isFinite(typed) && typed > 0) return typed;
+      }
     }
     return gearRowWeight(item);
   }
 
+  /**
+   * The used/unused decisions, keyed the way they were written.
+   *
+   * The ARRAY guard is the one its sibling `_getWornState` already carries: an
+   * array-shaped document drops string-keyed properties on the next
+   * `JSON.stringify`, so a corrupt (or hand-edited) list would read as "nothing
+   * decided" and then be persisted back as one — losing every flag.
+   */
   function _getUsedState() {
     try {
       var raw = window.localStorage && window.localStorage.getItem('td_gear_used_state');
       var parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
     } catch (_) { return {}; }
   }
 
@@ -4009,9 +4066,14 @@ function _scanTripTemps(dayArr, draft) {
   function _toggleUsedState(name) {
     if (!name) return undefined;
     var state = _getUsedState();
-    state[name] = state[name] === false;
+    // Write the key this map ALREADY holds for the item. Writing `state[name]`
+    // raw created a second entry for one item whenever the stored key carried a
+    // decoration (`'Puffy Jacket 🧥'` vs `'Puffy Jacket'`), and the normalised
+    // readers then depended on property order.
+    var key = _checklistKeyFor(state, name);
+    state[key] = state[key] === false;
     _setUsedState(state);
-    return state[name] === false;
+    return state[key] === false;
   }
 
   // Worn state is separate from packing: an item can be packed and still be
@@ -5806,12 +5868,18 @@ function _scanTripTemps(dayArr, draft) {
       var cKey = _normGearName(cName);
       if (cKey) closetKeys[cKey] = true;
     }
-    var used = _getUsedState() || {};
+    // ONE normalised view of the map, for both loops. The map is written under
+    // whatever key the row carried, so a decorated key ('Puffy Jacket 🧥') is
+    // normalised by the Core seam and every lookup below uses this view. The
+    // tagging loop used to ask `used[_normGearName(name)]` — a normalised key
+    // against the RAW map — so the answer was always undefined and the button
+    // tagged nothing.
+    var usedByKey = _usedKeyMap(_getUsedState());
     var packed = _packedKeySet(_getPackedState());
     var notInCloset = 0;
-    for (var un in used) {
-      if (!Object.prototype.hasOwnProperty.call(used, un) || used[un] !== false) continue;
-      var uKey = _normGearName(un);
+    for (var uKey in usedByKey) {
+      if (!Object.prototype.hasOwnProperty.call(usedByKey, uKey)) continue;
+      if (usedByKey[uKey] !== false) continue;
       if (!uKey || closetKeys[uKey]) continue;
       if (packed && !_packedKeyHas(packed, uKey)) continue;
       notInCloset++;
@@ -5827,7 +5895,7 @@ function _scanTripTemps(dayArr, draft) {
       if (!item) continue;
       var name = item.name || item.item || '';
       if (!name) continue;
-      if (used[_normGearName(name)] !== false) continue;
+      if (usedByKey[_normGearName(name)] !== false) continue;
       if (!Array.isArray(item.tags)) item.tags = [];
       if (item.tags.indexOf('low-utilization') === -1 && item.tags.indexOf('low trail utilization') === -1) {
         item.tags.push('low-utilization');
@@ -6275,7 +6343,10 @@ function _scanTripTemps(dayArr, draft) {
         }
       }
       delete worn[_checklistKeyFor(worn, name)];
-      delete used[name];
+      // The removed row's decision goes with it — on the key the map holds, not
+      // the raw name, or a decorated entry survives and the dead-weight total
+      // keeps charging grams for an item that is no longer in the pack.
+      delete used[_checklistKeyFor(used, name)];
       removeGhost();
     } else if (action === 'swap') {
       var source = opts.sourceName || '';
@@ -6307,8 +6378,12 @@ function _scanTripTemps(dayArr, draft) {
       if (sourceWorn) worn[target] = true;
       else if (sourceMissing && opts.wornLayer) worn[target] = true;
       delete worn[_checklistKeyFor(worn, source)];
-      delete overrides[source];
-      delete ghosts[source];
+      // Same rule as `remove`: a swap replaces the row, so the source's weight
+      // override and ghost entry must go by the key they were stored under.
+      // Deleting the raw name left a stale ghost re-rendering forever as
+      // NOT-IN-CLOSET.
+      delete overrides[_checklistKeyFor(overrides, source)];
+      delete ghosts[_checklistKeyFor(ghosts, source)];
       result.changed = true;
       result.sourceWasPacked = packedSource;
       result.sourceWasGhost = !swapped;
@@ -6391,4 +6466,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
+export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };

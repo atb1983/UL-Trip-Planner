@@ -19517,8 +19517,14 @@ async function runTests() {
     // notice), so asserting it on its own passed even when the ladder had
     // stopped receiving the activity — the other two copies satisfied the
     // pattern. One regex over the call itself is the assertion that means it.
-    t.assert(/var act = _activeAct === 'all' \? 'any' : _activeAct;[\s\S]{0,300}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherToken\(\), _mode,\s*_simShape\(\), act, _simUvi\);/.test(src),
-      'the panel delegates the whole spec to GK.requiredLayersForMode, on the ladder\'s own TOKEN, with the trip\'s shape, activity and SUN reading (a severity pick changes the answer, never the requirement; the reading is what lets the `eyewear` role fire at all)');
+    // A GENERIC trip is HIKING, not 'any': 'any' matches every catalog row on
+    // the activity axis, so a generic trip mixed cycling + trail picks while
+    // the pack planned hiking (GearPackCore's documented default). The default
+    // is asserted literally, because that is the fact that drifted.
+    t.assert(/var act = _activeAct === 'all' \? 'hiking' : _activeAct;[\s\S]{0,300}GK\.requiredLayersForMode\(catKey, tempKey, _simWeatherToken\(\), _mode,\s*_simShape\(\), act, _simUvi\);/.test(src),
+      'the panel delegates the whole spec to GK.requiredLayersForMode, on the ladder\'s own TOKEN, with the trip\'s shape, the hiking default for a generic trip, and the SUN reading (a severity pick changes the answer, never the requirement; the reading is what lets the `eyewear` role fire at all)');
+    t.assert(!/_activeAct === 'all' \? 'any'/.test(src),
+      'no surface in the panel answers \'any\' for a generic trip — the ladder, the kit cards and the labels share the hiking default');
     t.assert(!/_simEnabled \? _simShape\(\) : null/.test(src),
       'and the shape is never suppressed for the simulator-off view — a null shape is a second answer, not a whole catalog');
     t.assert(/return \{ req: \[\], anyOf: \[\] \};/.test(src),

@@ -11584,7 +11584,16 @@ function atDeadWeightSnapshot() {
     var cachedRaw = window.localStorage && window.localStorage.getItem('td_active_trip_dead_weight_audit');
     if (cachedRaw) {
       var cached = JSON.parse(cachedRaw);
-      if (cached && Array.isArray(cached.items) && !window.lastApiResult) return { items: cached.items, deadWeight: Number(cached.deadWeight) || 0 };
+      // The field is NAMED with its unit (the audit's D6): this number is kg,
+      // and every other weight surface in the app counts grams. The old key
+      // `deadWeight` read as grams to anyone who did not scroll up, and a
+      // documents written by the previous build are still in localStorage —
+      // they hold the same number, so both spellings are accepted on read and
+      // only the unit-suffixed one is written.
+      if (cached && Array.isArray(cached.items) && !window.lastApiResult) {
+        var cachedKg = cached.deadWeightKg != null ? cached.deadWeightKg : cached.deadWeight;
+        return { items: cached.items, deadWeightKg: Number(cachedKg) || 0 };
+      }
     }
   } catch (_) {}
   try {
@@ -11618,7 +11627,7 @@ function atDeadWeightSnapshot() {
       deadWeight += weight;
     }
   } catch (_) {}
-  return { items: items, deadWeight: deadWeight / 1000 };
+  return { items: items, deadWeightKg: deadWeight / 1000 };
 }
 
 /**
@@ -15913,7 +15922,12 @@ if (typeof window !== 'undefined') {
           } catch (_) {}
           report.gear = rawGear.map(function (it) {
             var uid = String(it.id || it.itemId || it.name || '');
-            var st = uid && usedState[uid] ? usedState[uid] : null;
+            // `false` is a DECISION (carried, not used) and it is the only one
+            // that matters to this report — the truthiness test turned it into
+            // `null`, i.e. "never classified", so the exported report lost
+            // every dead-weight flag the user had set.
+            var st = null;
+            if (uid && Object.prototype.hasOwnProperty.call(usedState, uid)) st = usedState[uid];
             return Object.assign({}, it, { usedState: st });
           });
         }

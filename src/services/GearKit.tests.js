@@ -189,6 +189,19 @@ function run() {
   assert.equal(configuredKit.normWeather({ windKmh: 18 }), 'wind', 'structured forecast wind uses the injected trigger threshold');
   assert.equal(configuredKit.normWeather({ windKmh: 17 }), 'clear', 'structured forecast below the wind threshold stays clear');
 
+  // The cold + light-rain refinement must fire on the STRUCTURED forecast too:
+  // it used to live only in the numeric-string branch, so the same 15% at a
+  // 3°C low was 'clear' for both surfaces (no shell), while the fixture
+  // declared the rule folded into this function.
+  assert.equal(k.normWeather({ rainPercent: 15, windKmh: 0 }, 3), 'rain',
+    'structured 15% rain at a 3°C low is rain (the cold rule fires)');
+  assert.equal(k.normWeather({ rainPercent: 15, windKmh: 0 }, 20), 'clear',
+    'structured 15% rain at a mild low stays clear');
+  assert.equal(k.normWeather({ rainPercent: 10, windKmh: 0 }, 3), 'clear',
+    'the cold rule keeps the >10% floor the numeric branch uses');
+  assert.equal(k.normWeather({ rainPercent: 15, windKmh: 40 }, 3), 'rain',
+    'cold light rain outranks the wind token (rain precedence)');
+
   // ── normWeather / weatherSeverity: the AMOUNT tier ─────────────────────
   // A probability cannot say how hard it will rain, so the same structured
   // forecast now carries the amount (mm per 3h block, the WeatherSlot unit).

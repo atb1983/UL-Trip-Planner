@@ -246,6 +246,12 @@ import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChec
         '</div>' +
 
         '<div class="at-insp-wt-hero">' +
+          // The hero states WHICH weight it is: this figure is the summary's
+          // `totalWt` (carry + worn + consumables), and the row below compares
+          // it against the 5.0 kg TOTAL target. Unlabelled, it read as the
+          // 4.5 kg base-pack figure the Gear Weight side card shows — two
+          // heroes for one pack, naming different quantities.
+          '<div class="at-insp-wt-sub" data-i18n="widget.gearWeightFull.totalPacked">Total packed</div>' +
           '<div class="at-insp-wt-total">' + _fmtKg(baseWt) + '</div>' +
           '<div class="at-insp-wt-sub" data-i18n="' + (over ? 'widget.gearWeightFull.overTarget' : 'widget.gearWeightFull.underTarget') + '">' + (over ? 'Over UL target' : 'Under UL target') + '</div>' +
         '</div>' +

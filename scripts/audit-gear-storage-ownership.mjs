@@ -68,6 +68,14 @@ export const OWNED_GEAR_KEYS = [
   'td_gear_pack_weight_overrides',
   'td_gear_pack_strategy',
   'htfp_pack_mode',
+  // Core-owned but previously ungated (audit G5), so a second writer could have
+  // opened any of them without the gate noticing: the pack snapshot (the undo /
+  // pre-apply record) and the two template keys. All three are reached only
+  // through GearPackCore's consts (GP_SNAPSHOT_KEY, GP_TEMPLATE_KEY,
+  // GP_TEMPLATE_AUTOLOAD_KEY) — which is the ownership this gate exists to keep.
+  'td_gear_pack_snapshot',
+  'td_gear_pack_template',
+  'td_gear_pack_template_autoload',
 ];
 
 // Source roots that are feature code (mirrors the window-namespace gate).
