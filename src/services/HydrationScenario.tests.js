@@ -1037,6 +1037,19 @@ function assert(condition, message) {
     'a stated-but-unusable member reads standard estimate');
   assert(sandbox.memberEstimateBadge({ restRefined: false }, t) === '',
     'and a member who stated nothing gets no badge at all');
+
+  // Every intensity band must be identifiable: `hard` and `veryHard` used to
+  // share 🔥, so the top band was indistinguishable on both surfaces that
+  // render this table.
+  (function () {
+    const sb = { window: {}, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    loadScenario(sb);
+    const icons = Object.keys(sb.INTENSITIES).map((k) => sb.INTENSITIES[k].icon);
+    assert(icons.length === 4, 'four intensity bands (got ' + icons.length + ')');
+    assert(new Set(icons).size === icons.length,
+      'each band has its own glyph (got ' + icons.join(' ') + ')');
+  })();
 })();
 
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
