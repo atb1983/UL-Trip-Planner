@@ -32,7 +32,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 (async () => {
-  const { BUNDLED_MEALS, MEAL_SLOTS } = await import('./MealCatalog.mjs');
+  const { BUNDLED_MEALS, MEAL_SLOTS, weightBand } = await import('./MealCatalog.mjs');
 
   // ── The unit table ─────────────────────────────────────────────────────
   // Grams per unit. Liquids are 1 g/ml; the countable units are the ones the
@@ -154,6 +154,40 @@ const path = require('node:path');
       assert.ok((count[key] || 0) >= 2,
         `${key} has ${count[key] || 0} meal(s) — a slot with one option is a slot with no choice`);
     }
+  }
+
+  // ── 5. The four meals the audit added ──────────────────────────────────
+  // The floor above says "two per pair"; this says WHICH meals fill the gaps,
+  // so a deletion reads as a deletion and not as a slot that was always thin.
+  const added = {
+    b_porridge_cup_hot: ['breakfast', 'hot'],
+    d_couscous_hot: ['dinner', 'hot'],
+    d_bolognese_hot: ['dinner', 'hot'],
+    d_noodles_cold: ['dinner', 'cold'],
+  };
+  for (const id of Object.keys(added)) {
+    const meal = byId(id);
+    assert.ok(meal, `${id} is in the bundled library`);
+    assert.strictEqual(meal.slot, added[id][0], `${id} is a ${added[id][0]}`);
+    assert.strictEqual(meal.kind, added[id][1], `${id} is ${added[id][1]}`);
+  }
+  assert.strictEqual(BUNDLED_MEALS.length, 16, 'the bundled library holds 16 meals');
+
+  // ── 6. The weight band is DERIVED, never stored ─────
+  // A stored band (the retired `ultra` tag) goes stale the moment the weight
+  // changes; this one cannot, and every bundled meal gets a band at all.
+  assert.strictEqual(weightBand(45), 'ultra', '45 g is ultra light');
+  assert.strictEqual(weightBand(60), 'ultra', 'the 60 g edge is still ultra light');
+  assert.strictEqual(weightBand(61), 'light', '61 g is light');
+  assert.strictEqual(weightBand(100), 'light', 'the 100 g edge is still light');
+  assert.strictEqual(weightBand(140), 'standard', 'the 140 g edge is standard');
+  assert.strictEqual(weightBand(141), 'heavy', '141 g is heavy');
+  assert.strictEqual(weightBand(0), '', 'no weight, no band — never a guessed one');
+  assert.strictEqual(weightBand('nonsense'), '', 'and a non-number is not a band either');
+  for (const meal of BUNDLED_MEALS) {
+    assert.ok(weightBand(meal.grams) !== '', `${meal.id} has a band (${meal.grams} g)`);
+    assert.ok((meal.tags || []).indexOf('ultra') === -1,
+      `${meal.id}: the band is derived — \`ultra\` must not be stored as a tag`);
   }
 
   console.log('✓ MealCatalog: carried weight, tag vocabulary, temp bands and coverage all hold');

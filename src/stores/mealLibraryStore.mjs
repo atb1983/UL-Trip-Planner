@@ -87,6 +87,11 @@
 
 import { BUNDLED_MEALS, MEAL_SLOTS, MEAL_KINDS } from '../services/MealCatalog.mjs';
 
+// The derived weight band, re-exported for the surfaces that cannot import the
+// catalog themselves (the panel is a CLASSIC include and reads this store as
+// `window.MealLibrary`). ONE owner for the thresholds: `MealCatalog.mjs`.
+export { weightBand } from '../services/MealCatalog.mjs';
+
 export const MEAL_LIBRARY_KEY = 'td_meal_library';
 export const MEAL_LIBRARY_VERSION = 1;
 

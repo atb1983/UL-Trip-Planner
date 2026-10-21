@@ -131,7 +131,7 @@
   // Plan toolbar state (session only). A filter narrows what the planner
   // OFFERS; it never changes what is stored — the trip's picks stay whole.
   var _planQuery = '';
-  var _planSort = 'fit';   // fit | kcal | name
+  var _planSort = 'fit';   // fit | kcal | name | lightest
 
   function _meals() {
     try { return (typeof window !== 'undefined' && window.MealLibrary) || _loaded.meals; } catch (_) { return _loaded.meals; }
@@ -957,6 +957,103 @@
     return 'hnp-fit--' + (fit === 'spot' ? 'spot' : (fit === 'close' ? 'close' : 'stretch'));
   }
 
+  // ── Traits and the derived weight band ────────────────────────────────
+  // The catalog documents a CLOSED tag vocabulary and derives the weight band
+  // from `grams`; this panel is a classic include, so the band comes from the
+  // store (which re-exports MealCatalog's `weightBand`) and both are rendered
+  // as TEXT. `ultra` / `one-pot` are slugs — a reader gets "Ultra light",
+  // "One pot" in their own language.
+  var _TAG_KEYS = {
+    'cold-soak': ['tagColdSoak', 'Cold soak'],
+    'one-pot': ['tagOnePot', 'One pot'],
+    'high-carb': ['tagHighCarb', 'High carb'],
+    'quick-energy': ['tagQuickEnergy', 'Quick energy'],
+    'one-hand': ['tagOneHand', 'One hand'],
+    'freeze-dried': ['tagFreezeDried', 'Freeze-dried'],
+  };
+  var _BAND_KEYS = {
+    ultra: ['bandUltra', 'Ultra light'],
+    light: ['bandLight', 'Light'],
+    standard: ['bandStandard', 'Standard'],
+    heavy: ['bandHeavy', 'Heavy'],
+  };
+
+  function _tagLabel(tag) {
+    var def = _TAG_KEYS[String(tag || '')];
+    return def ? _t('panel.hydrationNutrition.' + def[0], def[1]) : '';
+  }
+
+  function _bandLabel(band) {
+    var def = _BAND_KEYS[String(band || '')];
+    return def ? _t('panel.hydrationNutrition.' + def[0], def[1]) : '';
+  }
+
+  /** The band for this meal, from the store's one derivation. */
+  function _mealBand(meal) {
+    var M = _meals();
+    try {
+      if (M && typeof M.weightBand === 'function') return String(M.weightBand(meal && meal.grams) || '');
+    } catch (_) { /* no store → no band, never a guessed one */ }
+    return '';
+  }
+
+  /**
+   * The row's chips: the band first, then up to two traits, then "+N".
+   *
+   * The band is what a packer sorts by, so it leads; the traits are facts the
+   * other fields do not carry. Both are plain text (a chip is never the only
+   * way to read a fact), and neither reuses `data-hnp-plan-tag` — that
+   * attribute belongs to the toolbar filter the e2e asserts is GONE.
+   */
+  function _mealTraitChips(meal) {
+    var band = _mealBand(meal);
+    var bandName = _bandLabel(band);
+    var h = bandName
+      ? '<span class="hnp-idea-trait hnp-idea-band" data-hnp-meal-band="' + _esc(band) + '">' + _esc(bandName) + '</span>'
+      : '';
+    var tags = (meal && meal.tags) || [];
+    var known = [];
+    for (var i = 0; i < tags.length; i++) {
+      var label = _tagLabel(tags[i]);
+      if (label) known.push({ slug: tags[i], label: label });
+    }
+    for (var j = 0; j < known.length && j < 2; j++) {
+      h += '<span class="hnp-idea-trait" data-hnp-meal-trait="' + _esc(known[j].slug) + '">' + _esc(known[j].label) + '</span>';
+    }
+    if (known.length > 2) h += '<span class="hnp-idea-trait is-more">+' + (known.length - 2) + '</span>';
+    return h;
+  }
+
+  /** Every trait plus the band, for the pane that has room to list them all. */
+  function _mealTraitLine(meal) {
+    var bits = [];
+    var bandName = _bandLabel(_mealBand(meal));
+    if (bandName) bits.push(bandName);
+    var tags = (meal && meal.tags) || [];
+    for (var i = 0; i < tags.length; i++) {
+      var label = _tagLabel(tags[i]);
+      if (label) bits.push(label);
+    }
+    return bits.length ? bits.join(' · ') : '';
+  }
+
+  /**
+   * Does this meal answer the search box? The name, the TAGS (slug and label)
+   * and the derived weight band — one field, no new toolbar chrome. Typing
+   * "one-pot", "one pot" or "ultra" narrows the list to what that means.
+   */
+  function _mealMatchesQuery(meal, query) {
+    if (!query) return true;
+    if (_mealDisplayName(meal).toLowerCase().indexOf(query) !== -1) return true;
+    var tags = (meal && meal.tags) || [];
+    for (var i = 0; i < tags.length; i++) {
+      if (String(tags[i]).toLowerCase().indexOf(query) !== -1) return true;
+      if (_tagLabel(tags[i]).toLowerCase().indexOf(query) !== -1) return true;
+    }
+    var bandName = _bandLabel(_mealBand(meal));
+    return !!bandName && bandName.toLowerCase().indexOf(query) !== -1;
+  }
+
   function _slotName(slot) {
     if (slot === 'trail') return _t('panel.hydrationNutrition.slotTrail', 'On the trail');
     if (slot === 'dinner') return _t('panel.hydrationNutrition.slotDinner', 'Dinner');
@@ -1149,6 +1246,11 @@
         _esc(meal.kind === 'hot'
           ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
           : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) + '</div>' +
+      // Every trait plus the derived weight band, spelled out: the row can only
+      // show two chips, and this is the pane with room for the whole answer.
+      (_mealTraitLine(meal)
+        ? '<div class="hnp-details-meta" data-hnp-detail-traits="1">' + _esc(_mealTraitLine(meal)) + '</div>'
+        : '') +
       // One basis per group, stated ONCE. The old grid had two tiles labelled
       // "per serving" and two labelled "this trip" in the same row, so a
       // 620 kcal row read "per serving" beside a number that was not — the
@@ -1466,8 +1568,11 @@
         '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgSearch', '🔍') + '</span>' +
         '<input class="hnp-plan-search" type="search" data-hnp-plan-search="1"' +
           ' value="' + _esc(_planQuery) + '"' +
-          ' placeholder="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '" />' +
+          // The field matches the NAME, the TAGS and the weight band (F-5), so
+          // it says so: a search that quietly covers more than the title is
+          // indistinguishable from one that misses.
+          ' placeholder="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search meals or traits')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search meals or traits')) + '" />' +
       '</span>' +
       '<label class="hnp-plan-field hnp-plan-sort-wrap" title="' +
         _esc(_t('panel.hydrationNutrition.planSortHint', 'Sort meals — Best fit matches each meal time’s calorie target first')) + '">' +
@@ -1480,6 +1585,8 @@
             _esc(_t('panel.hydrationNutrition.sortKcal', 'Calories')) + '</option>' +
           '<option value="name"' + (_planSort === 'name' ? ' selected' : '') + '>' +
             _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
+          '<option value="lightest"' + (_planSort === 'lightest' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.sortLightest', 'Lightest')) + '</option>' +
         '</select>' +
       '</label>' +
       // The source mode is a SCOPE, not a sort: it decides which meals exist in
@@ -1959,7 +2066,7 @@
         // here covers all three.
         if (off[meal.id]) return false;
         if (!_modeAllows(meal)) return false;
-        if (query && _mealDisplayName(meal).toLowerCase().indexOf(query) === -1) return false;
+        if (!_mealMatchesQuery(meal, query)) return false;
         return true;
       });
       // "Add the best option" — one tap for the planner's own recommendation,
@@ -1973,6 +2080,13 @@
         ideas.sort(function (a, c) { return (Number(a.kcalTotal) || 0) - (Number(c.kcalTotal) || 0); });
       } else if (_planSort === 'name') {
         ideas.sort(function (a, c) { return _mealDisplayName(a.meal).localeCompare(_mealDisplayName(c.meal)); });
+      } else if (_planSort === 'lightest') {
+        // The weight axis lives where a packer looks for weight: a sort. The
+        // number is PER SERVING (the meal's own `grams`), not the slot's total,
+        // because "what does this cost me to carry" is a property of the meal.
+        ideas.sort(function (a, c) {
+          return (Number(a.meal && a.meal.grams) || 0) - (Number(c.meal && c.meal.grams) || 0);
+        });
       }
       var addBest = '';
       if (best && best.meal) {
@@ -2118,6 +2232,7 @@
               '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
               '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
               cookChip +
+              _mealTraitChips(meal) +
               pantryChip +
             '</div>' +
             '</div>';

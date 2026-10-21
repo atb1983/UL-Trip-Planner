@@ -751,12 +751,27 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-card--plan .hnp-idea').first()).toBeVisible();
 
     // The tag-filter chips are GONE: the toolbar offers the search and the
-    // sort, and no row of quality filters above them.
+    // sort, and no row of quality filters above them. The traits ride on each
+    // ROW instead (`data-hnp-meal-trait`), which is why this selector can stay
+    // empty while the facts are still on screen.
     await expect(page.locator('.hnp-plan-tags')).toHaveCount(0);
     await expect(page.locator('[data-hnp-plan-tag]')).toHaveCount(0);
 
+    // …and the one box matches them: every row left after searching a tag is a
+    // row that carries it.
+    await search.fill('freeze-dried');
+    const rows = page.locator('.hnp-card--plan .hnp-idea');
+    await expect(rows.first()).toBeVisible();
+    const rowCount = await rows.count();
+    await expect(page.locator('.hnp-card--plan [data-hnp-meal-trait="freeze-dried"]'))
+      .toHaveCount(rowCount);
+    await search.fill('');
+
     await page.locator('.hnp-plan-sort').selectOption('name');
     await expect(page.locator('.hnp-plan-sort')).toHaveValue('name');
+    // The weight axis lives where a packer looks for it: a sort option.
+    await page.locator('.hnp-plan-sort').selectOption('lightest');
+    await expect(page.locator('.hnp-plan-sort')).toHaveValue('lightest');
     // "Add best" stays the planner's recommendation, not the alphabetical first.
     await expect(page.locator('.hnp-slot-add').first()).toBeVisible();
 
