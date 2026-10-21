@@ -467,11 +467,19 @@ async function runTests() {
     t.assert(/total/.test(mini), 'scenario mini flags the trip total');
   });
 
-  await tester.group('dashboard saved scenario drives the compact card + mini and swaps the badge', (t) => {
-    // User request: the dashboard mock scenario's settings persist and the
-    // normal widget (and mini) reflect the SAME scenario; the weather demo
-    // badge is replaced by a "Your scenario" pill on the dashboard.
-    const sb = buildSandbox({});
+  await tester.group('dashboard scenario drives the compact card + mini and swaps the badge', (t) => {
+    // User request: the dashboard scenario's settings persist and the normal
+    // widget (and mini) reflect the SAME scenario; the weather demo badge is
+    // replaced by a "Your scenario" pill on the dashboard.
+    //
+    // Part B: the card no longer rebuilds a scenario from a raw saved object —
+    // it reads the ONE shared scenario (`dashboardScenario`) over the draft and
+    // the profile, so the panel and the card answer one question one way.
+    const storage = {
+      td_hydration_scenario: JSON.stringify({ activity: 'walk', intensity: 'easy', temperature: 'cool' }),
+      td_user_profile: JSON.stringify({ weight: 55 }),
+    };
+    const sb = buildSandbox({ storage: storage });
     sb.sandbox.window.NUTRITION_CONFIG = {
       intensity: { rates: {
         low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
@@ -488,46 +496,37 @@ async function runTests() {
       dog: { restWater: 0.9, restCal: 1.6 },
       consumables: { kcalPerKg: 4000 }
     };
-    try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
-    // Production bridge (full planner) shape — including the NEW
-    // readSavedScenario + normalizeScenario members the compact widget reads.
-    sb.sandbox.window.HydrationScenarioCalculator = {
-      calculate: sb.sandbox.calculateScenario,
-      normalizeScenario: sb.sandbox.normalizeScenario,
-      tripDraftScenario: sb.sandbox.tripDraftScenario,
-      readSavedScenario: function () {
-        return { duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 };
-      }
-    };
     loadWidget(sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
-    // Walk 2h easy cool 55kg → small totals; the card + mini must show the
-    // scenario numbers, not the dashboard daily heuristic (3.0–3.5 L/day).
-    const expected = sb.sandbox.calculateScenario(sb.sandbox.normalizeScenario({ duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 }));
+    // The SAME builder the panel runs: stored patch over the draft + profile.
+    const expected = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
     t.assert(new RegExp('data-bind="ht-amt">' + expected.totalWater.toFixed(1) + '<').test(slot._innerHTML),
-      'compact card shows the saved dashboard scenario total (' + expected.totalWater.toFixed(1) + ' L)');
-    t.assert(slot._innerHTML.indexOf('>total<') !== -1 && slot._innerHTML.indexOf('>per day<') === -1,
-      'compact card labels the scenario amount as total (not per day)');
+      'compact card shows the shared dashboard scenario (' + expected.totalWater.toFixed(1) + ' L)');
+    t.assert(slot._innerHTML.indexOf('>per day<') !== -1,
+      'compact card states the scenario per day (this card is a dashboard card)');
     const mini = slot._innerHTML.slice(slot._innerHTML.indexOf('widget-mini-preview'), slot._innerHTML.indexOf('class="ht-root"'));
     t.assert(mini.indexOf(expected.totalWater.toFixed(1) + ' L') !== -1,
-      'mini headline reflects the saved scenario total');
-    t.assert(mini.indexOf('total') !== -1, 'mini flags the scenario as a total');
-    // Badge swap: dashboard + saved scenario → "Your scenario" pill, never
+      'mini headline reflects the same scenario');
+    t.assert(mini.indexOf('per day') !== -1, 'mini flags the scenario as a per-day figure');
+    // Badge swap: dashboard + a dialled scenario → "Your scenario" pill, never
     // the weather demo badge.
     t.assert(slot._innerHTML.indexOf('ht-scenario-badge') !== -1 &&
       slot._innerHTML.indexOf('Your scenario') !== -1,
       'dashboard: "Your scenario" badge replaces the demo pill');
     t.assert(slot._innerHTML.indexOf('data-gp-action="demo-api-keys"') === -1,
-      'dashboard: no weather demo-data badge element when a saved scenario exists (CSS rules may still reference the class)');
+      'dashboard: no weather demo-data badge element when a scenario exists (CSS rules may still reference the class)');
   });
 
   await tester.group('live sync: td:hydration-changed re-mounts the card with the new scenario', (t) => {
     // User request: "sync both in real time, not just when we refresh the
-    // app". The full planner emits td:hydration-changed on every recompute;
-    // the compact card must follow WITHOUT a remount/refresh, by re-reading
-    // the persisted dashboard scenario through the shared bridge.
-    const sb = buildSandbox({});
+    // app". The scenario service emits td:hydration-changed on every write; the
+    // compact card must follow WITHOUT a remount/refresh, by re-reading the
+    // shared scenario.
+    const storage = {
+      td_hydration_scenario: JSON.stringify({ activity: 'walk', intensity: 'easy', temperature: 'cool' }),
+    };
+    const sb = buildSandbox({ storage: storage });
     sb.sandbox.window.NUTRITION_CONFIG = {
       intensity: { rates: {
         low: { hWR: 3.5, dWR: 5, hCR: 3.5, dCR: 4.5 },
@@ -544,29 +543,17 @@ async function runTests() {
       dog: { restWater: 0.9, restCal: 1.6 },
       consumables: { kcalPerKg: 4000 }
     };
-    try { vm.runInContext(stripEsm(hydrationScenarioSrc), sb.sandbox); } catch (e) { /* best-effort */ }
-    // Bridge simulates the planner's persisted scenario — a mutable snapshot
-    // the widget re-reads on each mount (scenario A → update → B).
-    var saved = { duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55 };
-    sb.sandbox.window.HydrationScenarioCalculator = {
-      calculate: sb.sandbox.calculateScenario,
-      normalizeScenario: sb.sandbox.normalizeScenario,
-      tripDraftScenario: sb.sandbox.tripDraftScenario,
-      readSavedScenario: function () { return saved; }
-    };
     loadWidget(sb.sandbox);
 
     const slot = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
-    const calcA = sb.sandbox.calculateScenario(sb.sandbox.normalizeScenario({
-      duration: 2, activity: 'walk', intensity: 'easy', temperature: 'cool', userWeight: 55
-    }));
+    const calcA = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
     t.assert(new RegExp('data-bind="ht-amt">' + calcA.totalWater.toFixed(1) + '<').test(slot._innerHTML),
-      'precondition: card shows scenario A total (' + calcA.totalWater.toFixed(1) + ' L)');
+      'precondition: card shows scenario A (' + calcA.totalWater.toFixed(1) + ' L)');
 
-    // Planner recomputes + persists scenario B, then announces it.
-    saved = { duration: 8, activity: 'hike', intensity: 'high', temperature: 'hot', userWeight: 85 };
-    const calcB = sb.sandbox.calculateScenario(sb.sandbox.normalizeScenario(saved));
+    // The panel writes scenario B through the service, then announces it.
+    storage.td_hydration_scenario = JSON.stringify({ activity: 'hike', intensity: 'high', temperature: 'hot' });
+    const calcB = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
     sb.emitDoc('td:hydration-changed');
 
     t.assert(new RegExp('data-bind="ht-amt">' + calcB.totalWater.toFixed(1) + '<').test(slot._innerHTML),

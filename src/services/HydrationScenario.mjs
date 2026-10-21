@@ -1099,6 +1099,297 @@ function readTripDraftScenario() {
   return tripDraftScenario(draft);
 }
 
+// ═══ The dashboard scenario: ONE stored state, ONE builder ════════════════
+//
+// Outside a trip the app still has to answer "what would this outing need?".
+// That answer used to come from TWO states: the full widget kept its own
+// persisted sandbox (`htfp_scenario_state`) and the Hydration & Nutrition panel
+// kept five module vars. The compact card read the widget's copy and rebuilt the
+// scenario itself, with no draft base and no profile, so the SAME "what if"
+// answered differently on the card, the panel and the widget.
+//
+// Now the state lives here, the builder lives here, and every surface reads
+// both:
+//
+//     var result = calculateScenario(dashboardScenario(draft));
+//
+// One stored patch, one builder, one change signal (`td:hydration-changed`,
+// dispatched by `writeDashboardScenario`). The PANEL is the only writer (it owns
+// the scenario pills); the compact card, Nearby Trails and the Active Trip read.
+//
+// The state is a PATCH, not a scenario: only the axes that have a control are
+// stored, and the builder overlays them on the draft. A field with no writer
+// (the old `duration` and `userWeight`) is not stored at all — a number the user
+// can no longer change would be a number that lies.
+
+var DASHBOARD_SCENARIO_KEY = 'td_hydration_scenario';
+// The key the full widget owned until Part E. Read ONCE as a migration source,
+// then written forward; never read again after that.
+var LEGACY_DASHBOARD_SCENARIO_KEY = 'htfp_scenario_state';
+
+// A day of active time in the dashboard scenario. It is a constant because the
+// widget's hours slider (its only writer) is gone; the trip's LENGTH rides
+// `resupplyDays`, which the engine splits into nights and edges.
+var DASHBOARD_ACTIVE_HOURS = 8;
+// The party's synthetic extras plan at this weight. It used to be the literal 68
+// in the panel's simulator (and in the widget's crew rows), so a "what if we
+// were four" answer was four copies of a magic number.
+var DEFAULT_COMPANION_WEIGHT = 68;
+var DASHBOARD_PARTY_MAX = 4;
+var DASHBOARD_DAYS_MAX = 7;
+// The crew row's bounds. They are the CONTRACT for the row, so they live with
+// the state and the renderer rather than in each surface's markup.
+var CREW_WEIGHT_MIN = 1;
+var CREW_WEIGHT_MAX = 300;
+var CREW_WEIGHT_STEP = 0.5;
+
+var _dashboardSubscribers = [];
+
+function _boundedNumber(value, min, max, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  var n = Number(value);
+  if (!isFinite(n)) return fallback;
+  return clamp(n, min, max);
+}
+
+/**
+ * The stored patch, sanitised. Unknown fields are dropped and every known field
+ * is bounded here, so a hand-edited localStorage value can never reach the
+ * engine — the same rule `normalizeScenario` applies to a draft.
+ *
+ * `opts.legacy` keeps only the three axes the OLD key could carry that still
+ * have a control: its `duration` and `userWeight` sliders are gone (Part E),
+ * and migrating them would preserve a number nothing can change.
+ */
+function _sanitizeDashboardPatch(raw, opts) {
+  var o = (raw && typeof raw === 'object') ? raw : {};
+  var legacy = !!(opts && opts.legacy);
+  var out = {};
+  if (ACTIVITIES[o.activity]) out.activity = o.activity;
+  // Only an ALIAS we recognise is stored: `_scenarioIntensityOf` always answers
+  // a valid band (its fallback is `moderate`), so accepting its answer blindly
+  // would persist a made-up word as the user's choice.
+  var rawIntensity = String(o.intensity == null ? '' : o.intensity).toLowerCase().trim();
+  if (rawIntensity && (INTENSITIES[rawIntensity] || SCENARIO_ALIASES[rawIntensity] || normalizeGrade(rawIntensity))) {
+    out.intensity = _scenarioIntensityOf(rawIntensity);
+  }
+  if (TEMPERATURES[o.temperature]) out.temperature = o.temperature;
+  if (legacy) return out;
+  if (o.resupplyDays !== undefined && o.resupplyDays !== null && o.resupplyDays !== '') {
+    out.resupplyDays = Math.round(_boundedNumber(o.resupplyDays, 1, DASHBOARD_DAYS_MAX, 1));
+  }
+  if (o.partySize !== undefined && o.partySize !== null && o.partySize !== '') {
+    out.partySize = Math.round(_boundedNumber(o.partySize, 1, DASHBOARD_PARTY_MAX, 1));
+  }
+  if (o.companionWeight !== undefined && o.companionWeight !== null && o.companionWeight !== '') {
+    out.companionWeight = _boundedNumber(o.companionWeight, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, DEFAULT_COMPANION_WEIGHT);
+  }
+  if (o.crew && typeof o.crew === 'object' && !Array.isArray(o.crew)) {
+    var crew = {};
+    Object.keys(o.crew).forEach(function (id) {
+      var rec = o.crew[id];
+      if (!rec || typeof rec !== 'object') return;
+      var clean = {};
+      if (rec.selected !== undefined) clean.selected = !!rec.selected;
+      if (rec.weight !== undefined) {
+        clean.weight = _boundedNumber(rec.weight, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, DEFAULT_COMPANION_WEIGHT);
+      }
+      crew[id] = clean;
+    });
+    if (Object.keys(crew).length) out.crew = crew;
+  }
+  return out;
+}
+
+function _dashboardStorage() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    return window.localStorage;
+  } catch (_) { return null; }
+}
+
+function _readDashboardPatchRaw() {
+  var store = _dashboardStorage();
+  if (!store) return null;
+  var raw = null;
+  try { raw = store.getItem(DASHBOARD_SCENARIO_KEY); } catch (_) { raw = null; }
+  if (!raw) return null;
+  try {
+    var parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (_) { return null; }
+}
+
+/**
+ * The stored dashboard scenario patch, or null when the user never dialled one.
+ *
+ * MIGRATION (never a silent rename, AGENTS.md §4.3): when the new key is absent
+ * the old widget key is read, reduced to the axes that still have a control, and
+ * written forward. The old document is left in place — a downgrade reads it
+ * again, and nothing is lost by keeping it.
+ *
+ * @returns {?Object} the patch (possibly `{}` when the user only ever stored
+ *   legacy fields); null means "never customised"
+ */
+function readDashboardScenario() {
+  var raw = _readDashboardPatchRaw();
+  if (raw) return _sanitizeDashboardPatch(raw);
+  var store = _dashboardStorage();
+  if (!store) return null;
+  var legacyRaw = null;
+  try { legacyRaw = store.getItem(LEGACY_DASHBOARD_SCENARIO_KEY); } catch (_) { legacyRaw = null; }
+  if (!legacyRaw) return null;
+  var legacy = null;
+  try { legacy = JSON.parse(legacyRaw); } catch (_) { legacy = null; }
+  if (!legacy || typeof legacy !== 'object') return null;
+  var migrated = _sanitizeDashboardPatch(legacy, { legacy: true });
+  // Write forward even when every legacy field was unusable: the migration is
+  // one-way, and leaving the old key as the only source would migrate again on
+  // every read.
+  try { store.setItem(DASHBOARD_SCENARIO_KEY, JSON.stringify(migrated)); } catch (_) { /* storage blocked */ }
+  return migrated;
+}
+
+/**
+ * Merge a patch into the stored scenario, persist it, and announce it.
+ *
+ * MERGE, not replace: a pill that touches one axis must not clobber the others
+ * (the crew editor writes `crew` while the weather pill writes `temperature`).
+ * `crew` merges per member for the same reason — ticking one person must not
+ * erase the other's stored weight.
+ *
+ * This is the ONE dispatcher of `td:hydration-changed`. Consumers re-read the
+ * state; they never re-dispatch, which is what keeps the signal loop-free.
+ *
+ * @param {Object} patch
+ * @returns {Object} the merged, sanitised patch
+ */
+function writeDashboardScenario(patch) {
+  var current = readDashboardScenario() || {};
+  var next = _sanitizeDashboardPatch(current);
+  var p = (patch && typeof patch === 'object') ? patch : {};
+  var clean = _sanitizeDashboardPatch(p);
+  Object.keys(clean).forEach(function (key) {
+    if (key === 'crew') {
+      var merged = {};
+      var have = next.crew || {};
+      Object.keys(have).forEach(function (id) { merged[id] = Object.assign({}, have[id]); });
+      Object.keys(clean.crew).forEach(function (id) {
+        merged[id] = Object.assign({}, merged[id] || {}, clean.crew[id]);
+      });
+      next.crew = merged;
+    } else {
+      next[key] = clean[key];
+    }
+  });
+  var store = _dashboardStorage();
+  if (store) {
+    try { store.setItem(DASHBOARD_SCENARIO_KEY, JSON.stringify(next)); } catch (_) { /* storage blocked */ }
+  }
+  for (var i = 0; i < _dashboardSubscribers.length; i++) {
+    try { _dashboardSubscribers[i](next); } catch (_) { /* one bad listener is not the others' problem */ }
+  }
+  _dispatchScenarioChanged(next);
+  return next;
+}
+
+/** Subscribe to dashboard-scenario writes. Returns the unsubscribe function. */
+function subscribeDashboardScenario(fn) {
+  if (typeof fn !== 'function') return function () {};
+  _dashboardSubscribers.push(fn);
+  return function () {
+    var at = _dashboardSubscribers.indexOf(fn);
+    if (at !== -1) _dashboardSubscribers.splice(at, 1);
+  };
+}
+
+function _dispatchScenarioChanged(patch) {
+  try {
+    if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' &&
+        typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+      document.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { scenario: patch || {} } }));
+    }
+  } catch (_) { /* no event support (test sandboxes) — subscribers already ran */ }
+}
+
+/**
+ * The ONE dashboard scenario builder: base draft → profile stature → stored
+ * patch → a party, normalised and ready for `calculateScenario`.
+ *
+ * The party rule is the part that cannot live in a surface. `partySize` counts
+ * PEOPLE including the user; the selected crew fill those slots first, the rest
+ * are synthetic companions at `companionWeight`. If the user selected more crew
+ * than the party has room for, the CREW WIN and the party grows — a dog the user
+ * ticked is never silently dropped to keep a number the pill showed.
+ *
+ * `resupplyDays` is attached to the returned object (NOT to `normalizeScenario`,
+ * which drops fields it does not model) because that is how the engine learns
+ * the trip's length. `calculateScenario` reads it from its raw input.
+ *
+ * @param {Object=} draft — the trip draft (any shape; only real-trip fields read)
+ * @param {Object=} opts — `{ patch }` to build from an explicit patch (tests and
+ *   callers that just wrote one); omitted, the stored patch is read
+ * @returns {Object} a normalised scenario + `resupplyDays` (+ `participants`)
+ */
+function dashboardScenario(draft, opts) {
+  var d = (draft && typeof draft === 'object') ? draft : {};
+  var patch = (opts && opts.patch && typeof opts.patch === 'object')
+    ? _sanitizeDashboardPatch(opts.patch)
+    : (readDashboardScenario() || {});
+  var body = readProfileBody();
+
+  var scenario = normalizeScenario({
+    // A constant: the hours slider is gone, and the trip's length is days.
+    duration: DASHBOARD_ACTIVE_HOURS,
+    activity: patch.activity || d.activity || DEFAULTS.activity,
+    intensity: patch.intensity || d.intensity,
+    temperature: patch.temperature || d.temperature || DEFAULTS.temperature,
+    userWeight: body.weight || toNumber(d.userWeight, DEFAULTS.userWeight),
+    userHeight: body.height,
+    userAge: body.age,
+    userSex: body.sex,
+    participants: []
+  });
+
+  var partySize = Math.round(_boundedNumber(patch.partySize, 1, DASHBOARD_PARTY_MAX, 1));
+  var companionWeight = _boundedNumber(patch.companionWeight, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, DEFAULT_COMPANION_WEIGHT);
+  var crewPatch = patch.crew || {};
+  var roster = readCrewMembers();
+  var participants = [];
+  roster.forEach(function (member) {
+    var rec = crewPatch[member.id];
+    if (!rec || !rec.selected) return;
+    participants.push(Object.assign({}, member, {
+      selected: true,
+      weight: rec.weight != null ? rec.weight : member.weight
+    }));
+  });
+  // Synthetic companions for the PEOPLE the party states beyond the user and the
+  // selected crew. Pets are not people: a ticked dog does not consume a slot.
+  var crewPeople = participants.filter(function (m) { return m.type !== 'pet'; }).length;
+  var people = Math.max(partySize, 1 + crewPeople);
+  for (var i = 1 + crewPeople; i < people; i++) {
+    participants.push({
+      id: 'companion-' + i,
+      name: 'Companion ' + i,
+      type: 'person',
+      selected: true,
+      weight: companionWeight
+    });
+  }
+  scenario.participants = participants;
+
+  var statedDays = patch.resupplyDays;
+  if (statedDays === undefined || statedDays === null) {
+    // No stored length: the draft's own day count is the answer when it states
+    // one, else a single day. Never the panel's old hardcoded 2.
+    var draftDays = tripDayCount(d);
+    statedDays = draftDays > 0 ? Math.min(DASHBOARD_DAYS_MAX, draftDays) : 1;
+  }
+  scenario.resupplyDays = Math.round(_boundedNumber(statedDays, 1, DASHBOARD_DAYS_MAX, 1));
+  return scenario;
+}
+
 /**
  * The consumables split by species — the humans' share and the animals' share
  * of the same totals.
@@ -1283,5 +1574,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES };
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
+  DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
+  readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

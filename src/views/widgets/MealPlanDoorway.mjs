@@ -21,12 +21,17 @@
  * consolidation is meant to stop.
  */
 
+import { mealPlanSummaryText } from '/js/services/MealPlanBrief.mjs';
+
 /**
  * The compact card's meal line.
  *
  * A planned trip reads "3 servings · 50% of the day" — the panel's own headline
  * — and an unplanned one says so plainly rather than reporting "0%", which
  * looks like a measured shortfall instead of a step not taken yet.
+ *
+ * The sentence itself is `mealPlanSummaryText` (services/MealPlanBrief.mjs), the
+ * ONE wording the full widget's dashboard badge also uses.
  *
  * @param {?{servings: number, coveragePct: number, hasPicks: boolean}} brief
  * @param {function(string, string=): string} t
@@ -36,10 +41,7 @@
 export function mealPlanLineHtml(brief, t, esc) {
   if (!brief) return '';
   var has = !!brief.hasPicks;
-  var txt = has
-    ? t('widget.hydration.mealsLine', '{n} servings · {pct}% of the day')
-        .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct))
-    : t('widget.hydration.mealsNone', 'No meals picked yet');
+  var txt = mealPlanSummaryText(brief, t);
   var aria = has
     ? t('widget.hydration.mealsAria', 'Open the meal planner — {n} servings picked, {pct}% of the day covered')
         .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct))
