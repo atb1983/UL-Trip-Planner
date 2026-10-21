@@ -24,7 +24,7 @@
 // up disagreeing with the pack about what you actually carried. Real ESM —
 // index-shell.html loads this widget with the same `import` block that loads
 // GearCategoryFullWidget (which already imports Core).
-import { _catIcon, _catKey, _catRank, _checklistSubRank, _countsAs, _getUsedState, _itemVisual, _mergeGhostRows, _rowCountsAs, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
+import { _catIcon, _catKey, _catRank, _checklistSubRank, _countsAs, _getUsedState, _usedKeyMap, _usedKeyValue, _itemVisual, _mergeGhostRows, _rowCountsAs, gearPackPublishedExtraRows, _toggleUsedState, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _packedKeyHas } from '/js/widgets/GearPackCore.mjs';
 import { wireCardToggle } from '/js/card-toggle.mjs';
 // The shared wording for a member's stated optional inputs and whether their own
 // resting rate produced the figure (see the service) — the Trip Stats card
@@ -332,7 +332,16 @@ function _getGearPackChecklist() {
       if (!it) continue;
       var name = it.name || it.item || it._name || '';
       if (!name) continue;
-      var wt = Number(it.weight || it.weightG) || 0;
+      // ONE weight seam (GearPackCore.gearResolvedWeight): typed override → the
+      // row's own weight → the engine's estimate. This read `it.weight ||
+      // it.weightG` raw, so a weight the user typed into the gear pack never
+      // reached this summary. `weightG` is THIS list's spelling for a published
+      // row, so it is folded into the field the seam reads instead of being
+      // dropped — the seam owns the rule, not the caller.
+      var wtRow = (it.weight == null && it.weightG != null)
+        ? { name: name, weight: Number(it.weightG) }
+        : it;
+      var wt = gearResolvedWeight(wtRow);
       // The Gear Pack card's Counts-As is the authority (see _countsAs), so the
       // deploy summary reads it rather than re-deriving worn/consumed from
       // `weightType` and arriving at a different split for the same pack.
@@ -3902,13 +3911,19 @@ function mountActiveTripFull(slotEl, props) {
 
   // Active-state dead weight pre-compute (feeds the tile + the summary, and
   // is re-computed by the toggle wiring on every click).
-  var activeUsedState = _getUsedState();
+  //
+  // The map is read through the pack's normalised seam (GearPackCore exports
+  // _usedKeyMap/_usedKeyValue for exactly this): the decision is stored under
+  // the CHECKLIST's spelling, so a raw `usedState[item.name]` lookup missed
+  // every decorated key and this audit reported 0 g of dead weight while the
+  // rows below it showed items marked unused.
+  var activeUsedState = _usedKeyMap(_getUsedState());
   var activeDeadG = 0;
   var activeDeadCount = 0;
   for (var adi = 0; adi < gear.items.length; adi++) {
     var adiItem = gear.items[adi];
     if (!adiItem.packed) continue;
-    if (activeUsedState[adiItem.name] === false) {
+    if (_usedKeyValue(activeUsedState, adiItem.name) === false) {
       activeDeadG += adiItem.wt;
       activeDeadCount++;
     }
@@ -4000,13 +4015,14 @@ function mountActiveTripFull(slotEl, props) {
 
   // Completed state: the checklist is closed — a read-only pack summary with
   // the trail's Dead Weight audit totals (no Pack All/Reset actions left).
-  var usedState = _getUsedState();
+  // Same normalised read as the active pane above.
+  var usedState = _usedKeyMap(_getUsedState());
   var deadG = 0;
   var deadItemsCount = 0;
   for (var dgi = 0; dgi < gear.items.length; dgi++) {
     var dgiItem = gear.items[dgi];
     if (!dgiItem.packed) continue;
-    if (usedState[dgiItem.name] === false) {
+    if (_usedKeyValue(usedState, dgiItem.name) === false) {
       deadG += dgiItem.wt;
       deadItemsCount++;
     }
@@ -4996,14 +5012,14 @@ function mountActiveTripFull(slotEl, props) {
   // user had already marked unused came back claiming it was used until tapped
   // — the row and the audit hero above it contradicting each other on load.
   if (state === 'active') {
-    var usedAtPaint = _getUsedState() || {};
+    var usedAtPaint = _usedKeyMap(_getUsedState());
     var packedRows = slotEl.querySelectorAll('.atf-gear-item');
     packedRows.forEach(function (row) {
       var chk = row.querySelector('.atf-gear-chk');
       if (!chk || !chk.classList.contains('checked')) return;
       var name = row.getAttribute('data-name') || '';
       if (!name) return;
-      var unusedNow = usedAtPaint[name] === false;
+      var unusedNow = _usedKeyValue(usedAtPaint, name) === false;
       // The row's OWN icon is already in the markup (the pack's `_itemVisual`),
       // so the injection never stamps a glyph over it — it only dims it when the
       // item is marked unused. It used to insert a 🎒 in front of every packed
@@ -5101,12 +5117,12 @@ function mountActiveTripFull(slotEl, props) {
         // answer the handler's own mutated snapshot gave — but sourced from the
         // one owner, so a concurrent write from the Gear Pack cannot leave
         // this row's total describing a state that no longer exists.
-        var usedAfter = _getUsedState();
+        var usedAfter = _usedKeyMap(_getUsedState());
         var dG = 0;
         var dCount = 0;
         for (var i = 0; i < gear.items.length; i++) {
           var itm = gear.items[i];
-          if (itm.packed && usedAfter[itm.name] === false) {
+          if (itm.packed && _usedKeyValue(usedAfter, itm.name) === false) {
             dG += itm.wt;
             dCount++;
           }

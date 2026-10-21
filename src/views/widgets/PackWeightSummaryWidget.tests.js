@@ -180,8 +180,17 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPackWeightSummaryWidget(slot);
-    t.assert(slot._innerHTML.indexOf('1.9 kg') !== -1, 'total base weight 1.9 kg (1200+400+300 g)');
+    t.assert(slot._innerHTML.indexOf('1.9 kg') !== -1, 'total packed weight 1.9 kg (1200+400+300 g)');
     t.assert(slot._innerHTML.indexOf('1.2 kg') !== -1, 'carry row shows 1.2 kg');
+    // The row this number sits in is TOTAL packed weight (carry + worn +
+    // consumables) and the target below it is the 5.0 kg TOTAL — so it must not
+    // be labelled "base weight", the 4.5 kg carry-only quantity the Gear Weight
+    // card measures. A UL user checking a base-weight goal read the total here
+    // and concluded they had failed.
+    t.assert(slot._innerHTML.indexOf('Total packed') !== -1,
+      'the total row names the quantity it measures');
+    t.assert(!/base weight/i.test(slot._innerHTML),
+      'and neither the row nor the collapsed preview calls it base weight');
 
     // Numeric closet semantics: markedAsWeightType 1 = worn, 2 = consumable
     // (Gear Closet / server normalizeSheetWeightType). Previously the numeric

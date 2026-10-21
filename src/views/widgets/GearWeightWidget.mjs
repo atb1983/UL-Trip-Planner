@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, _isCarryItem, _rowCountsAs, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, _isCarryItem, _rowCountsAs, gearResolvedWeight, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -524,7 +524,12 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       if (!name) continue;
       var isPacked = _packedKeyHas(packedKeys, name);
       if (!isPacked) continue;
-      var wt = item.weight != null ? Number(item.weight) : 0;
+      // THE PACK'S RESOLVER, not the row's own field: a weight the user typed
+      // into the gear pack (td_gear_pack_weight_overrides) must move this
+      // card's three segments, or the override applied on one surface and was
+      // silently dropped here. gearResolvedWeight is the one seam that owns
+      // typed-override → row weight → engine estimate.
+      var wt = gearResolvedWeight(item);
       // THE PACK'S CLASSIFIER, not a private reader. This loop used to
       // normalise `weightType`/`markedAsWeightType`/`isWorn`/`isConsumable`
       // itself AND open `td_gear_worn_state` — a fourth copy of the question

@@ -815,3 +815,44 @@ New tests required (each is currently uncovered):
 - The `desktop/` and `mobile/` shells.
 - The other ~50 % of the fixture's inert sections, if Phase 4 elects to wire rather than delete
   them.
+
+---
+
+## 15. Implementation progress
+
+Tracks what this document has actually caused to land. A row is DONE only when the behaviour is
+pinned by a test that fails on the old code; "partial" rows name what is still missing.
+
+### Done
+
+| Item | Change | Witness |
+|---|---|---|
+| **0.4** | `GearKit.normWeather`'s structured branch now applies the cold + light-rain refinement (`rainPct > 10 && tempLow <= 8 ⇒ 'rain'`), so the rule the fixture declares fires for the forecast both surfaces pass | `GearKit.tests.js`: 4 new assertions (structured 15 % @ 3 °C ⇒ rain; @ 20 °C ⇒ clear; the >10 % floor; rain winning over a wind token) |
+| **0.7** | One activity default: the requirement ladder, the kit cards and the simulator label all answer `'hiking'` for a generic trip (`'all'`), the pack's documented default — no surface answers `'any'` | `panel-content.tests.js` asserts the literal `'hiking'` **and** asserts `_activeAct === 'all' ? 'any'` appears nowhere in the panel |
+| **1.1** | `ActiveTripFullWidget` reads the used-state map through Core's new normalised seam (`_usedKeyMap` / `_usedKeyValue`) at all four sites — the active dead-weight pre-compute, the completed summary, the row repaint, and the post-toggle re-derivation | `ActiveTripFullWidget.tests.js`: a decision stored under `'Puffy Jacket 🧥'` reaches the tile as 450 g (raw lookup read 0 g); a non-boolean value is undecided, not dead weight |
+| **1.2** | `gearTagLowUtilization` looks the decisions up in a normalised view, so the button can tag | `GearPackCore.tests.js` — the tagging group, plus the new seam group below |
+| **1.3** | `_toggleUsedState` writes the key the map **already holds** for the item (no second spelling), and the new `_usedKeyMap` filters to booleans so "absence = undecided" survives | `GearPackCore.tests.js`: "a decision written by _toggleUsedState is readable by display name" + "the toggle did not create a second spelling beside it" |
+| **1.4** | `_getUsedState` rejects an array-shaped document (its sibling `_getWornState` already did) | `GearPackCore.tests.js` |
+| **1.5** | `remove` / `swap` delete the used, worn, override and ghost entries by the key the map holds (`_checklistKeyFor`), not by the raw name | `GearPackCore.tests.js` |
+| **1.6** | `atDeadWeightSnapshot` names its unit (`deadWeightKg`); the legacy `deadWeight` field is still **read** (same number) so stored documents survive; the exported report no longer collapses a stored `false` to `null` | `ActiveTripView.tests.js` writes the legacy spelling on purpose and the clean-audit fixture uses the new one |
+| **1.7** | The Weight Breakdown card and the Active Trip gear rows route through `GearPackCore.gearResolvedWeight` — one weight seam | `GearWeightWidget.tests.js`: a typed 900 g override moves the carry bar **and** the BPW hero, and a 0 override falls through to the row weight; `ActiveTripFullWidget.tests.js`: the row's `data-weight` carries the override and the superseded 1,800 g reading is gone |
+| **1.8** | The override **write** path applies the same `> 0` rule the read applies — a cleared/zero entry is deleted rather than stored as 0 — and a cleared override no longer offers the closet-sync prompt | `GearWeightWidget.tests.js` (0 falls through); `GearPackWidget.tests.js` |
+| **1.9** | Both ghost-row builders (`_mergeGhostRows`, the Edit modal's) resolve weight through `_ghostWeight`, so a placeholder stored without `wt` cannot read 0 g on one surface and the engine's estimate on the next | `GearPackCore.tests.js`, `GearPackWidget.tests.js` |
+| **1.11** | `_gearMode()` validates on **read** (unknown value → `manual`, legacy `balanced` → `recommended`), matching `_setGearMode` | `GearPackCore.tests.js` |
+| **1.13 (G, H, H′)** | The three surfaces that rendered `totalWt` under a "base weight" name now say **"Total packed"** (mini preview, summary row, inspector hero + stat row), and the full card's hero carries a visible `widget.gearWeightFull.totalPacked` label (EN + ES) | `PackWeightSummaryWidget.tests.js`: "Total packed" present, `base weight` absent from the rendered card |
+| **G5** | `td_gear_pack_snapshot`, `td_gear_pack_template`, `td_gear_pack_template_autoload` are in the gate's `OWNED_GEAR_KEYS` — owner-only access, so the growth gate now measures them | `npm run audit:gear-storage-ownership` exits 0; `audit-gear-storage-ownership.tests.js` 14/14 |
+| **G6** | The "no window globals" test is a real assertion: it enumerates every `window.*` write and pins the allowlist to the one documented seam (`__tdTripShapeFacts`). Mutation-proved: injecting a second write fails the new assertion, and the old regex (no `m` flag, `||` short-circuit) reported "clean" for the same input | `GearPackCore.tests.js` — "the only window global core publishes is the documented __tdTripShapeFacts seam" |
+
+### Deliberately not done here
+
+- **`td_active_trip_confirm_state` in `OWNED_GEAR_KEYS`** (the other half of G5). Its owner is
+  `ActiveTripView` (`AT_CONFIRM_STATE_KEY`), not `GearPackCore`, and the gate has exactly one
+  OWNER — adding the key would either fail on nine legitimate readers or require a second owner
+  concept in the gate. That is a gate redesign, not a baseline entry; `GearPackCore._persistConfirm`
+  writing it stays documented as the one dual-writer.
+- **Phase 0's engine consolidation (0.1–0.3, 0.5, 0.6, 0.8–0.13).** These are one slice: the
+  parity gate has to be rewritten *with* them or the change cannot be measured. `npm run
+  audit:gear-parity` still exits 0 with the sibling exemption in force, and still reports the 210
+  divergent detector picks and 120 severity splits it explicitly does not fail on — i.e. the
+  requirement is still not enforced. Start at 0.13's gate rewrite and let it drive the rest.
+- **Phase 1.10, 1.12, 1.14; Phases 2–5.** Untouched.

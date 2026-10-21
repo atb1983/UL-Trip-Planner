@@ -159,14 +159,19 @@ import { _rowCountsAs } from '/js/widgets/GearPackCore.mjs';
     var miniPreview = '<div class="widget-mini-preview pw-mini-preview">'
       + '<span class="pw-mp-ico" aria-hidden="true">⚖️</span>'
       + '<span class="pw-mp-val">' + _fmtKg(baseWt) + '</span>'
-      + '<span class="pw-mp-lbl">base weight</span>'
+      // "total packed", not "base weight": this number is `totalWt` — carry +
+      // worn + consumables — and the target row immediately below compares it
+      // against UL_TARGET_GRAMS (5.0 kg TOTAL). The old label named a 4.5 kg
+      // carry-only quantity for a number that is a kilo heavier, so a UL user
+      // checking a base-weight goal read the total and thought they had failed.
+      + '<span class="pw-mp-lbl">total packed</span>'
     + '</div>';
 
     var bodyHtml = '<div class="pw-body">'
       + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot carry" aria-hidden="true"></span>Carry</span><span class="pw-val">' + _fmtKg(carryWt) + '</span></div>'
       + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot worn" aria-hidden="true"></span>Worn</span><span class="pw-val">' + _fmtKg(wornWt) + '</span></div>'
       + '<div class="pw-row"><span class="pw-lbl"><span class="pw-dot cons" aria-hidden="true"></span>Consumables</span><span class="pw-val">' + _fmtKg(consWt) + '</span></div>'
-      + '<div class="pw-row pw-row-base"><span class="pw-lbl"><span class="pw-dot base" aria-hidden="true"></span>Base weight</span><span class="pw-val base">' + _fmtKg(baseWt) + '</span></div>'
+      + '<div class="pw-row pw-row-base"><span class="pw-lbl"><span class="pw-dot base" aria-hidden="true"></span>Total packed</span><span class="pw-val base">' + _fmtKg(baseWt) + '</span></div>'
       + '<div class="pw-target">'
         // "UL total target": this card compares TOTAL packed weight against
         // UL_TARGET_GRAMS (5.0 kg); the Gear Weight side card's "UL target" is

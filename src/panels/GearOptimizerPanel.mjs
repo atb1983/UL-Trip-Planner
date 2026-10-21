@@ -1070,9 +1070,16 @@
     if (GK && typeof GK.requiredLayersForMode === 'function') {
       // The trip's SHAPE and ACTIVITY travel with the requirement, because the
       // day shape's kitchen trim is the one role that depends on both: a day
-      // hiker still boils water at the trailhead, a day run does not. This is
-      // the same `_activeAct` → `any` normalization the kit cards use, so the
-      // matrix cells and the checklist cannot disagree about the same trip.
+      // hiker still boils water at the trailhead, a day run does not.
+      //
+      // The GENERIC trip is HIKING, not 'any' — the pack's documented default
+      // (`GearPackCore:2778-2779`: "the catalog cannot mix cycling + trail
+      // picks on a generic trip"). This used to answer 'any' while the panel's
+      // own pack projection (`_simWeightTotals`, the strategy compare, the
+      // weight totals, the clipboard export) answered 'hiking', so one panel
+      // planned the same trip two ways — and 'any' matches every catalog row
+      // on the activity axis, which is the cycling + trail mix the checklist
+      // deliberately refuses.
       //
       // The shape is passed UNCONDITIONALLY. It used to be `null` with the
       // simulator off, on the reasoning that "no trip to project" means no
@@ -1080,7 +1087,7 @@
       // fastpack everywhere else, so the ladder was the one surface still
       // answering for a night out. A checklist that lists a kitchen the
       // weight rollup has not packed is the two answers, not one.
-      var act = _activeAct === 'all' ? 'any' : _activeAct;
+      var act = _activeAct === 'all' ? 'hiking' : _activeAct;
       // The SUN reading travels as its own argument (the engine's 7th), exactly
       // as the Gear Pack hands it over. Without it the ladder could never add
       // the `eyewear` role: `sunProtectionFires` fires on a STATED index only.
@@ -3095,7 +3102,10 @@
     // When simulation is off, use the complete catalog. When it is on, the
     // kit cards resolve through the same condition-aware GearKit lookup the
     // table and compact rows use.
-    var kitAct = _activeAct === 'all' ? 'any' : _activeAct;
+    // The same generic-trip default as the requirement ladder: 'all' is a
+    // FILTER with no activity of its own, and 'any' would let the kit cards
+    // answer for a trip the pack plans as hiking.
+    var kitAct = _activeAct === 'all' ? 'hiking' : _activeAct;
     // The SHAPE goes to the engine with the mode + weather: an omitted shape
     // is the day default, which is how this call silently dropped the
     // overnight-only catalog entries (the carry layer's Backpack) from every
@@ -6861,7 +6871,7 @@
       var simBand = _tempByKey(_bandForTemp(_simTemp));
       ctxPill.textContent = _t('panel.gearOptimizer.sameLayer', 'SAME LAYER') + ' \u00B7 ' + String((CATS[_activeCat] && CATS[_activeCat].label) || _activeCat).toUpperCase()
         + ' \u00B7 ' + String(_layerLabel(_activeCat, cur.layer)).toUpperCase()
-        + (_simEnabled ? ' \u00B7 ' + ((simBand && simBand.label) || _simTemp + '\u00B0C') + ' \u00B7 ' + String(_actDisplay(_activeAct === 'all' ? 'any' : _activeAct)).toUpperCase() : '');
+        + (_simEnabled ? ' \u00B7 ' + ((simBand && simBand.label) || _simTemp + '\u00B0C') + ' \u00B7 ' + String(_actDisplay(_activeAct === 'all' ? 'hiking' : _activeAct)).toUpperCase() : '');
     }
     // Current compare card.
     var curVal = _gpSwapFind(ov, '[data-gp-cur-val]');

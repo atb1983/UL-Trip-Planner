@@ -1812,6 +1812,13 @@ function normWeather(raw, tempLow) {
     if (Number.isFinite(snowMm) && snowMm >= weatherThreshold('snow.advisoryMinMm', 1)) return 'snow';
     if (Number.isFinite(precipMm) && precipMm >= weatherThreshold('rain.advisoryMinMm', 1)) return 'rain';
     if (Number.isFinite(rainPct) && rainPct >= weatherThreshold('rain.advisoryMinPercent', 20)) return 'rain';
+    // The cold + light-rain refinement, for STRUCTURED input too. It used to
+    // live only in the numeric-string branch below, so the rule the fixture
+    // declares ("folded into normWeather") could never fire for the structured
+    // forecast both surfaces actually pass: 15% rain at a 3°C low resolved to
+    // 'clear' and neither surface asked for a shell. Same condition, same
+    // threshold, one implementation — the token is the only carrier of it.
+    if (Number.isFinite(rainPct) && rainPct > 10 && tempLow != null && Number(tempLow) <= 8) return 'rain';
     if (Number.isFinite(windKmh) && windKmh >= weatherThreshold('wind.advisoryMinKmh', 15)) return 'wind';
     return 'clear';
   }

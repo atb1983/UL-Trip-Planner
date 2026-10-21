@@ -141,10 +141,22 @@ function buildCore(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('static contract: real ESM module with named exports, no window writes', (t) => {
-    t.assert(!/window\.\w+\s*=/.test(coreSrc.replace(/^\s*\/\/.*$/gm, '')) ||
-      !/^\s*window\./.test(coreSrc),
-      'core module attaches NO window globals (window-write gate stays clean)');
+  await tester.group('static contract: real ESM module with named exports, one documented window seam', (t) => {
+    // ONE seam, not zero. The module publishes `window.__tdTripShapeFacts` for
+    // the import-free surfaces (TripDialerWidget and its companion card, which
+    // cannot import this file) — that is the documented reason it exists, and
+    // BriefingPanel / PitchGuidePanel read it. The assertion used to be a
+    // TAUTOLOGY: `/^\s*window\./` had no `m` flag, so `^` anchored to the start
+    // of the whole file, matched the module's first comment line, and the `||`
+    // short-circuited — the group claimed "no window writes" while the write was
+    // right there. It now enumerates the writes and pins the allowlist.
+    const allWrites = (coreSrc.match(/^[ \t]*window\.[A-Za-z_$][\w$]*[ \t]*=/gm) || [])
+      .map((s) => s.trim().replace(/[ \t]*=$/, ''));
+    t.assert(allWrites.length === 1 && allWrites[0] === 'window.__tdTripShapeFacts',
+      'the only window global core publishes is the documented __tdTripShapeFacts seam (got: '
+        + (allWrites.join(', ') || 'none') + ')');
+    t.assert(/\/\/ Consumer[\s\S]{0,120}fail CLOSED|Consumers fail CLOSED/.test(coreSrc),
+      '…and its header states the fail-closed contract that makes it safe');
     t.assert(/export \{/.test(coreSrc),
       'core exports its API via `export { ... }`');
     t.assert(/function _getPackedState/.test(coreSrc) &&
@@ -214,6 +226,46 @@ async function runTests() {
     }
     t.assert(drifted.length === 0,
       'checklist key rule and the weight service key rule are identical (drifted: ' + drifted.join(' | ') + ')');
+  });
+
+  await tester.group('used-state lookup is normalized — the twin of the packed set', (t) => {
+    const { api } = buildCore({});
+    // The decision is written under the CHECKLIST's spelling; every reader that
+    // asks with the row's display name must still find it. A raw
+    // `used[name] === false` read made the Dead Weight audit report 0 g for an
+    // item whose own row said unused.
+    const map = api._usedKeyMap({ 'Puffy Jacket 🧥': false, Tent: true, 'Quilt': true });
+    t.assert(api._usedKeyValue(map, 'Puffy Jacket') === false,
+      'a decorated stored key answers the display name');
+    t.assert(api._usedKeyValue(map, 'puffy jacket 🧥') === false, 'case + emoji both normalize');
+    t.assert(api._usedKeyValue(map, 'Tent') === true, 'a used decision survives normalization');
+    t.assert(api._usedKeyValue(map, 'Ski Poles') === undefined,
+      'an item that was never decided is UNDEFINED, not false (undecided ≠ dead weight)');
+    // Only booleans are decisions. A legacy/foreign value must not be mistaken
+    // for "carried and not used" — it reads as undecided.
+    const junk = api._usedKeyMap({ Boots: 'false', Socks: 0, Hat: null, Gloves: { used: false } });
+    t.assert(api._usedKeyValue(junk, 'Boots') === undefined
+      && api._usedKeyValue(junk, 'Socks') === undefined
+      && api._usedKeyValue(junk, 'Hat') === undefined
+      && api._usedKeyValue(junk, 'Gloves') === undefined,
+      'non-boolean values are not decisions (they read as undecided)');
+    t.assert(Object.keys(api._usedKeyMap(null)).length === 0
+      && Object.keys(api._usedKeyMap(undefined)).length === 0,
+      'a missing map is empty, never a throw');
+    t.assert(api._usedKeyValue(null, 'Tent') === undefined
+      && api._usedKeyValue(map, '') === undefined,
+      'a missing index / empty name is undefined, never a throw');
+    // ONE writer, ONE reader rule: the toggle stores the decision, and the
+    // normalised reader finds it without a second spelling on disk.
+    const sb = buildCore({ storage: {} });
+    sb.api._toggleUsedState('Puffy Jacket 🧥');
+    const stored = JSON.parse(sb.storage['td_gear_used_state'] || '{}');
+    const read = sb.api._usedKeyMap(sb.api._getUsedState());
+    t.assert(sb.api._usedKeyValue(read, 'Puffy Jacket') === false,
+      'a decision written by _toggleUsedState is readable by display name (stored: '
+        + JSON.stringify(stored) + ')');
+    t.assert(Object.keys(stored).length === 1,
+      'and the toggle did not create a second spelling beside it');
   });
 
   await tester.group('ghost + weight-override stores persist name→payload maps', (t) => {

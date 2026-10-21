@@ -84,7 +84,11 @@
         '<div class="pwf-hero" data-bind="at-insp-pack-hero">' +
           '<div class="pwf-hero-head">' +
             '<div>' +
-              '<div class="pwf-hero-kicker" data-bind="at-insp-pack-weight-sub">Base weight</div>' +
+              // The kicker is replaced on mount by the UL verdict, but its
+              // static text must not name a quantity this card does not measure
+              // (it reads TOTAL packed weight, and the target beside it is the
+              // 5.0 kg total — the 4.5 kg base target is the Gear Weight card's).
+              '<div class="pwf-hero-kicker" data-bind="at-insp-pack-weight-sub">Total packed</div>' +
               // "UL total target": this card compares TOTAL packed weight
               // (carry + worn + consumables) against UL_TARGET_GRAMS (5.0 kg).
               // The Gear Weight side card's "UL target" is the 4.5 kg BASE
@@ -104,7 +108,7 @@
           '<div class="pwf-stat"><span class="pwf-stat-dot carry" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Carry</span><span class="pwf-stat-sub">in the pack</span></span><span class="pwf-stat-value" data-bind="at-insp-pack-carry">--</span></div>' +
           '<div class="pwf-stat"><span class="pwf-stat-dot worn" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Worn</span><span class="pwf-stat-sub">on your body</span></span><span class="pwf-stat-value" data-bind="at-insp-pack-worn">--</span></div>' +
           '<div class="pwf-stat"><span class="pwf-stat-dot cons" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Consumables</span><span class="pwf-stat-sub">food · water · fuel</span></span><span class="pwf-stat-value" data-bind="at-insp-pack-cons">--</span></div>' +
-          '<div class="pwf-stat"><span class="pwf-stat-dot base" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Base weight</span><span class="pwf-stat-sub">everything packed</span></span><span class="pwf-stat-value base" data-bind="at-insp-pack-base">--</span></div>' +
+          '<div class="pwf-stat"><span class="pwf-stat-dot base" aria-hidden="true"></span><span class="pwf-stat-copy"><span class="pwf-stat-label">Total packed</span><span class="pwf-stat-sub">carry + worn + consumables</span></span><span class="pwf-stat-value base" data-bind="at-insp-pack-base">--</span></div>' +
         '</div>' +
         '<div class="pwf-target">' +
           '<span class="pwf-target-label"><span aria-hidden="true">🎯</span> UL total target</span>' +
