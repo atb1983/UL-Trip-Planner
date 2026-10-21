@@ -175,6 +175,7 @@ function buildSandbox(opts) {
     getItem() { return null; }, setItem() {}, removeItem() {},
   };
   const openedFullPanels = [];
+  const openedPanels = [];
   const win = {
     localStorage: localStorageMock,
     i18nDict: i18n,
@@ -185,6 +186,8 @@ function buildSandbox(opts) {
     // day trip, and the pitch surface really does disappear for it.
     globalOpenWidgetFullPanel: function (name) { openedFullPanels.push(name); return true; },
     _openedFullPanels: openedFullPanels,
+    globalShowPanel: function (name) { openedPanels.push(name); return true; },
+    _openedPanels: openedPanels,
     navigator: { language: locale + '-XX' },
     globalShellMode: opts.overrides && opts.overrides.shellMode ? opts.overrides.shellMode : { set() {} },
     globalLocationStore: {
@@ -279,6 +282,11 @@ function buildSandbox(opts) {
     sb._Logger = opts.overrides._Logger;
     win._Logger = opts.overrides._Logger;
   }
+  // `mealPlanBrief` is an ESM import, and `stripEsm` drops it — the same
+  // reason the three modules above are injected as sources. A test supplies its
+  // own; the DEFAULT is the module's real null contract ("no measurement, so
+  // say nothing"), which is what most suites should see.
+  sb.mealPlanBrief = (opts.overrides && opts.overrides.mealPlanBrief) || function () { return null; };
   vm.createContext(sb);
   // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the widget in
   // index-shell.html — the on-trail rules delegate the trip-route resolution
@@ -388,12 +396,21 @@ async function runTests() {
     // import — so the old assertion described this file's history rather than a
     // constraint, and it is what let the widget carry a private copy of the
     // rule table the full widget also carried.
+    // The allowlist, not "one import": D13 made the facts module the owner of
+    // the dismissals, the forward seams and the rule table, and D-1 adds
+    // MealPlanBrief — the owner of how far the meal plan has got, so the card
+    // cannot compute coverage a second way. Anything else still fails: the
+    // guard exists so this file cannot grow a private copy of another owner.
+    const ALLOWED_IMPORTS = ['/js/widgets/trip-dialer-facts.mjs', '/js/services/MealPlanBrief.mjs'];
     const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
-    t.assert(imports.length === 1, 'exactly one import (the shared owner); found ' + imports.length);
-    if (imports.length === 1) {
-      t.assert(imports[0][2] === '/js/widgets/trip-dialer-facts.mjs',
-        'the only import is the shared owner, not ' + imports[0][2]);
-    }
+    t.assert(imports.length > 0 && imports.length <= ALLOWED_IMPORTS.length,
+      'only the shared owners are imported; found ' + imports.length + ' (' + imports.map((i) => i[2]).join(', ') + ')');
+    imports.forEach((imp) => {
+      t.assert(ALLOWED_IMPORTS.indexOf(imp[2]) !== -1,
+        'import ' + imp[2] + ' is not a known shared owner');
+    });
+    t.assert(imports.some((imp) => imp[2] === '/js/widgets/trip-dialer-facts.mjs'),
+      'the dialer still reads its facts from the shared owner');
     t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
       'TripDialerWidget.mjs has NO `export ...` statements');
     t.assert(/window\.mountTripDialerWidget\s*=/.test(mjsSrc),
@@ -5764,6 +5781,82 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
       'with no owner, the pitch card is WITHHELD rather than invented for a trip whose shape is unknown');
     t.assert(union.indexOf('tp-sug-weather') !== -1,
       'and the rest of the suggestion surface is unaffected (the weather card is in the same feed)');
+  });
+
+  /**
+   * D-1: `meal_plan_check`.
+   *
+   * The one prep job with no home in the radar. Four things are pinned, and
+   * each of them is a way the card could lie: it must not fire for a quick
+   * outing (the paperwork card's own rule), it must not fire when the brief
+   * cannot be measured (0% is not a measurement), it must say the CURRENT
+   * numbers when it does fire, and its action must open the PANEL — the surface
+   * that owns the plan — not the estimate widget.
+   */
+  await tester.group('meal_plan_check: a real trip with no meal plan is told, once', (t) => {
+    const i18n = minimalI18nDict();
+    // Everything else dismissed, so the carousel shows the card under test.
+    const onlyMeals = JSON.stringify(['start_time_passed', 'weather_shift', 'freezing_hazard', 'heat_hazard',
+      'score_hazard', 'priority_notes', 'pre_trip_check', 'gear_pack', 'crew_check', 'camp_pitch',
+      'celestial_event', 'gear_pack', 'dead_weight', 'journal_entry']);
+    const mountWith = (draft, briefFn) => {
+      const lsMock = {
+        _store: {
+          td_shell_designer_draft: JSON.stringify(draft),
+          td_guide_dismissed_suggestions: onlyMeals,
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, mealPlanBrief: briefFn } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft, span: 2 });
+      return { slot, sb };
+    };
+    const trip = { origin: 'Yosemite', destination: 'Half Dome', nights: 2, durationDays: 3 };
+    const brief = (over) => Object.assign(
+      { hasPicks: false, coveragePct: 0, servings: 0, kcalPerDay: 2400, days: 3 }, over || {});
+
+    const empty = mountWith(trip, () => brief());
+    const html = empty.slot._innerHTML;
+    t.assert(html.indexOf('id="tp-sug-meals"') !== -1, 'a three-day trip with no picks gets the card');
+    t.assert(html.indexOf('tp-tint-navy') !== -1, 'it ranks as LOGISTICS, in the navy tint (never a hazard)');
+    t.assert(html.indexOf('0 servings picked, 0% of the 2400 kcal a day covered') !== -1,
+      'the copy states the measured numbers, not a generic nudge');
+    t.assert(html.indexOf('id="tp-act-mealplan"') !== -1, 'and offers the forward action');
+
+    // The action opens the PANEL — the surface with the plan, the picks and the
+    // shopping list — not the estimate widget.
+    const action = empty.slot.querySelector('#tp-act-mealplan');
+    t.assert(action && action._handlers && action._handlers.click && action._handlers.click.length > 0,
+      'the action is wired');
+    action._handlers.click[0]({ stopPropagation: function () {} });
+    t.assert(empty.sb.sandbox.window._openedPanels.indexOf('hydration-and-nutrition') !== -1,
+      'Plan meals opens the meal-planner panel');
+    t.assert(empty.sb.sandbox.window._openedFullPanels.indexOf('Hydration') === -1,
+      'and never the estimate full widget');
+
+    // Partially planned: the same card, with the real coverage.
+    const partial = mountWith(trip, () => brief({ hasPicks: true, servings: 4, coveragePct: 62 }));
+    t.assert(partial.slot._innerHTML.indexOf('4 servings picked, 62% of the 2400 kcal a day covered') !== -1,
+      'a partial plan says how far it has got');
+
+    // Fully covered: quiet.
+    const done = mountWith(trip, () => brief({ hasPicks: true, servings: 6, coveragePct: 100 }));
+    t.assert(done.slot._innerHTML.indexOf('tp-sug-meals') === -1,
+      'a complete plan says nothing');
+
+    // A quick outing: the paperwork rule's own threshold (~5 h).
+    const quick = mountWith({ origin: 'Yosemite', destination: 'Half Dome', durationDays: 0.1 }, () => brief());
+    t.assert(quick.slot._innerHTML.indexOf('tp-sug-meals') === -1,
+      'a two-hour outing is not asked to plan meals');
+
+    // No brief = no measurement: the module's null contract, rendered as silence.
+    const noSeam = mountWith(trip, () => null);
+    t.assert(noSeam.slot._innerHTML.indexOf('tp-sug-meals') === -1,
+      'a brief that cannot be measured renders nothing (0% is not a measurement)');
   });
 
   return tester.report();
