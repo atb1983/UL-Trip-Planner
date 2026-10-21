@@ -77,6 +77,17 @@ globalThis.window = {
   assert.strictEqual(M.clearTrip('trip:old'), true);
   assert.deepStrictEqual(M.getPantry('trip:old'), {}, 'clearing the trip clears the shelf');
 
+  // ── `portions` survives the store ──────────────────────────────────────
+  // The carried-weight rule says a batch recipe's weight is ONE portion, so the
+  // count that divides it has to round-trip — a dropped `portions` silently
+  // turns a four-bite batch into four times the claimed weight.
+  const batched = M.normalizeMeal({ slot: 'trail', kind: 'cold', kcal: 240, grams: 60, portions: 4, en: { name: 'Bites' } });
+  assert.strictEqual(batched.portions, 4, 'portions is kept');
+  const plain = M.normalizeMeal({ slot: 'trail', kind: 'cold', kcal: 240, grams: 60, en: { name: 'Bites' } });
+  assert.strictEqual(plain.portions, 1, 'and defaults to one serving');
+  const broken = M.normalizeMeal({ slot: 'trail', kind: 'cold', kcal: 240, grams: 60, portions: 'lots', en: { name: 'Bites' } });
+  assert.strictEqual(broken.portions, 1, 'a nonsense value falls back to one, never to NaN');
+
   console.log('mealLibraryStore.pantry: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.pantry: FAILED —', err && err.message);

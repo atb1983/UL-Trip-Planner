@@ -294,6 +294,13 @@
 .hnp-details-block ul li::before{content:'';flex-shrink:0;width:6px;height:6px;margin-top:5px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px rgba(56,189,248,.7)}
 /* Ingredient lines state their stock: the dot is the shopping marker, the tag is
    the word (never colour alone). */
+/* The ingredient line is a TOGGLE for "I have this" — the same write the
+   shopping row makes. The `li` keeps the surface (background, border, the stock
+   dot); the button is the transparent full-size target inside it, so the whole
+   row is tappable without nesting a button in a button. */
+.hnp-ing-toggle{display:flex;align-items:flex-start;gap:9px;width:100%;min-height:26px;margin:0;padding:0;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:6px;transition:background .15s ease}
+.hnp-ing-toggle:hover{background:rgba(255,255,255,.05)}
+.hnp-ing-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-ing-line{flex:1;min-width:0}
 .hnp-ing-state{flex:0 0 auto;font:800 8px/1.6 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;padding:1px 5px;border-radius:999px;white-space:nowrap}
 .hnp-ing.is-have::before{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.7)}

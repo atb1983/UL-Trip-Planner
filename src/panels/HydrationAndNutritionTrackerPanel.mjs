@@ -1101,11 +1101,23 @@
         ingredients.map(function (line) {
           var key = keyOf(line);
           var have = !!key && !!shelf[key];
+          // The line TOGGLES "I have this" — the same fact the Shopping tab
+          // already writes. It stated the stock and could not change it, in the
+          // one pane where the decision is made. The whole row is the button;
+          // the visible word stays the STATE and the aria-label names the
+          // ACTION (the pattern the shopping row uses).
+          var ingLabel = (have
+            ? _t('panel.hydrationNutrition.ingBuyAria', 'Mark {line} as still to buy')
+            : _t('panel.hydrationNutrition.ingHaveAria', 'Mark {line} as in your cupboard')).replace('{line}', line || '');
           return '<li class="hnp-ing' + (have ? ' is-have' : ' is-buy') + '">' +
-            '<span class="hnp-ing-line">' + _esc(line) + '</span>' +
-            '<span class="hnp-ing-state">' + _esc(have
-              ? _t('panel.hydrationNutrition.haveIt', 'in your cupboard')
-              : _t('panel.hydrationNutrition.buyIt', 'to buy')) + '</span></li>';
+            '<button type="button" class="hnp-ing-toggle" data-hnp-ing-key="' + _esc(key) + '"' +
+              ' aria-pressed="' + (have ? 'true' : 'false') + '"' +
+              ' aria-label="' + _esc(ingLabel) + '" title="' + _esc(ingLabel) + '">' +
+              '<span class="hnp-ing-line">' + _esc(line) + '</span>' +
+              '<span class="hnp-ing-state">' + _esc(have
+                ? _t('panel.hydrationNutrition.haveIt', 'in your cupboard')
+                : _t('panel.hydrationNutrition.buyIt', 'to buy')) + '</span>' +
+            '</button></li>';
         }).join('') + '</ul></div>';
     }
     if (steps.length) {
@@ -1306,8 +1318,12 @@
       '<div class="hnp-seg hnp-seg--fuel" role="group" aria-label="' +
         _esc(_t('panel.hydrationNutrition.fuelLabel', 'Cooking mode')) + '">' +
         fuelSeg('any', _t('panel.hydrationNutrition.fuelAny', 'Any'), '') +
-        fuelSeg('cold', _t('panel.hydrationNutrition.fuelCold', 'Cold soak'), '❄️') +
-        fuelSeg('hot', _t('panel.hydrationNutrition.fuelHot', 'Hot'), '🔥') +
+        // The filter's question is "does this trip carry a stove?" — a SCOPE,
+        // not the soaking technique. "Cold soak" listed energy bites and trail
+        // mix under it, none of which is soaked. The meal's own kind label on a
+        // row stays Hot/Cold (a different fact: what the meal is).
+        fuelSeg('cold', _t('panel.hydrationNutrition.fuelCold', 'No stove'), '❄️') +
+        fuelSeg('hot', _t('panel.hydrationNutrition.fuelHot', 'Stove'), '🔥') +
       '</div>' +
       // Each filter control carries its own glyph: a search box and two selects
       // with identical grey chrome read as three interchangeable chips. The
@@ -1320,7 +1336,7 @@
           ' aria-label="' + _esc(_t('panel.hydrationNutrition.planSearch', 'Search this plan')) + '" />' +
       '</span>' +
       '<label class="hnp-plan-field hnp-plan-sort-wrap" title="' +
-        _esc(_t('panel.hydrationNutrition.planSort', 'Sort meals')) + '">' +
+        _esc(_t('panel.hydrationNutrition.planSortHint', 'Sort meals — Best fit matches each meal time’s calorie target first')) + '">' +
         '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgSort', '↕️') + '</span>' +
         '<select class="hnp-plan-sort" data-hnp-plan-sort="1" aria-label="' +
           _esc(_t('panel.hydrationNutrition.planSort', 'Sort meals')) + '">' +
@@ -1338,13 +1354,13 @@
       // visible at a glance. The wrapper is a <label>, which makes its whole
       // padded area — not just the 20px text — the hit target.
       '<label class="hnp-plan-mode-wrap' + (_mode === 'blend' ? '' : ' is-filtered') + '"' +
-        ' title="' + _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.planMode', 'Show')) + '">' +
         // Where the ideas come from: layers, the same glyph the app uses for a
         // source/stack. The status dot and chevron stay — they carry state and
         // the open affordance, which an icon does not.
         '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgLayers', '🍽️') + '</span>' +
         '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
-          _esc(_t('panel.hydrationNutrition.planMode', 'Where the ideas come from')) + '">' +
+          _esc(_t('panel.hydrationNutrition.planMode', 'Show')) + '">' +
           '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
             _esc(_t('panel.hydrationNutrition.modeBlend', 'Blend')) + '</option>' +
           '<option value="myMealsOnly"' + (_mode === 'myMealsOnly' ? ' selected' : '') + '>' +
@@ -1718,7 +1734,7 @@
       items += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
           '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>' +
         '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dismiss="' + _esc(meal.id) + '">' +
-          '🚫 ' + _esc(_t('panel.hydrationNutrition.dontRecommend', 'Don’t recommend this')) + '</button>';
+          '🚫 ' + _esc(_t('panel.hydrationNutrition.dontRecommend', 'Hide this meal')) + '</button>';
     }
     return '<span class="hnp-more hnp-idea-more">' +
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
@@ -1847,7 +1863,7 @@
           : (_fuel === 'cold'
             ? _t('panel.hydrationNutrition.planNoCold', 'No cold-soak meals for this meal time — switch to Hot or Any.')
             : (_fuel === 'hot'
-              ? _t('panel.hydrationNutrition.planNoHot', 'No hot meals for this meal time — switch to Cold soak or Any.')
+              ? _t('panel.hydrationNutrition.planNoHot', 'No hot meals for this meal time — switch to No stove or Any.')
               : (_mode === 'myMealsOnly'
                 ? _t('panel.hydrationNutrition.planNoOwnMeals', 'No meals of your own for this meal time yet.')
                 : (_mode === 'recommendations'
@@ -1897,8 +1913,8 @@
           // still shows what it kept.
           var isHot = meal.kind === 'hot';
           var cookLabel = isHot
-            ? _t('panel.hydrationNutrition.fuelHot', 'Hot')
-            : _t('panel.hydrationNutrition.fuelCold', 'Cold soak');
+            ? _t('panel.hydrationNutrition.kindShortHot', 'Hot')
+            : _t('panel.hydrationNutrition.kindShortCold', 'Cold');
           var cookChip = '<span class="hnp-idea-cook ' + (isHot ? 'is-hot' : 'is-cold') + '">' +
             '<span aria-hidden="true">' + (isHot ? '🔥' : '❄️') + '</span> ' + _esc(cookLabel) + '</span>';
           // Built first, escaped ONCE: an attribute is text, so the pieces are
@@ -2993,6 +3009,7 @@
     var iKind = col('kind', 'type', 'tipo');
     var iKcal = col('kcal', 'calories', 'calorias');
     var iGrams = col('grams', 'weight', 'gramos');
+    var iPortions = col('portions', 'servings', 'raciones');
     var iIcon = col('icon', 'icono');
     var iIng = col('ingredients', 'ingredientes');
     var iSteps = col('steps', 'method', 'pasos');
@@ -3009,6 +3026,7 @@
         kind: String(iKind === -1 ? '' : r[iKind] || '').trim().toLowerCase() === 'hot' ? 'hot' : 'cold',
         kcal: iKcal === -1 ? NaN : Number(r[iKcal]),
         grams: iGrams === -1 ? NaN : Number(r[iGrams]),
+        portions: iPortions === -1 ? 1 : Number(r[iPortions]),
         icon: iIcon === -1 ? '' : String(r[iIcon] || '').trim(),
         en: {
           name: name,
@@ -3228,6 +3246,7 @@
     var ICON_PICKS = ['🍽️', '🥣', '🍫', '🌯', '🍜', '🥜', '🥤', '🍚'];
     var kcalVal = meal && meal.kcal ? String(meal.kcal) : '';
     var gramsVal = meal && meal.grams ? String(meal.grams) : '';
+    var portionsVal = String((meal && meal.portions) || 1);
     var bodyHtml = '<form class="hnp-form" id="hnp-meal-form" novalidate>' +
       // The preview is decorative: every value it mirrors is in a real field
       // right below, so it is hidden from assistive tech (no double reading and
@@ -3269,6 +3288,12 @@
           '<span class="hnp-input-wrap">' +
             '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(gramsVal) + '" />' +
             '<span class="hnp-input-unit" aria-hidden="true">g</span></span></label>' +
+      '</div>' +
+      // The weight above is ONE serving. A recipe that makes four portions must
+      // say so here, or the pack carries four times what the number claims.
+      '<div class="hnp-field"><label for="hnp-m-portions">' + _esc(_t('panel.hydrationNutrition.fieldPortions', 'Servings this recipe makes')) + '</label>' +
+        '<input id="hnp-m-portions" type="number" min="1" max="50" inputmode="numeric" value="' + _esc(portionsVal) + '" aria-describedby="hnp-m-portions-hint" />' +
+        '<div class="hnp-hint" id="hnp-m-portions-hint">' + _esc(_t('panel.hydrationNutrition.fieldPortionsHint', 'The weight above is for ONE of them.')) + '</div>' +
       '</div>' +
       '<div class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
         '<div class="hnp-icon-picks" role="group" aria-label="' +
@@ -3383,6 +3408,7 @@
       var name = val('hnp-m-name').trim();
       var kcal = Math.round(Number(val('hnp-m-kcal')));
       var grams = Math.round(Number(val('hnp-m-grams')));
+      var portions = Math.round(Number(val('hnp-m-portions')));
       var err = overlay.querySelector('#hnp-m-err');
       var fail = function (msg, focusId) {
         if (err) err.textContent = msg;
@@ -3392,11 +3418,13 @@
       if (!name) return fail(_t('panel.hydrationNutrition.errName', 'Give the meal a name.'), 'hnp-m-name');
       if (!isFinite(kcal) || kcal < 1 || kcal > 10000) return fail(_t('panel.hydrationNutrition.errKcal', 'Enter calories between 1 and 10000.'), 'hnp-m-kcal');
       if (!isFinite(grams) || grams < 1 || grams > 5000) return fail(_t('panel.hydrationNutrition.errGrams', 'Enter a weight between 1 and 5000 g.'), 'hnp-m-grams');
+      if (!isFinite(portions) || portions < 1 || portions > 50) portions = 1;
       var patch = {
         slot: choice('hnp-m-slot', 'breakfast') || 'breakfast',
         kind: choice('hnp-m-kind', 'cold') === 'hot' ? 'hot' : 'cold',
         kcal: kcal,
         grams: grams,
+        portions: portions,
         icon: val('hnp-m-icon').trim(),
         en: { name: name, ingredients: _splitLines(val('hnp-m-ing')), steps: _splitLines(val('hnp-m-steps')) },
       };
@@ -3485,7 +3513,19 @@
         return;
       }
       var body = overlay.querySelector('.insp-subpanel-body');
+      // The overlay lives in `#shell-inspector`, outside the slot `refresh()`
+      // restores focus in — so a keyboard user toggling ingredient lines would
+      // lose their place on every repaint. Carry the key across the swap.
+      var focusKey = null;
+      try {
+        var active = (typeof document !== 'undefined' && document) ? document.activeElement : null;
+        if (active && active.getAttribute) focusKey = active.getAttribute('data-hnp-ing-key');
+      } catch (_) { focusKey = null; }
       if (body) body.innerHTML = _detailHtml();
+      if (focusKey && body && typeof body.querySelector === 'function') {
+        var again = body.querySelector('[data-hnp-ing-key="' + focusKey + '"]');
+        if (again && typeof again.focus === 'function') { try { again.focus(); } catch (_) { /* detached */ } }
+      }
       var titleEl = overlay.querySelector('.insp-subpanel-title');
       if (titleEl) titleEl.textContent = _mealDisplayName(meal);
     }
@@ -4069,6 +4109,17 @@
       // ONE control for "I have this": the pantry. There is no separate bought
       // state to tick against, so the row toggle and the Put back pill are the
       // same write in two directions.
+      var ingBtn = target.closest('[data-hnp-ing-key]');
+      if (ingBtn) {
+        var ingKey = ingBtn.getAttribute('data-hnp-ing-key');
+        var ingOwned = ingBtn.getAttribute('aria-pressed') === 'true';
+        var ingStore = _meals();
+        if (ingStore && ingKey) {
+          withStore(function () { ingStore.setPantryItem(tripKey, ingKey, !ingOwned); });
+        }
+        refresh();
+        return;
+      }
       var ownBtn = target.closest('[data-hnp-own]');
       if (ownBtn) {
         var ownKey = ownBtn.getAttribute('data-hnp-own');
