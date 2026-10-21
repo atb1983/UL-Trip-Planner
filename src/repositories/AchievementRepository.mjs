@@ -299,6 +299,14 @@ function _achKm(rec, fallback) {
 
   function _extractBaseWeight(log) {
     if (!log) return 0;
+    // THE PACKED FIGURE FIRST, in kg. The archive records `baseWeightG` (grams,
+    // carry only) straight from the pack; the older fields below are a kg GOAL
+    // typed into the Trip Designer before the trip, which is why
+    // `gear_minimalist` / `ul_pioneer` used to be awarded against a form field.
+    // Entries archived before `baseWeightG` existed keep the documented legacy
+    // chain — no backfill, no silent reinterpretation of a number already stored.
+    var packedG = _safeNum(log.baseWeightG || (log.missionParams && log.missionParams.baseWeightG));
+    if (packedG > 0) return packedG / 1000;
     return _safeNum(log.baseWeight || log.packWeight || (log.missionParams && log.missionParams.baseWeight) || (log.missionParams && log.missionParams.packWeight) || 0);
   }
 

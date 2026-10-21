@@ -2033,6 +2033,29 @@ async function runTests() {
       'data path: yearly totals render year rows');
     t.assert(dataHtml.indexOf('data-unit="kg"') !== -1 && dataHtml.indexOf('data-unit="trips"') !== -1,
       'data path: weight line + trips bars carry unit data for the tooltip');
+
+    // The per-log base weight reads the SAME chain the two repositories read.
+    // This panel had its own two-field read (`baseWeight ‖ packWeight`), so an
+    // archived entry — which has neither, because the packed figure lives in
+    // `baseWeightG` and the legacy fallback under `missionParams` — counted as a
+    // 0 kg trip: "avg base weight 0.0" beside a badge awarded on 4.2 kg.
+    const winArchived = loadPanel('StatsPanel.mjs', {
+      // No avgBaseWeight from the repository, so the panel's own per-log chain is
+      // what answers (the branch this test exists for).
+      UserStatsRepository: { get: () => ({ tripsCount: 2, totalKm: 20, totalElevation: 400, longestTrip: 10, activeSince: '2026-08-01', level: 'Scout' }) },
+      TripLogsRepository: {
+        getAll: () => [
+          { name: 'Packed', date: '2026-08-01', km: 10, elevationGain: 200, baseWeightG: 4200, missionParams: { packWeight: 5.4 }, durationDays: 1 },
+          { name: 'Legacy', date: '2026-08-02', km: 10, elevationGain: 200, missionParams: { packWeight: 3.6 }, durationDays: 1 },
+        ],
+      },
+    });
+    const archHtml = winArchived.StatsPanel.getContent({});
+    t.assert(archHtml.indexOf('3.9 kg') !== -1,
+      'archived entries contribute their PACKED base weight, and a legacy entry its packWeight (avg (4.2+3.6)/2 = 3.9, got '
+        + ((archHtml.match(/([0-9.]+) kg/) || [])[0] || 'none') + ')');
+    t.assert(archHtml.indexOf('0.0 kg') === -1,
+      'and the average is not the 0.0 this panel used to print for every archived trip');
   });
 
   // ─── Celestial Outlook config + Favourites fullscreen-layout contracts ──
