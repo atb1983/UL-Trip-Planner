@@ -59,6 +59,12 @@ One additive list per day, one writer, one reader, and a merge on save.
   `plugin_journal`.
 
 ## Consequences
+- **The journal does not render the log yet.** The entries are written, read and
+  counted by the Trip Dialer's cards, and the journal's hydration tile follows
+  them through `waterConsumed`, but no journal surface lists the check-ins
+  themselves (`grep intake` in the journal widgets and panel is empty). A user
+  who wants to see or correct what they logged needs that list; it is a small
+  additive render over `readIntake` and it does not change this shape.
 - The two on-trail cards have a real substrate: `water_refill` compares today's
   logged ml against the **per-day** target (`waterPerDay` on the scenario
   result — a trip total would report "behind" every day of a multi-day trip),
