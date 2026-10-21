@@ -1286,7 +1286,7 @@ tester.group('every row says where it came from, what it stocks and what is pick
   t.assert(oat.indexOf('hnp-idea-own') === -1, 'and the two labels never share a row');
 
   // PANTRY — the same arithmetic the Shopping tab uses, so they cannot disagree.
-  t.assert(oat.indexOf('is-ready">All in your cupboard<') !== -1,
+  t.assert(/class="hnp-idea-pantry is-ready"[^>]*>All in your cupboard</.test(oat),
     'a meal whose ingredients are all on the shelf says so');
   t.assert(own.indexOf('is-short') === -1, 'and does not also claim a shopping line');
 
@@ -1313,9 +1313,74 @@ tester.group('an empty shelf turns the pantry chip into a shopping line', (t) =>
   });
   const html = api.getContent();
   // Two ingredient lines, nothing on the shelf.
-  t.assert(html.indexOf('is-short">2 to buy<') !== -1,
+  t.assert(/class="hnp-idea-pantry is-short"[^>]*>2 to buy</.test(html),
     'a meal with nothing in stock states how many lines to buy');
   t.assert(html.indexOf('All in your cupboard') === -1, 'and claims nothing is ready');
+});
+
+/**
+ * A-6: the pantry chip is a SHORTCUT, not a label.
+ *
+ * It used to be a `<span>` inside the row's select button, so the one question
+ * the row answers ("what do I still need?") had no way to act on its answer.
+ * It is now a sibling control on the row's meta line — and that placement is
+ * the thing to pin: a chip nested back inside `hnp-idea-main` would be invalid
+ * markup AND a tap would open the meal instead of the list.
+ */
+tester.group('the pantry chip is a shortcut into the Shopping tab', (t) => {
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+  const chip = /<button type="button" class="hnp-idea-pantry is-short" data-hnp-shop-jump="1" aria-label="([^"]*)">2 to buy<\/button>/.exec(html);
+  t.assert(chip !== null, 'the chip is a button on its own, not a span inside the row button');
+  t.assert(chip && chip[1].indexOf('Open the shopping list') !== -1 && chip[1].indexOf('2 to buy') !== -1,
+    'and its accessible name says the ACTION and keeps the count');
+  // Placement: the chip follows the row's button, i.e. it is a SIBLING of it.
+  const rowAt = html.indexOf('data-hnp-meal-row="u_1"');
+  const chipAt = html.indexOf('data-hnp-shop-jump', rowAt);
+  t.assert(chipAt !== -1 && html.slice(rowAt, chipAt).indexOf('</button></div>') !== -1,
+    'the chip sits after the row\u2019s button closed \u2014 never nested inside it');
+
+  // …and tapping it moves the panel to the list it counts, in place.
+  const mk = (name) => ({
+    attrs: { 'data-hnp-tab': name },
+    classList: { toggle() {} },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k]; },
+    focus() { this.focused = true; },
+  });
+  const tabs = [mk('plan'), mk('shop')];
+  const panels = [
+    { hidden: false, getAttribute() { return 'plan'; } },
+    { hidden: true, getAttribute() { return 'shop'; } },
+  ];
+  const slot = mkSlot();
+  slot.querySelectorAll = (sel) => (sel === '[data-hnp-tab]' ? tabs
+    : (sel === '[data-hnp-tabpanel]' ? panels : []));
+  slot.querySelector = (sel) => (sel === '[data-hnp-tab="shop"]' ? tabs[1] : null);
+  api.mount(slot);
+  clickAttr(slot, '[data-hnp-shop-jump]', 'data-hnp-shop-jump', '1');
+  t.assert(panels[1].hidden === false && panels[0].hidden === true,
+    'the chip opens the Shopping tab');
+  t.assert(tabs[1].attrs['aria-selected'] === 'true' && tabs[1].focused === true,
+    'and it lands focus on that tab, so a keyboard user is not dropped on <body>');
+});
+
+tester.group('with no list to open, the pantry chip stays a plain fact', (t) => {
+  // Nothing picked → no Shopping tab is rendered, so there is nowhere to go.
+  // The chip keeps saying what it says and does not pretend to be a control.
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: mkRichLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-shop-jump') === -1, 'no jump control over a list that does not exist');
+  t.assert(/<span class="hnp-idea-pantry is-short">2 to buy<\/span>/.test(html),
+    'the count is still stated, as plain text');
 });
 
 tester.group('deleting every meal asks first, and leaves the trip’s picks', (t) => {
@@ -2098,7 +2163,10 @@ tester.group('copy, export, import and the view controls live behind one ⋯', (
   t.assert(/class="hnp-shop-bar"/.test(shop) && /data-hnp-more-toggle="1"/.test(shop),
     'one bar carries the view switch and one disclosure');
   const menuAt = shop.indexOf('data-hnp-more-list');
-  const menu = menuAt === -1 ? '' : shop.slice(menuAt, shop.indexOf('data-hnp-shop-file', menuAt));
+  // The menu ends at its own wrapper, not at whatever element happens to follow
+  // the card: the file inputs live at the panel's root now (see `_fileInputsHtml`).
+  const menuEnd = menuAt === -1 ? -1 : shop.indexOf('</div></span>', menuAt);
+  const menu = menuAt === -1 ? '' : shop.slice(menuAt, menuEnd);
   t.assert(menuAt !== -1 && /role="menu" hidden/.test(menu), 'the menu renders closed');
   ['data-hnp-copy-list', 'data-hnp-export-list', 'data-hnp-shop-import'].forEach((attr) => {
     t.assert(menu.indexOf(attr) !== -1, 'the menu carries ' + attr);
@@ -2110,7 +2178,8 @@ tester.group('copy, export, import and the view controls live behind one ⋯', (
   t.assert(menu.indexOf('data-hnp-buy-all="1"') !== -1, 'mark-all is there while something is left to buy');
   t.assert(menu.indexOf('data-hnp-reset-shop="1"') !== -1, 'start-over is there while something is owned');
   t.assert(menu.indexOf('role="menuitem"') !== -1, 'the actions are menu items, not a second toolbar');
-  t.assert(shop.indexOf('data-hnp-shop-file="1"') !== -1 && /accept="[^"]*\.txt/.test(shop),
+  const panelHtml = api.getContent();
+  t.assert(panelHtml.indexOf('data-hnp-shop-file="1"') !== -1 && /accept="[^"]*\.txt/.test(panelHtml),
     'the import has a real file input that accepts a plain list as well as CSV');
   t.assert(/aria-label="More list actions"/.test(shop), 'the ⋯ names itself for a screen reader');
 });
@@ -3122,6 +3191,145 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     t.assert(empty.api.getContent().indexOf('data-hnp-autofill') === -1,
       'an empty trip with no plan has no picks card, so no dead auto-fill');
+  });
+
+  /**
+   * A-3: the hero's ⋯.
+   *
+   * The menu was removed once because its only item was destructive. It is back
+   * with the whole-surface, non-destructive set: the way BACK from a hidden
+   * meal (which otherwise lives as a note at the bottom of the plan body), the
+   * two importers, and the four exports. Everything here is pinned because the
+   * panel is a classic include: a menu item is one string, and a handler that
+   * silently stops being wired still renders.
+   */
+  tester.group('the hero ⋯ carries the way back from a hidden meal, and the files', (t) => {
+    const files = [];
+    const toasts = [];
+    const globals = {
+      Blob: function (parts) { files.__lastText = String((parts && parts[0]) || ''); },
+      URL: { createObjectURL() { return 'blob:test'; }, revokeObjectURL() {} },
+      document: {
+        createElement() {
+          return {
+            set href(v) {}, set download(v) { files.push({ name: v }); }, set rel(v) {},
+            click() { if (files.length) files[files.length - 1].text = files.__lastText; },
+          };
+        },
+        body: { appendChild() {} },
+      },
+    };
+    const store = mkRichLibrary({});
+    store.dismissed = () => ({ oat: true, bar: true });
+    store.restoreDismissed = () => { store._restored = true; return 2; };
+    store.getSelection = () => ({ u_1: 2 });
+    const panel = loadPanel({
+      storage: withTrip(),
+      globals,
+      bridges: {
+        MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+        globalShowToast(msg) { toasts.push(String(msg)); },
+      },
+    });
+    const api = panel.api;
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    const heroAt = html.indexOf('hnp-hero-actions');
+    const toggleAt = html.indexOf('data-hnp-more-toggle', heroAt);
+    const menuAt = html.indexOf('data-hnp-more-list', heroAt);
+    const heroMenu = html.slice(menuAt, html.indexOf('</div></span>', menuAt));
+    t.assert(heroAt !== -1 && toggleAt !== -1 && toggleAt < menuAt,
+      'the hero carries its own disclosure, before the menu it opens');
+    t.assert(html.slice(toggleAt, menuAt).indexOf('data-hnp-more-toggle="1"') !== -1 &&
+      html.slice(toggleAt, menuAt).indexOf('aria-label="Library and list actions"') !== -1,
+      'and it names itself for a screen reader instead of being a bare glyph');
+
+    t.assert(heroMenu.indexOf('data-hnp-restore-hidden="1"') !== -1 &&
+      heroMenu.indexOf('Reset hidden recommendations (2)') !== -1,
+      'the LIVE count is the way back from two hidden meals');
+    t.assert(heroMenu.indexOf('data-hnp-import-meals="1"') !== -1 &&
+      heroMenu.indexOf('data-hnp-shop-import="1"') !== -1 &&
+      heroMenu.indexOf('data-hnp-export-meals="1"') !== -1 &&
+      heroMenu.indexOf('data-hnp-export-list="1"') !== -1 &&
+      heroMenu.indexOf('data-hnp-export-list-pdf="1"') !== -1,
+      'both importers and the four exports are here, reusing their one handler each');
+    t.assert(heroMenu.indexOf('data-hnp-export-trip-meals="1"') !== -1 &&
+      !/data-hnp-export-trip-meals="1" disabled/.test(heroMenu),
+      'this trip’s export is enabled while the trip has picks');
+
+    // The reset is the store's own method, not a second dismissal path.
+    clickAttr(slot, '[data-hnp-restore-hidden]', 'data-hnp-restore-hidden', '1');
+    t.assert(store._restored === true, 'Reset calls the store’s restoreDismissed');
+
+    // This trip's picks in the library's own file shape, so one importer reads
+    // both files. The unpicked bundled meals must NOT travel.
+    clickAttr(slot, '[data-hnp-export-trip-meals]', 'data-hnp-export-trip-meals', '1');
+    const tripFile = files[files.length - 1] || {};
+    t.assert(tripFile.name === 'this-trips-meals.json', 'this trip’s meals download as their own file');
+    t.assert(String(tripFile.text || '').indexOf('"My curry"') !== -1 &&
+      String(tripFile.text || '').indexOf('Trail bar') === -1,
+      'the file holds the PICKS, not the whole library');
+
+    // The inputs live at the panel's root, so the hero can open the MEAL
+    // importer while the Shopping tab is showing — and the LIST importer even
+    // when there is no list to render a card for.
+    const fileInput = { clicked: false, click() { this.clicked = true; } };
+    slot.querySelector = (sel) => (sel === '[data-hnp-meal-file]' ? fileInput : null);
+    clickAttr(slot, '[data-hnp-import-meals]', 'data-hnp-import-meals', '1');
+    t.assert(fileInput.clicked === true, 'Import meals clicks the panel-level file input');
+    t.assert(html.indexOf('data-hnp-meal-file="1"') !== -1 && html.indexOf('data-hnp-shop-file="1"') !== -1,
+      'both file inputs exist once, at the panel root, outside the tabpanels');
+
+    // The printable list: a print window (the repo's print path), grouped by
+    // aisle, carrying the lines still to buy — and it must say so when the
+    // browser blocks the window instead of doing nothing.
+    let printed = '';
+    let printCalled = false;
+    const fakePrintWindow = {
+      document: { open() {}, write(h) { printed += String(h); }, close() {} },
+      focus() {},
+      print() { printCalled = true; },
+      close() {},
+    };
+    panel.win.open = () => fakePrintWindow;
+    clickAttr(slot, '[data-hnp-export-list-pdf]', 'data-hnp-export-list-pdf', '1');
+    t.assert(printCalled === true, 'Print the shopping list opens a print window and prints it');
+    t.assert(printed.indexOf('<title>Shopping list</title>') !== -1 &&
+      printed.indexOf('<h2>Dry goods</h2>') !== -1 &&
+      printed.indexOf('Rolled oats') !== -1 && printed.indexOf('☐') !== -1,
+      'the sheet is the buy list, grouped by aisle, with a box per line');
+    t.assert(printed.indexOf('Trail mix') === -1, 'and it is escaped/limited to the picked meals’ lines');
+
+    panel.win.open = () => null;
+    clickAttr(slot, '[data-hnp-export-list-pdf]', 'data-hnp-export-list-pdf', '1');
+    t.assert(toasts.join(' | ').indexOf('Allow pop-ups') !== -1,
+      'a blocked print window says why instead of silently doing nothing');
+  });
+
+  tester.group('the hero ⋯ hides what it cannot do', (t) => {
+    // Nothing dismissed: no reset item carrying a zero. No picks: the two
+    // exports that need a list are disabled, not hidden — their absence would
+    // read as "this app has no exports".
+    const store = mkRichLibrary({});
+    store.getSelection = () => ({});
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+    });
+    api.mount(mkSlot());
+    const html = api.getContent();
+    const menuAt = html.indexOf('data-hnp-more-list');
+    const heroMenu = html.slice(menuAt, html.indexOf('</div></span>', menuAt));
+    t.assert(heroMenu.indexOf('data-hnp-restore-hidden') === -1,
+      'nothing hidden → no reset item');
+    t.assert(/data-hnp-export-trip-meals="1" disabled/.test(heroMenu) &&
+      /data-hnp-export-list="1" disabled/.test(heroMenu) &&
+      /data-hnp-export-list-pdf="1" disabled/.test(heroMenu),
+      'no picks → the list exports are disabled while they are still shown');
+    t.assert(heroMenu.indexOf('data-hnp-export-meals="1"') !== -1 &&
+      !/data-hnp-export-meals="1" disabled/.test(heroMenu),
+      'and the library export stays available — the library exists without a trip');
   });
 
   process.exit(tester.report() ? 0 : 1);
