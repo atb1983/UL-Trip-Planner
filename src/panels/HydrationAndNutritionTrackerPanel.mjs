@@ -29,11 +29,15 @@
  *      bought flags. This panel writes ONLY through that store's functions.
  *
  *   3. THE PACK. "Add to pack" is a gear mutation, so it goes through the
- *      canonical checklist seam the widget already uses
- *      (`gearPackChecklistMutation` + the ghost-row builder in GearPackCore).
- *      The row lands UNPACKED: a meal that has not been bought must not count
- *      towards "n of m packed". This panel does not touch `td_gear_checklist`
- *      directly — `npm run audit:gear-storage-ownership` is the gate that says so.
+ *      pack's PUBLISHED seam — `window.gearPackChecklistProgress.addMealRow`,
+ *      which GearPackWidget attaches to the same `gearPackChecklistMutation`
+ *      the pack's own quick-add writes. The row lands UNPACKED: a meal that has
+ *      not been bought must not count towards "n of m packed". This panel does
+ *      not touch `td_gear_checklist` directly, and it does not reach for
+ *      `window.GearPackCore` either — that module is ESM and publishes no
+ *      global, so a read of it answers `undefined` forever (the reason this
+ *      button did nothing). `npm run audit:gear-storage-ownership` is the gate
+ *      that keeps the keys in the owner.
  *
  * THE SHOPPING LIST IS DERIVED, NEVER STORED
  * ------------------------------------------
@@ -2852,24 +2856,36 @@
 
   // ═══ Pack writes (canonical seams only) ══════════════════════════════════
 
-  function _readChecklist() {
+  /**
+   * The pack's published write seam.
+   *
+   * This panel is a CLASSIC include and cannot import GearPackCore, so
+   * `window.gearPackChecklistProgress` — published by GearPackWidget — is the
+   * only way in. It used to reach for `window.GearPackCore`, which NOTHING
+   * publishes (that module is ESM): every pack read answered `undefined`, the
+   * button re-painted unchanged and the toast the user expected never came
+   * (user report: "Add to pack is not working"). Read AT CALL TIME, like the
+   * other bridges here, because the shell's module block publishes it after
+   * this include runs.
+   */
+  function _packBridge() {
     try {
-      var core = (typeof window !== 'undefined') ? window.GearPackCore : null;
-      if (core && typeof core._getPackedState === 'function') return core._getPackedState() || {};
-    } catch (_) { /* no pack bridge → "not in pack" */ }
-    return {};
+      var b = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      return (b && typeof b.addMealRow === 'function') ? b : null;
+    } catch (_) { return null; }
   }
 
   function _packHasMeal(label) {
-    var map = _readChecklist();
-    return !!Object.prototype.hasOwnProperty.call(map || {}, label);
+    var b = _packBridge();
+    if (!b || typeof b.hasRow !== 'function') return false;
+    try { return b.hasRow(label) === true; } catch (_) { return false; }
   }
 
   /**
-   * Put one meal in the Gear Pack through the pack's own seams: a GHOST row (a
-   * placeholder that exists only in this pack, which is how a meal with a real
-   * weight and no closet entry renders at all) plus the checklist entry itself.
-   * The row lands UNPACKED — a meal not yet bought must not count as packed.
+   * Put one meal in the Gear Pack through the pack's own seam. The row lands
+   * UNPACKED (a meal not yet bought must not count as packed) and weighs the
+   * plan's servings × the meal's grams, so the planner and the pack agree about
+   * the one number they share.
    */
   function _addToPack(meal, servings) {
     var label = _mealName(meal);
@@ -2885,23 +2901,16 @@
         }
         return false;
       }
-      var core = window.GearPackCore;
-      if (!core) {
-        // GearPackCore not available — this panel depends on GearPackCore for pack mutations.
-        // Fall back to showing the user the limitation rather than silently failing.
+      var bridge = _packBridge();
+      if (!bridge) {
+        // The pack's widget has not been published on this surface (or the
+        // Gear Manager is off). Say so rather than failing silently.
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packUnavailable', 'Gear pack is not available on this surface.'), 'error');
         }
         return false;
       }
-      if (typeof core._getGhostPacked === 'function' && typeof core._setGhostPacked === 'function') {
-        var ghosts = core._getGhostPacked() || {};
-        ghosts[label] = { cat: 'Cook & Hydration', sub: 'Food', layer: 'food', wt: grams, weightType: 'consumable' };
-        core._setGhostPacked(ghosts);
-      }
-      if (typeof core.gearPackChecklistMutation !== 'function') return false;
-      core.gearPackChecklistMutation('add', { name: label, unpacked: true });
-      return true;
+      return !!bridge.addMealRow({ name: label, grams: grams });
     } catch (_) { return false; }
   }
 
@@ -2916,22 +2925,20 @@
    */
   function _syncPackWeight(id) {
     try {
-      var core = (typeof window !== 'undefined') ? window.GearPackCore : null;
-      if (!core || typeof core._getGhostPacked !== 'function' || typeof core._setGhostPacked !== 'function') return;
+      var bridge = _packBridge();
+      if (!bridge) return;
       var meal = _mealById(id);
       if (!meal) return;
       var label = _mealName(meal);
-      var ghosts = core._getGhostPacked() || {};
-      if (!label || !ghosts[label]) return;
+      // Only rows THIS panel put in the pack are re-weighed (presence is the
+      // marker); a meal outside the pack is never written by a stepper.
+      if (!label || !_packHasMeal(label)) return;
       var M = _meals();
       var servings = M ? Number(M.getSelection(_tripKey())[id] || 0) : 0;
       // Zero servings means it left the plan, not that it weighs nothing: the
       // pack row stays as the user last packed it.
       if (servings <= 0) return;
-      var grams = Math.round(Number(meal.grams) * servings);
-      if (Number(ghosts[label].wt) === grams) return;
-      ghosts[label].wt = grams;
-      core._setGhostPacked(ghosts);
+      bridge.addMealRow({ name: label, grams: Math.round(Number(meal.grams) * servings) });
     } catch (_) { /* no pack bridge → nothing to coordinate */ }
   }
 

@@ -5949,6 +5949,19 @@ function _scanTripTemps(dayArr, draft) {
             ax.weight = Number(opts.weight) || ax.weight;
             if (opts.sub) ax.subcategory = opts.sub;
           }
+          // An UNPACKED row can still have a caller-owned weight: a meal's row
+          // is grams × servings, and the servings live in the meal plan, not in
+          // the pack. Re-`add`ing the same name is how that caller says "this
+          // row weighs this now" without packing it — opt-in, because for every
+          // other caller a weight on an existing row is the tick's business.
+          if (opts.unpacked && opts.syncWeight) {
+            var synced = Number(opts.weight);
+            if (synced > 0 && Number(ax.weight) !== synced) {
+              ax.weight = synced;
+              if (opts.sub) ax.subcategory = opts.sub;
+              result.changed = true;
+            }
+          }
           if (opts.ghost) ax._ghost = true;
           break;
         }

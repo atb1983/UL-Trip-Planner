@@ -2762,13 +2762,24 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and says why, in the menu where the action would have been');
   });
 
-  tester.group('the pack weighs what the plan says', (t) => {
-    const ghosts = {};
-    const mutations = [];
-    const core = {
-      _getGhostPacked() { return ghosts; },
-      _setGhostPacked(next) { Object.keys(next).forEach((k) => { ghosts[k] = next[k]; }); },
-      gearPackChecklistMutation(action, payload) { mutations.push([action, payload]); return true; },
+  tester.group('Add to pack goes through the pack\u2019s PUBLISHED bridge, and packs the plan\u2019s weight', (t) => {
+    // The button was dead: the panel reached for `window.GearPackCore`, which
+    // nothing publishes (the module is ESM). So the contract under test is not
+    // "it calls some seam" but "it works with ONLY the bridge the pack
+    // publishes" — `window.gearPackChecklistProgress`, the same object the rail
+    // and the Active Trip read. This fake is that object's shape: presence in
+    // `rows` (the checklist), weight on the row the pack would draw.
+    const rows = {};
+    const weights = {};
+    const calls = [];
+    const progress = {
+      hasRow(name) { return Object.prototype.hasOwnProperty.call(rows, name); },
+      addMealRow(o) {
+        calls.push(o);
+        rows[o.name] = false;      // present, UNTICKED — a meal nobody bought yet
+        weights[o.name] = o.grams;
+        return { action: 'add', changed: true };
+      },
     };
     const sel = { u_pack: 2 };
     const { api } = loadPanel({
@@ -2777,19 +2788,31 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
         MealLibrary: packStore(sel), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
         globalIsPluginEnabled() { return true; },
       },
-      later: [(win) => { win.GearPackCore = core; }],
+      // AFTER the include, exactly like the shell's module block.
+      later: [(win) => { win.gearPackChecklistProgress = progress; }],
     });
     const slot = mkSlot();
     api.mount(slot);
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack]' ? { getAttribute: () => 'u_pack' } : null) } });
-    const label = Object.keys(ghosts)[0];
-    t.assert(!!label && ghosts[label].wt === 600, 'packing writes servings \u00d7 grams (2 \u00d7 300)');
-    t.assert(mutations.length === 1 && mutations[0][0] === 'add', 'through the pack\u2019s own mutation seam');
+    t.assert(calls.length === 1, 'one click is one pack write (got ' + calls.length + ')');
+    t.assert(!!calls[0] && calls[0].name === 'Pack curry', 'keyed by the planner\u2019s own meal text');
+    t.assert(!!calls[0] && calls[0].grams === 600, 'and it weighs servings \u00d7 grams (2 \u00d7 300)');
+    t.assert(rows['Pack curry'] === false, 'the row is ADDED unpacked — not bought is not packed');
+    // The panel reads the pack back on every paint (`hasRow`), so the next
+    // mount states the fact instead of offering the action again — the visible
+    // half of "is it in the pack", which the toast cannot cover. (`refresh()`
+    // needs a real DOM node to re-render, so the repaint is asserted in the
+    // browser spec; a fresh mount is the same read.)
+    const slot2 = mkSlot();
+    api.mount(slot2);
+    t.assert(/data-hnp-pack="u_pack" disabled>In pack</.test(slot2._html),
+      'the next paint says In pack, disabled (got: '
+        + (slot2._html.match(/data-hnp-pack="u_pack"[^>]*>In pack/) || ['<no row>']).join(' | ') + ')');
 
     // One more serving: the same pack row must carry the new weight, or the
     // plan and the pack disagree about one meal.
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'u_pack' } : null) } });
-    t.assert(ghosts[label].wt === 900, 'a serving change re-weighs the same row (3 \u00d7 300)');
+    t.assert(weights['Pack curry'] === 900, 'a serving change re-weighs the same row (3 \u00d7 300)');
 
     // The slot's bulk add (\uff0bN) is the same write with a number, and the
     // day view writes the same total through the store: both must keep the
@@ -2798,11 +2821,34 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       getAttribute(k) { return k === 'data-hnp-add-many' ? 'u_pack' : (k === 'data-hnp-count' ? '2' : null); },
     };
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-add-many]' ? manyBtn : null) } });
-    t.assert(ghosts[label].wt === 1500, 'a bulk add re-weighs it too (5 \u00d7 300)');
+    t.assert(weights['Pack curry'] === 1500, 'a bulk add re-weighs it too (5 \u00d7 300)');
 
     // A meal nobody packed is never written by a stepper.
+    const before = calls.length;
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'oat' } : null) } });
-    t.assert(Object.keys(ghosts).length === 1, 'and meals outside the pack are left alone');
+    t.assert(calls.length === before && Object.keys(rows).length === 1,
+      'and meals outside the pack are left alone');
+  });
+
+  tester.group('Add to pack says so when the pack is not there, instead of failing silently', (t) => {
+    // No bridge published (a surface where the Gear Pack widget never mounted).
+    // The old code fell through to `window.GearPackCore` and returned false with
+    // no word to the user — the reported "not working".
+    const toasts = [];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({ u_pack: 1 }), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalShowToast(msg, kind) { toasts.push([msg, kind]); },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack]' ? { getAttribute: () => 'u_pack' } : null) } });
+    t.assert(toasts.length === 1 && /Gear pack is not available/.test(String(toasts[0][0])),
+      'it names the limitation (got ' + JSON.stringify(toasts) + ')');
+    t.assert(toasts[0] && toasts[0][1] === 'error', 'as an error, not a success toast');
   });
 
   // ── Cooking mode: cold soak vs hot, and every row says which ───────────────

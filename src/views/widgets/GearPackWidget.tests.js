@@ -12276,6 +12276,63 @@ async function runTests() {
       'an empty target list answers null (the caller never claims a pack that did not happen)');
   });
 
+  await tester.group('gearPackChecklistProgress.addMealRow (the meal planner\u2019s Add to pack)', (t) => {
+    // The planner is a classic include, so `window.gearPackChecklistProgress` is
+    // its ONLY way into the pack. It used to reach for `window.GearPackCore`,
+    // which nothing publishes, so the button did nothing at all. This is the
+    // seam that makes it work — and it must behave like the pack\u2019s own
+    // quick-add: the row lands in the checklist UNTICKED with the meal\u2019s
+    // servings \u00d7 grams, and is NOT written to the ghost-PACKED map.
+    const sb = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    t.assert(bridge && typeof bridge.addMealRow === 'function' && typeof bridge.hasRow === 'function',
+      'the bridge publishes addMealRow + hasRow');
+    t.assert(bridge.hasRow('Pack curry') === false, 'a meal is not in the pack before it is added');
+
+    const res = bridge.addMealRow({ name: 'Pack curry', grams: 600 });
+    t.assert(res && res.changed === true, 'one call writes the pack (got ' + JSON.stringify(res && res.changed) + ')');
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Pack curry'] === false,
+      'the row is ADDED unpacked \u2014 a meal nobody bought must not count as packed (got '
+        + JSON.stringify(checklist) + ')');
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(!ghosts['Pack curry'],
+      'and it is never ghost-PACKED \u2014 a ghost entry renders as a ticked row');
+    t.assert(bridge.hasRow('Pack curry') === true, 'presence is what In pack reads');
+    t.assert(bridge.isPacked('Pack curry') === false, 'and the tick is still the user\u2019s');
+    const row = (res.planItems || []).filter((r) => (r.name || r.item) === 'Pack curry')[0];
+    t.assert(!!row && row.weight === 600, 'the row it draws weighs the plan\u2019s grams (got '
+      + JSON.stringify(row && row.weight) + ')');
+
+    // Re-adding the same meal is how the planner says "this row weighs this
+    // now": the weight moves and the row stays unpacked.
+    const res2 = bridge.addMealRow({ name: 'Pack curry', grams: 900 });
+    const row2 = (res2.planItems || []).filter((r) => (r.name || r.item) === 'Pack curry')[0];
+    t.assert(!!row2 && row2.weight === 900, 'a servings change re-weighs the same row (got '
+      + JSON.stringify(row2 && row2.weight) + ')');
+    t.assert(row2 && row2.packed === false, 'without packing it');
+
+    // A meal the user HAS ticked keeps its tick: packing is the user\u2019s act,
+    // and the weight the row carries from then on lives on the ghost, so that
+    // number has to move too or the pack weighs the old one.
+    const sb2 = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Pack curry': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Pack curry': { cat: 'Cook & Hydration', sub: 'Food', wt: 600 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    sb2.sandbox.window.gearPackChecklistProgress.addMealRow({ name: 'Pack curry', grams: 1200 });
+    const after = JSON.parse(sb2.storage['td_gear_checklist'] || '{}');
+    t.assert(after['Pack curry'] === true, 'a packed row is not unpacked by a re-add');
+    const ghosts2 = JSON.parse(sb2.storage['td_gear_packed_missing'] || '{}');
+    t.assert(ghosts2['Pack curry'] && ghosts2['Pack curry'].wt === 1200,
+      'and the weight it weighs from moves with the plan (got '
+        + JSON.stringify(ghosts2['Pack curry'] && ghosts2['Pack curry'].wt) + ')');
+  });
+
   await tester.group('Pack All packs the checklist, never the whole gear closet', (t) => {
     // User report: the Pack advice card's "Pack them all" packed the WHOLE gear
     // closet "instead of the elements added to the gear checklist". The button

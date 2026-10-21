@@ -627,6 +627,44 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-foot .hnp-footnote')).toHaveCount(0);
   });
 
+  test('Add to pack writes the pack\u2019s own checklist, unpacked, through the published bridge', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // The panel is a CLASSIC include and cannot import GearPackCore, so this
+    // bridge is its ONLY way into the pack. It used to read
+    // `window.GearPackCore`, which nothing publishes (the module is ESM), so
+    // the button was dead in the served app while every unit test passed.
+    const bridge = await page.evaluate(() => ({
+      present: !!window.gearPackChecklistProgress,
+      canAdd: typeof (window.gearPackChecklistProgress || {}).addMealRow === 'function',
+      canAsk: typeof (window.gearPackChecklistProgress || {}).hasRow === 'function',
+      phantomCore: typeof window.GearPackCore,
+    }));
+    expect(bridge.present, 'the pack publishes its bridge on this page').toBe(true);
+    expect(bridge.canAdd, 'including the meal seam').toBe(true);
+    expect(bridge.canAsk, 'and the presence read the label needs').toBe(true);
+    expect(bridge.phantomCore, 'no phantom Core global is involved').toBe('undefined');
+
+    const row = page.locator('.hnp-card--chosen .hnp-row--pick').first();
+    const name = (await row.locator('.hnp-row-name').textContent()).trim();
+    await row.locator('[data-hnp-pack]').click();
+
+    // The write reached the pack's ONE key, as an UNTICKED row: a meal nobody
+    // has bought must not count towards "n of m packed", and a ghost entry
+    // would re-render it as packed on the next load.
+    const pack = await page.evaluate(() => ({
+      checklist: JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'),
+      ghosts: JSON.parse(localStorage.getItem('td_gear_packed_missing') || '{}'),
+    }));
+    expect(pack.checklist[name], 'the meal is in the checklist, unticked').toBe(false);
+    expect(pack.ghosts[name], 'and never ghost-packed').toBeUndefined();
+
+    // The row states the fact now instead of re-offering the action.
+    await expect(row.locator('[data-hnp-pack]')).toHaveText('In pack');
+    await expect(row.locator('[data-hnp-pack]')).toBeDisabled();
+  });
+
   test('the plan scopes to cold-soak or hot, and each row says which', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
