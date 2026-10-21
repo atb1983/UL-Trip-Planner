@@ -635,6 +635,11 @@ function calculateScenario(input) {
     // The trip's shape, so a surface can say "7 days" instead of showing the
     // day window (12h) as though it were the trip.
     tripDays: split.days,
+    // PER-DAY targets. `totalWater` is a TRIP total, so a check-in card that
+    // compares one day's log against it would report "behind" for every day of
+    // a five-day trip. These are the same locals the resupply legs use.
+    waterPerDay: Math.round(waterPerDay * 100) / 100,
+    foodPerDay: Math.round(foodPerDay * 100) / 100,
     activeHours: Math.round(activeHours * 10) / 10,
     restHours: Math.round(restHours * 10) / 10,
     warning: warning,

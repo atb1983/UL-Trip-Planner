@@ -63,6 +63,9 @@ import {
 // null when a seam is missing, which is the rule's own gate: a card must say
 // nothing rather than report 0% as if it had measured anything.
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
+// The intake log's ONE writer and its read seam. The water card promises a log,
+// so it must read the same events the journal owns — not a second counter.
+import { appendIntake, readIntake } from '/js/services/JournalService.mjs';
 
 // ── Scoped Design-Token CSS (.tp-*) ──────────────────────────────────────────
 var TP_CSS = ''
@@ -3444,15 +3447,94 @@ function mountTripDialerWidget(slotEl, props) {
     // whenever weather was off (audit 2026-09 D4). The action always renders:
     // a nudge with nothing to tap is a dead card.
     if (isPluginEnabled('weather') && !isSuggestionDismissed('water_refill')) {
-      sugs.push({
-        cls: 'tp-tint-emerald', icon: '💧', id: 'tp-sug-water',
-        title: _t(locale, 'dashboard.widget.tripDialer.titleWater', 'Hydration Log'),
-        html: _t(locale, 'dashboard.widget.tripDialer.sugWater', 'Stay hydrated — log your next water refill.'),
-        actionCls: 'tp-btn-action',
-        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actHydration', '💧 Hydration'),
-        actionId: 'tp-act-water',
-        dismissId: 'tp-dsm-water', rule: 'water_refill'
-      });
+      // LOG-DRIVEN, not a standing nudge. The old copy said "log your next water
+      // refill" while nothing in the app could log one, and the card fired on
+      // every active trip whether you had drunk anything or not.
+      //
+      // The comparison is per DAY: the engine's `totalWater` is a TRIP total, so
+      // one day's log against it would read as "behind" on every day of a long
+      // trip. `waterPerDay` is the service's own per-day local, and the pace is
+      // the share of the ACTIVE day that has passed.
+      var waterRes = readHydrationResult(draft);
+      var perDayL = (waterRes && Number(waterRes.waterPerDay) > 0) ? Number(waterRes.waterPerDay) : 0;
+      var loggedMl = 0;
+      try {
+        var todayLog = readIntake() || [];
+        for (var wli = 0; wli < todayLog.length; wli++) {
+          if (todayLog[wli] && todayLog[wli].kind === 'water') loggedMl += Number(todayLog[wli].amountMl) || 0;
+        }
+      } catch (_) { loggedMl = 0; }
+      var paceMl = 0;
+      if (perDayL > 0) {
+        var nowD = new Date();
+        var elapsedH = nowD.getHours() + (nowD.getMinutes() / 60);
+        var activeH = Number(waterRes && waterRes.activeHours) > 0 ? Number(waterRes.activeHours) : 0;
+        paceMl = Math.round(perDayL * 1000 * (activeH > 0 ? Math.min(1, elapsedH / activeH) : 0));
+      }
+      var behindMl = Math.max(0, paceMl - loggedMl);
+      // Nothing logged yet, or behind the pace. With no engine there is no pace
+      // to be behind, so the card shows only while the day's log is empty.
+      if (loggedMl === 0 || behindMl > 0) {
+        var waterHtml = perDayL > 0
+          ? _t(locale, 'dashboard.widget.tripDialer.sugWater',
+            '{logged} ml logged today · {target} L for the trip.',
+            { logged: loggedMl, target: Math.round(perDayL * 10) / 10 })
+          : _t(locale, 'dashboard.widget.tripDialer.sugWaterNoTarget',
+            '{logged} ml logged today.', { logged: loggedMl });
+        if (behindMl > 0) {
+          waterHtml += ' ' + _t(locale, 'dashboard.widget.tripDialer.sugWaterBehind',
+            'You’re {n} ml behind the pace.', { n: behindMl });
+        }
+        sugs.push({
+          cls: 'tp-tint-emerald', icon: '💧', id: 'tp-sug-water',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleWater', 'Hydration Log'),
+          html: waterHtml,
+          actionCls: 'tp-btn-action',
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actWaterLog', '💧 Log 250 ml'),
+          actionId: 'tp-act-water-log',
+          action2Cls: 'tp-btn-action tp-btn-sec',
+          action2Label: _t(locale, 'dashboard.widget.tripDialer.actHydration', 'Hydration'),
+          action2Id: 'tp-act-water',
+          dismissId: 'tp-dsm-water', rule: 'water_refill'
+        });
+      }
+    }
+    // food_checkin: the gap between planned meal times, derived (see the action
+    // handler). Fires only when the trip actually carries calories and the last
+    // food entry is older than that gap.
+    if (isPluginEnabled('weather') && !isSuggestionDismissed('food_checkin')) {
+      var foodRes = readHydrationResult(draft);
+      var kcalTrip = foodRes ? Number(foodRes.totalCalories) : 0;
+      if (kcalTrip > 0) {
+        var foodGapH = 3;
+        var activeForGap = Number(foodRes && foodRes.activeHours) || 0;
+        if (activeForGap > 0) foodGapH = Math.min(5, Math.max(1.5, activeForGap / 3));
+        var lastFoodMins = -1;
+        try {
+          var foodLog = readIntake() || [];
+          for (var fli = 0; fli < foodLog.length; fli++) {
+            var fe = foodLog[fli];
+            if (!fe || fe.kind !== 'food') continue;
+            var bits = String(fe.time || '').split(':');
+            var mins = (Number(bits[0]) || 0) * 60 + (Number(bits[1]) || 0);
+            if (mins > lastFoodMins) lastFoodMins = mins;
+          }
+        } catch (_) { lastFoodMins = -1; }
+        var nowMins = new Date().getHours() * 60 + new Date().getMinutes();
+        var sinceMins = lastFoodMins < 0 ? 100000 : Math.max(0, nowMins - lastFoodMins);
+        if (sinceMins >= foodGapH * 60) {
+          sugs.push({
+            cls: 'tp-tint-navy', icon: '🍱', id: 'tp-sug-food',
+            title: _t(locale, 'dashboard.widget.tripDialer.titleFood', 'Food Check-In'),
+            html: _t(locale, 'dashboard.widget.tripDialer.sugFood',
+              'Nothing logged for {h} — the trail slot is due.', { h: Math.round(foodGapH * 10) / 10 + ' h' }),
+            actionCls: 'tp-btn-action tp-btn-sec',
+            actionLabel: _t(locale, 'dashboard.widget.tripDialer.actFoodLog', '🍱 Log a snack'),
+            actionId: 'tp-act-food-log',
+            dismissId: 'tp-dsm-food', rule: 'food_checkin'
+          });
+        }
+      }
     }
     // resupply_plan: a leg whose need is bigger than you can CARRY. This is the
     // reminder the estimate cannot give you at the trailhead — it only exists
@@ -3575,6 +3657,7 @@ function mountTripDialerWidget(slotEl, props) {
     camp_pitch: 60,
     waypoint_checkin: 52,
     resupply_plan: 51,
+    food_checkin: 49,
     water_refill: 50,
     celestial_event: 40,
     dead_weight: 36,
@@ -4613,6 +4696,23 @@ function mountTripDialerWidget(slotEl, props) {
   // key NotesFullWidget owns) so the paperwork/permits/map list lands in
   // their notes instead of just opening an empty panel. Dedupes an
   // identical pending note so repeated taps never stack duplicates.
+  // food_checkin: the plan has three meal times a day and the model has no
+  // time-of-day per slot, so the honest derived gap is "a third of the active
+  // day" (floored at 1.5 h, capped at 5 h). No calories are invented — the
+  // reminder is time-based, and the entry is a label, not a figure.
+  wireById('tp-act-food-log', function () {
+    try { appendIntake({ kind: 'food', label: 'Trail snack' }); } catch (_) { /* no journal here */ }
+    dismissSuggestionId('food_checkin');
+    mountTripDialerWidget(slotEl, props);
+  });
+
+  // Log a drink. NOT a dismissal: the card's whole point is to come back with
+  // the new number, so the repaint is the feedback.
+  wireById('tp-act-water-log', function () {
+    try { appendIntake({ kind: 'water', amountMl: 250 }); } catch (_) { /* no journal on this surface */ }
+    mountTripDialerWidget(slotEl, props);
+  });
+
   // The resupply card's numbers are the estimate's, in the panel's hero and
   // its resupply block; opening it there keeps one surface for the plan.
   wireById('tp-act-resupply', function () {

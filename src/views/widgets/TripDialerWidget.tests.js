@@ -287,6 +287,11 @@ function buildSandbox(opts) {
   // own; the DEFAULT is the module's real null contract ("no measurement, so
   // say nothing"), which is what most suites should see.
   sb.mealPlanBrief = (opts.overrides && opts.overrides.mealPlanBrief) || function () { return null; };
+  // The intake log's writer/reader, stripped with the import. The REAL module
+  // is injected by the suites that exercise the check-in cards (it reads the
+  // Node `window.localStorage` they point at); the default is the empty log.
+  sb.appendIntake = (opts.overrides && opts.overrides.appendIntake) || function () { return null; };
+  sb.readIntake = (opts.overrides && opts.overrides.readIntake) || function () { return []; };
   vm.createContext(sb);
   // Shared route resolvers (js/route-ui-helpers.mjs) load BEFORE the widget in
   // index-shell.html — the on-trail rules delegate the trip-route resolution
@@ -401,7 +406,13 @@ async function runTests() {
     // MealPlanBrief — the owner of how far the meal plan has got, so the card
     // cannot compute coverage a second way. Anything else still fails: the
     // guard exists so this file cannot grow a private copy of another owner.
-    const ALLOWED_IMPORTS = ['/js/widgets/trip-dialer-facts.mjs', '/js/services/MealPlanBrief.mjs'];
+    const ALLOWED_IMPORTS = [
+      '/js/widgets/trip-dialer-facts.mjs',
+      '/js/services/MealPlanBrief.mjs',
+      // The intake log's one writer/reader: the water card promises a log, so
+      // it writes the journal's events rather than a counter of its own.
+      '/js/services/JournalService.mjs',
+    ];
     const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
     t.assert(imports.length > 0 && imports.length <= ALLOWED_IMPORTS.length,
       'only the shared owners are imported; found ' + imports.length + ' (' + imports.map((i) => i[2]).join(', ') + ')');
@@ -5969,6 +5980,132 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     action._handlers.click[0]({ stopPropagation: function () {} });
     t.assert(user.sb.sandbox.window._openedPanels.indexOf('hydration-and-nutrition') !== -1,
       'Resupply plan opens the Hydration & Nutrition panel');
+  });
+
+  /**
+   * D-4: the two check-in cards.
+   *
+   * The old water card said "log your next water refill" while nothing could
+   * log one, and fired on every active trip. Both cards now read the journal's
+   * intake events; the water one compares a DAY's log against the per-day
+   * target (never the trip total), and the food one measures a derived gap
+   * rather than inventing calories.
+   */
+  await tester.group('the on-trail cards log water and food, and go quiet when you do', async (t) => {
+    const i18n = minimalI18nDict();
+    const now = Date.now();
+    const activeTrip = {
+      origin: 'Yosemite', destination: 'Half Dome',
+      startDate: new Date(now - 86400000).toISOString(),
+      endDate: new Date(now + 2 * 86400000).toISOString(),
+      nights: 2, durationDays: 3,
+    };
+    const journalWith = (intake) => JSON.stringify({
+      version: 1, tripName: '', tripDesc: '', tripPhotoUrl: '',
+      activeDay: 'D0',
+      days: { D0: { title: '', waterConsumed: '', intake: intake } },
+    });
+    const prevWindow = global.window;
+    function mountAt(intake, parkOn) {
+      const lsMock = {
+        _store: {
+          td_shell_designer_draft: JSON.stringify(activeTrip),
+          mission_deployed_at: new Date(now - 3600000).toISOString(),
+          td_active_trip_journal: journalWith(intake),
+        },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; },
+      };
+      const sb = buildSandbox({ overrides: {
+        i18nDict: i18n, localStorage: lsMock, appendIntake: appendIntake, readIntake: readIntake,
+      } });
+      // The real service reads the Node global's localStorage; point it at the
+      // SAME mock the widget's own storage seams use.
+      global.window = { localStorage: lsMock };
+      sb.sandbox.window.HydrationScenarioCalculator = {
+        tripDraftScenario: function (d) { return d || {}; },
+        calculate: function () {
+          return {
+            totalWater: 7.5, waterPerDay: 2.5, foodPerDay: 0.8, activeHours: 9,
+            totalCalories: 7500, tripDays: 3, resupply: null,
+          };
+        },
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const props = { draft: activeTrip, span: 2 };
+      sb.sandbox.window.mountTripDialerWidget(slot, props);
+      const counter = /tp-sug-counter[^>]*>\s*1 of (\d+)</.exec(slot._innerHTML);
+      const total = counter ? parseInt(counter[1], 10) : 1;
+      let union = '';
+      let waterIndex = -1;
+      let foodIndex = -1;
+      for (let i = 0; i < total; i++) {
+        slot._tpSugIndex = i;
+        sb.sandbox.window.mountTripDialerWidget(slot, props);
+        union += slot._innerHTML;
+        if (slot._innerHTML.indexOf('tp-sug-water') !== -1) waterIndex = i;
+        if (slot._innerHTML.indexOf('tp-sug-food') !== -1) foodIndex = i;
+      }
+      const park = (parkOn === 'food' && foodIndex >= 0) ? foodIndex : waterIndex;
+      if (park >= 0) {
+        slot._tpSugIndex = park;
+        sb.sandbox.window.mountTripDialerWidget(slot, props);
+      }
+      return { union, slot, sb, lsMock };
+    }
+
+    const { appendIntake, readIntake } = await import('../../services/JournalService.mjs');
+
+    const empty = mountAt([]);
+    t.assert(empty.union.indexOf('id="tp-sug-water"') !== -1, 'nothing logged: the water card is there');
+    t.assert(empty.union.indexOf('0 ml logged today') !== -1 && empty.union.indexOf('2.5 L for the trip') !== -1,
+      'it states today\u2019s log against the PER-DAY target, not the trip total');
+    t.assert(empty.union.indexOf('id="tp-act-water-log"') !== -1 && empty.union.indexOf('Log 250 ml') !== -1,
+      'and offers to log a drink');
+
+    // Logging writes the journal's own event and the card comes back with it.
+    // Each mount points the real service at ITS store; re-point before a click
+    // so the write lands in the fixture the assertion reads.
+    global.window = { localStorage: empty.lsMock };
+    const logBtn = empty.slot.querySelector('#tp-act-water-log');
+    t.assert(logBtn && logBtn._handlers && logBtn._handlers.click && logBtn._handlers.click.length > 0,
+      'the log action is wired');
+    logBtn._handlers.click[0]({ stopPropagation: function () {} });
+    const journal = JSON.parse(empty.lsMock._store.td_active_trip_journal);
+    const entries = (journal.days.D0.intake || []);
+    t.assert(entries.length === 1 && entries[0].kind === 'water' && entries[0].amountMl === 250,
+      'Log 250 ml appends ONE water event to the day');
+    t.assert(empty.slot._innerHTML.indexOf('250 ml logged today') !== -1,
+      'and the repainted card shows the new number');
+
+    // Ahead of the pace: quiet. A full day's target already logged means there
+    // is nothing to be behind.
+    const ahead = mountAt([{ id: 'i1', time: '07:00', kind: 'water', amountMl: 2500 }]);
+    t.assert(ahead.union.indexOf('tp-sug-water') === -1,
+      'a day already at its target is not nudged');
+
+    // Food: the gap is a third of the active day (9 h → 3 h), so a snack
+    // logged minutes ago silences the card and no entry means it speaks.
+    const noFood = mountAt([], 'food');
+    t.assert(noFood.union.indexOf('id="tp-sug-food"') !== -1, 'no food logged: the food card is there');
+    t.assert(noFood.union.indexOf('Nothing logged for 3 h') !== -1, 'and states the derived gap');
+    const nowH = String(new Date().getHours()).padStart(2, '0');
+    const nowM = String(new Date().getMinutes()).padStart(2, '0');
+    const justAte = mountAt([{ id: 'i2', time: nowH + ':' + nowM, kind: 'food', label: 'Nuts' }]);
+    t.assert(justAte.union.indexOf('tp-sug-food') === -1, 'a snack just logged silences it');
+
+    global.window = { localStorage: noFood.lsMock };
+    const foodBtn = noFood.slot.querySelector('#tp-act-food-log');
+    t.assert(foodBtn && foodBtn._handlers && foodBtn._handlers.click && foodBtn._handlers.click.length > 0,
+      'the food action is wired');
+    foodBtn._handlers.click[0]({ stopPropagation: function () {} });
+    const foodJournal = JSON.parse(noFood.lsMock._store.td_active_trip_journal);
+    const foodEntries = (foodJournal.days.D0.intake || []).filter(function (e) { return e.kind === 'food'; });
+    t.assert(foodEntries.length === 1 && typeof foodEntries[0].label === 'string',
+      'Log a snack appends a food event with a label and no invented calories');
+    global.window = prevWindow;
   });
 
   return tester.report();
