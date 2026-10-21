@@ -3527,7 +3527,7 @@ function mountTripDialerWidget(slotEl, props) {
             cls: 'tp-tint-navy', icon: '🍱', id: 'tp-sug-food',
             title: _t(locale, 'dashboard.widget.tripDialer.titleFood', 'Food Check-In'),
             html: _t(locale, 'dashboard.widget.tripDialer.sugFood',
-              'Nothing logged for {h} — the trail slot is due.', { h: Math.round(foodGapH * 10) / 10 + ' h' }),
+              'Nothing logged for {h} — time for a snack.', { h: Math.round(foodGapH * 10) / 10 + ' h' }),
             actionCls: 'tp-btn-action tp-btn-sec',
             actionLabel: _t(locale, 'dashboard.widget.tripDialer.actFoodLog', '🍱 Log a snack'),
             actionId: 'tp-act-food-log',
