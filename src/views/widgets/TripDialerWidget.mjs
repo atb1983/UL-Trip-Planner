@@ -1813,15 +1813,23 @@ function fmtClock(secs) {
 // the existing window.HydrationScenarioCalculator bridge (the same number the
 // Hydration Tracker, Gear Pack and Active Trip conditions card show). No
 // bridge/no scenario → null → the cell renders '—'; never a fabricated litres.
-function readWaterTarget(draft) {
+function readHydrationResult(draft) {
   try {
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
     var hsc = window.HydrationScenarioCalculator;
     if (typeof hsc.tripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
     var r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
-    if (!r || typeof r.totalWater !== 'number' || !(r.totalWater > 0)) return null;
-    return (Math.round(r.totalWater * 10) / 10) + 'L';
+    return (r && typeof r === 'object') ? r : null;
   } catch (_) { return null; }
+}
+
+// ONE computation, two facts: the litres the metric prints and the resupply
+// plan's legs both come from the result above, so a card and a cell can never
+// disagree about the same trip.
+function readWaterTarget(draft) {
+  var r = readHydrationResult(draft);
+  if (!r || typeof r.totalWater !== 'number' || !(r.totalWater > 0)) return null;
+  return (Math.round(r.totalWater * 10) / 10) + 'L';
 }
 
 // Real elevation availability — true only when the trip actually carries
@@ -3446,6 +3454,60 @@ function mountTripDialerWidget(slotEl, props) {
         dismissId: 'tp-dsm-water', rule: 'water_refill'
       });
     }
+    // resupply_plan: a leg whose need is bigger than you can CARRY. This is the
+    // reminder the estimate cannot give you at the trailhead — it only exists
+    // once the trip is split into legs, so it fires from the engine's own
+    // `resupply.legsNeedingResupply`, and says NOTHING when every leg fits.
+    //
+    // The copy names WHICH plan it is showing: `source: 'user'` means the legs
+    // are the user's tagged stops, `'derived'` means the app split the trip
+    // itself. Presenting the fallback as their own choice is the defect the
+    // service's own contract warns about.
+    if (isPluginEnabled('weather') && !isSuggestionDismissed('resupply_plan')) {
+      var resResult = readHydrationResult(draft);
+      var resupply = (resResult && resResult.resupply) ? resResult.resupply : null;
+      var shortLegs = [];
+      if (resupply && Array.isArray(resupply.legsNeedingResupply)) {
+        for (var rli = 0; rli < resupply.legsNeedingResupply.length; rli++) {
+          var leg = resupply.legsNeedingResupply[rli];
+          if (leg && ((Number(leg.waterShortfallL) || 0) > 0 || (Number(leg.foodShortfallKg) || 0) > 0)) {
+            shortLegs.push(leg);
+          }
+        }
+      }
+      if (shortLegs.length) {
+        var waterShort = 0;
+        var foodShort = 0;
+        for (var sli = 0; sli < shortLegs.length; sli++) {
+          waterShort += Number(shortLegs[sli].waterShortfallL) || 0;
+          foodShort += Number(shortLegs[sli].foodShortfallKg) || 0;
+        }
+        var capWater = Math.round((Number(resupply.waterCarryCapacityL) || 0) * 10) / 10;
+        var capFood = Math.round((Number(resupply.foodCarryCapacityKg) || 0) * 100) / 100;
+        var gatherL = Math.round(waterShort * 10) / 10;
+        var gatherKg = Math.round(foodShort * 100) / 100;
+        var resHtml = (resupply.source === 'user')
+          ? _t(locale, 'dashboard.widget.tripDialer.sugResupply',
+            'Carry limit {w} L · {f} kg — you’ll need to gather {g} L between your resupply stops.',
+            { w: capWater, f: capFood, g: gatherL })
+          : _t(locale, 'dashboard.widget.tripDialer.sugResupplyDerived',
+            'Carry limit {w} L · {f} kg — the legs we split this trip into need {g} L gathered on the way. Tag resupply stops on the route to make it yours.',
+            { w: capWater, f: capFood, g: gatherL });
+        if (gatherKg > 0) {
+          resHtml += ' ' + _t(locale, 'dashboard.widget.tripDialer.sugResupplyFood',
+            'Food is short by {k} kg too.', { k: gatherKg });
+        }
+        sugs.push({
+          cls: 'tp-tint-sky', icon: '🛒', id: 'tp-sug-resupply',
+          title: _t(locale, 'dashboard.widget.tripDialer.titleResupply', 'Resupply Plan'),
+          html: resHtml,
+          actionCls: 'tp-btn-action tp-btn-sec',
+          actionLabel: _t(locale, 'dashboard.widget.tripDialer.actResupply', '💧 Resupply plan'),
+          actionId: 'tp-act-resupply',
+          dismissId: 'tp-dsm-resupply', rule: 'resupply_plan'
+        });
+      }
+    }
   } else if (phase === 'wrap') {
     // Wrap debrief SET (audit 2026-09 recommendation): the wrap phase used to
     // offer a single generic "review your gear" card. A finished trip needs
@@ -3512,6 +3574,7 @@ function mountTripDialerWidget(slotEl, props) {
     crew_check: 76,
     camp_pitch: 60,
     waypoint_checkin: 52,
+    resupply_plan: 51,
     water_refill: 50,
     celestial_event: 40,
     dead_weight: 36,
@@ -4550,6 +4613,17 @@ function mountTripDialerWidget(slotEl, props) {
   // key NotesFullWidget owns) so the paperwork/permits/map list lands in
   // their notes instead of just opening an empty panel. Dedupes an
   // identical pending note so repeated taps never stack duplicates.
+  // The resupply card's numbers are the estimate's, in the panel's hero and
+  // its resupply block; opening it there keeps one surface for the plan.
+  wireById('tp-act-resupply', function () {
+    dismissSuggestionId('resupply_plan');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('hydration-and-nutrition');
+      }
+    } catch (_) { /* best-effort, like every other card action */ }
+  });
+
   // The meal plan lives in the PANEL, not the estimate widget: the panel is
   // the surface with the plan, the picks and the shopping list, and its hero
   // still carries the water/kcal targets — so "Plan meals" lands where the
