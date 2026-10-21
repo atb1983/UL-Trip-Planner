@@ -83,9 +83,11 @@ var ACTIVITIES = {
 
 var INTENSITIES = {
   easy:     { label: 'Easy', icon: '🌿', multiplier: 0.78 },
-  moderate: { label: 'Moderate', icon: '⚡', multiplier: 1 },
+  moderate: { label: 'Moderate', icon: '💪', multiplier: 1 },
+  // Two bands must not share a glyph: `hard` and `veryHard` both carried 🔥, so
+  // the top band was invisible on both surfaces that render this table.
   hard:     { label: 'Hard', icon: '🔥', multiplier: 1.1 },
-  veryHard: { label: 'Very hard', icon: '🔥', multiplier: 1.2 }
+  veryHard: { label: 'Very hard', icon: '⚡', multiplier: 1.2 }
 };
 
 // The scenario's vocabulary is easy|moderate|hard|veryHard; the trip's ONE

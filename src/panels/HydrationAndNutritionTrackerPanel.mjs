@@ -2660,9 +2660,21 @@
     ];
     var effortOpts = '';
     var effortValue = efforts[1][1];
+    // Each band's glyph comes from the ENGINE's own table (the full widget
+    // already renders it); the panel hardcoded one arm for all four, so "Easy"
+    // and "All-out" looked identical. Fallback only when the bridge is absent.
+    var effortIcon = function (band) {
+      try {
+        var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+        var row = calc && calc.intensities ? calc.intensities[band] : null;
+        if (row && row.icon) return row.icon;
+      } catch (_) { /* no engine → the fallback */ }
+      return '💪';
+    };
+    var effortIco = effortIcon(_simIntensity);
     for (var e = 0; e < efforts.length; e++) {
-      effortOpts += simOpt('intensity', efforts[e][0], '💪', efforts[e][1], efforts[e][2], _simIntensity === efforts[e][0]);
-      if (_simIntensity === efforts[e][0]) effortValue = efforts[e][1];
+      effortOpts += simOpt('intensity', efforts[e][0], effortIcon(efforts[e][0]), efforts[e][1], efforts[e][2], _simIntensity === efforts[e][0]);
+      if (_simIntensity === efforts[e][0]) { effortValue = efforts[e][1]; effortIco = effortIcon(efforts[e][0]); }
     }
     // ── People: the party the totals are for ───────────────────────
     var peopleOpts = '';
@@ -2714,7 +2726,7 @@
         simPill('days', '📅', _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
         simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +
         simPill('activity', actIco, _t('panel.hydrationNutrition.simActivity', 'Activity'), actValue, actOpts) +
-        simPill('intensity', '💪', _t('panel.hydrationNutrition.simIntensity', 'Intensity'), effortValue, effortOpts) +
+        simPill('intensity', effortIco, _t('panel.hydrationNutrition.simIntensity', 'Intensity'), effortValue, effortOpts) +
         simPill('people', '👥', _t('panel.hydrationNutrition.simPeople', 'People'), peopleValue, peopleOpts) +
       '</div>' +
       '</div>';
