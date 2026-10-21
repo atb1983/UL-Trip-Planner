@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, splitConsumables, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -51,6 +51,12 @@
   // they are the same call.
   import { mealText } from '/js/services/MealPlanner.mjs';
   import { deriveShoppingItems, countToBuy } from '/js/services/MealShoppingList.mjs';
+  // The two scenario-consequence blocks (the resupply plan and the Adventure
+  // Crew editor). They live in their own module because the Hydration &
+  // Nutrition panel shows the same blocks: the panel is a classic include, so
+  // it reaches them through this widget's bridge, but the MARKUP and its
+  // arithmetic have exactly one home.
+  import { resupplyPlanHtml, adventureCrewHtml, crewSelectionFrom } from '/js/widgets/HydrationScenarioBlocks.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -66,7 +72,7 @@
     // the user asked to compact this dense simulator; the pills are
     // 4-across in a narrow widget and remain generous tap targets).
     + '.htfp-scenario{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018));padding:10px 10px 8px;box-shadow:0 10px 26px rgba(0,0,0,.15)}'
-    + '.htfp-section-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase;}'
+    + ''
     + '.htfp-section-label strong{color:var(--text-secondary,#94a3b8);font-size:10px;letter-spacing:0;text-transform:none;}'
     // Collapse/expand toggle for the scenario controls (user request). The
     // label row's right side becomes a chevron button; collapsed hides the
@@ -80,9 +86,9 @@
     + '.htfp-pickers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.htfp-picker{position:relative;min-width:0}.htfp-picker-pill{width:100%;min-height:40px;padding:5px 8px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(255,255,255,.035);color:var(--text-secondary,#94a3b8);font:750 9.5px/1.1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease;margin:0;}.htfp-picker-pill:hover{color:var(--text-primary,#f8fafc);border-color:rgba(56,189,248,.4)}.htfp-picker-pill[aria-expanded="true"]{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.55);color:#e0f2fe;box-shadow:0 0 0 1px rgba(56,189,248,.08) inset}.htfp-picker-ico{font-size:14px;line-height:1;flex-shrink:0}.htfp-picker-val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-picker-caret{margin-left:auto;font-size:8px;opacity:.75;flex-shrink:0}.htfp-picker-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;display:grid;gap:3px;padding:5px;border:1px solid rgba(56,189,248,.35);border-radius:10px;background:#0d1526;box-shadow:0 12px 30px rgba(0,0,0,.45);animation:htfpMenuIn .18s cubic-bezier(.22,1,.36,1) both;transition:opacity .18s ease,max-height .18s ease}.htfp-picker-menu[hidden]{display:none;animation:none}.htfp-opt{width:100%;padding:7px 8px;display:flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-secondary,#94a3b8);font:750 10px/1.15 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .14s ease,color .14s ease,transform .14s ease;margin:0;}.htfp-opt:hover{transform:translateX(3px);background:rgba(56,189,248,.1);color:var(--text-primary,#f8fafc)}.htfp-opt.is-active{background:rgba(56,189,248,.13);color:#e0f2fe}.htfp-opt span{font-size:13px;line-height:1;flex-shrink:0}.htfp-opt-ico{display:inline-flex;align-items:center}.htfp-opt-label{display:inline-flex;align-items:center;flex:1;min-width:0}.htfp-picker-pill:focus-visible,.htfp-opt:focus-visible,.htfp-member input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
     + '@keyframes htfpMenuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}'
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Sora,Inter,sans-serif;transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease}.htfp-duration-value:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);transform:translateY(-1px);box-shadow:0 4px 12px rgba(56,189,248,.2)}'
-    + '.htfp-members{display:grid;gap:6px}.htfp-member{display:grid;grid-template-columns:auto 28px minmax(0,1fr) 64px auto;align-items:center;gap:7px;padding:7px 8px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.025);line-height:1;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease,background .15s ease;border-color .25s ease}.htfp-member:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.35),0 0 10px rgba(56,189,248,.15);border-color:rgba(56,189,248,.3);background:rgba(255,255,255,.045)}.htfp-member.is-off{opacity:.48}.htfp-member.is-off:hover{transform:none;box-shadow:none;transform:none}.htfp-member input[type=checkbox]{width:16px;height:16px;margin:0;padding:0;accent-color:var(--htfp-green);flex-shrink:0}.htfp-member-avatar{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(145deg,rgba(56,189,248,.2),rgba(167,139,250,.2));font-size:15px;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}.htfp-member:hover .htfp-member-avatar{transform:scale(1.1)}.htfp-member-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:800;line-height:1.2}.htfp-member-type{display:block;margin-top:1px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:650}.htfp-member-weight{width:64px;padding:4px 5px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:6px;background:rgba(0,0,0,.16);color:var(--text-primary,#f8fafc);font:750 10px Inter,system-ui,sans-serif;text-align:right;line-height:1.1;transition:background .2s ease,border-color .2s ease,transform .2s ease}.htfp-member:hover .htfp-member-weight{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.3);transform:translateY(-1px)}.htfp-member-unit{color:var(--text-tertiary,#64748b);font-size:8px}.htfp-crew-note{margin-top:7px;color:var(--text-tertiary,#64748b);font-size:9px;line-height:1.35}.htfp-crew-note strong{color:var(--htfp-green);}'
+    + ''
     + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left}.htfp-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
-    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-pack-sync{position:relative;display:flex;align-items:flex-start;gap:9px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)}.htfp-pack-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.14);font-size:15px;flex-shrink:0}.htfp-pack-main{min-width:0;flex:1}.htfp-pack-title{font-size:10px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#7dd3fc}.htfp-pack-rows{margin-top:2px;font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-pack-chip{flex-shrink:0;width:auto;margin:0;padding:3px 8px;border-radius:5px;font:850 8.5px/1.2 Inter,sans-serif;letter-spacing:.6px;cursor:pointer;background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.35);color:#7dd3fc;transition:background .15s ease,border-color .15s ease,color .15s ease}.htfp-pack-chip.ok{background:rgba(6,182,212,.14);border-color:rgba(6,182,212,.35);color:#7dd3fc}.htfp-pack-chip.manual{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.35);color:#fbbf24}.htfp-pack-chip:hover{filter:brightness(1.15)}.htfp-pack-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:5px 10px;border-radius:7px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 9.5px/1.2 Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}.htfp-pack-action:hover{background:rgba(52,211,153,.24);transform:translateY(-1px)}.htfp-pack-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-adjust{margin-top:7px;padding:6px 7px;border-radius:8px;background:rgba(251,191,36,.06);border:1px dashed rgba(251,191,36,.28);display:grid;gap:4px}.htfp-pack-adjust-title{color:#fbbf24;font-size:8px;font-weight:850;letter-spacing:.6px;text-transform:uppercase}.htfp-pack-adj-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;font-size:9.5px;color:var(--text-secondary,#94a3b8)}.htfp-pack-adj-ico{font-size:12px;line-height:1}.htfp-pack-adj-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.htfp-pack-adj-val{font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap}.htfp-pack-adj-btns{display:inline-flex;gap:4px}.htfp-pack-adj-btn{display:grid;place-items:center;width:20px;height:20px;margin:0;padding:0;border-radius:5px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:#fde68a;font:800 11px/1 Inter,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}.htfp-pack-adj-btn:hover{background:rgba(251,191,36,.22);transform:translateY(-1px)}.htfp-pack-adj-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-empty{padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:10px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.4}.htfp-pack-conflict{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:9px;font-weight:700;line-height:1.4;color:var(--text-warning,#fbbf24)}.htfp-pack-adopt{width:auto;margin:0;padding:2px 7px;border-radius:5px;font:800 8.5px/1.2 Inter,sans-serif;cursor:pointer;background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.42);color:#fde68a;transition:background .15s ease}.htfp-pack-adopt:hover{background:rgba(251,191,36,.26)}.htfp-pack-adopt:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-hidden{display:none!important}.htfp-resupply{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2)}.htfp-resupply-lines{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-resupply-line{font-size:9.5px;color:#fde68a;line-height:1.4;padding-left:14px;position:relative}.htfp-resupply-line::before{content:"";position:absolute;left:0;top:5px;width:5px;height:5px;border-radius:50%;background:#fbbf24}.htfp-resupply-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4;padding-left:14px}.htfp-packmath{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.2)}.htfp-packmath-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:7px}.htfp-pm-cell{min-width:0;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)}.htfp-pm-val{font:850 13px/1.2 Sora,Inter,sans-serif;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-pm-lbl{margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-packmath-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4}.htfp-breakdown{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16)}.htfp-pmbr-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-pmbr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:9.5px}.htfp-pmbr-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--text-primary,#f8fafc)}.htfp-pmbr-val{font-weight:750;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums}'
+    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-pack-sync{position:relative;display:flex;align-items:flex-start;gap:9px;margin-top:10px;padding:9px 10px;border-radius:10px;background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)}.htfp-pack-ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(56,189,248,.14);font-size:15px;flex-shrink:0}.htfp-pack-main{min-width:0;flex:1}.htfp-pack-title{font-size:10px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#7dd3fc}.htfp-pack-rows{margin-top:2px;font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.htfp-pack-chip{flex-shrink:0;width:auto;margin:0;padding:3px 8px;border-radius:5px;font:850 8.5px/1.2 Inter,sans-serif;letter-spacing:.6px;cursor:pointer;background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.35);color:#7dd3fc;transition:background .15s ease,border-color .15s ease,color .15s ease}.htfp-pack-chip.ok{background:rgba(6,182,212,.14);border-color:rgba(6,182,212,.35);color:#7dd3fc}.htfp-pack-chip.manual{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.35);color:#fbbf24}.htfp-pack-chip:hover{filter:brightness(1.15)}.htfp-pack-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:5px 10px;border-radius:7px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 9.5px/1.2 Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}.htfp-pack-action:hover{background:rgba(52,211,153,.24);transform:translateY(-1px)}.htfp-pack-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-pack-adjust{margin-top:7px;padding:6px 7px;border-radius:8px;background:rgba(251,191,36,.06);border:1px dashed rgba(251,191,36,.28);display:grid;gap:4px}.htfp-pack-adjust-title{color:#fbbf24;font-size:8px;font-weight:850;letter-spacing:.6px;text-transform:uppercase}.htfp-pack-adj-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;font-size:9.5px;color:var(--text-secondary,#94a3b8)}.htfp-pack-adj-ico{font-size:12px;line-height:1}.htfp-pack-adj-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.htfp-pack-adj-val{font-weight:850;color:var(--text-primary,#f8fafc);white-space:nowrap}.htfp-pack-adj-btns{display:inline-flex;gap:4px}.htfp-pack-adj-btn{display:grid;place-items:center;width:20px;height:20px;margin:0;padding:0;border-radius:5px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:#fde68a;font:800 11px/1 Inter,sans-serif;cursor:pointer;transition:background .15s ease,transform .15s ease}.htfp-pack-adj-btn:hover{background:rgba(251,191,36,.22);transform:translateY(-1px)}.htfp-pack-adj-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-pack-conflict{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:9px;font-weight:700;line-height:1.4;color:var(--text-warning,#fbbf24)}.htfp-pack-adopt{width:auto;margin:0;padding:2px 7px;border-radius:5px;font:800 8.5px/1.2 Inter,sans-serif;cursor:pointer;background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.42);color:#fde68a;transition:background .15s ease}.htfp-pack-adopt:hover{background:rgba(251,191,36,.26)}.htfp-pack-adopt:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}.htfp-hidden{display:none!important}.htfp-packmath{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.2)}.htfp-packmath-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:7px}.htfp-pm-cell{min-width:0;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)}.htfp-pm-val{font:850 13px/1.2 Sora,Inter,sans-serif;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-pm-lbl{margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-packmath-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4}.htfp-breakdown{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16)}.htfp-pmbr-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-pmbr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:9.5px}.htfp-pmbr-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--text-primary,#f8fafc)}.htfp-pmbr-val{font-weight:750;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums}'
     // User request: scenario/stepper edits must NOT re-animate the results
     // card (the old pulse resize + bar re-fill on EVERY update was a
     // blink/grow effect). The meter/fuel fill animation plays exactly once —
@@ -146,26 +152,11 @@
     return false;
   }
 
-  /**
-   * The trip's roster members, for the planner's own member controls.
-   *
-   * The mapping (which stores, who is excluded, how a pet differs from a person,
-   * how the optional stature/life-stage fields ride along) lives in the
-   * service's `readCrewMembers` — ONE owner, because the real-trip mapper now
-   * resolves the same party the same way. This wrapper keeps only what is
-   * genuinely THIS surface's: the plugin gate and the localized fallback name
-   * for a member stored without one.
-   */
-  function _readCrewMembers() {
-    if (!_pluginEnabled('adventureTeam')) return [];
-    return readCrewMembers().map(function (member) {
-      if (member.name) return member;
-      var isPet = member.type === 'pet';
-      return Object.assign({}, member, {
-        name: _t('widget.hydration.' + (isPet ? 'trailPartner' : 'crewMember'), isPet ? 'Trail partner' : 'Crew member')
-      });
-    });
-  }
+  // The crew roster is no longer read here: the Adventure Crew editor lives in
+  // `HydrationScenarioBlocks.mjs`, and the panel draws it through this widget's
+  // bridge (`readCrewMembers` is the scenario service's own reader, published
+  // there). This surface is the Active Trip's estimate and contributes no
+  // scenario input of its own.
 
   function _isDemoMode() {
     try {
@@ -704,12 +695,13 @@
       '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedNutrition', 'Estimated nutrition load')) + '"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + '</div></div>' +
       _memberBreakdownHtml(result) +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
-      _resupplyHtml(result) +
+      resupplyPlanHtml(result, _t, _esc) +
       _mealsCtaHtml(result) +
       _packingMathHtml(result) +
       _packStatusHtml(result, adjust) +
       '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
     '</div>';
+  }
 
   /**
    * "Per person" — what each person and each animal on the trip needs.
@@ -794,61 +786,6 @@
       + '<div class="htfp-packmath-rows">' + cells.join('') + '</div>'
       + '<div class="htfp-packmath-note">' + _esc(note) + '</div>'
       + '</div>';
-  }
-
-  function _resupplyHtml(result) {
-    if (!result || !result.resupply || result.resupply.totalResupplyPoints === 0) return '';
-    var rs = result.resupply;
-    var waterShort = 0, foodShort = 0;
-    for (var i = 0; i < rs.legsNeedingResupply.length; i++) {
-      waterShort += rs.legsNeedingResupply[i].waterShortfallL || 0;
-      foodShort += rs.legsNeedingResupply[i].foodShortfallKg || 0;
-    }
-    // Nothing to gather is still "no block": the section exists to state a
-    // shortfall, and the cap alone is already on the sliders that own it.
-    if (waterShort <= 0 && foodShort <= 0) return '';
-    // The LIMIT first (user request): a plan that says "gather 2 L" while
-    // silently shrinking the load is only honest if it states the cap the leg
-    // exceeded — the sliders in this card own that number, so the block reports
-    // what they are set to rather than describing a limit of its own.
-    var lines = [_t('widget.hydration.resupplyLimit', 'carry limit {water}L \u00b7 {food}kg')
-      .replace('{water}', String(rs.waterCarryCapacityL))
-      .replace('{food}', String(rs.foodCarryCapacityKg))];
-    if (waterShort > 0) lines.push(_t('widget.hydration.resupplyWaterPlan', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', waterShort.toFixed(1)));
-    if (foodShort > 0) lines.push(_t('widget.hydration.resupplyFoodPlan', 'You\u2019ll need to gather {n} kg of food between resupply stops').replace('{n}', foodShort.toFixed(2)));
-    // WHERE, leg by leg (user request: "maybe some integration with the trip
-    // dialer or waypoint widget so the user knows that needs to get more
-    // water"): a leg that ends at a TAGGED stop names it, so the shortfall has
-    // an address. Legs running to the trip's own end have no stop to name and
-    // add nothing here — the totals above already state them.
-    for (var li = 0; li < rs.legsNeedingResupply.length; li++) {
-      var leg = rs.legsNeedingResupply[li];
-      if (!leg || !leg.nextStopLabel) continue;
-      var items = [];
-      if (leg.waterShortfallL > 0) items.push(_t('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', leg.waterShortfallL.toFixed(1)));
-      if (leg.foodShortfallKg > 0) items.push(_t('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', leg.foodShortfallKg.toFixed(2)));
-      if (!items.length) continue;
-      lines.push(_t('widget.hydration.resupplyLegLine', 'Leg {n} ({days}d) \u2014 gather {items} before {stop}')
-        .replace('{n}', String(leg.leg))
-        .replace('{days}', String(leg.days))
-        .replace('{items}', items.join(' \u00b7 '))
-        .replace('{stop}', leg.nextStopLabel));
-    }
-    // Which plan is on screen, by name when the user's own stops made it: their
-    // plan is not a request for tags they already saved.
-    var stopNames = [];
-    for (var si = 0; si < (rs.stops || []).length; si++) {
-      if (rs.stops[si] && rs.stops[si].label) stopNames.push(rs.stops[si].label);
-    }
-    var note = stopNames.length
-      ? _t('widget.hydration.resupplyStopsNamed', 'restock at {stops}').replace('{stops}', stopNames.join(' \u00b7 '))
-      : _t('widget.hydration.resupplyNote', 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.');
-    return '<div class="htfp-resupply" role="region" aria-label="' + _esc(_t('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
-      '<div class="htfp-section-label"><span>&#9888;&#65039; ' + _esc(_t('widget.hydration.resupplyTitle', 'Resupply plan')) + '</span></div>' +
-      '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + _esc(l) + '</div>'; }).join('') + '</div>' +
-      '<div class="htfp-resupply-note">' + _esc(note) + '</div>' +
-    '</div>';
-  }
   }
 
   // ═══ Dashboard mode: the meal plan ══════════════════════════════════════
@@ -1399,7 +1336,23 @@
       dashboardScenario: dashboardScenario,
       readDashboardScenario: readDashboardScenario,
       writeDashboardScenario: writeDashboardScenario,
-      subscribeDashboardScenario: subscribeDashboardScenario
+      subscribeDashboardScenario: subscribeDashboardScenario,
+      // ── The scenario's consequence BLOCKS (Part C) ──────────────────────
+      // The resupply plan and the Adventure Crew editor are rendered by
+      // `HydrationScenarioBlocks.mjs` and shown by two surfaces (the panel is
+      // the second). Publishing the renderers — imported above, never reached
+      // for as a bare global — is what lets the classic include draw the same
+      // markup instead of a copy that drifts. `readCrewMembers` comes from the
+      // scenario service: the panel needs the roster to draw the rows, and a
+      // second reader of the crew stores is exactly the duplication this
+      // module removes.
+      resupplyPlanHtml: resupplyPlanHtml,
+      adventureCrewHtml: adventureCrewHtml,
+      crewSelectionFrom: crewSelectionFrom,
+      readCrewMembers: readCrewMembers,
+      crewWeightMin: CREW_WEIGHT_MIN,
+      crewWeightMax: CREW_WEIGHT_MAX,
+      crewWeightStep: CREW_WEIGHT_STEP
     };
     window.mountHydrationTrackerFull = mountHydrationTrackerFull;
     window.unmountHydrationTrackerFull = unmountHydrationTrackerFull;

@@ -67,6 +67,21 @@ const SHOPPING_SRC = fs.readFileSync(
   path.join(__dirname, '..', 'services', 'MealShoppingList.mjs'), 'utf8')
   .replace(/^export /gm, '');
 
+// The two scenario-consequence blocks (resupply + Adventure Crew). They are a
+// real module with one import (the scenario service's crew bounds), so the
+// helper below evaluates the source with those three bindings supplied — the
+// panel sees the REAL renderer through the bridge, not a stub of it.
+const BLOCKS_SRC = fs.readFileSync(
+  path.join(__dirname, '..', 'views', 'widgets', 'HydrationScenarioBlocks.mjs'), 'utf8')
+  .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+  .replace(/^\s*export\s+\{[\s\S]*?\};?\s*$/m, '');
+function blocksApi() {
+  return new Function(
+    'CREW_WEIGHT_MIN', 'CREW_WEIGHT_MAX', 'CREW_WEIGHT_STEP',
+    BLOCKS_SRC + '\nreturn { resupplyPlanHtml, adventureCrewHtml, crewSelectionFrom, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP };'
+  )(1, 300, 0.5);
+}
+
 const LIBRARY = [
   { id: 'oat', name: 'Oats & nuts', icon: '🥣', grams: 120 },
   { id: 'bar', name: 'Trail bar', icon: '🍫', grams: 60 },
@@ -3527,6 +3542,110 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'the panel keeps no private parseIngredient / unit table');
     t.assert(/S\.deriveShoppingItems\(/.test(MJS_SRC),
       'the panel calls the shared derivation by name');
+  });
+
+  tester.group('the crew editor is the shared block and writes the shared scenario', (t) => {
+    const blocks = blocksApi();
+    const writes = [];
+    const bridge = Object.assign(scenarioBridge(), {
+      // The roster and the renderer the full widget publishes on the bridge.
+      readCrewMembers: () => [
+        { id: 'm1', name: 'Alex', type: 'person', icon: '\u{1F9D1}', weight: 78 },
+        { id: 'p1', name: 'Milo', type: 'pet', icon: '\u{1F415}', weight: 22 },
+      ],
+      adventureCrewHtml: blocks.adventureCrewHtml,
+      resupplyPlanHtml: blocks.resupplyPlanHtml,
+      crewSelectionFrom: blocks.crewSelectionFrom,
+      crewWeightMin: 1, crewWeightMax: 300, crewWeightStep: 0.5,
+    });
+    const originalWrite = bridge.writeDashboardScenario;
+    bridge.writeDashboardScenario = (patch) => {
+      writes.push(patch);
+      return originalWrite(patch);
+    };
+    const { api } = loadPanel({
+      storage: {},
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: bridge,
+        globalIsPluginEnabled: () => true,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    t.assert(html.indexOf('data-crew-id="m1"') !== -1 && html.indexOf('data-crew-id="p1"') !== -1,
+      'the no-trip simulator renders the crew rows (one per roster member)');
+    t.assert(html.indexOf('Adventure Crew is enabled') === -1,
+      'the empty state is not drawn when there are members');
+
+    // Ticking a member writes `{ crew: { id: { selected } } }` — the SAME patch
+    // the builder reads, so the estimate follows the tick.
+    const onChange = slot.handlers.change;
+    t.assert(typeof onChange === 'function', 'the panel binds one change handler');
+    onChange({ target: { closest: (s) => (s === '[data-crew-id]'
+      ? { getAttribute: (k) => (k === 'data-crew-id' ? 'p1' : null), checked: true }
+      : null) } });
+    t.assert(writes.length === 1 && writes[0] && writes[0].crew && writes[0].crew.p1
+      && writes[0].crew.p1.selected === true,
+      'the checkbox writes the crew selection into the shared patch');
+
+    // A weight writes on `change` (never per keystroke) and is bounded by the
+    // service's own contract instead of whatever the field was handed.
+    onChange({ target: { closest: (s) => (s === '[data-crew-weight]'
+      ? { getAttribute: (k) => (k === 'data-crew-weight' ? 'm1' : null), value: '999' }
+      : null) } });
+    t.assert(writes.length === 2 && writes[1].crew.m1.weight === 300,
+      'the weight is clamped to the shared bounds and written once');
+
+    // A build without the plugin draws nothing — the gate is the surface's, the
+    // block itself has no opinion about entitlements.
+    const off = loadPanel({
+      storage: {},
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: bridge,
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    off.api.mount(mkSlot());
+    t.assert(off.api.getContent().indexOf('data-crew-id=') === -1,
+      'no Adventure Crew plugin → no crew editor');
+  });
+
+  tester.group('a trip\u2019s resupply plan is the shared block, rendered from the trip result', (t) => {
+    const calls = [];
+    const bridge = Object.assign(scenarioBridge({
+      totalWater: 9, totalCalories: 9000, electrolytes: 12, foodKg: 2.4, tripDays: 3, protein: 300,
+      resupply: { totalResupplyPoints: 1, waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5, legsNeedingResupply: [], stops: [] },
+    }), {
+      // A marker the block itself would never emit: if the panel still had its
+      // own copy of the markup, this string could not appear.
+      resupplyPlanHtml: (result) => {
+        calls.push(result);
+        return result && result.resupply ? '<div class="htfp-resupply">STUB RESUPPLY</div>' : '';
+      },
+      adventureCrewHtml: () => '',
+      readCrewMembers: () => [],
+    });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: bridge,
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    api.mount(mkSlot());
+    const html = api.getContent();
+    t.assert(calls.length >= 1, 'the panel asks the shared renderer for the block');
+    t.assert(calls.every((r) => r && r.resupply && r.totalWater === 9),
+      'and every call gets the TRIP\u2019s own result, never a second scenario');
+    t.assert(html.indexOf('STUB RESUPPLY') !== -1, 'renders what the block returned');
+    // The old widget markup is not in this file: one home for the block.
+    t.assert(MJS_SRC.indexOf('htfp-resupply-line') === -1,
+      'the panel carries no private copy of the resupply markup');
+    t.assert(/resupplyPlanHtml\(/.test(MJS_SRC), 'it calls the shared renderer by name');
   });
 
   process.exit(tester.report() ? 0 : 1);
