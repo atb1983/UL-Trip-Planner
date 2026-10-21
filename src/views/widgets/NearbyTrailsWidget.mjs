@@ -227,18 +227,12 @@ function _scenarioResult() {
   try {
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
     var hsc = window.HydrationScenarioCalculator;
-    var scen = null;
-    if (typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
-      scen = hsc.calculate(hsc.tripDraftScenario({}, { weatherPrimary: true }));
-    } else if (typeof hsc.readSavedScenario === 'function' && typeof hsc.calculate === 'function') {
-      var saved = hsc.readSavedScenario();
-      if (saved && typeof saved === 'object') {
-        var sc = { duration: saved.duration, activity: saved.activity, intensity: saved.intensity, temperature: saved.temperature, userWeight: saved.userWeight };
-        if (typeof hsc.normalizeScenario === 'function') sc = hsc.normalizeScenario(sc);
-        scen = hsc.calculate(sc);
-      }
-    }
-    return scen || null;
+    if (typeof hsc.tripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
+    // The trail's pace comes from the TRIP draft: this radar answers "what does
+    // the next leg need", and a dialled dashboard scenario is a different
+    // question. (The old saved-scenario fallback here was dead code — it sat in
+    // an `else` after this call — and the widget-side state it read is gone.)
+    return hsc.calculate(hsc.tripDraftScenario({}, { weatherPrimary: true })) || null;
   } catch (_) { return null; }
 }
 function _hydrationPacePerHour() {

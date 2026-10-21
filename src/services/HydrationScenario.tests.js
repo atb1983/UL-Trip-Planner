@@ -1061,5 +1061,199 @@ function assert(condition, message) {
   })();
 })();
 
+// ── Part B: the dashboard scenario (ONE stored state, ONE builder) ──────────
+//
+// Outside a trip the "what if" had TWO states: the full widget persisted its own
+// sandbox under `htfp_scenario_state` and the panel kept five module vars. The
+// compact card read the widget's copy and rebuilt the scenario itself with no
+// draft base and no profile, so the same question got three answers. The service
+// now owns the key, the patch, the party rule and the change signal.
+
+function dashboardStore(seed) {
+  const map = Object.assign({}, seed || {});
+  return {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null),
+    setItem: (k, v) => { map[k] = String(v); },
+    removeItem: (k) => { delete map[k]; },
+    _map: map,
+  };
+}
+
+function loadDashboardSandbox(store, extraWindow) {
+  const window = Object.assign({ NUTRITION_CONFIG, localStorage: store }, extraWindow || {});
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  return sandbox;
+}
+
+(function dashboardScenarioDefaults() {
+  const sb = loadDashboardSandbox(dashboardStore());
+  assert(sb.readDashboardScenario() === null,
+    'no stored scenario reads as "never customised", not as zeroes');
+  const scen = sb.dashboardScenario({});
+  assert(scen.duration === 8,
+    'a dashboard day is 8 h of active time (the constant the dead hours slider left behind, got ' + scen.duration + ')');
+  assert(scen.activity === 'hike' && scen.intensity === 'moderate' && scen.temperature === 'mild',
+    'the neutral outing is the default, not the draft\'s leftovers');
+  assert(scen.resupplyDays === 1,
+    'one day by default — NOT the old panel\'s hardcoded 2 (got ' + scen.resupplyDays + ')');
+  assert(scen.participants.length === 0, 'solo until a party is stated');
+  const result = sb.calculateScenario(scen);
+  assert(result.tripDays === 1 && result.people.length === 1,
+    'and the engine plans one day for one person (got ' + result.tripDays + ' day / ' + result.people.length + ' people)');
+})();
+
+(function dashboardScenarioPatchIsTheOnlyOverride() {
+  const store = dashboardStore();
+  const sb = loadDashboardSandbox(store);
+  const merged = sb.writeDashboardScenario({ activity: 'run', intensity: 'mod', temperature: 'hot', resupplyDays: 3, partySize: 2 });
+  assert(merged.intensity === 'moderate', 'an alias normalises on write (got ' + merged.intensity + ')');
+  assert(merged.resupplyDays === 3 && merged.partySize === 2, 'the stated axes are stored');
+  assert(store._map[sb.DASHBOARD_SCENARIO_KEY], 'and persisted under the ONE key');
+  const scen = sb.dashboardScenario({ activity: 'walk', temperature: 'cool' });
+  assert(scen.activity === 'run' && scen.temperature === 'hot',
+    'the stored patch beats the draft (' + scen.activity + '/' + scen.temperature + ')');
+  assert(scen.resupplyDays === 3, 'the stored length survives');
+  assert(sb.calculateScenario(scen).tripDays === 3,
+    'resupplyDays rides the RAW input into the engine (normalizeScenario drops it)');
+  assert(scen.participants.length === 1 &&
+    scen.participants[0].weight === sb.DEFAULT_COMPANION_WEIGHT,
+    'partySize 2 is you plus one synthetic companion at the default weight');
+})();
+
+(function dashboardScenarioPartyNeverDropsACrewMember() {
+  const roster = JSON.stringify([
+    { memberId: 'sam', name: 'Sam', type: 'explorer', weight: 74 },
+    { memberId: 'milo', name: 'Milo', type: 'partner', weight: 30 },
+  ]);
+  const sb = loadDashboardSandbox(dashboardStore({ crew_explorers_list: roster }));
+
+  let scen = sb.dashboardScenario({}, { patch: { partySize: 1, crew: { sam: { selected: true } } } });
+  assert(scen.participants.length === 1 && scen.participants[0].id === 'sam',
+    'a selected crew member fills the party instead of a synthetic stand-in');
+
+  scen = sb.dashboardScenario({}, { patch: { partySize: 2, crew: { sam: { selected: true, weight: 90 } } } });
+  assert(scen.participants.length === 1 && scen.participants[0].weight === 90,
+    'the crew row\'s own weight overrides the roster (got ' + scen.participants[0].weight + ')');
+
+  scen = sb.dashboardScenario({}, { patch: { partySize: 1, crew: { sam: { selected: true }, milo: { selected: true } } } });
+  assert(scen.participants.length === 2, 'an unticked member stays home, a ticked animal comes along');
+  assert(sb.calculateScenario(scen).people.length === 2,
+    'the animal does not consume a PEOPLE slot (you + Sam)');
+
+  scen = sb.dashboardScenario({}, { patch: { partySize: 1, crew: { sam: { selected: true }, milo: { selected: true }, 'alex-b': { selected: true } } } });
+  assert(scen.participants.length === 2,
+    'only roster members can be selected; a stale id adds nobody');
+})();
+
+(function dashboardScenarioMigratesTheWidgetKeyOnce() {
+  const store = dashboardStore({
+    htfp_scenario_state: JSON.stringify({
+      duration: 4, activity: 'run', intensity: 'hard', temperature: 'hot', userWeight: 90,
+    }),
+  });
+  const sb = loadDashboardSandbox(store);
+  const migrated = sb.readDashboardScenario();
+  assert(migrated.activity === 'run' && migrated.intensity === 'hard' && migrated.temperature === 'hot',
+    'the three axes that still have a control come across');
+  assert(migrated.duration === undefined && migrated.userWeight === undefined,
+    'duration and userWeight do NOT — their controls are gone (Part E)');
+  const written = JSON.parse(store._map[sb.DASHBOARD_SCENARIO_KEY]);
+  assert(written.activity === 'run' && written.duration === undefined,
+    'the patch is written forward once');
+  assert(store._map.htfp_scenario_state !== undefined,
+    'and the legacy document is left in place for a downgrade');
+  store._map.htfp_scenario_state = JSON.stringify({ activity: 'walk' });
+  assert(sb.readDashboardScenario().activity === 'run',
+    'a later read comes from the new key, not the legacy one');
+})();
+
+(function dashboardScenarioBoundsUntrustedState() {
+  const sb = loadDashboardSandbox(dashboardStore({
+    td_hydration_scenario: JSON.stringify({
+      activity: 'teleport', intensity: 'nope', temperature: 'boiling',
+      resupplyDays: 99, partySize: 0, companionWeight: 0,
+      crew: { sam: { selected: 1, weight: 9999 }, bad: 'x' },
+    }),
+  }));
+  const patch = sb.readDashboardScenario();
+  assert(patch.activity === undefined,
+    'an unknown activity is dropped, not forced back to the default');
+  assert(patch.intensity === undefined, 'same for an unknown intensity');
+  assert(patch.temperature === undefined, 'and an unknown temperature band');
+  assert(patch.resupplyDays === sb.DASHBOARD_DAYS_MAX,
+    'the day count is bounded (got ' + patch.resupplyDays + ')');
+  assert(patch.partySize === 1, 'the party is bounded at one person');
+  assert(patch.companionWeight === sb.CREW_WEIGHT_MIN,
+    'a zero weight is clamped up to the row minimum (got ' + patch.companionWeight + ')');
+  assert(patch.crew.sam.weight === sb.CREW_WEIGHT_MAX && patch.crew.sam.selected === true,
+    'a crew weight is bounded and a truthy tick normalises');
+  assert(patch.crew.bad === undefined, 'a non-object crew record is dropped');
+
+  const broken = loadDashboardSandbox(dashboardStore({ td_hydration_scenario: 'not json{' }));
+  assert(broken.readDashboardScenario() === null, 'malformed JSON reads as "never customised"');
+})();
+
+(function dashboardScenarioOneWriterOneSignal() {
+  const store = dashboardStore();
+  const events = [];
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: store,
+    CustomEvent: function (type, init) {
+      this.type = type;
+      this.detail = (init || {}).detail;
+    },
+  };
+  const sandbox = {
+    window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON,
+    document: { dispatchEvent: (e) => events.push(e) },
+  };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const seen = [];
+  const off = sandbox.subscribeDashboardScenario((patch) => seen.push(patch));
+  sandbox.writeDashboardScenario({ temperature: 'hot', crew: { sam: { selected: true, weight: 80 } } });
+  sandbox.writeDashboardScenario({ crew: { sam: { weight: 84 } }, activity: 'run' });
+  assert(seen.length === 2, 'every write notifies once (got ' + seen.length + ')');
+  assert(seen[1].temperature === 'hot' && seen[1].activity === 'run',
+    'a write MERGES: the activity pill does not clobber the weather');
+  assert(seen[1].crew.sam.weight === 84 && seen[1].crew.sam.selected === true,
+    'and the crew merge keeps the tick when only the weight moves');
+  assert(events.length === 2 && events[0].type === 'td:hydration-changed',
+    'the writer is the ONE dispatcher of the change signal');
+  assert(events[0].detail.scenario.temperature === 'hot',
+    'and the signal carries the merged patch');
+  off();
+  sandbox.writeDashboardScenario({ temperature: 'cool' });
+  assert(seen.length === 2, 'unsubscribe stops the notifications');
+  assert(events.length === 3, 'but the document signal still fires for the other surfaces');
+})();
+
+(function dashboardScenarioLengthComesFromTheDraft() {
+  const sb = loadDashboardSandbox(dashboardStore());
+  assert(sb.dashboardScenario({ nights: 3 }).resupplyDays === 4,
+    'a 3-night draft plans 4 days when the user has not stated one');
+  assert(sb.dashboardScenario({ nights: 3 }, { patch: { resupplyDays: 1 } }).resupplyDays === 1,
+    'but a stated day count wins over the draft');
+  assert(sb.dashboardScenario({}, { patch: { resupplyDays: 0 } }).resupplyDays === 1,
+    'a zero-length day count is not a plan');
+})();
+
+(function dashboardScenarioAppliesTheProfile() {
+  const sb = loadDashboardSandbox(dashboardStore({
+    td_user_profile: JSON.stringify({ weight: 82, height: 180, age: 40, sex: 'male' }),
+  }));
+  const scen = sb.dashboardScenario({});
+  assert(scen.userWeight === 82, 'the profile weight is the scenario weight (got ' + scen.userWeight + ')');
+  assert(scen.userHeight === 180 && scen.userAge === 40 && scen.userSex === 'male',
+    'and the optional stature travels, so the card gets the SAME refinement the profile earns');
+  const result = sb.calculateScenario(scen);
+  assert(result.people[0].restRefined === true,
+    'which is what makes the resting rate personalised rather than flat');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -36,6 +36,33 @@
 import { calculateScenario, tripDraftScenario } from './HydrationScenario.mjs';
 
 /**
+ * The plan's progress in ONE line of words: "3 servings · 50% of the day", or
+ * "No meals picked yet".
+ *
+ * This is the sentence both hydration surfaces say about the meal plan — the
+ * compact card's doorway line and the full widget's dashboard badge — and it is
+ * extracted here, next to the numbers it states, because two copies of a
+ * sentence about a number drift the moment the number's meaning changes (the
+ * widget used to restate the kcal and the kg it had already printed above the
+ * card). Callers supply their own `t`; there is no second translator here.
+ *
+ * An EMPTY plan says so plainly rather than reporting "0%", which reads like a
+ * measured shortfall instead of a step not taken yet.
+ *
+ * @param {?{servings: number, coveragePct: number, hasPicks: boolean}} brief
+ * @param {function(string, string=): string=} t
+ * @returns {string} the sentence, or '' when there is no plan to state
+ */
+export function mealPlanSummaryText(brief, t) {
+  if (!brief) return '';
+  var tr = typeof t === 'function' ? t : function (key, fallback) { return fallback; };
+  if (!brief.hasPicks) return String(tr('widget.hydration.mealsNone', 'No meals picked yet'));
+  return String(tr('widget.hydration.mealsLine', '{n} servings · {pct}% of the day'))
+    .replace('{n}', String(brief.servings))
+    .replace('{pct}', String(brief.coveragePct));
+}
+
+/**
  * @param {Object} draft — the trip draft (any shape the designer writes)
  * @param {Object=} scenario — the caller's own scenario result; omitted, the
  *   draft is measured through the shared engine

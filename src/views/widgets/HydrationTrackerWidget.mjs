@@ -24,7 +24,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 // Row NAMES are the checklist keys, so they come from the same derivation the
 // pack renders (`deriveHydrationRows`) — a private derivation would track a
 // different set and the "in your gear pack" claim would be about nothing.
-import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C } from '/js/services/HydrationScenario.mjs';
+import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario } from '/js/services/HydrationScenario.mjs';
 // How far the MEAL plan has got (servings picked + coverage of the day), from
 // the ONE summary the full widget reads too. It calls the panel's own planner
 // over the store's own picks, so this card can state the planner's progress
@@ -534,14 +534,14 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
   }
 
   // Live-sync bridge (user request: the compact card + mini must follow the
-  // full planner in real time, not only after a refresh). The planner emits
-  // td:hydration-changed on every recompute; we re-mount the live slot so it
-  // re-reads the persisted dashboard scenario (or re-derives the trip
-  // scenario). Bound once per load like the Gear Pack's hydration bridge
+  // planner in real time, not only after a refresh). The scenario service emits
+  // td:hydration-changed on every dashboard-scenario write; we re-mount the live
+  // slot so it re-reads the shared scenario (or re-derives the trip scenario).
+  // Bound once per load like the Gear Pack's hydration bridge
   // (_gpHydDocWired); the current slot/props are refreshed on every mount so
-  // the handler always targets the live card. Re-mounting recomputes via the
-  // same HydrationScenarioCalculator bridge as a fresh mount, so the card
-  // and the planner can never disagree.
+  // the handler always targets the live card. Re-mounting recomputes through the
+  // same service a fresh mount uses, so the card and the planner can never
+  // disagree.
   var _htHydDocWired = false;
   var _htHydSlot = null;
   var _htHydProps = null;
@@ -562,61 +562,64 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     }
 
     var draft = props.draft || readTripDraft() || {};
-    // In the ACTIVE TRIP derive the trip-total scenario through the shared
-    // bridge (same number as the full planner + Gear Pack). On the DASHBOARD,
-    // when the user has customized a mock scenario in the full planner, show
-    // THAT scenario (persisted across mounts — user request) instead of the
-    // daily heuristic; the mini preview follows automatically.
+    // WHICH scenario this card states (the card is a dashboard card; the Active
+    // Trip is the only place a trip total belongs):
+    //
+    //   • 'trip'  — in the Active Trip, the trip's own total (the trip is the
+    //               authority there and nothing is dialled);
+    //   • 'saved' — on the dashboard, the ONE shared dashboard scenario
+    //               (`dashboardScenario`: this draft + the profile + the stored
+    //               patch), stated per day like every other dashboard figure;
+    //   • 'draft' — no dialled scenario: the draft through the same engine,
+    //               per day;
+    //   • 'none'  — no engine on the page (partial boot): the heuristic below.
+    //
+    // Every branch runs the SAME `calculateScenario`. Only the input differs,
+    // which is what stops the card, the panel and the widget disagreeing.
     var scen = null;
-    // Where those numbers came from: a trip total (AT / a saved sandbox) or the
-    // draft measured per day. The label, the unit suffix and the plan's coverage
-    // all depend on it, so it is tracked rather than inferred from `scen`.
     var scenScope = 'none';   // none | trip | saved | draft
-    if (typeof window !== 'undefined' && window.HydrationScenarioCalculator) {
+    var engineReady = false;
+    try {
+      engineReady = typeof window !== 'undefined' && !!window.NUTRITION_CONFIG;
+    } catch (_) { engineReady = false; }
+    if (engineReady) {
       try {
-        var hsc = window.HydrationScenarioCalculator;
-        if (_inActiveTrip() && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
-          scen = hsc.calculate(hsc.tripDraftScenario(draft, { weatherPrimary: true }));
+        if (_inActiveTrip()) {
+          scen = calculateScenario(tripDraftScenario(draft, { weatherPrimary: true }));
           scenScope = 'trip';
-        } else if (!_inActiveTrip() && typeof hsc.readSavedScenario === 'function' && typeof hsc.calculate === 'function') {
-          var saved = hsc.readSavedScenario();
-          if (saved && typeof saved === 'object') {
-            var sc = {
-              duration: saved.duration, activity: saved.activity,
-              intensity: saved.intensity, temperature: saved.temperature,
-              userWeight: saved.userWeight
-            };
-            if (typeof hsc.normalizeScenario === 'function') sc = hsc.normalizeScenario(sc);
-            scen = hsc.calculate(sc);
-            scenScope = 'saved';
-          }
-        }
-        // Dashboard with no saved scenario: the user's own DRAFT, through the
-        // SAME engine the planner runs, expressed per day.
-        //
-        // Before this branch the dashboard fell through to a private model
-        // (`getHydrationData`/`getNutritionData`) whose bases were invented
-        // here: 2.5/3.5/5.5 L by effort grade, ×0.85 for solo, kcal on a
-        // separate 2,200/2,800/3,600 table. Measured against the planner for
-        // one ordinary hiking draft, the two disagreed (3.4 L/day here vs the
-        // planner's own per-day figure) — on the same screen, about the same
-        // draft. The heuristic is now the FALLBACK for a page without the
-        // engine (partial boot, Node suites), never a second model in the app.
-        if (!scen && !_inActiveTrip() && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
-          scen = hsc.calculate(hsc.tripDraftScenario(draft));
+        } else if (readDashboardScenario()) {
+          // The user dialled a scenario in the planner: state THAT one. It used
+          // to be rebuilt here from the raw saved object (no draft base, no
+          // profile), so the card and the panel could answer the same "what if"
+          // with different numbers.
+          scen = calculateScenario(dashboardScenario(draft));
+          scenScope = 'saved';
+        } else {
+          // Dashboard with no dialled scenario: the user's own DRAFT, through
+          // the SAME engine the planner runs, expressed per day.
+          //
+          // Before this branch the dashboard fell through to a private model
+          // (`getHydrationData`/`getNutritionData`) whose bases were invented
+          // here: 2.5/3.5/5.5 L by effort grade, ×0.85 for solo, kcal on a
+          // separate 2,200/2,800/3,600 table. Measured against the planner for
+          // one ordinary hiking draft, the two disagreed (3.4 L/day here vs the
+          // planner's own per-day figure) — on the same screen, about the same
+          // draft. The heuristic is now the FALLBACK for a page without the
+          // engine (partial boot, Node suites), never a second model in the app.
+          scen = calculateScenario(tripDraftScenario(draft));
           scenScope = 'draft';
         }
-      } catch (_) {}
+      } catch (_) { scen = null; scenScope = 'none'; }
     }
-    // Dashboard scenario badge — the numbers come from the user's saved mock
+    // Dashboard scenario badge — the numbers come from the user's dialled
     // scenario, not demo data, so the weather demo pill is never shown there
     // (user request: "if dashboard don't show the demo data badge, instead use
     // a Your scenario badge"). The badge is informational only.
     var hasSavedScen = scenScope === 'saved';
-    // A trip's scenario is a TRIP TOTAL; this card is a dashboard card, so the
-    // draft-derived one is shown per day — the same arithmetic the planner's
+    // A trip's scenario is a TRIP TOTAL; this card is a dashboard card, so a
+    // dashboard scenario is shown per day — the same arithmetic the planner's
     // own per-day figures use, not a different model's answer.
-    var perDay = scenScope === 'draft';
+    var perDay = scenScope === 'draft' || scenScope === 'saved';
     var scenDiv = perDay ? Math.max(1, Number(scen && scen.tripDays) || 1) : 1;
     var hData = scen ? _scenarioData(scen, scenDiv) : getHydrationData(draft);
     var nData = scen
@@ -626,25 +629,27 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
           protein: Math.round((Number(scen.protein) || 0) / scenDiv)
         }
       : getNutritionData(draft, hData);
-    // The per-day card keeps the CONTEXT line the heuristic used to own (the
-    // heat/cold advisory or the effort band): the scenario's label is a pace,
-    // and losing "Heat advisory · 30 °C" to gain a consistent number would
-    // trade one missing fact for another.
-    if (perDay) {
+    // The draft-derived per-day card keeps the CONTEXT line the heuristic used to
+    // own (the heat/cold advisory or the effort band): the scenario's label is a
+    // pace, and losing "Heat advisory · 30 °C" to gain a consistent number would
+    // trade one missing fact for another. A DIALED scenario states its own
+    // opposition ("hot", "easy"), so it keeps the scenario's label.
+    if (scenScope === 'draft') {
       var ctx = getHydrationData(draft);
       hData.label = ctx.label;
       hData.tempC = ctx.tempC;
       hData.envMult = ctx.envMult;
     }
-    var scenTotals = scenScope === 'trip' || scenScope === 'saved';
-    // The meal half, from the ONE summary the full widget also reads. Only the
-    // DRAFT-derived scenario is handed over — that is the panel's own input. The
-    // saved sandbox is not a trip's target, and the Active Trip scenario is
-    // weather-primary (the card's headline choice), while the panel measures
-    // coverage against the standard resolution: passing either would let the
+    var scenTotals = scenScope === 'trip';
+    // The meal half, from the ONE summary the full widget also reads. The
+    // dashboard scenarios are handed over — `saved` is now built from the same
+    // draft base and profile as `draft`, so it IS the panel's own input (it was
+    // a bare sandbox before Part B). The Active Trip scenario is left out: it is
+    // weather-primary (the card's headline choice) while the panel measures
+    // coverage against the standard resolution, and passing it would let the
     // card's percentage differ from the panel's for the same picks.
     var brief = null;
-    try { brief = mealPlanBrief(draft, scenScope === 'draft' ? scen : null); } catch (_) { brief = null; }
+    try { brief = mealPlanBrief(draft, (scenScope === 'draft' || scenScope === 'saved') ? scen : null); } catch (_) { brief = null; }
     // Orb fill: heuristic scales the daily target (0–6 L); the scenario
     // mode mirrors the full planner's meter, which scales the per-hour pace.
     var waterPct = scen

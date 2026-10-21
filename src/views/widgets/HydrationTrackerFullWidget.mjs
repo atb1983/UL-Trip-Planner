@@ -25,11 +25,22 @@
   // that writes it goes through the one owner rather than restating the key.
   import { _writeChecklist, _getPackedState, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState } from '/js/widgets/GearPackCore.mjs';
   // How far the MEAL plan has got — the same summary the compact card reads, so
-  // the two surfaces state one progress figure (the panel's own coverage).
-  import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
+  // the two surfaces state one progress figure (the panel's own coverage) — and
+  // the ONE sentence that states it (the dashboard badge and the compact card's
+  // meal line both call it, instead of each wording the numbers itself).
+  import { mealPlanBrief, mealPlanSummaryText } from '/js/services/MealPlanBrief.mjs';
   // The meal planner's doorway (canonical opener + pre-load fallback), shared
   // with the compact card — one opener, not one per surface.
   import { openMealsPanel } from '/js/widgets/MealPlanDoorway.mjs';
+  // The dashboard mode states the meal store's own facts (counts, the trip's
+  // picks, the shopping list). Read through the store's seams — never a second
+  // copy of the library or of the key rules (`surfaceTripKey`, `getSelection`).
+  import * as MealLibrary from '/js/stores/mealLibraryStore.mjs';
+  // Locale-aware meal words + the ONE shopping-list derivation (E-2). The
+  // widget's "To buy" stat and the panel's shopping tab cannot disagree because
+  // they are the same call.
+  import { mealText } from '/js/services/MealPlanner.mjs';
+  import { deriveShoppingItems, countToBuy } from '/js/services/MealShoppingList.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
