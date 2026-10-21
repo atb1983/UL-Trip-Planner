@@ -1107,6 +1107,64 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-pantry'))
       .toHaveText('All in your cupboard');
     await page.locator('.hnp-plan-search').fill('');
+
+    // A-6: the chip is a SHORTCUT, not a label. It states what is still to buy
+    // and tapping it goes to the list that counts it — the row's own select
+    // action must not win the tap.
+    await expect(chip).toHaveAttribute('data-hnp-shop-jump', '1');
+    await expect(chip).toHaveAttribute('aria-label', /Open the shopping list/);
+    await chip.click();
+    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tab-shop')).toBeVisible();
+    // …and the meal detail did NOT open behind it (the row's action lost).
+    await expect(page.locator('.insp-subpanel')).toHaveCount(0);
+    await page.locator('#hnp-tabbtn-plan').click();
+  });
+
+  test('the hero ⋯ is the way back from a hidden meal, and the door to the files', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+    const hero = page.locator('.hnp-hero-actions');
+
+    // Hide one RECOMMENDATION from its row menu — that is the one-way door the
+    // hero's reset exists to open (an owned meal has Duplicate/Edit instead).
+    const row = page.locator('#hnp-tab-plan [data-hnp-meal-row]')
+      .filter({ has: page.locator('.hnp-idea-suggested') }).first();
+    await row.locator('.hnp-more-toggle').click();
+    await row.locator('[data-hnp-dismiss]').click();
+    await expect(page.locator('.hnp-hidden-note')).toBeVisible();
+
+    await hero.locator('.hnp-more-toggle').click();
+    const reset = page.locator('.hnp-hero-actions [data-hnp-restore-hidden]');
+    await expect(reset).toHaveText(/Reset hidden recommendations \(1\)/);
+    await reset.click();
+    await expect(page.locator('.hnp-hidden-note')).toHaveCount(0);
+
+    // Import goes through the ONE file input at the panel root — outside both
+    // tabpanels — and it really opens the chooser from a hero menu whose card
+    // is not the card the input used to live in.
+    await hero.locator('.hnp-more-toggle').click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('.hnp-hero-actions [data-hnp-import-meals]').click(),
+    ]);
+    expect(chooser).toBeTruthy();
+
+    // The printable list is a print window (no PDF library): grouped by aisle,
+    // a box per line, and the browser's own print dialog is what turns it into
+    // a PDF.
+    await hero.locator('.hnp-more-toggle').click();
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.locator('.hnp-hero-actions [data-hnp-export-list-pdf]').click(),
+    ]);
+    await popup.waitForLoadState('domcontentloaded');
+    await expect(popup.locator('h1')).toHaveText('Shopping list');
+    // The trip's two picked lines are both dry goods, and every line is a box to
+    // tick on paper — the same list the card shows, in the browser's print view.
+    await expect(popup.locator('h2').first()).toHaveText('Dry goods');
+    await expect(popup.locator('li .item')).toHaveText(['Rolled oats', 'Almonds']);
+    await expect(popup.locator('li .box').first()).toHaveText('☐');
   });
 
   test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {

@@ -378,6 +378,92 @@
     return Promise.resolve(false);
   }
 
+  /**
+   * The printable shopping list.
+   *
+   * There is no meals/shopping PDF exporter in this repo and this does not
+   * invent one: the print path is the print WINDOW (`GearOptimizerPanel` builds
+   * its pack report the same way) and the browser's own "Save as PDF" turns the
+   * sheet into a file. What is printed is the BUY list — the lines still to
+   * gather, grouped by aisle, each with its box to tick — because a printed
+   * list is carried around a shop and the shelf is already at home.
+   */
+  function _printShopList(tripKey, chosen, pantry) {
+    var toast = function (msg, kind) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
+    };
+    var items = _shopItems(chosen);
+    var buy = [];
+    var owned = 0;
+    for (var i = 0; i < items.length; i++) {
+      if (pantry && pantry[items[i].key]) owned++;
+      else buy.push(items[i]);
+    }
+    if (!items.length) {
+      toast(_t('panel.hydrationNutrition.printEmpty', 'Pick a few meals first — there is nothing to print.'), 'warning');
+      return;
+    }
+    var groups = {};
+    for (var b = 0; b < buy.length; b++) {
+      var aisle = _aisleOf(buy[b].label);
+      if (!groups[aisle]) groups[aisle] = [];
+      groups[aisle].push(buy[b]);
+    }
+    var rows = '';
+    for (var a = 0; a < _AISLE_ORDER.length; a++) {
+      var aisleKey = _AISLE_ORDER[a];
+      var list = groups[aisleKey];
+      if (!list || !list.length) continue;
+      rows += '<h2>' + _esc(_aisleName(aisleKey)) + '</h2><ul>';
+      for (var j = 0; j < list.length; j++) {
+        rows += '<li><span class="box" aria-hidden="true">☐</span>' +
+          '<span class="item">' + _esc(list[j].label) + '</span>' +
+          (list[j].meal ? '<span class="meal">' + _esc(list[j].meal) + '</span>' : '') + '</li>';
+      }
+      rows += '</ul>';
+    }
+    var dd = _draft() || {};
+    var tripLabel = String(dd.destination || dd.tripName || dd.name || '').trim();
+    var date = '';
+    try { date = new Date().toLocaleDateString(_locale()); } catch (_) { date = ''; }
+    var meta = [tripLabel, date].filter(Boolean).join(' · ');
+    var counts = _t('panel.hydrationNutrition.printToBuy', '{n} to buy').replace('{n}', String(buy.length)) +
+      (owned
+        ? ' · ' + _t('panel.hydrationNutrition.printOwned', '{n} already in your cupboard').replace('{n}', String(owned))
+        : '');
+    var title = _t('panel.hydrationNutrition.shopTitle', 'Shopping list');
+    var css = 'body{font:13px/1.45 Inter,system-ui,sans-serif;color:#111;margin:24px auto;max-width:640px}' +
+      'h1{font-size:20px;margin:0 0 4px}h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;' +
+      'color:#555;margin:18px 0 6px;border-bottom:1px solid #ddd;padding-bottom:4px}' +
+      '.meta{color:#555;margin:2px 0}ul{list-style:none;margin:0;padding:0}' +
+      'li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #eee;break-inside:avoid}' +
+      '.box{font-size:14px}.item{flex:1}.meal{color:#777;font-size:11px}' +
+      '@media print{body{margin:0}}';
+    var html = '<!doctype html><html lang="' + _esc(_locale() || 'en') + '"><head><meta charset="utf-8" />' +
+      '<title>' + _esc(title) + '</title><style>' + css + '</style></head><body>' +
+      '<h1>' + _esc(title) + '</h1>' +
+      (meta ? '<p class="meta">' + _esc(meta) + '</p>' : '') +
+      '<p class="meta">' + _esc(counts) + '</p>' +
+      (rows || '<p class="meta">' + _esc(_t('panel.hydrationNutrition.shopAllDone', 'You have everything on this list.')) + '</p>') +
+      '</body></html>';
+    var w = null;
+    try { w = (typeof window.open === 'function') ? window.open('', '_blank', 'width=820,height=1100') : null; } catch (_) { w = null; }
+    if (!w || !w.document || typeof w.document.write !== 'function') {
+      toast(_t('panel.hydrationNutrition.printBlocked', 'Allow pop-ups to open the printable list.'), 'warning');
+      return;
+    }
+    try {
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      if (typeof w.focus === 'function') w.focus();
+      w.print();
+    } catch (_) {
+      try { if (w.close) w.close(); } catch (__) { /* already gone */ }
+      toast(_t('panel.hydrationNutrition.printBlocked', 'Allow pop-ups to open the printable list.'), 'warning');
+    }
+  }
+
   // Aisle buckets for the shopping list. Keyword membership, not a category
   // field: ingredient lines are free text, and an unmatched line falls to
   // "Other" rather than disappearing.
@@ -1232,7 +1318,7 @@
    * the meal plan. One banner now states the scenario's numbers — the trip's
    * when there is one, the simulator's otherwise.
    */
-  function _heroHtml(sub, scen) {
+  function _heroHtml(sub, scen, chosen) {
     var water = scen ? Number(scen.totalWater || 0).toFixed(1) + ' L' : '—';
     var kcal = scen ? Math.round(Number(scen.totalCalories || 0)).toLocaleString() : '—';
     var tabs = scen ? String(scen.electrolytes || 0) : '—';
@@ -1256,17 +1342,65 @@
       '<div class="hnp-hero-actions">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
-        // NO overflow menu here any more. Its only item was "Clear this trip's
-        // meals", and a destructive action that empties a whole trip does not
-        // belong behind a ⋯ glyph in the banner: it now sits at the BOTTOM of
-        // the "On this trip" card, next to the things it clears, and it asks
-        // for confirmation first.
+        // The ⋯ is BACK, with a different set of items. It was removed when its
+        // only item was "Clear this trip's meals" and a destructive action that
+        // empties a whole trip does not belong behind a glyph in the banner —
+        // that action now sits at the BOTTOM of the "On this trip" card, next
+        // to the things it clears. Everything here is non-destructive and
+        // whole-surface (the library, the list), so the hero is where it lives.
+        _heroMenuHtml(chosen) +
       '</div>' +
       // CLOSE THE HERO. Without this the panel body (plan, shopping, library,
       // details) nested INSIDE the hero's flex row: MEASURED in the served app
       // at 1440px the hero was 1424x588 and the body started 355px to its right,
       // because every card became a flex child of the banner.
       '</div>';
+    return h;
+  }
+
+  /**
+   * The hero's one disclosure: what you do to the whole LIBRARY or the whole
+   * LIST, rather than to a meal.
+   *
+   * "Reset hidden recommendations (N)" is the way back from "Hide this meal":
+   * a hidden meal survived a reload and the only other route back was the note
+   * at the BOTTOM of the plan body. It names the live count and only renders
+   * when there is something to bring back — a reset with a zero in it is a
+   * control that cannot do anything.
+   *
+   * The import/export pair reuses the handlers the other two menus already
+   * have (one implementation each, three doors), and "this trip’s meals" is
+   * the picks in the SAME `{ version, meals: [...] }` shape the library export
+   * writes, so one importer reads both files.
+   */
+  function _heroMenuHtml(chosen) {
+    var hiddenCount = Object.keys(_dismissedIds()).length;
+    var picked = Object.keys(chosen || {}).length;
+    var off = picked ? '' : ' disabled';
+    var item = function (attr, ico, label, extra) {
+      return '<button type="button" class="hnp-menu-item" role="menuitem" ' + attr + (extra || '') + '>' +
+        '<span class="hnp-menu-ico" aria-hidden="true">' + ico + '</span>' + _esc(label) + '</button>';
+    };
+    var label = _t('panel.hydrationNutrition.heroMenuAria', 'Library and list actions');
+    var h = '<span class="hnp-more hnp-hero-more">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
+        ' aria-haspopup="true" aria-expanded="false" aria-label="' + _esc(label) + '"' +
+        ' title="' + _esc(label) + '">⋯</button>' +
+      '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>';
+    if (hiddenCount) {
+      h += item('data-hnp-restore-hidden="1"', '↺',
+        _t('panel.hydrationNutrition.heroResetHidden', 'Reset hidden recommendations ({n})')
+          .replace('{n}', String(hiddenCount))) +
+        '<div class="hnp-menu-sep" role="separator"></div>';
+    }
+    h += item('data-hnp-import-meals="1"', '⬆', _t('panel.hydrationNutrition.importMealsMenu', 'Import meals')) +
+      item('data-hnp-shop-import="1"', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import a list')) +
+      '<div class="hnp-menu-sep" role="separator"></div>' +
+      item('data-hnp-export-meals="1"', '⬇', _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
+      item('data-hnp-export-trip-meals="1"', '⬇', _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
+      item('data-hnp-export-list="1"', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export the shopping list (CSV)'), off) +
+      item('data-hnp-export-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print the shopping list'), off) +
+      '</div></span>';
     return h;
   }
 
@@ -1399,12 +1533,13 @@
               : '') +
           '</div>' +
         '</span>' +
-        // Both formats: the CALLER does not choose a format, the file does. One
-        // Export writes JSON (lossless: both languages, icon, metadata) and the
-        // importer reads JSON or CSV either way.
-        '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" hidden />' +
       '</div>' +
       '</div>';
+    // The importer's file input is NOT here: it lives at the panel's own root
+    // (`_fileInputsHtml`), outside both tabpanels, so the hero's ⋯ can open it
+    // from a card that is not this one. Both formats, because the FILE chooses
+    // the format: Export writes JSON (lossless — both languages, the icon,
+    // the metadata) and the importer reads JSON or CSV either way.
     return h;
   }
 
@@ -1791,6 +1926,11 @@
     // is why the no-trip state has the same picks card and shopping list.
     var query = String(_planQuery || '').trim().toLowerCase();
     var filtered = !!query;
+    // Is there a Shopping tab to jump to? Read the same way the render decides
+    // whether to print one: the list exists when the picks derive items. One
+    // derivation for the whole list, not one per row.
+    var shopJump = false;
+    try { shopJump = _shopItems(chosen || {}).length > 0; } catch (_) { shopJump = false; }
     for (var i = 0; i < plan.slots.length; i++) {
       var slot = plan.slots[i];
       var ideas = (slot.ideas || []).slice();
@@ -1903,9 +2043,21 @@
           var stock = _mealPantry(meal, pantry);
           var pantryChip = '';
           if (stock.total > 0) {
-            pantryChip = stock.missing === 0
-              ? '<span class="hnp-idea-pantry is-ready">' + _esc(_t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')) + '</span>'
-              : '<span class="hnp-idea-pantry is-short">' + _esc(_t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) + '</span>';
+            var pantryTxt = stock.missing === 0
+              ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
+              : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing));
+            var pantryClass = 'hnp-idea-pantry ' + (stock.missing === 0 ? 'is-ready' : 'is-short');
+            // A SHORTCUT, when there is a list to jump to: the chip states what
+            // is still to buy, and tapping it is the shortest way to go and buy
+            // it. It is a SIBLING of the row's button (a button inside a button
+            // is invalid HTML and fires both actions), so it lives on the row's
+            // own meta line. With no list rendered there is no destination, and
+            // the same fact stays a plain span.
+            pantryChip = shopJump
+              ? '<button type="button" class="' + pantryClass + '" data-hnp-shop-jump="1"' +
+                  ' aria-label="' + _esc(_t('panel.hydrationNutrition.pantryJumpAria', 'Open the shopping list — {state}')
+                    .replace('{state}', pantryTxt)) + '">' + _esc(pantryTxt) + '</button>'
+              : '<span class="' + pantryClass + '">' + _esc(pantryTxt) + '</span>';
           }
           // HOT or COLD, on every row and never by colour alone: the word says
           // which way it is cooked, and the glyph reads first. This is the fact
@@ -1928,40 +2080,46 @@
           h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
               (meal.userOwned ? ' is-own' : '') + (picked ? ' is-picked' : '') +
               '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
-            '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
-              ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
-              // The accessible name carries the states a screen reader would
-              // otherwise have to infer from three separate spans.
-              ' aria-label="' + _esc(detailAria) + '">' +
-              '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-              '<span class="hnp-idea-copy">' +
-                '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
-                  // EVERY row says where it came from: a suggestion used to be
-                  // identified only by the ABSENCE of "Mine", which reads as
-                  // "unknown" in Blend.
-                  (meal.userOwned
-                    ? '<span class="hnp-idea-own">' + _esc(_t('panel.hydrationNutrition.mine', 'Mine')) + '</span>'
-                    : '<span class="hnp-idea-suggested">' + _esc(_t('panel.hydrationNutrition.suggested', 'Suggested')) + '</span>') +
-                  (picked
-                    ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
-                    : '') +
+            // TWO lines: the row itself (select, quick-add, ⋯) and the meta
+            // line under it. The meta line sits OUTSIDE the select button
+            // because the pantry chip is a control of its own — a button inside
+            // the row button would nest two actions in one tap.
+            '<div class="hnp-idea-row">' +
+              '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
+                ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
+                // The accessible name carries the states a screen reader would
+                // otherwise have to infer from three separate spans.
+                ' aria-label="' + _esc(detailAria) + '">' +
+                '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+                '<span class="hnp-idea-copy">' +
+                  '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
+                    // EVERY row says where it came from: a suggestion used to be
+                    // identified only by the ABSENCE of "Mine", which reads as
+                    // "unknown" in Blend.
+                    (meal.userOwned
+                      ? '<span class="hnp-idea-own">' + _esc(_t('panel.hydrationNutrition.mine', 'Mine')) + '</span>'
+                      : '<span class="hnp-idea-suggested">' + _esc(_t('panel.hydrationNutrition.suggested', 'Suggested')) + '</span>') +
+                    (picked
+                      ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
+                      : '') +
+                  '</span>' +
                 '</span>' +
-                '<span class="hnp-idea-meta">' +
-                  '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
-                  '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
-                  cookChip +
-                  pantryChip +
-                '</span>' +
-              '</span>' +
-              '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
-            '</button>' +
-            '<button type="button" class="hnp-idea-add"' +
-              (dayTag === null
-                ? ' data-hnp-add="' + _esc(meal.id) + '"'
-                : ' data-hnp-add-day="' + _esc(meal.id) + '" data-hnp-day="' + dayTag + '"') +
-              ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
-            _rowMenuHtml(meal, name) +
+                '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
+              '</button>' +
+              '<button type="button" class="hnp-idea-add"' +
+                (dayTag === null
+                  ? ' data-hnp-add="' + _esc(meal.id) + '"'
+                  : ' data-hnp-add-day="' + _esc(meal.id) + '" data-hnp-day="' + dayTag + '"') +
+                ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
+                ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
+              _rowMenuHtml(meal, name) +
+            '</div>' +
+            '<div class="hnp-idea-meta">' +
+              '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
+              '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
+              cookChip +
+              pantryChip +
+            '</div>' +
             '</div>';
         }
         h += '</div>';
@@ -2322,9 +2480,6 @@
           seg('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), buy.length) +
           seg('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), have.length) +
         '</div>' + shopMenu +
-        // The importer's file input lives with the card that uses it; the menu
-        // item clicks it, so Import is one tap and no dialog of its own.
-        '<input type="file" accept=".csv,.txt,text/csv,text/plain" data-hnp-shop-file="1" hidden />' +
       '</div>';
     /**
      * One item. On the LIST the icon + name is a TOGGLE for "I have this"
@@ -2759,7 +2914,7 @@
     // Hero banner (Gear Closet shape) with the four targets as pills. In BOTH
     // states they come from the scenario the plan below is built on: this
     // trip's, or the simulator's when there is no trip.
-    var h = _heroHtml(sub, scen);
+    var h = _heroHtml(sub, scen, chosen);
 
     // ── ONE body for both states ───────────────────────────────────────────
     // The no-trip state is not a different panel: it is the same panel with a
@@ -2821,7 +2976,26 @@
     h += _tabsHtml(shopCards, chosen, activeTab) +
       _tabPanelHtml(activeTab, 'plan', planPanel, hasTrip ? '' : 'hnp-body--sim') +
       (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '');
-    return h + _footHtml(slot, chosen, hasTrip);
+    return h + _fileInputsHtml() + _footHtml(slot, chosen, hasTrip);
+  }
+
+  /**
+   * The two importers' file inputs, at the panel's root — OUTSIDE both
+   * tabpanels.
+   *
+   * They used to live inside the card that owns the import (the plan toolbar's
+   * ⋯, the shopping list's ⋯), which was fine while the only door to each was
+   * that card's own menu. The hero's ⋯ is a third door: opening the meal
+   * importer while the Shopping tab is showing used to mean `input.click()` on
+   * an input inside a `hidden` tabpanel — a browser-dependent path — and the
+   * list importer's input did not exist at all when the list was empty. One
+   * input each, one place, whichever tab is up.
+   */
+  function _fileInputsHtml() {
+    return '<div class="hnp-file-inputs" hidden>' +
+      '<input type="file" accept="application/json,.json,text/csv,.csv" data-hnp-meal-file="1" />' +
+      '<input type="file" accept=".csv,.txt,text/csv,text/plain" data-hnp-shop-file="1" />' +
+    '</div>';
   }
 
   /**
@@ -2898,9 +3072,11 @@
    * own to disclaim, and the trip sheet still states it below its own CTA.
    */
   function _footHtml(slot, chosen, hasTrip) {
-    // "Clear this trip's meals" moved into the hero's ⋯ menu: the footer is for
-    // the ONE forward action, and a destructive reset does not belong under a
-    // primary CTA where a mis-tap lands on it.
+    // The footer is for the ONE forward action. "Clear this trip's meals" lives
+    // at the bottom of the "On this trip" card, next to the picks it empties,
+    // and the hero's ⋯ carries only non-destructive whole-surface actions — a
+    // destructive reset does not belong under a primary CTA where a mis-tap
+    // lands on it, nor behind a glyph in a banner.
     var h = '';
     if (!slot || !hasTrip) return h;
     return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
@@ -3713,6 +3889,14 @@
       // same doorway a gear item uses in the Gear Closet. Works for an idea
       // row, a picked row and a row in the user's own library, with or without
       // a trip.
+      // The pantry chip is a SHORTCUT to the Shopping tab and is tested BEFORE
+      // the row's select control: it is a sibling of the row button now, and a
+      // tap on it must go to the list it counts, not open the meal.
+      if (target.closest('[data-hnp-shop-jump]')) {
+        _closeMoreMenus();
+        applyTab('shop', slotEl.querySelector('[data-hnp-tab="shop"]'));
+        return;
+      }
       var selectBtn = target.closest('[data-hnp-select]');
       if (selectBtn) {
         openMealDetail(selectBtn.getAttribute('data-hnp-select'));
@@ -3955,14 +4139,46 @@
       }
       // Library import / export (the JSON shape the store writes).
       if (target.closest('[data-hnp-export-meals]')) {
+        _closeMoreMenus();
         var libStore = _meals();
         var mine = libStore && typeof libStore.listUserMeals === 'function' ? libStore.listUserMeals() : [];
         _downloadText('my-meals.json', JSON.stringify({ version: 1, meals: mine }, null, 2), 'application/json');
         return;
       }
+      // THIS trip's picks in the library's own shape, so the file the panel
+      // writes is the file the panel reads: a trip's meals can be carried to
+      // another trip (or another device) without dragging the whole library.
+      if (target.closest('[data-hnp-export-trip-meals]')) {
+        _closeMoreMenus();
+        var tripExportStore = _meals();
+        var tripPicks = tripExportStore ? (tripExportStore.getSelection(tripKey) || {}) : {};
+        var tripIds = Object.keys(tripPicks);
+        if (!tripIds.length) {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('panel.hydrationNutrition.exportTripEmpty', 'This trip has no meals picked yet.'), 'warning');
+          }
+          return;
+        }
+        var tripMeals = [];
+        for (var ti = 0; ti < tripIds.length; ti++) {
+          var tripMeal = _mealById(tripIds[ti]);
+          if (tripMeal) tripMeals.push(tripMeal);
+        }
+        _downloadText('this-trips-meals.json', JSON.stringify({ version: 1, meals: tripMeals }, null, 2), 'application/json');
+        return;
+      }
       if (target.closest('[data-hnp-import-meals]')) {
+        _closeMoreMenus();
         var fileInput = slotEl.querySelector('[data-hnp-meal-file]');
         if (fileInput && typeof fileInput.click === 'function') fileInput.click();
+        return;
+      }
+      if (target.closest('[data-hnp-export-list-pdf]')) {
+        _closeMoreMenus();
+        var pdfStore = _meals();
+        _printShopList(tripKey,
+          pdfStore ? (pdfStore.getSelection(tripKey) || {}) : {},
+          pdfStore ? (pdfStore.getPantry(tripKey) || {}) : {});
         return;
       }
 
