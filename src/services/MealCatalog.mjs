@@ -155,6 +155,28 @@ export const BUNDLED_MEALS = Object.freeze([
       steps: ['Hierve el agua con la pasta.', 'Añade los fideos y cuece según el paquete.', 'Retira del fuego, mezcla el miso y añade el aceite.'],
     },
   },
+  {
+    id: 'b_porridge_cup_hot',
+    slot: 'breakfast',
+    kind: 'hot',
+    kcal: 390,
+    grams: 90,
+    temps: [],
+    icon: '🥤',
+    tags: [],
+    en: {
+      name: 'Porridge in a cup',
+      desc: 'Hot breakfast with no pot to wash: instant oats and milk powder, steeped in a mug.',
+      ingredients: ['60 g instant oats', '20 g milk powder', '1 tbsp honey', '200 ml hot water', 'Pinch of salt'],
+      steps: ['Put the oats, milk powder and salt in a mug.', 'Pour the hot water over and stir once.', 'Cover with a lid or a sock for 5 minutes, then eat.'],
+    },
+    es: {
+      name: 'Gachas en vaso',
+      desc: 'Desayuno caliente sin olla que fregar: avena instantánea y leche en polvo en un vaso.',
+      ingredients: ['60 g de avena instantánea', '20 g de leche en polvo', '1 cda de miel', '200 ml de agua caliente', 'Pizca de sal'],
+      steps: ['Pon la avena, la leche en polvo y la sal en un vaso.', 'Vierte el agua caliente y remueve una vez.', 'Tapa 5 minutos con una tapa o un calcetín y come.'],
+    },
+  },
 
   // ── Trail (eaten on the move, no cook) ───────────────────────────────
   {
@@ -298,6 +320,50 @@ export const BUNDLED_MEALS = Object.freeze([
     },
   },
   {
+    id: 'd_couscous_hot',
+    slot: 'dinner',
+    kind: 'hot',
+    kcal: 480,
+    grams: 100,
+    temps: [],
+    icon: '🍲',
+    tags: ['one-pot', 'high-carb'],
+    en: {
+      name: 'Couscous & bouillon, hot',
+      desc: 'The hot cousin of the cold-soak bowl: one pot, five minutes, no draining.',
+      ingredients: ['70 g couscous', '1 bouillon cube', '1 tbsp olive oil', '250 ml boiling water', 'Dried herbs'],
+      steps: ['Boil the water and dissolve the cube in it.', 'Pour over the couscous, cover, rest 5 minutes.', 'Fluff with a fork, stir the oil through.'],
+    },
+    es: {
+      name: 'Cuscús caliente con caldo',
+      desc: 'El primo caliente del cuscús en frío: una olla, cinco minutos y nada que escurrir.',
+      ingredients: ['70 g de cuscús', '1 pastilla de caldo', '1 cda de aceite de oliva', '250 ml de agua hirviendo', 'Hierbas secas'],
+      steps: ['Hierve el agua y disuelve la pastilla.', 'Vierte sobre el cuscús, tapa y reposa 5 minutos.', 'Airea con un tenedor y mezcla el aceite.'],
+    },
+  },
+  {
+    id: 'd_bolognese_hot',
+    slot: 'dinner',
+    kind: 'hot',
+    kcal: 640,
+    grams: 120,
+    temps: [],
+    icon: '🍝',
+    tags: ['freeze-dried'],
+    en: {
+      name: 'Freeze-dried bolognese & pasta',
+      desc: 'A second ultralight hot dinner, and not rice-based — the curry pouch was the only one.',
+      ingredients: ['1 pouch freeze-dried bolognese', '60 g pasta', '250 ml water'],
+      steps: ['Cook the pasta in the water.', 'Stir the pouch in and take it off the heat.', 'Wait the pouch time, stir again, eat hot.'],
+    },
+    es: {
+      name: 'Boloñesa liofilizada con pasta',
+      desc: 'Una segunda cena caliente ultraligera, y no de arroz: el curry era la única.',
+      ingredients: ['1 sobre de boloñesa liofilizada', '60 g de pasta', '250 ml de agua'],
+      steps: ['Cuece la pasta en el agua.', 'Añade el sobre y retira del fuego.', 'Espera el tiempo del sobre, remueve y come caliente.'],
+    },
+  },
+  {
     id: 'd_tortellini_cold',
     slot: 'dinner',
     kind: 'cold',
@@ -346,7 +412,47 @@ export const BUNDLED_MEALS = Object.freeze([
       steps: ['Cubre el cuscús con agua fría, 1:1 en volumen.', 'Espera 10 minutos y airea con un tenedor.', 'Mezcla con el atún y el aceite; sazona.'],
     },
   },
+  {
+    id: 'd_noodles_cold',
+    slot: 'dinner',
+    kind: 'cold',
+    kcal: 690,
+    grams: 130,
+    // The high-calorie cold dinner: rice noodles soften in cold water, so the
+    // warm-weather set is not stuck at 640 kcal while the hot one reaches 700.
+    temps: ['range15_18', 'gt18'],
+    icon: '🥡',
+    tags: ['cold-soak'],
+    en: {
+      name: 'Cold-soak rice noodles, sesame & soy',
+      desc: 'The biggest cold dinner here: rice noodles soften without heat, and the dressings are shelf-stable.',
+      ingredients: ['80 g rice noodles', '1 tbsp sesame oil', '1 tbsp soy sauce', '10 g dried mushrooms', '1 tsp sugar', '300 ml water'],
+      steps: ['Cover the noodles and mushrooms with cold water; 20 minutes.', 'Drain, keeping a splash of the water.', 'Toss with oil, soy and sugar; eat cold.'],
+    },
+    es: {
+      name: 'Fideos de arroz en frío con sésamo y soja',
+      desc: 'La cena fría más contundente: los fideos de arroz se ablandan sin calor y los aliños aguantan en la mochila.',
+      ingredients: ['80 g de fideos de arroz', '1 cda de aceite de sésamo', '1 cda de salsa de soja', '10 g de setas secas', '1 cdta de azúcar', '300 ml de agua'],
+      steps: ['Cubre los fideos y las setas con agua fría; 20 minutos.', 'Escurre y guarda un chorrito del agua.', 'Mezcla con aceite, soja y azúcar; come en frío.'],
+    },
+  },
 ]);
+
+/**
+ * The carried-weight band for a serving, DERIVED from `grams` — never stored.
+ *
+ * The thresholds are the ultralight heuristic the audit used: ≤60 g is ultra,
+ * ≤100 g light, ≤140 g standard, above that heavy. A stored band (the old
+ * `ultra` tag) goes stale the moment the weight changes; this cannot.
+ */
+export function weightBand(grams) {
+  const g = Number(grams);
+  if (!isFinite(g) || g <= 0) return '';
+  if (g <= 60) return 'ultra';
+  if (g <= 100) return 'light';
+  if (g <= 140) return 'standard';
+  return 'heavy';
+}
 
 /** One bundled entry by id, or null. */
 export function bundledMeal(id) {

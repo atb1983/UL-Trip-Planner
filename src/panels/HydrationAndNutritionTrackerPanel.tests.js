@@ -3194,6 +3194,98 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
   });
 
   /**
+   * F-5: traits and the derived weight band.
+   *
+   * The band is DERIVED in `MealCatalog.weightBand` and re-exported by the
+   * store, because this panel is a classic include. What is pinned here is the
+   * panel's use of that seam — the chips are labels, the search matches them,
+   * the sort orders by the meal's own weight — and that the row chips do NOT
+   * reuse `data-hnp-plan-tag`, the attribute the e2e asserts is absent from the
+   * toolbar.
+   */
+  tester.group('traits ride on the row and in the search, and weight gets a sort', (t) => {
+    const light = { id: 'm_light', name: 'Rice cakes', slot: 'breakfast', kind: 'cold', kcal: 260, grams: 45,
+      tags: ['quick-energy', 'one-hand', 'cold-soak'] };
+    const heavy = { id: 'm_heavy', name: 'Pasta pot', slot: 'breakfast', kind: 'hot', kcal: 680, grams: 160,
+      tags: ['one-pot', 'high-carb'] };
+    const store = mkMealLibrary({
+      weightBand(grams) { const g = Number(grams) || 0; return g <= 60 ? 'ultra' : g <= 100 ? 'light' : g <= 140 ? 'standard' : 'heavy'; },
+      listLibrary() { return [light, heavy]; },
+      getSelection() { return { m_light: 1 }; },
+    });
+    const plan = {
+      kcalPerDay: 2350,
+      slots: [{ key: 'breakfast', kcalTarget: 700, ideas: [
+        { meal: heavy, fit: 'spot', servings: 1, kcalTotal: 680, needsFuel: false },
+        { meal: light, fit: 'close', servings: 1, kcalTotal: 260, needsFuel: false },
+      ] }],
+    };
+    const inspector = mkInspector();
+    const panel = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store, MealPlanner: mkMealPlanner(() => plan), HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalRightInspector: inspector,
+      },
+    });
+    const api = panel.api;
+    const slot = mkFilterSlot();
+    api.mount(slot);
+    const rowFor = (html, id) => {
+      const start = html.indexOf('data-hnp-meal-row="' + id + '"');
+      const next = html.indexOf('data-hnp-meal-row="', start + 1);
+      return start === -1 ? '' : html.slice(start, next === -1 ? undefined : next);
+    };
+
+    const html = api.getContent();
+    const lightRow = rowFor(html, 'm_light');
+    const heavyRow = rowFor(html, 'm_heavy');
+    t.assert(lightRow.indexOf('data-hnp-meal-band="ultra"') !== -1 && lightRow.indexOf('Ultra light') !== -1,
+      '45 g reads as the ultra-light band, in words');
+    t.assert(heavyRow.indexOf('data-hnp-meal-band="heavy"') !== -1 && heavyRow.indexOf('Heavy') !== -1,
+      '160 g reads as heavy');
+    t.assert(lightRow.indexOf('data-hnp-meal-trait="quick-energy"') !== -1 &&
+      lightRow.indexOf('data-hnp-meal-trait="one-hand"') !== -1,
+      'the first two traits are named on the row');
+    t.assert(lightRow.indexOf('data-hnp-meal-trait="cold-soak"') === -1 && lightRow.indexOf('+1') !== -1,
+      'and the third folds into +N instead of a wall of chips');
+    t.assert(html.indexOf('data-hnp-plan-tag') === -1,
+      'the row chips never reuse the toolbar filter\u2019s attribute');
+
+    // Search covers the tags and the band, not just the title. The lists are
+    // repainted in place (`mkFilterSlot` captures that body).
+    slot.handlers.input({ target: { value: 'one-pot', closest: (sel) => (sel === '[data-hnp-plan-search]' ? {} : null) } });
+    let searched = String(slot.body.innerHTML || '');
+    t.assert(searched.indexOf('data-hnp-meal-row="m_heavy"') !== -1 && searched.indexOf('data-hnp-meal-row="m_light"') === -1,
+      'typing a tag slug narrows to the meal that carries it');
+    slot.handlers.input({ target: { value: 'ultra', closest: (sel) => (sel === '[data-hnp-plan-search]' ? {} : null) } });
+    searched = String(slot.body.innerHTML || '');
+    t.assert(searched.indexOf('data-hnp-meal-row="m_light"') !== -1 && searched.indexOf('data-hnp-meal-row="m_heavy"') === -1,
+      'and typing the BAND label narrows by weight');
+    slot.handlers.input({ target: { value: '', closest: (sel) => (sel === '[data-hnp-plan-search]' ? {} : null) } });
+
+    // The sort orders by the meal's own carried weight.
+    t.assert(/<option value="lightest"/.test(api.getContent()), 'the sort offers Lightest');
+    // The sort repaints through `refresh()`, and `getContent()` renders from
+    // the module's own state — the same state a real repaint reads.
+    slot.handlers.input({ target: { value: 'lightest', closest: (sel) => (sel === '[data-hnp-plan-sort]' ? { value: 'lightest' } : null) } });
+    const sorted = api.getContent();
+    t.assert(sorted.indexOf('data-hnp-meal-row="m_light"') !== -1 &&
+      sorted.indexOf('data-hnp-meal-row="m_light"') < sorted.indexOf('data-hnp-meal-row="m_heavy"'),
+      'and puts the lighter meal first');
+
+    // The detail pane lists every trait, because the row could only show two.
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'm_light' } : null) } });
+    // The shell owns the pane body: the panel hands it `props.html`.
+    const detail = inspector.opened.length ? String((inspector.opened[0].opts.props || {}).html || '') : '';
+    t.assert(detail.indexOf('data-hnp-detail-traits="1"') !== -1, 'the detail pane carries the trait line');
+    ['Ultra light', 'Quick energy', 'One hand', 'Cold soak'].forEach((label) => {
+      t.assert(detail.indexOf(label) !== -1, 'the pane lists ' + label);
+    });
+  });
+
+  /**
    * A-3: the hero's ⋯.
    *
    * The menu was removed once because its only item was destructive. It is back

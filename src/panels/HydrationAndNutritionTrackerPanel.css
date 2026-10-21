@@ -171,6 +171,15 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    Cold is cyan (a soak needs nothing), hot is amber (it needs fire). The glyph
    reads first; the word carries it for anyone who cannot use colour. */
 .hnp-idea-cook{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;border:1px solid rgba(125,211,252,.3);background:rgba(125,211,252,.1);color:#bae6fd;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
+/* Traits and the derived weight band. Both are TEXT chips (never the only
+   signal for a fact), and they carry their own attributes — `data-hnp-plan-tag`
+   belongs to the toolbar filter the e2e asserts is gone, so reusing it here
+   would resurrect the selector. The band is filled, the traits outlined: the
+   band is the axis a packer sorts by. */
+.hnp-idea-trait{flex:0 0 auto;padding:1px 6px;border-radius:999px;border:1px solid rgba(148,163,184,.26);background:rgba(148,163,184,.08);color:#cbd5e1;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
+.hnp-idea-band{border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.14);color:#ddd6fe}
+.hnp-idea-trait.is-more{border-style:dashed;color:var(--text-tertiary,#64748b)}
+.hnp-details-meta[data-hnp-detail-traits]{color:#cbd5e1}
 .hnp-idea-cook.is-hot{border-color:rgba(251,146,60,.34);background:rgba(251,146,60,.12);color:#fed7aa}
 
 /* The row's ⋯ sits at the same weight as the ＋ beside it, and a touch
