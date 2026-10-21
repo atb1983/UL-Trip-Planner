@@ -182,11 +182,32 @@ function loadPanel(opts) {
   return { win, api: win.HydrationAndNutritionTrackerPanel };
 }
 
+// A stand-in for `services/HydrationScenario.mjs`. The dashboard scenario is a
+// SHARED state now (`readDashboardScenario` / `writeDashboardScenario` /
+// `dashboardScenario`), so the stub carries the whole contract: a patch that
+// merges, and a builder that answers the party for it. A stub without it would
+// hide the very path the panel must use.
 function scenarioBridge(result) {
-  return {
+  const patch = {};
+  const api = {
     readTripDraftScenario() { return {}; },
     calculate() { return result || { totalWater: 2.1, totalCalories: 2350, electrolytes: 4, foodKg: 0.59, tripDays: 1, protein: 90 }; },
+    readDashboardScenario() { return Object.keys(patch).length ? Object.assign({}, patch) : null; },
+    writeDashboardScenario(p) { Object.assign(patch, p || {}); return api.readDashboardScenario(); },
+    dashboardScenario() {
+      const party = Math.max(1, Math.round(Number(patch.partySize) || 1));
+      const participants = [];
+      for (let i = 1; i < party; i++) participants.push({ id: 'companion-' + i, type: 'person', selected: true, weight: 68 });
+      return {
+        activity: patch.activity || 'hike',
+        intensity: patch.intensity || 'moderate',
+        temperature: patch.temperature || 'mild',
+        resupplyDays: Math.max(1, Math.round(Number(patch.resupplyDays) || 2)),
+        participants,
+      };
+    },
   };
+  return api;
 }
 
 function withTrip(storage) {
@@ -277,12 +298,32 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
 tester.group('no trip: the simulator derives a live plan from its own scenario', (t) => {
   const scenarios = [];
   const plans = [];
+  const built = [];
+  const patch = {};
   const bridge = {
     normalizeScenario(d) { return d; },
     readTripDraftScenario() { return {}; },
-    // The same profile a real trip reads: the simulator must not plan a 70 kg
-    // stranger's trip and then hand the user a different one after Create Trip.
-    readProfileBody() { return { weight: 92, height: 180, age: 41, sex: 'male' }; },
+    // The simulator does not build its own scenario any more: it asks the SHARED
+    // builder, which is where the draft, the profile body and the party rule
+    // live (`HydrationScenario.tests.js` measures that application). What this
+    // stub guarantees is that the panel goes through it and hands the result to
+    // the one engine.
+    readDashboardScenario() { return Object.keys(patch).length ? Object.assign({}, patch) : null; },
+    writeDashboardScenario(p) { Object.assign(patch, p || {}); return bridge.readDashboardScenario(); },
+    dashboardScenario() {
+      const party = Math.max(1, Math.round(Number(patch.partySize) || 1));
+      const participants = [];
+      for (let i = 1; i < party; i++) participants.push({ id: 'companion-' + i, type: 'person', selected: true, weight: 68 });
+      const scen = {
+        activity: patch.activity || 'hike',
+        intensity: patch.intensity || 'moderate',
+        temperature: patch.temperature || 'mild',
+        resupplyDays: Math.max(1, Math.round(Number(patch.resupplyDays) || 2)),
+        participants,
+      };
+      built.push(scen);
+      return scen;
+    },
     calculate(s) {
       scenarios.push(s);
       const people = 1 + (s.participants ? s.participants.length : 0);
@@ -312,11 +353,12 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   });
 
   const simInputs = scenarios.filter((s) => s && s.resupplyDays);
-  t.assert(simInputs.length >= 1 && simInputs[0].resupplyDays === 2,
-    'the simulator hands the engine a day count, not a made-up single outing');
-  t.assert(simInputs[0].userWeight === 92 && simInputs[0].userAge === 41,
-    'and the user’s own body profile, like a real trip (got ' +
-    JSON.stringify({ userWeight: simInputs[0].userWeight, userAge: simInputs[0].userAge }) + ')');
+  t.assert(built.length >= 1 && simInputs.length >= 1,
+    'the simulator asks the SHARED builder for its scenario (one builder, not a private copy)');
+  t.assert(simInputs[0].resupplyDays === 2,
+    'and hands the engine a day count, not a made-up single outing');
+  t.assert(built.indexOf(scenarios[0]) !== -1,
+    'the engine measures the builder’s own answer, not a rebuild of it');
   t.assert(plans.length && plans[0].tripDays === 2 && plans[0].totalCalories === 2350,
     'the plan is derived for those days at one person\u2019s calories');
 

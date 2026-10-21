@@ -3163,8 +3163,13 @@ async function runTests() {
     // Tap Hydration → dismisses heat_hazard and opens the tracker.
     const act = slot.querySelector('#tp-act-hydrate');
     (act._handlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(sb.sandbox.window._openedFullPanels.indexOf('Hydration') !== -1,
-      'heat Hydration action opens the Hydration tracker');
+    // The panel is the target (E-3): the full widget's dashboard body is the
+    // meal plan, so a hydration action must land on the surface that carries
+    // the estimate AND the plan.
+    t.assert(sb.sandbox.window._openedPanels.indexOf('hydration-and-nutrition') !== -1,
+      'heat Hydration action opens the Hydration & Nutrition panel');
+    t.assert(sb.sandbox.window._openedFullPanels.indexOf('Hydration') === -1,
+      'and never the meal-plan full widget');
     t.assert(!slot._innerHTML.includes('id="tp-sug-heat"'),
       'heat Hydration action dismisses the heat suggestion');
     const dismissed = JSON.parse(lsMock._store.td_guide_dismissed_suggestions || '[]');
@@ -3286,8 +3291,10 @@ async function runTests() {
       'active phase: water_refill suggestion renders on the Active-Trip surface');
     const act = slot.querySelector('#tp-act-water');
     (act._handlers.click || []).forEach(function (fn) { fn({}); });
-    t.assert(sb.sandbox.window._openedFullPanels.indexOf('Hydration') !== -1,
-      'water action opens the Hydration tracker');
+    t.assert(sb.sandbox.window._openedPanels.indexOf('hydration-and-nutrition') !== -1,
+      'water action opens the Hydration & Nutrition panel');
+    t.assert(sb.sandbox.window._openedFullPanels.indexOf('Hydration') === -1,
+      'and never the meal-plan full widget');
     const dismissed = JSON.parse(lsMock._store.td_guide_dismissed_suggestions || '[]');
     t.assert(dismissed.indexOf('water_refill') !== -1,
       'water action persists the water_refill dismissal');

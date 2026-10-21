@@ -20,6 +20,9 @@
 'use strict';
 
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
 const calls = [];
 globalThis.window = {
@@ -27,7 +30,23 @@ globalThis.window = {
 };
 
 (async () => {
-  const { mealPlanLineHtml, openMealsPanel, wireMealPlanLine } = await import('./MealPlanDoorway.mjs');
+  // The doorway names the service by its SERVED path (`/js/services/…`), which is
+  // what the browser resolves and what the source tree cannot: `src/views/
+  // widgets` and `src/services` sit at different depths from `/js/widgets` and
+  // `/js/services`. So the suite loads the same sources the build ships, with
+  // the two imports supplied by inlining — the pattern the widget suites use.
+  const inline = (rel) => fs.readFileSync(path.join(__dirname, rel), 'utf8')
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+  const doorwaySandbox = { window: globalThis.window, console };
+  vm.createContext(doorwaySandbox);
+  vm.runInContext(
+    inline(path.join('..', '..', 'services', 'MealPlanBrief.mjs')) + '\n' +
+    inline('MealPlanDoorway.mjs') + '\n' +
+    'var __apiOut = { mealPlanLineHtml: mealPlanLineHtml, openMealsPanel: openMealsPanel, wireMealPlanLine: wireMealPlanLine };\n',
+    doorwaySandbox
+  );
+  const { mealPlanLineHtml, openMealsPanel, wireMealPlanLine } = doorwaySandbox.__apiOut;
 
   const t = (key, fallback) => fallback || key;
   const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

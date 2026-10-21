@@ -746,6 +746,9 @@ function onTrailWindow(over = {}) {
       calculate: () => ({ totalWater: 9.4 }),
     },
     globalOpenWidgetFullPanel: (name) => { rec.opened.push(name); return true; },
+    // The hydration row opens the PANEL (the surface with the estimate and the
+    // plan); the full widget's dashboard body is the meal plan now.
+    globalShowPanel: (name) => { rec.opened.push(name); return true; },
     atOpenEmergencySetup: () => { rec.sos += 1; },
     __tdWeatherService: { getWeatherData: () => ({ current: { temp: 14, feel: 12, wind: 18 } }) },
   };
@@ -949,8 +952,8 @@ test('TripDialerCompanionCard: the three on-trail controls open what they name',
     assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.water), true);
     assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.sos), true);
   });
-  assert.deepEqual(w.__rec.opened, ['Forecast', 'HydrationTracker'],
-    'weather opens the Weather panel and water opens the Hydration panel');
+  assert.deepEqual(w.__rec.opened, ['Forecast', 'hydration-and-nutrition'],
+    'weather opens the Weather panel and water opens the Hydration & Nutrition panel');
   assert.equal(w.__rec.sos, 1, 'SOS opens the emergency-contact dialog this card already used');
 
   // No seam, no silent no-op dressed as a control.

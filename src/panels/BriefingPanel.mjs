@@ -104,12 +104,15 @@ function _brRunTrailAction(action) {
       return false;
     }
     if (action === 'trail-water') {
-      if (typeof window.globalOpenWidgetFullPanel === 'function') {
-        try { if (window.globalOpenWidgetFullPanel('HydrationTracker')) return true; } catch (_) { /* fall through */ }
+      // The PANEL, not the full widget: the widget's dashboard body is the meal
+      // plan, and a water action that opened it would land on a meal overview.
+      // The panel's hero carries the estimate AND the plan.
+      if (typeof window.globalShowPanel === 'function') {
+        try { if (window.globalShowPanel('hydration-and-nutrition')) return true; } catch (_) { /* fall through */ }
       }
       if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function'
-          && typeof window.mountHydrationTrackerFull === 'function') {
-        window.globalRightInspector.mountPanel('HydrationTrackerFull');
+          && typeof window.HydrationAndNutritionTrackerPanel === 'object') {
+        window.globalRightInspector.mountPanel('hydration-and-nutrition');
         return true;
       }
       return false;

@@ -21,6 +21,10 @@
  * consolidation is meant to stop.
  */
 
+// The served path, like every other module in this directory: the widget ships
+// at `/js/widgets/` and the service at `/js/services/`. (A relative specifier
+// cannot name it — the source tree and the served tree have different depths —
+// so the suite inlines this module rather than importing it through Node.)
 import { mealPlanSummaryText } from '/js/services/MealPlanBrief.mjs';
 
 /**
