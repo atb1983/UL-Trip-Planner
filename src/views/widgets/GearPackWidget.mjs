@@ -7793,6 +7793,63 @@ function _gpRunPackAll(names, opts) {
     window.gearPackChecklistProgress.setPacked = function (name) {
       try { return gearPackChecklistMutation('set', { name: name, packed: true }); } catch (_) { return null; }
     };
+    // ── MEAL rows, from the meal planner ──────────────────────────────
+    //
+    // `data-hnp-pack` in the Hydration & Nutrition panel ("Add to pack") is a
+    // CLASSIC include, so it cannot import this module — and it was reaching
+    // for `window.GearPackCore`, which NOTHING publishes: the button, its
+    // "In pack" label and the servings→weight sync were all silently dead
+    // (user report: "Add to pack is not working").
+    //
+    // This is the pack's own quick-add seam for a name that is NOT in the
+    // closet — literally the mutation its search field writes
+    // (`_addGhostItemToPack`) — so a meal lands in the checklist UNTICKED (a
+    // meal nobody has bought must not count towards "n of m packed"), keeps
+    // its NOT-IN-CLOSET identity, and carries the meal's own servings × grams
+    // instead of a generic estimate.
+    //
+    // Re-adding the SAME name is how the planner says "this row weighs this
+    // now" after a servings change: `syncWeight` moves the plan row, and a row
+    // the user has already ticked also has a ghost entry (`_ghostWeight` is
+    // what it weighs from), so that number moves with it. The tick itself is
+    // never touched here — it is the user's.
+    //
+    // A property on the existing bridge, not a new `window.*`: the name is
+    // already allowlisted, so the namespace gate is unchanged, and
+    // `gearPackChecklistMutation` is still the only writer of the checklist.
+    window.gearPackChecklistProgress.addMealRow = function (opts) {
+      try {
+        var o = opts || {};
+        var name = String(o.name || '').trim();
+        if (!name) return null;
+        var grams = Math.round(Number(o.grams) || 0);
+        var res = gearPackChecklistMutation('add', {
+          name: name,
+          category: 'Cook & Hydration',
+          sub: 'Food',
+          weight: grams,
+          unpacked: true,
+          ghost: true,
+          syncWeight: true
+        });
+        var ghosts = _getGhostPacked() || {};
+        var gk = _checklistKeyFor(ghosts, name);
+        if (grams > 0 && gk && Object.prototype.hasOwnProperty.call(ghosts, gk)
+          && Number(ghosts[gk] && ghosts[gk].wt) !== grams) {
+          ghosts[gk].wt = grams;
+          _setGhostPacked(ghosts);
+          if (res) res.changed = true;
+        }
+        return res;
+      } catch (_) { return null; }
+    };
+    // PRESENCE, never the tick: the planner's question is "is this meal already
+    // on the list" (the row exists), because the tick is the user deciding it
+    // goes in the bag. Same rule `_checklistPresentSet` states for the manual
+    // list, so an unticked row still reads as added.
+    window.gearPackChecklistProgress.hasRow = function (name) {
+      try { return _packedKeyHas(_checklistPresentSet(_getPackedState()), name); } catch (_) { return false; }
+    };
     // The BULK half of the same bridge. `setPacked` is per-NAME, so the only
     // list a caller outside this module can mark is the CHECKLIST — and the
     // plan-derived consumables (Water Carry / Food Rations / Electrolyte Tabs)
