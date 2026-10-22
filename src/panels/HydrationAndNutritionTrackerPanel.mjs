@@ -2749,9 +2749,15 @@
         : (it.extra
             ? _t('panel.hydrationNutrition.shopExtraTag', 'Added by you')
             : _t('panel.hydrationNutrition.itemFrom', 'for {meal}').replace('{meal}', it.meal));
+      // The aisle glyph the TILES lead with, on the row too: a list of names is
+      // hard to scan, and the same emoji in both layouts is the one picture the
+      // user learns for "this is produce / dairy / dry goods". It is decorative
+      // (`aria-hidden`): the aisle is already stated by the group heading.
+      var itemIco = _AISLE_ICON[_aisleOf(it.label)] || _AISLE_ICON.other;
       var main = ownedRow
         ? '<span class="hnp-shop-main">' +
             '<span class="hnp-shop-box hnp-shop-box--owned" aria-hidden="true">🏠</span>' +
+            '<span class="hnp-row-ico" aria-hidden="true">' + itemIco + '</span>' +
             '<span class="hnp-row-name">' + _esc(it.label) +
               '<span class="hnp-row-sub">' + _esc(sub) + '</span></span>' +
           '</span>'
@@ -2759,6 +2765,7 @@
             ' aria-pressed="false"' +
             ' aria-label="' + _esc(ownLabel) + '" title="' + _esc(ownLabel) + '">' +
             '<span class="hnp-shop-box" aria-hidden="true"></span>' +
+            '<span class="hnp-row-ico" aria-hidden="true">' + itemIco + '</span>' +
             '<span class="hnp-row-name">' + _esc(it.label) +
               '<span class="hnp-row-sub">' + _esc(sub) + '</span></span>' +
           '</button>';
