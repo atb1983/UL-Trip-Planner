@@ -465,6 +465,24 @@ function assert(condition, message) {
   assert(empty.html.indexOf('Nothing to buy yet') !== -1, 'and an empty shopping list');
   assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="shop">/.test(empty.html),
     'the shopping section is closed when there is nothing to buy');
+
+  // Functional report: the dashboard "is not using some canon elements, i.e.
+  // collapsable toggles. lacks of visuals or icons." The section head now
+  // carries the app's chevron chip + its own icon, and the stat strip an icon
+  // per tile — while the disclosure stays the NATIVE `<details>` (no custom
+  // expander, no second aria-expanded to keep in sync).
+  assert(planned.html.indexOf('<summary><span class="htfp-dash-sec-ico" aria-hidden="true">\u{1F371}</span>') !== -1,
+    'each section head carries its own icon (picks = the meal tray)');
+  assert(planned.html.indexOf('class="htfp-dash-chev" aria-hidden="true"') !== -1,
+    'and the chevron chip that shows the open state');
+  assert(planned.html.indexOf('class="htfp-dash-stat"><span class="ico" aria-hidden="true">') !== -1,
+    'the stat tiles carry an icon too, so “Favourites” is not a bare number');
+  const summaryTags = planned.html.match(/<summary[^>]*>/g) || [];
+  assert(/<details class="htfp-dash-sec"/.test(planned.html) && summaryTags.length > 0
+    && summaryTags.every((tag) => tag.indexOf('aria-expanded') === -1),
+    'the disclosure is still the native <details>, not a custom aria-expanded button');
+  assert(/\[open\] > summary \.htfp-dash-chev\{transform:rotate\(180deg\)\}/.test(source),
+    'and the chip rotates with the open state');
 })();
 // User request: Gear Pack sync is a TWO-WAY component. The strip in the
 // ACTIVE TRIP (gearManager enabled) keeps the derived consumables (Water
