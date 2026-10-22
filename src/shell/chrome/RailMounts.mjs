@@ -305,7 +305,8 @@ const _ICON_FOR_TAB = {
   'crew': '👥',
   'weather': '🌤️',
   'hydration': '💧',
-  // Hydration & Nutrition — the meal planner's rail tab (weather plugin).
+  // Hydration & Nutrition — the meal planner's rail tab (its own
+  // `hydrationNutrition` Pro plugin since 2026-10).
   // 💧 is taken by the tracker's tab above, and the two are different
   // questions (how much to drink vs what to eat), so they must not share a
   // glyph. The rail uses 🍽️ rather than the panel's 🍱 (user report: at
@@ -363,9 +364,9 @@ const DEPLOYED_TABS = [
   // Hydration & Nutrition tool tab — user request 2026-10: the sidebar needs
   // the same button the widget has. It opens the meal PLANNER (the plan, this
   // trip's picks, the pantry, the shopping list) in the inspector, which is
-  // the half of "what do I carry" the Gear Pack cannot answer. Gated on the
-  // weather plugin, which owns the hydration surfaces in
-  // fixtures/plugin-surfaces.json5.
+  // the half of "what do I carry" the Gear Pack cannot answer. Gated on its
+  // own `hydrationNutrition` Pro plugin (which requires `weather`), see
+  // _deployedTabPluginId below.
   { id: 'hydration-and-nutrition', icon: '🍽️', label: 'Hydration & Nutrition' },
   { id: 'active',          icon: '🚀', label: 'Active'              },
   // Journal tool icon = 📓 (the Journal identity across the hero/modal);
@@ -512,11 +513,13 @@ function _deployedTabPluginId(tabId) {
   // surface (handbook §3 "In-App Map"; mirrors atMapPluginEnabled in
   // ActiveTripView — the map card hides when its plugin is disabled).
   if (tabId === 'map') return 'map';
-  // Hydration & Nutrition (meal planner) → the weather plugin, which owns
-  // every hydration surface in fixtures/plugin-surfaces.json5. Same rule as
-  // the widget slots: the plugin off means the water/food estimate is gone, so
-  // the planner has nothing to plan against.
-  if (tabId === 'hydration-and-nutrition') return 'weather';
+  // Hydration & Nutrition (meal planner) → its OWN Pro plugin since 2026-10
+  // (`hydrationNutrition`), which declares the rail tab, both widget slots and
+  // the inspector panel. It REQUIRES `weather` (the estimate is derived from
+  // the forecast's temperature band), so switching weather off still hides the
+  // planner — `globalIsPluginEnabled` resolves the dependency chain — but the
+  // forecast no longer DECIDES whether the planner exists.
+  if (tabId === 'hydration-and-nutrition') return 'hydrationNutrition';
   // Travel Helper (the 💡 advice panel) is its OWN plugin — split out of `tips`
   // (user request). It used to return 'tips', so switching off the Travel Tips
   // carousel also deleted this tab; the advice panel is the safety surface

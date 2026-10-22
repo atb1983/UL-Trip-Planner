@@ -568,6 +568,7 @@
     ],
     "src/components/PluginsManager.html": [
       "_seedDiscoveryFromInspiration",
+      "_seedHydrationNutritionFromLegacy",
       "globalApplyPlugins",
       "globalGetAllPlugins",
       "globalGetPluginCatalog",
@@ -579,7 +580,8 @@
       "globalSyncUserPreferences"
     ],
     "src/components/PluginsManager.migration.tests.js": [
-      "_seedDiscoveryFromInspiration"
+      "_seedDiscoveryFromInspiration",
+      "_seedHydrationNutritionFromLegacy"
     ],
     "src/components/PreferencesCondensed.tests.js": [
       "UnitsPanel",
@@ -2138,6 +2140,7 @@
       "UL_ICONS",
       "_gwOpenPackSummary",
       "atDeriveTripState",
+      "gearClosetStore",
       "getComputedStyle",
       "globalAppEventBus",
       "globalFinishPacking",

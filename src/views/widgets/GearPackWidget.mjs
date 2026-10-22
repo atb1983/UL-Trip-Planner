@@ -654,14 +654,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var api = (typeof window !== 'undefined' && window.API) || null;
     if (!api || typeof api.rpc !== 'function') return;
     var store = (typeof window !== 'undefined' && window.gearClosetStore) || null;
-    var token = (store && typeof store.mutationToken === 'function') ? store.mutationToken() : null;
+    // The closet has ONE writer. If the store is not loaded there is no
+    // sanctioned place to put the answer, so the pack keeps what it had rather
+    // than opening a second write path into `window.cachedGearItems` — the
+    // derived cache the store keeps in step (AGENTS.md §4.3).
+    if (!store || typeof store.write !== 'function') return;
+    var token = (typeof store.mutationToken === 'function') ? store.mutationToken() : null;
     try {
       api.rpc('getGearLibraryFull').then(function (items) {
         if (!Array.isArray(items)) return;
-        if (token !== null && store && typeof store.isTokenCurrent === 'function'
+        if (token !== null && typeof store.isTokenCurrent === 'function'
           && !store.isTokenCurrent(token)) return;
-        if (store && typeof store.write === 'function') store.write(items);
-        else { try { window.cachedGearItems = items; } catch (_) {} }
+        store.write(items);
         try { mountGearPackWidget(slotEl, props); } catch (_) {}
         _refreshSideWidgets();
       }).catch(function () {

@@ -49,7 +49,10 @@
       // User request: Elevation Profile is an Active-Trip widget ONLY —
       // no dashboard slot, so no gallery entry here (the AT mounts it in
       // slot-elevation-at via its own profiles, not the dashboard catalogue).
-      { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'weather', tier: 'pro', galleryFeatured: true, tripSlot: 'slot-hydration-at', desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
+      // Its own Pro plugin since 2026-10 (`hydrationNutrition`): the card was
+      // owned by `weather`, so switching the forecast off deleted the meal
+      // planner's widget too.
+      { id: 'slot-hydration', label: 'Hydration & Nutrition', icon: '💧', accent: '#7dd3fc', category: 'activity', type: 'grid', pluginId: 'hydrationNutrition', tier: 'pro', galleryFeatured: true, tripSlot: 'slot-hydration-at', desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.' },
       // The Gear Checklist entry that used to live here is GONE: there is no
       // GearChecklistWidget implementation, the dashboard template never emits
       // a #slot-gear-checklist element, and the Active Trip has no such slot
@@ -230,6 +233,7 @@
       'journal': 'Trip Journal',
       'pitch': 'Pitch Guide',
       'calendar': 'Calendar',
+      'hydrationNutrition': 'Hydration & Nutrition',
     };
 
     window.__WIDGET_PLUGIN_ICONS = {
@@ -268,6 +272,9 @@
       // with fixtures/plugin-surfaces.json5): the spiral pad, not 📅 — the 📅
       // glyph prints a "17" day number on Apple's emoji font.
       'calendar': '🗓️',
+      // Byte-equal to the fixture's `icon` (check 7 holds this map to
+      // byte-equality): the meal tray the rail tab already draws.
+      'hydrationNutrition': '🍽️',
     };
 
     // ── Plugin icon SVGs (user request 2026-08) ───────────────────────────

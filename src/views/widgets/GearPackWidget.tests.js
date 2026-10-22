@@ -9947,6 +9947,14 @@ async function runTests() {
         return Promise.resolve({ success: true });
       },
     };
+    // The closet's ONE writer. The widget must go through this seam, not set
+    // `cachedGearItems` itself — the store owns the global and both keys.
+    const closetWrites = [];
+    sb.sandbox.window.gearClosetStore = {
+      mutationToken: function () { return 1; },
+      isTokenCurrent: function (t) { return t === 1; },
+      write: function (items) { closetWrites.push(items); },
+    };
     let saveCallback = null;
     sb.sandbox.window.globalShowEditGearModal = function (data, onSave) { saveCallback = onSave; };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -9974,13 +9982,9 @@ async function runTests() {
     await new Promise(function (r) { setTimeout(r, 0); });
     t.assert(rpcCalls.indexOf('getGearLibraryFull') !== -1,
       'the save re-reads the closet instead of re-drawing the stale cache');
-    // With no `gearClosetStore` in this sandbox the re-read lands on the
-    // in-memory closet the mount draws from (in the app it is the store's
-    // `write`, which sets that same global AND both storage keys).
-    const closetJson = JSON.stringify(sb.sandbox.window.cachedGearItems || [])
-      + '|' + String(sb.storage['td_gear_closet'] || '');
-    t.assert(closetJson.indexOf('Down Jacket') !== -1,
-      'and the re-read lands in the closet the row is drawn from');
+    t.assert(closetWrites.length === 1
+      && closetWrites[0].some(function (it) { return it && it.name === 'Down Jacket'; }),
+      'and the re-read lands in the closet through its ONE writer (gearClosetStore.write)');
   });
 
   await tester.group('V3 parity: group-header ✚ prefills quick-add with the category', (t) => {

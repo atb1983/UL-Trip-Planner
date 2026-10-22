@@ -1930,7 +1930,7 @@
              src/components/PluginCatalog.generated.html by `npm run audit:landing`,
              so "20 free plugins" cannot outlive the catalogue it describes. -->
         <ul class="hero-stats" role="list">
-          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat1.num">21</span><span class="hero-stat-label" data-i18n="hero.stat1.label">free plugins</span></li>
+          <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat1.num">22</span><span class="hero-stat-label" data-i18n="hero.stat1.label">free plugins</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat2.num">0</span><span class="hero-stat-label" data-i18n="hero.stat2.label">API keys needed</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat3.num">2</span><span class="hero-stat-label" data-i18n="hero.stat3.label">free modes</span></li>
           <li class="hero-stat"><span class="hero-stat-num" data-i18n="hero.stat4.num">100%</span><span class="hero-stat-label" data-i18n="hero.stat4.label">offline-ready</span></li>
@@ -2162,7 +2162,7 @@
     <div class="container">
       <div class="section-header boxed-head">
         <h2 id="h-plugins-full"><span data-i18n="plugins.full.title">The Full Free Plugin Catalogue</span></h2>
-        <p data-i18n="plugins.full.subtitle">21 plugins opcionales, todos gratis. El modo Básico muestra 5; Pro desbloquea los otros 16 — y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.</p>
+        <p data-i18n="plugins.full.subtitle">22 plugins opcionales, todos gratis. El modo Básico muestra 5; Pro desbloquea los otros 17 — y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.</p>
       </div>
       <details class="plugins-browse" id="plugins-browse">
         <summary class="plugins-browse-toggle"><span data-i18n="plugins.full.toggle">Browse every plugin</span> <span class="chev" aria-hidden="true">▾</span></summary>
@@ -2178,7 +2178,7 @@
             <span class="plugin-line-icon" aria-hidden="true">⛅</span>
             <span class="plugin-line-name" data-i18n="plugins.weather.name">Detailed Forecast</span>
             <span class="plugin-line-tier basic" data-i18n="plugins.tier.basic">BASIC</span>
-            <span class="plugin-line-desc" data-i18n="plugins.weather.desc">Multi-day and hourly conditions, solar data, wind, and hydration &amp; nutrition.</span>
+            <span class="plugin-line-desc" data-i18n="plugins.weather.desc">Multi-day and hourly conditions, solar data, and wind.</span>
           </li>
           <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">🛡️</span>
@@ -2201,6 +2201,12 @@
         </ul>
         <p class="plugins-browse-group" data-i18n="plugins.full.proGroup">Pro &mdash; one free switch away</p>
         <ul class="plugins-browse-list" role="list">
+          <li class="plugin-line" role="listitem">
+            <span class="plugin-line-icon" aria-hidden="true">🍽️</span>
+            <span class="plugin-line-name" data-i18n="plugins.hydrationNutrition.name">Hydration &amp; Nutrition</span>
+            <span class="plugin-line-tier pro" data-i18n="plugins.tier.pro">PRO</span>
+            <span class="plugin-line-desc" data-i18n="plugins.hydrationNutrition.desc">Water and calorie targets, a meal planner, this trip’s picks, and the shopping list.</span>
+          </li>
           <li class="plugin-line" role="listitem">
             <span class="plugin-line-icon" aria-hidden="true">⛺</span>
             <span class="plugin-line-name" data-i18n="plugins.pitch.name">Pitch Guide</span>
@@ -2319,7 +2325,7 @@
           <p class="tier-tagline" data-i18n="tiers.basic.tagline">Perfect for hikers who want to plan, not configure.</p>
           <ul class="tier-features" role="list">
             <li role="listitem"><span data-i18n="tiers.basic.f1">Trip Dialer mission control + departure readiness</span></li>
-            <li role="listitem"><span data-i18n="tiers.basic.f2">Weather window, hourly timeline + hydration &amp; nutrition</span></li>
+            <li role="listitem"><span data-i18n="tiers.basic.f2">Weather window + hourly timeline</span></li>
             <li role="listitem"><span data-i18n="tiers.basic.f3">Trip Insights warnings + Travel Tips cards</span></li>
             <li role="listitem"><span data-i18n="tiers.basic.f4">Trip &amp; search history with activity and stats</span></li>
           </ul>
@@ -2334,7 +2340,7 @@
             <li role="listitem"><span data-i18n="tiers.pro.f3">Gear Closet, Pack Optimizer, Comfort/Ultralight + weight tracking</span></li>
             <li role="listitem"><span data-i18n="tiers.pro.f4">Pitch Guide campsites + Sky Map, Lunar Forecast, Celestial Outlook</span></li>
             <li role="listitem"><span data-i18n="tiers.pro.f5">Discovery, Favourite Locations, Adventure Team, Trip Journal</span></li>
-            <li role="listitem"><span data-i18n="tiers.pro.f6">Stats, Achievements, Notifications + Wi-Fi-only data control</span></li>
+            <li role="listitem"><span data-i18n="tiers.pro.f6">Hydration &amp; Nutrition planner, Stats, Achievements, Notifications + Wi-Fi-only data control</span></li>
           </ul>
         </article>
       </div>
@@ -2597,7 +2603,9 @@
         'plugins.dialer.name': 'Trip Dialer',
         'plugins.dialer.desc': 'Mission control, proactive trail suggestions, and departure-readiness radar.',
         'plugins.weather.name': 'Detailed Forecast',
-        'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, wind, and a hydration & nutrition plan.',
+        'plugins.weather.desc': 'Hourly atmospheric conditions, solar data, and wind.',
+        'plugins.hydrationNutrition.name': 'Hydration & Nutrition',
+        'plugins.hydrationNutrition.desc': 'Water and calorie targets, a meal planner, this trip’s picks, and the shopping list.',
         'plugins.insightsTile.name': 'Trip Insights',
         'plugins.insightsTile.desc': 'Tactical warnings, gear-logic advice, and safety highlights.',
         'plugins.mapTile.name': 'In-App Map',
@@ -2607,7 +2615,7 @@
         'plugins.pitchTile.name': 'Pitch Guide',
         'plugins.pitchTile.desc': 'Wind-optimized tent placement, camp conditions, and campsite scoring.',
         'plugins.full.title': 'The Full Free Plugin Catalogue',
-        'plugins.full.subtitle': '21 opt-in plugins, every one of them free. Basic mode shows 5; Pro surfaces the other 16, and the switch lives in Settings — no paywall, no upgrade prompt.',
+        'plugins.full.subtitle': '22 opt-in plugins, every one of them free. Basic mode shows 5; Pro surfaces the other 17, and the switch lives in Settings — no paywall, no upgrade prompt.',
         'plugins.full.toggle': 'Browse every plugin',
         'plugins.full.basicGroup': 'Basic \u2014 on for every account',
         'plugins.full.proGroup': 'Pro \u2014 one free switch away',
@@ -2660,7 +2668,7 @@
         'tiers.basic.title': 'Sensible Defaults, Ready to Go',
         'tiers.basic.tagline': 'Perfect for hikers who want to plan, not configure.',
         'tiers.basic.f1': 'Trip Dialer mission control + departure readiness',
-        'tiers.basic.f2': 'Weather window, hourly timeline + hydration & nutrition',
+        'tiers.basic.f2': 'Weather window + hourly timeline',
         'tiers.basic.f3': 'Trip Insights warnings + Travel Tips cards',
         'tiers.basic.f4': 'Trip & search history with activity and stats',
         'tiers.pro.badge': '\u2b50 PRO',
@@ -2671,7 +2679,7 @@
         'tiers.pro.f3': 'Gear Closet, Pack Optimizer, Comfort/Ultralight + weight tracking',
         'tiers.pro.f4': 'Pitch Guide campsites + Sky Map, Lunar Forecast, Celestial Outlook',
         'tiers.pro.f5': 'Discovery, Favourite Locations, Adventure Team, Trip Journal',
-        'tiers.pro.f6': 'Stats, Achievements, Notifications + Wi-Fi-only data control',
+        'tiers.pro.f6': 'Hydration & Nutrition planner, Stats, Achievements, Notifications + Wi-Fi-only data control',
         'tiers.footer': 'Both modes are <strong>free forever</strong>. Switch any time from Settings \u2192 User Mode. Your data, your choice.',
         'bmc.title': 'If Trip Dialed Helps You Plan Better Adventures\u2026',
         'bmc.desc': 'Consider fueling the next update with a coffee. Every contribution funds weather API quotas, server time, and the gear database.',
@@ -2737,7 +2745,7 @@
         // The hero proof strip. `hero.stat1.num` is COUNTED from the app's
         // plugin catalogue by `npm run audit:landing`, so it cannot advertise a
         // number the app stopped having.
-        'hero.stat1.num': '21',
+        'hero.stat1.num': '22',
         'hero.stat1.label': 'free plugins',
         'hero.stat2.num': '0',
         'hero.stat2.label': 'API keys needed',
@@ -2815,7 +2823,9 @@
         'plugins.dialer.name': 'Planificador de Viaje',
         'plugins.dialer.desc': 'Centro de mando, sugerencias de ruta y radar de preparaci\u00f3n para la salida.',
         'plugins.weather.name': 'Pron\u00f3stico Detallado',
-        'plugins.weather.desc': 'Condiciones atmosf\u00e9ricas horarias, datos solares, viento y un plan de hidrataci\u00f3n y nutrici\u00f3n.',
+        'plugins.weather.desc': 'Condiciones atmosf\u00e9ricas horarias, datos solares y viento.',
+        'plugins.hydrationNutrition.name': 'Hidrataci\u00f3n y Nutrici\u00f3n',
+        'plugins.hydrationNutrition.desc': 'Objetivos de agua y calor\u00edas, planificador de comidas, las comidas de este viaje y la lista de compras.',
         'plugins.mapTile.name': 'Mapa en la App',
         'plugins.mapTile.desc': 'Teselas de mapa sin clave, con capas, rutas guardadas, POIs de sendero y perfiles de elevaci\u00f3n.',
         'plugins.celestialTile.name': 'Perspectiva Celeste',
@@ -2829,7 +2839,7 @@
         'plugins.sky.name': 'Mapa del Cielo',
         'plugins.sky.desc': 'L\u00edneas temporales del cielo nocturno, tr\u00e1nsitos estelares y gu\u00edas de observaci\u00f3n.',
         'plugins.full.title': 'El Cat\u00e1logo Completo de Plugins Gratuitos',
-        'plugins.full.subtitle': '21 plugins opcionales, todos gratis. El modo Básico muestra 5; Pro desbloquea los otros 16 — y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.',
+        'plugins.full.subtitle': '22 plugins opcionales, todos gratis. El modo Básico muestra 5; Pro desbloquea los otros 17 — y el cambio vive en Ajustes, sin muro de pago ni mensajes de upgrade.',
         'plugins.full.basicGroup': 'B\u00e1sico \u2014 activo en toda cuenta',
         'plugins.full.proGroup': 'Pro \u2014 a un cambio gratis de distancia',
         'plugins.full.toggle': 'Explorar todos los plugins',
@@ -2875,7 +2885,7 @@
         'tiers.basic.title': 'Ajustes Sensatos, Listo Para Salir',
         'tiers.basic.tagline': 'Para excursionistas que quieren planificar, no configurar.',
         'tiers.basic.f1': 'Centro de mando de viaje + preparaci\u00f3n para la salida',
-        'tiers.basic.f2': 'Ventana meteorol\u00f3gica, l\u00ednea temporal horaria + hidrataci\u00f3n y nutrici\u00f3n',
+        'tiers.basic.f2': 'Ventana meteorol\u00f3gica + l\u00ednea temporal horaria',
         'tiers.basic.f3': 'Avisos de Informaci\u00f3n del Viaje + tarjetas de Consejos de Viaje',
         'tiers.basic.f4': 'Historial de viajes y b\u00fasquedas con actividad y estad\u00edsticas',
         'tiers.pro.badge': '\u2b50 PRO',
@@ -2886,7 +2896,7 @@
         'tiers.pro.f3': 'Armario de equipo, optimizador de carga, Comfort/Ultralight y seguimiento de peso',
         'tiers.pro.f4': 'Campamentos de la Gu\u00eda de Campamento + Mapa del Cielo, Pron\u00f3stico Lunar, Eventos Celestes',
         'tiers.pro.f5': 'Descubrimiento, Ubicaciones Favoritas, Equipo de Aventura, Diario de Viaje',
-        'tiers.pro.f6': 'Estad\u00edsticas, Logros, Notificaciones + control de datos solo Wi-Fi',
+        'tiers.pro.f6': 'Planificador de Hidrataci\u00f3n y Nutrici\u00f3n, Estad\u00edsticas, Logros, Notificaciones + control de datos solo Wi-Fi',
         'tiers.footer': 'Ambos modos son <strong>gratis para siempre</strong>. Cambia cuando quieras desde Ajustes \u2192 Modo de Usuario. Tus datos, tu decisi\u00f3n.',
         'bmc.title': 'Si Trip Dialed Te Ayuda a Planificar Mejores Aventuras\u2026',
         'bmc.desc': 'Considera apoyar la pr\u00f3xima actualizaci\u00f3n con un caf\u00e9. Cada contribuci\u00f3n financia cuotas de APIs, tiempo del servidor y la base de datos de equipo.',
@@ -2942,7 +2952,7 @@
         'bridge.sub': 'Te llevamos a tu planificador…',
         'bridge.skip': 'Quedarme en esta página',
         'hero.webHint': '🌐 App web \u2014 se instala en tu pantalla de inicio y funciona sin conexi\u00f3n',
-        'hero.stat1.num': '21',
+        'hero.stat1.num': '22',
         'hero.stat1.label': 'plugins gratis',
         'hero.stat2.num': '0',
         'hero.stat2.label': 'claves API necesarias',

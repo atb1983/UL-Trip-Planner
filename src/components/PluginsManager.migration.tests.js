@@ -77,6 +77,48 @@ class Tester {
   }
 }
 
+// Second migration in the same file, same contract: the planner's surfaces
+// moved out of `weather` into their own `hydrationNutrition` plugin, and two
+// legacy switches (`plugin_nutrition`, `plugin_hydration`) already said whether
+// the user wanted the feature. Extracted with the same marker-anchored rule.
+const HN_START = 'window._seedHydrationNutritionFromLegacy = function';
+const hnStartIdx = source.indexOf(HN_START);
+if (hnStartIdx < 0) {
+  console.error('FAIL: window._seedHydrationNutritionFromLegacy not found in PluginsManager.html');
+  process.exit(2);
+}
+const hnBodyEnd = source.indexOf('  };', hnStartIdx);
+if (hnBodyEnd < 0) {
+  console.error('FAIL: could not isolate _seedHydrationNutritionFromLegacy body');
+  process.exit(2);
+}
+const hnSource = source.slice(hnStartIdx, hnBodyEnd + 4);
+
+function runHydrationMigration(values) {
+  const store = Object.assign({}, values);
+  const localStorage = {
+    getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+    setItem(key, value) { store[key] = String(value); },
+    removeItem(key) { delete store[key]; },
+  };
+  // No pre-declared `window` member: the extracted body ASSIGNS the helper,
+  // which is all the harness needs — and a `window.X = …` in a test is itself
+  // an undocumented-global write the namespace gate has to baseline.
+  const sandbox = {
+    localStorage,
+    window: {},
+    console: { log() {}, warn() {}, error() {} },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(hnSource, sandbox);
+  const fn = sandbox.window._seedHydrationNutritionFromLegacy;
+  if (typeof fn !== 'function') {
+    throw new Error('extracted hydration migration is not a function');
+  }
+  fn.call(sandbox.window);
+  return store;
+}
+
 const tester = new Tester();
 
 (async () => {
@@ -109,6 +151,43 @@ const tester = new Tester();
     const store = runMigration({ plugin_inspiration: '' });
     tester.assert(store.plugin_discovery === '',
       'empty-string plugin_inspiration is copied (stored value preserved)');
+  }
+
+  // ── Hydration & Nutrition plugin split (2026-10) ──────────────────────────
+  // Either legacy switch explicitly OFF means the user turned the feature off,
+  // and the new plugin must start off too — the surfaces moved owner, so the
+  // decision has to move with them.
+  {
+    const store = runHydrationMigration({ plugin_nutrition: 'false' });
+    tester.assert(store.plugin_hydrationNutrition === 'false',
+      'plugin_nutrition=false seeds plugin_hydrationNutrition=false');
+  }
+  {
+    const store = runHydrationMigration({ plugin_hydration: 'false' });
+    tester.assert(store.plugin_hydrationNutrition === 'false',
+      'plugin_hydration=false seeds plugin_hydrationNutrition=false');
+  }
+  {
+    const store = runHydrationMigration({ plugin_nutrition: 'true', plugin_hydration: 'true' });
+    tester.assert(store.plugin_hydrationNutrition === undefined,
+      'both legacy switches on leaves the new key absent (default enabled)');
+  }
+  {
+    const store = runHydrationMigration({});
+    tester.assert(store.plugin_hydrationNutrition === undefined,
+      'fresh install writes nothing — the new plugin keeps its default');
+  }
+  {
+    const store = runHydrationMigration({ plugin_hydrationNutrition: 'true', plugin_nutrition: 'false' });
+    tester.assert(store.plugin_hydrationNutrition === 'true',
+      'an explicit choice on the new key survives a stale legacy off');
+  }
+  // The migration is a SEED, not a rename: the legacy keys stay readable (the
+  // Nutrition & Hydration dashboard card still gates on plugin_nutrition).
+  {
+    const store = runHydrationMigration({ plugin_nutrition: 'false' });
+    tester.assert(store.plugin_nutrition === 'false',
+      'the legacy key is left in place (no silent rename of user data)');
   }
 
   if (tester.report()) {
