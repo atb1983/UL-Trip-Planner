@@ -568,18 +568,34 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-servings::-webkit-outer-spin-button,.hnp-servings::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .hnp-servings:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* ── Shopping list: view switch, groups, items ─────────────────────────── */
-/* ONE control row: the view switch states both counts (it IS the summary),
-   and every occasional action — copy, export, import, mark-all, start-over —
-   lives behind the ⋯. As a strip of five equal buttons above the list, the
-   housekeeping was the loudest thing on the card. */
-.hnp-shop-bar{display:flex;align-items:center;gap:7px;margin-top:9px}
-.hnp-shop-switch{display:inline-flex;align-items:center;gap:2px;min-width:0;padding:2px;border-radius:999px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.1)}
-.hnp-shop-seg{display:inline-flex;align-items:center;gap:5px;min-height:28px;margin:0;padding:0 9px;border:0;border-radius:999px;background:none;color:var(--text-secondary,#94a3b8);font:750 10px/1 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;transition:background .15s ease,color .15s ease}
-.hnp-shop-seg:hover{color:var(--text-primary,#f8fafc)}
-.hnp-shop-seg[aria-pressed="true"]{background:rgba(56,189,248,.18);color:#e0f2fe}
-.hnp-shop-seg:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
-.hnp-shop-seg-n{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:15px;padding:0 4px;border-radius:999px;background:rgba(255,255,255,.08);color:inherit;font:800 9px/1 Sora,Inter,sans-serif}
-.hnp-shop-seg[aria-pressed="true"] .hnp-shop-seg-n{background:rgba(56,189,248,.28)}
+/* TWO COLUMNS, both open: To buy | I have it. The segmented switch that used
+   to sit here hid half of one fact behind a tap — "what is still missing" and
+   "what I already have" are read together or not at all. The columns are the
+   SAME rows split by ownership, so ticking an item is visibly a move from one
+   column to the other. */
+.hnp-shop-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start;margin-top:9px}
+.hnp-shop-col{min-width:0;padding:8px;border-radius:11px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);container-type:inline-size;container-name:shopcol}
+.hnp-shop-col--have{background:rgba(52,211,153,.05);border-color:rgba(52,211,153,.18)}
+.hnp-shop-col-head{display:flex;align-items:center;gap:6px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.07);color:var(--text-secondary,#94a3b8);font:800 9.5px/1 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
+.hnp-shop-col-ico{flex-shrink:0;font-size:12px;line-height:1}
+.hnp-shop-col-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hnp-shop-col-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;margin-left:auto;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--text-primary,#f8fafc);font:800 9px/1 Sora,Inter,sans-serif;letter-spacing:0}
+.hnp-shop-col--have .hnp-shop-col-n{background:rgba(52,211,153,.22);color:#d1fae5}
+/* The first group sits directly under the head: no rule, no extra gap, or the
+   column would open with a separator between its heading and its first row. */
+.hnp-shop-col-head+.hnp-shop-group{margin-top:7px;padding-top:0;border-top:0}
+/* A COLUMN is its own width reference — a phone stacks the pair, a desktop
+   splits it — so the shop row folds its action under the name when the COLUMN
+   (not the sheet) is the narrow thing. */
+@container shopcol (max-width:230px){
+  .hnp-row--shop{grid-template-columns:minmax(0,1fr);row-gap:4px}
+  .hnp-row--shop .hnp-shop-main{grid-column:1;width:100%}
+  .hnp-row--shop .hnp-row-acts{grid-column:1;justify-content:flex-end}
+  .hnp-shop-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+}
+/* A card too narrow for two readable lists stacks them: a 145px column cannot
+   hold an ingredient name and its "I own this" action. */
+@container (max-width:430px){.hnp-shop-cols{grid-template-columns:minmax(0,1fr)}}
 .hnp-shop-more{margin-left:auto}
 .hnp-shop-more .hnp-more-toggle{min-width:34px;min-height:30px}
 /* Opens DOWNWARD: the control row is at the top of the card body, so there is
@@ -739,9 +755,8 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
   /* The slot/kind pills are choices, so they take the same touch floor as the
      buttons beside them (the desktop 34px is a mouse-only rhythm). */
   .hnp-pick>label{min-height:44px}
-  /* The list's own controls are thumb targets too: the view switch, its ⋯ and
-     the tiles. */
-  .hnp-shop-seg,.hnp-shop-more .hnp-more-toggle{min-height:44px}
+  /* The list's own controls are thumb targets too: its ⋯ and the tiles. */
+  .hnp-shop-more .hnp-more-toggle{min-height:44px}
   .hnp-shop-tile-main{min-height:92px}
 }
 @media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill,.hnp-recipe-caret,.hnp-pick>label{transition:none}}

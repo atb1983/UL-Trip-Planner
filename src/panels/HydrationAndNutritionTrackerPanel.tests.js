@@ -2175,12 +2175,13 @@ tester.group('the shopping list groups by aisle and can bulk-act', (t) => {
   });
 });
 
-tester.group('the shopping list is ONE card with two views of the same rows', (t) => {
+tester.group('the shopping list is ONE card, two columns of the same rows', (t) => {
   // It used to be two cards — the list, and a "Pantry" column of the same
-  // items. Two columns of one fact read as two lists that disagreed, and made
+  // items. Two cards of one fact read as two lists that disagreed, and made
   // "pantry" a second name for "already have it" on a surface that is, from top
-  // to bottom, a shopping list. To buy | I have it are views over the SAME
-  // rows, so ticking an item moves it across instead of printing it twice.
+  // to bottom, a shopping list. To buy | I have it are the SAME rows split by
+  // ownership, both columns open: ticking an item moves it across instead of
+  // printing it twice, and neither half is hidden behind a tap.
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
   store.getPantry = () => ({ almonds: true });
@@ -2194,26 +2195,26 @@ tester.group('the shopping list is ONE card with two views of the same rows', (t
   t.assert(shop !== '', 'the tab is a shopping card');
   t.assert(shop.indexOf('hnp-card--pantry') === -1 && shop.indexOf('hnp-card-title">Pantry<') === -1,
     'with no second "Pantry" card to disagree with it');
-  t.assert(/data-hnp-shop-view="buy" aria-pressed="true"/.test(shop), 'it opens on To buy');
-  t.assert(/data-hnp-shop-view="have" aria-pressed="false"/.test(shop), 'with the shelf one tap away');
-  // The switch IS the summary: each side states its count.
-  t.assert(/hnp-shop-seg-lbl">To buy<\/span><span class="hnp-shop-seg-n">1</.test(shop),
-    'the switch states how many are left to buy');
-  t.assert(/hnp-shop-seg-lbl">I have it<\/span><span class="hnp-shop-seg-n">1</.test(shop),
-    'and how many are already owned');
-  t.assert(shop.indexOf('Rolled oats') !== -1 && shop.indexOf('Almonds') === -1,
+  t.assert(shop.indexOf('data-hnp-shop-view') === -1, 'the segmented switch is gone');
+  t.assert(shop.indexOf('data-hnp-shop-col="buy"') !== -1 && shop.indexOf('data-hnp-shop-col="have"') !== -1,
+    'both columns render, side by side');
+  // The column heads ARE the summary: each states its own count.
+  t.assert(/hnp-shop-col-name">To buy<\/span><span class="hnp-shop-col-n">1</.test(shop),
+    'To buy states how many are left');
+  t.assert(/hnp-shop-col-name">I have it<\/span><span class="hnp-shop-col-n">1</.test(shop),
+    'and I have it states how many are already owned');
+  // One column is the rows the other does not show: the same list, split.
+  const buyCol = shop.slice(shop.indexOf('data-hnp-shop-col="buy"'), shop.indexOf('data-hnp-shop-col="have"'));
+  const haveCol = shop.slice(shop.indexOf('data-hnp-shop-col="have"'));
+  t.assert(buyCol.indexOf('Rolled oats') !== -1 && buyCol.indexOf('Almonds') === -1,
     'To buy lists only what is missing');
-
-  clickAttr(slot, '[data-hnp-shop-view]', 'data-hnp-shop-view', 'have');
-  const have = shopCardOf(api);
-  t.assert(/data-hnp-shop-view="have" aria-pressed="true"/.test(have), 'the switch lands on I have it');
-  t.assert(have.indexOf('Almonds') !== -1 && have.indexOf('Rolled oats') === -1,
-    'and the owned row IS the list now — one row, one home');
-  t.assert(have.indexOf('In your cupboard') !== -1 && have.indexOf('Put back') !== -1,
+  t.assert(haveCol.indexOf('Almonds') !== -1 && haveCol.indexOf('Rolled oats') === -1,
+    'and I have it lists only what is owned — one row, one home');
+  t.assert(haveCol.indexOf('In your cupboard') !== -1 && haveCol.indexOf('Put back') !== -1,
     'it says where the row is and keeps its one action (put it back)');
 
   // An empty shelf names the action that fills it; a fully-owned list is a DONE
-  // list with the one undo it needs. Neither state is a blank card.
+  // list with the one undo it needs. Neither column is blank.
   const empty = mkRichLibrary({});
   empty.getSelection = () => ({ u_1: 1 });
   const emptyPanel = loadPanel({
@@ -2222,7 +2223,6 @@ tester.group('the shopping list is ONE card with two views of the same rows', (t
   });
   const emptySlot = mkSlot();
   emptyPanel.api.mount(emptySlot);
-  clickAttr(emptySlot, '[data-hnp-shop-view]', 'data-hnp-shop-view', 'have');
   const emptyShop = shopCardOf(emptyPanel.api);
   t.assert(emptyShop.indexOf('Nothing here yet') !== -1, 'an empty shelf says so');
   t.assert(emptyShop.indexOf('To buy') !== -1, 'and points at the view that fills it');
@@ -2250,8 +2250,8 @@ tester.group('copy, export, import and the view controls live behind one ⋯', (
   });
   const shop = shopCardOf(api);
   t.assert(shop.indexOf('hnp-shop-tools') === -1, 'the strip of equal-weight buttons is gone');
-  t.assert(/class="hnp-shop-bar"/.test(shop) && /data-hnp-more-toggle="1"/.test(shop),
-    'one bar carries the view switch and one disclosure');
+  t.assert(/data-hnp-more-toggle="1"/.test(shop) && shop.indexOf('hnp-shop-bar') === -1,
+    'the ⋯ is the card\u2019s one control, in its head');
   const menuAt = shop.indexOf('data-hnp-more-list');
   // The menu ends at its own wrapper, not at whatever element happens to follow
   // the card: the file inputs live at the panel's root now (see `_fileInputsHtml`).
@@ -2410,8 +2410,7 @@ tester.group('an owned item can be put back on the list', (t) => {
   });
   const slot = mkSlot();
   api.mount(slot);
-  // The owned rows live in the "I have it" view; the card opens on "To buy".
-  clickAttr(slot, '[data-hnp-shop-view]', 'data-hnp-shop-view', 'have');
+  // The owned rows live in the "I have it" column, which is always open.
   const html = shopCardOf(api);
   t.assert(html.indexOf('In your cupboard — not on the list') !== -1, 'the owned row explains why it is out of the way');
   t.assert(/data-hnp-own="almonds" aria-pressed="true"/.test(html), 'and its control reads as pressed');

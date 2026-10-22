@@ -109,12 +109,11 @@
   // meal is not a lesser hot meal — it is the only kind that works without
   // fuel, so this is a SCOPE like the source mode, not a sort.
   var _fuel = 'any';   // any | cold | hot
-  // ── Shopping list view (session only) ───────────────────────────────────
+  // ── Shopping list layout (session only) ────────────────────────────────
   // The list answers two questions — "what do I still have to get" and "what
-  // do I already have" — and shows one at a time. They are the SAME rows
-  // filtered by ownership: ticking an item moves it from one view to the other
-  // instead of printing it twice in two cards that could disagree.
-  var _shopView = 'buy';   // buy | have
+  // do I already have" — as TWO columns of the SAME rows split by ownership:
+  // ticking an item moves it from one column to the other. Both are always
+  // open, so neither half of the fact is hidden behind a tap.
   // How those rows are ordered: by the aisle you walk, or by the meal that
   // asked for the item. A reading choice — it never changes what is stored.
   var _shopGroupBy = 'aisle';   // aisle | meal
@@ -2618,22 +2617,22 @@
    * The shopping list — ONE card, two views.
    *
    * It used to be two cards: the list, and a "Pantry" column of everything the
-   * user already had. Two columns of the same items read as two lists that
+   * user already had. Two cards of the same items read as two lists that
    * disagree, and the word "pantry" ran through a surface that is, from top to
-   * bottom, a shopping list. There is one list now: **To buy** and **I have it**
-   * are the SAME rows filtered by ownership, switched at the top of the card, so
+   * bottom, a shopping list. There is one list now, shown as TWO columns:
+   * **To buy** and **I have it** are the SAME rows split by ownership, so
    * ticking an item moves it across instead of printing it twice. Ownership is
-   * still the only state (`getPantry`) and the switch is a view, never a write.
+   * still the only state (`getPantry`) and a column is a view, never a write.
    *
    * Order is a second, independent choice — the aisle you walk (`Aisles`) or the
    * meal that asked for the item (`By meal`) — and layout a third: rows, or the
    * same rows as tiles (`Grid`). All three live in session state, so a repaint
    * (every tick is one) cannot throw the reader back to the defaults.
    *
-   * The card carries exactly TWO controls: the view switch (it states both
-   * counts, so it is also the summary) and one ⋯. Copy, export, import, mark-all
-   * and start-over are occasional, and as a strip of five equal buttons above
-   * the list they were the loudest thing on the card.
+   * The card carries exactly ONE control: the ⋯ in its head. Copy, export,
+   * import, mark-all and start-over are occasional, and as a strip of five equal
+   * buttons above the list they were the loudest thing on the card. The column
+   * heads state both counts, so the pair is also the summary.
    */
   function _shopHtml(items, pantry) {
     var buy = [];
@@ -2642,8 +2641,6 @@
       if (pantry[items[i].key]) have.push(items[i]);
       else buy.push(items[i]);
     }
-    var view = _shopView === 'have' ? 'have' : 'buy';
-    var visible = view === 'have' ? have : buy;
     var grouped = _shopGroupBy === 'meal' ? 'meal' : 'aisle';
     var grid = _shopMode === 'grid';
     // ONE state for "I have this": the shelf. A bought item IS owned, so the
@@ -2655,9 +2652,9 @@
     var counts = _countToBuy(items, pantry);
     var total = counts.total;
     var ownedCount = counts.owned;
-    // NO card-head count here: the bar below already states "N / M in your
-    // basket" with an accessible name, and the head repeated that sentence one
-    // line above it.
+    // The card's ONE control (the ⋯) sits in the head beside the title: the
+    // list carries no toolbar, and the two column heads state their own counts,
+    // so a count here would repeat them one line above.
     var meta = '';
     // Same bar as the picks card: the list's progress is a line you can read at
     // a glance from across the aisle instead of arithmetic on "7 of 19".
@@ -2692,13 +2689,6 @@
     // The switch is the card's summary as well as its filter: it carries the
     // count of each side, so "3 to buy / 2 have" is readable without reading
     // the list. Everything occasional sits behind the ONE ⋯.
-    function seg(kind, label, count) {
-      return '<button type="button" class="hnp-shop-seg" data-hnp-shop-view="' + kind + '"' +
-        ' aria-pressed="' + (view === kind ? 'true' : 'false') + '">' +
-        '<span class="hnp-shop-seg-lbl">' + _esc(label) + '</span>' +
-        '<span class="hnp-shop-seg-n">' + count + '</span>' +
-      '</button>';
-    }
     function menuRadio(attr, value, ico, label, checked) {
       return '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
         ' aria-checked="' + (checked ? 'true' : 'false') + '" ' + attr + '="' + value + '">' +
@@ -2737,14 +2727,10 @@
             : '') +
         '</div>' +
       '</span>';
-    var shopBar =
-      '<div class="hnp-shop-bar">' +
-        '<div class="hnp-shop-switch" role="group" aria-label="' +
-          _esc(_t('panel.hydrationNutrition.shopViewAria', 'Which items to show')) + '">' +
-          seg('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), buy.length) +
-          seg('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), have.length) +
-        '</div>' + shopMenu +
-      '</div>';
+    // The ⋯ IS the card's control row now: with the list shown as two columns
+    // there is nothing left to switch, so the occasional actions (grouping,
+    // layout, copy/export/import, mark-all, start-over) live in the head.
+    meta = shopMenu;
     /**
      * One item. On the LIST the icon + name is a TOGGLE for "I have this"
      * (tick it by tapping the item, not by aiming at a 30px pill at the far
@@ -2831,75 +2817,97 @@
       '</div>';
     }
 
-    // ── The list, grouped ──────────────────────────────────────────────────
-    // Both groupings run over the SAME visible set, so switching one never
-    // changes what is on the list — only the order it is read in. Aisle order
-    // is the walk; meal order keeps the plan's own order, and an item added by
-    // hand (no meal to name) gets a group of its own.
-    var groups = [];
-    var groupOf = {};
-    for (var v = 0; v < visible.length; v++) {
-      var vis = visible[v];
-      var gKey;
-      var gIco;
-      var gName;
-      if (grouped === 'meal') {
-        gKey = (vis.extra || !vis.meal) ? '__extra' : vis.meal;
-        gIco = gKey === '__extra' ? '✎' : '🍽️';
-        gName = gKey === '__extra'
-          ? _t('panel.hydrationNutrition.shopExtraTag', 'Added by you')
-          : vis.meal;
-      } else {
-        gKey = _aisleOf(vis.label);
-        gIco = _AISLE_ICON[gKey] || _AISLE_ICON.other;
-        gName = _aisleName(gKey);
+    // ── One column, grouped ────────────────────────────────────────────────
+    // Both columns run over the SAME rows split by ownership, so a column is a
+    // filter over the list and never a second list. Grouping and layout are
+    // shared, so switching one never changes what is on the list — only the
+    // order it is read in. Aisle order is the walk; meal order keeps the plan's
+    // own order, and an item added by hand (no meal to name) gets a group of
+    // its own.
+    function columnItemsHtml(list, rowState) {
+      var groups = [];
+      var groupOf = {};
+      for (var v = 0; v < list.length; v++) {
+        var vis = list[v];
+        var gKey;
+        var gIco;
+        var gName;
+        if (grouped === 'meal') {
+          gKey = (vis.extra || !vis.meal) ? '__extra' : vis.meal;
+          gIco = gKey === '__extra' ? '✎' : '🍽️';
+          gName = gKey === '__extra'
+            ? _t('panel.hydrationNutrition.shopExtraTag', 'Added by you')
+            : vis.meal;
+        } else {
+          gKey = _aisleOf(vis.label);
+          gIco = _AISLE_ICON[gKey] || _AISLE_ICON.other;
+          gName = _aisleName(gKey);
+        }
+        if (!groupOf[gKey]) {
+          groupOf[gKey] = { name: gName, icon: gIco, items: [] };
+          groups.push(gKey);
+        }
+        groupOf[gKey].items.push(vis);
       }
-      if (!groupOf[gKey]) {
-        groupOf[gKey] = { name: gName, icon: gIco, items: [] };
-        groups.push(gKey);
+      if (grouped === 'aisle') {
+        // The walk, not the recipe: a shopper visits the aisles in one order.
+        groups = _AISLE_ORDER.filter(function (k) { return !!groupOf[k]; });
       }
-      groupOf[gKey].items.push(vis);
-    }
-    if (grouped === 'aisle') {
-      // The walk, not the recipe: a shopper visits the aisles in one order.
-      groups = _AISLE_ORDER.filter(function (k) { return !!groupOf[k]; });
-    }
-    var listHtml = '';
-    for (var gi = 0; gi < groups.length; gi++) {
-      var grp = groupOf[groups[gi]];
-      var rowState = view === 'have' ? 'owned' : 'need';
-      listHtml += '<div class="hnp-shop-group">' +
-        '<span class="hnp-shop-group-ico" aria-hidden="true">' + grp.icon + '</span>' +
-        '<span class="hnp-shop-group-name">' + _esc(grp.name) + '</span>' +
-        '<span class="hnp-shop-group-count">' + grp.items.length + '</span></div>' +
-        (grid
-          ? '<div class="hnp-shop-grid">' + grp.items.map(function (x) { return tile(x, rowState); }).join('') + '</div>'
-          : grp.items.map(function (x) { return row(x, rowState); }).join(''));
+      var html = '';
+      for (var gi = 0; gi < groups.length; gi++) {
+        var grp = groupOf[groups[gi]];
+        html += '<div class="hnp-shop-group">' +
+          '<span class="hnp-shop-group-ico" aria-hidden="true">' + grp.icon + '</span>' +
+          '<span class="hnp-shop-group-name">' + _esc(grp.name) + '</span>' +
+          '<span class="hnp-shop-group-count">' + grp.items.length + '</span></div>' +
+          (grid
+            ? '<div class="hnp-shop-grid">' + grp.items.map(function (x) { return tile(x, rowState); }).join('') + '</div>'
+            : grp.items.map(function (x) { return row(x, rowState); }).join(''));
+      }
+      return html;
     }
 
-    // ── The two empty views say different things ───────────────────────────
-    // "To buy" with nothing left is a DONE list (with the one undo it needs);
-    // "I have it" with nothing on it is a hint that names the action that
-    // fills it. Neither state is a blank card.
-    var body = shopBar + progress;
-    if (!visible.length) {
-      body += view === 'have'
-        ? '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.pantryEmpty', 'Nothing here yet — tap an item under “To buy” and it moves here, off the list.')) + '</div>'
-        : '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
-            _esc(_t('panel.hydrationNutrition.shopAllDone', 'You have everything on this list.')) +
-            '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
-              _esc(_t('panel.hydrationNutrition.shopReset', 'Start the list over')) + '</button></div>';
-    } else {
-      body += listHtml;
-      // The footnote explains the action that is ON the shelf rows, so it
-      // belongs to that view alone — on "To buy" it would explain a button
-      // that is not there.
-      if (view === 'have') {
-        body += '<div class="hnp-footnote hnp-footnote--inset">' +
-          _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) +
-          '</div>';
-      }
+    // ── The two columns ────────────────────────────────────────────────────
+    // Side by side and both open: "what is left to get" and "what I already
+    // have" are two halves of one fact, and a segmented switch put one of them
+    // behind a tap. Each column states its own count, so the pair is the
+    // summary as well as the list.
+    function columnHtml(kind, label, ico, count, contentHtml) {
+      return '<div class="hnp-shop-col hnp-shop-col--' + kind + '" data-hnp-shop-col="' + kind + '"' +
+        ' role="group" aria-label="' + _esc(label + ' · ' + String(count)) + '">' +
+        '<div class="hnp-shop-col-head">' +
+          '<span class="hnp-shop-col-ico" aria-hidden="true">' + ico + '</span>' +
+          '<span class="hnp-shop-col-name">' + _esc(label) + '</span>' +
+          '<span class="hnp-shop-col-n">' + count + '</span>' +
+        '</div>' +
+        contentHtml +
+      '</div>';
     }
+
+    // ── The two empty columns say different things ─────────────────────────
+    // "To buy" with nothing left is a DONE list (with the one undo it needs);
+    // "I have it" with nothing in it is a hint that names the action that
+    // fills it. Neither column is blank.
+    var buyBody = buy.length
+      ? columnItemsHtml(buy, 'need')
+      : '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
+          _esc(_t('panel.hydrationNutrition.shopAllDone', 'You have everything on this list.')) +
+          '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
+            _esc(_t('panel.hydrationNutrition.shopReset', 'Start the list over')) + '</button></div>';
+    var haveBody = have.length
+      ? columnItemsHtml(have, 'owned') +
+        // The footnote explains the action that is ON the shelf rows, so it
+        // belongs to that column alone.
+        '<div class="hnp-footnote hnp-footnote--inset">' +
+          _esc(_t('panel.hydrationNutrition.ownNote', '“I own this” keeps an item off the list for this trip only — put it back any time.')) +
+          '</div>'
+      : '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.pantryEmpty', 'Nothing here yet — tap an item under “To buy” and it moves here, off the list.')) + '</div>';
+
+    var body = progress +
+      '<div class="hnp-shop-cols">' +
+        columnHtml('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), '🛒', buy.length, buyBody) +
+        columnHtml('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), '✅', have.length, haveBody) +
+      '</div>';
     return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta, body);
   }
 
@@ -4346,14 +4354,8 @@
         return;
       }
       // ── The shopping card's own controls ────────────────────────────────
-      // Which slice is shown, how it is ordered, how it is laid out. All three
-      // are VIEW state: nothing here writes a trip, a pick or a shelf.
-      var shopViewBtn = target.closest('[data-hnp-shop-view]');
-      if (shopViewBtn) {
-        var nextView = shopViewBtn.getAttribute('data-hnp-shop-view') === 'have' ? 'have' : 'buy';
-        if (nextView !== _shopView) { _shopView = nextView; refresh(); }
-        return;
-      }
+      // How the list is ordered and laid out. Both are VIEW state: nothing here
+      // writes a trip, a pick or a shelf.
       var shopGroupBtn = target.closest('[data-hnp-shop-groupby]');
       if (shopGroupBtn) {
         var nextGrouping = shopGroupBtn.getAttribute('data-hnp-shop-groupby') === 'meal' ? 'meal' : 'aisle';
@@ -4425,9 +4427,6 @@
             if (resetPantry[it.key]) resetStore.setPantryItem(tripKey, it.key, false);
           });
         });
-        // Starting over means SHOPPING, so the card lands on the list you are
-        // about to walk instead of on the (now empty) shelf view.
-        _shopView = 'buy';
         refresh();
         return;
       }
