@@ -683,7 +683,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(packBtn).not.toHaveClass(/is-packed/);
   });
 
-  test('the pack verdict for the plan’s derived rows paints, and is read-only', async ({ page }) => {
+  test('the pack verdict for the plan’s derived rows paints, and its chip flips the mode', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
@@ -698,10 +698,19 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(strip.locator('.hnp-pack-chip')).toHaveText('AUTO');
     await expect(strip.locator('.hnp-pack-note')).toContainText(/Already added · \d of 3 packed/);
 
-    // A READER: the mode switch belongs to the planner, so this card carries no
-    // control that could disagree with it (a dead-looking chip was the old bug
-    // waiting to happen).
-    expect(await strip.locator('button').count(), 'no control inside the verdict').toBe(0);
+    // The chip is a CONTROL (user request: it was a label that could not switch
+    // anything). It flips the mode through the pack's own seam and persists the
+    // choice on the owner's key — not a second copy of the state.
+    const chip = strip.locator('[data-hnp-pack-mode]');
+    await expect(chip).toHaveText('AUTO');
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await chip.click();
+    await expect(chip).toHaveText('MANUAL');
+    await expect(chip).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => localStorage.getItem('htfp_pack_mode')),
+      'the choice is persisted on GearPackCore\u2019s own key').toBe('MANUAL');
+    await expect(strip.locator('.hnp-pack-note'), 'the verdict follows the mode')
+      .toContainText(/In your checklist/);
   });
 
   test('the plan scopes to cold-soak or hot, and each row says which', async ({ page }) => {
