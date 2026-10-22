@@ -859,6 +859,75 @@ async function runTests() {
       'and toggling back restores it on the same key');
   });
 
+  // A rename in the Gear Edit Dialog is a PERSISTED-KEY change, not a label:
+  // every pack map is keyed by item name, and the manual list only draws rows
+  // the checklist names. Left behind, the old key did not just show a stale
+  // label — the row, its tick, its Counts-As, its used state and the weight the
+  // user typed all disappeared at the next render (TODO report: edit an item in
+  // the dialog, come back, the checklist row is not updated).
+  await tester.group('gearPackChecklistMutation `rename`: every name-keyed map moves with the item', (t) => {
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket \uD83E\uDDE5': true, Tent: true }),
+      'td_gear_worn_state': JSON.stringify({ 'Puffy Jacket \uD83E\uDDE5': true }),
+      'td_gear_used_state': JSON.stringify({ 'Puffy Jacket \uD83E\uDDE5': true }),
+      'td_gear_pack_weight_overrides': JSON.stringify({ 'Puffy Jacket \uD83E\uDDE5': 420 }),
+      'td_gear_packed_missing': JSON.stringify({ 'Puffy Jacket \uD83E\uDDE5': { cat: 'Clothing', wt: 400 } }),
+    };
+    const lastApiResult = { totalList: [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 400 },
+      { name: 'Tent', category: 'Shelter', weight: 1200 },
+    ] };
+    const { api, storage: store } = buildCore({ storage, lastApiResult });
+
+    const renamed = api.gearPackChecklistMutation('rename', {
+      name: 'Puffy Jacket', newName: 'Down Jacket',
+    });
+    t.assert(renamed.changed === true && renamed.renamed === true,
+      'a rename that moves a checklist entry reports the pack as changed');
+    t.assert(api._getPackedState()['Down Jacket'] === true
+      && api._getPackedState()['Puffy Jacket \uD83E\uDDE5'] === undefined,
+      'the checklist entry moves to the new name and the old spelling is gone');
+    t.assert(api._packedKeyHas(api._packedKeySet(api._getPackedState()), 'Down Jacket') === true,
+      'the renamed row still reads as packed everywhere');
+    t.assert(api._getWornState()['Down Jacket'] === true
+      && api._getUsedState()['Down Jacket'] === true
+      && api._getWeightOverrides()['Down Jacket'] === 420
+      && !!api._getGhostPacked()['Down Jacket'],
+      'Counts-As, used state, the weight override and the ghost row all follow the rename');
+    t.assert(store['td_gear_worn_state'].indexOf('Down Jacket') !== -1
+      && store['td_gear_used_state'].indexOf('Down Jacket') !== -1
+      && store['td_gear_pack_weight_overrides'].indexOf('Down Jacket') !== -1
+      && store['td_gear_packed_missing'].indexOf('Down Jacket') !== -1,
+      'and every one of those maps is persisted, not just updated in memory');
+    const planRow = (renamed.planItems || []).filter(function (r) {
+      return r && (r.name || r.item) === 'Down Jacket';
+    })[0];
+    t.assert(!!planRow, 'the trip-side plan row is renamed too, so the row is not drawn twice');
+
+    // An entry already stored under the NEW name wins: an edit is not a place to
+    // overwrite a decision the user made about the name they are renaming to.
+    const both = buildCore({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false, 'Down Jacket': true }),
+      },
+      lastApiResult: { totalList: [] },
+    });
+    both.api.gearPackChecklistMutation('rename', { name: 'Puffy Jacket', newName: 'Down Jacket' });
+    t.assert(both.api._getPackedState()['Down Jacket'] === true
+      && both.api._getPackedState()['Puffy Jacket'] === undefined,
+      'renaming onto a name that already has an entry keeps that entry and drops the old one');
+
+    // A case/punctuation-only edit is the SAME row: nothing to migrate.
+    const same = buildCore({
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }) },
+      lastApiResult: { totalList: [] },
+    });
+    const before = same.storage['td_gear_checklist'];
+    const noop = same.api.gearPackChecklistMutation('rename', { name: 'Puffy Jacket', newName: 'puffy jacket' });
+    t.assert(noop.changed === false && same.storage['td_gear_checklist'] === before,
+      'a rename that only changes case or punctuation changes nothing and writes nothing');
+  });
+
   // `_getWornState` read the raw JSON with no type guard while its sibling
   // `_getUsedState` guards, and `_setWornState` writes through it in strict
   // mode — so a non-object value made a "Counts-As" click throw a TypeError out

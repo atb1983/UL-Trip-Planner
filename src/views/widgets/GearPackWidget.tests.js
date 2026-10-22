@@ -9923,6 +9923,66 @@ async function runTests() {
       'full-details tap opens the item modal with the item payload');
   });
 
+  // Reported: "I change some data using the gear edit dialog, save and go back
+  // to the gear checklist panel … the row is not updated." The dialog saves on
+  // the SERVER; every pack row is drawn from the LOCAL closet, so re-mounting
+  // alone re-read the same stale cache. A rename is worse than a stale label —
+  // the checklist is keyed by name, and the manual list only draws rows it
+  // names — so the entries must move BEFORE the re-read.
+  await tester.group('Gear Edit Dialog save: the pack re-reads the closet and a rename keeps the row', async (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }]),
+      },
+    });
+    const rpcCalls = [];
+    sb.sandbox.window.API = {
+      rpc: function (method) {
+        rpcCalls.push(method);
+        if (method === 'getGearLibraryFull') {
+          return Promise.resolve([{ name: 'Down Jacket', category: 'Clothing', weight: 450 }]);
+        }
+        return Promise.resolve({ success: true });
+      },
+    };
+    let saveCallback = null;
+    sb.sandbox.window.globalShowEditGearModal = function (data, onSave) { saveCallback = onSave; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-edit]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+        },
+      },
+    });
+    t.assert(typeof saveCallback === 'function',
+      'the pack hands the dialog a save callback (otherwise the row cannot refresh)');
+
+    // The user renamed the item in the dialog: the checklist entry follows it.
+    if (typeof saveCallback === 'function') {
+      saveCallback({ item: 'Down Jacket', category: 'Clothing', weight: 450 });
+    }
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Down Jacket'] === true && checklist['Puffy Jacket'] === undefined,
+      'a rename moves the checklist entry, so the edited row stays in the pack');
+
+    await new Promise(function (r) { setTimeout(r, 0); });
+    t.assert(rpcCalls.indexOf('getGearLibraryFull') !== -1,
+      'the save re-reads the closet instead of re-drawing the stale cache');
+    // With no `gearClosetStore` in this sandbox the re-read lands on the
+    // in-memory closet the mount draws from (in the app it is the store's
+    // `write`, which sets that same global AND both storage keys).
+    const closetJson = JSON.stringify(sb.sandbox.window.cachedGearItems || [])
+      + '|' + String(sb.storage['td_gear_closet'] || '');
+    t.assert(closetJson.indexOf('Down Jacket') !== -1,
+      'and the re-read lands in the closet the row is drawn from');
+  });
+
   await tester.group('V3 parity: group-header ✚ prefills quick-add with the category', (t) => {
     const sb = buildSandbox({
       storage: {
