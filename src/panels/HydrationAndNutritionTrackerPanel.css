@@ -110,6 +110,24 @@
    item's MIN-content, so a long meal name sized the track (MEASURED: 390.5px
    track in a 292px card) and the row overflowed the panel. */
 .hnp-ideas{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+/* ── Batch selection ────────────────────────────────────────────────────────
+   A real checkbox per row (keyboard + native AT) and a bar that appears once
+   something is ticked. The 30×44 label is the hit area; the 18px box is the
+   visual. The bar is DOM-only until an action runs, so ticking never repaints
+   the card (and never takes focus from the box the user just pressed). */
+.hnp-pick-bar{display:flex;align-items:center;gap:6px;margin:0 0 8px;padding:6px 8px;border:1px solid rgba(56,189,248,.28);border-radius:10px;background:rgba(56,189,248,.08)}
+.hnp-pick-bar[hidden]{display:none}
+.hnp-pick-count{flex:1 1 auto;min-width:0;font:800 10.5px/1.2 Sora,Inter,sans-serif;color:#bae6fd}
+.hnp-pick-bar .hnp-btn{min-height:32px;font-size:10.5px}
+.hnp-pick-remove[disabled]{opacity:.45;cursor:not-allowed}
+.hnp-pick-clear{width:30px;height:32px;padding:0;margin:0;border:0;border-radius:8px;background:transparent;color:var(--text-tertiary,#64748b);font:800 13px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-pick-clear:hover{background:rgba(255,255,255,.06);color:var(--text-primary,#f8fafc)}
+.hnp-pick-clear:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-idea-pick{display:grid;place-items:center;flex:0 0 auto;width:30px;min-height:44px;margin:0;cursor:pointer}
+.hnp-idea-pick input[type="checkbox"]{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent,#06b6d4)}
+.hnp-idea-pick input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:3px}
+.hnp-idea.is-pick-checked .hnp-idea-main{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.08)}
+
 /* Two sibling buttons, never nested: the row SELECTS the meal into the details
    pane, the ＋ quick-adds it to this trip. */
 /* The row is TWO lines INSIDE one container (`hnp-idea-row`): the controls and

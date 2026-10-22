@@ -2057,6 +2057,82 @@
    * with the day it belongs to. `hidden` is the dismissal map, read once by
    * `_slotsHtml` and passed down.
    */
+  /**
+   * The batch-selection bar above the plan's meal rows.
+   *
+   * Hidden until a row's checkbox is ticked (the DOM holds the selection).
+   * "Add selected" is the ＋ action applied to every ticked row; "Remove
+   * selected" zeros the trip's servings for them, and is disabled while none of
+   * the ticked meals is actually in the plan — a remove button with nothing to
+   * remove is a control that does nothing (user request: select a few meals and
+   * either add or remove them).
+   */
+  function _pickBarHtml() {
+    return '<div class="hnp-pick-bar" data-hnp-pick-bar hidden>' +
+      '<span class="hnp-pick-count" data-hnp-pick-count aria-live="polite"></span>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pick-add" data-hnp-pick-add="1">' +
+        _esc(_t('panel.hydrationNutrition.addSelected', 'Add selected')) + '</button>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pick-remove" data-hnp-pick-remove="1">' +
+        _esc(_t('panel.hydrationNutrition.removeSelected', 'Remove selected')) + '</button>' +
+      '<button type="button" class="hnp-pick-clear" data-hnp-pick-clear="1" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.clearSelection', 'Clear selection')) + '" title="' +
+        _esc(_t('panel.hydrationNutrition.clearSelection', 'Clear selection')) + '">✕</button>' +
+      '</div>';
+  }
+
+  /** The ticked meal ids, in DOM order (the plan's own order). */
+  function _checkedPickIds(slotEl) {
+    var ids = [];
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return ids;
+    var boxes = slotEl.querySelectorAll('[data-hnp-pick]');
+    for (var i = 0; i < boxes.length; i++) {
+      if (!boxes[i] || !boxes[i].checked) continue;
+      var id = boxes[i].getAttribute('data-hnp-pick');
+      if (id) ids.push(id);
+    }
+    return ids;
+  }
+
+  /** Repaint the selection bar's count + Remove availability without a full re-render. */
+  function _syncPickBar(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var bar = slotEl.querySelector('[data-hnp-pick-bar]');
+    var ids = _checkedPickIds(slotEl);
+    if (bar) {
+      bar.hidden = ids.length === 0;
+      var countEl = bar.querySelector ? bar.querySelector('[data-hnp-pick-count]') : null;
+      if (countEl) {
+        countEl.textContent = _t('panel.hydrationNutrition.selectedCount', '{n} selected')
+          .replace('{n}', String(ids.length));
+      }
+      var removeBtn = bar.querySelector ? bar.querySelector('[data-hnp-pick-remove]') : null;
+      if (removeBtn) {
+        var selected = null;
+        var M = _meals();
+        if (M && typeof M.getSelection === 'function') {
+          try { selected = M.getSelection(_tripKey()) || {}; } catch (_) { selected = null; }
+        }
+        var anyPicked = false;
+        if (selected) {
+          for (var i = 0; i < ids.length; i++) {
+            if (Number(selected[ids[i]]) > 0) { anyPicked = true; break; }
+          }
+        }
+        removeBtn.disabled = !anyPicked;
+      }
+    }
+    // The row reads as selected, not only its 18px box.
+    if (typeof slotEl.querySelectorAll === 'function') {
+      var rows = slotEl.querySelectorAll('.hnp-idea[data-hnp-meal-row]');
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        if (!row || !row.classList) continue;
+        var box = row.querySelector ? row.querySelector('[data-hnp-pick]') : null;
+        row.classList.toggle('is-pick-checked', !!(box && box.checked));
+      }
+    }
+  }
+
   function _slotListHtml(plan, rotate, dayIndex, hidden, pantry, chosen) {
     var off = hidden || {};
     var slotNames = {
@@ -2069,9 +2145,12 @@
       close: _t('panel.hydrationNutrition.fitClose', 'close'),
       stretch: _t('panel.hydrationNutrition.fitStretch', 'off target')
     };
+    // The batch bar belongs to the ONE list (not the day view, where "add"
+    // would have to choose a day for every row).
     var h = '';
     var hotIdea = false;
     var dayTag = (dayIndex === null || dayIndex === undefined) ? null : Number(dayIndex);
+    if (dayTag === null) h += _pickBarHtml();
     // The add controls render in BOTH states. With no trip they write to the
     // draft's "no trip yet" key — the scenario IS a trip you can pack for, which
     // is why the no-trip state has the same picks card and shopping list.
@@ -2245,6 +2324,16 @@
             // because the pantry chip is a control of its own — a button inside
             // the row button would nest two actions in one tap.
             '<div class="hnp-idea-row">' +
+              // One box per ROW, for acting on several meals at once. It is a
+              // real checkbox (keyboard + AT native) and states the meal it
+              // selects; the label supplies the 44px-high hit area without
+              // widening the row.
+              (dayTag === null
+                ? '<label class="hnp-idea-pick" title="' + _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
+                    '<input type="checkbox" data-hnp-pick="' + _esc(meal.id) + '" aria-label="' +
+                      _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
+                  '</label>'
+                : '') +
               '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
                 ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
                 // The accessible name carries the states a screen reader would
@@ -4015,6 +4104,38 @@
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
 
+      // ── Batch selection: act on every ticked meal at once ────────────────
+      // The DOM holds the selection (a checkbox is the user's answer), so these
+      // read the rows at click time. Add is the ＋ action applied per row; Remove
+      // zeroes the trip's servings, which is the SAME write the steppers use.
+      if (target.closest('[data-hnp-pick-clear]')) {
+        var clearBoxes = slotEl.querySelectorAll('[data-hnp-pick]');
+        for (var cbi = 0; cbi < clearBoxes.length; cbi++) {
+          if (clearBoxes[cbi]) clearBoxes[cbi].checked = false;
+        }
+        _syncPickBar(slotEl);
+        return;
+      }
+      if (target.closest('[data-hnp-pick-add]') || target.closest('[data-hnp-pick-remove]')) {
+        var batchIds = _checkedPickIds(slotEl);
+        var batchStore = _meals();
+        if (!batchIds.length || !batchStore) return;
+        var removing = !!target.closest('[data-hnp-pick-remove]');
+        var chosenNow = {};
+        try { chosenNow = batchStore.getSelection(tripKey) || {}; } catch (_) { chosenNow = {}; }
+        withStore(function () {
+          for (var bi = 0; bi < batchIds.length; bi++) {
+            var next = removing
+              ? 0
+              : Math.min(99, Number(chosenNow[batchIds[bi]] || 0) + 1);
+            batchStore.setSelectionCount(tripKey, batchIds[bi], next);
+          }
+        });
+        for (var wi = 0; wi < batchIds.length; wi++) _syncPackWeight(batchIds[wi]);
+        refresh();
+        return;
+      }
+
       // Fold/unfold one card IN PLACE: no repaint, so the reader's scroll
       // position and focus stay where they are. `_cardCollapsed` is what the
       // next render reads, so the fold survives the store writes that follow.
@@ -4593,6 +4714,13 @@
     var onChange = function (event) {
       var target = event && event.target;
       if (!target || typeof target.closest !== 'function') return;
+      // A ticked row only changes the SELECTION bar (count + Remove availability).
+      // Repainting the whole card here would steal focus from the checkbox the
+      // user just pressed, so the state lives in the DOM until an action runs.
+      if (target.closest('[data-hnp-pick]')) {
+        _syncPickBar(slotEl);
+        return;
+      }
       var servings = target.closest('[data-hnp-servings]');
       if (servings) {
         var servingsId = servings.getAttribute('data-hnp-servings');

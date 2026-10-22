@@ -1288,6 +1288,47 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(shop.locator('.hnp-row--shop'), 'and not printed twice').toHaveCount(0);
   });
 
+  test('meal rows can be selected and added or removed as a batch', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanel(page);
+
+    // The box is a real checkbox and the selection is the DOM's: ticking two
+    // rows must not repaint the card (that would steal focus from the box).
+    const bar = page.locator('[data-hnp-pick-bar]');
+    await expect(bar, 'the bar is hidden until something is ticked').toBeHidden();
+    const boxes = page.locator('.hnp-idea-pick input[data-hnp-pick]');
+    await expect(boxes.first()).toBeVisible();
+    const ids = await page.evaluate(() => Array.from(document.querySelectorAll('.hnp-idea-pick input[data-hnp-pick]'))
+      .slice(0, 2).map((el) => el.getAttribute('data-hnp-pick')));
+    expect(ids.length).toBe(2);
+    await page.locator('[data-hnp-pick="' + ids[0] + '"]').check();
+    await page.locator('[data-hnp-pick="' + ids[1] + '"]').check();
+    await expect(bar).toBeVisible();
+    await expect(bar.locator('[data-hnp-pick-count]')).toHaveText('2 selected');
+    // The row reads as selected, not only its 18px box.
+    await expect(page.locator('.hnp-idea-row:has([data-hnp-pick="' + ids[0] + '"])').locator('..'))
+      .toHaveClass(/is-pick-checked/);
+
+    const countsOf = (wanted) => page.evaluate((w) => {
+      const doc = JSON.parse(localStorage.getItem('td_meal_library') || '{}');
+      const key = window.MealLibrary.surfaceTripKey(window.tdReadCreatedDraft());
+      const sel = (doc.selection || {})[key] || {};
+      return w.map((id) => Number(sel[id]) || 0);
+    }, wanted);
+    const before = await countsOf(ids);
+
+    await bar.locator('[data-hnp-pick-add]').click();
+    await expect.poll(() => countsOf(ids)).toEqual(before.map((n) => n + 1));
+
+    // Remove is the same per-row write with a zero: tick the same two again and
+    // they leave the plan (the card repaints, so the boxes are fresh nodes).
+    await page.locator('[data-hnp-pick="' + ids[0] + '"]').check();
+    await page.locator('[data-hnp-pick="' + ids[1] + '"]').check();
+    await expect(bar.locator('[data-hnp-pick-remove]')).toBeEnabled();
+    await bar.locator('[data-hnp-pick-remove]').click();
+    await expect.poll(() => countsOf(ids)).toEqual([0, 0]);
+  });
+
   test('the compact widget states the same meal progress as the panel', async ({ page }) => {
     // The food half used to be invisible outside the panel: the card named water
     // and a fuel target, never the meals the user had picked. It now reads the
