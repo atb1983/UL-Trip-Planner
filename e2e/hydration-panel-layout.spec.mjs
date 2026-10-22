@@ -1065,23 +1065,24 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('#hnp-tab-shop .hnp-progress'), 'the list states its progress').toBeVisible();
 
     const shop = page.locator('#hnp-tab-shop .hnp-card--shop');
-    const first = shop.locator('.hnp-shop-main').first();
+    const first = shop.locator('[data-hnp-shop-col="buy"] .hnp-shop-main').first();
     await expect(first).toHaveAttribute('aria-pressed', 'false');
     const name = (await first.locator('.hnp-row-name').innerText()).split('\n')[0].trim();
+    // Both columns are open beside each other: the tick moves the row across
+    // instead of switching which half of the list is on screen.
+    await expect(shop.locator('[data-hnp-shop-col="buy"]')).toBeVisible();
+    await expect(shop.locator('[data-hnp-shop-col="have"]')).toBeVisible();
     await first.click();
     // Ticking a row IS owning it: there is no separate bought state, so the row
-    // leaves "To buy" and joins the "I have it" view — one row, one home.
-    await expect(shop.locator('.hnp-row', { hasText: name }),
-      'the ticked item leaves the list').toHaveCount(0);
-    await expect(shop.locator('[data-hnp-shop-view="have"] .hnp-shop-seg-n'),
-      'the switch counts it on the shelf side').toHaveText('1');
+    // leaves "To buy" and joins "I have it" — one row, one home.
+    await expect(shop.locator('[data-hnp-shop-col="buy"] .hnp-row', { hasText: name }),
+      'the ticked item leaves the buy column').toHaveCount(0);
+    await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-shop-col-n'),
+      'the shelf column counts it').toHaveText('1');
     const caption = await page.locator('#hnp-tab-shop .hnp-card--shop .hnp-progress-meta').innerText();
     expect(caption, 'the bar counts what is owned of the total').toMatch(/1\s*\/\s*2/);
-    // …and it is really there, behind the other view.
-    await shop.locator('[data-hnp-shop-view="have"]').click();
-    await expect(shop.locator('.hnp-row', { hasText: name }),
+    await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-row', { hasText: name }),
       'and it is on the “I have it” list').toHaveCount(1);
-    await shop.locator('[data-hnp-shop-view="buy"]').click();
   });
 
   test('the pantry answers “can I make this?” on the plan row', async ({ page }) => {
@@ -1101,7 +1102,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const oats = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Rolled oats' }).first();
     // The row itself is also a tick target, so aim at the labelled pill.
     await oats.locator('.hnp-row-acts [data-hnp-own]').click();
-    await expect(page.locator('#hnp-tab-shop [data-hnp-shop-view="have"] .hnp-shop-seg-n'),
+    await expect(page.locator('#hnp-tab-shop [data-hnp-shop-col="have"] .hnp-shop-col-n'),
       'the item moves to “I have it”').toHaveText('1');
 
     // …and the plan row counts one fewer, without a reload: the chip and the
@@ -1214,11 +1215,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await esCtx.close();
   });
 
-  test('the Shopping tab is ONE card, and its controls fit a phone', async ({ page }) => {
-    // It used to be two columns — the list and a Pantry card of the same items,
+  test('the Shopping tab is ONE card, and its columns fit a phone', async ({ page }) => {
+    // It used to be two cards — the list and a Pantry card of the same items,
     // which read as two lists that disagreed. One card now, with To buy | I
-    // have it as views; only a browser can measure that the control row, the
-    // progress bar and its caption actually fit one line.
+    // have it as two columns of the same rows; only a browser can measure that
+    // they sit side by side on a wide sheet, stack on a phone, and that the
+    // progress bar and its caption fit one line.
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
     await page.locator('[data-hnp-tab="shop"]').click();
@@ -1234,7 +1236,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
         shop: r(shop), panel: r(panel),
         bar: r(shop.querySelector('.hnp-progress')),
         cap: r(shop.querySelector('.hnp-progress-meta')),
-        seg: r(shop.querySelector('.hnp-shop-seg')),
+        cols: [...shop.querySelectorAll('.hnp-shop-col')].map(r),
         more: r(shop.querySelector('[data-hnp-more-toggle]')),
         overflow: panel.scrollWidth - panel.clientWidth,
       };
@@ -1245,8 +1247,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(wide.pantry, 'and no Pantry card').toBe(false);
     expect(wide.shop.w, 'the card fills the sheet instead of leaving a column empty')
       .toBeGreaterThan(wide.panel.w - 40);
-    expect(wide.more.left, 'the ⋯ closes the control row')
-      .toBeGreaterThan(wide.seg.right);
+    expect(wide.cols.length, 'To buy and I have it are both open').toBe(2);
+    expect(wide.cols[0].right, 'side by side, not stacked')
+      .toBeLessThanOrEqual(wide.cols[1].left);
+    expect(Math.abs(wide.cols[0].top - wide.cols[1].top), 'tops aligned').toBeLessThanOrEqual(2);
+    expect(wide.more.top, 'the ⋯ sits in the card head, above the columns')
+      .toBeLessThan(wide.cols[0].top);
     expect(Math.abs(wide.bar.top + wide.bar.h / 2 - (wide.cap.top + wide.cap.h / 2)),
       'the bar and its caption share one line').toBeLessThanOrEqual(4);
     expect(wide.overflow).toBeLessThanOrEqual(1);
@@ -1254,9 +1260,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.waitForTimeout(400);
     const narrow = await measure();
-    expect(narrow.more.top, 'the switch and the ⋯ stay on one line')
-      .toBeLessThan(narrow.seg.bottom);
-    expect(narrow.seg.top).toBeLessThan(narrow.more.bottom);
+    expect(narrow.cols.length, 'both columns still render').toBe(2);
+    expect(narrow.cols[1].top, 'a phone stacks them instead of squeezing')
+      .toBeGreaterThanOrEqual(narrow.cols[0].bottom);
+    expect(narrow.more.top).toBeLessThan(narrow.cols[0].top);
     expect(narrow.bar.w, 'the track is still a readable length').toBeGreaterThan(80);
     expect(narrow.overflow, 'nothing runs off a phone').toBeLessThanOrEqual(1);
   });
@@ -1283,7 +1290,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     await toggle.click();
     await menu.locator('[data-hnp-shop-layout="grid"]').click();
-    await expect(shop.locator('.hnp-shop-grid')).toBeVisible();
+    await expect(shop.locator('.hnp-shop-grid').first()).toBeVisible();
     await expect(shop.locator('.hnp-shop-tile').first(), 'the same items, as tiles').toBeVisible();
     await expect(shop.locator('.hnp-row--shop'), 'and not printed twice').toHaveCount(0);
   });
