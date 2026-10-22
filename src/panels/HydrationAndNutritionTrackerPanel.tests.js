@@ -3029,6 +3029,73 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(toasts[0] && toasts[0][1] === 'error', 'as an error, not a success toast');
   });
 
+  tester.group('batch selection adds and removes several meals at once', (t) => {
+    // User request: "we are missing the checkbox, so the user can select a few
+    // meals and either add them or remove them". The selection lives in the DOM
+    // (ticking must not repaint the card and steal focus), and the actions apply
+    // the SAME per-row writes (setSelectionCount) to every ticked id.
+    const sel = { oat: 1, bar: 0 };
+    const lib = mkMealLibrary({
+      getSelection() { return sel; },
+      setSelectionCount(trip, id, n) { sel[id] = n; return true; },
+    });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: lib, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    t.assert(/data-hnp-pick="oat"/.test(html) && /data-hnp-pick="bar"/.test(html),
+      'every plan row carries a real checkbox naming its meal');
+    t.assert(html.indexOf('data-hnp-pick-bar') !== -1 && html.indexOf('data-hnp-pick-count') !== -1
+      && html.indexOf('data-hnp-pick-add') !== -1 && html.indexOf('data-hnp-pick-remove') !== -1,
+      'and the card carries the batch bar (count, add, remove, clear)');
+    t.assert(/aria-label="Select Oats &amp; nuts"/.test(html),
+      'the checkbox announces the meal it selects, not a bare "checkbox"');
+
+    // The DOM is the selection: two ticked boxes, read at click time.
+    const boxes = [
+      { checked: true, getAttribute: (k) => (k === 'data-hnp-pick' ? 'oat' : null) },
+      { checked: true, getAttribute: (k) => (k === 'data-hnp-pick' ? 'bar' : null) },
+      { checked: false, getAttribute: (k) => (k === 'data-hnp-pick' ? 'nope' : null) },
+    ];
+    slot.querySelectorAll = (s) => (s === '[data-hnp-pick]' ? boxes : []);
+    const clickTarget = (attr) => ({
+      closest: (s) => (s === '[' + attr + ']' ? { getAttribute: () => '1' } : null),
+    });
+    slot.clickHandler({ target: clickTarget('data-hnp-pick-add') });
+    t.assert(sel.oat === 2 && sel.bar === 1 && !('nope' in sel),
+      'Add selected adds one serving to each ticked meal, and only those (got ' + JSON.stringify(sel) + ')');
+
+    slot.clickHandler({ target: clickTarget('data-hnp-pick-remove') });
+    t.assert(sel.oat === 0 && sel.bar === 0,
+      'Remove selected zeroes the trip servings for the ticked meals (got ' + JSON.stringify(sel) + ')');
+
+    // The bar's own state: count + Remove availability, updated WITHOUT a repaint.
+    const countEl = { textContent: '' };
+    const removeBtn = { disabled: false };
+    const bar = {
+      hidden: true,
+      querySelector: (s) => (s === '[data-hnp-pick-count]' ? countEl
+        : (s === '[data-hnp-pick-remove]' ? removeBtn : null)),
+    };
+    slot.querySelector = (s) => (s === '[data-hnp-pick-bar]' ? bar : null);
+    sel.oat = 1; sel.bar = 0;
+    slot.handlers.change({ target: { closest: (s) => (s === '[data-hnp-pick]' ? { checked: true } : null) } });
+    t.assert(bar.hidden === false && countEl.textContent === '2 selected',
+      'ticking two rows shows the bar and states the count (got "' + countEl.textContent + '")');
+    t.assert(removeBtn.disabled === false, 'Remove is available because one ticked meal is in the plan');
+
+    sel.oat = 0;
+    slot.handlers.change({ target: { closest: (s) => (s === '[data-hnp-pick]' ? { checked: true } : null) } });
+    t.assert(removeBtn.disabled === true,
+      'and it disables itself when none of the ticked meals is in the plan (a remove with nothing to remove)');
+  });
+
   tester.group('the pack verdict for the derived rows reads the bridge, and offers no control', (t) => {
     // The strip is a READER: the mode switch lives in the full planner, so a
     // button here would be a second writer of a switch this card only mirrors.
