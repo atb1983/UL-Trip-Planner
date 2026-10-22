@@ -2481,9 +2481,12 @@
         ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
         : _t('panel.hydrationNutrition.chosenEmptyNoPlan', 'The meal plan could not be built, so there are no meal ideas to pick from yet.');
     // The verdict describes the PACK's rows, not the picks, so an empty
-    // picks list still states it — the plan already derived those rows.
+    // picks list still states it — the plan already derived those rows. It has
+    // to be PASSED here: this branch called `_cardHtml` without it, so a trip
+    // with nothing picked (the state the strip is most useful in — nothing is
+    // in the pack yet) rendered no verdict at all.
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan));
+      h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan), _panelPackSyncHtml());
   }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -2607,6 +2610,16 @@
           .replace('{packed}', String(sync.packed));
       var modeNote = _t('panel.hydrationNutrition.packModeNote',
         'AUTO keeps this checklist in step with the plan; MANUAL is yours to add.');
+      // The chip is a CONTROL, not a label (user report: "is not interactive I
+      // can't change from AUTO to manual and viceversa"). The mode belongs to
+      // GearPackCore (`htfp_pack_mode`), so the press asks the pack's bridge to
+      // flip it and to add the plan's derived rows when it becomes AUTO — the
+      // meaning of AUTO — rather than writing a second copy of the rule here.
+      var canFlip = typeof bridge.setPlanMode === 'function';
+      var chipLabel = _t('panel.hydrationNutrition.packModeAria',
+        'Gear Pack sync mode: {mode}. Click to switch to {next}.')
+        .replace('{mode}', auto ? 'AUTO' : 'MANUAL')
+        .replace('{next}', auto ? 'MANUAL' : 'AUTO');
       return '<div class="hnp-pack-sync">'
         + '<span class="hnp-pack-ico" aria-hidden="true">🎒</span>'
         + '<span class="hnp-pack-main">'
@@ -2614,8 +2627,13 @@
         + '<span class="hnp-pack-rows">' + _esc(names.join(' · ')) + '</span>'
         + '<span class="hnp-pack-note">' + _esc(line) + '</span>'
         + '</span>'
-        + '<span class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" title="' + _esc(modeNote) + '">'
-        + _esc(auto ? 'AUTO' : 'MANUAL') + '</span>'
+        + (canFlip
+          ? '<button type="button" class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" data-hnp-pack-mode="' + (auto ? 'MANUAL' : 'AUTO') + '"' +
+              ' aria-pressed="' + (auto ? 'true' : 'false') + '"' +
+              ' title="' + _esc(modeNote) + '" aria-label="' + _esc(chipLabel) + '">' +
+              _esc(auto ? 'AUTO' : 'MANUAL') + '</button>'
+          : '<span class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" title="' + _esc(modeNote) + '">' +
+              _esc(auto ? 'AUTO' : 'MANUAL') + '</span>')
         + '</div>';
     } catch (_) { /* no pack bridge → no strip */ }
     return '';
@@ -4673,6 +4691,33 @@
         var decStore = _meals();
         withStore(function () { decStore.setSelectionCount(tripKey, decId, Math.max(0, Number(decStore.getSelection(tripKey)[decId] || 0) - 1)); });
         _syncPackWeight(decId);
+        refresh();
+        return;
+      }
+      // The Gear Pack sync chip: flip AUTO ⇄ MANUAL through the pack's own
+      // seam. AUTO also asks it to add the plan's derived rows, because that is
+      // what AUTO promises; MANUAL only records the choice.
+      var modeBtn = target.closest('[data-hnp-pack-mode]');
+      if (modeBtn) {
+        var nextMode = modeBtn.getAttribute('data-hnp-pack-mode') === 'MANUAL' ? 'MANUAL' : 'AUTO';
+        var modeBridge = _packBridge();
+        var modeRows = _derivedPackRows() || [];
+        var applied = null;
+        if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
+          applied = modeBridge.setPlanMode(nextMode, modeRows.map(function (r) {
+            return {
+              name: r && r.name,
+              weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
+              category: r && r.category,
+              sub: r && r.sub,
+            };
+          }));
+        }
+        if (applied && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(nextMode === 'AUTO'
+            ? _t('panel.hydrationNutrition.packModeAutoToast', 'Gear Pack sync is AUTO — the plan keeps your checklist in step.')
+            : _t('panel.hydrationNutrition.packModeManualToast', 'Gear Pack sync is MANUAL — you add the rows yourself.'), 'success');
+        }
         refresh();
         return;
       }

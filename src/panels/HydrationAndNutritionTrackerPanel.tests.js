@@ -3125,7 +3125,7 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and it disables itself when none of the ticked meals is in the plan (a remove with nothing to remove)');
   });
 
-  tester.group('the pack verdict for the derived rows reads the bridge, and offers no control', (t) => {
+  tester.group('the pack verdict for the derived rows reads the bridge, and flips the mode through it', (t) => {
     // The strip is a READER: the mode switch lives in the full planner, so a
     // button here would be a second writer of a switch this card only mirrors.
     // It also has to paint at all — it read `window.GearPackCore` (nothing
@@ -3161,7 +3161,8 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(auto.indexOf('Already added · 1 of 3 packed') !== -1,
       'and the pack\u2019s own verdict (got ' + auto.slice(0, 400) + ')');
     t.assert(auto.indexOf('is-auto') !== -1 && auto.indexOf('AUTO') !== -1, 'with the mode in words');
-    t.assert(auto.indexOf('<button') === -1, 'and no control \u2014 the planner owns the switch');
+    t.assert(auto.indexOf('<button') === -1,
+      'and no control when the bridge cannot write the mode \u2014 a dead chip is worse than a label');
     t.assert(seen[0] && seen[0].length === 3 && seen[0][0].name === 'Water Carry 1.0L',
       'the rows reach the OWNER, never a local count');
 
@@ -3172,6 +3173,30 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(manual.indexOf('In your checklist · 2 of 3 · 1 packed') !== -1,
       'and what the checklist actually holds (got ' + manual.slice(0, 400) + ')');
     t.assert(manual.indexOf('Already added') === -1, 'without claiming the plan wrote them');
+
+    // With the WRITE half on the bridge, the chip is a CONTROL (user report:
+    // "is not interactive I can't change from AUTO to manual").
+    const writes = [];
+    const flippable = Object.assign(mkBridge({ mode: 'AUTO', total: 3, present: 3, packed: 1, added: true }), {
+      setPlanMode(mode, rows) { writes.push([mode, rows]); return mode; },
+    });
+    const flip = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: flippable,
+      },
+    });
+    const flipSlot = mkSlot();
+    flip.api.mount(flipSlot);
+    t.assert(/data-hnp-pack-mode="MANUAL"/.test(flipSlot._html) && /hnp-pack-chip is-auto/.test(flipSlot._html),
+      'an AUTO strip offers a button that would switch to MANUAL');
+    flipSlot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack-mode]' ? { getAttribute: () => 'MANUAL' } : null) } });
+    t.assert(writes.length === 1 && writes[0][0] === 'MANUAL',
+      'the press asks the pack to flip the mode (got ' + JSON.stringify(writes.map((w) => w[0])) + ')');
+    t.assert(writes[0][1].length === 3 && writes[0][1][0].name === 'Water Carry 1.0L',
+      'and hands it the plan\u2019s derived rows, which AUTO reconciles');
 
     // No bridge → no strip (rather than a strip asserting the plan added rows).
     const { api } = loadPanel({
