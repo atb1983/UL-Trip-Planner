@@ -4483,10 +4483,16 @@ async function runTests() {
     t.assert(/items\.sort\(function \(a, b\) \{ return _starterRank\(a\) - _starterRank\(b\); \}\)/.test(cardSrc),
       '…and applies that rank to the rendered list (the write still sees the group\'s own array)');
     t.assert(/gpa-item-tag/.test(cardSrc) && /widget\.gearpack\.v2\.tagRec/.test(cardSrc) &&
-      /widget\.gearpack\.v2\.tagOpt/.test(cardSrc),
-      'the row carries the engine\'s own RECOMMENDED/OPTIONAL words — the same keys the pack badges use');
+      !/widget\.gearpack\.v2\.tagOpt/.test(cardSrc),
+      'the row carries ONE tier badge — the RECOMMENDED word beside an OPTIONAL tag said the same thing twice');
     t.assert(/row\.trigger === 'weather'/.test(cardSrc),
       'the forecast mark is the plan trigger, not a match on the sentence below it');
+    // Advice never repeats the checklist. In an auto strategy `strategyMissing`
+    // IS what the checklist renders as its "still need" rows, so the card used to
+    // recommend Sun Hoody beside the Sun Hoody already standing in the list.
+    t.assert(/_adviceListedNames/.test(hostSrc) &&
+      /_packedKeyHas\(_adviceListedNames, srName\)\) continue;/.test(hostSrc),
+      'a row the checklist already lists is skipped, not recommended a second time');
     // The complete-list write goes through the pack's ONE bulk Pack All owner
     // (`window.gearPackChecklistProgress.packAll`) — the same seam the Edit Pack
     // footer writes through. It used to call `gearPackChecklistMutation('packAll', {})`

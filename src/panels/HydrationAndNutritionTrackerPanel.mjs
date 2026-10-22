@@ -2873,8 +2873,11 @@
     // behind a tap. Each column states its own count, so the pair is the
     // summary as well as the list.
     function columnHtml(kind, label, ico, count, contentHtml) {
+      // A text attribute is TEXT: the count is joined into the label first, and
+      // the whole string leaves through one `_esc`.
+      var ariaName = label + ' · ' + String(count);
       return '<div class="hnp-shop-col hnp-shop-col--' + kind + '" data-hnp-shop-col="' + kind + '"' +
-        ' role="group" aria-label="' + _esc(label + ' · ' + String(count)) + '">' +
+        ' role="group" aria-label="' + _esc(ariaName) + '">' +
         '<div class="hnp-shop-col-head">' +
           '<span class="hnp-shop-col-ico" aria-hidden="true">' + ico + '</span>' +
           '<span class="hnp-shop-col-name">' + _esc(label) + '</span>' +
