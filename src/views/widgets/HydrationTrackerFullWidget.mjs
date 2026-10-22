@@ -114,13 +114,23 @@
     // baseline, not a decoration.
     + '.htfp-dash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}'
     + '.htfp-dash-stat{min-width:0;padding:9px 6px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(0,0,0,.13);text-align:center}'
+    + '.htfp-dash-stat .ico{display:block;font-size:12px;line-height:1;margin-bottom:3px}'
     + '.htfp-dash-stat .v{display:block;font:850 15px/1.1 Sora,Inter,sans-serif;color:#e0f2fe}'
     + '.htfp-dash-stat .k{display:block;margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8.5px;font-weight:750;line-height:1.15}'
     + '.htfp-dash-sec{border:1px solid var(--border-mockup,rgba(255,255,255,.08));border-radius:12px;background:linear-gradient(145deg,rgba(255,255,255,.05),rgba(255,255,255,.018))}'
     + '.htfp-dash-sec>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 11px;cursor:pointer;list-style:none;border-radius:12px;color:var(--text-primary,#f8fafc);font:800 11px/1.2 Sora,Inter,sans-serif}'
     + '.htfp-dash-sec>summary::-webkit-details-marker{display:none}'
     + '.htfp-dash-sec>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.htfp-dash-sec-ico{flex-shrink:0;font-size:13px;line-height:1}'
     + '.htfp-dash-sec-count{margin-left:auto;color:#bae6fd;font:800 10px Inter,system-ui,sans-serif;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.28);border-radius:99px;padding:1px 8px}'
+    // The disclosure mark is the app's own chevron chip (WidgetsPanel's
+    // `.wg-sec-chevron` shape): a 24px round chip that rotates with the open
+    // state, so a collapsed section reads as collapsed before you click it.
+    // `<details>` already announces the state; the chip is the visual half.
+    + '.htfp-dash-chev{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;line-height:1;color:var(--accent,#06b6d4);background:rgba(6,182,212,.12);border:1px solid rgba(6,182,212,.3);transition:transform .2s ease}'
+    + '.htfp-dash-sec[open] > summary .htfp-dash-chev{transform:rotate(180deg)}'
+    + '.htfp-dash-sec > summary:hover .htfp-dash-chev{background:rgba(6,182,212,.25)}'
+    + '@media (prefers-reduced-motion:reduce){.htfp-dash-chev{transition:none}}'
     + '.htfp-dash-sec-body{padding:0 11px 9px}'
     + '.htfp-dash-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);font-size:10px}'
     + '.htfp-dash-ico{flex-shrink:0;font-size:12px;line-height:1}'
@@ -925,11 +935,19 @@
       + '</div>';
   }
 
-  /** A `<details>` section with its count in the summary (native, keyboard-operable). */
-  function _dashSection(id, title, count, open, bodyHtml) {
+  /**
+   * A `<details>` section: icon, title, count, and the chevron chip.
+   *
+   * Native disclosure, not a custom expander — `<summary>` is keyboard-operable
+   * and announced as expanded/collapsed, so the chevron is the visual half of a
+   * state the element already states (AGENTS.md §5.2: native semantics first).
+   */
+  function _dashSection(id, icon, title, count, open, bodyHtml) {
     return '<details class="htfp-dash-sec" data-htfp-dash-sec="' + id + '"' + (open ? ' open' : '') + '>'
-      + '<summary><span class="htfp-dash-sec-title">' + _esc(title) + '</span>'
-      + '<span class="htfp-dash-sec-count">' + _esc(String(count)) + '</span></summary>'
+      + '<summary><span class="htfp-dash-sec-ico" aria-hidden="true">' + _esc(icon) + '</span>'
+      + '<span class="htfp-dash-sec-title">' + _esc(title) + '</span>'
+      + '<span class="htfp-dash-sec-count">' + _esc(String(count)) + '</span>'
+      + '<span class="htfp-dash-chev" aria-hidden="true">\u25BE</span></summary>'
       + '<div class="htfp-dash-sec-body">' + bodyHtml + '</div>'
       + '</details>';
   }
@@ -972,13 +990,13 @@
       + _esc(_t('widget.hydration.mealPlannerTitle', 'Meal Planner')) + '</div>'
       + '<div class="htfp-subtitle">' + _esc(summary) + '</div></div></div>'
       + '<div class="htfp-dash-stats">'
-      + '<div class="htfp-dash-stat"><span class="v">' + _esc(String(meals.mine.length)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashMyMeals', 'My meals')) + '</span></div>'
-      + '<div class="htfp-dash-stat"><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
-      + '<div class="htfp-dash-stat"><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
+      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u{1F37D}\uFE0F</span><span class="v">' + _esc(String(meals.mine.length)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashMyMeals', 'My meals')) + '</span></div>'
+      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u2B50</span><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
+      + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u{1F6D2}</span><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
       + '</div>'
-      + _dashSection('picks', _t('widget.hydration.dashTripPicks', 'Meals for this trip'), meals.picks.length, true, picksBody)
-      + _dashSection('mine', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, false, mineBody)
-      + _dashSection('shop', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, meals.counts.toBuy > 0, shopBody)
+      + _dashSection('picks', '\u{1F371}', _t('widget.hydration.dashTripPicks', 'Meals for this trip'), meals.picks.length, true, picksBody)
+      + _dashSection('mine', '\u{1F4DA}', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, false, mineBody)
+      + _dashSection('shop', '\u{1F9FE}', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, meals.counts.toBuy > 0, shopBody)
       + '<button type="button" class="htfp-dash-cta" data-htfp-meals-panel="1"'
       + ' aria-label="' + _esc(_t('widget.hydration.dashOpenAria', 'Open the meal planner — meals, picks and shopping list')) + '">'
       + '<span aria-hidden="true">🍱</span> ' + _esc(_t('widget.hydration.dashOpen', 'Open the meal planner')) + '</button>'
