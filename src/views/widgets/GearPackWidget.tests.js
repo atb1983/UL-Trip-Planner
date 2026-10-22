@@ -2497,16 +2497,22 @@ async function runTests() {
     t.assert(rankIdx[0] !== -1 && rankIdx[0] < rankIdx[1] && rankIdx[1] < rankIdx[2],
       'REQUIRED leads, an untiered row is next and the OPTIONAL extra is last — the list is RANKED, '
         + 'not emitted in engine order (got ' + JSON.stringify(rankIdx) + ')');
-    t.assert(explained.indexOf('RECOMMENDED') !== -1 && explained.indexOf('OPTIONAL') !== -1,
-      'each row carries the engine\'s own tier word, so a severity is never colour alone');
+    t.assert(explained.indexOf('RECOMMENDED') !== -1 && explained.indexOf('OPTIONAL') === -1,
+      'ONE tier badge (RECOMMENDED, amber) — OPTIONAL beside a sentence that says "Recommended" '
+        + 'repeated the same claim in two vocabularies');
+    t.assert(explained.indexOf('Overnight Precaution') === -1 &&
+      explained.indexOf('One warm layer for the cool evening') !== -1,
+      'the badge states the tier, so the reason no longer opens with it');
     t.assert(explained.indexOf('Forecast') !== -1 &&
       explained.indexOf('Rain chance 48% protection') !== -1,
       'a forecast-added row says WHY it is here AND states the engine\'s own reason — the measured 48%, '
         + 'not a second claim this card made up');
     t.assert(explained.indexOf('Phone for this route') !== -1,
       'an untiered row still explains itself rather than falling silent');
-    t.assert((explained.match(/class="gpa-item-meta"/g) || []).length === 3,
-      'every row gets its own meta line, so the name and grams stay in their two columns');
+    t.assert((explained.match(/class="gpa-item-meta"/g) || []).length === 2,
+      'only a row with something to say gets a meta cell (the untiered row invents no badge)');
+    t.assert(/class="gpa-item"><span class="gpa-item-meta"><span class="gpa-item-tag[^>]*>RECOMMENDED<\/span><\/span><span class="gpa-item-main">/.test(explained),
+      'the badge is FIRST on the row, then the name and its reason');
     // A reason is engine copy, but it can quote a gear NAME — so it leaves through
     // the same escaping boundary as everything else on this card.
     const nastyWhy = render(Object.assign({}, starterModel, { starters: [

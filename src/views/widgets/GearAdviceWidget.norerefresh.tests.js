@@ -656,6 +656,12 @@ async function runTests() {
       'every row states the engine\u2019s OWN reason, and the forecast row quotes the measured rain chance');
     t.assert(why().length === 2 && why()[1].indexOf('You need to wear this') !== -1,
       'the second row carries its own, different sentence — one sentence is not copied down the list');
+    t.assert(why().every((w) => w.indexOf(' · ') === -1 && w.indexOf('Weather Precaution') === -1),
+      'the tier word is the BADGE now, not the first half of the sentence beside it (no duplication)');
+    const rowMarkup = (dock.innerHTML.match(/<li class="gpa-item">[\s\S]*?<\/li>/) || [''])[0];
+    t.assert(rowMarkup.indexOf('gpa-item-tag') !== -1 &&
+      rowMarkup.indexOf('gpa-item-tag') < rowMarkup.indexOf('gpa-item-name'),
+      'the badge is the first cell on the row, before the name');
 
     const tags = () => [].slice.call(dock.querySelectorAll('.gpa-item-tag')).map((e) => e.textContent);
     t.assert(tags().length === 2 && tags()[0] === 'RECOMMENDED' && tags()[1] === 'RECOMMENDED',
@@ -669,8 +675,10 @@ async function runTests() {
     chipFor('Accessories').dispatch('click');
     t.assert(names().join('|') === 'Sun Cap',
       'the optional category opens on its own row (got ' + names().join('|') + ')');
-    t.assert(dock.querySelectorAll('.gpa-item-tag--opt').length === 1,
-      'an OPTIONAL extra is labelled with the engine\u2019s word, not merely tinted');
+    t.assert(dock.querySelectorAll('.gpa-item-tag--opt').length === 0,
+      'no OPTIONAL badge beside RECOMMENDED — one tier word, one amber tint');
+    t.assert(dock.querySelector('.gpa-item-why').textContent.indexOf('One warm layer') === 0,
+      'and the optional row\u2019s own sentence stands alone, without its tier prefix');
     t.assert(dock.querySelectorAll('.gpa-item-fc').length === 0,
       'and a row the weather did not add carries no forecast mark');
 

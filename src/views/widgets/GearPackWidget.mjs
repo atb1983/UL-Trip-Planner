@@ -3773,14 +3773,40 @@ function _gpRunPackAll(names, opts) {
     // match packs the OWNED item's name, the same name the row checkbox and the
     // footer count), so a starter cannot add a ghost for gear the user already
     // owns under a different name.
+    // ── What the checklist ALREADY lists is not advice ────────────────────
+    // In an auto strategy `strategyMissing` is the same array the checklist
+    // renders as its "still need" rows, so the advice block used to name items
+    // that were already standing in the list — Sun Hoody recommended beside Sun
+    // Hoody (user report: "do not recommend stuff that it is already in our
+    // gear checklist"). Presence is read the way the checklist reads it
+    // (`packed`, any tick state) plus the rows the checklist is showing from
+    // this very array; a name in either set is not a suggestion.
+    var _adviceListedNames = {};
+    var _advicePresent = _checklistPresentSet(packed);
+    for (var _apK in _advicePresent) {
+      if (Object.prototype.hasOwnProperty.call(_advicePresent, _apK)) _adviceListedNames[_apK] = true;
+    }
+    for (var _apI = 0; _apI < (missingItems || []).length; _apI++) {
+      var _apIt = missingItems[_apI] || {};
+      var _apName = _apIt._name || _apIt.name || _apIt.item || '';
+      if (!_apName) continue;
+      var _apOne = {};
+      _apOne[_apName] = true;
+      var _apSet = _checklistPresentSet(_apOne);
+      for (var _apN in _apSet) {
+        if (Object.prototype.hasOwnProperty.call(_apSet, _apN)) _adviceListedNames[_apN] = true;
+      }
+    }
     var starterRows = [];
     for (var sri = 0; sri < (strategyMissing || []).length; sri++) {
       var sr = strategyMissing[sri];
       if (!sr) continue;
       var srRaw = sr._name || sr.name || sr.item || '';
       if (!srRaw) continue;
+      var srName = _resolvePackNameForRow(strategyMissing, srRaw);
+      if (_packedKeyHas(_adviceListedNames, srName)) continue;
       starterRows.push({
-        name: _resolvePackNameForRow(strategyMissing, srRaw),
+        name: srName,
         cat: sr._displayCategory || _catOfItem(sr),
         wt: sr.wt != null ? sr.wt : sr.weight,
         must: sr._must === true,
@@ -6677,27 +6703,27 @@ function _gpRunPackAll(names, opts) {
       '.gpa-items-cap { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; font-size:11px; color:var(--text-secondary,#94a3b8); } ' +
       '.gpa-items-cat { font-weight:700; color:var(--text-primary,#f8fafc); } ' +
       '.gpa-items { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; min-width:0; } ' +
-      // `flex-wrap` + the full-width `.gpa-item-meta` line is what lets a row carry
-      // its reason WITHOUT breaking the grams gutter: the name and the weight stay
-      // on line 1 in the same two columns as every other row, and everything the
-      // engine has to say about why the row is here goes on line 2, spanning both.
-      '.gpa-item { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; min-width:0; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:11.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
-      '.gpa-item-meta { flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 7px; margin-top:3px; } ' +
-      // The row's tier, in the engine's own two words. NOT a bare tint: the word is
-      // the claim, and the tint only ranks it.
+      // The row reads left to right as "what it is, what it is called and why,
+      // how much it weighs": the badge is the FIRST cell, the name with its
+      // reason underneath is the second, and the grams stay a gutter at the right
+      // edge so they line up down the column.
+      '.gpa-item { display:flex; align-items:baseline; gap:9px; min-width:0; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:11.5px; line-height:1.4; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-item-meta { flex:none; display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:4px; } ' +
+      // The row's tier badge. ONE word and ONE tint (amber): the word is the
+      // claim, the tint only ranks it.
       '.gpa-item-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:0.04em; padding:1px 5px; border-radius:4px; border:1px solid; } ' +
-      '.gpa-item-tag--rec { color:#c4b5fd; border-color:rgba(139,92,246,0.45); background:rgba(139,92,246,0.12); } ' +
-      '.gpa-item-tag--opt { color:#7dd3fc; border-color:rgba(6,182,212,0.40); background:rgba(6,182,212,0.10); } ' +
+      '.gpa-item-tag--rec { color:#fcd34d; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.12); } ' +
       // The forecast mark. Copy, not chrome, so the word carries it — the tint is
       // only there to make the few forecast-added rows findable at a glance.
       '.gpa-item-fc { flex:none; font-size:9px; font-weight:800; letter-spacing:0.04em; padding:1px 5px; border-radius:4px; color:#fcd34d; border:1px solid rgba(245,158,11,0.40); background:rgba(245,158,11,0.10); } ' +
       // Secondary, not tertiary: this is a sentence the user is meant to READ, and
       // tertiary composites to 3.71:1 at this size — the same measurement that put
       // the grams on secondary above.
-      '.gpa-item-why { flex:1 1 auto; min-width:0; font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
+      '.gpa-item-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
+      '.gpa-item-why { min-width:0; font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
       '.gpa-done { display:flex; flex-direction:column; gap:5px; } ' +
       '.gpa-item:last-child { border-bottom:0; } ' +
-      '.gpa-item-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gpa-item-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       // Tertiary is RIGHT here and it is measured, not lazy: composited against
       // the card's real background `#64748b` is **3.71:1** and `#94a3b8` is
       // **6.88:1** at the same 11px. Grams are a lookup aid beside a name the

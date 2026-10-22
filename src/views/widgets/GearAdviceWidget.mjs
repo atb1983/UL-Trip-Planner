@@ -502,9 +502,11 @@ function _stateNote(mode) {
  *
  * Every part of it is engine data, already in both locales or already written by
  * the owner that produced the row:
- *   • the TIER word is the engine's own vocabulary (`tagRec` / `tagOpt`, the same
- *     two keys the pack rows' badges use), so a row cannot be labelled a
- *     severity its badge disagrees with;
+ *   • the TIER badge is the engine's own word (`tagRec`), and it is the FIRST
+ *     thing on the row — a badge after the name was read as a footnote to a
+ *     sentence that already stated the same tier twice (user report: "do not use
+ *     Optional and recommend, they both are saying the same thing … keep the
+ *     Recommended badge in amber only");
  *   • the FORECAST tag is the plan's own trigger for that layer, not a guess made
  *     from the sentence below it;
  *   • the sentence is the row's OWN `_reason`, written where the row was built.
@@ -516,23 +518,34 @@ function _stateNote(mode) {
  */
 function _starterMetaHtml(it) {
   var row = it || {};
-  var why = typeof row.why === 'string' ? row.why : '';
-  var tag = row.must
-    ? { cls: 'rec', text: _t('widget.gearpack.v2.tagRec', 'RECOMMENDED') }
-    : (row.rec ? { cls: 'opt', text: _t('widget.gearpack.v2.tagOpt', 'OPTIONAL') } : null);
+  // ONE tier badge. `must` and `rec` are both advice — the card never lists
+  // something this trip does not ask for — so they share the RECOMMENDED word
+  // instead of printing OPTIONAL beside a sentence that says "Recommended".
+  var tiered = row.must === true || row.rec === true;
   var forecast = row.trigger === 'weather';
-  if (!tag && !why && !forecast) return '';
+  if (!tiered && !forecast) return '';
   var meta = '';
-  // Order is rank: the tier first (the row's severity), then WHY the weather put
-  // it here, then the engine's own sentence saying what the weather was.
-  if (tag) {
-    meta += '<span class="gpa-item-tag gpa-item-tag--' + tag.cls + '">' + _esc(tag.text) + '</span>';
+  if (tiered) {
+    meta += '<span class="gpa-item-tag gpa-item-tag--rec">' + _esc(_t('widget.gearpack.v2.tagRec', 'RECOMMENDED')) + '</span>';
   }
   if (forecast) {
     meta += '<span class="gpa-item-fc">' + _esc(_t('widget.gearPack.advice.forecastTag', 'Forecast')) + '</span>';
   }
-  if (why) meta += '<span class="gpa-item-why">' + _esc(why) + '</span>';
   return '<span class="gpa-item-meta">' + meta + '</span>';
+}
+
+/**
+ * The row's OWN reason, without the tier word it opens with.
+ *
+ * The engine writes `<Tier> · <sentence>` ("Recommended · Breathable layer for
+ * the moving day", "Required · You need to wear this"). The tier is what the
+ * badge states, so the sentence is shown without it: side by side they said the
+ * same thing twice, in two vocabularies.
+ */
+function _starterWhyText(row) {
+  var why = typeof (row && row.why) === 'string' ? row.why : '';
+  var cut = why.indexOf(' · ');
+  return cut > 0 ? why.slice(cut + 3) : why;
 }
 
 function _starterItemsHtml(group) {
@@ -554,16 +567,23 @@ function _starterItemsHtml(group) {
   for (var i = 0; i < items.length; i++) {
     var it = items[i] || {};
     var name = String(it.name || '');
+    var whyText = _starterWhyText(it);
     rows += '<li class="gpa-item">'
-      // `title` on a NAME is the one thing that makes the ellipsis readable. A
-      // gear name is USER DATA — the closet holds whatever was typed, and the
-      // Spanish catalogue is longer — so a clipped name must never be the only
-      // place that text exists. (Measured: 0 of 13 clipped at 360px with the
-      // default catalogue, which is exactly why this looked fine until it did
-      // not.)
-      + '<span class="gpa-item-name" title="' + _esc(name) + '">' + _esc(name) + '</span>'
-      + _wtCellHtml(it.wt)
+      // Rank is the reading order: the badge first (what the row is), then the
+      // name with its reason underneath, then the weight as a gutter at the
+      // right edge so the grams line up down the column.
       + _starterMetaHtml(it)
+      + '<span class="gpa-item-main">'
+        // `title` on a NAME is the one thing that makes the ellipsis readable. A
+        // gear name is USER DATA — the closet holds whatever was typed, and the
+        // Spanish catalogue is longer — so a clipped name must never be the only
+        // place that text exists. (Measured: 0 of 13 clipped at 360px with the
+        // default catalogue, which is exactly why this looked fine until it did
+        // not.)
+        + '<span class="gpa-item-name" title="' + _esc(name) + '">' + _esc(name) + '</span>'
+        + (whyText ? '<span class="gpa-item-why">' + _esc(whyText) + '</span>' : '')
+      + '</span>'
+      + _wtCellHtml(it.wt)
       + '</li>';
   }
   return '<ul class="gpa-items" id="' + _esc(_itemsId()) + '">' + rows + '</ul>';
