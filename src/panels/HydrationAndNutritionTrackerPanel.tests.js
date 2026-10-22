@@ -839,6 +839,14 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the picks card\'s footer is one row with an action at each edge');
   t.assert(/\.hnp-chosen-foot \.hnp-autofill\{[^}]*margin-right:auto/.test(css),
     'auto-fill leads the row, so it is the first thing under an empty list');
+  t.assert(/\.hnp-chosen-foot \.hnp-autofill\{[^}]*background:rgba\(139,92,246/.test(css),
+    'auto-fill wears the violet assist tint (user request), not the quiet grey');
+  t.assert(/\.hnp-plan-acts \.hnp-plan-more\{margin-left:auto\}/.test(css),
+    'My meals actions sit at the trailing edge of the toolbar');
+  // The facts line is a CHILD of the row container (user request: it read as a
+  // detached paragraph), wrapped onto its own full-width line.
+  t.assert(/flex-wrap:wrap/.test(rule('hnp-idea-row')) && /flex:1 0 100%/.test(rule('hnp-idea-meta')),
+    'the row\u2019s facts line wraps inside the same row container');
   // The filter row's three controls each carry a glyph: the wrappers own the
   // chrome and the field inside drops its own box (one control, one border).
   t.assert(/display:inline-flex/.test(rule('hnp-plan-field')) &&
@@ -3548,11 +3556,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'the panel calls the shared derivation by name');
   });
 
-  tester.group('the crew editor is the shared block and writes the shared scenario', (t) => {
+  tester.group('the People pill is the ONE party control (no duplicated crew editor)', (t) => {
+    // User request: the Adventure Crew block asked the same question the
+    // simulator's People pill already asks, so the panel draws no second
+    // roster editor. The roster still reaches the estimate through the shared
+    // scenario service; only the duplicated UI is gone.
     const blocks = blocksApi();
-    const writes = [];
     const bridge = Object.assign(scenarioBridge(), {
-      // The roster and the renderer the full widget publishes on the bridge.
       readCrewMembers: () => [
         { id: 'm1', name: 'Alex', type: 'person', icon: '\u{1F9D1}', weight: 78 },
         { id: 'p1', name: 'Milo', type: 'pet', icon: '\u{1F415}', weight: 22 },
@@ -3562,11 +3572,6 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       crewSelectionFrom: blocks.crewSelectionFrom,
       crewWeightMin: 1, crewWeightMax: 300, crewWeightStep: 0.5,
     });
-    const originalWrite = bridge.writeDashboardScenario;
-    bridge.writeDashboardScenario = (patch) => {
-      writes.push(patch);
-      return originalWrite(patch);
-    };
     const { api } = loadPanel({
       storage: {},
       bridges: {
@@ -3575,46 +3580,12 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
         globalIsPluginEnabled: () => true,
       },
     });
-    const slot = mkSlot();
-    api.mount(slot);
+    api.mount(mkSlot());
     const html = api.getContent();
-    t.assert(html.indexOf('data-crew-id="m1"') !== -1 && html.indexOf('data-crew-id="p1"') !== -1,
-      'the no-trip simulator renders the crew rows (one per roster member)');
-    t.assert(html.indexOf('Adventure Crew is enabled') === -1,
-      'the empty state is not drawn when there are members');
-
-    // Ticking a member writes `{ crew: { id: { selected } } }` — the SAME patch
-    // the builder reads, so the estimate follows the tick.
-    const onChange = slot.handlers.change;
-    t.assert(typeof onChange === 'function', 'the panel binds one change handler');
-    onChange({ target: { closest: (s) => (s === '[data-crew-id]'
-      ? { getAttribute: (k) => (k === 'data-crew-id' ? 'p1' : null), checked: true }
-      : null) } });
-    t.assert(writes.length === 1 && writes[0] && writes[0].crew && writes[0].crew.p1
-      && writes[0].crew.p1.selected === true,
-      'the checkbox writes the crew selection into the shared patch');
-
-    // A weight writes on `change` (never per keystroke) and is bounded by the
-    // service's own contract instead of whatever the field was handed.
-    onChange({ target: { closest: (s) => (s === '[data-crew-weight]'
-      ? { getAttribute: (k) => (k === 'data-crew-weight' ? 'm1' : null), value: '999' }
-      : null) } });
-    t.assert(writes.length === 2 && writes[1].crew.m1.weight === 300,
-      'the weight is clamped to the shared bounds and written once');
-
-    // A build without the plugin draws nothing — the gate is the surface's, the
-    // block itself has no opinion about entitlements.
-    const off = loadPanel({
-      storage: {},
-      bridges: {
-        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
-        HydrationScenarioCalculator: bridge,
-        globalIsPluginEnabled: () => false,
-      },
-    });
-    off.api.mount(mkSlot());
-    t.assert(off.api.getContent().indexOf('data-crew-id=') === -1,
-      'no Adventure Crew plugin → no crew editor');
+    t.assert(html.indexOf('id="hnp-pill-people"') !== -1,
+      'the People pill is still the party control');
+    t.assert(html.indexOf('htfp-crew') === -1 && html.indexOf('data-crew-id=') === -1,
+      'no Adventure Crew editor is drawn beside it');
   });
 
   tester.group('a trip\u2019s resupply plan is the shared block, rendered from the trip result', (t) => {
