@@ -160,52 +160,20 @@
     return _loaded.scenario;
   }
   /**
-   * The two scenario-consequence BLOCKS (the resupply plan and the Adventure
-   * Crew editor), which live in `js/widgets/HydrationScenarioBlocks.mjs`.
+   * The scenario-consequence RESUPPLY block, which lives in
+   * `js/widgets/HydrationScenarioBlocks.mjs`.
    *
    * ONE renderer, two surfaces: the full widget publishes it on the scenario
    * bridge, and this panel draws the SAME markup. A private copy here is the
    * duplication the module exists to remove — the plan's C-1 accepted exactly
    * one home for it. `_ensureBridges` imports the module when the widget's
-   * module block never ran, so a partial boot still gets the blocks one repaint
-   * later rather than silently losing them.
+   * module block never ran, so a partial boot still gets the block one repaint
+   * later rather than silently losing it.
    */
   function _blocks() {
     var api = _scenarioBridge();
-    if (api && typeof api.resupplyPlanHtml === 'function' && typeof api.adventureCrewHtml === 'function') return api;
+    if (api && typeof api.resupplyPlanHtml === 'function') return api;
     return _loaded.blocks;
-  }
-
-  /** The crew roster the shared builder plans with (empty when the seam is absent). */
-  function _crewMembers() {
-    var api = _blocks();
-    if (!api || typeof api.readCrewMembers !== 'function') return [];
-    var list = [];
-    try { list = api.readCrewMembers() || []; } catch (_) { list = []; }
-    return list.map(function (member) {
-      if (member && member.name) return member;
-      var isPet = member && member.type === 'pet';
-      return Object.assign({}, member, {
-        name: _t('widget.hydration.' + (isPet ? 'trailPartner' : 'crewMember'), isPet ? 'Trail partner' : 'Crew member')
-      });
-    });
-  }
-
-  /** Is the crew block part of this build? (the same gate the estimate uses). */
-  function _crewEnabled() {
-    try {
-      return !!(typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function'
-        && window.globalIsPluginEnabled('adventureTeam'));
-    } catch (_) { return false; }
-  }
-
-  /** The stored crew patch — what the builder will actually plan with. */
-  function _crewPatch() {
-    var api = _simApi();
-    if (!api || typeof api.readDashboardScenario !== 'function') return {};
-    var patch = null;
-    try { patch = api.readDashboardScenario(); } catch (_) { patch = null; }
-    return (patch && patch.crew && typeof patch.crew === 'object') ? patch.crew : {};
   }
 
   // The ONE shopping-list derivation (`js/services/MealShoppingList.mjs`): the
@@ -330,13 +298,6 @@
               readDashboardScenario: mod.readDashboardScenario,
               writeDashboardScenario: mod.writeDashboardScenario,
               subscribeDashboardScenario: mod.subscribeDashboardScenario,
-              // The crew roster the builder resolves the party from. The panel
-              // draws its editor from the same list, so a member ticked here is
-              // a member the estimate counts.
-              readCrewMembers: mod.readCrewMembers,
-              crewWeightMin: mod.CREW_WEIGHT_MIN,
-              crewWeightMax: mod.CREW_WEIGHT_MAX,
-              crewWeightStep: mod.CREW_WEIGHT_STEP,
               activities: mod.ACTIVITIES,
               intensities: mod.INTENSITIES,
               temperatures: mod.TEMPERATURES
@@ -352,23 +313,10 @@
           return _blocks() ? null : import('/js/widgets/HydrationScenarioBlocks.mjs');
         })
         .then(function (mod) {
-          // The resupply plan and the crew editor. The widget publishes them on
-          // the scenario bridge; this import is the partial-boot door, the same
-          // two-path arrangement the panel already uses for its other owners.
-          // `readCrewMembers` rides along from the scenario service, because
-          // the roster is that service's answer, not a second reader.
-          if (mod) {
-            var scen = _loaded.scenario || _scenarioBridge() || {};
-            _loaded.blocks = {
-              resupplyPlanHtml: mod.resupplyPlanHtml,
-              adventureCrewHtml: mod.adventureCrewHtml,
-              crewSelectionFrom: mod.crewSelectionFrom,
-              readCrewMembers: scen.readCrewMembers,
-              crewWeightMin: mod.CREW_WEIGHT_MIN,
-              crewWeightMax: mod.CREW_WEIGHT_MAX,
-              crewWeightStep: mod.CREW_WEIGHT_STEP
-            };
-          }
+          // The resupply plan. The widget publishes it on the scenario bridge;
+          // this import is the partial-boot door, the same two-path arrangement
+          // the panel already uses for its other owners.
+          if (mod) _loaded.blocks = { resupplyPlanHtml: mod.resupplyPlanHtml };
           done(true);
         })
         .catch(function () { done(false); });
@@ -2194,7 +2142,9 @@
           (dayTag === null
             ? ' data-hnp-add-many="' + _esc(best.meal.id) + '" data-hnp-count="' + bestCount + '"'
             : ' data-hnp-add-day="' + _esc(best.meal.id) + '" data-hnp-day="' + dayTag + '"') +
-          ' title="' + _esc(bestLabel) + '" aria-label="' + _esc(bestLabel) + '">＋' + bestCount + '</button>';
+          ' title="' + _esc(bestLabel) + '" aria-label="' + _esc(bestLabel) + '">＋ ' +
+          _esc(_t('panel.hydrationNutrition.addBestShort', 'Add {n} servings').replace('{n}', String(bestCount))) +
+          '</button>';
       }
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
         '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
@@ -2323,13 +2273,17 @@
                 ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
                 ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
               _rowMenuHtml(meal, name) +
-            '</div>' +
-            '<div class="hnp-idea-meta">' +
-              '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
-              '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
-              cookChip +
-              _mealTraitChips(meal) +
-              pantryChip +
+              // The facts line is part of the ROW (user request: it read as a
+              // detached paragraph). It wraps onto its own line inside the row,
+              // with the row's own left inset, so the chips travel with the meal
+              // they describe.
+              '<div class="hnp-idea-meta">' +
+                '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
+                '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
+                cookChip +
+                _mealTraitChips(meal) +
+                pantryChip +
+              '</div>' +
             '</div>' +
             '</div>';
         }
@@ -3090,19 +3044,6 @@
         '</div>';
     }
 
-    // The Adventure Crew editor, under the dials it plans for: the party is an
-    // INPUT to the scenario, so it sits with the other inputs and states the
-    // selection the shared builder will use (not a second, panel-only one).
-    // The renderer is the shared block (`HydrationScenarioBlocks.mjs`), the same
-    // markup the full widget used to own; the plugin gate stays each surface's.
-    var crewHtml = '';
-    if (_crewEnabled()) {
-      var blocks = _blocks();
-      if (blocks && typeof blocks.adventureCrewHtml === 'function') {
-        crewHtml = blocks.adventureCrewHtml(_crewMembers(), _crewPatch(), _t, _esc);
-      }
-    }
-
     // The ANSWER comes first: the live numbers sit under the hint, and the
     // controls that change them sit below — a reader opens the card, sees what
     // they would eat, and only then starts turning dials.
@@ -3120,7 +3061,6 @@
         simPill('intensity', effortIco, _t('panel.hydrationNutrition.simIntensity', 'Intensity'), effortValue, effortOpts) +
         simPill('people', '👥', _t('panel.hydrationNutrition.simPeople', 'People'), peopleValue, peopleOpts) +
       '</div>' +
-      crewHtml +
       '</div>';
     return _cardHtml('sim', _t('panel.hydrationNutrition.simTitle', 'Try a scenario'), '', body);
   }
@@ -4662,36 +4602,6 @@
           withStore(function () { servingsStore.setSelectionCount(_tripKey(), servingsId, count); });
         }
         _syncPackWeight(servingsId);
-        return;
-      }
-      // ── The Adventure Crew editor (the shared block) ────────────────────
-      // Its two controls WRITE the shared scenario, so the estimate the panel
-      // shows is the one the user just edited. `change` is deliberate for both:
-      // a checkbox announces on click, and a weight announces on blur/Enter —
-      // writing per keystroke would re-render the card mid-number and take the
-      // caret with it.
-      var crewToggle = target.closest('[data-crew-id]');
-      if (crewToggle) {
-        var crewId = String(crewToggle.getAttribute('data-crew-id') || '');
-        if (crewId) {
-          var crewPatch = {};
-          crewPatch[crewId] = { selected: !!crewToggle.checked };
-          _writeSim({ crew: crewPatch });
-        }
-        return;
-      }
-      var crewWeight = target.closest('[data-crew-weight]');
-      if (crewWeight) {
-        var weightId = String(crewWeight.getAttribute('data-crew-weight') || '');
-        var api = _blocks();
-        var wMin = (api && Number(api.crewWeightMin)) || 1;
-        var wMax = (api && Number(api.crewWeightMax)) || 300;
-        var weight = Math.min(wMax, Math.max(wMin, Math.round((Number(crewWeight.value) || wMin) * 2) / 2));
-        if (weightId) {
-          var weightPatch = {};
-          weightPatch[weightId] = { weight: weight };
-          _writeSim({ crew: weightPatch });
-        }
         return;
       }
       var fileEl = target.closest('[data-hnp-meal-file]');
