@@ -289,8 +289,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fill.span).toBeLessThanOrEqual(fill.track + 1);
     expect(fill.pct).toMatch(/%$/);
 
-    // The strip is ONE primary action and one ⋯ — import/export/delete-all stay
-    // behind the menu, and nothing competes with Add meal for the primary slot.
+    // The strip is ONE action — import/export/delete-all moved to the hero's ⋯
+    // (the plan card's second ⋯ offered the same two files), and nothing
+    // competes with Add meal for the primary slot.
     await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
     await expect(page.locator('.hnp-plan-acts .hnp-btn--primary:visible'),
       'exactly one primary action stands in the strip').toHaveCount(1);
@@ -303,17 +304,21 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-plan-search-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
     await expect(page.locator('.hnp-plan-sort-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
     await expect(page.locator('.hnp-plan-mode-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
-    await page.locator('.hnp-plan-acts [data-hnp-more-toggle]').click();
-    const planMenu = page.locator('.hnp-plan-acts [data-hnp-more-list]');
-    await expect(planMenu).toBeVisible();
-    await expect(planMenu.locator('.hnp-menu-item')).toContainText(['Export', 'Import']);
-    // It opens DOWNWARD from the toolbar; a menu clipped inside the card would
+    await expect(page.locator('.hnp-plan-acts [data-hnp-more-toggle]'),
+      'the toolbar carries no second ⋯').toHaveCount(0);
+    const heroMenuToggle = page.locator('.hnp-hero-more [data-hnp-more-toggle]');
+    await heroMenuToggle.click();
+    const heroMenu = page.locator('.hnp-hero-more [data-hnp-more-list]');
+    await expect(heroMenu).toBeVisible();
+    await expect(heroMenu.locator('[data-hnp-export-meals]')).toBeVisible();
+    await expect(heroMenu.locator('[data-hnp-import-meals]')).toBeVisible();
+    // It opens DOWNWARD from the hero; a menu clipped inside the card would
     // still be "visible" to Playwright, so measure that it is on screen.
-    const menuBox = await planMenu.boundingBox();
+    const menuBox = await heroMenu.boundingBox();
     expect(menuBox.y + menuBox.height, 'the whole menu is inside the viewport')
       .toBeLessThanOrEqual(page.viewportSize().height + 1);
-    await page.locator('.hnp-plan-acts [data-hnp-more-toggle]').click();
-    await expect(planMenu).toBeHidden();
+    await heroMenuToggle.click();
+    await expect(heroMenu).toBeHidden();
 
     // The row menu opens IN the row, with the actions that belong to the meal.
     const firstRow = page.locator('.hnp-card--plan [data-hnp-meal-row]').first();
@@ -660,9 +665,22 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(pack.checklist[name], 'the meal is in the checklist, unticked').toBe(false);
     expect(pack.ghosts[name], 'and never ghost-packed').toBeUndefined();
 
-    // The row states the fact now instead of re-offering the action.
-    await expect(row.locator('[data-hnp-pack]')).toHaveText('In pack');
-    await expect(row.locator('[data-hnp-pack]')).toBeDisabled();
+    // The row states the fact now, as a PRESSED toggle — not a dead disabled
+    // button: a mis-tap must be one click back (user request), and the 🎒 names
+    // the surface it writes.
+    const packBtn = row.locator('[data-hnp-pack]');
+    await expect(packBtn).toHaveText(/In pack/);
+    await expect(packBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(packBtn).not.toBeDisabled();
+    await expect(packBtn).toHaveClass(/is-packed/);
+    await expect(packBtn).toContainText('🎒');
+
+    // …and the second click takes the row back out through the same bridge.
+    await packBtn.click();
+    const afterRemove = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
+    expect(afterRemove[name], 'the second click removes the row from the checklist').toBeUndefined();
+    await expect(packBtn).toHaveText(/Add to pack/);
+    await expect(packBtn).not.toHaveClass(/is-packed/);
   });
 
   test('the pack verdict for the plan’s derived rows paints, and is read-only', async ({ page }) => {
@@ -1334,6 +1352,48 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(bar.locator('[data-hnp-pick-remove]')).toBeEnabled();
     await bar.locator('[data-hnp-pick-remove]').click();
     await expect.poll(() => countsOf(ids)).toEqual([0, 0]);
+  });
+
+  test('a thumb gets the 44px floor on the plan and shop actions', async ({ browser }) => {
+    // The panel's desktop rhythm is 24–36px, which is a mouse rhythm. A phone
+    // gets the `(pointer: coarse)` floor (AGENTS.md §5.2); this measures the
+    // controls a thumb actually aims at — the row's "＋ Add N servings", the
+    // shopping row itself (its checkbox lives inside it) and the list's ⋯.
+    const ctx = await browser.newContext({
+      viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    });
+    await ctx.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    const tp = await ctx.newPage();
+    // Opened through the ONE doorway rather than the rail tab: on a phone the
+    // rail is a scrolling bottom bar, and this test measures the panel's
+    // controls, not the bar's own hit area (mobile.spec.mjs owns that).
+    await tp.goto('/', { waitUntil: 'domcontentloaded' });
+    await tp.waitForFunction(() => !!(window._sharedPanel && window.globalShellMode),
+      null, { timeout: 20_000 });
+    await dismissOverlays(tp);
+    await tp.evaluate(() => { window.globalShowPanel('hydration-and-nutrition'); });
+    await tp.waitForSelector('[data-hnp]', { timeout: 15_000 });
+    await tp.waitForTimeout(600);
+    expect(await tp.evaluate(() => window.matchMedia('(pointer: coarse)').matches),
+      'the emulated phone reports a coarse pointer').toBe(true);
+
+    const heightOf = (sel) => tp.evaluate((s) => {
+      const el = document.querySelector(s);
+      return el ? el.getBoundingClientRect().height : null;
+    }, sel);
+
+    const add = await heightOf('.hnp-slot-add');
+    expect(add, 'the plan row offers its ＋ Add servings control').not.toBeNull();
+    expect(add, 'the add control takes the thumb floor').toBeGreaterThanOrEqual(43.5);
+
+    await tp.locator('#hnp-tabbtn-shop').click();
+    await tp.waitForSelector('#hnp-tab-shop .hnp-card--shop');
+    for (const sel of ['#hnp-tab-shop .hnp-shop-main', '#hnp-tab-shop .hnp-card--shop [data-hnp-more-toggle]']) {
+      const h = await heightOf(sel);
+      expect(h, sel + ' exists').not.toBeNull();
+      expect(h, sel + ' takes the thumb floor').toBeGreaterThanOrEqual(43.5);
+    }
+    await ctx.close();
   });
 
   test('the compact widget states the same meal progress as the panel', async ({ page }) => {

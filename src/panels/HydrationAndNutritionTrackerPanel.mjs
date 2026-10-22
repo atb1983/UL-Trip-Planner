@@ -1544,9 +1544,17 @@
       item('data-hnp-export-meals="1"', '⬇', _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
       item('data-hnp-export-trip-meals="1"', '⬇', _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
       item('data-hnp-export-list="1"', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export the shopping list (CSV)'), off) +
-      item('data-hnp-export-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print the shopping list'), off) +
-      '</div></span>';
-    return h;
+      item('data-hnp-export-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print the shopping list'), off);
+    // Destructive last, and only while there is something to delete: the plan
+    // card's second ⋯ used to be its only home, and that menu was a duplicate
+    // of this one apart from this row.
+    if (_ownMealsCount() > 0) {
+      h += '<div class="hnp-menu-sep" role="separator"></div>' +
+        '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">' +
+          '<span class="hnp-menu-ico" aria-hidden="true">🗑️</span>' +
+          _esc(_t('panel.hydrationNutrition.deleteAllMeals', 'Delete all my meals')) + '</button>';
+    }
+    return h + '</div></span>';
   }
 
   function _heroStat(icon, value, label) {
@@ -1663,26 +1671,14 @@
       //
       // Auto-fill is NOT here any more: it writes PICKS, and the picks are the
       // "On this trip" card, so the button lives with the list it grows.
+      // ONE control for the library: the hero's ⋯ already carries import,
+      // export and print, so a second ⋯ here offered the same two files again
+      // (user request: "remove … we already have those options in the hero (…)
+      // button"). "Delete all my meals" moved up to that menu, so nothing was
+      // dropped with the duplicate.
       '<div class="hnp-plan-acts">' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
-        '<span class="hnp-more hnp-plan-more">' +
-          '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
-            ' aria-haspopup="true" aria-expanded="false" aria-label="' +
-            _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '"' +
-            ' title="' + _esc(_t('panel.hydrationNutrition.libraryActions', 'My meals actions')) + '">⋯</button>' +
-          '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
-            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-export-meals="1">' +
-              '⬇ ' + _esc(_t('panel.hydrationNutrition.exportMeals', 'Export')) + '</button>' +
-            '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-import-meals="1">' +
-              '⬆ ' + _esc(_t('panel.hydrationNutrition.importMeals', 'Import')) + '</button>' +
-            // Destructive last, as in every other menu here.
-            (_ownMealsCount() > 0
-              ? '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">' +
-                  '🗑️ ' + _esc(_t('panel.hydrationNutrition.deleteAllMeals', 'Delete all my meals')) + '</button>'
-              : '') +
-          '</div>' +
-        '</span>' +
       '</div>' +
       '</div>';
     // The importer's file input is NOT here: it lives at the panel's own root
@@ -2514,9 +2510,21 @@
           '<span class="hnp-row-chevron" aria-hidden="true">›</span>' +
         '</button>' +
         '<span class="hnp-row-acts">' +
+          // A gear-pack control, in the pack's own language: the 🎒 says which
+          // surface this writes, and the tint says whether it is already there.
+          // It is a TOGGLE (user request: "we should be able to toggle this, in
+          // case we make a mistake") — the old one-way button went disabled once
+          // the row landed, so a mis-tap could only be undone from the pack.
           (packAvailable
-            ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-pack="' + _esc(id) + '"' + (inPack ? ' disabled' : '') + '>' +
-                _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) + '</button>'
+            ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"' +
+                ' data-hnp-pack="' + _esc(id) + '"' +
+                ' aria-pressed="' + (inPack ? 'true' : 'false') + '"' +
+                ' title="' + _esc(inPack
+                  ? _t('panel.hydrationNutrition.inPackHint', 'In your gear pack — click to take it out')
+                  : _t('panel.hydrationNutrition.toPackHint', 'Add this meal to your gear pack')) + '">' +
+                '<span class="hnp-pack-btn-ico" aria-hidden="true">🎒</span> ' +
+                _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) +
+              '</button>'
             : '') +
           '<button type="button" class="hnp-step" data-hnp-dec="' + _esc(id) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.less', 'One serving less of {name}').replace('{name}', label)) + '">−</button>' +
@@ -2629,10 +2637,11 @@
    * same rows as tiles (`Grid`). All three live in session state, so a repaint
    * (every tick is one) cannot throw the reader back to the defaults.
    *
-   * The card carries exactly ONE control: the ⋯ in its head. Copy, export,
+   * The card carries exactly ONE control: the ⋯ at the right edge of the
+   * progress line (with the count, which is the list's summary). Copy, export,
    * import, mark-all and start-over are occasional, and as a strip of five equal
    * buttons above the list they were the loudest thing on the card. The column
-   * heads state both counts, so the pair is also the summary.
+   * heads state their own counts.
    */
   function _shopHtml(items, pantry) {
     var buy = [];
@@ -2652,32 +2661,14 @@
     var counts = _countToBuy(items, pantry);
     var total = counts.total;
     var ownedCount = counts.owned;
-    // The card's ONE control (the ⋯) sits in the head beside the title: the
-    // list carries no toolbar, and the two column heads state their own counts,
-    // so a count here would repeat them one line above.
+    // The card head carries no count and no control: the two column heads state
+    // their own counts and the progress line owns the one ⋯.
     var meta = '';
     // Same bar as the picks card: the list's progress is a line you can read at
     // a glance from across the aisle instead of arithmetic on "7 of 19".
     var havePct = total > 0 ? Math.round((ownedCount / total) * 100) : 0;
     var haveFill = Math.max(0, Math.min(100, havePct));
     var haveTone = havePct >= 100 ? ' is-full' : (havePct >= 50 ? '' : ' is-low');
-    // The caption IS the bar's label, so the two share a line: the track takes
-    // the width the caption does not need. One wrapper, because the card body
-    // is a column of blocks and an unwrapped pair would always stack.
-    var progress = total
-      ? '<div class="hnp-progress-row">' +
-          '<div class="hnp-progress' + haveTone + '" role="img" aria-label="' +
-            _esc(_t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items in your basket')
-              .replace('{got}', String(ownedCount)).replace('{total}', String(total))) + '">' +
-            '<span class="hnp-progress-fill" style="--hnp-pct:' + haveFill + '%"></span>' +
-          '</div>' +
-          '<div class="hnp-progress-meta">' +
-            '<span class="hnp-progress-pct">' + ownedCount + '<span class="hnp-progress-of"> / ' + total + '</span></span>' +
-            '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'in your basket')) + '</span>' +
-          '</div>' +
-        '</div>'
-      : '';
-    var h = progress;
     if (!items.length) {
       // A QUIET hint, not the state box: the list is waiting for picks, which is
       // a step below "this surface has no data at all". No toolbar either —
@@ -2727,10 +2718,28 @@
             : '') +
         '</div>' +
       '</span>';
-    // The ⋯ IS the card's control row now: with the list shown as two columns
-    // there is nothing left to switch, so the occasional actions (grouping,
-    // layout, copy/export/import, mark-all, start-over) live in the head.
-    meta = shopMenu;
+    // The ⋯ CLOSES the progress line (user request: "move ⋯ to the right of
+    // class="hnp-progress-row""). The count is the list's summary, so the
+    // occasional actions — grouping, layout, copy/export/import, mark-all,
+    // start-over — belong at that line's right edge rather than in the card head
+    // beside the title, where they read as chrome for the whole card.
+    //
+    // The caption IS the bar's label, so the two share a line: the track takes
+    // the width the caption does not need, and the ⋯ takes the right edge.
+    var progress = total
+      ? '<div class="hnp-progress-row">' +
+          '<div class="hnp-progress' + haveTone + '" role="img" aria-label="' +
+            _esc(_t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items in your basket')
+              .replace('{got}', String(ownedCount)).replace('{total}', String(total))) + '">' +
+            '<span class="hnp-progress-fill" style="--hnp-pct:' + haveFill + '%"></span>' +
+          '</div>' +
+          '<div class="hnp-progress-meta">' +
+            '<span class="hnp-progress-pct">' + ownedCount + '<span class="hnp-progress-of"> / ' + total + '</span></span>' +
+            '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'in your basket')) + '</span>' +
+          '</div>' +
+          shopMenu +
+        '</div>'
+      : '';
     /**
      * One item. On the LIST the icon + name is a TOGGLE for "I have this"
      * (tick it by tapping the item, not by aiming at a 30px pill at the far
@@ -3414,6 +3423,27 @@
    * plan's servings × the meal's grams, so the planner and the pack agree about
    * the one number they share.
    */
+  /**
+   * Take one meal back out of the Gear Pack — the other direction of the row's
+   * 🎒 toggle. A row added by mistake should not need a trip to the pack's own
+   * list to undo, and the write still goes through the owner's mutation
+   * (`remove`), which also clears the row's worn/used/ghost entries.
+   */
+  function _removeFromPack(meal) {
+    var label = _mealName(meal);
+    if (!label) return false;
+    try {
+      var bridge = _packBridge();
+      if (!bridge || typeof bridge.removeMealRow !== 'function') {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packUnavailable', 'Gear pack is not available on this surface.'), 'error');
+        }
+        return false;
+      }
+      return !!bridge.removeMealRow(label);
+    } catch (_) { return false; }
+  }
+
   function _addToPack(meal, servings) {
     var label = _mealName(meal);
     var n = Math.max(1, Math.round(Number(servings) || 1));
@@ -4652,7 +4682,14 @@
         var meal = _mealById(packId);
         var packStore = _meals();
         var count = packStore ? Number(packStore.getSelection(tripKey)[packId] || 1) : 1;
-        if (meal && _addToPack(meal, count)) {
+        // The ROW's own presence decides the direction, not the button's
+        // captured state: a repaint could have happened behind the tap.
+        var wasPacked = meal ? _packHasMeal(_mealName(meal)) : false;
+        if (meal && wasPacked) {
+          if (_removeFromPack(meal) && typeof window.globalShowToast === 'function') {
+            window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.unpackToast', 'Removed from your gear checklist'), 'success');
+          }
+        } else if (meal && _addToPack(meal, count)) {
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.packToast', 'Added to your gear checklist'), 'success');
           }

@@ -7891,6 +7891,17 @@ function _gpRunPackAll(names, opts) {
         return res;
       } catch (_) { return null; }
     };
+    // The OTHER direction of the same row: the planner's 🎒 toggle takes a meal
+    // back out. Through the ONE mutation (`remove`), which also clears the
+    // row's worn/used/ghost entries — a removed meal must not keep charging
+    // grams from a ghost the checklist no longer lists.
+    window.gearPackChecklistProgress.removeMealRow = function (name) {
+      try {
+        var n = String(name || '').trim();
+        if (!n) return null;
+        return gearPackChecklistMutation('remove', { name: n });
+      } catch (_) { return null; }
+    };
     // PRESENCE, never the tick: the planner's question is "is this meal already
     // on the list" (the row exists), because the tick is the user deciding it
     // goes in the bag. Same rule `_checklistPresentSet` states for the manual
