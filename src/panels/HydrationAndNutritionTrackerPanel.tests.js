@@ -841,8 +841,8 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'auto-fill leads the row, so it is the first thing under an empty list');
   t.assert(/\.hnp-chosen-foot \.hnp-autofill\{[^}]*background:rgba\(139,92,246/.test(css),
     'auto-fill wears the violet assist tint (user request), not the quiet grey');
-  t.assert(/\.hnp-plan-acts \.hnp-plan-more\{margin-left:auto\}/.test(css),
-    'My meals actions sit at the trailing edge of the toolbar');
+  t.assert(css.indexOf('hnp-plan-more') === -1,
+    'the plan toolbar carries no second ⋯ — the hero owns library actions');
   // The facts line is a CHILD of the row container (user request: it read as a
   // detached paragraph), wrapped onto its own full-width line.
   t.assert(/flex-wrap:wrap/.test(rule('hnp-idea-row')) && /flex:1 0 100%/.test(rule('hnp-idea-meta')),
@@ -965,15 +965,17 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the plan card lists meals as rows — there is no second list inside it');
   t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
     'and it is neither a card of its own nor a separate right-hand stack');
-  // The strip is ONE primary action and one ⋯: import/export/delete-all live
-  // in the menu beside it. Auto-fill moved to the picks card (it writes picks).
+  // The strip is ONE action: Add meal. Import/export/delete-all live in the
+  // HERO's ⋯, because the plan card's second ⋯ offered the same two files
+  // (user request). Auto-fill moved to the picks card (it writes picks).
   const acts = planPanel.slice(planPanel.indexOf('hnp-plan-acts'), planPanel.indexOf('data-hnp-plan-body'));
   t.assert(acts.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is in the plan toolbar');
-  t.assert(acts.indexOf('data-hnp-more-list="1"') !== -1 && acts.indexOf('data-hnp-import-meals="1"') !== -1 &&
-    acts.indexOf('data-hnp-export-meals="1"') !== -1,
-    'Import and Export live behind the toolbar’s ⋯');
-  t.assert(acts.indexOf('data-hnp-import-meals="1"') > acts.indexOf('data-hnp-more-list="1"'),
-    'and inside the menu, not beside the primary button');
+  t.assert(acts.indexOf('data-hnp-more-list="1"') === -1 && acts.indexOf('hnp-plan-more') === -1,
+    'and no second ⋯ beside it — the hero owns library actions');
+  t.assert(html.indexOf('data-hnp-import-meals="1"') !== -1 &&
+    html.indexOf('data-hnp-export-meals="1"') !== -1 &&
+    html.indexOf('data-hnp-del-all-meals="1"') !== -1,
+    'Import, Export and Delete-all live in the hero’s ⋯ (one door, not two)');
   t.assert(acts.indexOf('data-hnp-autofill') === -1,
     'auto-fill is not in the plan toolbar any more — it belongs to the picks card');
   t.assert(planPanel.indexOf('data-hnp-autofill="1"') > planPanel.indexOf('hnp-card--chosen'),
@@ -1518,7 +1520,7 @@ tester.group('no meals of your own: no delete-all menu to offer', (t) => {
   // But the menu itself must still be there: Import is what an empty library
   // needs most, so it cannot be conditional on having meals.
   t.assert(html.indexOf('data-hnp-more-list="1"') !== -1 && html.indexOf('data-hnp-import-meals="1"') !== -1,
-    'the toolbar’s ⋯ and its Import remain for an empty library');
+    'the hero’s ⋯ and its Import remain for an empty library');
 });
 
 tester.group('clearing this trip\u2019s meals asks first', (t) => {
@@ -2951,6 +2953,7 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const rows = {};
     const weights = {};
     const calls = [];
+    const removed = [];
     const progress = {
       hasRow(name) { return Object.prototype.hasOwnProperty.call(rows, name); },
       addMealRow(o) {
@@ -2958,6 +2961,11 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
         rows[o.name] = false;      // present, UNTICKED — a meal nobody bought yet
         weights[o.name] = o.grams;
         return { action: 'add', changed: true };
+      },
+      removeMealRow(name) {
+        removed.push(name);
+        delete rows[name];
+        return { action: 'remove', changed: true };
       },
     };
     const sel = { u_pack: 2 };
@@ -2984,9 +2992,29 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     // browser spec; a fresh mount is the same read.)
     const slot2 = mkSlot();
     api.mount(slot2);
-    t.assert(/data-hnp-pack="u_pack" disabled>In pack</.test(slot2._html),
-      'the next paint says In pack, disabled (got: '
-        + (slot2._html.match(/data-hnp-pack="u_pack"[^>]*>In pack/) || ['<no row>']).join(' | ') + ')');
+    t.assert(/data-hnp-pack="u_pack" aria-pressed="true"/.test(slot2._html),
+      'the next paint says In pack as a PRESSED toggle, not a dead disabled button (got: '
+        + (slot2._html.match(/data-hnp-pack="u_pack"[^>]*>/) || ['<no row>']).join(' | ') + ')');
+    t.assert(slot2._html.indexOf('hnp-pack-btn is-packed') !== -1,
+      'and the row wears the packed tint');
+    t.assert(slot2._html.indexOf('🎒') !== -1,
+      'the control carries the pack glyph, so it names the surface it writes');
+
+    // …and the toggle goes BOTH ways (user request: "we should be able to
+    // toggle this, in case we make a mistake").
+    slot2.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack]' ? { getAttribute: () => 'u_pack' } : null) } });
+    t.assert(removed.length === 1 && removed[0] === 'Pack curry',
+      'a second click takes the row back out through the pack\u2019s remove seam');
+    t.assert(!Object.prototype.hasOwnProperty.call(rows, 'Pack curry'),
+      'and the checklist no longer holds it');
+    const slot3 = mkSlot();
+    api.mount(slot3);
+    t.assert(/data-hnp-pack="u_pack" aria-pressed="false"/.test(slot3._html)
+      && slot3._html.indexOf('hnp-pack-btn is-packed') === -1,
+      'the next paint offers Add to pack again');
+    slot3.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack]' ? { getAttribute: () => 'u_pack' } : null) } });
+    t.assert(Object.prototype.hasOwnProperty.call(rows, 'Pack curry'),
+      'and the same toggle adds it back — one control, two directions');
 
     // One more serving: the same pack row must carry the new weight, or the
     // plan and the pack disagree about one meal.

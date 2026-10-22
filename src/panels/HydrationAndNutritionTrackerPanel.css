@@ -224,9 +224,6 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* The library's ⋯ sits at the trailing edge (user request): the row is "add
    something" then "the occasional actions", and the menu should not drift in
    the middle of the line as the button labels change length. */
-.hnp-plan-acts .hnp-plan-more{margin-left:auto}
-.hnp-plan-more .hnp-more-toggle{min-height:32px}
-.hnp-plan-more .hnp-more-list{top:calc(100% + 6px);bottom:auto}
 /* The hero's ⋯ opens DOWNWARD for the same reason, and it carries the longest
    list on the surface (a reset, two imports, four exports): opened upward from
    the banner at the top of the panel it had nowhere to go. */
@@ -561,6 +558,13 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-btn--primary:hover{background:rgba(56,189,248,.32)}
 .hnp-btn--quiet{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8)}
 .hnp-btn--quiet:hover{background:rgba(255,255,255,.09)}
+/* The plan row's gear-pack toggle: the 🎒 names the surface it writes, and a
+   packed row wears the pack's green, so "already there" is readable before the
+   label is. It toggles — a mis-tap is one click back. */
+.hnp-pack-btn{display:inline-flex;align-items:center;gap:4px}
+.hnp-pack-btn-ico{font-size:11px;line-height:1}
+.hnp-pack-btn.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
+.hnp-pack-btn.is-packed:hover{background:rgba(52,211,153,.24)}
 .hnp-step{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1;cursor:pointer;margin:0;padding:0}
 .hnp-step:hover{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 .hnp-step:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -755,8 +759,11 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
   /* The slot/kind pills are choices, so they take the same touch floor as the
      buttons beside them (the desktop 34px is a mouse-only rhythm). */
   .hnp-pick>label{min-height:44px}
-  /* The list's own controls are thumb targets too: its ⋯ and the tiles. */
-  .hnp-shop-more .hnp-more-toggle{min-height:44px}
+  /* The list's own controls are thumb targets too: its ⋯, the row itself and
+     the tiles. The shop row's item button IS the tick target (the checkbox box
+     lives inside it), so it takes the floor instead of its 36px desktop
+     rhythm; "＋ Add N servings" is a per-row action beside the meal's name. */
+  .hnp-shop-more .hnp-more-toggle,.hnp-row--shop .hnp-shop-main,.hnp-slot-add{min-height:44px}
   .hnp-shop-tile-main{min-height:92px}
 }
 @media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill,.hnp-recipe-caret,.hnp-pick>label{transition:none}}
