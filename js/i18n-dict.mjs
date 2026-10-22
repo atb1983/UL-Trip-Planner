@@ -1405,6 +1405,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.gearStatus.confirmed': 'Confirmed',
     'sidebar.gearStatus.needsConfirm': 'Not confirmed',
     'sidebar.tab.widgets.sub': 'Weather, ideas and quick tools',
+    // The meal planner's own rail sub-line. The catalogue's weather description
+    // ("hourly conditions… wind") describes the tracker, not this surface.
+    'sidebar.tab.hydration-and-nutrition.sub': 'Meals, shopping list and what to carry',
     // Sidebar chrome strings (rail ⋯ tooltip, section headings, list labels,
     // overview sub-line). Routed through _railT in RailMounts.mjs and the
     // data-i18n bridge so they translate live on language toggle.
@@ -9290,6 +9293,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.gearStatus.confirmed': 'Confirmado',
     'sidebar.gearStatus.needsConfirm': 'Sin confirmar',
     'sidebar.tab.widgets.sub': 'Tiempo, ideas y herramientas rápidas',
+    'sidebar.tab.hydration-and-nutrition.sub': 'Comidas, lista de compras y qué llevar',
     // Cadenas de la interfaz de la barra lateral (tooltip del ⋯, encabezados
     // de sección, etiquetas de lista, sublínea de resumen). Enrutadas por
     // _railT en RailMounts.mjs y el puente data-i18n para traducir en vivo.

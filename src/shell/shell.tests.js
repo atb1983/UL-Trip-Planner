@@ -611,8 +611,16 @@ async function runTests() {
     // Record the routing decision without mounting: the sheet's chrome/mount are
     // exercised by the sheet-head groups, so this stays a routing assertion.
     const sheetMounts = [];
-    sb.window.globalRightInspector.mountPanel = function (id) { sheetMounts.push(id); return true; };
+    const sheetMountOpts = [];
+    sb.window.globalRightInspector.mountPanel = function (id, props, opts) {
+      sheetMounts.push(id); sheetMountOpts.push(opts || null); return true;
+    };
     // registerPanel requires mount(); getContent() is the modal-path hook.
+    sb.window.globalRightInspector.registerPanel('hydration-and-nutrition', {
+      id: 'hydration-and-nutrition',
+      mount: function () { return true; },
+      getContent: function () { return '<div class="hnp">body</div>'; },
+    });
     sb.window.globalRightInspector.registerPanel('travelHelper', {
       id: 'travelHelper',
       _isBridge: true,
@@ -630,6 +638,20 @@ async function runTests() {
       `a _isBridge panel mounts in the rail sheet (mountPanel calls: ${JSON.stringify(sheetMounts)})`);
     t.assert(captured.length === 0,
       `a _isBridge panel does NOT open the shared-modal card (got ${captured.length})`);
+
+    // The meal planner is a WORKSPACE (library, picks, shopping list), so it is
+    // mounted as the rail sheet in FULLSCREEN — the surface that keeps its
+    // controls wired — instead of the shared-modal getContent() body, which
+    // paints the markup with no handlers (user request: rail tab and the
+    // widgets' meal doorways must open the planner itself).
+    sb.window.globalShowPanel('hydration-and-nutrition');
+    const hnpAt = sheetMounts.indexOf('hydration-and-nutrition');
+    t.assert(hnpAt !== -1,
+      `the meal planner mounts in the rail sheet (mountPanel calls: ${JSON.stringify(sheetMounts)})`);
+    t.assert(hnpAt !== -1 && sheetMountOpts[hnpAt] && sheetMountOpts[hnpAt].fullscreen === true,
+      'and it opens FULLSCREEN, not as a narrow side column');
+    t.assert(captured.length === 0,
+      `the meal planner never takes the static shared-modal path (got ${captured.length})`);
 
     sb.window.globalShowPanel('celestial');
     t.assert(captured.length === 1 && captured[0].id === 'smc-panel-celestial',
@@ -3013,6 +3035,72 @@ async function runTests() {
     handlers['planned-trips:changed']({ source: 'local' });
     t.assert(badge.textContent === '0' && badge.style.display === 'none',
       'deleting the last upcoming trip hides the badge again');
+  });
+
+  // ─── 21b. The meal planner's rail badge counts the plan's meals ──────────
+  // User request: the Hydration & Nutrition sidebar button needs a counter
+  // (how many meals the plan holds). The number is the STORE's answer —
+  // `surfaceTripKey` names the bucket, `getSelection` reads it — so a pick made
+  // before the trip exists and one made in the planner count in one place.
+  await tester.group('RailMounts: hydration-and-nutrition badge counts the plan\u2019s meals', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    t.assert(/'hydration-and-nutrition':\s*'🍽️'/.test(railMountsSrc),
+      'the rail tab uses the legible plate mark (user request: 🍱 was unreadable at rail size)');
+    t.assert(/hydration-and-nutrition':\s*'rail-badge--purple'/.test(railMountsSrc),
+      'the meal counter carries the purple "your own collection" tone');
+
+    const badge = { textContent: '0', style: { display: 'none' } };
+    const doc = Object.assign(buildMockDocument(), {
+      querySelector(sel) {
+        if (sel === '.rail-badge[data-badge-for="hydration-and-nutrition"]') return badge;
+        return null;
+      },
+    });
+    const sb = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.refreshAllBadges = refreshAllBadges;' +
+      '\n;globalThis.wireBadgeReactivity = wireBadgeReactivity;\n',
+      sb
+    );
+
+    let selection = { oat: 2, bar: 1, gone: 0 };
+    const keysAsked = [];
+    sb.window.MealLibrary = {
+      surfaceTripKey(draft) { keysAsked.push(draft); return 'id:trip-1'; },
+      getSelection(key) { return key === 'id:trip-1' ? selection : {}; },
+    };
+    sb.window.tdReadCreatedDraft = () => ({ tripId: 'trip-1', startDate: '2026-08-01' });
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '2' && badge.style.display === '',
+      'counts DISTINCT meals with servings (a zero-serving row is not a meal), got "' + badge.textContent + '"');
+    t.assert(keysAsked.length === 1 && keysAsked[0] && keysAsked[0].tripId === 'trip-1',
+      'the bucket comes from the store\u2019s surfaceTripKey over the created draft');
+
+    selection = {};
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '0' && badge.style.display === 'none',
+      'an empty plan hides the badge (updateBadge\u2019s own 0-hides rule)');
+
+    // Meals change on a window EVENT (the panel is a classic include and has no
+    // bus handle), so the rail re-reads the store instead of trusting a payload.
+    const listeners = {};
+    sb.window.addEventListener = (type, fn) => { listeners[type] = fn; };
+    sb.window.removeEventListener = () => {};
+    sb.wireBadgeReactivity();
+    t.assert(typeof listeners['td:meals-changed'] === 'function',
+      'the rail subscribes to the planner\u2019s own meal-change event');
+    selection = { oat: 1 };
+    listeners['td:meals-changed']();
+    t.assert(badge.textContent === '1' && badge.style.display === '',
+      'a meal written in the planner moves the badge without a reload');
+
+    // A store that throws is a broken read, not a crash in the rail render.
+    sb.window.MealLibrary = { surfaceTripKey() { throw new Error('storage unavailable'); } };
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '0' && badge.style.display === 'none',
+      'an unreadable meal store degrades to 0 (badge hidden)');
   });
 
   // ─── 22c. Phase 1 reactive badge wiring (reactive badge system): the

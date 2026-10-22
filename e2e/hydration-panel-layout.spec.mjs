@@ -1304,9 +1304,24 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     );
     await dismissOverlays(page);
 
+    // The card is in the dashboard's collapsed "Everything else" section and
+    // its product default is the mini (body-hidden) state — the meal line is in
+    // the DOM either way, so a test that read it there would be asserting on a
+    // hidden node. Open the section and the card first, as a user does.
+    await page.click('#dw-secondary-head');
+    await page.waitForFunction(() => {
+      const wrap = document.getElementById('dw-secondary-wrap');
+      return !!wrap && !wrap.classList.contains('collapsed');
+    }, null, { timeout: 10_000 });
+    await page.evaluate(() => {
+      const slot = document.getElementById('slot-hydration');
+      if (window.WidgetRegistry && slot) window.WidgetRegistry.setWidgetState(slot, 'expanded');
+    });
+
     // Retrying assertion: the card is painted by the widget registry after the
     // shell boot, so a one-shot read can catch the frame before `brief` lands.
     const cardLine = page.locator('.hydration-tracker-widget [data-ht-meals]').first();
+    await expect(cardLine).toBeVisible();
     await expect(cardLine).toContainText(/2 servings/);
     const cardText = await cardLine.textContent();
     const cardPct = (cardText.match(/(\d+)% of the day/) || [])[1];
