@@ -3759,5 +3759,67 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(/resupplyPlanHtml\(/.test(MJS_SRC), 'it calls the shared renderer by name');
   });
 
+  // TODO open question, answered: the resupply plan used to render in trip mode
+  // only. A simulator scenario states its OWN trip length, and that length is
+  // what splits it into legs — so the shortfall is a real fact about the
+  // scenario on screen. Only the closing sentence differs: a simulator has no
+  // trip route card to tag.
+  tester.group('a simulator scenario states its resupply plan too, without pointing at a trip route card', (t) => {
+    const blocks = blocksApi();
+    const shortfall = {
+      totalResupplyPoints: 1,
+      waterCarryCapacityL: 3,
+      foodCarryCapacityKg: 1.5,
+      legsNeedingResupply: [
+        { leg: 1, days: 4, waterShortfallL: 2.5, foodShortfallKg: 0.4, nextStopLabel: '' },
+      ],
+      stops: [],
+    };
+    const bridgeFor = () => Object.assign(scenarioBridge({
+      totalWater: 9, totalCalories: 9000, electrolytes: 12, foodKg: 2.4, tripDays: 4, protein: 300,
+      resupply: shortfall,
+    }), {
+      resupplyPlanHtml: blocks.resupplyPlanHtml,
+      adventureCrewHtml: () => '',
+      readCrewMembers: () => [],
+    });
+
+    // No trip: the simulator is the input, and its own day count is the plan.
+    const sim = loadPanel({
+      storage: {},
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: bridgeFor(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    sim.api.mount(mkSlot());
+    const simHtml = sim.api.getContent();
+    t.assert(simHtml.indexOf('htfp-resupply') !== -1,
+      'the simulator renders the resupply block the shared renderer produced');
+    t.assert(simHtml.indexOf('2.5') !== -1,
+      'with the scenario\u2019s own shortfall, not a placeholder');
+    t.assert(simHtml.indexOf('each restock splits the scenario into legs') !== -1,
+      'and the note points at the simulator\u2019s length control');
+    t.assert(simHtml.indexOf('Tag your resupply stops') === -1,
+      'it never sends a simulator user to a trip route card that does not exist');
+
+    // A real trip keeps the route-card sentence — the block is shared, the
+    // sentence follows the state.
+    const trip = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: bridgeFor(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    trip.api.mount(mkSlot());
+    const tripHtml = trip.api.getContent();
+    t.assert(tripHtml.indexOf('htfp-resupply') !== -1
+      && tripHtml.indexOf('Tag your resupply stops') !== -1,
+      'a trip still says where to tag its stops');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

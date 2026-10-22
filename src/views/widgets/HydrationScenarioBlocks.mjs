@@ -48,9 +48,15 @@ function _num(value, min, max, fallback) {
  * @param {?Object} result — `calculateScenario` output (reads `result.resupply`)
  * @param {function(string, string=): string} t
  * @param {function(*): string} esc
+ * @param {Object=} opts — `{ simulator: true }` when the scenario has no trip
+ *   behind it. The SHORTFALL is the same computation either way (the simulator
+ *   states its own trip length, which is what splits it into legs); only the
+ *   closing sentence differs, because "tag your resupply stops on the trip route
+ *   card" points at a trip that does not exist.
  * @returns {string} markup, or '' when there is nothing to say
  */
-function resupplyPlanHtml(result, t, esc) {
+function resupplyPlanHtml(result, t, esc, opts) {
+  var optsIn = (opts && typeof opts === 'object') ? opts : {};
   var tr = typeof t === 'function' ? t : function (key, fallback) { return fallback; };
   var escFn = typeof esc === 'function' ? esc : function (v) { return String(v == null ? '' : v); };
   if (!result || !result.resupply || result.resupply.totalResupplyPoints === 0) return '';
@@ -98,7 +104,9 @@ function resupplyPlanHtml(result, t, esc) {
   }
   var note = stopNames.length
     ? tr('widget.hydration.resupplyStopsNamed', 'restock at {stops}').replace('{stops}', stopNames.join(' \u00b7 '))
-    : tr('widget.hydration.resupplyNote', 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.');
+    : (optsIn.simulator === true
+      ? tr('widget.hydration.resupplyNoteSim', 'Pick the trip length above \u2014 each restock splits the scenario into legs, and the plan above keys off them.')
+      : tr('widget.hydration.resupplyNote', 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.'));
   return '<div class="htfp-resupply" role="region" aria-label="' + escFn(tr('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
     '<div class="htfp-section-label"><span>\u26A0\uFE0F ' + escFn(tr('widget.hydration.resupplyTitle', 'Resupply plan')) + '</span></div>' +
     '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + escFn(l) + '</div>'; }).join('') + '</div>' +
