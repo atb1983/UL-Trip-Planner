@@ -572,7 +572,8 @@ export class InspectorSlot {
         'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
         // Same mark as the panel's own hero tile, so the sheet chrome and the
         // banner do not disagree about what this surface is.
-        'hydration-and-nutrition': '🥤',
+        // 🍽️ — food, legible at rail size (the same mark the rail tab uses).
+        'hydration-and-nutrition': '🍽️',
         profile: '👤', 'set-location': '📍',
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
@@ -1233,6 +1234,21 @@ if (typeof window !== 'undefined') {
         try { window.globalRightInspector.mountPanel('preferences', props); return true; } catch (_) {}
       }
     }
+    // Hydration & Nutrition gets the FULL planner sheet (user requests: the
+    // Active Trip rail tab and the widgets' "meal planner" doorways must open
+    // the planner itself, not a slice of it). The planner is a workspace —
+    // library, picks, shopping list — and the AT side column squeezed it to a
+    // few rows. It rides the canonical rail sheet (mountPanel), the surface
+    // that keeps its event wiring; the shared-modal getContent() path would
+    // paint the same markup with no handlers.
+    if (panelId === 'hydration-and-nutrition') {
+      if (window.globalRightInspector &&
+          typeof window.globalRightInspector.mountPanel === 'function') {
+        try {
+          if (window.globalRightInspector.mountPanel(panelId, props, { fullscreen: true })) return true;
+        } catch (_) { /* fall through to the modal / AT routing */ }
+      }
+    }
     // AT side-panel names that are not rail tabs map to their canonical tab
     // (the 🚀 Active tab), so the rail highlight and `td_rail_active` stay in
     // sync with the panel that actually opened.
@@ -1344,7 +1360,7 @@ if (typeof window !== 'undefined') {
       celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
       widgets: '🧩', 'gear-optimizer': '⚖️',
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
-      'hydration-and-nutrition': '🥤',
+      'hydration-and-nutrition': '🍽️',
       profile: '👤', 'set-location': '📍',
       // 🆘 — the Travel Helper plugin's own mark, the same one its rail tab and
       // its Extensions card wear (see the sheet-head map above).

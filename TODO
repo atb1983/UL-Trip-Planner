@@ -1,287 +1,103 @@
-# DL TODO — current session
+- [x] when tapping here <button type="button" role="tab" class="rail-tab" data-tab="hydration-and-nutrition" aria-selected="false" tabindex="-1" aria-label="Hydration &amp; Nutrition" data-i18n-aria-label="sidebar.tab.hydration-and-nutrition">
+        <span class="rail-icon-wrap">
+          <span aria-hidden="true">🍱</span>
+          <span class="rail-badge" data-badge-for="hydration-and-nutrition" style="display:none">0</span>
+        </span>
+        <span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.hydration-and-nutrition">Hydration &amp; Nutrition</span><span class="rail-tab-subtext">Hourly atmospheric conditions, solar data, and wind tracking.</span></span>
+      </button> we need to show the hydratation full widget at the right sidebar. (as we do with other sidebar buttons i.e. gear closet)
 
-## Pending
+- [x]  🍱 icon is good but we need a better one. in small screens you cannot really tell what this icon is about. we need a shoppinh card or food and drink icon . also this sidebar butotn needs a sidebar counter (i.e. number of meals addeed by the user)
 
-P1 — URL / server link / managed (drop this section when resolved, don't carry it forward)
+- [x] remove <div class="htfp-crew"><div class="htfp-section-label"><span>👥 Adventure Crew</span><strong>Include in estimate</strong></div><div class="htfp-members"><label class="htfp-member is-off"><input type="checkbox" data-crew-id="prt-1791556949298-j5n0" aria-label="Include Sora"><span class="htfp-member-avatar" aria-hidden="true">🧭</span><span class="htfp-member-name">Sora<span class="htfp-member-type">Pet</span></span><input class="htfp-member-weight" type="number" min="1" max="300" step="0.5" value="9" data-crew-weight="prt-1791556949298-j5n0" aria-label="Sora weight in kilograms"><span class="htfp-member-unit">kg</span></label></div><div class="htfp-crew-note">💡 People use human rates; pets use a separate companion rate. The solo path stays unchanged.</div></div> as we already have the id="hnp-pill-people"
 
-P1 (1 item)
-- [x] gear: adapt the STATIC clothing to CARRY by default - https://www.notion.so/DL-TODO-adapt-the-STATIC-clothing-to-CARRY-by-default-b2ab8b46b8dc80f59fade7e8273f797589de1f63
+- [x] move <span class="hnp-more hnp-plan-more"><button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1" aria-haspopup="true" aria-expanded="false" aria-label="My meals actions" title="My meals actions">⋯</button><div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden=""><button type="button" class="hnp-menu-item" role="menuitem" data-hnp-export-meals="1">⬇ Export</button><button type="button" class="hnp-menu-item" role="menuitem" data-hnp-import-meals="1">⬆ Import</button><button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">🗑️ Delete all my meals</button></div></span> to the further right 
 
-## In-progress
+- [x] class="hnp-idea-meta" needs to be part of the class="hnp-idea-row". otherwise it feels disconnected
+- [x] make this button bg purple <button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1" title="Add the best meal for each meal time" aria-label="Add the best meal for each meal time"><span aria-hidden="true">✨</span> Auto-fill</button>
+- [x] <button type="button" class="hnp-slot-add" data-hnp-add-many="b_oats_cold" data-hnp-count="2" title="Add the best option, Overnight oats &amp; nut butter (2 servings)" aria-label="Add the best option, Overnight oats &amp; nut butter (2 servings)">＋2</button> it is not clear what it does at a glance
+- [x] instead of having a segmented control here <div class="hnp-shop-switch" role="group" aria-label="Which items to show"><button type="button" class="hnp-shop-seg" data-hnp-shop-view="have" aria-pressed="false"><span class="hnp-shop-seg-lbl">I have it</span><span class="hnp-shop-seg-n">0</span></button><button type="button" class="hnp-shop-seg" data-hnp-shop-view="buy" aria-pressed="true"><span class="hnp-shop-seg-lbl">To buy</span><span class="hnp-shop-seg-n">5</span></button></div>. I prefer to have 2 columns , 1 with teh  I have it and another with the To buy. so both tables are side by side . as we do with the Meals 
+- we are mising hte checkbox. so the user can select a few meals and either add them or remove them 
+- [x] active trip -> <button type="button" role="tab" class="rail-tab" data-tab="hydration-and-nutrition" aria-selected="true" tabindex="0" aria-label="Hydration &amp; Nutrition" data-i18n-aria-label="sidebar.tab.hydration-and-nutrition"><span class="rail-icon-wrap"><span aria-hidden="true">🍱</span><span class="rail-badge" data-badge-for="hydration-and-nutrition" style="display:none">0</span><span class="rail-lock" data-lock-for="hydration-and-nutrition" aria-hidden="true">🔒</span></span><span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.hydration-and-nutrition">Hydration &amp; Nutrition</span><span class="rail-tab-subtext">Hourly atmospheric conditions, solar data, and wind tracking.</span></span></button> doesn´t open the Meal planner panel full modal. it needs ot do that. and also it need a badge counter. (i.e. meals added to the pack)
+- <div class="htfp" id="htfp-root" role="region" aria-labelledby="htfp-title"><div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">💧</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">Hydration &amp; Nutrition Planner</div><div class="htfp-subtitle">Build a realistic outing plan and see how each choice changes your load.</div></div></div><div class="htfp-results htfp-fill-init" style="--htfp-water-pct:43%;--htfp-fuel-pct:63%" data-results="true"><div class="htfp-result-head"><div><div class="htfp-result-kicker">Trip estimate</div><div class="htfp-result-context"><span class="htfp-ctx-pill">🥾 Hike</span><span class="htfp-ctx-pill">Moderate</span><span class="htfp-ctx-pill">8h</span><span class="htfp-ctx-pill">Mild · 22°C</span><span class="htfp-ctx-pill">1 Person · 1 Pet</span></div></div><div class="htfp-total"><div class="htfp-total-value">3.4L</div><div class="htfp-total-unit">Total fluids</div></div></div><div class="htfp-meter" role="progressbar" aria-valuenow="43" aria-valuemin="0" aria-valuemax="100" aria-label="Estimated fluid demand 3.4 litres"><div class="htfp-meter-fill"></div></div><div class="htfp-stat-grid"><div class="htfp-stat htfp-stat--blue"><div class="htfp-stat-value">0.35 L/h</div><div class="htfp-stat-label">Per-person pace</div></div><div class="htfp-stat htfp-stat--green"><div class="htfp-stat-value">3.550</div><div class="htfp-stat-label">Total kcal</div></div><div class="htfp-stat htfp-stat--orange"><div class="htfp-stat-value">5</div><div class="htfp-stat-label">Electrolyte tabs</div></div><div class="htfp-stat"><div class="htfp-stat-value">0.89 kg</div><div class="htfp-stat-label">Food to pack</div></div></div><div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">Nutrition load · 115g protein for people</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="63" aria-valuemin="0" aria-valuemax="100" aria-label="Estimated nutrition load"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">3.550</div></div><div class="htfp-breakdown"><div class="htfp-section-label"><span>👥 Per person</span><strong>Trip total</strong></div><div class="htfp-pmbr-rows"><div class="htfp-pmbr-row"><span class="htfp-pmbr-name">🧍 You</span><span class="htfp-pmbr-val">2.8 L · 3.036 kcal</span></div><div class="htfp-pmbr-row"><span class="htfp-pmbr-name">🧭 Sora</span><span class="htfp-pmbr-val">0.6 L · 504 kcal</span></div></div></div><div class="htfp-warning" hidden="">⚠️ <span></span></div><div class="htfp-resupply" role="region" aria-label="Resupply plan"><div class="htfp-section-label"><span>⚠️ Resupply plan</span></div><div class="htfp-resupply-lines"><div class="htfp-resupply-line">carry limit 3L · 1.5kg</div><div class="htfp-resupply-line">You’ll need to gather 0.4 L of water between resupply stops</div></div><div class="htfp-resupply-note">Tag your resupply stops on the trip route card — each tagged stop ends a leg, and the plan above then keys off it.</div></div><div class="htfp-meals"><div class="htfp-meals-ico" aria-hidden="true">🍱</div><div class="htfp-meals-main"><div class="htfp-meals-title">Meal plan &amp; shopping list</div><div class="htfp-meals-copy">1 servings · 15% of the day</div></div><button type="button" class="htfp-meals-btn" data-htfp-meals-open="" aria-label="Open the Hydration &amp; Nutrition meal planner" title="Open the Hydration &amp; Nutrition meal planner">Open meal planner</button></div><div class="htfp-packmath" role="region" aria-label="Packing math"><div class="htfp-section-label"><span>🧺 Packing math</span><strong>estimates</strong></div><div class="htfp-packmath-rows"><div class="htfp-pm-cell"><div class="htfp-pm-val">2.84 kg</div><div class="htfp-pm-lbl">Food (packed)</div></div><div class="htfp-pm-cell"><div class="htfp-pm-val">8 g</div><div class="htfp-pm-lbl">Fuel</div></div><div class="htfp-pm-cell"><div class="htfp-pm-val">100 g</div><div class="htfp-pm-lbl">Canister to buy</div></div></div><div class="htfp-packmath-note">Estimates from packed-food density and fuel per boil — your meals and stove will differ.</div></div><div class="htfp-pack-sync"><div class="htfp-pack-ico" aria-hidden="true">🎒</div><div class="htfp-pack-main"><div class="htfp-pack-title">Gear Pack sync</div><div class="htfp-pack-rows">Water Carry 2.8L · Food Rations 0.76kg · Electrolyte Tabs x5 · Pet Water 0.6L · Pet Food 0.13kg</div><button type="button" class="htfp-pack-action" data-htfp-open-gear="" aria-label="Open the Gear Pack" title="Open the Gear Pack">🎒 Already added · 0 of 5 packed</button></div><button type="button" class="htfp-pack-chip ok" data-htfp-pack-mode="" aria-pressed="true" title="Gear Pack sync mode — click to switch between AUTO (keeps the checklist in sync) and MANUAL (add it yourself)" aria-label="Gear Pack sync mode — click to switch between AUTO (keeps the checklist in sync) and MANUAL (add it yourself)">AUTO</button></div><div class="htfp-footnote">Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.</div></div></div> . this is very good but can we remove duplicated info? feel free to restructure and mode things around if oyu need to . it would be nice separation between hydratation, nutrition and then the meals .
+- Gear pack sync is not supporting meals using to the meal planenr.
+- The meal planner doesn´t seem to support or show resupply
+- Make the hydratation & nutrition & meal planner its own PRO plugin.
+- improve <div class="htfp" id="htfp-root" role="region" aria-labelledby="htfp-title"><div class="htfp-head"><div class="htfp-head-icon" aria-hidden="true">🍱</div><div class="htfp-head-copy"><div class="htfp-title" id="htfp-title">Meal Planner</div><div class="htfp-subtitle">1 servings · 17% of the day</div></div></div><div class="htfp-dash-stats"><div class="htfp-dash-stat"><span class="v">2</span><span class="k">My meals</span></div><div class="htfp-dash-stat"><span class="v">0</span><span class="k">Favourites</span></div><div class="htfp-dash-stat"><span class="v">5</span><span class="k">To buy</span></div></div><details class="htfp-dash-sec" data-htfp-dash-sec="picks" open=""><summary><span class="htfp-dash-sec-title">Meals for this trip</span><span class="htfp-dash-sec-count">1</span></summary><div class="htfp-dash-sec-body"><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🥣</span><span class="htfp-dash-name">Overnight oats &amp; nut butter</span><span class="htfp-dash-meta">1 servings · 520 kcal per serving</span></div></div></details><details class="htfp-dash-sec" data-htfp-dash-sec="mine"><summary><span class="htfp-dash-sec-title">My meals</span><span class="htfp-dash-sec-count">2</span></summary><div class="htfp-dash-sec-body"><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🍽️</span><span class="htfp-dash-name">mm (copy)</span><span class="htfp-dash-meta">6 kcal per serving · 7 g dry</span></div><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🍜</span><span class="htfp-dash-name">Noodle soup, miso style</span><span class="htfp-dash-meta">610 kcal per serving · 130 g dry</span></div></div></details><details class="htfp-dash-sec" data-htfp-dash-sec="shop" open=""><summary><span class="htfp-dash-sec-title">Shopping list</span><span class="htfp-dash-sec-count">5</span></summary><div class="htfp-dash-sec-body"><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🧾</span><span class="htfp-dash-name">60 g rolled oats</span><span class="htfp-dash-meta">Overnight oats &amp; nut butter</span></div><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🧾</span><span class="htfp-dash-name">2 tbsp nut butter</span><span class="htfp-dash-meta">Overnight oats &amp; nut butter</span></div><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🧾</span><span class="htfp-dash-name">1 tbsp honey or syrup</span><span class="htfp-dash-meta">Overnight oats &amp; nut butter</span></div><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🧾</span><span class="htfp-dash-name">150 ml water</span><span class="htfp-dash-meta">Overnight oats &amp; nut butter</span></div><div class="htfp-dash-row"><span class="htfp-dash-ico" aria-hidden="true">🧾</span><span class="htfp-dash-name">Pinch of salt</span><span class="htfp-dash-meta">Overnight oats &amp; nut butter</span></div><div class="htfp-dash-foot">0 already on the shelf</div></div></details><button type="button" class="htfp-dash-cta" data-htfp-meals-panel="1" aria-label="Open the meal planner — meals, picks and shopping list"><span aria-hidden="true">🍱</span> Open the meal planner</button></div> it is not using some canon elements , i.e. collapsable toggles . lacks of visuals or icons.
 
-- [ ] Score/insight scope label (day-scoped vs trip-wide inputs) — DEFERRED by
-  user at the proposal stage, deliberately unimplemented. Agreed direction
-  (recorded so the next agent does not re-derive it): LABEL the score, do not
-  add a day filter. (a) a "Whole trip · D1–D3" scope chip, and (b) surface
-  which day drove the number, since `atAggregateWeather` already collapses the
-  window to the worst real day internally. NOT a NOW/ALL/D1/D2 selector: the
-  score is not decomposable — Route pacing is distance ÷ trip-days, pack weight
-  is the whole closet, so three of five categories are trip-shaped and would
-  not mean anything per-day. If a day filter is ever wanted, scope it to the
-  WEATHER category only.
-- [ ] Gear: give the Ultralight list, badge and Pack them all one shared subject
-      (C7 fixed the WRITE only — the badge/list/button still describe the
-      closet-inclusive universe; this line stays open until they share one subject)
+- shoppping list, need more emojis or icons or visuals. the inner rows etc.
 
-## Removed
+- this is all good but I´m not sure if the order is right. (of the components) and we have like 4 components with different pills. is it easy to use? is there a better way to show all of this to the user ?<div class="hnp-plan-row"><div class="hnp-seg hnp-seg--fuel" role="group" aria-label="Cooking mode"><button type="button" class="hnp-seg-btn is-active" data-hnp-fuel="any" aria-pressed="true">Any</button><button type="button" class="hnp-seg-btn" data-hnp-fuel="cold" aria-pressed="false"><span aria-hidden="true">❄️</span> No stove</button><button type="button" class="hnp-seg-btn" data-hnp-fuel="hot" aria-pressed="false"><span aria-hidden="true">🔥</span> Stove</button></div><span class="hnp-plan-field hnp-plan-search-wrap"><span class="hnp-plan-field-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg></span><input class="hnp-plan-search" type="search" data-hnp-plan-search="1" value="" placeholder="Search meals or traits" aria-label="Search meals or traits"></span><label class="hnp-plan-field hnp-plan-sort-wrap" title="Sort meals — Best fit matches each meal time’s calorie target first"><span class="hnp-plan-field-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4v16"></path><path d="m4 7 3-3 3 3"></path><path d="M17 20V4"></path><path d="m14 17 3 3 3-3"></path></svg></span><select class="hnp-plan-sort" data-hnp-plan-sort="1" aria-label="Sort meals"><option value="fit" selected="">Best fit</option><option value="kcal">Calories</option><option value="name">Name</option><option value="lightest">Lightest</option></select></label><label class="hnp-plan-mode-wrap" title="Show"><span class="hnp-plan-field-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg></span><select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="Show"><option value="blend" selected="">Blend</option><option value="myMealsOnly">My meals only</option><option value="recommendations">Recommendations only</option></select></label></div>
 
-Removed items (categorize + archive these into docs/runbooks or closed-accepted when their last action lands — do not remove from the file until then).
+- Accessibility: 44×44 touch targets, focus-visible, aria-live for auto-fill (§5.2).
+Persistence: meal selections must round-trip through gear pack keys owned by GearPackCore (§4.3).
+Confirm the full-modal open on active trip (line 20) reuses the existing panel mount, not a new modal (§4.4).
+Test the badge counter updates on add/remove (§6.2).
 
-C8 — Trip designer: Triggers into the detail section + elevation-gain picker +
-condition pills — done (b444deeb): new `TripElevationPicker.mjs` writes the
-existing `ascent` key (metres), the condition pills render through
-`GearKit.triggerBadges`/`triggerBadgesHtml` — the gear checklist's own owner —
-and Triggers moved out of the sticky deploy bar.
+- [x] clicking here should open the full meal modal <button type="button" class="ht-meals is-planned" data-ht-meals="1" title="Open the meal planner — 1 servings picked, 17% of the day covered" aria-label="Open the meal planner — 1 servings picked, 17% of the day covered"><span class="ht-meals-ico" aria-hidden="true">🍱</span><span class="ht-meals-txt">1 servings · 17% of the day</span><span class="ht-meals-chev" aria-hidden="true">›</span></button>
+- this should open the meal planner full modal <div class="tp-sug-box tp-tint-navy" id="tp-sug-meals"><div class="tp-sug-head"><div class="tp-sug-left"><span class="tp-sug-icon" aria-hidden="true">🍱</span><strong class="tp-sug-title">Meals &amp; Water</strong></div><div class="tp-sug-nav"><span class="tp-sug-counter">4 of 6</span><button type="button" class="tp-sug-nav-btn" id="tp-sug-prev" title="Previous suggestion" aria-label="Previous suggestion">‹</button><button type="button" class="tp-sug-nav-btn" id="tp-sug-next" title="Next suggestion" aria-label="Next suggestion">›</button><button type="button" class="tp-btn-dismiss" id="tp-dsm-mealplan" title="Dismiss suggestion" aria-label="Dismiss suggestion">✕</button></div></div><div class="tp-sug-body"><div class="tp-sug-text">Meals aren’t planned for this trip — 1 servings picked, 15% of the 3550 kcal a day covered.</div></div><div class="tp-sug-footer"><div class="tp-sug-actions"><button type="button" class="tp-btn-action tp-btn-sec" id="tp-act-mealplan">🍱 Plan meals</button></div></div></div>
+when clcking on the action cTA
 
-C9 — Bug: route pacing deduction (km/day vs trip length) — done (611eade7):
-`durationDays` is a FRACTION of a day, so a 10 km / 2–3 h walk scored
-"100.0 km/day −30". The divisor is now trip-days (`atRoutePacingDays`), and the
-score's `why` line and ScoreFullWidget's "your route averages" line read the
-same published divisor instead of re-deriving the false arithmetic.
 
-C10 — Bug: crew count counted the dog — done (611eade7): the crew id list mixes
-humans with pet companions (`type: 'partner'`, `prt-*` ids). TripSummaryChips
-and the RailMounts crew badge now count people only, with the raw-id fallback
-kept so an unresolvable roster never silently reports "Solo".
 
-C11 — Bug: trip insight / score stale after moving the start date — done
-(32d5cafc). Four gaps: the deploy path never announced `at:draft_saved` (and
-`ShellMode.set` is a no-op on re-deploy, so an EDIT changed nothing at all); the
-AT canvas had no listener; `atHazardFingerprint` hashed titles only, making an
-acknowledgement portable between trip windows; and the trip-weather-envelope
-cache signature omitted `startDate`.
 
-C4 — gear: show WORN/CARRY/CONSUMABLE pills on item detail — done: both pack popovers now render the counts-as pill through the shared `countsAsPill` owner.
+- Active trip bugs.  small issues
+  - <div class="ha-tel-cell ha-tel-wx">
+        <div class="ha-wx-row">
+          <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing. Now 18°C · high 18° · low 16°">
+            <div class="wx-ico" aria-hidden="true"><span data-bind="at-header-wx-icon">☀️</span></div>
+            <div class="wx-main">
+              <div class="wx-temp wx-temp-now" data-bind="at-header-wx-temp"><span class="fc-hero-now-dot" aria-hidden="true"></span><span class="fc-hero-now-tag" data-i18n="at.hero.wx.now">Now</span> <span class="wx-temp-val" style="color: rgb(255, 255, 255);">18°C</span></div>
+            </div>
+          </div>
+          <!-- The advisory bell is a SIBLING of the weather cell, never a child
+               of it. It used to be a role=button / tabindex=0 span INSIDE the
+               weather cell's own role=button — a control inside a control: a
+               second tab stop announcing an action the parent already offers, in
+               a 22px box, and one the bell itself never handled (it only worked
+               by bubbling). Worse, the two offered DIFFERENT destinations: the
+               cell opens the Forecast briefing, the bell means "show me the
+               advisories". One affordance, one destination — the cell is the
+               forecast, the bell is the advisories review. -->
+          <div class="wx-warn" id="at-hero-wx-warn"></div>
+        </div><!-- /.ha-wx-row -->
+        <div class="wx-hilo">
+          <span class="wx-hi" data-bind="at-header-wx-hi" style="color: rgb(255, 255, 255);">18°</span>
+          <span class="wx-lo" data-bind="at-header-wx-lo" style="color: rgb(255, 255, 255);">16°</span>
+        </div>
+      </div> but the the weather card sayd <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid">
+      <div class="td-env-wx-banner td-env-wx-hero" id="td-env-wx-banner">
+        <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">☀️</span>
+        <span class="td-env-wx-main">
+          <span class="td-env-wx-temp" data-bind="env-temp-now" data-grad="temp" style="--gx: #ffffff;">19°C</span>
+          <span class="td-env-wx-feel" data-bind="env-feel">feels like 9°C</span>
+          <!-- Wind + rain, revealed under the temperature on card hover. NOT
+               inline on the right: the pair competed with the reading. -->
+          <span class="td-env-wx-metrics">
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h9a3 3 0 1 0-3-3"></path><path d="M3 12h13a3 3 0 1 1-3 3"></path><path d="M3 16h6"></path></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
+                <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind" data-wind-deg="280" style="--wind-deg: 280deg; --gx: #6ee7b7;" title="9 km/h · 280°" data-grad="wind">9 km/h</span>
+              </span>
+            </span>
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path><path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
+                <span class="td-env-wx-tile-val" data-bind="env-rain" data-grad="rain" style="--gx: #93c5fd;">0%</span>
+              </span>
+            </span>
+          </span>
+        </span>
+      </div>
+    </div they seem to disagree a bit in the temperature. we need 1 source of true when displaying the ´noW´temp
 
-C5 — Bug: confirm dialog severity/colour/wording follows the highest severity — done: the tone and the title are derived from the final item list, so an all-MED review is amber and never says "serious".
+- this shouldn´t be editable using hte item detals ´ edit button . we need to hide it <div class="gp-item gp-item-auto" data-gp-item="Pet Water 0.6L" data-gp-derived-hydration="1" style="--gp-layer-color:#52d399"><span class="gp-layer-strip" data-gp-layer="dog"></span><span class="gp-thumb">📦</span><div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb="" aria-label="Pack Pet Water 0.6L"></div><div class="gp-info"><span class="gp-name"><span class="gp-name-txt">Pet Water 0.6L</span> <span class="gp-badge gp-badge-auto" title="Calculated from your Hydration &amp; Nutrition plan — amounts follow the side card; tick the row to pack it">Hydration / Nutrition</span></span><span class="gp-sub">Dog Gear</span></div><span class="gp-worn-toggle gp-worn-toggle--cons" data-gp-worn="Pet Water 0.6L" title="Counts As: Consumable — click to change">🍵 Consumable</span><span class="gp-weight" data-gp-wt-name="Pet Water 0.6L" data-gp-wt="600">600 g</span><div class="gp-detail-pop detail-hover gid-pop" style="inset: auto 4px calc(100% + 4px) auto;" hidden=""><div class="dh-head"><div class="dt">Pet Water 0.6L</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close="" aria-label="Close details">✕</button></div><div class="dh-photo" aria-hidden="true">📦</div><div class="dh-badges"><span class="gp-badge gp-badge-auto" title="Calculated from your Hydration &amp; Nutrition plan — amounts follow the side card; tick the row to pack it">Hydration / Nutrition</span></div><div class="dh-temp"><span class="dh-temp-bar" style="background:linear-gradient(90deg,#fca5a5,#d8b4fe,#c4b5fd,#a5b4fc,#67e8f9,#5eead4,#fcd34d,#fb923c);" aria-hidden="true"></span><span class="dh-temp-lbl">🌡️ Any temp</span></div><div class="dh-meta dm gp-dp-meta"><div class="gid-tax"><span class="gid-badge gid-badge-cat" style="color:#52d399;background:rgba(82,211,153,0.12);border-color:rgba(82,211,153,0.35);">🐕 Companion</span><span class="gid-badge gid-badge-sub" style="color:#52d399;background:rgba(82,211,153,0.1);border-color:rgba(82,211,153,0.3);">🦴 Dog Gear</span><span class="gid-badge gid-badge-counts-as gp-worn-toggle--cons" title="Counts As: Consumable">🍵 Consumable</span></div><div class="gid-meta-row"><span class="gid-meta-left"></span><span class="gid-wt">600 g</span></div><span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span></div><button type="button" class="dh-detail-btn" data-gp-detail-full="Pet Water 0.6L">📋 Full Details</button><div class="dla gp-dp-actions"><button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="Pet Water 0.6L">🔄 Swap</button><button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="Pet Water 0.6L">✏️ Edit</button><button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="Pet Water 0.6L">✕ Remove</button></div></div></div>
 
-C6 — Bug: notification group buttons right-justified + icon/tint — done: the row is trailing-aligned and each action carries a UL_ICONS glyph and its own tint.
+- if I use the <button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="test">✏️ Edit</button>  I change some data using the gear edit dialog. save and go back to the gear checklist panel. the <div class="gp-item gp-item-rec is-worn popover-open" data-gp-item="test" style="--gp-layer-color:#94a3b8"><span class="gp-layer-strip" data-gp-layer="other"></span><span class="gp-thumb">📦</span><div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb="" aria-label="Pack test"></div><div class="gp-info"><span class="gp-name"><span class="gp-name-txt">test</span> <span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="Recommended" title="Recommended">✨</span></span><span class="gp-sub">Other · Kit</span></div><span class="gp-worn-toggle is-worn" data-gp-worn="test" title="Counts As: Worn — click to change">👕 Worn</span><span class="gp-weight" data-gp-wt-name="test" data-gp-wt="0">0 g</span><div class="gp-detail-pop detail-hover gid-pop" style="inset: auto 4px calc(100% + 4px) auto;"><div class="dh-head"><div class="dt">test</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close="" aria-label="Close details">✕</button></div><div class="dh-photo" aria-hidden="true">📦</div><div class="dh-badges"><span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="Recommended" title="Recommended">✨</span></div><div class="dh-temp"><span class="dh-temp-bar" style="background:linear-gradient(90deg,#fca5a5,#d8b4fe,#c4b5fd,#a5b4fc,#67e8f9,#5eead4,#fcd34d,#fb923c);" aria-hidden="true"></span><span class="dh-temp-lbl">🌡️ Any temp</span></div><div class="dh-meta dm gp-dp-meta"><div class="gid-tax"><span class="gid-badge gid-badge-cat" style="color:#94a3b8;background:rgba(148,163,184,0.12);border-color:rgba(148,163,184,0.35);">📦 Other</span><span class="gid-badge gid-badge-sub" style="color:#94a3b8;background:rgba(148,163,184,0.1);border-color:rgba(148,163,184,0.3);">📦 Other · Kit</span><span class="gid-badge gid-badge-counts-as is-worn" title="Counts As: Worn">👕 Worn</span></div><div class="gid-meta-row"><span class="gid-meta-left"></span><span class="gid-wt">0 g</span></div><span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span></div><button type="button" class="dh-detail-btn" data-gp-detail-full="test">📋 Full Details</button><div class="dla gp-dp-actions"><button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="test">🔄 Swap</button><button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="test">✏️ Edit</button><button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="test">✕ Remove</button></div></div></div> is not updated.
 
-C7 — Gear: "Pack them all" packed the whole gear closet — done: the advice card delegates to the same bulk Pack All owner the Edit Pack footer writes through, so all three callers pack the checklist (or the modal's drawn rows) and never fall through to the no-names whole-universe branch. NOTE: this fixed the WRITE, not the wider TODO:18 subject question above — the badge/list/button still describe the closet-inclusive universe, which is still open.
+- the pack advice is great when I ´m using hte manual mode. but if I´m using the recommendations ( or ultralight) it is suggesting elemnets that are already recommeded in the gear check list . ie. <li class="gpa-item"><span class="gpa-item-name" title="Sun Hoody">Sun Hoody</span><span class="gpa-item-wt gpa-item-wt--none">—</span><span class="gpa-item-meta"><span class="gpa-item-tag gpa-item-tag--opt">OPTIONAL</span><span class="gpa-item-why">Recommended · Breathable layer for the moving day</span></span></li> . but we already have it added <div class="gp-item gp-item-missing is-worn" data-gp-missing="Sun Hoody" data-gp-missing-cat="Clothing" title="Not found in your gear closet. Click to add. (Worn on body · ~180 g typical)" style="--gp-layer-color:#fdba74"><span class="gp-layer-strip" data-gp-layer="active"></span><span class="gp-thumb">👕</span><div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="Pack Sun Hoody — Recommended · Breathable layer for the moving day"></div><div class="gp-info"><span class="gp-name"><span class="gp-name-txt">Sun Hoody</span> <span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="Recommended · Recommended · Breathable layer for the moving day" title="Recommended · Recommended · Breathable layer for the moving day">✨</span><span class="gp-badge gp-badge-missing" title="Recommended · Breathable layer for the moving day"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span></span><span class="gp-sub">Active layer · Baselayer</span></div><span class="gp-worn-toggle is-worn" data-gp-worn="Sun Hoody" data-gp-worn-simple="1" title="Counts As: Worn — click to change">👕 Worn</span><span class="gp-weight" data-gp-wt-name="Sun Hoody" data-gp-wt="180">~180 g</span><div class="gp-detail-pop detail-hover gid-pop" style="inset: auto 4px calc(100% + 4px) auto;" hidden=""><div class="dh-head"><div class="dt">Sun Hoody</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close="" aria-label="Close details">✕</button></div><div class="dh-photo" aria-hidden="true">👕</div><div class="dh-badges"><span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="Recommended · Recommended · Breathable layer for the moving day" title="Recommended · Recommended · Breathable layer for the moving day">✨</span><span class="gp-badge gp-badge-missing" title="Recommended · Breathable layer for the moving day"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span></div><div class="dh-tags"><span class="dh-tag">Recommendation</span></div><div class="dh-temp"><span class="dh-temp-bar" style="background:linear-gradient(90deg,#fca5a5,#d8b4fe,#c4b5fd,#a5b4fc,#67e8f9,#5eead4,#fcd34d,#fb923c);" aria-hidden="true"></span><span class="dh-temp-lbl">🌡️ Any temp</span></div><div class="dh-meta dm gp-dp-meta"><div class="gid-tax"><span class="gid-badge gid-badge-cat" style="color:#38bdf8;background:rgba(56,189,248,0.12);border-color:rgba(56,189,248,0.35);">🧥 Clothing</span><span class="gid-badge gid-badge-sub" style="color:#fdba74;background:rgba(253,186,116,0.1);border-color:rgba(253,186,116,0.3);">👕 Active layer · Baselayer</span><span class="gid-badge gid-badge-counts-as is-worn" title="Counts As: Worn">👕 Worn</span></div><div class="gid-meta-row"><span class="gid-meta-left">⚠️ Recommended · Breathable layer for the moving day</span><span class="gid-wt">~180 g</span></div></div><div class="dla gp-dp-actions"><button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="Sun Hoody">🔄 Swap</button><button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button></div></div></div>. do not recommend stuff that it is already in our gear checklist.
 
-C0 — characterize P1 (done: C1 should be folded into a tracked item; accept it, do not drop it)
-- gear: adapt the STATIC clothing to CARRY by default — shipped at e31e938b: `WORN_LAYER_CLS` omits the `insulation` layer, so Static clothing resolves to CARRY by default while an explicit `td_gear_worn_state` choice still wins. The NOTION item is closed, not narrowed: "Static" is a taxonomy leaf that remains in the optimizer matrix; only its default COUNTS-AS role changed.
 
-C1 — PR-18 committed; a few of its key assertions were non-vacuous in the committed form, so they survive as a regression set to protect against revert.
+- improve <li class="gpa-item"><span class="gpa-item-name" title="Sun Hoody">Sun Hoody</span><span class="gpa-item-wt gpa-item-wt--none">—</span><span class="gpa-item-meta"><span class="gpa-item-tag gpa-item-tag--opt">OPTIONAL</span><span class="gpa-item-why">Recommended · Breathable layer for the moving day</span></span></li> . we need the optioanl badge first . to the right we place the name of te element and the description.  also. do not use Optional and recommend, they both are saying the same thing. let´s keep the REcommned badge in amber only.
 
-C2 — gear: recommend sunglasses under sun-protection (UV) conditions — done in this session's commit c77a43e8.
-
-C3 — gear: stop recommending a sleep pad for a pet companion on a non-overnight trip — done in this session's commit c77a43e8.
-
-Configuration-lifecycle checks from NOTION-6145588edc71420fb19858f3f14804f32f78c19a
-
-- [ ] one reviewing laptop out of office until Monday
-
-In scope: server-layer validation
-
-- [x] rate limits (log in + register + verify + reset + feedback + auth-key-verify / expensive RPC) — swept and PINNED. Coverage was already complete: login 10/15min per IP, register 10/h per IP, forgot-password 5/h, reset-password 10/h, verify-email 30/h, resend-verification 5/h, change-password 10/h, delete-account 3/day, factory-reset 3/h, feedback 10/h, api-keys 60/h, trips 120/h, providers 60/min, rpc 300/min, location-shares create/update/view. 23/23 mutating routes are limited; `audit:rate-limit-coverage` (blocking, in check:gates/check:all) now keeps it that way. GETs are inventoried, not gated — reads are cheap and gating them would cry wolf; the two that return DECRYPTED keys (`/api-key-status`, `/api-keys`) are named in the inventory so they stay visible. "rmb-replace" matches nothing in the repo and was dropped from the item rather than guessed at.
-- [x] failed login that does not tell the user which leg of the login failed (per SPA login / SPA register page) — the MESSAGES were already generic (passport returns 'Invalid email or password' for no-such-account, missing-password, and wrong-password alike; register returns 'Unable to create an account with those details.'; forgot-password returns 'If an account with that email exists…'). What was NOT defended is the TIMING side channel: the no-such-account branch skipped bcrypt entirely and so returned measurably faster, enumerating registered emails exactly as well as a leaky message would. passport.mjs now burns an equal-cost bcrypt compare on the missing-account and missing-password branches against a precomputed cost-10 hash (same factor as stored records) so the response time stops answering the question the message refuses to. Regression-tested on the WORK DONE (count the compares), not elapsed ms — a wall-clock assertion is flaky and passes for the wrong reason on a loaded CI box.
-- [ ] API key rotation supported (after Rotation PR lands — when, not if)
-
-In scope: data validation
-
-- [ ] trips default to null / never-ever for optional fields where that is the meaningful negative
-- [ ] date-time round-trips survive a create / update / read cycle, incl the empty form ("")
-
-In scope: security edges that exist today
-
-- [ ] per-request identity: one request, one detectable "who is the current user" path (one source of truth — do NOT introduce a second thread-/request-locale global)
-- [ ] active trip list: page 1 leak clarified + pinned (accept discrepancy? PR open?)
-- [x] open redirects on explicit GET handlers — scanned and CLOSED, plus a gate.
-  Finding: the surface was already empty. All nine `res.redirect()` call sites
-  in `server/` pass a string LITERAL, every `window.location.href =` in the
-  browser trees is a literal, and NO GET handler reads a redirect-shaped query
-  parameter at all. The one `req.query.state` reader (auth.routes.mjs,
-  `/google/callback`) is the OAuth login-CSRF nonce — compared against a
-  server-stored value with `crypto.timingSafeEqual` and never navigated to, so
-  it was deliberately NOT treated as a finding. `POST /api/auth/login` has no
-  `next` in its schema and ends in JSON, not a redirect; the Google callback
-  redirects to one of two literals on both the success and failure paths.
-  What was missing was ENFORCEMENT, not the fix:
-    - `server/redirect-target.mjs` — `safeRedirectTarget(value, fallback)`
-      reduces a destination to a same-origin absolute path or falls back.
-      Rejects `//host`, `/\host`, `\host`, non-leading-slash values, and
-      control characters (refused, not stripped — stripping is how
-      `\n//evil` normalizes back). Deliberately does NOT reject a colon in
-      the first path segment: after a leading `/` the URL parser cannot read it
-      as a scheme, and rejecting it produced false positives on `/user:123`.
-    - `scripts/audit-redirect-targets.mjs` — blocking gate in `check:gates` /
-      `check:all`. Fails if any `res.redirect()` or `location.href =` takes a
-      value; accepts `safeRedirectTarget(...)`. `window.open(<value>)` is
-      inventoried (~73 legitimate uses, mostly external provider pages) but
-      deliberately NOT gating — that is this item's own "light-touch scan, not
-      every back-office internal ref" instruction applied to the popup surface.
-    - Both covered by suites: 19 gate assertions (the gate is shown to fail on
-      an injected vulnerability) + 54 validator assertions.
-- [ ] public media (any observer with no authentication) can read the PRD schema's public fields — KEYS, origins, routes, model-level implication (`src/services/monorepo-export.js` / `_dump()` / `_collectAll()` / `_collectOne()` — see server PR)
-- [x] global data on publicly exposed `window` — inventoried + PINNED (no purge; compliance is
-  "no new leakage", not "purge everything"). What is actually there: ~1821 write symbols
-  across 371 files (`scripts/window-namespace-repo-baseline.json`), plus the shell boundary
-  gated against `TRIP_DIALED_MANIFEST` (10 writes). Two leak PATTERNS were closed because
-  the old gates counted SYMBOLS only:
-  1. `Object.assign(window, { … })` published globals invisibly — four production files
-     used that shape DELIBERATELY and said so in comments (`js/shared-modal/utils.mjs`,
-     `js/shared-modal/core.mjs`, `js/gear-preview.mjs`, `src/controllers/ModalsController.html`).
-     Both gates now see it: enumerable keys are manifest/baseline-checked; spread, computed
-     keys and non-literal second args FAIL ("un-enumerable" is what a leak looks like).
-  2. A GRANDFATHERED global could start carrying a credential (the PR-A3
-     `window.currentPluginsApiKeys` reintroduction, verbatim) and no gate would fire, because
-     the symbol name was already known. `collectCredentialWrites` judges the VALUE's shape
-     and fails both gates per-site. Clean today (0 findings): `__developerEnvApiKeys` is
-     still the empty shell, `__apiKeyStatus` is the server's masked DTO, and the only
-     credential-named assignments are self-registrations (`window.X = X`).
-  Scanner hardening that fell out of the inventory: comment masking that also blanks
-  `<!-- HTML comments -->` (legacy surfaces keep design notes quoting this very shape),
-  regex-literal awareness (`.replace(/[&<>"']/g` swallowed the rest of the literal), quoted
-  object keys parsed as keys rather than strings, and string interiors excluded from match
-  searching. Repo baseline re-recorded (2026-09-23 → today) after review: 24 new files +
-  31 grown files, all legitimate accumulated app/test globals — the gate was red on main
-  with 47 violations nobody had re-recorded, and a gate nobody can pass is a gate nobody
-  reads. Tests: `scripts/audit-window-namespace.tests.js` §6–8 (13/13). STILL OPEN from
-  this item: the same VALUE-sensitivity idea applied to `document`/`localStorage` writes is
-  NOT done; neither is any purge of the 1821 grandfathered symbols (deliberately).
-- [ ] review `public/` generation loop — what does it regenerate on build (per PR-A1 table) and what does it serve directly (the next row under that table) — pin the observable write surface before hardening
-- [ ] legacy include pipeline remains a compatibility bridge, not a production path
-
-In scope: anything from the NOTION security audit backlog that this branch must close (if any)
-
-- Look at NOTION audit doc
-- Public/media read concerns from the NOTION audit mapped to isolated db roles + explicit field projections
-- Auth-key rotation (PR open)
-- [x] Review the roster of all server routes + API surface (routes file walk) — done in
-  4839fdc3: `docs/runbooks/2026-10-11-server-route-and-api-surface-walk.md` enumerates the
-  whole roster once (server.js / auth.routes / routes/static / server/api/*.routes / rpc
-  transport), plus the observable write surface and the secrets posture. Runbook §9 lists
-  what the walk did NOT close (public/media fields, window globals, public-generation
-  hardening, legacy include pipeline) so they stay open here rather than dying in the doc.
-- Review `public/` generation loop
-
-In scope: DevTools / user behavior / UX
-
-- [ ] (seed from my earlier brainstorming)
-- [x] clarify devserver + build steps + eslint/typecheck in AGENTS.md — done: new
-  §6.3a states what `npm run build` actually is (the WHOLE pipeline, not just
-  Vite: prebuild → vite build → postbuild, with what each produces), that the
-  dev loop runs `vite build --watch` and NOT a dev server (so it still WRITES
-  public/; a dev server on another port would not get the Node session cookie),
-  what is gitignored (`public/*`) vs tracked-but-generated (the freshness
-  manifest, theme.css, Styles.html), and that there is NO typecheck — lint is
-  the only static gate. `check-agents-manual.tests.js` now reads the section
-  back against package.json + eslint.config.mjs + .gitignore, so a renamed
-  script or a resurrected tsconfig fails the suite instead of quietly making
-  the manual wrong.
-
-- [ ] where in the app the client can read the config (esp. WEATHER_GEAR_CONFIG + the strip/badge owner) — AGENTS §3.4 wants server-owned strip/badge once figure drafts out
-
-In scope: FE holes found so far — earlier commits
-
-- [x] (p1) fix: AGENTS.md requires `npm test` before committing, but the test path
-      wasn't wired: scripts/run-all-tests.mjs exists but wasn't hooked into `npm test`
-- [x] (p1) fix: there's NO test assertion at all on basic sanity of memory expiration edge case
-      (this is the main p1 — unit test) — that assertions exist and pass + the first-look evidence
-      that it is not vacuous
-- [x] (p2) fix: test for memory expiration edge cases — right now we just have the ONE
-      assertion on expiration behavior; we need the rest of the memory expiration edge cases:
-      explicit set/get/delete, clear, wrap-around, rotate after clear, consistency between
-      head and all of it on clear, rotation symmetry across all entries (head + body) on
-      rotation, behavior after recently-set items are cleared, and the stored key starts
-      on rotation
-- [x] fix: missing outcome on lockfile-entry variations (eviction edge cases — eviction
-      leaves the surviving entry's timestamp + all of them untouched; eviction leaves the
-      surviving entry's data untouched; eviction marks used buckets; eviction is total,
-      not single-pass — the full map is swept each rotation, and an unswept bucket at the
-      rotation boundary leaves a stale entry behind that deploys after eviction — see test
-      comment; adding one extra test for that hole lives in TODO until someone writes it)
-- [x] fix: memory-expiration edge cases covered (the p2) — rotation symmetry across all entries
-      (head + body) on rotation, behavior after recently-set items are cleared, stored key starts
-      on rotation — each needs an assertion
-- [x] fix: memory-expiration graph correctness (p2) — the basic expiration behavior assertion
-      exists and passes, but we never assert that it's NOT vacuous (the read on a cold key has
-      no stale read somewhere on the implied graph that also passes, e.g. via a stale entry
-      that still has not yet expired but is later cleared)
-- [x] fix: memory-expiration graph correctness (vs previous item) — the read on a cold key
-      still has a stale read somewhere that ALSO passes (the same read on `getset` before clear
-      showed it could return stale data after `clear` itself clears all entries, and we never
-      verified the test's implication graph more systematically than one hot cache read)
-- [x] fix (p1 as a follow-up) — the immediate path just handles the FILE case; the FILE-based
-      store now already works (and is adventurous to generalize). The FILE-based store handled
-      by the same wrapper that wrote/understood the key format was PART OF P1's reason; it's
-      not something to do now but it can be included in PR notes
-
-In scope: anything from the evolve/prfou/evolve-graph-lifecycle PR that this branch must close
-
-- [x] test: moved `graph-lifecycle-*.js` to `/src`, same naming variance as elsewhere — no Δ
-- [x] test: added 2 state records (PR #19) for Fresh Consultant PRs that opened earlier
-      after the graph-lifecycle PR (start is frozen; call with the same requestId on retry):
-      re-deploy graph-lifecycle-*.js to `/src`, move lifecycle test files around,
-      re-deploy with fixed placement, re-hook run-all-tests.mjs
-
-In scope: anything from the evolve/rt/rt-mini PR that this branch must close
-
-- [x] test: wheel format PR + retry bot invoke test graph lifecycle fresh each time
-      (no cascade rewrites of graph-lifecycle-*.js needed — graph change is write-only,
-      the same text for the same list, and rerun preserves existing store contents)
-
-In scope: anything from the evolve/jf/jf-doc-gen PR that this branch must close
-
-- [x] test: graph-lifecycle files re-deployed to `/src`; graph-lifecycle PR in progress
-- [x] test: re-deploy the graph-lifecycle files after the code generation PR merged
-- [x] test: graph generated + graph-lifecycle files re-deployed (graph-lifecycle PR
-      merged; run-all-tests already pointed at the re-deployed test files)
-- [x] fix: graph generation uses the right JS files (aging doesn't run without rewriting
-      graph-lifecycle-*.js to the inline, server-native format — the inline version rewrites
-      the server-side JS files to remove the node_modules → src transition, then it deploys
-      those as the server deploy of the inline graph)
-
-## Done this session
-
-### Recent commits (2026-10-11, notifications + route walk)
-
-### 4839fdc3 — server route + API surface walk
-
-Runbook `docs/runbooks/2026-10-11-server-route-and-api-surface-walk.md`. Closes the
-NOTION-backlog line "Review the roster of all server routes + API surface" above; §9 keeps
-the four still-open backlog items named. No code change.
-
-### 7356bff8 + 50466988 + ed7de596 + 590bd510 — topbar notification arrival chip
-
-**Files:** `src/shell/chrome/ChromeMounts.mjs`, `src/shell/chrome/Topbar.html`,
-`src/components/NotificationCenter.html`, `src/shell/TripDialedBridge.mjs`,
-`src/panels/NotificationsConfigPanel.mjs`.
-
-1. 7356bff8 — compact "new notification" arrival chip behind the topbar bell (mount +
-   topbar + notification centre wiring).
-2. 50466988 — `globalRefreshTopbarNotificationArrival` added to `TRIP_DIALED_MANIFEST` so
-   the new global is allowlisted (global-ownership audit stays green).
-3. ed7de596 — test-alert toast interpolation fixed: vars now go through `_t` so `{n}`
-   substitutes.
-4. 590bd510 — browser notification permission UI REMOVED (`NotificationsConfigPanel.mjs`
-   61/171). The app no longer asks the browser for notification permission; the panel keeps
-   only the app-owned surfaces.
-
-Not in the TODO backlog originally — this was the topbar/notification work. No backlog
-line flips because of it.
-
-### Commit c77a43e8 — gear: recommend sunglasses under UV and stop pet sleep pad on day trips
-
-**Files changed (11):** `src/services/GearKit.mjs`, `src/services/GearKit.tests.js`,
-`fixtures/gear-optimizer-engine.json5`, `src/views/widgets/GearPackCore.mjs`,
-`src/views/widgets/GearPackCore.tests.js`, `src/views/widgets/GearPackZones.mjs`,
-`src/views/widgets/GearPackZones.tests.js`, `src/panels/panel-content.tests.js`,
-`TODO`, `proposal/styles/theme.css`, `scripts/public-freshness-manifest.json`.
-
-**What got done in this commit:**
-
-1.
-
-3. **Freshness manifest rebuilt + theme.css stamp updated + panel-content TODO entry refreshed** — included as part of the session's deliverable (not a separate commit).
-
-**Verified (before commit):** GearKit suite 76 exports OK; GearPackCore 611/0; GearPackZones 28/0; panel-content 4374/0.
-
-**Commit message:** `fix(gear): recommend sunglasses under UV and stop pet sleep pad on day trips`.
-
-Co-Authored-By: Solar Pro4 <solar-pro4@upstage.ai>
-
-### Prior TODO
-
-This session's edits lifted only the two items that landed in this commit into "Done this session" and removed them from the in-progress list. The prior TODO's item block stays intact: the PR-18 item is still commented-out there, and the STATIC line is annotated as done in this session's commit 492198e9.

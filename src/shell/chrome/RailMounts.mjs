@@ -143,6 +143,12 @@ function _railSubtext(tabId, fallbackDesc) {
   if (tabId === 'widgets') {
     return _railT('sidebar.tab.widgets.sub', fallbackDesc || '');
   }
+  // The catalogue's weather description is about hourly conditions and wind —
+  // true of the tracker, wrong for the meal planner. Its own sub-line lives in
+  // the rail dictionary so the two hydration surfaces do not trade copy.
+  if (tabId === 'hydration-and-nutrition') {
+    return _railT('sidebar.tab.hydration-and-nutrition.sub', fallbackDesc || '');
+  }
   return fallbackDesc || '';
 }
 
@@ -302,8 +308,10 @@ const _ICON_FOR_TAB = {
   // Hydration & Nutrition — the meal planner's rail tab (weather plugin).
   // 💧 is taken by the tracker's tab above, and the two are different
   // questions (how much to drink vs what to eat), so they must not share a
-  // glyph. 🍱 is the meal plan's own icon everywhere else it appears.
-  'hydration-and-nutrition': '🍱',
+  // glyph. The rail uses 🍽️ rather than the panel's 🍱 (user report: at
+  // compact-rail size the bento box read as a generic grid, not as food);
+  // the plate-and-cutlery mark stays legible at 18px and says "eat here".
+  'hydration-and-nutrition': '🍽️',
   'insights': '🛡️',
   'trips': '📋',
   'trip-designer': '✏️',
@@ -358,7 +366,7 @@ const DEPLOYED_TABS = [
   // the half of "what do I carry" the Gear Pack cannot answer. Gated on the
   // weather plugin, which owns the hydration surfaces in
   // fixtures/plugin-surfaces.json5.
-  { id: 'hydration-and-nutrition', icon: '🍱', label: 'Hydration & Nutrition' },
+  { id: 'hydration-and-nutrition', icon: '🍽️', label: 'Hydration & Nutrition' },
   { id: 'active',          icon: '🚀', label: 'Active'              },
   // Journal tool icon = 📓 (the Journal identity across the hero/modal);
   // the 🥾 boot belongs to the stepper's On Trail step node only (user
@@ -831,6 +839,10 @@ function globalMountRail(container) {
     // These show informational counts without the cyan selected-state accent.
     var _GRAY_BADGE_TABS = ['crew', 'stats', 'achievements', 'gear-closet', 'trip-history'];
     var _BADGE_TONE_BY_TAB = {
+      // Meals picked for the trip/plan are the user's own collection, so the
+      // counter takes the same purple as favourites / saved routes rather
+      // than the amber of the two "something is outstanding" counters.
+      'hydration-and-nutrition': 'rail-badge--purple',
       gear: 'rail-badge--green',
       // The deployed Gear Pack tab's badge counts what is STILL TO PACK, so it
       // takes the same amber the pack-status pill uses for "not done yet"
@@ -1672,6 +1684,37 @@ const BADGE_SOURCES = {
     } catch (_) { /* localStorage may be unavailable */ }
     return 0;
   },
+  // How many distinct meals this trip's plan holds. The count is the STORE's
+  // answer — `surfaceTripKey` names the bucket and `getSelection` reads it, so
+  // a pick made pre-trip and one made in the planner count in the same place.
+  // A zero hides the badge (updateBadge's own rule), which is the honest state
+  // for a plan nobody has filled yet.
+  'hydration-and-nutrition': function () {
+    try {
+      if (typeof window === 'undefined') return 0;
+      var M = window.MealLibrary;
+      if (!M || typeof M.getSelection !== 'function') return 0;
+      var draft = null;
+      try {
+        draft = (typeof window.tdReadCreatedDraft === 'function') ? window.tdReadCreatedDraft() : null;
+      } catch (_) { draft = null; }
+      var key = null;
+      try {
+        key = (typeof M.surfaceTripKey === 'function')
+          ? M.surfaceTripKey(draft || {})
+          : (typeof M.mealTripKey === 'function' ? M.mealTripKey(draft || {}) : null);
+      } catch (_) { key = null; }
+      if (!key) return 0;
+      var selection = M.getSelection(key);
+      if (!selection || typeof selection !== 'object') return 0;
+      var meals = 0;
+      for (var id in selection) {
+        if (!Object.prototype.hasOwnProperty.call(selection, id)) continue;
+        if (Number(selection[id]) > 0) meals++;
+      }
+      return meals;
+    } catch (_) { return 0; }
+  },
   'trip-history': function () {
     try {
       if (typeof window !== 'undefined' && window.TripLogsRepository &&
@@ -2146,6 +2189,16 @@ function wireBadgeReactivity() {
     // reactivity automatic once a producer announces the key.
     try { store.subscribe('gear', function () { setTimeout(refreshAllBadges, 0); }); } catch (_) {}
   }
+
+  // Meals announce on a window EVENT (`td:meals-changed`, dispatched by the
+  // meal planner's write seam) rather than on the app bus, because the panel is
+  // a classic include and has no bus handle. The number is still re-read from
+  // the store — the event only says "re-read it".
+  try {
+    window.addEventListener('td:meals-changed', function () {
+      updateBadge('hydration-and-nutrition', BADGE_SOURCES['hydration-and-nutrition']());
+    });
+  } catch (_) { /* no window event target in this host */ }
 
   _badgeReactivityWired = true;
 }
