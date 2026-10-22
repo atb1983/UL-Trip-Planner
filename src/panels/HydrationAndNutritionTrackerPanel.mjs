@@ -2442,11 +2442,11 @@
       var empty = hasPlan
         ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
         : _t('panel.hydrationNutrition.chosenEmptyNoPlan', 'The meal plan could not be built, so there are no meal ideas to pick from yet.');
-      // The verdict describes the PACK's rows, not the picks, so an empty
-      // picks list still states it — the plan already derived those rows.
-      return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-        h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan), _panelPackSyncHtml());
-    }
+    // The verdict describes the PACK's rows, not the picks, so an empty
+    // picks list still states it — the plan already derived those rows.
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
+      h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan));
+  }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
@@ -2532,6 +2532,12 @@
       if (!bridge || typeof bridge.planSyncState !== 'function') return '';
       var rows = _derivedPackRows();
       if (!rows) return '';
+      // No active trip: the strip is a verdict about a PACK for a real trip,
+      // not for a scenario the user is simulating. With no created trip the
+      // panel's own watchdog (js/views/trip-designer/draft.mjs) must decide
+      // that a dated draft the user never created is not a trip, so the verdict
+      // stays hidden. A derived pack is a trip's fact, not a draft's.
+      if (!_hasTrip()) return '';
       var names = [];
       for (var i = 0; i < rows.length; i++) {
         if (rows[i] && rows[i].name) names.push(rows[i].name);

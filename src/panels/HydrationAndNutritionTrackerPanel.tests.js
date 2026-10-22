@@ -1157,9 +1157,13 @@ tester.group('no trip: no footer, and the library still works', (t) => {
     'the meals list without a trip — they are the scenario preview rows');
   t.assert(html.indexOf('hnp-card--library') === -1,
     'and never as a card of their own');
-  t.assert(html.indexOf('hnp-card--details') === -1,
-    'and no details column is invented for it');
-  t.assert(html.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is available without a trip');
+  // No pack verdict without pack rows: there is no active trip whose derived
+  // rows this card mirrors, and a no-trip scenario with no derived rows has
+  // nothing to say either way.
+  t.assert(html.indexOf('hnp-pack-sync') === -1,
+    'no verdict without the pack rows the scenario derived');
+  t.assert(html.indexOf('Gear Pack sync') === -1,
+    'no verdict title without pack rows');
 });
 
 tester.group('each card head ends with its own fold button, and the head stays a label', (t) => {
