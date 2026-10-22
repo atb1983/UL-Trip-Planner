@@ -6434,6 +6434,43 @@ function _scanTripTemps(dayArr, draft) {
       result.changed = true;
       result.sourceWasPacked = packedSource;
       result.sourceWasGhost = !swapped;
+    } else if (action === 'rename') {
+      // An item renamed in the Gear Edit Dialog must keep its pack decisions.
+      //
+      // Every one of the five maps below is keyed by the item's NAME, and the
+      // row is only on the manual list while `_checklistPresentSet` names it —
+      // so a rename that leaves the old key behind does not merely show a stale
+      // label: the row and the pack's memory of it (ticked, Counts-As, used on
+      // this trip, the weight override the user typed) vanish together at the
+      // next render. Same migration rule as any persisted key: move the entry,
+      // never leave the old spelling load-bearing (AGENTS.md §4.3).
+      //
+      // A key already present under the NEW name wins: the edit is not a place
+      // to overwrite a decision that was made about the new name on purpose.
+      var newName = opts.newName || '';
+      if (!name || !newName || _normGearName(name) === _normGearName(newName)) return result;
+      var rekey = function (map) {
+        var from = _checklistKeyFor(map, name);
+        if (!Object.prototype.hasOwnProperty.call(map, from)) return false;
+        if (!Object.prototype.hasOwnProperty.call(map, newName)) map[newName] = map[from];
+        delete map[from];
+        return true;
+      };
+      if (rekey(state)) { result.changed = true; result.renamed = true; }
+      if (rekey(worn)) { result.changed = true; result.wornChanged = true; }
+      if (rekey(used)) { result.changed = true; result.usedChanged = true; }
+      if (rekey(overrides)) { result.changed = true; result.overridesChanged = true; }
+      if (rekey(ghosts)) { result.changed = true; result.renamed = true; }
+      // The plan rows are the trip-side copy of the same list — renamed here so
+      // the row the user just edited is not drawn twice under two spellings.
+      for (var rni = 0; rni < plan.length; rni++) {
+        var rnItem = plan[rni] || {};
+        if (_normGearName(rnItem.name || rnItem.item || '') !== _normGearName(name)) continue;
+        rnItem.name = newName; rnItem.item = newName; rnItem._name = newName;
+        result.changed = true;
+        break;
+      }
+      if (!result.changed && !result.wornChanged && !result.usedChanged && !result.overridesChanged) return result;
     } else if (action === 'autoPack') {
       if (!name) return result;
       setEntry(true);
@@ -6448,16 +6485,18 @@ function _scanTripTemps(dayArr, draft) {
     if (!result.changed) return result;
 
     _writeChecklist(state);
-    if (action === 'toggle' || action === 'set' || action === 'unpackAll' || action === 'clear') {
+    if (action === 'toggle' || action === 'set' || action === 'unpackAll' || action === 'clear'
+      || result.usedChanged) {
       _writeGearMap('td_gear_used_state', used);
     }
-    if (action === 'remove' || action === 'swap') _writeGearMap('td_gear_worn_state', worn);
-    if (action === 'swap') _setWeightOverrides(overrides);
+    if (action === 'remove' || action === 'swap' || result.wornChanged) _writeGearMap('td_gear_worn_state', worn);
+    if (action === 'swap' || result.overridesChanged) _setWeightOverrides(overrides);
     // `category` persists the ghost map too: a category Pack all can placeholder
     // the unowned recommendations it covers (see the branch above).
     if (action === 'add' || action === 'toggle' || action === 'set' || action === 'remove'
       || action === 'swap' || action === 'autoPack' || action === 'category'
-      || action === 'packAll' || action === 'unpackAll' || action === 'clear') _setGhostPacked(ghosts);
+      || action === 'packAll' || action === 'unpackAll' || action === 'clear'
+      || action === 'rename') _setGhostPacked(ghosts);
     return result;
   }
 

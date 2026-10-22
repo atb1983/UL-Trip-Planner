@@ -636,6 +636,41 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     _gpRefreshSideStackCards();
   }
 
+  // ── The closet after an EDIT ────────────────────────────────────────
+  // A Gear Edit Dialog save resolves on the SERVER (`editGearItemServer`), but
+  // every pack row is drawn from the LOCAL closet (`_getGearItems`) and the
+  // dialog's save path writes nothing locally — so the row kept rendering the
+  // pre-edit name, category, subcategory and weight until the next reload (TODO
+  // report: "I change some data using the gear edit dialog, save and go back to
+  // the gear checklist panel … is not updated"). Re-mounting alone cannot fix
+  // that: it re-reads the same stale cache.
+  //
+  // So each edit re-reads the closet through its ONE owner
+  // (`gearClosetStore.write` — it sets the global and BOTH storage keys and
+  // announces once) and only then repaints. The mutation token is the closet
+  // panel's own guard: an edit is a write, and a read that started before it
+  // must not land on top of it.
+  function _refetchClosetAfterEdit(slotEl, props) {
+    var api = (typeof window !== 'undefined' && window.API) || null;
+    if (!api || typeof api.rpc !== 'function') return;
+    var store = (typeof window !== 'undefined' && window.gearClosetStore) || null;
+    var token = (store && typeof store.mutationToken === 'function') ? store.mutationToken() : null;
+    try {
+      api.rpc('getGearLibraryFull').then(function (items) {
+        if (!Array.isArray(items)) return;
+        if (token !== null && store && typeof store.isTokenCurrent === 'function'
+          && !store.isTokenCurrent(token)) return;
+        if (store && typeof store.write === 'function') store.write(items);
+        else { try { window.cachedGearItems = items; } catch (_) {} }
+        try { mountGearPackWidget(slotEl, props); } catch (_) {}
+        _refreshSideWidgets();
+      }).catch(function () {
+        // The pack keeps the rows it has — the save toast already said the item
+        // was updated, and a failed re-read must not blank the surface.
+      });
+    } catch (_) { /* no RPC in this host — the local cache is all there is */ }
+  }
+
   // Gear Picker (mockup parity): canonical temp-badge vocabulary. The band
   // keys/labels/colors come from GearKit's TEMPS — the SAME grading the Gear
   // Optimizer matrix uses — so the picker's Temp column and the optimizer's
@@ -5668,10 +5703,23 @@ function _gpRunPackAll(names, opts) {
         var editName = editBtn.getAttribute('data-gp-edit');
         var editItem = editName ? _findFilteredItem(editName, filtered) : null;
         if (editItem && typeof window.globalShowEditGearModal === 'function') {
+          var oldEditName = editItem._name || editItem.name || editItem.item || '';
           try {
-            window.globalShowEditGearModal(_itemForDialog(editItem), function () {
+            window.globalShowEditGearModal(_itemForDialog(editItem), function (savedItem) {
+              // A RENAME is a persisted-key change, not just a label: the
+              // checklist, Counts-As, used state and weight override are keyed
+              // by NAME, and the manual list only draws rows the checklist names
+              // — so the entries move FIRST, or the edited row disappears from
+              // the pack instead of updating in it.
+              var savedName = savedItem ? String(savedItem.item || savedItem.name || '') : '';
+              if (savedName && oldEditName && _normGearName(savedName) !== _normGearName(oldEditName)) {
+                try {
+                  gearPackChecklistMutation('rename', { name: oldEditName, newName: savedName });
+                } catch (_) { /* the checklist is not writable here — the row is still drawn */ }
+              }
               try { mountGearPackWidget(slotEl, props); } catch (_) {}
               _refreshSideWidgets();
+              _refetchClosetAfterEdit(slotEl, props);
             });
           } catch (_) {}
         }
