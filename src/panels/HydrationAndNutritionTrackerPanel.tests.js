@@ -2212,6 +2212,8 @@ tester.group('the shopping list is ONE card, two columns of the same rows', (t) 
     'and I have it lists only what is owned — one row, one home');
   t.assert(haveCol.indexOf('In your cupboard') !== -1 && haveCol.indexOf('Put back') !== -1,
     'it says where the row is and keeps its one action (put it back)');
+  t.assert((shop.match(/class="hnp-row-ico"/g) || []).length === 2,
+    'each row leads with its aisle glyph, the same picture the tiles use');
 
   // An empty shelf names the action that fills it; a fully-owned list is a DONE
   // list with the one undo it needs. Neither column is blank.

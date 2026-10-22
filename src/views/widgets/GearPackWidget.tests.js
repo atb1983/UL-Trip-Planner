@@ -14125,6 +14125,16 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'derived rows count as Consumable (consumable weightType)');
     t.assert(waterRow.indexOf('1.00 kg') !== -1,
       'Water Carry weight = 1.00 kg (1000 g formatted)');
+    // A derived row has no closet entry to edit: its name and amount come from
+    // the Hydration & Nutrition plan, so ✏️ Edit opened a dialog whose save could
+    // not change the row the user was looking at (user report). Bound the slice
+    // at the NEXT row so a neighbouring owned row cannot answer for this one.
+    const waterRowEnd = html.indexOf('<div class="gp-item', waterIdx);
+    const waterPop = html.slice(waterIdx, waterRowEnd === -1 ? waterIdx + 4000 : waterRowEnd);
+    t.assert(waterPop.indexOf('data-gp-edit=') === -1,
+      'the derived row\u2019s details popover offers no Edit \u2014 there is nothing to edit');
+    t.assert(waterPop.indexOf('data-gp-swap=') !== -1 && waterPop.indexOf('data-gp-delete=') !== -1,
+      '\u2026while Swap and Remove stay where they were');
 
     // Clicking a derived row's checkbox PERSISTS like any other row.
     const cbTarget = {

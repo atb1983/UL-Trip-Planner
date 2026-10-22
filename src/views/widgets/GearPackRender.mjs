@@ -1656,7 +1656,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                   ? (opts.canCreateCloset === false
                     ? ''
                     : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
-                  : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>') +
+                  // A plan-derived row (Water Carry, Food Rations, Electrolyte
+                  // Tabs) has no closet entry to edit: its name and amount come
+                  // from the Hydration & Nutrition plan and follow the side
+                  // card. Offering ✏️ Edit opened a dialog whose save could not
+                  // change the row the user was looking at (user report: "this
+                  // shouldn't be editable using the item details Edit button").
+                  : (g._derivedHydration
+                    ? ''
+                    : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>')) +
                 '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>'
             }) +
           '</div>' +
