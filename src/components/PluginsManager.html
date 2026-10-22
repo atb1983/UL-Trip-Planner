@@ -271,6 +271,35 @@
     }
   }
 
+  /**
+   * One-time seed migration (Hydration & Nutrition plugin split, 2026-10):
+   * the planner's surfaces (rail tab, both widget slots, the inspector panel)
+   * moved out of `weather` into their own `hydrationNutrition` plugin. Two
+   * legacy switches already decided whether the user wanted that feature —
+   * `plugin_nutrition` (the Nutrition & Hydration dashboard card) and
+   * `plugin_hydration` (the onboarding preset writes it per tier). Either one
+   * explicitly OFF means the user turned the feature off, and the new plugin
+   * must start off too; otherwise nothing is written and the plugin keeps its
+   * default (on). Never silently renames a user data key (AGENTS.md §4.3):
+   * the legacy keys stay readable, and this only seeds the NEW one when it is
+   * absent, so a later explicit choice in the plugin card always wins.
+   * Idempotent. Exported as window._seedHydrationNutritionFromLegacy so the
+   * migration test can drive it directly.
+   */
+  window._seedHydrationNutritionFromLegacy = function () {
+    try {
+      if (localStorage.getItem('plugin_hydrationNutrition') !== null) return;
+      var legacyOff = localStorage.getItem('plugin_nutrition') === 'false'
+        || localStorage.getItem('plugin_hydration') === 'false';
+      if (legacyOff) localStorage.setItem('plugin_hydrationNutrition', 'false');
+    } catch (_) { /* best-effort — storage may be unavailable */ }
+  };
+  function _seedHydrationNutritionFromLegacy() {
+    if (typeof window._seedHydrationNutritionFromLegacy === 'function') {
+      try { window._seedHydrationNutritionFromLegacy(); } catch (_) { /* best-effort */ }
+    }
+  }
+
   // Resolve whether a plugin and all of its declared dependencies are
   // effectively enabled. This is defined before globalApplyPlugins so early
   // boot callers can safely use the same gate as the rail and widget gallery.
@@ -306,10 +335,13 @@
   };
 
   function globalApplyPlugins() {
-    // No one-time hydration migration is needed: there are no production
-    // users, so there is no prior `plugin_nutrition` state to preserve.
-    // `plugin_hydration` defaults to enabled and the onboarding preset
-    // seeds it per tier.
+    // The Hydration & Nutrition plugin's surfaces used to sit under `weather`.
+    // Seed its own `plugin_hydrationNutrition` switch from the two legacy
+    // flags BEFORE anything reads the plugin state below, so a user who had
+    // already switched the feature off does not get it back on this boot.
+    // (`plugin_nutrition` still gates the legacy Nutrition & Hydration
+    // dashboard card further down; this is a seed, not a rename.)
+    _seedHydrationNutritionFromLegacy();
 
     const celestial = localStorage.getItem('plugin_celestial') !== 'false';
     const lunar = localStorage.getItem('plugin_lunar') !== 'false';

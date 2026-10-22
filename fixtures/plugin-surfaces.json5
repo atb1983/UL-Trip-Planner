@@ -300,15 +300,9 @@
       sidebar: [
         { mode: 'deployed', tab: 'weather', label: 'Weather Detail' },
         { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
-        // Hydration & Nutrition — the meal planner's own rail tab (user
-        // request 2026-10: the sidebar needs the button too, not just the
-        // widget's 🍽️). Dashboard mode mounts the dedicated inspector panel
-        // (`hydration-and-nutrition`, registered in index-shell.html) rather
-        // than the tracker's FullWidget, because the sidebar is the food half
-        // of the question: the plan, this trip's picks, the pantry and the
-        // shopping list. Icon comes from `_ICON_FOR_TAB.hydration-and-nutrition`
-        // in RailMounts.mjs (schema forbids an `icon` key here).
-        { mode: 'dashboard', tab: 'hydration-and-nutrition', label: 'Hydration & Nutrition', priority: 165 },
+        // The meal planner's rail tab used to live here. It is its own Pro
+        // plugin now (`hydrationNutrition`, declared below) — this block keeps
+        // only the surfaces that READ the forecast.
       ],
       widget: [
         { slot: 'slot-forecast',   span: 1, tint: 'sky', label: 'Weather Window', focus: ['first-time', 'returning', 'active'] },
@@ -319,8 +313,8 @@
         // slot). Dashboard default placement mirrors slot-forecast.
         // User request: Trip Score is an Active-Trip widget (slot-score-at),
         // not a dashboard slot — no surface here.
-        { slot: 'slot-hydration',  span: 1, tint: 'sky-light',   label: 'Hydration & Nutrition', focus: [] },
-        { slot: 'slot-hydration-at', span: 1, tint: 'sky-light', label: 'Hydration & Nutrition (Active Trip)', focus: ['active'] },
+        // slot-hydration / slot-hydration-at moved to the `hydrationNutrition`
+        // plugin (declared below).
         // User request: the Timeline widget occupies a single grid column
         // (it was span 2 — too wide for a compact hourly strip). Active-Trip
         // only (catalogue gallery entry — mounted via slot-weather-timeline-at
@@ -341,6 +335,66 @@
       { type: 'precipitation',   label: 'Rain/snow likelihood',   icon: '🌧️', desc: 'Precipitation probability > 70% during active mission hours.', tier: 'basic', defaultOn: true, dedupMs: 21600000 },
       { type: 'lightningRisk',   label: 'Lightning risk',         icon: '⚡',  desc: 'Thunderstorm probability > 40% near exposed terrain.',         tier: 'pro',   defaultOn: false, dedupMs: 21600000 },
     ],
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 🍽️ HYDRATION & NUTRITION (PRO)
+  // ══════════════════════════════════════════════════════════════════════
+  // Its OWN Pro plugin (user request 2026-10). It used to be a sidebar surface
+  // plus two widget slots hanging off `weather`, which meant two unrelated
+  // products shared one toggle: switching the forecast off deleted the meal
+  // planner, and the planner inherited the weather plugin's tier.
+  //
+  // `requires: ['weather']` keeps the DEPENDENCY without the ownership: the
+  // water/food estimate is derived from the trip's temperature band, so the
+  // planner needs the forecast plugin on, and globalIsPluginEnabled() reads
+  // this list recursively. Turning weather off therefore still hides the
+  // planner — it just no longer decides whether the planner EXISTS.
+  //
+  // The tier gate is the canonical one: `globalIsPluginEnabled()` fails closed
+  // for a non-pro user whatever the stored flag says, and every surface below
+  // (rail tab, widget slots, inspector panel) reads that one function.
+  //
+  // colour: the widget's own water tint (`sky-light`, the tint both slots have
+  // carried since the card shipped) rather than a new base that would repaint
+  // the card for no product reason. Distinctness is enforced on the exact
+  // value, and `weather` owns the base `sky`.
+  {
+    id: 'hydrationNutrition',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Hydration & Nutrition',
+    shortLabel: 'Nutrition',
+    color: 'sky-light',
+    icon: '🍽️',
+    desc: 'Meal planner, hydration and calorie targets, this trip\u2019s picks and the shopping list.',
+    requires: ['weather'],
+    isCard: true,
+    location: 'plugin',
+    surfaces: {
+      sidebar: [
+        // The meal planner's rail tab (user request 2026-10: the sidebar needs
+        // the button too, not just the widget's 🍽️). Dashboard mode mounts the
+        // dedicated inspector panel (`hydration-and-nutrition`, registered in
+        // index-shell.html) rather than the tracker's FullWidget, because the
+        // sidebar is the food half of the question: the plan, this trip's
+        // picks, the pantry and the shopping list. Icon comes from
+        // `_ICON_FOR_TAB.hydration-and-nutrition` in RailMounts.mjs (the schema
+        // forbids an `icon` key here).
+        { mode: 'dashboard', tab: 'hydration-and-nutrition', label: 'Hydration & Nutrition', priority: 165 },
+      ],
+      widget: [
+        { slot: 'slot-hydration',    span: 1, tint: 'sky-light', label: 'Hydration & Nutrition', focus: [] },
+        { slot: 'slot-hydration-at', span: 1, tint: 'sky-light', label: 'Hydration & Nutrition (Active Trip)', focus: ['active'] },
+      ],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'hydration-and-nutrition', file: 'src/panels/HydrationAndNutritionTrackerPanel.mjs' },
+      ],
+      badge: [],
+    },
+    notifications: [],
   },
 
   // ══════════════════════════════════════════════════════════════════════
