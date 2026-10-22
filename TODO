@@ -114,8 +114,8 @@ when clcking on the action cTA
 
 
 - Water/Food/Electrolyte derived rows: AUTO/MANUAL sync via _syncDerivedRowsToChecklist, packed-row protection, conflict UI. Two-way via td:gear-closet-changed.
-- Meal rows: only single-add from details pane. Missing: "add all picked meals to pack" batch action; packed status not reflected in "On this trip" card.
-- Fix: add batch addMealRow loop + packed indicators on chosen rows.
+- [x] Meal rows: only single-add from details pane. Missing: "add all picked meals to pack" batch action; packed status not reflected in "On this trip" card.
+- [x] Fix: add batch addMealRow loop + packed indicators on chosen rows.
 UI/UX — strong but dense
 
 - Resupply — wired but trip-only
