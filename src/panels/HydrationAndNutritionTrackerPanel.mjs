@@ -2432,6 +2432,16 @@
         '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill')) +
       '</button>';
     if (_tripMealCount() > 0) {
+      // ONE write for the whole list (user request: adding the plan's meals
+      // one details-pane at a time was the only way). Rows already in the pack
+      // are skipped by the handler, so a second press is a no-op.
+      if (_packAvailable()) {
+        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '">' +
+          '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
+        '</button>';
+      }
       h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
         '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) +
       '</button>';
@@ -4691,6 +4701,29 @@
         var decStore = _meals();
         withStore(function () { decStore.setSelectionCount(tripKey, decId, Math.max(0, Number(decStore.getSelection(tripKey)[decId] || 0) - 1)); });
         _syncPackWeight(decId);
+        refresh();
+        return;
+      }
+      // The picks card's bulk pack: one write per picked meal, skipping rows
+      // already in the pack (so a second press cannot duplicate anything).
+      if (target.closest('[data-hnp-pack-all]')) {
+        var bulkStore = _meals();
+        var bulkSel = bulkStore ? bulkStore.getSelection(tripKey) : {};
+        var bulkAdded = 0;
+        Object.keys(bulkSel || {}).forEach(function (id) {
+          var n = Number(bulkSel[id]) || 0;
+          if (n <= 0) return;
+          var bulkMeal = _mealById(id);
+          if (!bulkMeal || _packHasMeal(_mealName(bulkMeal))) return;
+          if (_addToPack(bulkMeal, n)) bulkAdded++;
+        });
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(bulkAdded
+            ? '✓ ' + _t('panel.hydrationNutrition.packAllToast', 'Added {n} meals to your gear checklist')
+              .replace('{n}', String(bulkAdded))
+            : _t('panel.hydrationNutrition.packAllNone', 'Every picked meal is already in your gear pack.'),
+          bulkAdded ? 'success' : 'info');
+        }
         refresh();
         return;
       }

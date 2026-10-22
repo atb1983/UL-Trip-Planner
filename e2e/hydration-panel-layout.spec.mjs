@@ -681,6 +681,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(afterRemove[name], 'the second click removes the row from the checklist').toBeUndefined();
     await expect(packBtn).toHaveText(/Add to pack/);
     await expect(packBtn).not.toHaveClass(/is-packed/);
+
+    // …and the picks card packs them all in one press (the details pane used to
+    // be the only way to add a meal).
+    await page.locator('.hnp-card--chosen [data-hnp-pack-all]').click();
+    const afterBulk = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
+    expect(afterBulk[name], 'Add all to pack puts the picked meal back').toBe(false);
+    await expect(packBtn).toHaveText(/In pack/);
   });
 
   test('the pack verdict for the plan’s derived rows paints, and its chip flips the mode', async ({ page }) => {

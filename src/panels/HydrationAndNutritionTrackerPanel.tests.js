@@ -3035,6 +3035,21 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-inc]' ? { getAttribute: () => 'oat' } : null) } });
     t.assert(calls.length === before && Object.keys(rows).length === 1,
       'and meals outside the pack are left alone');
+
+    // The picks card's BULK action (user request: packing the plan one details
+    // pane at a time was the only way). One press adds every pick that is not
+    // in the pack yet; a second press adds nothing, because they all are.
+    progress.removeMealRow('Pack curry');
+    const beforeBulk = calls.length;
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack-all]' ? {} : null) } });
+    const bulkWrites = calls.slice(beforeBulk);
+    t.assert(bulkWrites.length >= 1 && bulkWrites.some((c) => c.name === 'Pack curry'),
+      'Add all to pack writes the picks that are missing (got ' + bulkWrites.length + ': '
+        + JSON.stringify(bulkWrites.map((c) => c.name)) + ')');
+    const afterBulk = calls.length;
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack-all]' ? {} : null) } });
+    t.assert(calls.length === afterBulk,
+      'and a second press adds nothing — every picked meal is already in the pack');
   });
 
   tester.group('Add to pack says so when the pack is not there, instead of failing silently', (t) => {
