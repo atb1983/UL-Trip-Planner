@@ -3288,16 +3288,22 @@
     // says nothing.
     if (plan) cards += _chosenHtml(plan, chosen);
     else if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen);
-    // A trip's resupply plan, after the picks: what has to be gathered between
-    // stops is a fact about the trip being carried. The block is the SHARED
-    // renderer over this trip's own result (`_scenario()`), so it cannot state
-    // different numbers from the Active Trip's copy — and it renders nothing
-    // when the trip's need fits inside the carry limit.
-    if (hasTrip) {
-      var resupplyBlocks = _blocks();
-      if (resupplyBlocks && typeof resupplyBlocks.resupplyPlanHtml === 'function') {
-        cards += resupplyBlocks.resupplyPlanHtml(scen, _t, _esc);
-      }
+    // A scenario's resupply plan, after the picks: what has to be gathered
+    // between stops. The block is the SHARED renderer over this scenario's own
+    // result (`_scenario()`), so it cannot state different numbers from the
+    // Active Trip's copy — and it renders nothing when the need fits inside the
+    // carry limit.
+    //
+    // It renders in BOTH states (TODO open question, answered): a simulator
+    // scenario states its own trip length, and that length is exactly what
+    // splits it into legs — so the shortfall is a real fact about the scenario
+    // the numbers above describe, not a trip-only one. The block's closing
+    // sentence follows the state: without a trip there is no route card to tag,
+    // so it points at the length control instead (user-facing copy is a
+    // testable claim — AGENTS.md §5.6).
+    var resupplyBlocks = _blocks();
+    if (resupplyBlocks && typeof resupplyBlocks.resupplyPlanHtml === 'function') {
+      cards += resupplyBlocks.resupplyPlanHtml(scen, _t, _esc, { simulator: !hasTrip });
     }
     // The shopping tab only exists when it can say something; with a broken
     // planner and nothing picked it would be a tab of guidance for a step that
