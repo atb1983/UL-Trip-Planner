@@ -50,12 +50,14 @@
 // caches on the SW's activate sweep. Exposed to page context through the
 // window.OfflineCache bridge so warm/check helpers can open the real tile
 // cache by name (offline-map proposal §0.4).
-var CACHE_VERSION = '2026-10-23e';    // bump: the picks card is now ONE card with two sections
+var CACHE_VERSION = '2026-10-23f';    // bump: the picks card is now ONE card with two sections
                                       // (meals + the consumables the pack carries), so the
                                       // served shell has to be re-fetched rather than replayed
-                                      // from stale-while-revalidate under 'd' — the same
-                                      // "I don't see your changes" report (prior: the panel
-                                      // rewrite and the closet-cache refresh).
+                                      // from stale-while-revalidate under an older name — the
+                                      // same "I don't see your changes" report. 'f' carries the
+                                      // AUTO/MANUAL chip on the card head and the pet steppers
+                                      // (prior: 'e' the two-section card, 'd' the panel rewrite
+                                      // and the closet-cache refresh).
                                       // (Prior bumps: Packed Items card removal + missing-
                                       // import fixes; tile REBUILT response shape; gear
                                       // exporter — js/gear-exporter.mjs + panel.gear.export.*

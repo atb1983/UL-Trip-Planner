@@ -78,6 +78,13 @@
 .hnp-card-head{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;margin:-9px 0 0;padding:0;color:inherit;font:inherit;text-align:left}
 .hnp-card-title{flex:1;min-width:0;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-card-meta{color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;letter-spacing:0;text-transform:none;white-space:nowrap}
+/* A narrow card cannot hold the kcal figure AND the AUTO/MANUAL chip beside a
+   title. The chip is the CONTROL (it governs both sections), the figure is
+   already restated by the bar under it, so the figure steps aside — the mode
+   never leaves the head. */
+@container (max-width:360px){
+  .hnp-card--chosen .hnp-card-head>.hnp-card-meta{display:none}
+}
 /* The fold control is the LAST thing on the head, after the title and the meta:
    the reading order is "what card → what it holds → fold it". Its box is 24px so
    the head keeps its 28px rhythm; the hit area is grown to 44px with a
@@ -503,10 +510,6 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-sec-ico{font-size:12px;line-height:1}
 .hnp-sec-label{color:var(--text-secondary,#94a3b8);font:850 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
 .hnp-sec-count{margin-left:auto;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font:850 9px/1.5 Inter,system-ui,sans-serif}
-/* The section head owns the chip, so the count sits beside it rather than
-   pushing it off the line. */
-.hnp-sec-head .hnp-pack-chip{margin-left:auto}
-.hnp-sec-head .hnp-sec-count+.hnp-pack-chip{margin-left:0}
 .hnp-sec-cap{margin:6px 0 2px;padding-left:2px;color:#fbbf24;font:850 8.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
 .hnp-sec-note{margin-top:6px;color:var(--text-primary,#f8fafc);font:750 10.5px/1.35 Inter,system-ui,sans-serif}
 .hnp-sec-note--muted{color:var(--text-tertiary,#64748b);font-weight:600;font-size:10px;opacity:.8}
