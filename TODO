@@ -6,6 +6,7 @@ i18n: every new string needs en+es; run audit:i18n-parity.
 Meal recommendations: ranking uses servings-based fit; verify bundled meals cover slot temps. Run MealCatalog tests.
 Hydration calc: per-person division correct; verify party resolution includes selected crew + companions.
 GearPack relationship: confirm addMealRow lands unpacked and counts only when bought; verify verdict strip.
+Decide whether the other modified files should be committed too — DONE: only `src/views/widgets/HydrationScenarioBlocks.mjs` is sensible to carry; the other two modified files are generated output already compared by the freshness manifest, so they are not part of this commit.
 Item details & kcal basis
 Recommendations ARE kcal-driven: deriveMealPlan takes scenario totalCalories, divides by trip days → kcalPerDay, then SLOT_SHARE (30/25/45) → per-slot kcal targets. rankIdeas matches meals by servings (1–4) against slot target. Fit bands spot/close/stretch. Good.
 Party scaling: panel divides totalCalories by resolved party (user + crew + companions) in simulator path. Verify real-trip path (_scenario()) also per-person or document why not.
@@ -38,3 +39,4 @@ Protein is passed through but only shown as hint; not used in ranking. Acceptabl
 - [x] “Open checklist” did nothing — FIXED. `globalShowPanel('gear-checklist')` resolves the Active Trip's inline panel only, so on the dashboard it warned “panel not registered”. The dashboard now opens `GearPack`'s full widget (`globalOpenWidgetFullPanel`), which is where the checklist lives there; the Active Trip keeps its own panel.
 - [x] “Add to gear checklist” stayed the same after the press — FIXED. The strip now combines the note and the action: a partial checklist says “Add 2 to gear checklist” (the count it would write), and a complete one replaces both with a single status, “✓ In your checklist · 4 of 4”. No write is offered over nothing.
 - [x] the greyed Food Rations row stated kg — FIXED. It now states the calories the meals supply (“2,400 of 2,350 kcal from your meals — no Food Rations row”), because the row is greyed for a kcal reason.
+Decide whether the other modified files should be committed too — DONE: only src/views/widgets/HydrationScenarioBlocks.mjs is sensible to carry; the other two are generated output already covered by the freshness manifest, so they are not part of this commit
