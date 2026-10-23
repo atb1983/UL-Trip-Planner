@@ -3641,11 +3641,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const flipSlot = mkSlot();
     flip.api.mount(flipSlot);
     flipSlot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack-mode]' ? { getAttribute: () => 'AUTO' } : null) } });
-    // AUTO means the PLAN owns the trip, so the flip fills the trip as well as
-    // the checklist: the fixture's open meal times are filled first, then every
-    // pick is packed. "Pack curry" is the pick the store already held.
-    t.assert(added.length >= 1 && added.some((a) => a.name === 'Pack curry'),
-      'switching AUTO on packs every meal picked for the trip (got ' + JSON.stringify(added) + ')');
+    // AUTO means the PLAN owns the trip, so the flip FILLS the trip as well as
+    // the checklist: the two open meal times are filled with their best fits
+    // first, then every pick — the one already held and the two new ones — is
+    // packed. That is the whole "AUTO fills the trip" promise in one press.
+    const flipped = added.map((a) => a.name).sort();
+    t.assert(flipped.join('|') === 'Oats & nuts|Pack curry|Trail bar',
+      'switching AUTO on fills the trip times AND packs every pick, old and new (got ' + JSON.stringify(added) + ')');
   });
 
   tester.group('once the checklist holds every row the strip states it instead of offering the write', (t) => {
@@ -4356,8 +4358,12 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       heroMenu.indexOf('data-hnp-shop-import="1"') !== -1 &&
       heroMenu.indexOf('data-hnp-export-meals="1"') !== -1 &&
       heroMenu.indexOf('data-hnp-export-list="1"') !== -1 &&
-      heroMenu.indexOf('data-hnp-export-list-pdf="1"') !== -1,
-      'both importers and the four exports are here, reusing their one handler each');
+      heroMenu.indexOf('data-hnp-export-list-pdf="1"') !== -1 &&
+      heroMenu.indexOf('data-hnp-export-trip-list-pdf="1"') !== -1,
+      'both importers and the five exports are here, reusing their one handler each');
+    t.assert(heroMenu.indexOf('Import shopping list') !== -1 &&
+      heroMenu.indexOf('Export shopping list (CSV)') !== -1,
+      'the shopping pair says what it is and stays CSV');
     t.assert(heroMenu.indexOf('data-hnp-export-trip-meals="1"') !== -1 &&
       !/data-hnp-export-trip-meals="1" disabled/.test(heroMenu),
       'this trip’s export is enabled while the trip has picks');
@@ -4708,6 +4714,100 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'MANUAL hands the servings back');
     t.assert(!/data-hnp-pack="u_x" aria-pressed="[a-z]+" disabled/.test(manual),
       'and lets the user move the meal in and out of the pack');
+  });
+
+  tester.group('the trip print sheet carries the meals and consumables, packed or not', (t) => {
+    const MEAL = {
+      id: 'u_print', name: 'Print curry', slot: 'dinner', kind: 'hot', kcal: 700, grams: 300,
+      icon: '\ud83c\udf5b', userOwned: true, en: { name: 'Print curry', ingredients: ['Rice'], steps: ['Boil'] },
+    };
+    const ROWS = [
+      { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _derivedHydration: true, _hydKey: 'electrolytes' },
+      { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, _derivedHydration: true, _hydKey: 'petWater' },
+    ];
+    let printed = '';
+    let printedCalled = false;
+    const fakeWindow = {
+      document: { open() {}, write(h) { printed += String(h); }, close() {} },
+      focus() {},
+      print() { printedCalled = true; },
+      close() {},
+    };
+    const { api, win } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          getSelection() { return { u_print: 2 }; },
+          listLibrary() { return [MEAL]; }, listUserMeals() { return [MEAL]; },
+        }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        // Water is IN the pack; the meal and the other rows are not — the sheet
+        // must state both, per row.
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow(name) { return String(name).indexOf('Water Carry') === 0; },
+          planSyncState() { return { mode: 'AUTO', total: 3, present: 3, packed: 1, added: true }; },
+          setPlanMode(next) { return next; },
+        },
+      },
+    });
+    win.open = () => fakeWindow;
+    const slot = mkSlot();
+    api.mount(slot);
+    clickAttr(slot, '[data-hnp-export-trip-list-pdf]', 'data-hnp-export-trip-list-pdf', '1');
+
+    t.assert(printedCalled === true, 'the trip print opens a print window and prints it');
+    t.assert(printed.indexOf('<title>This trip’s list</title>') !== -1,
+      'the sheet is named after the trip list, not the buy list');
+    t.assert(printed.indexOf('Meals carried') !== -1 && printed.indexOf('Print curry') !== -1
+      && printed.indexOf('2 × servings') !== -1,
+      'it lists the picked meals with their servings');
+    t.assert(printed.indexOf('Carried with the pack') !== -1
+      && printed.indexOf('Water Carry 1.0L') !== -1
+      && printed.indexOf('Electrolyte Tabs x2') !== -1
+      && printed.indexOf('Pet Water 0.6L') !== -1,
+      'and the consumables the plan carries, water/tabs/pet water included');
+    t.assert(printed.indexOf('<span class="meal">packed</span>') !== -1
+      && printed.indexOf('not packed') !== -1,
+      'each row states packed or not packed');
+    t.assert(printed.indexOf('Oats & nuts') === -1 && printed.indexOf('Trail bar') === -1,
+      'and it carries only this trip\u2019s meals, not the whole library');
+  });
+
+  tester.group('electrolyte tabs join the shopping list only while the plan carries them', (t) => {
+    const MEAL = {
+      id: 'u_shop', name: 'Shop curry', slot: 'dinner', kind: 'hot', kcal: 700, grams: 300,
+      icon: '\ud83c\udf5b', userOwned: true, en: { name: 'Shop curry', ingredients: ['Rice'], steps: ['Boil'] },
+    };
+    const mountWith = (rows) => {
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: mkMealLibrary({
+            getSelection() { return { u_shop: 1 }; },
+            listLibrary() { return [MEAL]; }, listUserMeals() { return [MEAL]; },
+          }),
+          MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return rows; } }),
+          globalIsPluginEnabled() { return true; },
+        },
+      });
+      api.mount(mkSlot());
+      return shopCardOf(api);
+    };
+
+    const withTabs = mountWith([
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _derivedHydration: true, _hydKey: 'electrolytes' },
+    ]);
+    t.assert(withTabs.indexOf('Electrolyte tabs') !== -1,
+      'the tabs the plan adds are a line on the list to buy');
+
+    const without = mountWith([]);
+    t.assert(without.indexOf('Electrolyte tabs') === -1,
+      'a plan with no tabs adds no phantom line');
   });
 
   tester.group('the cooking help opens in place', (t) => {
