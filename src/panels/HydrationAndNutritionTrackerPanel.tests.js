@@ -900,6 +900,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'auto-fill leads the row, so it is the first thing under an empty list');
   t.assert(/\.hnp-chosen-foot \.hnp-autofill\{[^}]*background:rgba\(139,92,246/.test(css),
     'auto-fill wears the violet assist tint (user request), not the quiet grey');
+  // The pack sync's adjustable amounts are rows, not a nested control box:
+  // their frame comes from .hnp-row and their steppers from .hnp-step, so only
+  // the caption keeps the amber "yours to choose" tint (user: the strip's rows
+  // looked disconnected from the meal rows).
+  t.assert(!/border:1px dashed/.test(rule('hnp-pack-adjust')),
+    'the adjust list draws no second dashed box inside the card');
+  t.assert(css.indexOf('.hnp-pack-adj-btns') === -1 && css.indexOf('.hnp-pack-adj-ico') === -1,
+    'and keeps no private stepper cluster or icon rule');
+  t.assert(!/background:rgba\(251,191,36/.test(rule('hnp-pack-adj-btn')),
+    'the stepper itself is the shared neutral one, not a third amber control');
   t.assert(css.indexOf('hnp-plan-more') === -1,
     'the plan toolbar carries no second ⋯ — the hero owns library actions');
   // The facts line is a CHILD of the row container (user request: it read as a
@@ -3422,6 +3432,15 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(html.indexOf('aria-label="Increase Water Carry"') !== -1
       && html.indexOf('aria-label="Decrease Electrolyte Tabs"') !== -1,
       'and each button names its own amount \u2014 a bare + in a strip of three is a guess');
+    // The adjust list speaks the meal rows' language (user: the sync rows "seem
+    // too different to .hnp-row-acts \u2026 make everything a bit more similar"):
+    // the shared row frame, the shared acts slot and the shared .hnp-step pair.
+    t.assert(/class="hnp-row hnp-row--pack hnp-pack-adj-row" data-hnp-adj="water"/.test(html),
+      'each adjustable amount is a ROW in the same frame the meals use');
+    t.assert(/class="hnp-row-acts">.{0,240}class="hnp-step hnp-pack-adj-btn"[^>]*data-hnp-adj-dir="-1"/.test(html),
+      'with its value and \u2212/+ pair in .hnp-row-acts, using the shared stepper');
+    t.assert(html.indexOf('class="hnp-pack-adj-btns"') === -1 && html.indexOf('class="hnp-pack-adj-ico"') === -1,
+      'and no second control language of its own');
     t.assert(html.indexOf('data-hnp-adj="petWater"') === -1,
       'the animals\u2019 rows are the plan\u2019s: a hand on the human carry must not rescale the dog\u2019s water');
     t.assert(html.indexOf('data-hnp-pack-sync="1"') !== -1 && html.indexOf('Add to gear checklist') !== -1,

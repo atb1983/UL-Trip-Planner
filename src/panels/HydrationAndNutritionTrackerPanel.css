@@ -501,19 +501,23 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* "Adjust before adding": the plan's three consumable rows with a stepper each.
    Amber, the same tone the full planner uses for the same block, so the section
    reads as "these are yours to change" rather than as another pack verdict. */
-.hnp-pack-adjust{margin-top:7px;padding:7px 8px;border-radius:8px;background:rgba(251,191,36,.06);border:1px dashed rgba(251,191,36,.28);display:grid;gap:4px}
-.hnp-pack-adjust-title{color:#fbbf24;font:850 8.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
-.hnp-pack-adj-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:7px;color:var(--text-secondary,#94a3b8);font-size:10px}
-.hnp-pack-adj-ico{font-size:12px;line-height:1}
-.hnp-pack-adj-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
-.hnp-pack-adj-val{color:var(--text-primary,#f8fafc);font:800 10px/1.3 Inter,system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
-.hnp-pack-adj-btns{display:inline-flex;gap:5px}
+/* The strip's "Adjust before adding" list is a list of ROWS, not a second kind
+   of control: each one uses the meal rows' own frame (icon · name · acts) and
+   the shared `.hnp-step` steppers, and its amount takes the servings input's
+   place (user: the sync rows "seem too different to .hnp-row-acts … make
+   everything a bit more similar so it is not so disconnected"). The nested
+   dashed box is gone — these rows sit on the card like every other row, and
+   only the caption keeps the amber "yours to choose" tint. */
+.hnp-pack-adjust{margin-top:8px;display:grid;gap:4px}
+.hnp-pack-adjust-title{color:#fbbf24;font:850 8.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase;padding-left:2px}
+.hnp-pack-adj-row{margin-top:0;row-gap:4px}
+.hnp-pack-adj-val{min-width:58px;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.2);color:#38bdf8;font:850 11px/1.45 Sora,Inter,system-ui,sans-serif;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 32px visually, 44px of touch: the ::before is the target, so the row stays
    compact inside the strip without the two steppers landing on each other. */
-.hnp-pack-adj-btn{position:relative;width:32px;height:32px;display:grid;place-items:center;margin:0;padding:0;border-radius:7px;border:1px solid rgba(251,191,36,.3);background:rgba(251,191,36,.12);color:#fde68a;font:800 13px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+/* Size, hover and focus come from `.hnp-step`; this only keeps the 44px tap
+   area the shared 28px visual would otherwise take away (§5.2). */
+.hnp-pack-adj-btn{position:relative}
 .hnp-pack-adj-btn::before{content:'';position:absolute;inset:-6px;border-radius:10px}
-.hnp-pack-adj-btn:hover{background:rgba(251,191,36,.24);border-color:rgba(251,191,36,.5)}
-.hnp-pack-adj-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* MANUAL's one write: the same emerald "this puts something in the pack" tone
    the full planner's Add button uses. */
 .hnp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:8px 11px;min-height:36px;border-radius:8px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
