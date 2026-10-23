@@ -695,7 +695,16 @@
       layer: o.layer || undefined,
       must: o.must ? true : undefined,
       rec: o.rec ? true : undefined,
-      weightType: _ghostWeightType(o, sub)
+      weightType: _ghostWeightType(o, sub),
+      // WHERE the placeholder came from, when the writer knows. A meal the
+      // Hydration & Nutrition plan put on the checklist is a placeholder like
+      // any other (it is not in the closet), but "NOT IN CLOSET" is the wrong
+      // sentence for it: the reader never added it by hand and cannot find it in
+      // their closet, because a PLAN added it (user request). The marker lives
+      // on the ghost entry, so the row says who added it across reloads; a
+      // writer that does not know leaves it absent, and the row keeps the
+      // previous vocabulary.
+      src: o.src || undefined
     };
   }
 
@@ -729,6 +738,9 @@ function _ghostRow(name, entry) {
     category: gd.cat || undefined,
     weight: _ghostWeight(gd, name),
     weightType: (gd.weightType || gd.markedAsWeightType) || undefined,
+    // The plan that added this placeholder (see `_ghostPayload`), so a reader
+    // can name its author instead of reporting the closet gap only.
+    _planSource: gd.src === 'plan' ? true : undefined,
     _ghost: true
   };
 }
@@ -834,6 +846,9 @@ function _ghostRow(name, entry) {
         // badge across reloads. Ghosts stored before `rec` existed simply
         // carry no tier, which is their previous rendering.
         _badge: (gd && gd.rec) ? _recTierValue('OPTIONAL') : undefined,
+        // Same provenance the plain `_ghostRow` carries: the packed row and the
+        // surfaces that rebuild it must agree about who added it.
+        _planSource: (gd && gd.src === 'plan') ? true : undefined,
         _layer: (gd && gd.layer && LAYERS[gd.layer]) || null
       }, gCat);
     }
@@ -6331,6 +6346,9 @@ function _scanTripTemps(dayArr, draft) {
           layer: meta.layer,
           must: meta.must,
           rec: meta.rec,
+          // The plan's own rows reach a bulk pack through `ghostMeta`, so the
+          // provenance rides in with the rest of the row's facts.
+          src: meta.src,
           countsAs: meta.countsAs
         });
         ghosts[ghostName].wt = Number(meta.weight != null ? meta.weight : meta.wt) || _typicalWeight({ name: ghostName });

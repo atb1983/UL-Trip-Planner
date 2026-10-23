@@ -2719,6 +2719,45 @@
    * Auto-fill left this strip — it now sits in the control bar under the card
    * head, beside the mode that decides what a filled day means.
    */
+  /**
+   * The meals that are IN the pack but whose ingredients are not all bought.
+   *
+   * The row's green/grey dot already states this per meal; the footer states it
+   * once for the list (user request: "at the footer add a note saying if some
+   * elements are added but some ingredients are missing"). A meal with no
+   * ingredient lines makes no claim, and a meal that is not in the pack is not
+   * a warning — the pack is what carries a shopping gap onto the trail.
+   */
+  function _packedShortMeals() {
+    var out = [];
+    try {
+      var M = _meals();
+      var chosen = M ? (M.getSelection(_tripKey()) || {}) : {};
+      var pantry = _pantryNow();
+      for (var id in chosen) {
+        if (!Object.prototype.hasOwnProperty.call(chosen, id)) continue;
+        if (!(Number(chosen[id]) > 0)) continue;
+        var meal = _mealById(id);
+        if (!meal || !_packHasMeal(_mealName(meal))) continue;
+        var stock = _mealPantry(meal, pantry);
+        if (stock.total > 0 && stock.missing > 0) out.push({ id: id, missing: stock.missing });
+      }
+    } catch (_) { return []; }
+    return out;
+  }
+
+  /** The ONE note a packed-but-uncookable trip raises, at the foot of the meals
+   *  section it describes. A meal outside the pack raises nothing. */
+  function _packShortWarnHtml() {
+    var shortMeals = _packedShortMeals();
+    if (!shortMeals.length) return '';
+    return '<div class="hnp-chosen-warn" role="status">' +
+      '<span aria-hidden="true">🛒</span> ' +
+      _esc(_t('panel.hydrationNutrition.packShortWarn', '{n} of your packed meals still need ingredients — see the shopping list.')
+        .replace('{n}', String(shortMeals.length))) +
+    '</div>';
+  }
+
   function _chosenFootHtml(plan) {
     var h = '';
     if (_tripMealCount() > 0) {
@@ -2767,21 +2806,31 @@
     var canFill = !!(plan && plan.slots && plan.slots.length);
     var fillLabel = _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
     var bar = '<div class="hnp-plan-bar">';
-    if (pack) {
+    // The mode is a TRIP's choice (which checklist to keep in step). A
+    // simulator scenario has no checklist, so it shows no chip there.
+    if (pack && _hasTrip()) {
       bar += '<span class="hnp-plan-bar-mode">' +
         '<span class="hnp-plan-bar-label">' +
           _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>' +
         _packChipHtml(pack.auto, pack.canFlip) +
       '</span>';
     }
-    // The visible word says WHAT it fills (user: "the auto fill button is now
-    // not clear what it does — does it add meals to the trip or to the pack?"):
-    // it writes the TRIP's picks, one serving per meal time.
-    bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1"' +
-      (canFill ? '' : ' disabled') +
-      ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
-      '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
-    '</button></div>';
+    // MANUAL ONLY (user request: "make it purple and only show it in manual
+    // mode"). AUTO already keeps the trip filled — the button there offered a
+    // write the mode had performed — and the simulator (no pack section) keeps
+    // it, because there is no mode to defer to and filling is how its plan is
+    // demonstrated.
+    if (!pack || !pack.auto) {
+      // The visible word says WHAT it fills (user: "the auto fill button is now
+      // not clear what it does — does it add meals to the trip or to the pack?"):
+      // it writes the TRIP's picks, one serving per meal time. Purple, because
+      // it is the plan's own recommendation doing the writing (user request).
+      bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill hnp-autofill--plan" data-hnp-autofill="1"' +
+        (canFill ? '' : ' disabled') +
+        ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
+        '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
+      '</button>';
+    }
     return bar;
   }
 
@@ -2804,7 +2853,46 @@
       + '<span class="hnp-sec-count">' + Number(count || 0) + '</span>'
       + '</div>'
       + inner
+      // The meals a PACKED trip cannot cook yet: one note, at the foot of the
+      // section whose rows it describes (user request: "move … at the footer of
+      // hnp-sec--meals").
+      + _packShortWarnHtml()
       + '</div>';
+  }
+
+  /**
+   * The water half of the day's coverage — the same bar as the calories, for the
+   * number that leads the trip (user request: "maybe let's have another progress
+   * bar with the water").
+   *
+   * It measures the water the ROWS carry against the water the PLAN recommends,
+   * so a MANUAL trip whose amounts were tuned below the recommendation shows the
+   * shortfall instead of a second copy of the figure in the section head. The
+   * chip still states the litres; the bar states the proportion.
+   */
+  function _waterProgressHtml() {
+    try {
+      var recRows = _derivedPackRows() || [];
+      var target = 0;
+      for (var r = 0; r < recRows.length; r++) {
+        if (recRows[r] && String(recRows[r]._hydKey || '') === 'water') { target = _rowAmount(recRows[r]); break; }
+      }
+      var carried = target;
+      if (_packAdjust.water != null) carried = Number(_packAdjust.water) || 0;
+      if (!(target > 0) || !(carried > 0)) return '';
+      var pct = Math.round((carried / target) * 100);
+      var fill = Math.max(0, Math.min(100, pct));
+      var tone = pct >= 100 ? ' is-full' : (pct >= 60 ? '' : ' is-low');
+      return '<div class="hnp-progress hnp-progress--water' + tone + '" role="img" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(pct))) + '">' +
+          '<span class="hnp-progress-fill" style="--hnp-pct:' + fill + '%"></span>' +
+        '</div>' +
+        '<div class="hnp-progress-meta hnp-progress-meta--water">' +
+          '<span class="hnp-progress-pct">' + _esc(Number(carried).toFixed(1)) + ' L</span>' +
+          '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(target).toFixed(1))) + '</span>' +
+        '</div>';
+    } catch (_) { /* no plan rows → no water bar */ }
+    return '';
   }
 
   /** "💧 2.8 L" for the meals section head, from the plan's own water row. */
@@ -2860,7 +2948,7 @@
           '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
         '</div>';
     }
-    var h = progress;
+    var h = progress + _waterProgressHtml();
     // ONE pack read per paint: the mode governs the rows below (AUTO locks the
     // steppers and the pack toggles — the plan owns those amounts), and the
     // section must state the same mode the bar does.
@@ -2901,6 +2989,11 @@
       // claim — the dot is simply absent rather than green by default.
       var stock = _mealPantry(meal, _pantryNow());
       var ingredientReady = stock.total > 0 && stock.missing === 0;
+      // PURPLE, the app's "not in your closet" tint, for the same fact one
+      // step further on: this meal is packed, but you cannot cook it yet (user
+      // request: "the In pack button of the row where that meal is missing the
+      // ingredients could be tinted in purple").
+      var packShort = stock.total > 0 && stock.missing > 0;
       var readyNote = stock.total === 0
         ? ''
         : (ingredientReady
@@ -2932,12 +3025,14 @@
           // case we make a mistake") — the old one-way button went disabled once
           // the row landed, so a mis-tap could only be undone from the pack.
           (packAvailable
-            ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"' +
+            ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + (inPack && packShort ? ' is-short' : '') + '"' +
                 ' data-hnp-pack="' + _esc(id) + '"' +
                 ' aria-pressed="' + (inPack ? 'true' : 'false') + '"' +
                 (autoMode ? ' disabled' : '') +
                 ' title="' + _esc(autoMode ? lockLabel : (inPack
-                  ? _t('panel.hydrationNutrition.inPackHint', 'In your gear pack — click to take it out')
+                  ? (packShort
+                    ? _t('panel.hydrationNutrition.packShortHint', 'In your pack — {n} still to buy').replace('{n}', String(stock.missing))
+                    : _t('panel.hydrationNutrition.inPackHint', 'In your gear pack — click to take it out'))
                   : _t('panel.hydrationNutrition.toPackHint', 'Add this meal to your gear pack'))) + '">' +
                 '<span class="hnp-pack-btn-ico" aria-hidden="true">🎒</span> ' +
                 _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) +
@@ -3167,7 +3262,9 @@
         ? _t('panel.hydrationNutrition.inPack', 'In pack')
         : _t('panel.hydrationNutrition.toPack', 'Add to pack');
       var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
-      var packBtn = _packAvailable()
+      // The simulator has no checklist to write: its rows are what the scenario
+      // WOULD carry, so they state the amount and nothing else.
+      var packBtn = (_packAvailable() && _hasTrip())
         ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"'
           + ' data-hnp-pack-row="' + _esc(String(row.name || '')) + '"'
           + ' aria-pressed="' + (inPack ? 'true' : 'false') + '"'
@@ -3191,8 +3288,12 @@
       html += '<div class="hnp-row hnp-row--pack' + (auto ? ' is-auto' : '') + '"'
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
-        + '<span class="hnp-row-name">' + _esc(label) + '</span>'
-        + wand
+        // The wand rides INSIDE the name cell: `.hnp-row` is a three-column
+        // grid, so a sibling ✨ became a fourth child and pushed the pack
+        // button onto its own line (user request: "it should try to keep it in
+        // 1 row"). The name cell already truncates, so a long label loses its
+        // tail rather than the row losing its shape.
+        + '<span class="hnp-row-name">' + _esc(label) + wand + '</span>'
         + '<span class="hnp-row-acts">'
         + packBtn
         + (valueText
@@ -3220,10 +3321,18 @@
    * made "Add to pack" do nothing). The mode chip and the MANUAL steppers are
    * the two controls; both write through that bridge, never to a checklist key.
    */
+  /** The "See My Gear Pack" door — one builder for the trip card and the
+   *  simulator card, so the two surfaces name the destination the same way. */
+  function _packOpenHtml() {
+    return '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
+      + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
+      + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
+      + '<span aria-hidden="true">🎒</span> '
+      + _esc(_t('panel.hydrationNutrition.packOpen', 'See My Gear Pack')) + '</button>';
+  }
+
   function _packSection() {
     try {
-      var bridge = _packBridge();
-      if (!bridge || typeof bridge.planSyncState !== 'function') return null;
       // ONE engine pass per paint: the plan's rows are read once and the two
       // views (the plan's own amounts, the adjusted names) are derived from it.
       var planRows = _derivedPackRows();
@@ -3232,12 +3341,35 @@
       // "present" against a row nobody is being shown.
       var rows = _adjustedDerivedRows(planRows);
       if (!rows) return null;
-      // No active trip: the strip is a verdict about a PACK for a real trip,
-      // not for a scenario the user is simulating. With no created trip the
-      // panel's own watchdog (js/views/trip-designer/draft.mjs) must decide
-      // that a dated draft the user never created is not a trip, so the verdict
-      // stays hidden. A derived pack is a trip's fact, not a draft's.
-      if (!_hasTrip()) return null;
+      // DASHBOARD / SIMULATOR: there is no created trip, so no checklist to
+      // keep in step — but the scenario still needs to SAY what it would carry
+      // (user request: "dashboard mode with simulator. we still need to show the
+      // water, electrolites, pet water and food if applicable"). The rows are
+      // read-only: no pack toggle, no steppers, no mode.
+      if (!_hasTrip()) {
+        var simRows = [];
+        var simCoverage = _mealCoverage();
+        for (var sr = 0; sr < rows.length; sr++) {
+          if (simCoverage.covered && _adjustKeyForRow(rows[sr]) === 'food') continue;
+          simRows.push(rows[sr]);
+        }
+        if (!simRows.length) return null;
+        return {
+          html: '<div class="hnp-sec" data-hnp-sec="pack">'
+            + '<div class="hnp-sec-head">'
+            + '<span class="hnp-sec-ico" aria-hidden="true">🎒</span>'
+            + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Carried with the pack')) + '</span>'
+            + '<span class="hnp-sec-count">' + simRows.length + '</span>'
+            + '</div>'
+            + _packRowsHtml(simRows, false, false)
+            + '<div class="hnp-sec-acts">' + _packOpenHtml() + '</div>'
+            + '</div>',
+          auto: false,
+          canFlip: false,
+        };
+      }
+      var bridge = _packBridge();
+      if (!bridge || typeof bridge.planSyncState !== 'function') return null;
       // A day the MEALS already cover needs no aggregate "Food Rations" row on
       // top of them: the pack would carry the same calories twice (user: "the
       // gear pack sync shows the food rations but we already have the meals, so
@@ -3284,25 +3416,19 @@
       // added · 0 of 4 packed" restated the rows above it, and the kcal line
       // explained an absence the progress bar already stated. The rows' own
       // pack buttons and the section count carry both facts once.
-      var addLabel = missing > 0
-        ? _t('widget.hydration.packAddCtaCount', 'Add {n} to gear checklist').replace('{n}', String(missing))
-        : _t('widget.hydration.packAddCta', 'Add to gear checklist');
-      var addHtml = canSync
-        ? (allPresent
-          // Nothing to write: a disabled button claiming to add four rows that
-          // are already there is the same lie in the other direction. A status
-          // states the fact, and the note above it is dropped — one sentence,
-          // not two.
-          ? '<span class="hnp-pack-action is-done" role="status">'
-            + '<span aria-hidden="true">✓</span> '
-            // BOTH placeholders: `String.replace` with a string replaces only
-            // the first, which printed "3 of {n}".
-            + _esc(_t('panel.hydrationNutrition.packSyncDone', 'In your checklist · {n} of {n}')
-              .split('{n}').join(String(sync.total || 0))) + '</span>'
-          : '<button type="button" class="hnp-pack-action" data-hnp-pack-sync="1"'
-            + ' title="' + _esc(addLabel) + '"'
-            + ' aria-label="' + _esc(addLabel) + '">'
-            + '<span aria-hidden="true">➕</span> ' + _esc(addLabel) + '</button>')
+      // The write itself lives in the card FOOTER now (user request: "consolidate
+      // [Add N to gear checklist] with [All in your pack]"). Two buttons wrote
+      // one checklist from two places, and the reader had to work out which
+      // half of the trip each one covered. One action covers both: the picked
+      // meals and the plan's rows. This section keeps the STATE — the status it
+      // already stated once the write was done.
+      var addHtml = canSync && allPresent
+        ? '<span class="hnp-pack-action is-done" role="status">'
+          + '<span aria-hidden="true">✓</span> '
+          // BOTH placeholders: `String.replace` with a string replaces only
+          // the first, which printed "3 of {n}".
+          + _esc(_t('panel.hydrationNutrition.packSyncDone', 'In your checklist · {n} of {n}')
+            .split('{n}').join(String(sync.total || 0))) + '</span>'
         : '';
       // …and the way to SEE what was added. The strip stated a verdict about a
       // list the user could not open from here, so the one question it raises
@@ -3314,11 +3440,7 @@
       // not after the press ("open checklist"): the section head already says
       // "Carried with the pack", so the backpack icon and two words are the
       // whole vocabulary this strip needs (user request).
-      var openHtml = '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
-        + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
-        + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
-        + '<span aria-hidden="true">🎒</span> '
-        + _esc(_t('panel.hydrationNutrition.packOpen', 'Gear pack')) + '</button>';
+      var openHtml = _packOpenHtml();
       // ONE card, two sections: the meals, then the consumables the pack
       // carries alongside them (user: "let's consolidate the gear pack sync and
       // the on this trip … we just need a section so we separate them from the
@@ -3461,8 +3583,11 @@
           menuRadio('data-hnp-shop-layout', 'grid', '\u25A6', _t('panel.hydrationNutrition.shopViewGrid', 'Grid'), grid) +
           '<div class="hnp-menu-sep" role="separator"></div>' +
           menuAction('data-hnp-copy-list', '📋', _t('panel.hydrationNutrition.copyList', 'Copy list')) +
-          menuAction('data-hnp-export-list', '⬇', _t('panel.hydrationNutrition.exportList', 'Export CSV')) +
-          menuAction('data-hnp-shop-import', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import a list')) +
+          // The SAME two words as the hero ⋯ (user request: "here say import
+          // shopping list … and here say Export shopping list"): one list, one
+          // name for each direction, and both sides are CSV.
+          menuAction('data-hnp-export-list', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)')) +
+          menuAction('data-hnp-shop-import', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
           (buy.length
             ? '<div class="hnp-menu-sep" role="separator"></div>' +
               menuAction('data-hnp-buy-all', '✓', _t('panel.hydrationNutrition.buyAll', 'Mark all bought'))
@@ -4118,7 +4243,7 @@
       // "Meals", not "Meal plan": the tab holds the plan, this trip's picks AND
       // the user's own library, so naming it after one of the three would send
       // them looking for a tab that no longer exists.
-      tab('plan', _t('panel.hydrationNutrition.mealsTab', 'Meals'), served ? String(served) : '') +
+      tab('plan', _t('panel.hydrationNutrition.mealsTab', 'Hydration & Nutrition'), served ? String(served) : '') +
       // The tab is BOTH cards it opens (the buy list and the shelf): a purchase
       // lands on the shelf, so naming the tab after the list alone hid where the
       // thing the shopper just ticked had gone.
@@ -5414,6 +5539,11 @@
       if (autoFillBtn && !autoFillBtn.disabled) {
         var filled = 0;
         withStore(function () { filled = _autoFill(planNow && planNow.plan); });
+        // Filling the day is the plan taking over the trip, so the amounts go
+        // back to its recommendation too (user request: "Auto-fill … should
+        // reset the water, electrolites etc to the recommendation"): a tuned
+        // Water Carry left over from a hand-made day is not this fill's answer.
+        _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
         if (typeof window.globalShowToast === 'function') {
           if (filled > 0) {
             window.globalShowToast('✓ ' + (filled === 1
@@ -5521,6 +5651,25 @@
       // The picks card's bulk pack: one write per picked meal, skipping rows
       // already in the pack (so a second press cannot duplicate anything).
       if (target.closest('[data-hnp-pack-all]')) {
+        // ONE action for the whole card (user request: "consolidate [Add N to
+        // gear checklist] with [All in your pack]"): the picked meals AND the
+        // plan's carried rows, in the amounts the rows state. Each half is
+        // idempotent, so a second press changes nothing.
+        var allBridge = _packBridge();
+        if (allBridge && typeof allBridge.syncPlanRows === 'function') {
+          var allRows = _adjustedDerivedRows() || [];
+          try {
+            allBridge.syncPlanRows(allRows.map(function (r) {
+              return {
+                name: r && r.name,
+                item: r && r.item,
+                weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
+                category: r && r.category,
+                sub: r && r.sub,
+              };
+            }));
+          } catch (_) { /* no rows to reconcile */ }
+        }
         var bulkAdded = _packAllPickedMeals();
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast(bulkAdded
@@ -5555,35 +5704,6 @@
           _packAdjust[adjKey] = Math.max(adjMin, adjNext);
           refresh();
         }
-        return;
-      }
-      // MANUAL's Add: hand the rows AS ADJUSTED to the pack's reconcile, which
-      // renames an unticked row to the new amount instead of adding a second one
-      // (a derived row's amount is part of its name). Ticked rows are never
-      // rewritten there — the pack reports that conflict rather than resolving it.
-      var syncBtn = target.closest ? target.closest('[data-hnp-pack-sync]') : null;
-      if (syncBtn) {
-        var syncBridge = _packBridge();
-        var syncRows = _adjustedDerivedRows() || [];
-        var wrote = (syncBridge && typeof syncBridge.syncPlanRows === 'function')
-          ? syncBridge.syncPlanRows(syncRows.map(function (r) {
-              return {
-                name: r && r.name,
-                item: r && r.item,
-                weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
-                category: r && r.category,
-                sub: r && r.sub,
-              };
-            }))
-          : null;
-        if (typeof window.globalShowToast === 'function') {
-          var wroteAny = !!(wrote && wrote.changed);
-          window.globalShowToast(wroteAny
-            ? '✓ ' + _t('panel.hydrationNutrition.packSyncedToast', 'Gear checklist updated with the plan’s amounts')
-            : _t('panel.hydrationNutrition.packSyncedNone', 'Your gear checklist already matches the plan.'),
-          wroteAny ? 'success' : 'info');
-        }
-        refresh();
         return;
       }
       // Open the gear checklist this strip is a verdict about. Same destination
@@ -5752,6 +5872,16 @@
         var doClear = function () {
           var clearStore = _meals();
           withStore(function () { clearStore.clearTrip(tripKey); });
+          // A cleared trip is a MANUAL one (user request): the plan no longer
+          // owns a list that does not exist, and the next pick is the user's
+          // decision rather than something AUTO re-packs behind them. The
+          // amounts go back to the engine's recommendation with it, so the
+          // first row the user reads is the plan's answer, not their old tweak.
+          _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
+          var clearBridge = _packBridge();
+          if (clearBridge && typeof clearBridge.setPlanMode === 'function') {
+            try { clearBridge.setPlanMode('MANUAL', []); } catch (_) { /* no pack → nothing to persist */ }
+          }
           refresh();
         };
         // Destructive and irreversible (it empties the trip's picks, its shelf

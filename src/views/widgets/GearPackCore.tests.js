@@ -3867,6 +3867,39 @@ async function runTests() {
       'and the reader is idempotent — a surface may call it on every paint');
   });
 
+  await tester.group('a placeholder records WHICH surface added it (plan provenance)', (t) => {
+    // User request: a packed meal the Hydration & Nutrition plan added read
+    // "NOT IN CLOSET", which is true of the closet and misleading about its
+    // origin. The marker lives on the ghost entry, so it survives a reload.
+    const a = buildCore({
+      storage: {
+        td_gear_packed_missing: JSON.stringify({
+          'Chia & coconut pudding': { cat: 'Cook & Hydration', sub: 'Food', src: 'plan', wt: 320 },
+          'Rain Shell': { cat: 'Clothing', sub: 'Shell', wt: 300 },
+        }),
+      },
+    });
+    const rows = a.api._mergeGhostRows([]);
+    const meal = rows.find((it) => it.name === 'Chia & coconut pudding');
+    const shell = rows.find((it) => it.name === 'Rain Shell');
+    t.assert(meal && meal._planSource === true,
+      'the plan-added placeholder says so after a reload');
+    t.assert(shell && shell._planSource === undefined,
+      'a hand-packed placeholder makes no such claim');
+
+    // The payload builder carries the field through, and only when a writer
+    // states it — an absent marker must stay absent, not become a false claim.
+    t.assert(a.api._ghostPayload({ name: 'Chia', src: 'plan' }).src === 'plan',
+      '_ghostPayload stores the source it is handed');
+    t.assert(a.api._ghostPayload({ name: 'Chia' }).src === undefined,
+      'and stores nothing when the writer does not know');
+
+    // The single-row builder the weight surfaces read gets the same fact.
+    const one = a.api._ghostRow('Chia & coconut pudding', { cat: 'Cook & Hydration', src: 'plan', wt: 320 });
+    t.assert(one._planSource === true,
+      '_ghostRow\u2019s row agrees with the merged list about its author');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
