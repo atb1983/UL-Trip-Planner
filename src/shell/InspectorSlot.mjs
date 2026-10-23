@@ -50,6 +50,19 @@ const _PANEL_WIDGET_ALIASES = {
   'trip-history': 'TripHistory'
 };
 
+// Panels that are NOT widgets still have an owning plugin. The footer asks the
+// widget registry first — a Full widget knows its own owner — and a panel with
+// no widget meta falls through to this table. Every id here is the SAME one
+// `RailMounts._deployedTabPluginId` / the rail's `_tabPluginId` gates its tab
+// on, so the footer and the plugin gate cannot name different products. The
+// Hydration & Nutrition sheet was the reported case: it read "Weather plugin"
+// (the tracker widget's old owner) while the fixture has declared its own
+// `hydrationNutrition` plugin since 2026-10.
+const _PANEL_PLUGIN_IDS = {
+  'hydration-and-nutrition': 'hydrationNutrition',
+  'gear-checklist': 'gearManager'
+};
+
 function _panelWidgetMeta(registry, panelId) {
   if (!registry || typeof registry.getMeta !== 'function') return null;
   const names = [panelId];
@@ -745,7 +758,7 @@ export class InspectorSlot {
     const wr = window.WidgetRegistry;
     if (!wr || typeof wr.getMeta !== 'function') return;
     const meta = _panelWidgetMeta(wr, panelId);
-    const pluginId = meta && meta.pluginId ? meta.pluginId : null;
+    const pluginId = (meta && meta.pluginId) || _PANEL_PLUGIN_IDS[panelId] || null;
     if (!pluginId) return;
     const labels = window.__WIDGET_PLUGIN_LABELS || {};
     const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);

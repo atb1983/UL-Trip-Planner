@@ -1054,7 +1054,10 @@
    * way to read a fact), and neither reuses `data-hnp-plan-tag` — that
    * attribute belongs to the toolbar filter the e2e asserts is GONE.
    */
-  function _mealTraitChips(meal) {
+  // `all` is the DETAILS pane's ask: the list row has room for two tags and a
+  // "+n", while the pane is the surface that lists every trait (the same split
+  // `_mealTraitLine` used to draw as one grey sentence).
+  function _mealTraitChips(meal, all) {
     var band = _mealBand(meal);
     var bandName = _bandLabel(band);
     var h = bandName
@@ -1066,24 +1069,11 @@
       var label = _tagLabel(tags[i]);
       if (label) known.push({ slug: tags[i], label: label });
     }
-    for (var j = 0; j < known.length && j < 2; j++) {
+    for (var j = 0; j < known.length && (all || j < 2); j++) {
       h += '<span class="hnp-idea-trait" data-hnp-meal-trait="' + _esc(known[j].slug) + '">' + _esc(known[j].label) + '</span>';
     }
-    if (known.length > 2) h += '<span class="hnp-idea-trait is-more">+' + (known.length - 2) + '</span>';
+    if (!all && known.length > 2) h += '<span class="hnp-idea-trait is-more">+' + (known.length - 2) + '</span>';
     return h;
-  }
-
-  /** Every trait plus the band, for the pane that has room to list them all. */
-  function _mealTraitLine(meal) {
-    var bits = [];
-    var bandName = _bandLabel(_mealBand(meal));
-    if (bandName) bits.push(bandName);
-    var tags = (meal && meal.tags) || [];
-    for (var i = 0; i < tags.length; i++) {
-      var label = _tagLabel(tags[i]);
-      if (label) bits.push(label);
-    }
-    return bits.length ? bits.join(' · ') : '';
   }
 
   /**
@@ -1243,6 +1233,19 @@
     } catch (_) { return true; }
   }
 
+  /**
+   * The COOK chip — one owner for the list row and the details pane, so the two
+   * surfaces cannot word or tint "hot" differently. A meal with no stated kind
+   * is cold-soak by the library's own default, which is what the list shows.
+   */
+  function _cookChipHtml(isHot) {
+    var label = isHot
+      ? _t('panel.hydrationNutrition.kindShortHot', 'Hot')
+      : _t('panel.hydrationNutrition.kindShortCold', 'Cold');
+    return '<span class="hnp-idea-cook ' + (isHot ? 'is-hot' : 'is-cold') + '">' +
+      '<span aria-hidden="true">' + (isHot ? '🔥' : '❄️') + '</span> ' + _esc(label) + '</span>';
+  }
+
   /** One details-pane number: value over label, like the hero pills. */
   function _detailStat(value, label) {
     return '<div class="hnp-details-stat"><strong>' + _esc(value) + '</strong>' +
@@ -1305,18 +1308,34 @@
     // a live region here re-announced the whole recipe — taxonomy, every
     // ingredient, every step — each time. Focus already lands in the pane when
     // it opens, which is what tells a screen reader there is something new.
+    // The pane opens with the SAME meta line the list row carries, in the same
+    // chips: what it is (slot), how it is made (cook), its band and traits, what
+    // it costs per serving and whether the shelf can make it (user request: the
+    // details "need to have the meta … we currently have the elements but are a
+    // bit dull", where the lead line was one grey sentence). One vocabulary, so
+    // a chip means the same thing on the row and in the pane.
+    var detailStock = _mealPantry(meal, _pantryNow());
+    var detailPantry = detailStock.total > 0
+      ? '<span class="hnp-idea-pantry ' + (detailStock.missing === 0 ? 'is-ready' : 'is-short') + '">' +
+          _esc(detailStock.missing === 0
+            ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
+            : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(detailStock.missing))) +
+        '</span>'
+      : '';
     var body = '<div class="hnp-details">' +
       // The sub-panel head already names the meal and carries its icon; this
       // line is the taxonomy the head has no room for.
-      '<div class="hnp-details-meta hnp-details-meta--lead">' + _esc(_slotName(meal.slot)) + ' · ' +
-        _esc(meal.kind === 'hot'
-          ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
-          : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) + '</div>' +
-      // Every trait plus the derived weight band, spelled out: the row can only
-      // show two chips, and this is the pane with room for the whole answer.
-      (_mealTraitLine(meal)
-        ? '<div class="hnp-details-meta" data-hnp-detail-traits="1">' + _esc(_mealTraitLine(meal)) + '</div>'
-        : '') +
+      '<div class="hnp-details-meta hnp-details-meta--lead hnp-details-chips">' +
+        '<span class="hnp-details-slot">' + _esc(_slotName(meal.slot)) + '</span>' +
+        _cookChipHtml(meal.kind === 'hot') +
+        // Every trait plus the derived weight band, as chips: the row can only
+        // show two, and this is the pane with room for the whole answer.
+        _mealTraitChips(meal, true) +
+        '<span class="hnp-idea-amt hnp-details-kcal" title="' +
+          _esc(_t('panel.hydrationNutrition.metaKcalHint', 'Energy and weight of one serving')) + '">' +
+          _esc(perKcal + ' kcal · ' + perGrams + ' g') + '</span>' +
+        detailPantry +
+      '</div>' +
       // One basis per group, stated ONCE. The old grid had two tiles labelled
       // "per serving" and two labelled "this trip" in the same row, so a
       // 620 kcal row read "per serving" beside a number that was not — the
@@ -2336,8 +2355,9 @@
           var cookLabel = isHot
             ? _t('panel.hydrationNutrition.kindShortHot', 'Hot')
             : _t('panel.hydrationNutrition.kindShortCold', 'Cold');
-          var cookChip = '<span class="hnp-idea-cook ' + (isHot ? 'is-hot' : 'is-cold') + '">' +
-            '<span aria-hidden="true">' + (isHot ? '🔥' : '❄️') + '</span> ' + _esc(cookLabel) + '</span>';
+          // ONE builder for the row and the details pane (`_cookChipHtml`), so
+          // "Hot" is the same word, icon and tint on both surfaces.
+          var cookChip = _cookChipHtml(isHot);
           // Built first, escaped ONCE: an attribute is text, so the pieces are
           // joined as plain strings and the whole label goes through `_esc`.
           var detailAria = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name) +
@@ -2583,6 +2603,19 @@
       var label = _mealName(meal);
       var displayLabel = _mealDisplayName(meal);
       var inPack = _packHasMeal(label);
+      // CAN I MAKE IT? The same pantry read the idea rows' chip uses (ONE owner,
+      // `_mealPantry`), reduced to the one bit a plan row has space for: green
+      // when every ingredient line is on the shelf, grey when something is still
+      // to buy (user request: "a little indicator … green if we got all the
+      // ingredients, or gray if not"). A meal with no ingredient lines makes no
+      // claim — the dot is simply absent rather than green by default.
+      var stock = _mealPantry(meal, _pantryNow());
+      var ingredientReady = stock.total > 0 && stock.missing === 0;
+      var readyNote = stock.total === 0
+        ? ''
+        : (ingredientReady
+          ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
+          : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing)));
       // The row's icon + name is the DOOR to the right-hand details pane (the
       // recipe, per-serving numbers and pack action live there). The pack and
       // stepper controls are siblings, never nested in that button.
@@ -2590,8 +2623,15 @@
         '<button type="button" class="hnp-row-main" data-hnp-select="' + _esc(id) + '"' +
           ' data-hnp-sel-key="chosen:' + _esc(id) + '"' +
           ' title="' + _esc(displayLabel) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', displayLabel)) + '">' +
+          // The label carries the dot's meaning for screen readers: the dot
+          // itself is decoration and states nothing on its own.
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', displayLabel)
+            + (readyNote ? ' · ' + readyNote : '')) + '">' +
           '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+          (stock.total > 0
+            ? '<span class="hnp-row-ready' + (ingredientReady ? ' is-ready' : '') + '"' +
+              ' title="' + _esc(readyNote) + '" aria-hidden="true"></span>'
+            : '') +
           '<span class="hnp-row-name">' + _esc(displayLabel) + '</span>' +
           '<span class="hnp-row-chevron" aria-hidden="true">›</span>' +
         '</button>' +
