@@ -2351,10 +2351,29 @@ async function runTests() {
     t.assert(somePacked.indexOf('Nothing is packed yet') === -1 &&
       somePacked.indexOf('not in your pack yet') !== -1,
       '…with a sentence that is true of a partly-packed pack, not the empty-pack one');
-    t.assert(somePacked.indexOf('Nothing worth swapping') !== -1,
+    // A MANUAL card states the pack's own advice and nothing about the auto
+    // comparison: `_strategyModeDelta('ultralight')` is RECOMMENDED vs ULTRALIGHT,
+    // two lists the user is not holding, and printing that trade here is why a
+    // switch to Manual looked like no change at all (user report: "if I switch
+    // from recommendations to manual, the pack advice is not updated, or at least
+    // it doesn't seem to recommend me anything").
+    t.assert(somePacked.indexOf('Nothing worth swapping') === -1 &&
+      somePacked.indexOf('Recommendations and Ultralight pick the same items') === -1,
+      'a manual card carries no auto-mode comparison');
+    t.assert(somePacked.indexOf('the only suggestions left') !== -1,
+      'it names the list it DOES hold as the advice left, instead of a mode trade');
+    // The comparison still has its own home: the AUTO modes. Rendering the same
+    // state as Recommended keeps the "below the list, never about your pack"
+    // contract measured where it is true.
+    const somePackedAuto = render(Object.assign({}, starterModel, {
+      mode: 'recommended', progress: { packed: 3, total: 9 }, delta: null,
+    }));
+    t.assert(somePackedAuto.indexOf('data-gpa-starter="') !== -1,
+      'an auto card keeps its suggestions too');
+    t.assert(somePackedAuto.indexOf('Nothing worth swapping') !== -1,
       'the comparison still states its own result BELOW the list');
-    t.assert(somePacked.indexOf('Your pack is already the lightest option') === -1 &&
-      somePacked.indexOf('Recommendations and Ultralight pick the same items') !== -1,
+    t.assert(somePackedAuto.indexOf('Your pack is already the lightest option') === -1 &&
+      somePackedAuto.indexOf('Recommendations and Ultralight pick the same items') !== -1,
       '…and never claims the USER\'S pack is the lightest — the engine compared its two AUTO lists');
     t.assert(render({ mode: 'manual', progress: { packed: 0, total: 0 }, delta: null, canUndo: false, starters: [] })
       .indexOf('Nothing packed yet') !== -1,
@@ -2975,7 +2994,10 @@ async function runTests() {
     // happened. The copy has to be mode-relative, not just re-rendered.
     const sb = buildSandbox({
       storage: {
-        'td_gear_pack_strategy': 'manual',
+        // RECOMMENDED, not manual: the shortcut exists only where a comparison
+        // does, and a MANUAL card no longer renders one (it states the pack's own
+        // advice instead — see the manual group above).
+        'td_gear_pack_strategy': 'recommended',
         'htfp_pack_mode': 'MANUAL',
         'td_gear_checklist': JSON.stringify({ Tent: true, Quilt: true }),
         'td_gear_used_state': JSON.stringify({ Tent: true, Quilt: true }),
@@ -2998,11 +3020,12 @@ async function runTests() {
     const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
     const adviceEl = ov.querySelector('[data-gp-em-advice]');
     const foot = ov.querySelector('.gp-em-foot');
+    const mainEl = ov.querySelector('[data-gp-em-main]');
 
     const before = adviceEl._innerHTML;
     const footBefore = foot.innerHTML;
-    t.assert(/Showing Your pack/.test(before) && /Switching to Ultralight would (save|add)/.test(before),
-      'precondition: a manual pack with something packed argues for Ultralight');
+    t.assert(/Showing Recommendations/.test(before) && /Switching to Ultralight would (save|add)/.test(before),
+      'precondition: a recommended pack with something packed argues for Ultralight');
     const modeBtn = adviceEl.querySelector('[data-gpa-mode]');
     t.assert(!!modeBtn && modeBtn.getAttribute('data-gpa-mode') === 'ultralight',
       'precondition: the card offers the shortcut, carrying the mode it would set');
@@ -3014,7 +3037,7 @@ async function runTests() {
     t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
       'the shortcut wrote the mode through the chip\u2019s own seam');
     const after = adviceEl._innerHTML;
-    t.assert(/Showing Ultralight/.test(after) && /Showing Your pack/.test(after) === false,
+    t.assert(/Showing Ultralight/.test(after) && /Showing Recommendations/.test(after) === false,
       'the advice card names the mode it is now answering');
     t.assert(/Switching to Ultralight/.test(after) === false &&
       /Ultralight (saves|adds)/.test(after),
@@ -3023,8 +3046,19 @@ async function runTests() {
     t.assert(adviceEl.querySelector('[data-gpa-mode]') === null &&
       !!adviceEl.querySelector('[data-gpa-apply]'),
       'the card swaps the shortcut for Ultralight\u2019s own write \u2014 the mode it just entered');
-    t.assert(foot.innerHTML !== footBefore,
-      'the footer follows the same switch (one seam, whichever control started it)');
+    // The footer follows the same switch. NOT asserted as "its bytes changed":
+    // the two auto modes can legitimately draw the same rows for a small pack, so
+    // a byte comparison would read as a broken seam on a healthy card (measured
+    // here — this pack draws the same 17 rows in both modes). What the shortcut
+    // must do is ask the CONTROLLER for the whole refresh, which repaints the
+    // footer from the state the mode write just made; that is the one seam, and
+    // the group below measures the out-of-band case end to end.
+    const shortcutSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    const shortcutBody = shortcutSrc.slice(shortcutSrc.indexOf('function _gpApplyStrategyFromAdvice'));
+    t.assert(/_gearPackEditModalController\.refresh\(\)/.test(shortcutBody.slice(0, 2000)),
+      'the shortcut asks the controller for the same refresh the chip does');
+    t.assert(footBefore !== '' && foot.innerHTML !== '',
+      'and the footer is not left empty by it');
   });
 
   await tester.group('Edit Pack modal: a pack with no forecast says so instead of captioning a mode', async (t) => {

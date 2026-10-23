@@ -321,8 +321,17 @@ function gearPackAdviceModel(ctx) {
   // does a GATED pack: the comparison is between two auto lists, and neither of
   // them is the list on screen, so rendering it would state a trade the user
   // cannot make while the key is missing.
+  // …and neither does a MANUAL pack. `_strategyModeDelta('ultralight')` compares
+  // RECOMMENDED with ULTRALIGHT — two lists the user is not holding — so on a
+  // manual pack it printed a trade about somebody else's list while the rows that
+  // DO answer "what this trip asks for that you lack" sat underneath it. That is
+  // the reported symptom: switching Recommendations → Manual left the card
+  // looking unchanged, advising a swap the manual pack cannot make (user report:
+  // "if I switch from recommendations to manual, the pack advice is not updated,
+  // or at least it doesn't seem to recommend me anything"). The starters are the
+  // manual mode's advice; see the `m.mode === 'manual'` branch in `_gpaBodyHtml`.
   var delta = null;
-  if (!needsForecast && MODE_LABELS[mode]) {
+  if (!needsForecast && mode !== 'manual' && MODE_LABELS[mode]) {
     try { delta = _strategyModeDelta('ultralight'); } catch (_) { delta = null; }
   }
   var canUndo = false;
@@ -453,7 +462,7 @@ function _deltaBlockHtml(m, delta) {
 
 function _stateNote(mode) {
   if (mode === 'manual') {
-    return _t('widget.gearPack.advice.manualNote', 'You picked every item yourself, so these are the only trades left.');
+    return _t('widget.gearPack.advice.manualNote', 'You picked every item yourself, so these are the only suggestions left.');
   }
   if (mode === 'recommended') {
     return _t('widget.gearPack.advice.recommendedNote', 'Showing recommendations does not change your pack — it lists what the engine suggests.');
@@ -925,6 +934,19 @@ function _gpaBodyHtml(m) {
     // block IS its content — so the gate only silences the block once the pack
     // has something packed in it.
     body = _forecastNeededHtml();
+  } else if (m.mode === 'manual') {
+    // MANUAL states what the pack is MISSING, and nothing about a mode trade it
+    // cannot make (see the model: no delta here). With starters on the card that
+    // is the whole body — the note names why they are the only advice left. With
+    // none, the trip's list is already answered, which is worth saying instead of
+    // falling through to the auto comparison's "Nothing worth swapping".
+    body = starters || ('<div class="gpa-block gpa-done">'
+      + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.manualCoveredTitle',
+        'Nothing else this trip asks for')) + '</div>'
+      + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.manualCoveredHint',
+        'Everything this trip asks for is already on your checklist \u2014 tick items off as you pack them.')) + '</p>'
+      + '</div>');
+    if (starters) body += '<p class="gpa-note">' + _esc(_stateNote('manual')) + '</p>';
   } else if (!m.delta || m.delta.identical) {
     // The engine's comparison is between the two AUTO lists. "No change" means
     // they agree for these conditions — it is NOT a statement about the pack the

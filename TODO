@@ -130,3 +130,29 @@ UI/UX — strong but dense
 - is this button really woring ? <button type="button" class="fcf-refresh-btn" data-fcf-refresh="" aria-label="Refresh forecast" title="Refresh forecast">↻</button> I don´t see a refreshing indicator nor the <span class="w-meta fcf-meta-status">🕒 Updated 22:47</span> seems updated
 - remove <div class="hnp-plan-acts"><button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1"><span aria-hidden="true">＋</span> Add meal</button></div>
 
+Remaining gaps / recommendations
+Meal → pack sync only ships water/food/electrolyte derived rows, not actual meal rows. addMealRow seam exists but panel does not push individual meals. Add "pack a trip's picks" flow per-meal toggle (recent commits touch this; verify).
+Recommend verifying coversDay suppression of aggregate Food Rations row.
+i18n: every new string needs en+es; run audit:i18n-parity.
+UI/UX: 44px touch targets, focus-visible, reduced-motion, empty/error states.
+Meal recommendations: ranking uses servings-based fit; verify bundled meals cover slot temps. Run MealCatalog tests.
+Hydration calc: per-person division correct; verify party resolution includes selected crew + companions.
+GearPack relationship: confirm addMealRow lands unpacked and counts only when bought; verify verdict strip.
+Item details & kcal basis
+Recommendations ARE kcal-driven: deriveMealPlan takes scenario totalCalories, divides by trip days → kcalPerDay, then SLOT_SHARE (30/25/45) → per-slot kcal targets. rankIdeas matches meals by servings (1–4) against slot target. Fit bands spot/close/stretch. Good.
+Party scaling: panel divides totalCalories by resolved party (user + crew + companions) in simulator path. Verify real-trip path (_scenario()) also per-person or document why not.
+Protein is passed through but only shown as hint; not used in ranking. Acceptable if documented.
+Usability
+Two tabs (Plan / Shop) with persistent _activeTab. Good.
+Cards collapsible session-only. Good.
+Simulator (5 pills) drives live plan without a trip. Good.
+Shopping list: two columns (To buy / I have it) same rows split by ownership. Good.
+Export CSV + print window. Good.
+Shopping list tab
+Derived via MealShoppingList.deriveShoppingItems, single owner. Good.
+Aisle grouping by keyword; unmatched → Other. Acceptable but fragile for non-English ingredient names (Spanish labels may miss aisle rules). Consider locale-aware keywords or just "Other" fallback (already does).
+Progress bar + ⋯ menu with grouping/layout/copy/export/import. Good.
+Open questions for implementation
+Should item detail view show per-meal kcal vs slot target? Currently row chips show band + traits only.
+Should recommendations explain "why ranked low" (fuel/temp) more prominently? Currently needsFuel flag exists.
+npm test (panel tests), npm run lint, audit:uikit, audit:dashboard-ux, audit:i18n-parity, audit:gear-storage-ownership.
