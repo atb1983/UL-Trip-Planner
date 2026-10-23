@@ -3536,6 +3536,24 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(done.indexOf('class="hnp-pack-action is-done" role="status"') !== -1 &&
       done.indexOf('In your checklist · 3 of 3') !== -1,
       'and states the fact in its place, in the same slot');
+    // …and the pair sits on ONE line (user: "perhaps the status and the button
+    // could be side by side?"): the status is the first child of the acts row and
+    // the CTA follows it inside the same flex container, so nothing is stacked.
+    t.assert(/<div class="hnp-sec-acts"><span class="hnp-pack-action is-done"[\s\S]*?<button type="button" class="hnp-pack-open"/.test(done),
+      'the status and the Gear pack CTA are siblings on one row — status first, CTA after it');
+    // One box for the pair: same min-height and radius, so their tops align
+    // instead of reading as two stacked rows 4px apart.
+    const css2 = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    const ruleOf = (sel) => {
+      const m = css2.match(new RegExp('\\n\\' + sel + '\\{([^}]*)\\}'));
+      return m ? m[1] : '';
+    };
+    t.assert(/min-height:32px/.test(ruleOf('.hnp-pack-action')) && /min-height:32px/.test(ruleOf('.hnp-pack-open')),
+      'the write/status box and the CTA share one 32px height — a 4px difference offset the pair');
+    t.assert(done.indexOf('📋') === -1 && done.indexOf('🎒') !== -1,
+      'the way into the pack wears the backpack, not the clipboard (user request)');
+    t.assert(done.indexOf('Open checklist') === -1 && done.indexOf('🎒') !== -1 && done.indexOf('Gear pack') !== -1,
+      'and is named after where it goes — "Gear pack"');
     t.assert(done.indexOf('class="hnp-sec-note"') === -1,
       'with no second sentence beside it — one statement, not two');
 
@@ -3833,7 +3851,7 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     const slot = mkSlot();
     api.mount(slot);
-    t.assert(slot._html.indexOf('data-hnp-open-pack') !== -1 && slot._html.indexOf('Open checklist') !== -1,
+    t.assert(slot._html.indexOf('data-hnp-open-pack') !== -1 && slot._html.indexOf('Gear pack') !== -1,
       'the pack sync strip offers the way to the checklist it describes');
     slot.clickHandler({
       target: { closest: (s) => (s === '[data-hnp-open-pack]' ? { getAttribute: () => '1' } : null) },

@@ -2966,11 +2966,15 @@
       // opens the gear CHECKLIST panel — the same destination the full
       // planner's CTA uses — not the Gear Closet, which is where the items come
       // from rather than what the trip carries.
+      // The control is named after where it GOES (the gear pack's checklist),
+      // not after the press ("open checklist"): the section head already says
+      // "Carried with the pack", so the backpack icon and two words are the
+      // whole vocabulary this strip needs (user request).
       var openHtml = '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
         + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
         + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
-        + '<span aria-hidden="true">📋</span> '
-        + _esc(_t('panel.hydrationNutrition.packOpen', 'Open checklist')) + '</button>';
+        + '<span aria-hidden="true">🎒</span> '
+        + _esc(_t('panel.hydrationNutrition.packOpen', 'Gear pack')) + '</button>';
       // ONE card, two sections: the meals, then the consumables the pack
       // carries alongside them (user: "let's consolidate the gear pack sync and
       // the on this trip … we just need a section so we separate them from the
