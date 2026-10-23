@@ -2177,6 +2177,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.packAddCta': 'Add to gear checklist',
     'widget.hydration.packAddCtaCount': 'Add {n} to gear checklist',
     'panel.hydrationNutrition.packSyncDone': 'In your checklist · {n} of {n}',
+    'panel.hydrationNutrition.mealsSecTitle': 'Meals',
+    'panel.hydrationNutrition.packSecTitle': 'Carried with the pack',
     'widget.hydration.packAddedCta': 'Already added · {packed} of {total} packed',
     // Active Trip compact card: is the plan's hydration & nutrition IN the
     // pack? (the verdict itself is GearPackCore's — these are its words)
@@ -9589,6 +9591,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.packAddCta': 'Añadir al checklist de la mochila',
     'widget.hydration.packAddCtaCount': 'Añadir {n} al checklist de la mochila',
     'panel.hydrationNutrition.packSyncDone': 'En tu checklist · {n} de {n}',
+    'panel.hydrationNutrition.mealsSecTitle': 'Comidas',
+    'panel.hydrationNutrition.packSecTitle': 'Se lleva en la mochila',
     'widget.hydration.packAddedCta': 'Ya añadido · {packed} de {total} empaquetados',
     'widget.hydration.packLineAdded': 'En tu mochila',
     'widget.hydration.packLinePacked': '{packed} de {total} empaquetados',

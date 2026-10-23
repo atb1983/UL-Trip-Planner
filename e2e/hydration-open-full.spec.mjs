@@ -12,10 +12,11 @@
  * split: the build, the wiring, and the repaint all pass on their own.
  *
  * What this measures, in order:
- *   1. the sheet starts narrow and NOT fullscreen,
+ *   1. the dashboard rail mounts the panel in the RIGHT COLUMN — narrow and NOT
+ *      fullscreen (the Gear Closet behaviour; only the sheet's own answer does),
  *   2. a store announcement repaints the panel (the button node is replaced —
  *      asserted by identity, so the test cannot pass against the old node),
- *   3. pressing the CTA still expands the sheet to the viewport width.
+ *   3. pressing the re-created CTA still expands the sheet to the viewport width.
  *
  * The repaint is triggered through the panel's own listener contract
  * (`td:meals-changed`), the same event its meal-picking writes announce.
@@ -82,25 +83,34 @@ test.describe('Hydration & Nutrition: full-sheet mount', () => {
     await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
     await page.waitForTimeout(500);
 
-    // The panel asks for the full sheet on mount: a plans-and-lists surface in
-    // the ~420px rail was the reported crowding. The CTA that used to widen it
-    // is still in the footer (the shell's ⛶ can shrink the sheet back), but it
-    // cannot be a control here — there is nothing left to expand.
+    // Which surface this opens on is the CALLER's decision: the dashboard rail
+    // mounts the right column (the Gear Closet behaviour) and the panel's own
+    // CTA is the way to the full sheet.
     const before = await sheet(page);
-    expect(before.wrapperClass).toContain('fullscreen');
-    expect(before.panelWidth).toBe(before.viewportWidth);
-    expect(await page.locator('#hnp-open-full').isVisible()).toBe(false);
+    expect(before.wrapperClass, 'the dashboard opens the column, not the full sheet')
+      .not.toContain('fullscreen');
+    expect(before.panelWidth).toBeLessThan(before.viewportWidth);
+    expect(await page.locator('#hnp-open-full').isVisible(),
+      'and the widen CTA is the control that asks for the sheet').toBe(true);
 
-    // A store announcement repaints the whole body — every row is a NEW node.
+    // A store announcement repaints the whole body — the CTA is a NEW node, so
+    // a listener bound to the old one would be gone.
     const repainted = await page.evaluate(() => {
-      const first = document.querySelector('.hnp-idea-main');
+      const first = document.querySelector('#hnp-open-full');
       first.__identity = 'original';
       window.dispatchEvent(new CustomEvent('td:meals-changed'));
-      const second = document.querySelector('.hnp-idea-main');
+      const second = document.querySelector('#hnp-open-full');
       return { replaced: !!second && second !== first && second.__identity === undefined };
     });
     expect(repainted.replaced,
       'the body was re-created — otherwise this test would measure the node the old code wired').toBe(true);
+
+    // …and the re-created CTA still widens the sheet to the viewport.
+    await page.locator('#hnp-open-full').click();
+    await page.waitForTimeout(400);
+    const after = await sheet(page);
+    expect(after.wrapperClass, 'the CTA asks the shell for the full sheet').toContain('fullscreen');
+    expect(after.panelWidth).toBe(after.viewportWidth);
 
     // The doorway wired per-row must survive that repaint: the re-created row
     // still opens the meal in the right inspector.

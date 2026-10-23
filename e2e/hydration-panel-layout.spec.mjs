@@ -98,6 +98,18 @@ async function openPanel(page) {
   await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
   await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
   await page.waitForTimeout(600);
+  // The dashboard rail mounts this panel in the RIGHT COLUMN (the Gear Closet
+  // behaviour), so a suite about the full SHEET widens it with the shell\u2019s own
+  // \u29c1 control — the same press a user makes. The Active Trip rail still opens
+  // it wide on its own, so this is only the dashboard path.
+  const wrapperClass = await page.evaluate(() => {
+    const wrapper = document.querySelector('.rail-sheet-wrapper');
+    return wrapper ? String(wrapper.className) : '';
+  });
+  if (wrapperClass.indexOf('fullscreen') === -1) {
+    await page.locator('[data-sheet-fullscreen]').click();
+    await page.waitForTimeout(400);
+  }
 }
 
 test.describe('Hydration & Nutrition: panel layout', () => {
@@ -301,8 +313,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-plan-search-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
     await expect(page.locator('.hnp-plan-sort-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
     await expect(page.locator('.hnp-plan-mode-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
-    await expect(page.locator('.hnp-card--plan [data-hnp-more-toggle]'),
-      'the plan card carries no second ⋯').toHaveCount(0);
+    // The ROW menus are expected (each meal owns hide/pin/save), so the claim is
+    // about the card HEAD: no second toolbar ⋯ beside the hero's.
+    await expect(page.locator('.hnp-card--plan .hnp-card-head [data-hnp-more-toggle]'),
+      'the plan card HEAD carries no second ⋯').toHaveCount(0);
     const heroMenuToggle = page.locator('.hnp-hero-more [data-hnp-more-toggle]');
     await heroMenuToggle.click();
     const heroMenu = page.locator('.hnp-hero-more [data-hnp-more-list]');
@@ -691,16 +705,20 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    // The strip states the pack's verdict for Water Carry / Food Rations /
-    // Electrolyte Tabs. It used to read `window.GearPackCore` — a global nothing
+    // The second SECTION of the picks card states the pack's verdict for Water
+    // Carry / Food Rations / Electrolyte Tabs — one card, two sections (user:
+    // consolidate the sync with "On this trip" and treat the rows uniformly),
+    // so every consumable is an `.hnp-row--pack` like the meal rows above it.
+    // The verdict used to read `window.GearPackCore` — a global nothing
     // publishes — so it never painted; this is the surface that proves the
     // bridge reaches it.
-    const strip = page.locator('.hnp-card--chosen .hnp-pack-sync');
+    const strip = page.locator('.hnp-card--chosen [data-hnp-sec="pack"]');
     await expect(strip, 'the verdict is on the picks card').toBeVisible();
-    await expect(strip).toContainText('Gear Pack sync');
-    await expect(strip.locator('.hnp-pack-rows')).toContainText('Water Carry');
+    await expect(strip).toContainText('Carried with the pack');
+    await expect(strip.locator('.hnp-row--pack').first()).toContainText('Water Carry');
     await expect(strip.locator('.hnp-pack-chip')).toHaveText('AUTO');
-    await expect(strip.locator('.hnp-pack-note')).toContainText(/Already added · \d of 3 packed/);
+    await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'))
+      .toContainText(/Already added · \d of 3 packed/);
 
     // The chip is a CONTROL (user request: it was a label that could not switch
     // anything). It flips the mode through the pack's own seam and persists the
@@ -713,7 +731,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(chip).toHaveAttribute('aria-pressed', 'false');
     expect(await page.evaluate(() => localStorage.getItem('htfp_pack_mode')),
       'the choice is persisted on GearPackCore\u2019s own key').toBe('MANUAL');
-    await expect(strip.locator('.hnp-pack-note'), 'the verdict follows the mode')
+    await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'), 'the verdict follows the mode')
       .toContainText(/In your checklist/);
   });
 

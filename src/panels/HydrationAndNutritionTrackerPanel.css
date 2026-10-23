@@ -490,22 +490,31 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-form-err{min-height:14px;color:#fca5a5;font-size:11px;line-height:1.4}
 .hnp-form-acts{display:flex;justify-content:flex-end;gap:8px;padding-top:11px;border-top:1px solid rgba(255,255,255,.08)}
 .hnp-note{margin-top:10px;padding:9px 11px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.2);color:#fde68a;font-size:10.5px;line-height:1.45}
-/* Gear Pack sync: the pack's verdict for the rows the PLAN derives (Water
-   Carry / Food Rations / Electrolyte Tabs). A READER — the mode switch lives in
-   the full planner — so the row is state plus a chip, with no control that could
-   disagree with the surface that owns the switch. Cyan reads as the pack's own
-   channel everywhere else in the app; the chip carries the mode in words, so the
-   tint is never the only signal. */
-.hnp-pack-sync{display:flex;align-items:flex-start;gap:9px;margin-top:10px;padding:9px 11px;border-radius:9px;background:rgba(6,182,212,.07);border:1px solid rgba(6,182,212,.2)}
-.hnp-pack-ico{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:rgba(56,189,248,.14);font-size:14px;flex-shrink:0}
-.hnp-pack-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.hnp-pack-title{color:#7dd3fc;font:850 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
-.hnp-pack-rows{color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hnp-pack-note{color:var(--text-primary,#f8fafc);font:750 10.5px/1.35 Inter,system-ui,sans-serif}
+/* A SECTION inside a card: a label line, then the same `.hnp-row` the rest of
+   the card uses. The meals and the carried consumables are two sections of ONE
+   card (user: consolidate the gear pack sync with "On this trip" and treat both
+   uniformly), so this is the only frame separating them — no second card, no
+   tinted strip with its own anatomy. */
+.hnp-sec{margin-top:12px;padding-top:10px;border-top:1px dashed rgba(148,163,184,.2)}
+/* The meals section IS the card body: the head above already separates it, so a
+   rule there would draw a divider between a card and its own first content. */
+.hnp-sec--meals{margin-top:0;padding-top:0;border-top:0}
+.hnp-sec-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px}
+.hnp-sec-ico{font-size:12px;line-height:1}
+.hnp-sec-label{color:var(--text-secondary,#94a3b8);font:850 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
+.hnp-sec-count{margin-left:auto;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font:850 9px/1.5 Inter,system-ui,sans-serif}
+/* The section head owns the chip, so the count sits beside it rather than
+   pushing it off the line. */
+.hnp-sec-head .hnp-pack-chip{margin-left:auto}
+.hnp-sec-head .hnp-sec-count+.hnp-pack-chip{margin-left:0}
+.hnp-sec-cap{margin:6px 0 2px;padding-left:2px;color:#fbbf24;font:850 8.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
+.hnp-sec-note{margin-top:6px;color:var(--text-primary,#f8fafc);font:750 10.5px/1.35 Inter,system-ui,sans-serif}
+.hnp-sec-note--muted{color:var(--text-tertiary,#64748b);font-weight:600;font-size:10px;opacity:.8}
+.hnp-sec-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px}
+.hnp-sec-acts>.hnp-pack-action{margin-top:3px}
+.hnp-sec-acts>.hnp-pack-open{margin-top:3px;margin-left:0}
 /* A row the meals already answer: still stated (it may be in the checklist),
    but greyed so it cannot be read as a second thing to pack. */
-.hnp-pack-covered{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font:600 10px/1.35 Inter,system-ui,sans-serif;opacity:.75}
-.hnp-pack-covered > span[aria-hidden]{opacity:.7;filter:grayscale(1)}
 .hnp-pack-chip{flex-shrink:0;padding:3px 7px;border-radius:5px;font:850 8.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.6px;white-space:nowrap}
 .hnp-pack-chip.is-auto{background:rgba(6,182,212,.16);border:1px solid rgba(6,182,212,.38);color:#7dd3fc}
 .hnp-pack-chip.is-manual{background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.38);color:#fbbf24}
@@ -519,9 +528,6 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    everything a bit more similar so it is not so disconnected"). The nested
    dashed box is gone — these rows sit on the card like every other row, and
    only the caption keeps the amber "yours to choose" tint. */
-.hnp-pack-adjust{margin-top:8px;display:grid;gap:4px}
-.hnp-pack-adjust-title{color:#fbbf24;font:850 8.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase;padding-left:2px}
-.hnp-pack-adj-row{margin-top:0;row-gap:4px}
 .hnp-pack-adj-val{min-width:58px;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.2);color:#38bdf8;font:850 11px/1.45 Sora,Inter,system-ui,sans-serif;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 32px visually, 44px of touch: the ::before is the target, so the row stays
    compact inside the strip without the two steppers landing on each other. */
@@ -550,7 +556,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    `.hnp-note`), so the box takes the same 9px. Scoped to a card body: the
    panel-level state box is spaced by the body's own flex gap, and the plan's
    "no match" box lives inside a slot, not directly under a card head. */
-.hnp-card-body>.hnp-empty{margin-top:9px}
+.hnp-card-body>.hnp-empty,.hnp-sec>.hnp-empty{margin-top:9px}
 /* A state box that also offers the way out (library empty, a source mode that
    hid every idea): the sentence and its actions sit on one line, wrapping on a
    phone rather than stacking a 44px button under a 2-line hint. */

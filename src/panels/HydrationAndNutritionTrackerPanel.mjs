@@ -2497,6 +2497,24 @@
   }
 
   /**
+   * The MEALS half of "On this trip": a section head (label + count) over the
+   * rows the reader already had, so the consumables section below reads as a
+   * sibling rather than as a card pasted under them (user: "we just need a
+   * section so we separate them from the meals … we treat them in a uniform
+   * way"). Both sections use the same `.hnp-sec` frame and the same row.
+   */
+  function _mealsSectionHtml(inner, count) {
+    return '<div class="hnp-sec hnp-sec--meals" data-hnp-sec="meals">'
+      + '<div class="hnp-sec-head">'
+      + '<span class="hnp-sec-ico" aria-hidden="true">🍱</span>'
+      + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.mealsSecTitle', 'Meals')) + '</span>'
+      + '<span class="hnp-sec-count">' + Number(count || 0) + '</span>'
+      + '</div>'
+      + inner
+      + '</div>';
+  }
+
+  /**
    * The same card in both states: with no trip the picks belong to the draft's
    * "no trip yet" key, so the list is real (steppers, coverage, clear) rather
    * than a mock of a list.
@@ -2540,10 +2558,11 @@
     // The verdict describes the PACK's rows, not the picks, so an empty
     // picks list still states it — the plan already derived those rows. It has
     // to be PASSED here: this branch called `_cardHtml` without it, so a trip
-    // with nothing picked (the state the strip is most useful in — nothing is
-    // in the pack yet) rendered no verdict at all.
+    // with nothing picked (the state the pack section is most useful in —
+    // nothing is in the pack yet) rendered no verdict at all.
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan), _panelPackSyncHtml());
+      _mealsSectionHtml(h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan), 0),
+      _packSectionHtml());
   }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -2603,7 +2622,8 @@
     if (hasPlan && !plan.chosen.coversDay) {
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenFootHtml(plan), _panelPackSyncHtml());
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
+      _mealsSectionHtml(h + _chosenFootHtml(plan), ids.length), _packSectionHtml());
   }
 
   /**
@@ -2759,45 +2779,63 @@
    * Carry"), never a bare +/−, and each row's value is a live region so a
    * stepping press is announced rather than silently repainting.
    */
-  function _packAdjustHtml(planRows) {
-    var steps = ['water', 'food', 'tabs'];
-    var labels = {
-      water: _t('widget.gearPack.waterCarry', 'Water Carry'),
-      food: _t('widget.gearPack.foodRations', 'Food Rations'),
-      tabs: _t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs')
-    };
-    var icons = { water: '💧', food: '🍎', tabs: '🧂' };
-    var html = '<div class="hnp-pack-adjust"><div class="hnp-pack-adjust-title">'
-      + _esc(_t('widget.hydration.packAdjustTitle', 'Adjust before adding')) + '</div>';
-    for (var i = 0; i < steps.length; i++) {
-      var key = steps[i];
-      var label = labels[key];
-      var value = _adjustValueFor(key, planRows);
-      if (!(value > 0)) continue;
+  function _packRowsHtml(rows, canStep) {
+    var icons = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' };
+    var steps = { water: 'water', food: 'food', electrolytes: 'tabs' };
+    var html = '';
+    for (var i = 0; i < (rows || []).length; i++) {
+      var row = rows[i];
+      if (!row) continue;
+      // The same three keys the steppers write (`water` / `food` / `tabs`) and
+      // the engine's own `_hydKey` for the animals' rows, which are the plan's
+      // and are never stepped here.
+      var hydKey = String(row._hydKey || '');
+      var stepKey = steps[hydKey] || null;
+      if (stepKey && !(_rowAmount(row) > 0)) stepKey = null;
+      // AUTO owns the amounts, so its rows state the figure but carry no
+      // `data-hnp-adj`: a row that advertises an adjuster it does not have is a
+      // promise the markup cannot keep (and the one thing distinguishing the
+      // two modes in the DOM).
+      var adjustable = !!stepKey && !!canStep;
+      // `item` is the base label; a row of a shape this panel does not know
+      // keeps the name the engine gave it (which already states its amount)
+      // rather than being restated with a figure nobody computed.
+      var label = String(row.item || row.name || '');
+      if (!label) continue;
+      var valueText = '';
+      if (stepKey) valueText = _fmtAdjustValue(stepKey, _rowAmount(row));
+      else if (hydKey === 'petWater') valueText = (Number(row.weight || 0) / 1000).toFixed(1) + ' L';
+      else if (hydKey === 'petFood') valueText = (Number(row.weight || 0) / 1000).toFixed(2) + ' kg';
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
-      // The SAME anatomy as a meal row: icon, name, then the controls in
-      // `.hnp-row-acts` with the shared `.hnp-step` −/+ pair (user: the sync rows
-      // "seem too different to .hnp-row-acts … make everything a bit more
-      // similar so it is not so disconnected"). The amount takes the servings
-      // input's place — same box, same tabular figure — so the two steppers read
-      // as one widget even though only the amount is editable here.
-      html += '<div class="hnp-row hnp-row--pack hnp-pack-adj-row" data-hnp-adj="' + key + '">'
-        + '<span class="hnp-row-ico" aria-hidden="true">' + icons[key] + '</span>'
+      // The SAME anatomy as a meal row (user: consolidate the gear pack sync
+      // with "On this trip" and treat the consumables uniformly): icon, name,
+      // then the amount where a meal row holds its servings, and — in MANUAL
+      // only — the shared `.hnp-step` pair. AUTO keeps the rows but not the
+      // steps, because there the plan owns those amounts.
+      html += '<div class="hnp-row hnp-row--pack"'
+        + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
+        + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
         + '<span class="hnp-row-name">' + _esc(label) + '</span>'
         + '<span class="hnp-row-acts">'
-        + '<span class="hnp-pack-adj-val" data-hnp-adj-val="' + key + '" aria-live="polite">'
-        + _esc(_fmtAdjustValue(key, value)) + '</span>'
-        + '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
-        + '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="1" aria-label="' + _esc(inc) + '">+</button>'
+        + (valueText
+          ? '<span class="hnp-pack-adj-val"' + (adjustable ? ' aria-live="polite"' : '') + '>'
+            + _esc(valueText) + '</span>'
+          : '')
+        + (adjustable
+          ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
+            + '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="1" aria-label="' + _esc(inc) + '">+</button>'
+          : '')
         + '</span></div>';
     }
-    return html + '</div>';
+    return html;
   }
 
   /**
-   * The "Gear Pack sync" verdict for those rows, stated on the picks card: the
-   * mode, what the checklist holds and what is ticked.
+   * The picks card's SECOND section: the rows the pack carries alongside the
+   * meals (Water Carry / Food Rations / Electrolyte Tabs / the animals' rows),
+   * under the same section head as the meals and in the same `.hnp-row` frame —
+   * plus the mode, what the checklist holds and what is ticked.
    *
    * The verdict itself is `gearPackPlanSyncState`, read through the pack's
    * published bridge — it used to read `window.GearPackCore`, which nothing
@@ -2805,7 +2843,7 @@
    * made "Add to pack" do nothing). The mode chip and the MANUAL steppers are
    * the two controls; both write through that bridge, never to a checklist key.
    */
-  function _panelPackSyncHtml() {
+  function _packSectionHtml() {
     try {
       var bridge = _packBridge();
       if (!bridge || typeof bridge.planSyncState !== 'function') return '';
@@ -2883,21 +2921,21 @@
       // plan already owns the rows and the chip is the only statement.
       var missing = Math.max(0, Number(sync.total || 0) - Number(sync.present || 0));
       var allPresent = canSync && missing === 0;
-      var adjustHtml = canSync ? _packAdjustHtml(subjectRows) : '';
+      var rowsHtml = _packRowsHtml(subjectRows, canSync);
       // The figure the reader cares about here is the CALORIES, not the derived
       // ration's grams: the row is greyed because the meals already supply the
       // day, and "380 kcal of 2,350" is that statement while "Food Rations
       // 0.28kg" restates the very row being replaced (user: "we are more
       // interested in the kcals").
       var coveredHtml = coveredFoodRow
-        ? '<span class="hnp-pack-covered">'
+        ? '<div class="hnp-sec-note hnp-sec-note--muted">'
           + '<span aria-hidden="true">🍎</span> '
           + _esc(coverage.kcal > 0
             ? _t('panel.hydrationNutrition.foodCoveredKcal', '{kcal} of {target} kcal from your meals — no Food Rations row')
               .replace('{kcal}', coverage.kcal.toLocaleString())
               .replace('{target}', (coverage.target || coverage.kcal).toLocaleString())
             : _t('panel.hydrationNutrition.foodCovered', 'your meals cover the day — not added again'))
-          + '</span>'
+          + '</div>'
         : '';
       var addLabel = missing > 0
         ? _t('widget.hydration.packAddCtaCount', 'Add {n} to gear checklist').replace('{n}', String(missing))
@@ -2930,17 +2968,18 @@
         + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
         + '<span aria-hidden="true">📋</span> '
         + _esc(_t('panel.hydrationNutrition.packOpen', 'Open checklist')) + '</button>';
-      return '<div class="hnp-pack-sync">'
-        + '<span class="hnp-pack-ico" aria-hidden="true">🎒</span>'
-        + '<span class="hnp-pack-main">'
-        + '<span class="hnp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</span>'
-        + '<span class="hnp-pack-rows">' + _esc(names.join(' · ')) + '</span>'
-        + (allPresent ? '' : '<span class="hnp-pack-note">' + _esc(line) + '</span>')
-        + coveredHtml
-        + adjustHtml
-        + addHtml
-        + openHtml
-        + '</span>'
+      // ONE card, two sections: the meals, then the consumables the pack
+      // carries alongside them (user: "let's consolidate the gear pack sync and
+      // the on this trip … we just need a section so we separate them from the
+      // meals. but we treat them in a uniform way"). The strip used to be a
+      // second, differently-shaped card-inside-the-card; the rows below are the
+      // same `.hnp-row` the meals use, under their own section head, so the same
+      // rhythm reads down the whole card. The mode chip moves into that head.
+      return '<div class="hnp-sec" data-hnp-sec="pack">'
+        + '<div class="hnp-sec-head">'
+        + '<span class="hnp-sec-ico" aria-hidden="true">🎒</span>'
+        + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Carried with the pack')) + '</span>'
+        + '<span class="hnp-sec-count">' + subjectRows.length + '</span>'
         + (canFlip
           ? '<button type="button" class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" data-hnp-pack-mode="' + (auto ? 'MANUAL' : 'AUTO') + '"' +
               ' aria-pressed="' + (auto ? 'true' : 'false') + '"' +
@@ -2948,6 +2987,17 @@
               _esc(auto ? 'AUTO' : 'MANUAL') + '</button>'
           : '<span class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" title="' + _esc(modeNote) + '">' +
               _esc(auto ? 'AUTO' : 'MANUAL') + '</span>')
+        + '</div>'
+        // MANUAL is where a hand can move the amounts, so it says so in one
+        // caption above the rows it applies to (the same words the full
+        // planner's block used). AUTO carries none: nothing there is adjustable.
+        + (canSync
+          ? '<div class="hnp-sec-cap">' + _esc(_t('widget.hydration.packAdjustTitle', 'Adjust before adding')) + '</div>'
+          : '')
+        + rowsHtml
+        + (allPresent ? '' : '<div class="hnp-sec-note">' + _esc(line) + '</div>')
+        + coveredHtml
+        + (addHtml || openHtml ? '<div class="hnp-sec-acts">' + addHtml + openHtml + '</div>' : '')
         + '</div>';
     } catch (_) { /* no pack bridge → no strip */ }
     return '';
