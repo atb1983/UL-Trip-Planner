@@ -2114,6 +2114,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.companionComing': 'Coming',
     'widget.gearpack.companionNotOnTrip': 'Not this trip',
     'widget.gearpack.windShell': 'Wind Protection · {wind} of wind on the route',
+    'widget.gearpack.tempShell': 'Temperature Essential · Shell required at this band (low {temp})',
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
     // EXPORT PDF replaced the Copy Checklist control on user request: one
@@ -10041,6 +10042,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.companionComing': 'Viene',
     'widget.gearpack.companionNotOnTrip': 'No en este viaje',
     'widget.gearpack.windShell': 'Protección contra el viento · {wind} de viento en la ruta',
+    'widget.gearpack.tempShell': 'Esencial por temperatura · Capa exterior necesaria en esta franja (mínima {temp})',
     'widget.gearpack.exportPdf': 'Exportar PDF',
     'widget.gearpack.exportPdfAria': 'Exportar esta lista de equipo a PDF',
     'widget.gearpack.pdfHint': '🖨️ Usa el diálogo de impresión para guardar como PDF.',

@@ -1331,11 +1331,21 @@ var LAYER_SETS = {
     // Footwear + socks are ALWAYS required (sandals/liner socks when hot,
     // boots/merino when cold — the SUGGEST catalog picks by band). Headwear
     // (acc) too — a sun cap when warm, beanie/buff when cold. Thin gloves
-    // from 8–12°C down; shell+static from 0–2°C.
+    // from 8–12°C down; the SHELL from 8–12°C down too; static (a fleece over
+    // the active layer) only from 0–2°C.
+    //
+    // The shell used to wait for 0–2°C unless it rained or blew: a clear 9 °C
+    // walk asked for a hoodie and nothing over it, and the optimizer's Shell
+    // column read 0 while the user was told they were covered (user report:
+    // "at 9 degrees walk, with a hoodie only it is too little … we are missing
+    // some shell clothing"). A wind shell is the layer that makes a cool,
+    // exposed walk work, so it is a TEMPERATURE requirement now — the catalog
+    // still answers it with the light windbreaker in wind and the rain shell
+    // when it is wet.
     base: ['active', 'bottom', 'shoes', 'socks', 'acc'],
     tiers: [
-      { at: 4, add: ['gloves'] },
-      { at: 1, add: ['shell', 'static'] }
+      { at: 4, add: ['gloves', 'shell'] },
+      { at: 1, add: ['static'] }
     ]
   },
   // `dog-sleep` is a BASE role — a night out needs the pet's bed whether or

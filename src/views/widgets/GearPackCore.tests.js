@@ -1556,11 +1556,25 @@ async function runTests() {
     t.assert(galeShell && /Wind Protection/.test(String(galeShell._reason || '')),
       'the promoted row keeps its wind reason copy');
 
-    // Clear weather at the same band must stay unchanged — no shell.
+    // Clear weather at the same band now carries a shell too — the ≤ 4 °C tier
+    // requires it — but it is the LADDER's row, never the wind answer: no wind
+    // reason, no rain percentage, and RECOMMENDED because a required layer is
+    // not optional just because the band's catalog pick happens to be the rain
+    // row (which is `recommended` only when it is actually wet).
     const calm = Object.assign({}, windy, { wind: '8 km/h', windKmh: 8 });
     const calmMissing = win._detectMissingMandatory(items, calm, { dogComing: true, activity: 'hiking' });
-    t.assert(!calmMissing.some((m) => m._layer.cls === 'shell'),
-      'a calm trip at the same band still needs no shell');
+    const calmShell = calmMissing.find((m) => m._layer.cls === 'shell');
+    t.assert(!!calmShell, 'a calm trip at the same band still asks for a shell — the temperature ladder requires one');
+    t.assert(calmShell && !/Wind Protection/.test(String(calmShell._reason || '')),
+      'and never with the wind reason — the ladder asked, the forecast did not');
+    t.assert(calmShell && !/Rain chance/.test(String(calmShell._reason || '')),
+      'nor quotes a rain chance on a dry day (got "' + (calmShell && calmShell._reason) + '")');
+    t.assert(calmShell && calmShell._reason === 'Temperature Essential · Shell required at this band (low 12°C)',
+      'its reason names the temperature requirement, with the route low (got "' + (calmShell && calmShell._reason) + '")');
+    t.assert(calmShell && calmShell._badge === 'recommended' && calmShell._must === true,
+      'and a REQUIRED layer is badged RECOMMENDED, not demoted to optional by the rain catalog row');
+    t.assert(calmShell && calmShell._trigger === 'temp',
+      'the row states the engine trigger that put it there (got "' + (calmShell && calmShell._trigger) + '")');
 
     // Cycling keeps its own wind vocabulary rather than the trail one. The
     // trip activity is read from the STORED draft (_tripActivityKey), not the
@@ -3541,16 +3555,24 @@ async function runTests() {
           failures.push(label + ': row ' + row._name + ' [' + engineKey + '] is not a plan entry for ' + planCat);
           return;
         }
-        // The MODE demotes first, then the catalogue's own flag. The demotion is the
-        // engine's tier projection (`catPlan.required.optional`), read here
-        // rather than re-derived: this check used to inline only the flag rule,
-        // which is the very simplification that let a demoted role keep painting
-        // as MUST. A pick is RECOMMENDED when the flag says it is the definitive
-        // answer for this band AND the mode did not lower the role.
+        // The MODE demotes first, then the catalogue's own flag — with ONE
+        // documented exception, the shell. Each step is engine data read here,
+        // not re-derived: this check used to inline only the flag rule, which is
+        // the very simplification that let a demoted role keep painting as MUST.
+        // The exception is the same simplification in the other direction: the
+        // ladder requires a shell from 8–12 °C down and the pick answering it
+        // there is the rain row, which carries `recommended` only when it is
+        // actually wet — so the flag painted a required shell optional on a dry
+        // day. The shell row reads the requirement's own tier instead.
         const demoted = Array.isArray(catPlan.required.optional)
           && catPlan.required.optional.indexOf(engineKey) !== -1;
+        const why = (catPlan.required.reasons || {})[engineKey];
+        const engineTier = (catPlan.required.tiers || {})[engineKey];
+        const requiredShell = engineKey === 'shell' && (why === 'temp' || why === 'weather');
         const wantTier = demoted ? gk.TIER.OPTIONAL
-          : (entry.recommended === true ? gk.TIER.RECOMMENDED : gk.TIER.OPTIONAL);
+          : requiredShell
+            ? (engineTier === gk.TIER.OPTIONAL ? gk.TIER.OPTIONAL : gk.TIER.RECOMMENDED)
+            : (entry.recommended === true ? gk.TIER.RECOMMENDED : gk.TIER.OPTIONAL);
         if (row._badge !== wantTier) {
           failures.push(label + ': row ' + row._name + ' tier ' + row._badge + ' \u2260 engine ' + wantTier);
         }

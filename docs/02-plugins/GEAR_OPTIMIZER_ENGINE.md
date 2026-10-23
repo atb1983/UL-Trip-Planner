@@ -123,9 +123,9 @@ bands:
 |---|---|---|---|---|
 | 0 | `lt0` | <0°C | — | base 5 **+ gloves + shell + static** |
 | 1 | `range0_2` | 0–2°C | 2 | base 5 **+ gloves + shell + static** |
-| 2 | `range2_5` | 2–5°C | 5 | base 5 **+ gloves** |
-| 3 | `range5_8` | 5–8°C | 8 | base 5 **+ gloves** |
-| 4 | `range8_12` | 8–12°C | 12 | base 5 **+ gloves** |
+| 2 | `range2_5` | 2–5°C | 5 | base 5 **+ gloves + shell** |
+| 3 | `range5_8` | 5–8°C | 8 | base 5 **+ gloves + shell** |
+| 4 | `range8_12` | 8–12°C | 12 | base 5 **+ gloves + shell** |
 | 5 | `range12_15` | 12–15°C | 15 | base 5 |
 | 6 | `range15_18` | 15–18°C | 18 | base 5 |
 | 7 | `gt18` | >18°C | — | base 5 |
@@ -139,7 +139,7 @@ Per category the ladder is declarative (`LAYER_SETS`, tiers keyed by band index
 
 | Category | Always | Colder tiers |
 |---|---|---|
-| **Clothing** | `active` `bottom` `shoes` `socks` `acc` | +`gloves` from 8–12 °C down · +`shell` `static` from 0–2 °C down |
+| **Clothing** | `active` `bottom` `shoes` `socks` `acc` | +`gloves` `shell` from 8–12 °C down · +`static` from 0–2 °C down |
 | **Sleep** | `pad` `bag` | +`top` `bottom` from 2–5 °C down · +`acc` below 0 °C |
 | **Shelter** | `stakes` + **one of** `tent`/`tarp`/`bivy` | +`ground` from 0–2 °C down |
 | **Cook & Hydration** | `stove` `cookware` `filter` `bottle` | +`winter-fuel` from 0–2 °C down |
@@ -149,6 +149,16 @@ Per category the ladder is declarative (`LAYER_SETS`, tiers keyed by band index
 Shelter/Cook/Essentials/Other are **kit categories**: they render as a single
 checklist card, not a temperature matrix, so a tier crossing in one of them
 changes a checklist row rather than a matrix band.
+
+The `shell` tier is the ONE that was in the wrong place. It sat on 0–2 °C, so a
+walk or hike at 5–12 °C met a rain or wind advisory with **no outer layer to
+answer it**: the advisory fires at every band (§8) and promotes an existing
+answer, but a band that required no shell had no answer to promote. Gloves
+already crossed at 8–12 °C, and the shell is the same kind of decision — the
+band where a windproof/proofed layer stops being optional — so the two now cross
+together. What the ladder says changed; the *weather* rules did not: `rain` and
+`wind` still add `shell` as an advisory at any band, and the critical
+thresholds still only promote the catalog answer.
 
 An unknown or unparseable temperature falls back to **5–8°C**, never to "any" —
 and a *blank* one does too: `Number('')`, `Number('   ')` and `Number(null)` are
@@ -873,7 +883,7 @@ authored data** for any category:
 
 | Category | `isKit` today | Base roles | Temp tiers | alt group | Plan changes with temp | Plan changes with weather | Suggestions change with activity |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Clothing | matrix | 5 | ≤ 4 °C → gloves; ≤ 1 °C → shell + static | — | **yes** | **yes** | **yes** |
+| Clothing | matrix | 5 | ≤ 4 °C → gloves + shell; ≤ 1 °C → static | — | **yes** | **yes** | **yes** |
 | Sleep | matrix | 2 | ≤ 2 °C → top + bottom; ≤ 0 °C → acc | — | **yes** | no | no |
 | Shelter | kit | 1 | ≤ 1 °C → ground | 1 | **yes** | no | no |
 | Cook & Hydration | kit | 4 | ≤ 1 °C → winter-fuel | — | **yes** | no | no |
@@ -995,7 +1005,7 @@ home yet.
   renderer (§13), not changing how anything renders.
 - **The rail states the profile** — **SHIPPED as a `2 tiers` / `1 tier` /
   `any temp` marker** on every category tab, with the tier text (`≤ 4 °C →
-  gloves; ≤ 1 °C → shell + static`) and the activity axis in its title, so the
+  gloves + shell; ≤ 1 °C → static`) and the activity axis in its title, so the
   simplification is a declared property rather than a surprise found after
   clicking (§14.6's second decision was taken as *ship it*). The marker reads
   only the profile's STATIC half plus `actVaries`, the gate the panel already
