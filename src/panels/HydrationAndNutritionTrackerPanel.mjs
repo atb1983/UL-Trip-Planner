@@ -1551,7 +1551,11 @@
     if (_ownMealsCount() > 0) {
       h += '<div class="hnp-menu-sep" role="separator"></div>' +
         '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">' +
-          '<span class="hnp-menu-ico" aria-hidden="true">🗑️</span>' +
+          // Inline SVG, not the 🗑️ pictograph: a bare emoji as an element's only
+          // content is an icon position drawn by whatever font is installed, and
+          // U+1F5D1 is text-default, so a text font answers with a box
+          // (`audit:emoji-presentation`).
+          '<span class="hnp-menu-ico" aria-hidden="true">' + _svgIcon('svgTrash', '') + '</span>' +
           _esc(_t('panel.hydrationNutrition.deleteAllMeals', 'Delete all my meals')) + '</button>';
     }
     return h + '</div></span>';
