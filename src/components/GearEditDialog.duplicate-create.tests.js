@@ -94,6 +94,28 @@ test('cancelling writes NOTHING (the dialog stays open to rename)', () => {
   assert.doesNotMatch(cancel[1], /allowDuplicate/, 'cancel must never opt in to a duplicate');
 });
 
+test('a successful save also refreshes the closet cache the pack reads', () => {
+  // User report: "I added the element but this list is not updated after I
+  // added it, nor the gear checklist as the element says 'not in closet'." The
+  // dialog wrote the server and the AllGearManager modal only; every local
+  // reader (Gear Pack, Gear Weight, Pitch, the optimizer) resolves through
+  // `gearClosetStore` → `td_gear_closet`, so the new item was invisible there
+  // and the pack kept its ghost row. `refresh()` is the store's one path that
+  // rewrites both keys and announces the change; the tombstone is cleared
+  // first, or a name the user had deleted would be filtered straight back out.
+  const success = /const handleSuccess = \(result\) => \{([\s\S]*?)\n    \};\n/.exec(SRC);
+  assert.ok(success, 'handleSuccess is missing — this test would pass on a build with no success path');
+  const body = success[1];
+  assert.match(body, /gearClosetStore\?\.refresh\?\.\(\)/,
+    'a saved item must reach the cache the pack reads, not just the server');
+  assert.match(body, /clearTombstones\?\.\(\[itemLabel\]\)/,
+    'and a re-added name must stop being filtered by an owed delete');
+  assert.match(body, /_onEditGearSaveCallback\(updatedItem\)/,
+    'the caller\u2019s own refresh must still run (the hosting panel repaints)');
+  assert.ok(body.indexOf('gearClosetStore?.refresh') < body.indexOf('_onEditGearSaveCallback(updatedItem)'),
+    'the cache is asked for before the callback remounts the surface');
+});
+
 test('the edit path is untouched — only creates are guarded', () => {
   // A rename legitimately reaches the server, and editGearItemServer has its own
   // semantics. Guarding it here would break every save of an existing item.

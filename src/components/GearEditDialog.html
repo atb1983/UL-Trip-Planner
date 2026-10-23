@@ -4057,6 +4057,19 @@
         window.globalSetModalSaveState('gear-edit-modal-overlay', 'saved');
       }
       globalCloseEditGearModal();
+      // The closet's LOCAL cache is a second surface of this same write. Every
+      // local reader (Gear Pack, Gear Weight, Pitch, the optimizer) resolves
+      // through `gearClosetStore` → `td_gear_closet`, and this dialog only
+      // refreshed the AllGearManager modal: a newly created item existed on the
+      // server and in that modal, but not in the cache the pack reads — so the
+      // pack kept its ghost row badge reading NOT IN CLOSET, and "Not in your
+      // closet" kept listing the item the user had just added (user report).
+      // The store's `refresh()` re-reads the authoritative library and writes it
+      // through `write()`, which also announces the change.
+      try {
+        window.gearClosetStore?.clearTombstones?.([itemLabel]);
+        window.gearClosetStore?.refresh?.();
+      } catch (_) { /* the store is optional on pre-boot hosts */ }
       if (typeof _onEditGearSaveCallback === 'function') {
         try {
           _onEditGearSaveCallback(updatedItem);

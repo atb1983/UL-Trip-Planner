@@ -2616,11 +2616,17 @@
    * the one case where the engine's aggregate Food Rations row describes food
    * the pack is already carrying meal by meal.
    */
-  function _mealsCoverFood() {
+  function _mealCoverage() {
+    var out = { covered: false, kcal: 0, target: 0 };
     try {
       var res = _planResult();
-      return !!(res && res.plan && res.plan.chosen && res.plan.chosen.coversDay);
-    } catch (_) { return false; }
+      var plan = res && res.plan;
+      if (!plan || !plan.chosen) return out;
+      out.covered = plan.chosen.coversDay === true;
+      out.kcal = Math.round(Number(plan.chosen.kcalPerDay) || 0);
+      out.target = Math.round(Number(plan.kcalPerDay) || 0);
+    } catch (_) { /* no planner → not covered */ }
+    return out;
   }
 
   function _derivedPackRows() {
@@ -2825,7 +2831,8 @@
       // a real entry is a worse lie than a duplicate. It leaves the WRITE
       // subject (the button stops offering it), renders muted with its reason,
       // and the verdict counts only what the button would actually pack.
-      var covered = _mealsCoverFood();
+      var coverage = _mealCoverage();
+      var covered = coverage.covered;
       var subjectRows = [];
       var coveredFoodRow = null;
       for (var r = 0; r < rows.length; r++) {
@@ -2867,19 +2874,50 @@
       // button). AUTO keeps the list in step already, so neither is offered
       // there: two ways to write the same rows would be two places to disagree.
       var canSync = !auto && typeof bridge.syncPlanRows === 'function';
+      // MANUAL states both halves of the same fact in ONE place: the rows the
+      // checklist is missing (a count the button can act on) and, once there is
+      // nothing left, a status that replaces both the note and the button. The
+      // press used to leave "Add to gear checklist" sitting beside "4 of 4"
+      // (user: "I click here and the button remains the same — perhaps we can
+      // combine it with the note"). AUTO keeps the note, because there the
+      // plan already owns the rows and the chip is the only statement.
+      var missing = Math.max(0, Number(sync.total || 0) - Number(sync.present || 0));
+      var allPresent = canSync && missing === 0;
       var adjustHtml = canSync ? _packAdjustHtml(subjectRows) : '';
+      // The figure the reader cares about here is the CALORIES, not the derived
+      // ration's grams: the row is greyed because the meals already supply the
+      // day, and "380 kcal of 2,350" is that statement while "Food Rations
+      // 0.28kg" restates the very row being replaced (user: "we are more
+      // interested in the kcals").
       var coveredHtml = coveredFoodRow
         ? '<span class="hnp-pack-covered">'
-          + '<span aria-hidden="true">🍎</span> ' + _esc(coveredFoodRow.name) + ' · '
-          + _esc(_t('panel.hydrationNutrition.foodCovered', 'your meals cover the day — not added again'))
+          + '<span aria-hidden="true">🍎</span> '
+          + _esc(coverage.kcal > 0
+            ? _t('panel.hydrationNutrition.foodCoveredKcal', '{kcal} of {target} kcal from your meals — no Food Rations row')
+              .replace('{kcal}', coverage.kcal.toLocaleString())
+              .replace('{target}', (coverage.target || coverage.kcal).toLocaleString())
+            : _t('panel.hydrationNutrition.foodCovered', 'your meals cover the day — not added again'))
           + '</span>'
         : '';
+      var addLabel = missing > 0
+        ? _t('widget.hydration.packAddCtaCount', 'Add {n} to gear checklist').replace('{n}', String(missing))
+        : _t('widget.hydration.packAddCta', 'Add to gear checklist');
       var addHtml = canSync
-        ? '<button type="button" class="hnp-pack-action" data-hnp-pack-sync="1"'
-          + ' title="' + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '"'
-          + ' aria-label="' + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '">'
-          + '<span aria-hidden="true">➕</span> '
-          + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '</button>'
+        ? (allPresent
+          // Nothing to write: a disabled button claiming to add four rows that
+          // are already there is the same lie in the other direction. A status
+          // states the fact, and the note above it is dropped — one sentence,
+          // not two.
+          ? '<span class="hnp-pack-action is-done" role="status">'
+            + '<span aria-hidden="true">✓</span> '
+            // BOTH placeholders: `String.replace` with a string replaces only
+            // the first, which printed "3 of {n}".
+            + _esc(_t('panel.hydrationNutrition.packSyncDone', 'In your checklist · {n} of {n}')
+              .split('{n}').join(String(sync.total || 0))) + '</span>'
+          : '<button type="button" class="hnp-pack-action" data-hnp-pack-sync="1"'
+            + ' title="' + _esc(addLabel) + '"'
+            + ' aria-label="' + _esc(addLabel) + '">'
+            + '<span aria-hidden="true">➕</span> ' + _esc(addLabel) + '</button>')
         : '';
       // …and the way to SEE what was added. The strip stated a verdict about a
       // list the user could not open from here, so the one question it raises
@@ -2897,7 +2935,7 @@
         + '<span class="hnp-pack-main">'
         + '<span class="hnp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</span>'
         + '<span class="hnp-pack-rows">' + _esc(names.join(' · ')) + '</span>'
-        + '<span class="hnp-pack-note">' + _esc(line) + '</span>'
+        + (allPresent ? '' : '<span class="hnp-pack-note">' + _esc(line) + '</span>')
         + coveredHtml
         + adjustHtml
         + addHtml
@@ -5057,6 +5095,22 @@
       // over so the panel can put focus back where the press came from.
       var openPackBtn = target.closest ? target.closest('[data-hnp-open-pack]') : null;
       if (openPackBtn) {
+        // The checklist is a PANEL on the Active Trip and a WIDGET on the
+        // dashboard. `globalShowPanel('gear-checklist')` only resolves the
+        // former, so on the dashboard it warned "panel not registered" and the
+        // button did nothing (user report: "Open checklist doesn't seem to
+        // work"). The deployed branch keeps its panel; the dashboard opens the
+        // widget's Full variant, which is where the checklist lives there.
+        var onActiveTrip = false;
+        try { onActiveTrip = !!(window.globalShellMode && window.globalShellMode.currentMode === 'deployed'); } catch (_) {}
+        if (!onActiveTrip) {
+          try {
+            if (typeof window.globalOpenWidgetFullPanel === 'function') {
+              window.__atHeroToolOpener = openPackBtn;
+              if (window.globalOpenWidgetFullPanel('GearPack', { surface: 'dashboard' })) return;
+            }
+          } catch (_) { /* fall through to the panel routes */ }
+        }
         try {
           if (typeof window.globalShowPanel === 'function') {
             window.__atHeroToolOpener = openPackBtn;
