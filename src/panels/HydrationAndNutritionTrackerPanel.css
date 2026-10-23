@@ -162,9 +162,17 @@
    copy column on their own grid row, so they align under the meal name instead
    of starting at the card edge with a hand-tuned indent (user: the embedded
    meta row read "a bit off"). */
-.hnp-idea-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:5px;min-width:0;padding:5px 6px 5px 9px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+/* COMPACT: the name line is 30px, not 44 (user: "we have too much gap between
+   those 2 rows … try to reduce the height of this"). The 44px floor bought
+   nothing here — the text was 15px of glyphs floating in 29px of empty band, so
+   the facts line read as a second, detached row. What keeps the row reachable
+   is the CONTROLS: the checkbox and the ＋ stay 44px and span both lines, and
+   the select strip still spans the whole copy column, which is 30px tall by the
+   card's width — comfortably over WCAG 2.5.8's 24px minimum. The card itself is
+   30 + 3 + 14 + 8 = 55px, down from ~74. */
+.hnp-idea-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:3px;min-width:0;padding:4px 6px 4px 9px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
-.hnp-idea-main{grid-column:2;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:44px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
+.hnp-idea-main{grid-column:2;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:30px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea.is-selected .hnp-idea-row{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
 /* A BATCH-SELECTED row (its checkbox) reads in the selection violet, so it is
@@ -178,7 +186,7 @@
 /* TWO lines inside the row: what it is, then what it costs and whether you
    already have it. One flex line could not hold a name, an origin tag, a fit
    verdict, a weight and a shopping answer without each one truncating the next. */
-.hnp-idea-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.hnp-idea-copy{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
 .hnp-idea-name{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hnp-idea-meta{grid-column:2 / -1;grid-row:2;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b)}
 .hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
