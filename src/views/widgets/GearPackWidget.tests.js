@@ -1196,25 +1196,33 @@ async function runTests() {
   });
 
   await tester.group('forecast strip: no separate collapsible wrapper; condensed banner keeps a mini trigger row', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
+    // A draft WITH readings: the condensed row renders only badges it can state,
+    // so a bare origin renders no pillar at all (and would make this group vacuous).
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra","tempLow":5,"tempHigh":15}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
 
-    // Pills render unconditionally — no SEPARATE wrapper, toggle, or summary
-    // line; the banner's canonical head owns the collapse (now condensed by
-    // default, with the full strip inside the body and a mini pill row above).
-    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"') !== -1,
-      'full forecast pills strip rendered');
+    // ONE rendering of the readings, in two densities: the mini pill row while
+    // the banner is condensed, and the four rule CHIPS inside the body once it is
+    // expanded (user request: "small pills when collapsed but show the
+    // wx-rule-chip type for when it is in expanded mode"). The full strip used to
+    // sit in the body as well, so opening the banner restated the pills it had
+    // just shown.
+    t.assert(slot._innerHTML.indexOf('gp-fc-strip') !== -1,
+      'the condensed pill row renders');
     t.assert(slot._innerHTML.indexOf('data-gp-fc="1"') === -1,
       'no collapsible wrapper around the forecast');
     t.assert(slot._innerHTML.indexOf('data-gp-fc-toggle') === -1,
       'no separate toggle header rendered');
     t.assert(slot._innerHTML.indexOf('gp-fc-summary') === -1,
       'no collapsed summary line rendered');
-    t.assert(slot._innerHTML.indexOf('id="gp-wx-body"') !== -1
-      && slot._innerHTML.indexOf('class="gp-fc-strip"') > slot._innerHTML.indexOf('id="gp-wx-body"'),
-      'full forecast pills live INSIDE the collapsible banner body');
+    const wxBodyAt = slot._innerHTML.indexOf('id="gp-wx-body"');
+    t.assert(wxBodyAt !== -1, 'the collapsible banner body renders');
+    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"', wxBodyAt) === -1,
+      'and it does NOT repeat the pill row it was opened from');
+    t.assert(slot._innerHTML.indexOf('wx-rule-chip', wxBodyAt) !== -1,
+      'it states the readings as rule chips instead');
     t.assert(slot._innerHTML.indexOf('gp-fc-strip--mini') !== -1,
       'a condensed mini trigger strip keeps pills visible while the banner is collapsed by default');
   });
@@ -1380,10 +1388,13 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(/&#128374;&#65039;/.test(html) && html.indexOf('>UV<') !== -1 && html.indexOf('Sun protection') !== -1,
       'warm 21°C triggers the 🕶️ UV pill (sun-protection rules)');
-    t.assert(/&#128168;/.test(html) && html.indexOf('>Windy<') !== -1 && html.indexOf('38 km/h') !== -1 && html.indexOf('#fb923c') !== -1,
-      'wind 38 triggers the 💨 Windy pill with WeatherGrades.windColor (strong orange)');
-    t.assert(/&#127783;&#65039;/.test(html) && html.indexOf('>Rainy<') !== -1 && html.indexOf('65%') !== -1 && html.indexOf('#2563eb') !== -1,
-      'rain 65% triggers the 🌧 Rainy pill with WeatherGrades.rainColor (heavy blue)');
+    // The pills are capped to the three that fit the condensed row, so the wind
+    // and rain RULES are asserted where the expanded body states them: the rule
+    // chips, graded through the same WeatherGrades palette.
+    t.assert(html.indexOf('GUSTY') !== -1 && html.indexOf('38 km/h') !== -1 && html.indexOf('#fb923c') !== -1,
+      'wind 38 states a GUSTY rule chip with WeatherGrades.windColor (strong orange)');
+    t.assert(html.indexOf('RAIN') !== -1 && html.indexOf('65%') !== -1 && html.indexOf('#2563eb') !== -1,
+      'rain 65% states a RAIN rule chip with WeatherGrades.rainColor (heavy blue)');
     // The briefing ALWAYS shows the trip min/max range (user request) — the
     // raw-forecast EXTRA pills (Wind / Precip as standalone forecast rows)
     // are what's gone; Max/Min Temp are back as always-on data pills.
@@ -1426,8 +1437,8 @@ async function runTests() {
       '32°C high triggers the ☀️ Hot pill');
     t.assert(htmlH.indexOf('>Max Temp<') === -1,
       'hot trip never shows Max Temp beside Hot (same high stated once)');
-    t.assert(htmlH.indexOf('>UV<') !== -1,
-      'hot trip also triggers the UV pill');
+    t.assert(htmlH.indexOf('HEAT') !== -1 && htmlH.indexOf('32°C') !== -1,
+      'hot trip states the HEAT rule chip beside the closer reading');
 
     // Neutral: 15°C / 5°C, calm, dry → no trigger fires → the strip shows
     // the neutral 'Conditions Nominal' pill (no severity colors).
@@ -5124,8 +5135,8 @@ async function runTests() {
       'a rainy trip names what the rain adds');
     t.assert(stormy.indexOf('wind 34 km/h → wind-blocking layer') !== -1,
       '...and the wind, in the same breath — the old `else if` chain could only name one');
-    t.assert(stormy.indexOf('Rainy') !== -1 && stormy.indexOf('Windy') !== -1,
-      'and the pill strip above carries the matching Rainy + Windy pills');
+    t.assert(stormy.indexOf('RAIN') !== -1 && stormy.indexOf('GUSTY') !== -1,
+      'and the rule chips below carry the matching Rain / Gusts verdicts');
     // A real ordering check: 'rain' must actually be PRESENT and must come
     // first. Asserting a bare '<' over two indexOf results would pass on -1 < n,
     // which is a vacuous assertion the moment the copy changes.
@@ -5234,7 +5245,10 @@ async function runTests() {
     const code = coreSrc
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '');
-    const at = code.indexOf('var windVal = ctx.wind');
+    // From the ONE trigger list to the chips built from it: the verdicts and the
+    // readings they grade are then in the same slice, which is what makes the
+    // "no display-string comparison" pin mean something.
+    const at = code.indexOf('var trigList = gearTriggerBadges');
     // Bounded by the next statement in the same function, so a comparison
     // belonging to a different block can never satisfy (or break) these pins.
     const end = code.indexOf('var notOwned', at);
@@ -5253,7 +5267,7 @@ async function runTests() {
     t.assert(comps.length === 0, 'no second numeric threshold remains in the chip block (found: ' + JSON.stringify(comps) + ')');
     // Every badge is driven by the boolean the owner produced, never by a bare
     // inline comparison — this is the "parallel table" the strip already lost.
-    t.assert(/card-badge ' \+ \((hotFires|windFires|rainFires|freezeFires) \?/.test(slice),
+    t.assert(/card-badge ' \+ \((freezing|chipHot|chipWind|chipRain) \?/.test(slice),
       'each badge is driven by the owner-derived boolean');
   });
 
@@ -13967,11 +13981,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'no profile-chip elements remain (Wind Alert / Rain Trigger / Overnight Bivouac chips removed)');
     var wxBodyIdx = slot._innerHTML.indexOf('id="gp-wx-body"');
     var miniStripIdx = slot._innerHTML.indexOf('gp-fc-strip--mini');
-    var fullStripIdx = slot._innerHTML.indexOf('class="gp-fc-strip"');
-    t.assert(wxBodyIdx !== -1 && miniStripIdx > -1 && miniStripIdx < wxBodyIdx && fullStripIdx > wxBodyIdx,
-      'the mini trigger strip renders BEFORE the body; the full gp-fc-strip renders INSIDE #gp-wx-body');
-    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"') === slot._innerHTML.lastIndexOf('class="gp-fc-strip"'),
-      'exactly ONE full gp-fc-strip in the card (the condensed mini row is the only duplicate-free strip)');
+    t.assert(wxBodyIdx !== -1 && miniStripIdx > -1 && miniStripIdx < wxBodyIdx,
+      'the mini trigger strip renders BEFORE the body — pills while condensed');
+    t.assert(slot._innerHTML.indexOf('class="gp-fc-strip"', wxBodyIdx) === -1,
+      'and #gp-wx-body carries NO second full strip (the rule chips state the readings once expanded)');
 
     // Filter tabs assertions
     t.assert(slot._innerHTML.indexOf('class="gp-filter-bar"') !== -1,

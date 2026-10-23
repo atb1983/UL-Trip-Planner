@@ -4543,10 +4543,18 @@ function _gpRunPackAll(names, opts) {
       '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + '</span>' +
       '</div>';
     // Row 3 — expandable detail only (no second collapsible head).
+    //
+    // NO second `_triggerStrip` here. The collapsed row already states the
+    // readings as small pills, and repeating them as full-size pills one click
+    // later meant the expanded body said the same four things twice while the
+    // explanation sat between them (user request: "small pills when collapsed but
+    // show the wx-rule-chip type for when it is expanded … we should have as many
+    // pills as we have wx-rule-chip and viceversa"). The chips are now rendered
+    // in every mode by `_weatherContext`, so the expanded body has exactly one
+    // rendering of each rule.
     if (pcCanExpand) {
       body += '<div class="gp-pc-row3 gp-wx-body" id="gp-wx-body">';
       body += _weatherContext(wxCtx, mustCount, autoCount, missingItems, hasWeather, currentStrategy === 'manual', !weatherPluginEnabled, isApiKeyMissing, draft);
-      body += _triggerStrip(wxCtx, draft, hasWeather);
       body += '</div>';
     }
     body += '</div>';
