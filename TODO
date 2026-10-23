@@ -152,4 +152,4 @@ Should item detail view show per-meal kcal vs slot target? Currently row chips s
 Should recommendations explain "why ranked low" (fuel/temp) more prominently? Currently needsFuel flag exists.
 
 
-- gear pack checklist   recommendations/ultralight mode should take into consideration the types of meals added to the gear checklist via the hidratation & nutrition plugin if available. i.e if adding hot meals. we need to recommend a hot stove, fuel etc. regarless of if using ultralight mode would usually recoomend cold soak items.  
+- [x] gear pack checklist recommendations/ultralight mode should take into consideration the types of meals added to the gear checklist via the hydration & nutrition plugin. DONE: `mealPlanBrief` now answers `cooks` from the PICKS (a picked `kind: 'hot'` meal), `HydrationScenarioCalculator.mealCooks` publishes it, and the Gear Pack hands it to `strategyPlan` as `hotMeals`. With it, Ultralight keeps `stove` + `winter-fuel` and offers the stove/pot instead of the cold-soak container; the day-shape trim still wins, since a fastpack has no kitchen to cook in.  

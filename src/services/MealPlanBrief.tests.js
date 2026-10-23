@@ -83,7 +83,31 @@ globalThis.window = {
     chosenKcalPerDay: 1200,
     coveragePct: 50,
     hasPicks: true,
+    cooks: false,
   }, 'coverage is the planner’s chosen/target, rounded');
+
+  // ── 5. Does the plan COOK? ─────────────────────────────────────────────
+  // The one fact the Gear Pack reads from here: a PICKED meal that has to be
+  // cooked (Ultralight's no-cook premise cannot survive it). A hot meal the
+  // planner merely offered is not a meal in the pack, so it must not count.
+  const originalPlanner = window.MealPlanner.deriveMealPlan;
+  window.MealLibrary.listLibrary = () => [
+    { id: 'u_1', slot: 'breakfast', kcal: 400, kind: 'cold' },
+    { id: 'u_2', slot: 'dinner', kcal: 600, kind: 'hot' },
+    { id: 'u_3', slot: 'dinner', kcal: 700, kind: 'hot' },
+  ];
+  window.MealPlanner.deriveMealPlan = () => ({
+    days: 1, kcalPerDay: 1800,
+    chosen: { count: 2, kcalPerDay: 1000, coverage: 0.5 },
+  });
+  assert.strictEqual(mealPlanBrief({ tripId: '42' }).cooks, true,
+    'a picked hot meal says the trip cooks (u_2 is picked)');
+  selection.u_1 = 1;
+  delete selection.u_2;
+  assert.strictEqual(mealPlanBrief({ tripId: '42' }).cooks, false,
+    'a cold pick alone does not — u_3 is hot but nothing picked it');
+  window.MealLibrary.listLibrary = () => library;
+  window.MealPlanner.deriveMealPlan = originalPlanner;
 
   // The bucket is the STORE's rule — a private key rule here would give the
   // widgets a different meal list than the panel for the same trip.

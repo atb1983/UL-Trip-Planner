@@ -1084,6 +1084,39 @@ async function runTests() {
       'the plan memo is keyed by mode, so the delta lookup cannot evict the active plan');
     t.assert(/if \(m !== 'ultralight'\) return null;/.test(coreSrc),
       'the delta is one-directional: only ultralight has a delta to state');
+
+    // …and the MEAL PLAN outranks the mode. Ultralight drops the kitchen
+    // because its premise is "nothing is cooked, so soak instead"; a trip whose
+    // PICKED meals include a hot one contradicts that premise, and the fact
+    // reaches the plan through the hydration bridge (user request: "if adding
+    // hot meals, we need to recommend a hot stove, fuel etc. regardless of if
+    // using ultralight mode would usually recommend cold soak items").
+    const planFor = (cooks) => {
+      const sb = buildSandbox({ storage: {
+        'td_gear_pack_strategy': 'ultralight',
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', tempLow: 2, tempHigh: 9, durationDays: 2, nights: 1,
+        }),
+      } });
+      sb.sandbox.window.HydrationScenarioCalculator = { mealCooks: () => cooks };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox._tripPlan({ tempLow: 2, tempHigh: 9, rain: 0, windKmh: 0 }, null, 'ultralight');
+    };
+    const coldPlan = planFor(false);
+    const cookingPlan = planFor(true);
+    const cookReq = (p) => p.categories['Cook & Hydration'].required.req;
+    const cookIds = (p) => p.categories['Cook & Hydration'].suggestions.map((s) => s.id);
+    t.assert(cookReq(coldPlan).indexOf('stove') === -1,
+      'no hot meals picked → Ultralight drops the stove, as the mode says it should');
+    t.assert(cookReq(cookingPlan).indexOf('stove') !== -1, 'a picked hot meal keeps the stove in Ultralight');
+    t.assert(cookReq(cookingPlan).indexOf('winter-fuel') !== -1, 'and the cold-band fuel with it');
+    t.assert(cookIds(cookingPlan).indexOf('suggest-ul-stove') !== -1
+      && cookIds(cookingPlan).indexOf('suggest-cold-soak-jar') === -1,
+      'offering the stove instead of the soak container');
+    t.assert(cookingPlan.hotMeals === true,
+      'and the plan states the fact it decided on, so a surface can say why');
+    t.assert(/hotMeals/.test(coreSrc) && /_tripCooks/.test(coreSrc),
+      'the fact is read once through the bridge and handed to the engine');
   });
 
   await tester.group('the advisory card is the ONE home for the Base Pack Weight advice', (t) => {

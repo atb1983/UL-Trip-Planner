@@ -2832,6 +2832,20 @@ function _scanTripTemps(dayArr, draft) {
     return _tripShapeFacts(draft || _readDraft()).shape;
   }
 
+  // Does the trip's meal plan include a meal that has to be COOKED? Read from
+  // the hydration/nutrition domain's bridge — `mealPlanBrief` answers it from
+  // the PICKS (a hot meal the user chose), which is the only version of the
+  // question the gear plan may act on: an offer the planner ranked is not a
+  // meal in the pack. `false` when the bridge or the meal list is absent, so a
+  // checkout without the plugin plans exactly what it planned before.
+  function _tripCooks(draft) {
+    try {
+      var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (!hsc || typeof hsc.mealCooks !== 'function') return false;
+      return hsc.mealCooks(draft || _readDraft()) === true;
+    } catch (_) { return false; }
+  }
+
   // The trip's engine plan, built once per distinct condition set and reused
   // by every consumer in a render. Keyed on everything that can change the
   // plan (temps, rain, wind, activity, shape, mode), so a re-render with the
@@ -2863,13 +2877,23 @@ function _scanTripTemps(dayArr, draft) {
     if (!act || act === 'any') act = 'hiking';
     var shape = _tripShape(draft);
     var mode = modeOverride || _gearMode();
-    var key = [tempLow, tempHigh, rain, wind, act, shape, mode, uvi, precipMm, snowMm].join('|');
+    // Does this trip COOK? The engine's own answer to "why is the kitchen here"
+    // — and the fact that outranks Ultralight's no-cook substitution (that mode
+    // drops the stove, the fuel and the pot on the premise that the trip soaks
+    // instead). The fact belongs to the meal plan, so it is read from the one
+    // seam that states it (`HydrationScenarioCalculator.mealCooks` → the shared
+    // `mealPlanBrief`, the same picks-based answer the planner's doorway prints),
+    // not re-derived here. Absent bridge/no picks = `false`, which is every
+    // existing plan.
+    var hotMeals = _tripCooks(draft);
+    var key = [tempLow, tempHigh, rain, wind, act, shape, mode, uvi, precipMm, snowMm, hotMeals ? 'hot' : ''].join('|');
     if (_tripPlanCache && _tripPlanCache.key === key) return _tripPlanCache.plan;
     if (_tripPlanCacheByKey[key]) return _tripPlanCacheByKey[key];
     var plan = gk.strategyPlan(mode, {
       tempLow: tempLow,
       tempHigh: tempHigh,
       activity: act,
+      hotMeals: hotMeals,
       // The UV index rides the structured forecast as well as its own field:
       // the ladder reads `opts.uvi`, and the SUGGEST catalog reads the raw
       // forecast object (that is where `normWeather`/`weatherSeverity` compare

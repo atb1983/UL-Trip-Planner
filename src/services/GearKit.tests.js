@@ -445,6 +445,35 @@ function run() {
   const ultraCold = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'overnight' });
   assert.ok(!ultraCold.categories['Cook & Hydration'].required.req.some((layer) => layer === 'stove' || layer === 'winter-fuel'),
     'Ultralight coverage removes stove and winter-fuel roles');
+  // …UNLESS the meal plan cooks. Ultralight's no-cook premise is "nothing is
+  // cooked, so soak instead", and a planned hot meal is the fact it cannot
+  // survive (user request: hot meals must keep the stove and fuel, whatever the
+  // mode would otherwise pick). One input, one answer: the ROLES and the
+  // CATALOGUE both come from it.
+  const ultraCooking = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'overnight', hotMeals: true });
+  const cookCat = ultraCooking.categories['Cook & Hydration'];
+  assert.ok(cookCat.required.req.indexOf('stove') !== -1 && cookCat.required.req.indexOf('winter-fuel') !== -1,
+    'a trip whose meals cook keeps the stove AND the cold-band fuel in Ultralight (got ' + JSON.stringify(cookCat.required.req) + ')');
+  assert.ok(cookCat.suggestions.some((s) => s.id === 'suggest-ul-stove'),
+    'and is offered the stove');
+  assert.ok(!cookCat.suggestions.some((s) => s.id === 'suggest-cold-soak-jar'),
+    'the soak container is not offered to a trip that cooks');
+  assert.ok(cookCat.suggestions.some((s) => s.layer === 'cookware'),
+    'a pot is: cooking needs cookware the soak answer does not');
+  assert.strictEqual(ultraCooking.hotMeals, true, 'and the plan states the fact it decided on');
+  // The recommendation mode is untouched by the flag: it keeps its own kitchen
+  // whether or not anything is cooked, so a caller that has no meal list (every
+  // existing one) gets the plan it always got.
+  const recCooking = k.strategyPlan('recommended', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'overnight', hotMeals: true });
+  const recPlain = k.strategyPlan('recommended', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'overnight' });
+  assert.deepEqual(recCooking.categories['Cook & Hydration'].required.req,
+    recPlain.categories['Cook & Hydration'].required.req,
+    'the flag changes nothing in Recommended — only the mode that trims the kitchen');
+  // A DAY trip still has no kitchen: the shape trim runs on every mode and on
+  // this fact too (there is nothing to cook on a fastpack).
+  const ultraCookingDay = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'day', hotMeals: true });
+  assert.ok(!ultraCookingDay.categories['Cook & Hydration'].required.req.some((layer) => layer === 'stove'),
+    'hot meals do not invent a kitchen on a day trip');
   assert.ok(ultraCold.categories['Cook & Hydration'].suggestions.some((s) => s.id === 'suggest-cold-soak-jar')
     && !ultraCold.categories['Cook & Hydration'].suggestions.some((s) => s.layer === 'stove' || s.layer === 'winter-fuel'),
     'Ultralight strategyPlan uses the same no-cook suggestion set at freezing temperatures');

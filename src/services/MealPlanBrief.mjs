@@ -68,7 +68,7 @@ export function mealPlanSummaryText(brief, t) {
  *   draft is measured through the shared engine
  * @returns {?{tripKey: string, days: number, servings: number,
  *   kcalPerDay: number, chosenKcalPerDay: number, coveragePct: number,
- *   hasPicks: boolean}}
+ *   hasPicks: boolean, cooks: boolean}}
  */
 export function mealPlanBrief(draft, scenario) {
   var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
@@ -120,6 +120,22 @@ export function mealPlanBrief(draft, scenario) {
   var servings = Math.round(Number(plan.chosen.count) || 0);
   var pct = target > 0 ? Math.round((chosenKcal / target) * 100) : 0;
 
+  // Does this trip COOK? A PICKED meal whose kind is `hot` has to be cooked, and
+  // that is a fact about the user's own list — an offer the planner ranked is
+  // not one. The Gear Pack asks it: Ultralight drops the kitchen (stove, fuel,
+  // a pot) because its premise is "nothing is cooked", and a planned hot dinner
+  // is the fact that premise cannot survive (user request: "if adding hot meals,
+  // we need to recommend a hot stove, fuel etc. regardless of if using
+  // ultralight mode would usually recommend cold soak items").
+  var picked = {};
+  try { picked = M.getSelection(key) || {}; } catch (_) { picked = {}; }
+  var cooks = false;
+  for (var mi = 0; mi < lib.length; mi++) {
+    var entry = lib[mi];
+    if (!entry || entry.kind !== 'hot') continue;
+    if (Number(picked[entry.id]) > 0) { cooks = true; break; }
+  }
+
   return {
     tripKey: key,
     days: Math.max(1, Number(plan.days) || 1),
@@ -128,6 +144,7 @@ export function mealPlanBrief(draft, scenario) {
     chosenKcalPerDay: chosenKcal,
     coveragePct: Math.max(0, pct),
     hasPicks: servings > 0,
+    cooks: cooks,
   };
 }
 
