@@ -977,14 +977,20 @@
    *
    * The state is read at render time, so a repaint after a store write cannot
    * re-open a card the reader closed.
+   *
+   * `headExtraHtml` is the card-wide CONTROL that is not a label — the
+   * AUTO/MANUAL chip, which governs both sections of "On this trip" — so it
+   * sits on the head line, before the fold button, rather than inside either
+   * section it applies to.
    */
-  function _cardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml) {
+  function _cardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml, headExtraHtml) {
     var folded = !!_cardCollapsed[kind];
     var toggleLabel = _t('panel.hydrationNutrition.cardToggle', 'Show or hide {card}').replace('{card}', title);
     return '<div class="hnp-card hnp-card--' + kind + (folded ? ' is-collapsed' : '') + '">' +
       '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
+        (headExtraHtml || '') +
         '<button type="button" class="hnp-card-toggle" data-hnp-card-toggle="' + kind + '"' +
           ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
           ' aria-controls="hnp-card-' + kind + '"' +
@@ -2560,9 +2566,10 @@
     // to be PASSED here: this branch called `_cardHtml` without it, so a trip
     // with nothing picked (the state the pack section is most useful in —
     // nothing is in the pack yet) rendered no verdict at all.
+    var emptyPack = _packSection();
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
       _mealsSectionHtml(h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan), 0),
-      _packSectionHtml());
+      emptyPack ? emptyPack.html : '', emptyPack ? _packChipHtml(emptyPack.auto, emptyPack.canFlip) : '');
   }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -2622,8 +2629,10 @@
     if (hasPlan && !plan.chosen.coversDay) {
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
+    var pack = _packSection();
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      _mealsSectionHtml(h + _chosenFootHtml(plan), ids.length), _packSectionHtml());
+      _mealsSectionHtml(h + _chosenFootHtml(plan), ids.length), pack ? pack.html : '',
+      pack ? _packChipHtml(pack.auto, pack.canFlip) : '');
   }
 
   /**
@@ -2671,14 +2680,21 @@
   //
   // Keys mirror the engine's own `_hydKey` names (water / food / electrolytes)
   // with `tabs` as the stepper's label for the last one.
-  var _packAdjust = { water: null, food: null, tabs: null };
-  var _ADJUST_STEPS = { water: 0.25, food: 0.1, tabs: 1 };
+  var _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
+  var _ADJUST_STEPS = { water: 0.25, food: 0.1, tabs: 1, petWater: 0.1, petFood: 0.01 };
 
   function _adjustKeyForRow(row) {
     var k = row && row._hydKey;
     if (k === 'water') return 'water';
     if (k === 'food') return 'food';
     if (k === 'electrolytes') return 'tabs';
+    // The animals' rows are the user's too (user request: "let me adjust the
+    // pet and pet food"): the engine computes them from the pet's weight and
+    // the trip, and a hand on either one renames the row exactly as the human
+    // amounts do — it never rescales anything else, because each row carries
+    // its OWN key.
+    if (k === 'petWater') return 'petWater';
+    if (k === 'petFood') return 'petFood';
     return null;
   }
 
@@ -2686,9 +2702,8 @@
   function _rowAmount(row) {
     var key = _adjustKeyForRow(row);
     if (!key) return null;
-    if (key === 'water') return Number(row && row.weight) / 1000 || 0;
-    if (key === 'food') return Number(row && row.weight) / 1000 || 0;
-    return Math.round(Number(row && row.weight) / 5) || 0;
+    if (key === 'tabs') return Math.round(Number(row && row.weight) / 5) || 0;
+    return Number(row && row.weight) / 1000 || 0;
   }
 
   /** True when every meal picked for this trip is already in the gear pack. */
@@ -2714,8 +2729,8 @@
    * The NAME carries the amount ("Water Carry 2.8L"), so an adjusted row is a
    * renamed row — the pack's own vocabulary, not a new field. Everything else
    * (`item`, category, subcategory) is carried through untouched, so the row
-   * still files where the engine put it. Pet rows are never in `_packAdjust`,
-   * so they only ever change when the plan does.
+   * still files where the engine put it. Each row has its OWN adjust key, so a
+   * hand on the dog's water cannot rescale the human carry (and vice versa).
    */
   function _adjustedDerivedRows(planRows) {
     var rows = planRows || _derivedPackRows();
@@ -2740,7 +2755,8 @@
         copy.name = item + ' x' + tabsN;
         copy.weight = tabsN * 5;
       } else {
-        var fmt = key === 'water' ? value.toFixed(1) + 'L' : value.toFixed(2) + 'kg';
+        var litres = (key === 'water' || key === 'petWater');
+        var fmt = litres ? value.toFixed(1) + 'L' : value.toFixed(2) + 'kg';
         copy.name = item + ' ' + fmt;
         copy.weight = Math.round(value * 1000);
       }
@@ -2760,9 +2776,9 @@
   }
 
   function _fmtAdjustValue(key, value) {
-    if (key === 'water') return Number(value).toFixed(1) + ' L';
-    if (key === 'food') return Number(value).toFixed(2) + ' kg';
-    return Math.round(value) + ' tabs';
+    if (key === 'water' || key === 'petWater') return Number(value).toFixed(1) + ' L';
+    if (key === 'tabs') return Math.round(value) + ' tabs';
+    return Number(value).toFixed(2) + ' kg';
   }
 
   /**
@@ -2781,14 +2797,14 @@
    */
   function _packRowsHtml(rows, canStep) {
     var icons = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' };
-    var steps = { water: 'water', food: 'food', electrolytes: 'tabs' };
+    var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
     var html = '';
     for (var i = 0; i < (rows || []).length; i++) {
       var row = rows[i];
       if (!row) continue;
-      // The same three keys the steppers write (`water` / `food` / `tabs`) and
-      // the engine's own `_hydKey` for the animals' rows, which are the plan's
-      // and are never stepped here.
+      // Every row the plan derives has its OWN adjust key (`water` / `food` /
+      // `tabs` / `petWater` / `petFood`), so a stepper can only ever move the
+      // row it sits on.
       var hydKey = String(row._hydKey || '');
       var stepKey = steps[hydKey] || null;
       if (stepKey && !(_rowAmount(row) > 0)) stepKey = null;
@@ -2802,10 +2818,7 @@
       // rather than being restated with a figure nobody computed.
       var label = String(row.item || row.name || '');
       if (!label) continue;
-      var valueText = '';
-      if (stepKey) valueText = _fmtAdjustValue(stepKey, _rowAmount(row));
-      else if (hydKey === 'petWater') valueText = (Number(row.weight || 0) / 1000).toFixed(1) + ' L';
-      else if (hydKey === 'petFood') valueText = (Number(row.weight || 0) / 1000).toFixed(2) + ' kg';
+      var valueText = stepKey ? _fmtAdjustValue(stepKey, _rowAmount(row)) : '';
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
       // The SAME anatomy as a meal row (user: consolidate the gear pack sync
@@ -2843,10 +2856,10 @@
    * made "Add to pack" do nothing). The mode chip and the MANUAL steppers are
    * the two controls; both write through that bridge, never to a checklist key.
    */
-  function _packSectionHtml() {
+  function _packSection() {
     try {
       var bridge = _packBridge();
-      if (!bridge || typeof bridge.planSyncState !== 'function') return '';
+      if (!bridge || typeof bridge.planSyncState !== 'function') return null;
       // ONE engine pass per paint: the plan's rows are read once and the two
       // views (the plan's own amounts, the adjusted names) are derived from it.
       var planRows = _derivedPackRows();
@@ -2854,13 +2867,13 @@
       // an adjusted amount is named here too — otherwise the strip would count
       // "present" against a row nobody is being shown.
       var rows = _adjustedDerivedRows(planRows);
-      if (!rows) return '';
+      if (!rows) return null;
       // No active trip: the strip is a verdict about a PACK for a real trip,
       // not for a scenario the user is simulating. With no created trip the
       // panel's own watchdog (js/views/trip-designer/draft.mjs) must decide
       // that a dated draft the user never created is not a trip, so the verdict
       // stays hidden. A derived pack is a trip's fact, not a draft's.
-      if (!_hasTrip()) return '';
+      if (!_hasTrip()) return null;
       // A day the MEALS already cover needs no aggregate "Food Rations" row on
       // top of them: the pack would carry the same calories twice (user: "the
       // gear pack sync shows the food rations but we already have the meals, so
@@ -2877,14 +2890,14 @@
         if (covered && _adjustKeyForRow(rows[r]) === 'food') { coveredFoodRow = rows[r]; continue; }
         subjectRows.push(rows[r]);
       }
-      if (!subjectRows.length) return '';
+      if (!subjectRows.length) return null;
       var names = [];
       for (var i = 0; i < subjectRows.length; i++) {
         if (subjectRows[i] && subjectRows[i].name) names.push(subjectRows[i].name);
       }
-      if (!names.length) return '';
+      if (!names.length) return null;
       var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
-      if (!sync || !sync.total) return '';
+      if (!sync || !sync.total) return null;
       var auto = sync.mode !== 'MANUAL';
       // AUTO keeps the checklist in step with the plan, so "already added" is a
       // fact there; MANUAL is the user's own list, and the honest line states
@@ -2895,18 +2908,8 @@
         : _t('panel.hydrationNutrition.packPartial', 'In your checklist · {present} of {total} · {packed} packed')
           .replace('{present}', String(sync.present)).replace('{total}', String(sync.total))
           .replace('{packed}', String(sync.packed));
-      var modeNote = _t('panel.hydrationNutrition.packModeNote',
-        'AUTO keeps this checklist in step with the plan; MANUAL is yours to add.');
-      // The chip is a CONTROL, not a label (user report: "is not interactive I
-      // can't change from AUTO to manual and viceversa"). The mode belongs to
-      // GearPackCore (`htfp_pack_mode`), so the press asks the pack's bridge to
-      // flip it and to add the plan's derived rows when it becomes AUTO — the
-      // meaning of AUTO — rather than writing a second copy of the rule here.
-      var canFlip = typeof bridge.setPlanMode === 'function';
-      var chipLabel = _t('panel.hydrationNutrition.packModeAria',
-        'Gear Pack sync mode: {mode}. Click to switch to {next}.')
-        .replace('{mode}', auto ? 'AUTO' : 'MANUAL')
-        .replace('{next}', auto ? 'MANUAL' : 'AUTO');
+      // The mode itself lives on the card HEAD (`_packChipHtml`), because it
+      // governs the meals above as well as these rows.
       // MANUAL is the user's own list, so the plan's rows land only when they
       // say so — the same shape the full planner has (steppers, then one Add
       // button). AUTO keeps the list in step already, so neither is offered
@@ -2974,19 +2977,13 @@
       // meals. but we treat them in a uniform way"). The strip used to be a
       // second, differently-shaped card-inside-the-card; the rows below are the
       // same `.hnp-row` the meals use, under their own section head, so the same
-      // rhythm reads down the whole card. The mode chip moves into that head.
-      return '<div class="hnp-sec" data-hnp-sec="pack">'
+      // rhythm reads down the whole card. The mode chip is on the card head, not
+      // here: it governs the meals section too.
+      var sectionHtml = '<div class="hnp-sec" data-hnp-sec="pack">'
         + '<div class="hnp-sec-head">'
         + '<span class="hnp-sec-ico" aria-hidden="true">🎒</span>'
         + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Carried with the pack')) + '</span>'
         + '<span class="hnp-sec-count">' + subjectRows.length + '</span>'
-        + (canFlip
-          ? '<button type="button" class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" data-hnp-pack-mode="' + (auto ? 'MANUAL' : 'AUTO') + '"' +
-              ' aria-pressed="' + (auto ? 'true' : 'false') + '"' +
-              ' title="' + _esc(modeNote) + '" aria-label="' + _esc(chipLabel) + '">' +
-              _esc(auto ? 'AUTO' : 'MANUAL') + '</button>'
-          : '<span class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" title="' + _esc(modeNote) + '">' +
-              _esc(auto ? 'AUTO' : 'MANUAL') + '</span>')
         + '</div>'
         // MANUAL is where a hand can move the amounts, so it says so in one
         // caption above the rows it applies to (the same words the full
@@ -2999,8 +2996,37 @@
         + coveredHtml
         + (addHtml || openHtml ? '<div class="hnp-sec-acts">' + addHtml + openHtml + '</div>' : '')
         + '</div>';
-    } catch (_) { /* no pack bridge → no strip */ }
-    return '';
+      // The section's own verdict carries the MODE it was painted from, so the
+      // card head's chip and the section can never state different modes.
+      return { html: sectionHtml, auto: auto, canFlip: typeof bridge.setPlanMode === 'function' };
+    } catch (_) { /* no pack bridge → no section */ }
+    return null;
+  }
+
+  /**
+   * The AUTO/MANUAL chip, on the CARD HEAD — not in the pack section — because
+   * the choice governs the whole card: AUTO keeps the pack's checklist in step
+   * with the plan's derived rows AND with the meals picked above them; MANUAL
+   * hands both lists to the user.
+   *
+   * Its state is the pack section's OWN verdict (`auto` / `canFlip`), so the
+   * chip and the rows it governs cannot state different modes. A label when the
+   * bridge cannot write: a dead button is worse than a word.
+   */
+  function _packChipHtml(auto, canFlip) {
+    var mode = auto ? 'AUTO' : 'MANUAL';
+    var modeNote = _t('panel.hydrationNutrition.packModeNote',
+      'AUTO keeps this checklist in step with the plan; MANUAL is yours to add.');
+    if (!canFlip) {
+      return '<span class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" title="' + _esc(modeNote) + '">' + mode + '</span>';
+    }
+    var chipLabel = _t('panel.hydrationNutrition.packModeAria',
+      'Gear Pack sync mode: {mode}. Click to switch to {next}.')
+      .replace('{mode}', mode)
+      .replace('{next}', auto ? 'MANUAL' : 'AUTO');
+    return '<button type="button" class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" data-hnp-pack-mode="' + (auto ? 'MANUAL' : 'AUTO') + '"'
+      + ' aria-pressed="' + (auto ? 'true' : 'false') + '"'
+      + ' title="' + _esc(modeNote) + '" aria-label="' + _esc(chipLabel) + '">' + mode + '</button>';
   }
 
   /**
@@ -3806,11 +3832,45 @@
   }
 
   /**
-   * Put one meal in the Gear Pack through the pack's own seam. The row lands
-   * UNPACKED (a meal not yet bought must not count as packed) and weighs the
-   * plan's servings × the meal's grams, so the planner and the pack agree about
-   * the one number they share.
+   * The pack's AUTO/MANUAL switch, read from its owner (`htfp_pack_mode` via
+   * the bridge) — never a copy here. `planSyncState([])` returns the mode with
+   * an empty row list, so the read works before any row is derived.
    */
+  function _packMode() {
+    var bridge = _packBridge();
+    if (!bridge) return '';
+    try {
+      if (typeof bridge.planSyncState === 'function') {
+        var sync = bridge.planSyncState([]);
+        if (sync && sync.mode) return String(sync.mode);
+      }
+      if (typeof bridge.planMode === 'function') return String(bridge.planMode() || '');
+    } catch (_) { /* no bridge → no mode */ }
+    return '';
+  }
+
+  /**
+   * Every meal picked for this trip belongs on the pack's checklist in AUTO
+   * (user: "if AUTO we add them to the gear pack automatically as well").
+   * Returns how many rows it added — a row already present is never rewritten,
+   * because a servings change is `_syncPackWeight`'s job.
+   */
+  function _packAllPickedMeals() {
+    var store = _meals();
+    var sel = store ? store.getSelection(_tripKey()) : {};
+    var added = 0;
+    Object.keys(sel || {}).forEach(function (id) {
+      var n = Number(sel[id]) || 0;
+      if (n <= 0) return;
+      var meal = _mealById(id);
+      if (!meal) return;
+      var label = _mealName(meal);
+      if (!label || _packHasMeal(label)) return;
+      if (_addToPack(meal, n)) added++;
+    });
+    return added;
+  }
+
   /**
    * Take one meal back out of the Gear Pack — the other direction of the row's
    * 🎒 toggle. A row added by mistake should not need a trip to the pack's own
@@ -3832,6 +3892,13 @@
     } catch (_) { return false; }
   }
 
+  /**
+   * Put one meal in the Gear Pack through the pack's own seam. The row lands
+   * UNPACKED (a meal not yet bought must not count as packed) and weighs the
+   * plan's servings × the meal's grams, so the planner and the pack agree about
+   * the one number they share. AUTO calls this whenever a pick moves; MANUAL
+   * calls it from the row's 🎒 and the card's "Add all to pack".
+   */
   function _addToPack(meal, servings) {
     var label = _mealName(meal);
     var n = Math.max(1, Math.round(Number(servings) || 1));
@@ -3865,8 +3932,10 @@
    * "Add to pack" writes the row's weight once, from servings × grams. Changing
    * the servings afterwards used to leave the pack carrying the old number —
    * the plan and the pack disagreed about the same meal, which is the one thing
-   * a pack exists to get right. Only rows THIS panel put there are touched (the
-   * ghost entry is the marker), and only when the weight actually moved.
+   * a pack exists to get right. A row already in the pack is re-weighed; a row
+   * that is NOT is added in AUTO only, because there the plan keeps the
+   * checklist in step (user: "AUTO should affect the meals rows as well")
+   * while MANUAL is the user's own list.
    */
   function _syncPackWeight(id) {
     try {
@@ -3875,14 +3944,13 @@
       var meal = _mealById(id);
       if (!meal) return;
       var label = _mealName(meal);
-      // Only rows THIS panel put in the pack are re-weighed (presence is the
-      // marker); a meal outside the pack is never written by a stepper.
-      if (!label || !_packHasMeal(label)) return;
+      if (!label) return;
       var M = _meals();
       var servings = M ? Number(M.getSelection(_tripKey())[id] || 0) : 0;
       // Zero servings means it left the plan, not that it weighs nothing: the
       // pack row stays as the user last packed it.
       if (servings <= 0) return;
+      if (!_packHasMeal(label) && _packMode() !== 'AUTO') return;
       bridge.addMealRow({ name: label, grams: Math.round(Number(meal.grams) * servings) });
     } catch (_) { /* no pack bridge → nothing to coordinate */ }
   }
@@ -5063,16 +5131,7 @@
       // The picks card's bulk pack: one write per picked meal, skipping rows
       // already in the pack (so a second press cannot duplicate anything).
       if (target.closest('[data-hnp-pack-all]')) {
-        var bulkStore = _meals();
-        var bulkSel = bulkStore ? bulkStore.getSelection(tripKey) : {};
-        var bulkAdded = 0;
-        Object.keys(bulkSel || {}).forEach(function (id) {
-          var n = Number(bulkSel[id]) || 0;
-          if (n <= 0) return;
-          var bulkMeal = _mealById(id);
-          if (!bulkMeal || _packHasMeal(_mealName(bulkMeal))) return;
-          if (_addToPack(bulkMeal, n)) bulkAdded++;
-        });
+        var bulkAdded = _packAllPickedMeals();
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast(bulkAdded
             ? '✓ ' + _t('panel.hydrationNutrition.packAllToast', 'Added {n} meals to your gear checklist')
@@ -5099,9 +5158,10 @@
           // 2 for kilograms, whole tabs), so the figure on screen, the row's name
           // and the grams the pack receives are one number — a 0.25 L step that
           // named "1.3L" but weighed 1250 g would be three answers to one question.
-          var adjScale = adjKey === 'tabs' ? 1 : (adjKey === 'water' ? 10 : 100);
+          var adjLitres = (adjKey === 'water' || adjKey === 'petWater');
+          var adjScale = adjKey === 'tabs' ? 1 : (adjLitres ? 10 : 100);
           var adjNext = Math.round(Math.round((adjStart + adjDir * adjStep) * 100) / 100 * adjScale) / adjScale;
-          var adjMin = adjKey === 'tabs' ? 1 : (adjKey === 'water' ? 0.1 : 0.01);
+          var adjMin = adjKey === 'tabs' ? 1 : (adjLitres ? 0.1 : 0.01);
           _packAdjust[adjKey] = Math.max(adjMin, adjNext);
           refresh();
         }
@@ -5174,15 +5234,20 @@
         return;
       }
       // The Gear Pack sync chip: flip AUTO ⇄ MANUAL through the pack's own
-      // seam. AUTO also asks it to add the plan's derived rows, because that is
-      // what AUTO promises; MANUAL only records the choice. The rows handed over
-      // are the ADJUSTED ones, so a figure tuned in MANUAL is what AUTO adopts.
+      // seam. AUTO asks it to add the plan's derived rows, because that is what
+      // AUTO promises; MANUAL only records the choice. The rows handed over are
+      // the ADJUSTED ones, so a figure tuned in MANUAL is what AUTO adopts.
+      // AUTO also covers the MEALS section above — the chip governs the whole
+      // card — so switching it on packs every meal picked for this trip.
       var modeBtn = target.closest('[data-hnp-pack-mode]');
       if (modeBtn) {
         var nextMode = modeBtn.getAttribute('data-hnp-pack-mode') === 'MANUAL' ? 'MANUAL' : 'AUTO';
         var modeBridge = _packBridge();
         var modeRows = _adjustedDerivedRows() || [];
         var applied = null;
+        if (nextMode === 'AUTO') {
+          try { _packAllPickedMeals(); } catch (_) { /* no bridge → nothing to pack */ }
+        }
         if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
           applied = modeBridge.setPlanMode(nextMode, modeRows.map(function (r) {
             return {

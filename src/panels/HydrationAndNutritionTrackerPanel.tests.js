@@ -3301,38 +3301,43 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       });
       const slot = mkSlot();
       api.mount(slot);
-      return packSec(slot._html);
+      return { section: packSec(slot._html), html: slot._html };
     };
 
     const auto = mkStrip({ mode: 'AUTO', total: 3, present: 3, packed: 1, added: true });
-    t.assert(auto.indexOf('Carried with the pack') !== -1, 'the section paints on the picks card');
-    t.assert(auto.indexOf('Water Carry') !== -1 && auto.indexOf('Food Rations') !== -1
-      && auto.indexOf('Electrolyte Tabs') !== -1,
-      'naming the rows the plan derives, one row each in the meal rows\u2019 frame (got ' + auto.slice(0, 500) + ')');
-    t.assert(/class="hnp-row hnp-row--pack"/.test(auto) && /class="hnp-row-name">Water Carry</.test(auto),
+    t.assert(auto.section.indexOf('Carried with the pack') !== -1, 'the section paints on the picks card');
+    t.assert(auto.section.indexOf('Water Carry') !== -1 && auto.section.indexOf('Food Rations') !== -1
+      && auto.section.indexOf('Electrolyte Tabs') !== -1,
+      'naming the rows the plan derives, one row each in the meal rows\u2019 frame (got ' + auto.section.slice(0, 500) + ')');
+    t.assert(/class="hnp-row hnp-row--pack"/.test(auto.section) && /class="hnp-row-name">Water Carry</.test(auto.section),
       'as `.hnp-row` rows: icon, name, then the amount in the acts slot \u2014 the same anatomy as a pick');
-    t.assert(/class="hnp-pack-adj-val">1\.0 L</.test(auto),
-      'with the plan\u2019s amount stated beside the name (got ' + auto.slice(0, 600) + ')');
-    t.assert(auto.indexOf('Already added · 1 of 3 packed') !== -1,
-      'and the pack\u2019s own verdict (got ' + auto.slice(0, 400) + ')');
-    t.assert(auto.indexOf('is-auto') !== -1 && auto.indexOf('AUTO') !== -1, 'with the mode in words');
+    t.assert(/class="hnp-pack-adj-val">1\.0 L</.test(auto.section),
+      'with the plan\u2019s amount stated beside the name (got ' + auto.section.slice(0, 600) + ')');
+    t.assert(auto.section.indexOf('Already added · 1 of 3 packed') !== -1,
+      'and the pack\u2019s own verdict (got ' + auto.section.slice(0, 400) + ')');
+    // The MODE is on the card HEAD — it governs the meals section too — so the
+    // section itself carries no chip.
+    t.assert(/class="hnp-pack-chip is-auto"[^>]*>AUTO</.test(auto.html), 'with the mode in words');
+    t.assert(auto.section.indexOf('hnp-pack-chip') === -1,
+      'the chip is not repeated inside the section it governs');
     // No MODE control when the bridge cannot write it (a dead chip is worse than
     // a label) — the strip's remaining control is the one that OPENS the list it
     // is describing, which needs no write.
-    t.assert(auto.indexOf('data-hnp-pack-mode') === -1,
+    t.assert(auto.html.indexOf('data-hnp-pack-mode') === -1,
       'and no mode control when the bridge cannot write it \u2014 a dead chip is worse than a label');
-    t.assert(auto.indexOf('data-hnp-open-pack') !== -1,
-      'the strip still offers the way to SEE the list it is a verdict about');
+    t.assert(/class="hnp-pack-chip is-auto"/.test(auto.html), 'the label still states the mode');
+    t.assert(auto.section.indexOf('data-hnp-open-pack') !== -1,
+      'the section still offers the way to SEE the list it is a verdict about');
     t.assert(seen[0] && seen[0].length === 3 && seen[0][0].name === 'Water Carry 1.0L',
       'the rows reach the OWNER, never a local count');
 
     // MANUAL is the user\u2019s own list: state both numbers instead of claiming
     // the plan added rows it did not.
     const manual = mkStrip({ mode: 'MANUAL', total: 3, present: 2, packed: 1, added: false });
-    t.assert(manual.indexOf('is-manual') !== -1 && manual.indexOf('MANUAL') !== -1, 'MANUAL states its mode');
-    t.assert(manual.indexOf('In your checklist · 2 of 3 · 1 packed') !== -1,
-      'and what the checklist actually holds (got ' + manual.slice(0, 400) + ')');
-    t.assert(manual.indexOf('Already added') === -1, 'without claiming the plan wrote them');
+    t.assert(/class="hnp-pack-chip is-manual"[^>]*>MANUAL</.test(manual.html), 'MANUAL states its mode');
+    t.assert(manual.section.indexOf('In your checklist · 2 of 3 · 1 packed') !== -1,
+      'and what the checklist actually holds (got ' + manual.section.slice(0, 400) + ')');
+    t.assert(manual.section.indexOf('Already added') === -1, 'without claiming the plan wrote them');
 
     // With the WRITE half on the bridge, the chip is a CONTROL (user report:
     // "is not interactive I can't change from AUTO to manual").
@@ -3419,11 +3424,68 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'the consumable rows are `.hnp-row` rows like the picks above them');
     t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<\/span><span class="hnp-row-acts">/.test(html),
       'icon, name, then the controls in `.hnp-row-acts` \u2014 nothing nested differently');
-    // The mode chip belongs to the section it governs: in its head, not
-    // floating after the buttons it describes.
-    const headSlice = html.slice(packAt, html.indexOf('</div>', packAt));
-    t.assert(headSlice.indexOf('data-hnp-pack-mode') !== -1,
-      'and the AUTO/MANUAL chip sits in that section\u2019s head');
+    // The mode chip belongs to the CARD, not to either section: it governs the
+    // meals too, so it sits on the head line above both.
+    const cardAt2 = html.indexOf('hnp-card--chosen');
+    const chipAt = html.indexOf('data-hnp-pack-mode');
+    t.assert(cardAt2 !== -1 && chipAt > cardAt2 && chipAt < mealsAt,
+      'and the AUTO/MANUAL chip sits on the card head, above both sections');
+    t.assert(html.slice(packAt, packAt + 400).indexOf('hnp-pack-chip') === -1,
+      'with no second copy inside the section it governs');
+  });
+
+  tester.group('AUTO keeps the MEALS in the pack too, not only the derived rows', (t) => {
+    // User: "AUTO/manual should affect the meal rows as well … in this way if
+    // AUTO we add them to the gear pack automatically as well." The chip
+    // governs the whole card, so a pick made in AUTO is written through the
+    // same pack seam as a derived row — and MANUAL writes nothing.
+    const ROWS = [
+      { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const added = [];
+    const mkPanel = (mode) => loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({ u_pack: 1 }), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow(o) { added.push(o); return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState(rows) { return { mode, total: rows.length, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows() { return { changed: true }; },
+        },
+      },
+    });
+    const pressInc = (slot) => slot.clickHandler({
+      target: { closest: (sel) => (sel === '[data-hnp-inc]' ? { getAttribute: () => 'u_pack' } : null) },
+    });
+
+    const auto = mkPanel('AUTO');
+    const autoSlot = mkSlot();
+    auto.api.mount(autoSlot);
+    t.assert(added.length === 0, 'painting the card writes nothing');
+    pressInc(autoSlot);
+    t.assert(added.length === 1 && added[0].name === 'Pack curry' && added[0].grams === 600,
+      'a pick made in AUTO lands in the pack (got ' + JSON.stringify(added) + ')');
+
+    added.length = 0;
+    const manual = mkPanel('MANUAL');
+    const manualSlot = mkSlot();
+    manual.api.mount(manualSlot);
+    pressInc(manualSlot);
+    t.assert(added.length === 0, 'MANUAL leaves the checklist to the user');
+
+    // Flipping MANUAL → AUTO adopts the meals already picked (and the derived
+    // rows go through the pack's own reconcile, as before).
+    added.length = 0;
+    const flip = mkPanel('MANUAL');
+    const flipSlot = mkSlot();
+    flip.api.mount(flipSlot);
+    flipSlot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack-mode]' ? { getAttribute: () => 'AUTO' } : null) } });
+    t.assert(added.length === 1 && added[0].name === 'Pack curry',
+      'switching AUTO on packs every meal picked for the trip (got ' + JSON.stringify(added) + ')');
   });
 
   tester.group('once the checklist holds every row the strip states it instead of offering the write', (t) => {
@@ -3574,13 +3636,15 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
   tester.group('MANUAL lets the user tune the plan\u2019s amounts before they land in the pack', (t) => {
     // The full planner could tune Water Carry / Food Rations / Electrolyte Tabs
     // before they reached the checklist; this panel could not, so the plan's
-    // figure was the only one it could ever write (user request). The amounts
-    // are the HUMAN share — the animals' rows follow their own weight and trip.
+    // figure was the only one it could ever write (user request). Every row has
+    // its OWN key — the animals' too (user: "let me adjust the pet and pet
+    // food") — so a hand on one row never rescales another.
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
       { name: 'Food Rations 0.76kg', item: 'Food Rations', weight: 760, category: 'Cook & Hydration', sub: 'Food', _derivedHydration: true, _hydKey: 'food' },
       { name: 'Electrolyte Tabs x5', item: 'Electrolyte Tabs', weight: 25, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'electrolytes' },
       { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, category: 'Companion', sub: 'Dog Gear', _derivedHydration: true, _hydKey: 'petWater' },
+      { name: 'Pet Food 0.12kg', item: 'Pet Food', weight: 120, category: 'Companion', sub: 'Dog Gear', _derivedHydration: true, _hydKey: 'petFood' },
     ];
     const synced = [];
     const mkBridge = (mode) => ({
@@ -3633,8 +3697,8 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'with its value and \u2212/+ pair in .hnp-row-acts, using the shared stepper');
     t.assert(html.indexOf('class="hnp-pack-adj-btns"') === -1 && html.indexOf('class="hnp-pack-adj-ico"') === -1,
       'and no second control language of its own');
-    t.assert(html.indexOf('data-hnp-adj="petWater"') === -1,
-      'the animals\u2019 rows are the plan\u2019s: a hand on the human carry must not rescale the dog\u2019s water');
+    t.assert(html.indexOf('data-hnp-adj="petWater"') !== -1 && html.indexOf('data-hnp-adj="petFood"') !== -1,
+      'the animals\u2019 rows are the user\u2019s too ("let me adjust the pet and pet food"), each on its OWN key');
     t.assert(html.indexOf('data-hnp-pack-sync="1"') !== -1 && /Add \d+ to gear checklist/.test(html),
       'and one action writes them, naming how many are actually missing (got '
         + (html.match(/Add \d+ to gear checklist/) || ['no count label'])[0] + ')');
@@ -3667,6 +3731,18 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(water && water.weight === 3100, 'and weighing what that amount weighs');
     const pet = sent.find((r) => r.name && r.name.indexOf('Pet Water') === 0);
     t.assert(pet && pet.name === 'Pet Water 0.6L', 'while the animals\u2019 row is unchanged');
+
+    // …and a stepper on a PET row moves only that row: the animals' amounts are
+    // the user's too (user request), through the same −/+ and the same rename.
+    press(manual.slot, 'petWater', 1);
+    const petStep = manual.api.getContent();
+    t.assert(petStep.indexOf('3.1 L') !== -1, 'the human carry stays where the user put it');
+    t.assert(/hnp-row-name">Pet Water<\/span><span class="hnp-row-acts"><span class="hnp-pack-adj-val" aria-live="polite">0\.7 L</.test(petStep),
+      'the press moves the dog\u2019s water on its own row (got ' + packSec(petStep).slice(0, 700) + ')');
+    clickAttr(manual.slot, '[data-hnp-pack-sync]', 'data-hnp-pack-sync', '1');
+    const sentPet = (synced[1] || []).find((r) => r.name && r.name.indexOf('Pet Water') === 0);
+    t.assert(sentPet && sentPet.name === 'Pet Water 0.7L' && sentPet.weight === 700,
+      'and the pack is handed the pet row at that amount (got ' + JSON.stringify((synced[1] || []).map((r) => r.name)) + ')');
   });
 
   // ── The strip, the note and the bulk action state what is TRUE ───────────

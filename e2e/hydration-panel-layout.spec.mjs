@@ -716,15 +716,17 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(strip, 'the verdict is on the picks card').toBeVisible();
     await expect(strip).toContainText('Carried with the pack');
     await expect(strip.locator('.hnp-row--pack').first()).toContainText('Water Carry');
-    await expect(strip.locator('.hnp-pack-chip')).toHaveText('AUTO');
+    // The chip is on the CARD HEAD, not in the section: AUTO governs the meals
+    // above as well (a pick made in AUTO lands in the pack too).
+    const chip = page.locator('.hnp-card--chosen > .hnp-card-head [data-hnp-pack-mode]');
+    await expect(chip, 'the mode sits on the card head, above both sections').toHaveText('AUTO');
+    await expect(strip.locator('.hnp-pack-chip'), 'with no second copy in the section').toHaveCount(0);
     await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'))
       .toContainText(/Already added · \d of 3 packed/);
 
-    // The chip is a CONTROL (user request: it was a label that could not switch
+    // It is a CONTROL (user request: it was a label that could not switch
     // anything). It flips the mode through the pack's own seam and persists the
     // choice on the owner's key — not a second copy of the state.
-    const chip = strip.locator('[data-hnp-pack-mode]');
-    await expect(chip).toHaveText('AUTO');
     await expect(chip).toHaveAttribute('aria-pressed', 'true');
     await chip.click();
     await expect(chip).toHaveText('MANUAL');
@@ -733,6 +735,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       'the choice is persisted on GearPackCore\u2019s own key').toBe('MANUAL');
     await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'), 'the verdict follows the mode')
       .toContainText(/In your checklist/);
+
+    // …and AUTO covers the MEALS too (user: "if AUTO we add them to the gear
+    // pack automatically as well"): switching it back on writes the picks.
+    await chip.click();
+    await expect(chip).toHaveText('AUTO');
+    const packedNames = await page.evaluate(() =>
+      Object.keys(JSON.parse(localStorage.getItem('td_gear_checklist') || '{}')));
+    expect(packedNames.some((n) => /Overnight oats/.test(n)),
+      'the meal picked for this trip is in the checklist (got ' + JSON.stringify(packedNames) + ')').toBe(true);
   });
 
   test('the plan scopes to cold-soak or hot, and each row says which', async ({ page }) => {
