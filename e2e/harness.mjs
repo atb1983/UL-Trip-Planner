@@ -280,6 +280,16 @@ app.post('/api/rpc', (req, res) => {
     favStore.items = favStore.items.filter((p) => p.id !== id);
     return res.json({ result: { success: true, persisted: favStore.items.length < before, id } });
   }
+  if (method === 'getLastMissionState') {
+    // The dashboard calls this on EVERY boot (DashboardController, before the
+    // shell hydrates). Without a stub the generic `error` body below was the
+    // answer, and the client treats an `error` payload as fatal: it mounted the
+    // "Something went wrong" overlay over the whole shell, so any spec that
+    // spent a second reading a widget first then had its rail click intercepted
+    // by that overlay. The no-trip shape is what the server itself returns when
+    // there is no stored state, so nothing here invents a state to test.
+    return res.json({ result: { params: { weatherMode: 'live' }, result: { weather: null, briefing: null } } });
+  }
   if (method === 'getPluginTiers') {
     // Plausible tier list so the rail renders its canonical tabs. The real
     // server derives this from PLUGIN_TIERS (src/utils/Config.mjs); the

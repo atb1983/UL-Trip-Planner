@@ -521,6 +521,12 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-sec-cap{margin:6px 0 2px;padding-left:2px;color:#fbbf24;font:850 8.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
 .hnp-sec-note{margin-top:6px;color:var(--text-primary,#f8fafc);font:750 10.5px/1.35 Inter,system-ui,sans-serif}
 .hnp-sec-note--muted{color:var(--text-tertiary,#64748b);font-weight:600;font-size:10px;opacity:.8}
+/* The verdict and the way into the pack are ONE pair on ONE line (user: "the
+   status and the button could be side by side?"). The row is a single flex
+   line whose items share a 32px box and a 3px top margin, so the two tops land
+   on the same pixel — a 4px height difference read as two stacked rows. They
+   wrap only when the panel is narrower than the pair, which is the honest
+   fallback for a 320px sheet. */
 .hnp-sec-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px}
 .hnp-sec-acts>.hnp-pack-action{margin-top:3px}
 .hnp-sec-acts>.hnp-pack-open{margin-top:3px;margin-left:0}
@@ -548,7 +554,9 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-pack-adj-btn::before{content:'';position:absolute;inset:-6px;border-radius:10px}
 /* MANUAL's one write: the same emerald "this puts something in the pack" tone
    the full planner's Add button uses. */
-.hnp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:8px 11px;min-height:36px;border-radius:8px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+/* Same box as `.hnp-pack-open` beside it: the pair shares one baseline, one
+   height and one radius, so the row reads as two halves of one control group. */
+.hnp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:6px;padding:6px 10px;min-height:32px;border-radius:8px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
 .hnp-pack-action:hover{background:rgba(52,211,153,.24)}
 .hnp-pack-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* The way to SEE the list the strip states a verdict about: a quiet ghost
