@@ -954,6 +954,18 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     t.assert(/grid-row:1 \/ span 2/.test(rule(sel)) && /align-self:center/.test(rule(sel)),
       sel + ' spans both lines and centers against the whole card (got ' + rule(sel) + ')');
   });
+  // COMPACT card (user: too much gap between the name line and the facts line).
+  // The name line no longer reserves 44px of its own: the controls below keep
+  // the 44px floor, and the select strip is 30px tall across the whole copy
+  // column — over WCAG 2.5.8's 24px minimum — so shrinking it costs no reach.
+  t.assert(/min-height:30px/.test(rule('hnp-idea-main')),
+    'the name line is 30px, so the facts do not float a 44px band below the name (got ' + rule('hnp-idea-main') + ')');
+  ['hnp-idea-pick', 'hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
+    t.assert(/44px/.test(rule(sel)),
+      sel + ' keeps its 44px control height — the row\u2019s touch floor moves there, not away');
+  });
+  t.assert(/gap:3px/.test(rule('hnp-idea-row')) && /gap:2px/.test(rule('hnp-idea-copy')),
+    'and both vertical gaps are tightened to match');
   t.assert(/grid-column:2;grid-row:1/.test(rule('hnp-idea-main')),
     'the meal name owns line 1 of the copy column');
   t.assert(/grid-row:2/.test(rule('hnp-idea-meta')),
