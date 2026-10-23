@@ -2577,23 +2577,158 @@
     } catch (_) { return null; }
   }
 
+  // ── "Adjust before adding" — the panel's own stepper state ───────────────
+  // The full planner lets the user tune Water Carry / Food Rations / Electrolyte
+  // Tabs before they land in the checklist; this panel had the sync VERDICT but
+  // no way to change the amounts, so the plan's number was the only one it could
+  // ever write (user request). The values are per-surface session state, not a
+  // new storage key: they are an edit made in the moment before a write, and the
+  // rows they produce are the persisted thing (the checklist owns those).
+  //
+  // Keys mirror the engine's own `_hydKey` names (water / food / electrolytes)
+  // with `tabs` as the stepper's label for the last one.
+  var _packAdjust = { water: null, food: null, tabs: null };
+  var _ADJUST_STEPS = { water: 0.25, food: 0.1, tabs: 1 };
+
+  function _adjustKeyForRow(row) {
+    var k = row && row._hydKey;
+    if (k === 'water') return 'water';
+    if (k === 'food') return 'food';
+    if (k === 'electrolytes') return 'tabs';
+    return null;
+  }
+
+  /** The amount a row's name states, as a number (null when it states none). */
+  function _rowAmount(row) {
+    var key = _adjustKeyForRow(row);
+    if (!key) return null;
+    if (key === 'water') return Number(row && row.weight) / 1000 || 0;
+    if (key === 'food') return Number(row && row.weight) / 1000 || 0;
+    return Math.round(Number(row && row.weight) / 5) || 0;
+  }
+
+  /**
+   * The rows the pack will be asked for, with the user's adjustments applied.
+   *
+   * The NAME carries the amount ("Water Carry 2.8L"), so an adjusted row is a
+   * renamed row — the pack's own vocabulary, not a new field. Everything else
+   * (`item`, category, subcategory) is carried through untouched, so the row
+   * still files where the engine put it. Pet rows are never in `_packAdjust`,
+   * so they only ever change when the plan does.
+   */
+  function _adjustedDerivedRows(planRows) {
+    var rows = planRows || _derivedPackRows();
+    if (!rows) return null;
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row) continue;
+      var key = _adjustKeyForRow(row);
+      var value = (key && _packAdjust[key] != null) ? Number(_packAdjust[key]) : null;
+      // `item` is the row's base label — the name without its amount. Without it
+      // the amount cannot be restated ("Water Carry 1.0L 1.3L"), so the row is
+      // left exactly as the engine wrote it.
+      var item = String(row.item || '');
+      if (!key || !item || value == null || !isFinite(value) || value <= 0) { out.push(row); continue; }
+      var copy = {};
+      for (var k in row) {
+        if (Object.prototype.hasOwnProperty.call(row, k)) copy[k] = row[k];
+      }
+      if (key === 'tabs') {
+        var tabsN = Math.round(value);
+        copy.name = item + ' x' + tabsN;
+        copy.weight = tabsN * 5;
+      } else {
+        var fmt = key === 'water' ? value.toFixed(1) + 'L' : value.toFixed(2) + 'kg';
+        copy.name = item + ' ' + fmt;
+        copy.weight = Math.round(value * 1000);
+      }
+      out.push(copy);
+    }
+    return out.length ? out : null;
+  }
+
+  /** The stepper value: the user's own figure, or the plan's (the human share). */
+  function _adjustValueFor(key, planRows) {
+    if (_packAdjust[key] != null) return Number(_packAdjust[key]);
+    var rows = planRows || _derivedPackRows() || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (_adjustKeyForRow(rows[i]) === key) return _rowAmount(rows[i]);
+    }
+    return 0;
+  }
+
+  function _fmtAdjustValue(key, value) {
+    if (key === 'water') return Number(value).toFixed(1) + ' L';
+    if (key === 'food') return Number(value).toFixed(2) + ' kg';
+    return Math.round(value) + ' tabs';
+  }
+
+  /**
+   * "Adjust before adding" — the same three steppers the full planner has.
+   *
+   * The planner could tune the amounts before they landed in the checklist and
+   * this panel could not, so the plan's figure was the only one it could ever
+   * write (user request). The rows are the HUMAN share (the animals' water and
+   * food follow their own weight and trip, so a hand on the human carry must not
+   * rescale what the dog drinks), which is why they are named one by one here
+   * rather than derived from the row list: the pet rows are the plan's.
+   *
+   * Buttons carry the amount's own name in their label ("Increase Water
+   * Carry"), never a bare +/−, and each row's value is a live region so a
+   * stepping press is announced rather than silently repainting.
+   */
+  function _packAdjustHtml(planRows) {
+    var steps = ['water', 'food', 'tabs'];
+    var labels = {
+      water: _t('widget.gearPack.waterCarry', 'Water Carry'),
+      food: _t('widget.gearPack.foodRations', 'Food Rations'),
+      tabs: _t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs')
+    };
+    var icons = { water: '💧', food: '🍎', tabs: '🧂' };
+    var html = '<div class="hnp-pack-adjust"><div class="hnp-pack-adjust-title">'
+      + _esc(_t('widget.hydration.packAdjustTitle', 'Adjust before adding')) + '</div>';
+    for (var i = 0; i < steps.length; i++) {
+      var key = steps[i];
+      var label = labels[key];
+      var value = _adjustValueFor(key, planRows);
+      if (!(value > 0)) continue;
+      var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
+      var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
+      html += '<div class="hnp-pack-adj-row" data-hnp-adj="' + key + '">'
+        + '<span class="hnp-pack-adj-ico" aria-hidden="true">' + icons[key] + '</span>'
+        + '<span class="hnp-pack-adj-label">' + _esc(label) + '</span>'
+        + '<span class="hnp-pack-adj-val" data-hnp-adj-val="' + key + '" aria-live="polite">'
+        + _esc(_fmtAdjustValue(key, value)) + '</span>'
+        + '<span class="hnp-pack-adj-btns">'
+        + '<button type="button" class="hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
+        + '<button type="button" class="hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="1" aria-label="' + _esc(inc) + '">+</button>'
+        + '</span></div>';
+    }
+    return html + '</div>';
+  }
+
   /**
    * The "Gear Pack sync" verdict for those rows, stated on the picks card: the
    * mode, what the checklist holds and what is ticked.
    *
-   * It is a READER. The mode and its toggles live in the full planner, which
-   * owns this strip; a control here would be a second writer of a switch whose
-   * state this card only mirrors. The verdict itself is
-   * `gearPackPlanSyncState`, read through the pack's published bridge — it used
-   * to read `window.GearPackCore`, which nothing publishes, so the strip never
-   * painted at all (the same dead dependency that made "Add to pack" do
-   * nothing).
+   * The verdict itself is `gearPackPlanSyncState`, read through the pack's
+   * published bridge — it used to read `window.GearPackCore`, which nothing
+   * publishes, so the strip never painted at all (the same dead dependency that
+   * made "Add to pack" do nothing). The mode chip and the MANUAL steppers are
+   * the two controls; both write through that bridge, never to a checklist key.
    */
   function _panelPackSyncHtml() {
     try {
       var bridge = _packBridge();
       if (!bridge || typeof bridge.planSyncState !== 'function') return '';
-      var rows = _derivedPackRows();
+      // ONE engine pass per paint: the plan's rows are read once and the two
+      // views (the plan's own amounts, the adjusted names) are derived from it.
+      var planRows = _derivedPackRows();
+      // The rows the user sees are the ones the strip states a verdict about, so
+      // an adjusted amount is named here too — otherwise the strip would count
+      // "present" against a row nobody is being shown.
+      var rows = _adjustedDerivedRows(planRows);
       if (!rows) return '';
       // No active trip: the strip is a verdict about a PACK for a real trip,
       // not for a scenario the user is simulating. With no created trip the
@@ -2630,12 +2765,27 @@
         'Gear Pack sync mode: {mode}. Click to switch to {next}.')
         .replace('{mode}', auto ? 'AUTO' : 'MANUAL')
         .replace('{next}', auto ? 'MANUAL' : 'AUTO');
+      // MANUAL is the user's own list, so the plan's rows land only when they
+      // say so — the same shape the full planner has (steppers, then one Add
+      // button). AUTO keeps the list in step already, so neither is offered
+      // there: two ways to write the same rows would be two places to disagree.
+      var canSync = !auto && typeof bridge.syncPlanRows === 'function';
+      var adjustHtml = canSync ? _packAdjustHtml(planRows) : '';
+      var addHtml = canSync
+        ? '<button type="button" class="hnp-pack-action" data-hnp-pack-sync="1"'
+          + ' title="' + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '"'
+          + ' aria-label="' + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '">'
+          + '<span aria-hidden="true">➕</span> '
+          + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '</button>'
+        : '';
       return '<div class="hnp-pack-sync">'
         + '<span class="hnp-pack-ico" aria-hidden="true">🎒</span>'
         + '<span class="hnp-pack-main">'
         + '<span class="hnp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</span>'
         + '<span class="hnp-pack-rows">' + _esc(names.join(' · ')) + '</span>'
         + '<span class="hnp-pack-note">' + _esc(line) + '</span>'
+        + adjustHtml
+        + addHtml
         + '</span>'
         + (canFlip
           ? '<button type="button" class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" data-hnp-pack-mode="' + (auto ? 'MANUAL' : 'AUTO') + '"' +
@@ -4733,14 +4883,68 @@
         refresh();
         return;
       }
+      // "Adjust before adding" — the stepper holds the amount the user chose;
+      // the checklist is written only by the Add button beside it (or by AUTO),
+      // so a half-tuned figure never lands in the pack. Bounds match the
+      // planner's: a row cannot be stepped below a positive amount, and the tabs
+      // row is whole tabs.
+      var adjBtn = target.closest ? target.closest('[data-hnp-adj][data-hnp-adj-dir]') : null;
+      if (adjBtn) {
+        var adjKey = adjBtn.getAttribute('data-hnp-adj');
+        var adjDir = Number(adjBtn.getAttribute('data-hnp-adj-dir')) || 0;
+        if (adjKey && _adjustValueFor(adjKey) >= 0 && adjDir) {
+          var adjStep = _ADJUST_STEPS[adjKey] || 1;
+          var adjStart = _adjustValueFor(adjKey);
+          // Quantised to the precision the ROW NAME states (1 decimal for litres,
+          // 2 for kilograms, whole tabs), so the figure on screen, the row's name
+          // and the grams the pack receives are one number — a 0.25 L step that
+          // named "1.3L" but weighed 1250 g would be three answers to one question.
+          var adjScale = adjKey === 'tabs' ? 1 : (adjKey === 'water' ? 10 : 100);
+          var adjNext = Math.round(Math.round((adjStart + adjDir * adjStep) * 100) / 100 * adjScale) / adjScale;
+          var adjMin = adjKey === 'tabs' ? 1 : (adjKey === 'water' ? 0.1 : 0.01);
+          _packAdjust[adjKey] = Math.max(adjMin, adjNext);
+          refresh();
+        }
+        return;
+      }
+      // MANUAL's Add: hand the rows AS ADJUSTED to the pack's reconcile, which
+      // renames an unticked row to the new amount instead of adding a second one
+      // (a derived row's amount is part of its name). Ticked rows are never
+      // rewritten there — the pack reports that conflict rather than resolving it.
+      var syncBtn = target.closest ? target.closest('[data-hnp-pack-sync]') : null;
+      if (syncBtn) {
+        var syncBridge = _packBridge();
+        var syncRows = _adjustedDerivedRows() || [];
+        var wrote = (syncBridge && typeof syncBridge.syncPlanRows === 'function')
+          ? syncBridge.syncPlanRows(syncRows.map(function (r) {
+              return {
+                name: r && r.name,
+                item: r && r.item,
+                weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
+                category: r && r.category,
+                sub: r && r.sub,
+              };
+            }))
+          : null;
+        if (typeof window.globalShowToast === 'function') {
+          var wroteAny = !!(wrote && wrote.changed);
+          window.globalShowToast(wroteAny
+            ? '✓ ' + _t('panel.hydrationNutrition.packSyncedToast', 'Gear checklist updated with the plan’s amounts')
+            : _t('panel.hydrationNutrition.packSyncedNone', 'Your gear checklist already matches the plan.'),
+          wroteAny ? 'success' : 'info');
+        }
+        refresh();
+        return;
+      }
       // The Gear Pack sync chip: flip AUTO ⇄ MANUAL through the pack's own
       // seam. AUTO also asks it to add the plan's derived rows, because that is
-      // what AUTO promises; MANUAL only records the choice.
+      // what AUTO promises; MANUAL only records the choice. The rows handed over
+      // are the ADJUSTED ones, so a figure tuned in MANUAL is what AUTO adopts.
       var modeBtn = target.closest('[data-hnp-pack-mode]');
       if (modeBtn) {
         var nextMode = modeBtn.getAttribute('data-hnp-pack-mode') === 'MANUAL' ? 'MANUAL' : 'AUTO';
         var modeBridge = _packBridge();
-        var modeRows = _derivedPackRows() || [];
+        var modeRows = _adjustedDerivedRows() || [];
         var applied = null;
         if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
           applied = modeBridge.setPlanMode(nextMode, modeRows.map(function (r) {
