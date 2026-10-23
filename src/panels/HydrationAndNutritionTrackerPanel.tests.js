@@ -992,6 +992,13 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the sort select carries one too');
   t.assert(/hnp-plan-mode-wrap[\s\S]*hnp-plan-field-ico[\s\S]*hnp-plan-mode/.test(planPanel),
     'and so does the idea-source control');
+  // ORDER, pinned: the broadest scope first, then the constraint, then the two
+  // fields that arrange what is left (user request: "I'm not sure if the order
+  // is right … we have like 4 components with different pills").
+  t.assert(planPanel.indexOf('hnp-plan-mode-wrap') < planPanel.indexOf('hnp-seg--fuel')
+    && planPanel.indexOf('hnp-seg--fuel') < planPanel.indexOf('hnp-plan-search-wrap')
+    && planPanel.indexOf('hnp-plan-search-wrap') < planPanel.indexOf('hnp-plan-sort-wrap'),
+    'the toolbar reads scope → constraint → search → sort');
 
   // Switching is IN PLACE: the strip moves aria-selected + tabindex and the
   // panels swap `hidden`, so the reader keeps their scroll position.
