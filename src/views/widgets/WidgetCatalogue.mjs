@@ -232,14 +232,16 @@
     label: 'Hydration & Nutrition', icon: '💧', accent: '#3b82f6',
     category: 'activity', type: 'grid',
     desc: 'Daily water target, electrolytes, and calorie estimate for your next trip.',
-    // Owning plugin is weather — the hydration surface (slot-hydration) is
-    // declared under weather in fixtures/plugin-surfaces.json5 +
-    // PluginCatalog.generated.html (slot-water-radar-at is MAP-owned — it is
-    // the route water surface, so it lives under the In-App Map plugin). The
-    // registry's _pluginUnavailable gate fails CLOSED for unknown plugin ids
-    // (globalIsPluginEnabled returns false when pluginList has no match), so
-    // a stale 'hydration' id silently gated both widgets off every surface.
-    pluginId: 'weather', tier: 'pro', galleryFeatured: true,
+    // Owning plugin is `hydrationNutrition` — the SAME owner its own catalogue
+    // entry above states for slot-hydration, and the plugin
+    // fixtures/plugin-surfaces.json5 declares for both hydration slots (and for
+    // the rail tab and the planner panel) since 2026-10. This meta said
+    // 'weather', which is what put "Weather plugin" under the meal planner's
+    // sheet: the footer resolves a panel's owner through the widget registry.
+    // The dependency is unchanged and stated below — the estimate reads the
+    // forecast, so a weather refresh still repaints it, and `hydrationNutrition`
+    // itself REQUIRES weather, so switching the forecast off still hides it.
+    pluginId: 'hydrationNutrition', tier: 'pro', galleryFeatured: true,
     // Dependency-refresh rule: this widget reads live weather data, so it
     // must re-render when the weather plugin refreshes or toggles.
     dependsOn: ['weather']

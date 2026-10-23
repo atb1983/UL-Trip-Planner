@@ -738,6 +738,57 @@ function mkInspector() {
   };
 }
 
+tester.group('a picked row states whether its ingredients are already on the shelf', (t) => {
+  // User request: "add a little indicator (green) if we got all the ingredients,
+  // or gray if not" on the picked rows. The read is the SAME `_mealPantry` the
+  // idea rows' chip uses, so the two surfaces cannot answer differently.
+  const pickRows = (pantry) => {
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; }, getPantry() { return pantry; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    return String(slot.innerHTML);
+  };
+  // mkMealPlanner lists the meal's lines as Rolled oats + Almonds, and the
+  // store normalises a line by lower-casing it.
+  const full = pickRows({ 'rolled oats': true, almonds: true });
+  t.assert(/class="hnp-row-ready is-ready"/.test(full),
+    'a picked meal whose every line is on the shelf carries the green indicator');
+  t.assert(full.indexOf('All in your cupboard') !== -1,
+    'and the row states the same words the idea chip uses');
+
+  const short = pickRows({ 'rolled oats': true });
+  t.assert(/class="hnp-row-ready"/.test(short) && short.indexOf('hnp-row-ready is-ready') === -1,
+    'one missing line makes it grey — the dot is only green when the whole meal is makeable');
+  t.assert(short.indexOf('1 to buy') !== -1, 'and it says how many are still to buy');
+
+  // No ingredient lines = no claim: the dot is absent rather than painted grey.
+  const noLines = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: Object.assign(mkMealPlanner(), { mealText() { return []; } }),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled() { return true; },
+    },
+  });
+  const noLinesSlot = mkSlot();
+  noLines.api.mount(noLinesSlot);
+  t.assert(String(noLinesSlot.innerHTML).indexOf('hnp-row-ready') === -1,
+    'a meal with no ingredient lines carries no dot at all');
+
+  // Decoration for AT: the meaning lives in the select button's label.
+  t.assert(/aria-label="Show details for Oats &amp; nuts · All in your cupboard"/.test(full),
+    'the row\u2019s accessible name states the readiness in words');
+});
+
 tester.group('a picked row opens the meal in the RIGHT INSPECTOR (sub-panel), not in the sheet', (t) => {
   const inspector = mkInspector();
   const { api } = loadPanel({
@@ -786,6 +837,21 @@ tester.group('a picked row opens the meal in the RIGHT INSPECTOR (sub-panel), no
   t.assert(/data-hnp-pack="oat"/.test(pane), 'the pane can send the meal to the pack');
   t.assert(pane.indexOf('data-hnp-select-close') === -1,
     'no second close control — the sub-panel head owns Close');
+
+  // The pane opens with the LIST ROW'S meta, in the same chips (user: the
+  // details "need to have the meta … we currently have the elements but are a
+  // bit dull", where the lead was one grey sentence). The old sentence must be
+  // gone: one fact, one shape.
+  t.assert(pane.indexOf('hnp-details-chips') !== -1,
+    'the pane\u2019s lead is a chip row, not a grey sentence');
+  t.assert(pane.indexOf('>Breakfast<') !== -1, 'the slot is its own chip');
+  t.assert(pane.indexOf('hnp-idea-cook') !== -1, 'the cook mode reuses the row\u2019s chip');
+  // The trait/band chips are the SAME builder the rows use, pinned where they
+  // exist: the rich-library group below opens a meal that carries tags.
+  t.assert(/\d+ kcal · \d+ g/.test(pane),
+    'the per-serving kcal/grams ride on the meta line too');
+  t.assert(pane.indexOf('Cold meal') === -1,
+    'the plain "Breakfast · Cold meal" sentence is gone — the chips say it');
 });
 
 tester.group('the sub-panel\u2019s own buttons write through the panel (not a dead overlay)', (t) => {
@@ -4141,7 +4207,10 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'm_light' } : null) } });
     // The shell owns the pane body: the panel hands it `props.html`.
     const detail = inspector.opened.length ? String((inspector.opened[0].opts.props || {}).html || '') : '';
-    t.assert(detail.indexOf('data-hnp-detail-traits="1"') !== -1, 'the detail pane carries the trait line');
+    // The pane lists every trait as a CHIP (the row could only show two). One
+    // shape everywhere: the count that used to be a "+n" here is spelled out.
+    t.assert(detail.indexOf('hnp-details-chips') !== -1, 'the detail pane carries the meta chips');
+    t.assert(detail.indexOf('is-more') === -1, 'and no "+n" — the pane has room for all of them');
     ['Ultra light', 'Quick energy', 'One hand', 'Cold soak'].forEach((label) => {
       t.assert(detail.indexOf(label) !== -1, 'the pane lists ' + label);
     });

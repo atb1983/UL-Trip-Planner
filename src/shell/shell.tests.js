@@ -5543,7 +5543,8 @@ async function runTests() {
         __WIDGET_PLUGIN_LABELS: {
           weather: 'Weather', insights: 'Trip Insights', system: 'System',
           pitch: 'Pitch Guide', sky: 'Sky Map', lunar: 'Lunar Forecast',
-          celestial: 'Celestial', history: 'History'
+          celestial: 'Celestial', history: 'History',
+          hydrationNutrition: 'Hydration & Nutrition'
         },
         globalT: function (key) {
           if (!localeState.es) return key;
@@ -5618,6 +5619,20 @@ async function runTests() {
       t.assert(routedCredit && routedCredit.textContent === entry[2],
         entry[0] + ' route renders the canonical plugin label');
     });
+
+    // A PANEL that is not a widget still has an owner. The meal planner's
+    // sheet read "Weather plugin" — the tracker WIDGET's old meta, reached
+    // through the registry — while the fixture has declared its own
+    // `hydrationNutrition` plugin since 2026-10 (rail tab, both slots and this
+    // panel). The panel table is the fallback for exactly this shape.
+    i.registerPanel('hydration-and-nutrition', { mount: function (el) { el.innerHTML = 'hnp'; }, unmount: function () {} });
+    t.assert(i.mountPanel('hydration-and-nutrition') === true, 'the planner sheet mounts');
+    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'hydrationNutrition',
+      'the planner sheet credits its OWN plugin, not weather (got '
+        + (credit && credit.getAttribute('data-sheet-plugin')) + ')');
+    t.assert(credit && credit.textContent === 'Hydration & Nutrition plugin',
+      'and renders the label the gallery uses (got "' + (credit && credit.textContent) + '")');
 
     // The credit label and suffix use the shell i18n bridge too.
     localeState.es = true;
