@@ -331,6 +331,62 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
 });
 
 // ── 2. No trip: one statement, no invented targets, no second empty box ─────
+tester.group('the dashboard is the simulator; the Active Trip keeps the trip it is running', (t) => {
+  // User decision 2026-10: opened from the dashboard the planner treats the app
+  // as if it had no trip — live simulator numbers and the library — because the
+  // dashboard is where scenarios are explored, not a view of the trip under way.
+  // The store answers PER BUCKET, like the real one: a stub that returns the
+  // trip's picks for any key would hide exactly the mix this rule forbids
+  // (simulator numbers, trip picks).
+  const picksFor = (key) => (key === 'trip:1' ? { oat: 1 } : {});
+  const htmlFor = (mode) => {
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection: picksFor }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalShellMode: { currentMode: mode },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    return String(slot.innerHTML);
+  };
+
+  const dash = htmlFor('dashboard');
+  t.assert(dash.indexOf('data-hnp-sim=') !== -1,
+    'the dashboard opens on the simulator\u2019s own controls');
+  // `chosen:oat` is the marker only the PICKED rows carry (idea rows also
+  // answer `data-hnp-select`, which is why the two are not interchangeable here).
+  t.assert(dash.indexOf('data-hnp-sel-key="chosen:oat"') === -1,
+    'and does not read the created trip\u2019s picks as its plan');
+
+  const trip = htmlFor('deployed');
+  t.assert(trip.indexOf('data-hnp-sim=') === -1,
+    'the Active Trip mounts the trip\u2019s plan, not the simulator');
+
+  // A surface that states NO mode keeps the trip semantics: "planning for the
+  // active trip" is not a question a missing global may answer.
+  const noMode = (() => {
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection: picksFor }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    return String(slot.innerHTML);
+  })();
+  t.assert(noMode.indexOf('data-hnp-sim=') === -1 && noMode.indexOf('data-hnp-sel-key="chosen:oat"') !== -1,
+    'no stated surface means the trip (a panel mounted outside the shell)');
+});
+
 tester.group('no trip: the simulator derives a live plan from its own scenario', (t) => {
   const scenarios = [];
   const plans = [];

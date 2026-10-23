@@ -677,6 +677,13 @@
    */
   function _tripKey() {
     var M = _meals();
+    // THE SURFACE DECIDES FIRST. `surfaceTripKey` is the store's rule for "which
+    // bucket does this surface mean", and it reads the DRAFT — so on the
+    // dashboard it answered the created trip and the panel painted the
+    // simulator's numbers beside the trip's picks. The dashboard is the
+    // simulated surface (`_dashboardSurface`), so its bucket is the simulated
+    // one; the store's rule only speaks for surfaces that have a real trip.
+    if (_dashboardSurface()) return MOCK_TRIP_KEY;
     // The bucket rule is the STORE's (`surfaceTripKey`): the compact card and
     // its full widget name the same bucket, so a pick made here cannot be
     // invisible there. Older stores (and the panel's test doubles) only have
@@ -710,6 +717,28 @@
   }
 
   /**
+   * Is this pane on the DASHBOARD?
+   *
+   * The dashboard is the planning sandbox — the place to ask "what would this
+   * look like" — not a view of the trip that is already under way. Reading the
+   * created draft there made one card answer two questions: its numbers were
+   * the trip's, while the user was exploring scenarios (user decision 2026-10:
+   * "if we are in the dashboard … treat it as if there were no active trip, so
+   * we show the live simulator data only"). The Active Trip surface keeps the
+   * trip's own plan, picks and shopping list.
+   *
+   * Only an EXPLICIT dashboard mode triggers this. A surface that states no
+   * mode (a panel mounted outside the shell, a bundled harness) keeps the trip
+   * semantics — the answer to "which trip am I planning for" is not something
+   * this predicate may invent from a missing global.
+   */
+  function _dashboardSurface() {
+    try {
+      return !!(window.globalShellMode && window.globalShellMode.currentMode === 'dashboard');
+    } catch (_) { return false; }
+  }
+
+  /**
    * Is there a trip to plan for? The designer's own required field is the date,
    * and this panel's copy promises the targets fill in once a trip's destination
    * and DATES are set — so a date is what "a trip" means here. Without one the
@@ -717,6 +746,9 @@
    * targets next to "No trip plan yet" is the contradiction this predicate ends.
    */
   function _hasTrip() {
+    // The dashboard simulates (see `_dashboardSurface`): its plan, pile and
+    // shopping list are the SCENARIO's, never the running trip's.
+    if (_dashboardSurface()) return false;
     var d = _draft() || {};
     var M = _meals();
     if (M && typeof M.hasSurfaceTrip === 'function') {
