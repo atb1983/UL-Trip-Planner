@@ -691,6 +691,43 @@ async function runTests() {
       '…and it still says why it is there');
   });
 
+  await tester.group('a MANUAL pack gets the starters, never an ultralight trade', (t) => {
+    // User report: "if I switch from recommendations to manual, the pack advice
+    // is not updated, or at least it doesn't seem to recommend me anything."
+    // `_strategyModeDelta('ultralight')` compares RECOMMENDED with ULTRALIGHT —
+    // two lists the user is not holding — so on a manual pack it printed a
+    // trade about somebody else's list while the rows that DO answer "what this
+    // trip asks for that you lack" sat underneath it, unchanged.
+    const dom = createDom();
+    const model = (mode, over) => buildSandbox(dom, {
+      storage: { td_gear_pack_strategy: mode, td_gear_checklist: '{}' },
+    }).sb.gearPackAdviceModel(Object.assign({ starters: STARTERS_A }, over || {}));
+
+    const manual = model('manual');
+    t.assert(manual.mode === 'manual', 'the card answers the stored mode (got ' + manual.mode + ')');
+    t.assert(manual.delta === null,
+      'and states NO trade — that comparison is between two lists this pack is not holding');
+    // Grouped by category, but every starter is in there: the manual mode's own
+    // advice is what the card says instead of a trade it cannot make.
+    const starterNames = (manual.starters || []).reduce((acc, g) => acc.concat((g.items || []).map((i) => i.name)), []);
+    t.assert(starterNames.length === STARTERS_A.length
+      && STARTERS_A.every((s) => starterNames.indexOf(s.name) !== -1),
+      'what it does state is the manual mode\u2019s own advice: the starters (got '
+        + JSON.stringify(starterNames) + ')');
+
+    // The gate is about MANUAL, not about the delta being unavailable: the same
+    // host and the same pack under Recommended still answer with a comparison.
+    const rec = model('recommended');
+    t.assert(rec.mode === 'recommended' && rec.delta !== null,
+      'recommended still answers with the engine\u2019s comparison');
+
+    // A pack the forecast shuts out IS a manual pack — the host forces the mode,
+    // so the card must not describe a trade it cannot make.
+    const gated = model('recommended', { needsForecast: true });
+    t.assert(gated.mode === 'manual' && gated.delta === null,
+      'and a gated pack is manual too: no trade, no mode it cannot honour');
+  });
+
   return tester.report();
 }
 
