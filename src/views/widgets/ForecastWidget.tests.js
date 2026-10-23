@@ -819,6 +819,54 @@ async function runTests() {
     slot.dispatchClick(refreshBtn);
   });
 
+  await tester.group('the ⟳ refresh button STATES the click (busy, then done)', async (t) => {
+    // User report: "I don't see a refreshing indicator nor the Updated 22:47
+    // seems updated". A forced refresh keeps the current forecast on screen on
+    // purpose (no Loading flash), and the header stamp is the PROVIDER's reading
+    // time — so a refresh that re-read the same 3-hour block repainted the same
+    // card, and a working button was indistinguishable from a dead one.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const ctx = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
+    vm.runInContext(stripEsm(source), ctx.sandbox);
+    vm.runInContext(stripEsm(fullSrc), ctx.sandbox);
+    let resolveFetch = null;
+    let calls = 0;
+    ctx.sandbox.window.cachedRpc = function () {
+      calls++;
+      return new Promise(function (resolve) { resolveFetch = resolve; });
+    };
+    const slot = buildMockSlot();
+    ctx.sandbox.window.mountForecastFull(slot, {});
+    const callsAfterMount = calls;
+    // The first paint is the loading shell, which has no refresh button yet.
+    t.assert(callsAfterMount === 1, 'mount asks for one forecast (got ' + callsAfterMount + ')');
+    resolveFetch({ current: { temp: 18 }, days: [{ weekday: 'Mon', tempMin: 9, tempMax: 21 }], lastUpdatedRaw: Date.now() });
+    await Promise.resolve(); await Promise.resolve();
+    const btn = slot.querySelector('[data-fcf-refresh]');
+    t.assert(!!btn, 'the live card ships the refresh button');
+    t.assert(btn.getAttribute('aria-busy') === null, 'idle before the click');
+    slot.dispatchClick(btn);
+    t.assert(btn.getAttribute('aria-busy') === 'true',
+      'the click marks the button busy — the one visible answer while the fetch flies');
+    t.assert(/Refreshing forecast/.test(btn.getAttribute('aria-label') || ''),
+      'and its accessible name says what is happening (got "' + btn.getAttribute('aria-label') + '")');
+    t.assert(calls === callsAfterMount + 1, 'a refresh is a real fetch (got ' + calls + ' RPC calls)');
+    // A second click while busy must not stack a second fetch.
+    slot.dispatchClick(btn);
+    t.assert(calls === callsAfterMount + 1, 'a second click while busy is ignored (still ' + calls + ')');
+    // The landed payload installs a NEW button and states the outcome on it.
+    resolveFetch({ current: { temp: 19 }, days: [{ weekday: 'Mon', tempMin: 9, tempMax: 22 }], lastUpdatedRaw: Date.now() });
+    await Promise.resolve(); await Promise.resolve();
+    const doneBtn = slot.querySelector('[data-fcf-refresh]');
+    t.assert(!!doneBtn && doneBtn.classList.contains('is-done'),
+      'a landed refresh shows its result on the button the repaint installed');
+    t.assert(doneBtn.getAttribute('aria-busy') === null, 'and it is no longer busy');
+    t.assert(/fcf-refresh-glyph/.test(fullSrc) && /fcf-refresh-spin/.test(fullSrc),
+      'the busy state is animated (and reduced-motion turns the spin off)');
+    t.assert(/prefers-reduced-motion[\s\S]{0,160}fcf-refresh-glyph\{animation:none/.test(fullSrc),
+      'reduced motion keeps the state without the rotation');
+  });
+
   await tester.group('full widget trend curve: degree-labeled chart inside the trend shell (mockup 1:1)', (t) => {
     // The finalized mockup replaces the old unlabeled band chart with a
     // degree-labeled curve: dashed gridlines at low/mid/high with ° labels,

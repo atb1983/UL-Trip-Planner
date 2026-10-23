@@ -69,6 +69,20 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-refresh-btn{margin:0;padding:0;box-sizing:border-box;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(148,163,184,0.22);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:17px;font-weight:700;line-height:1;cursor:pointer;transition:all 0.18s ease;}'
     + '.fcf-refresh-btn:hover{color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
     + '.fcf-refresh-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
+    // ── The button's OWN states ──
+    // The ↻ did the work and said nothing: a forced refresh keeps the current
+    // forecast on screen (deliberately — no Loading flash), the re-paint replaces
+    // this very button, and the header stamp is the PROVIDER's reading time, so a
+    // successful refresh of the same 3-hour block left the card looking exactly
+    // as it did before the click (user report: "I don't see a refreshing
+    // indicator nor the Updated 22:47 seems updated"). Busy spins and refuses a
+    // second click; done states the outcome for a moment on the button the
+    // repaint installed.
+    + '.fcf-refresh-btn[aria-busy="true"]{cursor:progress;color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.45);}'
+    + '.fcf-refresh-btn[aria-busy="true"] .fcf-refresh-glyph{animation:fcf-refresh-spin 0.85s linear infinite;}'
+    + '@keyframes fcf-refresh-spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}'
+    + '.fcf-refresh-btn.is-done{color:var(--success,#10b981);border-color:rgba(16,185,129,0.5);background:rgba(16,185,129,0.10);}'
+    + '@media (prefers-reduced-motion: reduce){.fcf-refresh-btn[aria-busy="true"] .fcf-refresh-glyph{animation:none;opacity:0.6;}}'
     // ── "View on OpenWeather" footer link ──
     + '.fcf-ow-link{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;margin:4px 0 0;border:1px solid rgba(148,163,184,0.18);border-radius:8px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:10.5px;font-weight:700;text-decoration:none;cursor:pointer;transition:all 0.18s ease;}'
     + '.fcf-ow-link:hover{color:var(--text-primary,#f8fafc);border-color:rgba(6,182,212,0.4);background:rgba(6,182,212,0.08);}'
@@ -438,7 +452,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function _fcfHeaderActions() {
     return        '<button type="button" class="fcf-refresh-btn" data-fcf-refresh aria-label="' +
       _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '" title="' +
-      _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '">↻</button>';
+      _esc(_t('widget.forecastFull.refresh', 'Refresh forecast')) + '">' +
+      '<span class="fcf-refresh-glyph" aria-hidden="true">↻</span></button>';
   }
 
   // ── Day helpers ───────────────────────────────────────────────
@@ -1385,10 +1400,22 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     }
 
     // Wire the header ⟳ refresh button (user request).
+    //
+    // It states the click: a forced refresh keeps the current forecast on screen
+    // (no Loading flash), so without a busy state the only feedback was the
+    // header stamp — and that stamp is the PROVIDER's reading time, which does
+    // not move when a refresh re-reads the same 3-hour block. "Nothing happened"
+    // and "the control is dead" looked identical (user report: "I don't see a
+    // refreshing indicator nor the Updated 22:47 seems updated").
     var refreshBtn = slotEl.querySelector('[data-fcf-refresh]');
     if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
       refreshBtn.addEventListener('click', function (ev) {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        // One fetch at a time: a second click would stack a second mount and
+        // leave the first one's promise painting into a torn-down slot.
+        if (refreshBtn.getAttribute('aria-busy') === 'true') return;
+        refreshBtn.setAttribute('aria-busy', 'true');
+        refreshBtn.setAttribute('aria-label', _t('widget.forecastFull.refreshing', 'Refreshing forecast…'));
         mountForecastFull(slotEl, { forceRefresh: true });
       });
     }
@@ -1592,6 +1619,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           if (data && data.days && data.days.length > 0 && data.isDemo !== true) {
             _render(slotEl, data, homeLocation);
             slotEl.__fcfRendered = true;
+            // A refresh that landed says so, on the button the repaint just
+            // installed (`_render` replaced the busy one). Cleared by its own
+            // timer, and dropped with the slot on unmount.
+            if (props.forceRefresh) _fcfFlashRefreshed(slotEl);
             // A cache HIT is painted without a request, so a stale payload
             // must ask for its own replacement (the header now states the
             // payload's age, see _fcfDataStamp).
@@ -1611,6 +1642,34 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) {
       try { _renderFetchFailure(slotEl, homeLocation); } catch (_) { /* best-effort */ }
     }
+  }
+
+  /**
+   * A landed refresh, stated on the ⟳ for a moment.
+   *
+   * The header stamp is the provider's reading time, so it can legitimately sit
+   * still through a successful refresh; without this the successful click and the
+   * dead one are the same screen. The button returns to its idle glyph on its own
+   * timer, and the timer is stored on the SLOT so `unmountForecastFull` can drop
+   * it with the markup it was about to repaint.
+   */
+  function _fcfFlashRefreshed(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = slotEl.querySelector('[data-fcf-refresh]');
+    if (!btn) return;
+    if (typeof btn.classList === 'object' && btn.classList) btn.classList.add('is-done');
+    if (typeof btn.setAttribute === 'function') {
+      btn.removeAttribute('aria-busy');
+      btn.setAttribute('aria-label', _t('widget.forecastFull.refreshed', 'Forecast refreshed'));
+    }
+    if (slotEl.__fcfDoneTimer) { try { clearTimeout(slotEl.__fcfDoneTimer); } catch (_) {} }
+    slotEl.__fcfDoneTimer = setTimeout(function () {
+      slotEl.__fcfDoneTimer = null;
+      if (typeof btn.classList === 'object' && btn.classList) btn.classList.remove('is-done');
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-label', _t('widget.forecastFull.refresh', 'Refresh forecast'));
+      }
+    }, 2400);
   }
 
   // Refresh hook (user request): re-mounts with forceRefresh so the header
@@ -1643,6 +1702,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       slotEl.__fcfRendered = false;
       slotEl.__fcfHomeKey = null;
       slotEl.__fcfStaleRefreshFor = null;
+      if (slotEl.__fcfDoneTimer) {
+        try { clearTimeout(slotEl.__fcfDoneTimer); } catch (_) { /* best-effort */ }
+        slotEl.__fcfDoneTimer = null;
+      }
       // Drop the surface flag with the markup (a re-used slot must not inherit
       // the previous mount's trip context).
       try { delete slotEl.__fcTripAware; } catch (_) { slotEl.__fcTripAware = false; }
