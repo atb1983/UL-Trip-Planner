@@ -4319,19 +4319,15 @@
     }
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
-    // This panel IS the planner surface, so it asks the sheet for the whole
-    // width the moment it mounts — the same destination the footer's "Open
-    // full planner" reached, minus the second tap. In a ~420px rail the four
-    // target cells collapse to two columns and the three meal slots stack into
-    // one long column, which is what made the panel read as a cramped digest.
-    // The shell owns the chrome (AGENTS.md §4.4): the panel only toggles the
-    // wrapper class it was already allowed to toggle, and the sheet's own ⛶
-    // control still lets the user shrink it back. Guarded — a pre-rendered /
-    // inline mount has no sheet wrapper to widen.
-    try {
-      var shellWrap = (typeof slotEl.closest === 'function') ? slotEl.closest('.rail-sheet-wrapper') : null;
-      if (shellWrap && shellWrap.classList) shellWrap.classList.add('fullscreen');
-    } catch (_) { /* no sheet in this host — render at whatever width we have */ }
+    // Which surface this opens on is the CALLER'S decision, not the panel's
+    // (AGENTS.md §4.4 — the shell owns chrome). The dashboard rail mounts it in
+    // the right column, exactly like the Gear Closet (user request: "if we are
+    // in the dashboard and click there, we open the right panel first"); the
+    // Active Trip rail routes through `globalShowPanel`, whose branch passes
+    // `{ fullscreen: true }` and opens the full planner. The footer's "Open
+    // full planner" CTA is the way to widen from the column, and the shell's ⛶
+    // shrinks it back — so this panel adds no wrapper class of its own. That
+    // also keeps it honest in a pre-rendered/inline host with no sheet.
 
     var writing = false;
 
