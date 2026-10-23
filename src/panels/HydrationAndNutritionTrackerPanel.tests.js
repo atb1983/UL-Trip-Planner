@@ -669,14 +669,17 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'the four targets render as hero pills');
   t.assert(typeof slot.__hnpCleanup === 'function', 'and the panel leaves a cleanup seam');
   t.assert(win.HydrationAndNutritionTrackerPanel === api, 'mount and getContent come from the same published panel');
-  // The panel is the planner surface, so it opens on the full sheet instead of
-  // the ~420px rail — the four targets stayed 2x2 and the three slots stacked
-  // into one long column there (the reported crowding). It only toggles the
-  // wrapper class the shell already owns; the shell's ⛶ still shrinks it back.
-  t.assert(wrapperClasses.indexOf('fullscreen') !== -1,
-    'mount asks the sheet it sits in for the full surface');
-  t.assert(wrapperClasses.length === 1,
-    'exactly one class request (no second chrome mutation) — got ' + JSON.stringify(wrapperClasses));
+  // Which surface it opens on is the CALLER'S decision (AGENTS.md §4.4): the
+  // dashboard rail mounts it in the right column like the Gear Closet, and the
+  // Active Trip's `globalShowPanel` branch passes `{ fullscreen: true }` for the
+  // full planner. The panel therefore requests NOTHING on mount — a panel that
+  // widened itself would make the dashboard's first click skip the column the
+  // user asked for ("if we are in the dashboard and click there, we open the
+  // right panel first").
+  t.assert(wrapperClasses.indexOf('fullscreen') === -1,
+    'mount leaves the sheet\u2019s width to the caller (no self-fullscreen)');
+  t.assert(wrapperClasses.length === 0,
+    'and mutates no other chrome class — got ' + JSON.stringify(wrapperClasses));
 });
 
 /**
@@ -922,16 +925,20 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the row\u2019s facts line sits on its own grid row, aligned with the meal');
   t.assert(!/padding-left:24px/.test(rule('hnp-idea-meta')),
     'and no longer relies on a magic indent');
-  // ONE control line: the checkbox, the select button, the ＋ and the ⋯ all
-  // state the same 44px box and center inside it, so none of them can sit on a
-  // different midline (user: "the + and ... buttons aren't vertically aligned
-  // nor the checkbox button"). Content-sized boxes were the cause: a 34px main
-  // beside a 44px checkbox drifted as soon as one of them grew.
-  t.assert(/align-items:center/.test(rule('hnp-idea-row')), 'the row centers its first-line controls');
-  ['hnp-idea-pick', 'hnp-idea-main', 'hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
-    t.assert(/height:44px/.test(rule(sel)) && /align-self:center/.test(rule(sel)),
-      sel + ' shares the 44px control line (got ' + rule(sel) + ')');
+  // The CONTROLS center against the WHOLE card (user: "you are not taking into
+  // account the hnp-idea-meta when making the checkbox or the + or the ...
+  // vertically centered as expected"). They span both grid lines and center
+  // themselves, so the card's total height is the reference — not the name line,
+  // which put them above the card's own middle once the facts line existed.
+  t.assert(/align-items:center/.test(rule('hnp-idea-row')), 'the row centers its grid items');
+  ['hnp-idea-pick', 'hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
+    t.assert(/grid-row:1 \/ span 2/.test(rule(sel)) && /align-self:center/.test(rule(sel)),
+      sel + ' spans both lines and centers against the whole card (got ' + rule(sel) + ')');
   });
+  t.assert(/grid-column:2;grid-row:1/.test(rule('hnp-idea-main')),
+    'the meal name owns line 1 of the copy column');
+  t.assert(/grid-row:2/.test(rule('hnp-idea-meta')),
+    'and the facts own line 2, under the name');
   // …and the container is the CARD: one border encloses the name and the facts
   // (user request: the bottom line read as a detached paragraph under the row's
   // box). The select button is the surface-less interior, so the frame is not
@@ -959,10 +966,11 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   const unscoped = css.split('\n').filter((line) => line.trim() && !line.trim().startsWith('/*')
     && !line.trim().startsWith('*') && !line.trim().startsWith('@') && !line.includes('.hnp') && line.includes('{'));
   t.assert(unscoped.length === 0, 'no rule in this sheet is unscoped (got ' + unscoped.length + ')');
-  // The full sheet IS where the panel opens (mount adds .fullscreen), so the
-  // wide layout is the normal reading state: four targets in a row and two
-  // ideas per slot, inside a capped column. The shell keeps its chrome — the
-  // rules only describe `.hnp` inside that wrapper.
+  // Both surfaces read this one sheet: the dashboard column and the Active
+  // Trip's full planner (`globalShowPanel` passes `{ fullscreen: true }`). The
+  // wide layout is the container-query state, so it holds at full width and
+  // collapses in the rail. The shell keeps its chrome — the rules only describe
+  // `.hnp` inside that wrapper.
   // User report #2: "it feels like it is not full screen (the inner content)".
   // The content now fills the surface: no capped centred column, a plan column
   // and a trip/shopping column, and the switch keys off the panel's OWN width

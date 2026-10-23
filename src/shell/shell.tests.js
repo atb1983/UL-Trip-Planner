@@ -4585,15 +4585,17 @@ async function runTests() {
       'dashboard click handler calls globalRightInspector.mountPanel(tab.id) for panel IDs');
     t.assert(/mountPanel\(tab\.id\)/.test(railMountsSrc),
       'dashboard click handler passes tab.id to mountPanel');
-    // User request: on the DASHBOARD the Hydration & Nutrition tab opens the
-    // full planner sheet (library + picks + shopping list), not a narrow side
-    // column. It goes through globalShowPanel, whose own branch mounts it with
-    // `{ fullscreen: true }`; every other panel tab keeps its column, and the
-    // Active Trip rail (a different handler) is unchanged.
-    t.assert(/tab\.id === 'hydration-and-nutrition'[\s\S]{0,260}globalShowPanel\('hydration-and-nutrition'\)/.test(railMountsSrc),
-      'the dashboard handler routes Hydration & Nutrition through globalShowPanel (the full sheet)');
-    t.assert(!/if \(DEPLOYED_TOOL_TAB_IDS\.indexOf\(tab\.id\)[\s\S]{0,200}hydration-and-nutrition/.test(railMountsSrc),
-      'and the deployed rail\u2019s tool dispatch is not rewritten by it');
+    // User request: on the DASHBOARD the Hydration & Nutrition tab follows the
+    // GEAR CLOSET's logic — it opens the panel in the RIGHT COLUMN first, and
+    // the panel's own "⛶ Open full planner" CTA is the way to the full sheet.
+    // The Active Trip rail is the one that opens the full planner (its deployed
+    // handler routes through globalShowPanel's hydration branch). So the
+    // dashboard handler must NOT special-case the tab into a full-sheet route.
+    t.assert(!/tab\.id === 'hydration-and-nutrition'[\s\S]{0,200}globalShowPanel/.test(railMountsSrc),
+      'the dashboard handler must not shortcut Hydration & Nutrition to the full sheet');
+    const panelTabsLiteral = /const PANEL_TABS = \[([^\]]+)\]/.exec(railMountsSrc);
+    t.assert(!!panelTabsLiteral && panelTabsLiteral[1].indexOf("'hydration-and-nutrition'") !== -1,
+      'Hydration & Nutrition is a PANEL_TABS entry, so the generic mountPanel route opens its right column');
 
     // (c) Negative: non-panel dashboard tabs are NOT in the whitelist
     // (so they fall through to the existing scrollIntoView behavior).
