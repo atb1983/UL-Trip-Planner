@@ -2770,14 +2770,20 @@
       if (!(value > 0)) continue;
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
-      html += '<div class="hnp-pack-adj-row" data-hnp-adj="' + key + '">'
-        + '<span class="hnp-pack-adj-ico" aria-hidden="true">' + icons[key] + '</span>'
-        + '<span class="hnp-pack-adj-label">' + _esc(label) + '</span>'
+      // The SAME anatomy as a meal row: icon, name, then the controls in
+      // `.hnp-row-acts` with the shared `.hnp-step` −/+ pair (user: the sync rows
+      // "seem too different to .hnp-row-acts … make everything a bit more
+      // similar so it is not so disconnected"). The amount takes the servings
+      // input's place — same box, same tabular figure — so the two steppers read
+      // as one widget even though only the amount is editable here.
+      html += '<div class="hnp-row hnp-row--pack hnp-pack-adj-row" data-hnp-adj="' + key + '">'
+        + '<span class="hnp-row-ico" aria-hidden="true">' + icons[key] + '</span>'
+        + '<span class="hnp-row-name">' + _esc(label) + '</span>'
+        + '<span class="hnp-row-acts">'
         + '<span class="hnp-pack-adj-val" data-hnp-adj-val="' + key + '" aria-live="polite">'
         + _esc(_fmtAdjustValue(key, value)) + '</span>'
-        + '<span class="hnp-pack-adj-btns">'
-        + '<button type="button" class="hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
-        + '<button type="button" class="hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="1" aria-label="' + _esc(inc) + '">+</button>'
+        + '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
+        + '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + key + '" data-hnp-adj-dir="1" aria-label="' + _esc(inc) + '">+</button>'
         + '</span></div>';
     }
     return html + '</div>';
