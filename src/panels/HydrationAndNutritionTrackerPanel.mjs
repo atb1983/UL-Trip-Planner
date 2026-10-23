@@ -1662,25 +1662,13 @@
         '</select>' +
       '</label>' +
       '</div>' +
-      // ONE primary action and one disclosure. Add meal is what this strip is
-      // for; importing, exporting and wiping the library are occasional, and
-      // three quiet buttons beside the primary one competed with it for the same
-      // line. The menu is ALWAYS rendered — Import is what a user with an empty
-      // library needs most, so it cannot be hidden behind "you have meals".
-      // The hidden file input lives here so Import has something to click.
-      //
-      // Auto-fill is NOT here any more: it writes PICKS, and the picks are the
-      // "On this trip" card, so the button lives with the list it grows.
-      // ONE control for the library: the hero's ⋯ already carries import,
-      // export and print, so a second ⋯ here offered the same two files again
-      // (user request: "remove … we already have those options in the hero (…)
-      // button"). "Delete all my meals" moved up to that menu, so nothing was
-      // dropped with the duplicate.
-      '<div class="hnp-plan-acts">' +
-        '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
-          '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
-      '</div>' +
       '</div>';
+    // NO ACTION STRIP under the filters. It held "Add meal" — the same primary
+    // action the HERO already carries a few pixels above, on every tab (user
+    // request: "remove … Add meal"). Import, export, print and "Delete all my
+    // meals" live in the hero's ⋯, and Auto-fill lives on the picks card with
+    // the list it grows, so the strip is empty rather than thinner: a row of
+    // nothing but a duplicate is a row that only costs vertical space.
     // The importer's file input is NOT here: it lives at the panel's own root
     // (`_fileInputsHtml`), outside both tabpanels, so the hero's ⋯ can open it
     // from a card that is not this one. Both formats, because the FILE chooses
