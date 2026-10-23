@@ -12602,8 +12602,20 @@ async function runTests() {
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const res = sb.sandbox.window.gearPackChecklistProgress.packAll();
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    // The COUNT the advice card states, from the same subject the press packs
+    // (user report: the card promised "22 items are on your checklist" while the
+    // footer offered "21 remaining" — two numbers for one list).
+    t.assert(typeof bridge.packableCount === 'function', 'the bridge publishes the bulk write\u2019s own counts');
+    const before = bridge.packableCount();
+    t.assert(before && before.total === 5 && before.remaining === 5,
+      'the subject is the checklist (2 rows) plus the plan-derived rows this pack lists (3), never the 4-item closet or a wider universe (got '
+        + JSON.stringify(before) + ')');
+    const res = bridge.packAll();
     t.assert(res && res.changed === true, 'the bulk write still runs');
+    const after = bridge.packableCount();
+    t.assert(after && after.total === before.total && after.remaining === 0,
+      'and after the press the count it promised is fully packed (got ' + JSON.stringify(after) + ')');
     const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(stored.Tent === true && stored['Down Quilt'] === true,
       'the checklist rows the trip asks for are packed (got ' + JSON.stringify(Object.keys(stored)) + ')');

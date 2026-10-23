@@ -728,6 +728,40 @@ async function runTests() {
       'and a gated pack is manual too: no trade, no mode it cannot honour');
   });
 
+  await tester.group('the empty pack states the count the button PACKS, not the pack universe', (t) => {
+    // User report: the card said "22 items are on your checklist" while the
+    // footer beside it offered to pack "21 remaining", and the press then packed
+    // 21 — a sentence promising a row the write does not touch. The number now
+    // comes from the WRITE's own subject (`packableCount` on the pack bridge),
+    // so the promise and the press describe one list.
+    const rows = {};
+    for (let i = 1; i <= 22; i++) rows['Item ' + i] = false;
+    const dom = createDom();
+    const sandbox = buildSandbox(dom, {
+      storage: { td_gear_pack_strategy: 'manual', td_gear_checklist: JSON.stringify(rows) },
+    });
+    sandbox.sb.window.gearPackChecklistProgress = {
+      packableCount() { return { total: 21, remaining: 21 }; },
+    };
+    const m = sandbox.sb.gearPackAdviceModel({ starters: [] });
+    t.assert(m.progress.total === 22,
+      'precondition: the pack universe holds 22 rows (got ' + m.progress.total + ')');
+    t.assert(m.packable && m.packable.total === 21 && m.packable.remaining === 21,
+      'the model carries the bulk write\u2019s own subject counts');
+    const html = sandbox.sb.buildGearPackAdviceHtml(m);
+    t.assert(html.indexOf('21 items are on your checklist') !== -1,
+      'and the sentence states THAT number (got ' + (html.match(/\d+ items are on your checklist/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('22 items are on your checklist') === -1,
+      'never the universe total, which the button does not pack');
+
+    // No bridge member: the sentence keeps the pack total rather than inventing
+    // a number, so a surface outside the pack is still unambiguous.
+    delete sandbox.sb.window.gearPackChecklistProgress;
+    const fallback = sandbox.sb.gearPackAdviceModel({ starters: [] });
+    t.assert(fallback.packable === null && fallback.progress.total === 22,
+      'no count from the pack \u2192 the model says so instead of guessing');
+  });
+
   return tester.report();
 }
 
