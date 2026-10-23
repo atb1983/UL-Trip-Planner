@@ -59,6 +59,20 @@ class Tester {
 const MJS_SRC = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
 const DRAFT_KEY = 'td_shell_designer_draft';
 
+/**
+ * The picks card's SECOND section — the consumables the pack carries (Water
+ * Carry, Electrolyte Tabs, the animals' rows) — as the consolidated card renders
+ * it. It used to be a `.hnp-pack-sync` strip of its own; it is now a `.hnp-sec`
+ * inside "On this trip", so every assertion about the pack verdict reads the
+ * section rather than the card body (where the MEALS also live).
+ */
+const packSec = (html) => {
+  const at = String(html || '').indexOf('data-hnp-sec="pack"');
+  if (at === -1) return '';
+  const next = String(html).indexOf('data-hnp-sec="', at + 20);
+  return String(html).slice(at, next === -1 ? undefined : next);
+};
+
 // The shopping list's ONE derivation. The page publishes it beside MealLibrary /
 // MealPlanner before any panel mounts (the shell's module block), so the sandbox
 // gets the REAL service — a test double here would hide exactly the drift the
@@ -903,12 +917,17 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'auto-fill leads the row, so it is the first thing under an empty list');
   t.assert(/\.hnp-chosen-foot \.hnp-autofill\{[^}]*background:rgba\(139,92,246/.test(css),
     'auto-fill wears the violet assist tint (user request), not the quiet grey');
-  // The pack sync's adjustable amounts are rows, not a nested control box:
-  // their frame comes from .hnp-row and their steppers from .hnp-step, so only
-  // the caption keeps the amber "yours to choose" tint (user: the strip's rows
-  // looked disconnected from the meal rows).
-  t.assert(!/border:1px dashed/.test(rule('hnp-pack-adjust')),
-    'the adjust list draws no second dashed box inside the card');
+  // The pack sync's consumables are a SECTION of the picks card, drawn with the
+  // meal rows' own frame (.hnp-row) and the shared .hnp-step pair — one rule
+  // between the two sections, never a second dashed box or card inside the card
+  // (user: "we just need a section so we separate them from the meals … we treat
+  // them in a uniform way").
+  t.assert(/border-top:1px dashed/.test(rule('hnp-sec')),
+    'the two sections are divided by one rule, not by a second card frame');
+  t.assert(css.indexOf('.hnp-sec--meals{margin-top:0;padding-top:0;border-top:0}') !== -1,
+    'and the card\u2019s own first section is not divided from its head');
+  t.assert(css.indexOf('.hnp-pack-adjust{') === -1 && css.indexOf('.hnp-pack-adj-row{') === -1,
+    'the old adjust box has no rules left to paint');
   t.assert(css.indexOf('.hnp-pack-adj-btns') === -1 && css.indexOf('.hnp-pack-adj-ico') === -1,
     'and keeps no private stepper cluster or icon rule');
   t.assert(!/background:rgba\(251,191,36/.test(rule('hnp-pack-adj-btn')),
@@ -1284,9 +1303,9 @@ tester.group('no trip: no footer, and the library still works', (t) => {
   // No pack verdict without pack rows: there is no active trip whose derived
   // rows this card mirrors, and a no-trip scenario with no derived rows has
   // nothing to say either way.
-  t.assert(html.indexOf('hnp-pack-sync') === -1,
+  t.assert(packSec(html) === '',
     'no verdict without the pack rows the scenario derived');
-  t.assert(html.indexOf('Gear Pack sync') === -1,
+  t.assert(html.indexOf('Carried with the pack') === -1,
     'no verdict title without pack rows');
 });
 
@@ -3259,7 +3278,11 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     // button here would be a second writer of a switch this card only mirrors.
     // It also has to paint at all — it read `window.GearPackCore` (nothing
     // publishes it) and so never rendered.
-    const ROWS = [{ name: 'Water Carry 1.0L' }, { name: 'Food Rations 0.28kg' }, { name: 'Electrolyte Tabs x2' }];
+    const ROWS = [
+      { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Food Rations 0.28kg', item: 'Food Rations', weight: 280, _derivedHydration: true, _hydKey: 'food' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _derivedHydration: true, _hydKey: 'electrolytes' },
+    ];
     const seen = [];
     const mkBridge = (verdict) => ({
       addMealRow() { return { changed: true }; },
@@ -3278,15 +3301,18 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       });
       const slot = mkSlot();
       api.mount(slot);
-      const at = slot._html.indexOf('hnp-pack-sync');
-      if (at === -1) return '';
-      return slot._html.slice(at, slot._html.indexOf('hnp-pack-chip', at) + 200);
+      return packSec(slot._html);
     };
 
     const auto = mkStrip({ mode: 'AUTO', total: 3, present: 3, packed: 1, added: true });
-    t.assert(auto.indexOf('Gear Pack sync') !== -1, 'the strip paints on the picks card');
-    t.assert(auto.indexOf('Water Carry 1.0L · Food Rations 0.28kg · Electrolyte Tabs x2') !== -1,
-      'naming the rows the plan derives');
+    t.assert(auto.indexOf('Carried with the pack') !== -1, 'the section paints on the picks card');
+    t.assert(auto.indexOf('Water Carry') !== -1 && auto.indexOf('Food Rations') !== -1
+      && auto.indexOf('Electrolyte Tabs') !== -1,
+      'naming the rows the plan derives, one row each in the meal rows\u2019 frame (got ' + auto.slice(0, 500) + ')');
+    t.assert(/class="hnp-row hnp-row--pack"/.test(auto) && /class="hnp-row-name">Water Carry</.test(auto),
+      'as `.hnp-row` rows: icon, name, then the amount in the acts slot \u2014 the same anatomy as a pick');
+    t.assert(/class="hnp-pack-adj-val">1\.0 L</.test(auto),
+      'with the plan\u2019s amount stated beside the name (got ' + auto.slice(0, 600) + ')');
     t.assert(auto.indexOf('Already added · 1 of 3 packed') !== -1,
       'and the pack\u2019s own verdict (got ' + auto.slice(0, 400) + ')');
     t.assert(auto.indexOf('is-auto') !== -1 && auto.indexOf('AUTO') !== -1, 'with the mode in words');
@@ -3342,7 +3368,62 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     const bare = mkSlot();
     api.mount(bare);
-    t.assert(bare._html.indexOf('hnp-pack-sync') === -1, 'no pack bridge, no verdict');
+    t.assert(packSec(bare._html) === '', 'no pack bridge, no verdict');
+  });
+
+  tester.group('the consumables are a SECTION of the picks card, drawn with the meals\u2019 own row', (t) => {
+    // User: "why don't we move the water carry, and electro tabs … convert them
+    // as this kind of style hnp-row hnp-row--pick … we just need a section so we
+    // separate them from the meals. but we treat them in a uniform way. so let's
+    // consolidate the gear pack sync and the on this trip". One card, two
+    // sections, one row anatomy — and no second strip or card inside the card.
+    const ROWS = [
+      { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _derivedHydration: true, _hydKey: 'electrolytes' },
+    ];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({ u_pack: 1 }), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState(rows) { return { mode: 'MANUAL', total: rows.length, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows() { return { changed: true }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = slot._html;
+
+    const cardAt = html.indexOf('id="hnp-card-chosen"');
+    const mealsAt = html.indexOf('data-hnp-sec="meals"');
+    const packAt = html.indexOf('data-hnp-sec="pack"');
+    t.assert(cardAt !== -1 && mealsAt > cardAt && packAt > mealsAt,
+      'both sections live INSIDE the one "On this trip" card, meals first');
+    t.assert(html.indexOf('class="hnp-pack-sync"') === -1 && html.indexOf('hnp-card--pack') === -1,
+      'with no strip and no second card left behind');
+    t.assert((html.match(/class="hnp-sec-head"/g) || []).length === 2,
+      'each section has the same head anatomy (label + count)');
+    t.assert(html.indexOf('hnp-sec-label">Meals') !== -1
+      && html.indexOf('hnp-sec-label">Carried with the pack') !== -1,
+      'and each head says which rows follow it');
+    // The rows themselves: same frame, same icon · name · acts order.
+    const pickAt = html.indexOf('class="hnp-row hnp-row--pick');
+    const rowAt = html.indexOf('class="hnp-row hnp-row--pack"');
+    t.assert(pickAt !== -1 && rowAt > pickAt,
+      'the consumable rows are `.hnp-row` rows like the picks above them');
+    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<\/span><span class="hnp-row-acts">/.test(html),
+      'icon, name, then the controls in `.hnp-row-acts` \u2014 nothing nested differently');
+    // The mode chip belongs to the section it governs: in its head, not
+    // floating after the buttons it describes.
+    const headSlice = html.slice(packAt, html.indexOf('</div>', packAt));
+    t.assert(headSlice.indexOf('data-hnp-pack-mode') !== -1,
+      'and the AUTO/MANUAL chip sits in that section\u2019s head');
   });
 
   tester.group('once the checklist holds every row the strip states it instead of offering the write', (t) => {
@@ -3372,8 +3453,7 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       });
       const slot = mkSlot();
       api.mount(slot);
-      const at = slot._html.indexOf('hnp-pack-sync');
-      return at === -1 ? '' : slot._html.slice(at, slot._html.indexOf('hnp-pack-chip', at) + 200);
+      return packSec(slot._html);
     };
 
     const done = mkStrip(3);
@@ -3382,13 +3462,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(done.indexOf('class="hnp-pack-action is-done" role="status"') !== -1 &&
       done.indexOf('In your checklist · 3 of 3') !== -1,
       'and states the fact in its place, in the same slot');
-    t.assert(done.indexOf('hnp-pack-note') === -1,
+    t.assert(done.indexOf('class="hnp-sec-note"') === -1,
       'with no second sentence beside it — one statement, not two');
 
     const partial = mkStrip(1);
     t.assert(partial.indexOf('data-hnp-pack-sync="1"') !== -1 && partial.indexOf('Add 2 to gear checklist') !== -1,
       'a partial checklist names how many the press would add');
-    t.assert(partial.indexOf('hnp-pack-note') !== -1, 'and keeps the note while there is still a gap');
+    t.assert(partial.indexOf('class="hnp-sec-note"') !== -1, 'and keeps the note while there is still a gap');
   });
 
   tester.group('Open checklist reaches the surface that exists: widget on the dashboard, panel on a trip', (t) => {
@@ -3472,17 +3552,18 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     const slot = mkSlot();
     api.mount(slot);
-    const at = slot._html.indexOf('hnp-pack-sync');
-    const strip = at === -1 ? '' : slot._html.slice(at, slot._html.indexOf('hnp-pack-chip', at) + 200);
-    t.assert(strip.indexOf('Water Carry 1.0L · Electrolyte Tabs x2') !== -1,
-      'the sync names only the rows the meals do not answer (got ' + strip.slice(0, 300) + ')');
-    t.assert(strip.indexOf('class="hnp-pack-covered"') !== -1,
+    const strip = packSec(slot._html);
+    t.assert(strip.indexOf('hnp-row-name">Water Carry') !== -1
+      && strip.indexOf('hnp-row-name">Electrolyte Tabs') !== -1
+      && strip.indexOf('hnp-row-name">Food Rations') === -1,
+      'the sync names only the rows the meals do not answer (got ' + strip.slice(0, 400) + ')');
+    t.assert(strip.indexOf('hnp-sec-note--muted') !== -1,
       'the covered ration stays stated, greyed, instead of vanishing from the strip');
     // …and it states the CALORIES, not the derived row's grams (user: "we are
     // more interested in the kcals"): the number the meals actually supply.
     t.assert(strip.indexOf('2,400 of 2,350 kcal from your meals') !== -1,
       'with the kcal the meals cover, not the Food Rations weight');
-    t.assert(!/hnp-pack-covered">.{0,160}0\.28kg/.test(strip),
+    t.assert(!/hnp-sec-note--muted">.{0,200}0\.28kg/.test(strip),
       'and without restating the row weight it replaces');
     t.assert(seen.length === 1 && seen[0].length === 2 && !seen[0].some((r) => /Food Rations/.test(r.name)),
       'the verdict counts what the button would pack, not the covered row');
@@ -3539,14 +3620,14 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(html.indexOf('data-hnp-adj="water"') !== -1 && html.indexOf('data-hnp-adj="food"') !== -1
       && html.indexOf('data-hnp-adj="tabs"') !== -1, 'with one stepper per row the user chooses');
     t.assert(html.indexOf('2.8 L') !== -1 && html.indexOf('0.76 kg') !== -1 && html.indexOf('5 tabs') !== -1,
-      'showing the amounts the plan computed (got ' + html.slice(html.indexOf('hnp-pack-adjust'), html.indexOf('hnp-pack-adjust') + 500) + ')');
+      'showing the amounts the plan computed (got ' + packSec(html).slice(0, 500) + ')');
     t.assert(html.indexOf('aria-label="Increase Water Carry"') !== -1
       && html.indexOf('aria-label="Decrease Electrolyte Tabs"') !== -1,
       'and each button names its own amount \u2014 a bare + in a strip of three is a guess');
     // The adjust list speaks the meal rows' language (user: the sync rows "seem
     // too different to .hnp-row-acts \u2026 make everything a bit more similar"):
     // the shared row frame, the shared acts slot and the shared .hnp-step pair.
-    t.assert(/class="hnp-row hnp-row--pack hnp-pack-adj-row" data-hnp-adj="water"/.test(html),
+    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"/.test(html),
       'each adjustable amount is a ROW in the same frame the meals use');
     t.assert(/class="hnp-row-acts">.{0,240}class="hnp-step hnp-pack-adj-btn"[^>]*data-hnp-adj-dir="-1"/.test(html),
       'with its value and \u2212/+ pair in .hnp-row-acts, using the shared stepper');
@@ -3570,9 +3651,10 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     press(manual.slot, 'water', 1);
     const stepped = manual.api.getContent();
     t.assert(stepped.indexOf('3.1 L') !== -1, 'the press moves the amount on screen '
-      + '(got ' + stepped.slice(stepped.indexOf('data-hnp-adj="water"') - 120, stepped.indexOf('data-hnp-adj="water"') + 220) + ')');
-    t.assert(stepped.indexOf('Water Carry 3.1L') !== -1,
-      'and the row the strip states is the row at the new amount');
+      + '(got ' + packSec(stepped).slice(0, 500) + ')');
+    t.assert(/class="hnp-row-name">Water Carry<\/span>/.test(stepped) &&
+      /class="hnp-pack-adj-val" aria-live="polite">3\.1 L</.test(stepped),
+      'and the Water Carry row is the one stating the new amount (got ' + packSec(stepped).slice(0, 500) + ')');
 
     // Add hands over the ADJUSTED rows; the pack reconciles by base, so the old
     // amount is renamed rather than joined by a second row.

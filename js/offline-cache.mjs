@@ -50,11 +50,12 @@
 // caches on the SW's activate sweep. Exposed to page context through the
 // window.OfflineCache bridge so warm/check helpers can open the real tile
 // cache by name (offline-map proposal §0.4).
-var CACHE_VERSION = '2026-10-23d';    // bump: the hydration/pack-sync panel rewrite and the
-                                      // closet-cache refresh were served stale by the SW —
-                                      // stale-while-revalidate kept the earlier build alive
-                                      // under the old name, so a reload showed the OLD panel
-                                      // (user: "I don't see your changes"); purge old statics.
+var CACHE_VERSION = '2026-10-23e';    // bump: the picks card is now ONE card with two sections
+                                      // (meals + the consumables the pack carries), so the
+                                      // served shell has to be re-fetched rather than replayed
+                                      // from stale-while-revalidate under 'd' — the same
+                                      // "I don't see your changes" report (prior: the panel
+                                      // rewrite and the closet-cache refresh).
                                       // (Prior bumps: Packed Items card removal + missing-
                                       // import fixes; tile REBUILT response shape; gear
                                       // exporter — js/gear-exporter.mjs + panel.gear.export.*
