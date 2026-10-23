@@ -1592,9 +1592,9 @@
         seg('day', _t('panel.hydrationNutrition.groupByDay', 'Day'), '📅') +
         '</div>';
     }
-    // Cooking mode is the FIRST control in the row: it is a scope (hot meals
-    // need a stove and fuel; a cold-soak trip carries neither), so it decides
-    // which meals exist before search, sort or source do anything.
+    // Cooking mode is the SECOND control: it is a scope (hot meals need a stove
+    // and fuel; a cold-soak trip carries neither), so it narrows what the source
+    // admits before search or sort arrange it.
     var fuelSeg = function (value, label, icon) {
       var on = _fuel === value;
       return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
@@ -1602,6 +1602,35 @@
         (icon ? '<span aria-hidden="true">' + icon + '</span> ' : '') + _esc(label) + '</button>';
     };
     h += '<div class="hnp-plan-row">' +
+    // ORDER: scope, then constraint, then the two fields. The source mode is
+    // the broadest scope (which meals EXIST), the cooking mode is the second
+    // (which of those this trip can actually make), and search/sort only
+    // arrange what is left. They read left-to-right in that order, and they
+    // are ONE family of four controls — not four idioms — so the row no
+    // longer asks the reader to work out why the first chip behaves unlike
+    // the other three (user request: "we have like 4 components with
+    // different pills … is there a better way to show all of this?").
+      // The source mode is a SCOPE, not a sort: it decides which meals exist in
+      // the plan at all. It gets its own chrome (status dot + drawn chevron)
+      // instead of the browser's select box, so a forgotten "My meals only" is
+      // visible at a glance. The wrapper is a <label>, which makes its whole
+      // padded area — not just the 20px text — the hit target.
+      '<label class="hnp-plan-mode-wrap' + (_mode === 'blend' ? '' : ' is-filtered') + '"' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.planMode', 'Show')) + '">' +
+        // Where the ideas come from: layers, the same glyph the app uses for a
+        // source/stack. The status dot and chevron stay — they carry state and
+        // the open affordance, which an icon does not.
+        '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgLayers', '🍽️') + '</span>' +
+        '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
+          _esc(_t('panel.hydrationNutrition.planMode', 'Show')) + '">' +
+          '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.modeBlend', 'Blend')) + '</option>' +
+          '<option value="myMealsOnly"' + (_mode === 'myMealsOnly' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.modeMyMealsOnly', 'My meals only')) + '</option>' +
+          '<option value="recommendations"' + (_mode === 'recommendations' ? ' selected' : '') + '>' +
+            _esc(_t('panel.hydrationNutrition.modeRecommendations', 'Recommendations only')) + '</option>' +
+        '</select>' +
+      '</label>' +
       '<div class="hnp-seg hnp-seg--fuel" role="group" aria-label="' +
         _esc(_t('panel.hydrationNutrition.fuelLabel', 'Cooking mode')) + '">' +
         fuelSeg('any', _t('panel.hydrationNutrition.fuelAny', 'Any'), '') +
@@ -1638,27 +1667,6 @@
             _esc(_t('panel.hydrationNutrition.sortName', 'Name')) + '</option>' +
           '<option value="lightest"' + (_planSort === 'lightest' ? ' selected' : '') + '>' +
             _esc(_t('panel.hydrationNutrition.sortLightest', 'Lightest')) + '</option>' +
-        '</select>' +
-      '</label>' +
-      // The source mode is a SCOPE, not a sort: it decides which meals exist in
-      // the plan at all. It gets its own chrome (status dot + drawn chevron)
-      // instead of the browser's select box, so a forgotten "My meals only" is
-      // visible at a glance. The wrapper is a <label>, which makes its whole
-      // padded area — not just the 20px text — the hit target.
-      '<label class="hnp-plan-mode-wrap' + (_mode === 'blend' ? '' : ' is-filtered') + '"' +
-        ' title="' + _esc(_t('panel.hydrationNutrition.planMode', 'Show')) + '">' +
-        // Where the ideas come from: layers, the same glyph the app uses for a
-        // source/stack. The status dot and chevron stay — they carry state and
-        // the open affordance, which an icon does not.
-        '<span class="hnp-plan-field-ico" aria-hidden="true">' + _svgIcon('svgLayers', '🍽️') + '</span>' +
-        '<select class="hnp-plan-mode" data-hnp-plan-mode="1" aria-label="' +
-          _esc(_t('panel.hydrationNutrition.planMode', 'Show')) + '">' +
-          '<option value="blend"' + (_mode === 'blend' ? ' selected' : '') + '>' +
-            _esc(_t('panel.hydrationNutrition.modeBlend', 'Blend')) + '</option>' +
-          '<option value="myMealsOnly"' + (_mode === 'myMealsOnly' ? ' selected' : '') + '>' +
-            _esc(_t('panel.hydrationNutrition.modeMyMealsOnly', 'My meals only')) + '</option>' +
-          '<option value="recommendations"' + (_mode === 'recommendations' ? ' selected' : '') + '>' +
-            _esc(_t('panel.hydrationNutrition.modeRecommendations', 'Recommendations only')) + '</option>' +
         '</select>' +
       '</label>' +
       '</div>' +
