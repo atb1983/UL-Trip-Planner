@@ -8146,6 +8146,26 @@ function _gpRunPackAll(names, opts) {
         return _gpRunPackAll(target.names, { derivedNames: target.derived });
       } catch (_) { return null; }
     };
+    // The COUNT half of that write, for the card that promises it. The advice
+    // card stated the pack's UNIVERSE total ("22 items are on your checklist")
+    // while the press packs the checklist ∪ the plan-derived rows ("21
+    // remaining" in the footer): two numbers describing one list, so the button
+    // read as failing to pack what the sentence promised (user report: "it says
+    // we got 22 items but in the other badges show 1 less"). This answers with
+    // the SUBJECT's own numbers, so the sentence and the press cannot disagree —
+    // and `remaining` is what a bulk action would actually change.
+    window.gearPackChecklistProgress.packableCount = function () {
+      try {
+        var target = _gpPackAllTargetNames();
+        var names = target.names || [];
+        var packedKeys = _packedKeySet(_getPackedState());
+        var remaining = 0;
+        for (var i = 0; i < names.length; i++) {
+          if (!_packedKeyHas(packedKeys, names[i])) remaining++;
+        }
+        return { total: names.length, remaining: remaining };
+      } catch (_) { return null; }
+    };
     // A FRESH trip's pack reset, in ONE call, for the two fresh-trip resets that
     // used to name each gear key themselves (the designer's and the Active
     // Trip's). Owner-side, so "what a new trip must not inherit" has one author.

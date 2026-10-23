@@ -291,6 +291,7 @@ function _groupStarters(rows) {
  *   (measured — the mode-switch group in `GearPackWidget.tests.js`).
  * @returns {{mode: string, needsForecast: boolean,
  *   progress: {packed: number, total: number},
+ *   packable: (null|{total: number, remaining: number}),
  *   delta: (null|{dropped: Array, added: Array, dwG: number, identical: boolean}),
  *   canUndo: boolean, starters: Array, canSwitchMode: boolean}}
  */
@@ -314,6 +315,18 @@ function gearPackAdviceModel(ctx) {
   if (needsForecast) mode = 'manual';
   var progress = { packed: 0, total: 0, pct: 0 };
   try { progress = gearPackChecklistProgress() || progress; } catch (_) {}
+  // …and the numbers of the SUBJECT the card's own bulk write acts on. The
+  // progress above is the pack's UNIVERSE (what the trip asks for, the ghosts
+  // and the checklist); "Pack them all" packs the checklist ∪ the plan-derived
+  // rows, which can be one fewer. Stating the universe beside a button that
+  // acts on the subject is how the card promised 22 items and the footer said
+  // 21 remaining (user report). `null` when the pack does not publish the
+  // count — the sentence then keeps its old number rather than inventing one.
+  var packable = null;
+  try {
+    var packBridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (packBridge && typeof packBridge.packableCount === 'function') packable = packBridge.packableCount();
+  } catch (_) { packable = null; }
   // `_strategyModeDelta` is self-sufficient: with no weather context and no
   // draft it reads both itself, so the card states the engine's comparison
   // rather than a second one computed here. An unknown mode gets no delta —
@@ -340,6 +353,8 @@ function gearPackAdviceModel(ctx) {
     mode: mode,
     needsForecast: needsForecast,
     progress: progress,
+    // {total, remaining} of what the card's bulk write covers, or null.
+    packable: packable,
     delta: delta,
     canUndo: canUndo,
     starters: _groupStarters(host.starters),
@@ -862,13 +877,19 @@ function _allAddedHtml(m, opts) {
 function _emptyPackReadyHtml(m, opts) {
   var o = opts || {};
   var total = Number((m && m.progress ? m.progress.total : 0)) || 0;
-  if (total <= 0) return '';
+  // The number the sentence states is the one the button below it PACKS — the
+  // write's own subject — so "{n} items are on your checklist, pack them all"
+  // cannot promise a row the press will not touch. Falls back to the pack total
+  // when the surface does not publish the subject's count.
+  var packable = m && m.packable;
+  var packTotal = (packable && Number(packable.total) > 0) ? Number(packable.total) : total;
+  if (packTotal <= 0) return '';
   return '<div class="gpa-block gpa-done">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.emptyReadyTitle',
       'Your checklist is ready to pack')) + '</div>'
     + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyReadyHint',
       'Nothing is ticked off yet — {n} items are on your checklist. Pack them all at once, or tick them off one by one.',
-      { n: total })) + '</p>'
+      { n: packTotal })) + '</p>'
     + _packAllButtonHtml({ primary: o.primary !== false })
     + '</div>';
 }
