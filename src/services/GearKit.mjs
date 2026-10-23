@@ -1951,9 +1951,56 @@ function requiredLayersForBand(catKey, tempKey, weather, uvi) {
   return { req: req, anyOf: base.anyOf || [], reasons: reasons, tiers: tiersFromReasons(reasons) };
 }
 
-function strategyCategoryPolicy(mode, catKey) {
+function strategyCategoryPolicy(mode, catKey, hotMeals) {
   var byMode = STRATEGY_CATEGORY_POLICY[String(mode || '').toLowerCase().trim()];
-  return (byMode && byMode[catKey]) || null;
+  var policy = (byMode && byMode[catKey]) || null;
+  if (!policy) return null;
+  // The kitchen the MEAL PLAN needs is not a mode's to remove. Ultralight
+  // trims the stove, the winter fuel and the pot on the premise that the trip
+  // cooks nothing and soaks instead — a premise the user's own meal list can
+  // contradict, and when it does, the plan wins (user request: "if adding hot
+  // meals, we need to recommend a hot stove, fuel etc. regardless of if using
+  // ultralight mode would usually recommend cold soak items"). One input, one
+  // answer: the ladder and the catalogue both read THIS, so the pack can never
+  // keep the stove while the suggestions swap it for a soak jar.
+  if (!hotMeals || catKey !== 'Cook & Hydration') return policy;
+  return cookingCategoryPolicy(policy);
+}
+
+// The catalogue projection of "this trip cooks" — the mode's policy with the
+// kitchen roles LEFT IN and the no-cook container taken out of the `cookware`
+// picks. Built once: it is a pure function of the (immutable) policy table.
+var _cookingPolicyCache = null;
+function cookingCategoryPolicy(base) {
+  if (_cookingPolicyCache) return _cookingPolicyCache;
+  var exclude = (base.excludeLayers || []).filter(function (layer) {
+    return layer !== 'stove' && layer !== 'winter-fuel';
+  });
+  var picks = null;
+  if (base.suggestionPicks) {
+    picks = {};
+    for (var layerKey in base.suggestionPicks) {
+      if (!Object.prototype.hasOwnProperty.call(base.suggestionPicks, layerKey)) continue;
+      var ids = base.suggestionPicks[layerKey];
+      // The soak container is the ANSWER to "you were going to cook, so cook
+      // cold". A trip that cooks is offered a pot instead, which is what the
+      // catalogue offers for `cookware` when nothing picks for it.
+      if (layerKey === 'cookware' && ids && ids.indexOf('suggest-cold-soak-jar') !== -1) continue;
+      picks[layerKey] = ids;
+    }
+  }
+  _cookingPolicyCache = {
+    excludeLayers: exclude,
+    demoteLayers: base.demoteLayers || null,
+    suggestionPicks: picks,
+    // RELAXING the `cookware` pick is not enough to keep the jar out: dropping
+    // the pick lets every `cookware` row through, and the jar is one of them
+    // (it is `strategies: ['ultralight']`, so ONLY this mode ever sees it). The
+    // exclusion is stated as itself, so the answer does not depend on the
+    // catalogue's order or on a pick that happens to be narrower.
+    excludeSuggestionIds: ['suggest-cold-soak-jar']
+  };
+  return _cookingPolicyCache;
 }
 
 // Coverage projection for a strategy. The base weather-adjusted requirements
@@ -1961,7 +2008,7 @@ function strategyCategoryPolicy(mode, catKey) {
 // replaces stove/fuel with cold-soak cookware), and the trip SHAPE may add
 // the roles a night out needs beyond the temperature ladder (overnight adds
 // one static insulation layer — never to Ultralight, never to a day trip).
-function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, uvi) {
+function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, uvi, hotMeals) {
   // See `_projMemo` for why this is cached and why the copy-out matters.
   // `activity` is part of the key even though the ladder does not consult it
   // today: it is an argument of this function, and a cache keyed on less than
@@ -1970,7 +2017,7 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
   // different roles, so a key that omitted the reading would hand one of them
   // the other's answer.
   var memoKey = catKey + '|' + tempKey + '|' + weatherKey(weather) + '|' + mode + '|'
-    + shape + '|' + activity + '|' + readingKey(uvi);
+    + shape + '|' + activity + '|' + readingKey(uvi) + '|' + (hotMeals ? 'hot' : '');
   var memoHit = _projMemo.req[memoKey];
   if (memoHit !== undefined) {
     return {
@@ -1984,7 +2031,7 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
   }
   var base = requiredLayersForBand(catKey, tempKey, weather, uvi);
   var m = String(mode || '').toLowerCase().trim();
-  var policy = strategyCategoryPolicy(m, catKey);
+  var policy = strategyCategoryPolicy(m, catKey, hotMeals);
   var req = base.req.slice();
   var reasons = {};
   for (var rk in base.reasons) if (Object.prototype.hasOwnProperty.call(base.reasons, rk)) reasons[rk] = base.reasons[rk];
@@ -2188,14 +2235,19 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
   // back around the role trim below. That guard is what once handed the
   // simulator-off "Day Fastpack" checklist a stove the ladder had dropped.
   var bypassCategoryGate = !!(opts && opts.completeCatalog);
+  // The trip's meal plan cooks, so the mode's cold-soak substitution does not
+  // apply (see `cookingCategoryPolicy`). Read here as well as in the ladder
+  // because both halves of the answer — the roles the trip needs and the items
+  // it is offered — come from the same one input.
+  var hotMeals = !!(opts && opts.hotMeals);
   if (!bypassCategoryGate && !categoryInShape(catKey, shape)) return [];
   var memoKey = catKey + '|' + tempKey + '|' + actKey + '|' + mode + '|' + shape + '|'
-    + weatherKey(weather) + '|' + (bypassCategoryGate ? '1' : '0');
+    + weatherKey(weather) + '|' + (bypassCategoryGate ? '1' : '0') + '|' + (hotMeals ? 'hot' : '');
   var memoHit = _projMemo.suggest[memoKey];
   if (memoHit !== undefined) return memoHit.slice();
   var list = SUGGEST[catKey] || [];
   var normalizedMode = String(mode || '').toLowerCase().trim();
-  var policy = strategyCategoryPolicy(normalizedMode, catKey);
+  var policy = strategyCategoryPolicy(normalizedMode, catKey, hotMeals);
   var weatherToken = weather == null || weather === '' ? '' : normWeather(weather);
   var severity = weatherSeverity(weather);
   var out = [];
@@ -2239,6 +2291,7 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
     if (item.sunOnly && !sunProtectionFires(weather != null && typeof weather === 'object' ? weather.uvi : null, null)) continue;
     if (policy) {
       if (policy.excludeLayers && policy.excludeLayers.indexOf(item.layer) !== -1) continue;
+      if (item.id && policy.excludeSuggestionIds && policy.excludeSuggestionIds.indexOf(item.id) !== -1) continue;
       var picks = policy.suggestionPicks && policy.suggestionPicks[item.layer];
       if (picks && picks.indexOf(item.id) === -1) continue;
     }
@@ -2312,6 +2365,12 @@ function strategyPlan(mode, opts) {
   // eyewear role: see `sunProtectionFires` for why heat does not stand in for
   // the reading at LADDER level.
   var uvi = readingOrNull(opts.uvi);
+  // Does the trip's MEAL PLAN cook? One boolean, stated by the caller that owns
+  // the meal list (`mealPlanBrief`), and the only reason a mode's no-cook
+  // substitution can be overruled: `hotMeals` keeps the kitchen roles in the
+  // requirement set and offers a pot instead of a soak jar. Absent = the mode's
+  // own answer, so every existing caller keeps the plan it had.
+  var hotMeals = opts.hotMeals === true || opts.cooks === true;
   var categories = {};
   // The PLANNED set is the ladder's own key set — a category a surface shows
   // is a category the plan answers for, so a hardcoded list here was a THIRD
@@ -2338,8 +2397,8 @@ function strategyPlan(mode, opts) {
       // trip (no shell) while the token beside it said 'rain'. The catalog
       // still needs the raw value, because `weatherSeverity` has to compare
       // the forecast's own numbers against the critical thresholds.
-      required: requiredLayersForMode(category, tempKey, weather, m, shapeKey, actKey, uvi),
-      suggestions: suggestFor(category, tempKey, actKey, m, shapeKey, rawWeather)
+      required: requiredLayersForMode(category, tempKey, weather, m, shapeKey, actKey, uvi, hotMeals),
+      suggestions: suggestFor(category, tempKey, actKey, m, shapeKey, rawWeather, { hotMeals: hotMeals })
     };
   }
   return {
@@ -2351,6 +2410,9 @@ function strategyPlan(mode, opts) {
     // The same verdict the catalog lookup used, so a surface that wants to
     // word its own copy of "severe" never re-derives it from the raw input.
     weatherSeverity: weatherSeverity(rawWeather, tempLow),
+    // Stated back so a surface can say WHY the kitchen is in an Ultralight
+    // pack instead of re-asking the meal list (and disagreeing with the plan).
+    hotMeals: hotMeals,
     // Backward-compatible Clothing projections plus the complete category
     // plan used by cross-surface audits and future non-Clothing consumers.
     required: categories.Clothing.required,

@@ -1338,6 +1338,18 @@
       // re-derivation there is the second answer that drifts the moment a rate
       // changes (it names the pack's derived rows and their verdict).
       deriveHydrationRows: deriveHydrationRows,
+      // Does this trip's MEAL PLAN cook? The Gear Pack asks (Ultralight drops the
+      // stove, the fuel and the pot because its premise is "nothing is cooked",
+      // and a planned hot dinner is the fact that premise cannot survive). The
+      // answer is the shared `mealPlanBrief`'s — the PICKS, never the offers —
+      // so the pack and the planner's own doorway cannot disagree about whether
+      // this trip needs a stove.
+      mealCooks: function (draft) {
+        try {
+          var brief = mealPlanBrief(draft);
+          return !!(brief && brief.cooks);
+        } catch (_) { return false; }
+      },
       // The user's own body profile (weight/height/age/sex). The meal planner's
       // simulator reads it so a sandbox scenario plans the SAME body as a real
       // trip; a bridge without it silently planned a 70 kg stranger.
