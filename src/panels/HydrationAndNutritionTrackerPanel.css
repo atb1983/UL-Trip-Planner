@@ -130,7 +130,8 @@
 /* Two sibling buttons, never nested: the row SELECTS the meal into the details
    pane, the ＋ quick-adds it to this trip. */
 /* The row is TWO lines INSIDE one container (`hnp-idea-row`): the controls and
-   the facts (`hnp-idea-meta`, which wraps onto its own full-width line). The
+   the facts (`hnp-idea-meta`, which spans the copy column on a second grid
+   row). The
    facts sit outside the select BUTTON — the pantry chip is its own control, and
    a button inside the row's button would nest two actions in one tap.
 
@@ -140,7 +141,11 @@
    owns the tap and the focus ring, but the frame, the fill, the hover and the
    selected tint belong to the container that holds both lines. */
 .hnp-idea{display:flex;flex-direction:column;gap:3px;min-width:0}
-.hnp-idea-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;padding:5px 6px 5px 9px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+/* FOUR columns, not a wrapping flex line: the facts (`hnp-idea-meta`) span the
+   copy column on their own grid row, so they align under the meal name instead
+   of starting at the card edge with a hand-tuned indent (user: the embedded
+   meta row read "a bit off"). */
+.hnp-idea-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:5px;min-width:0;padding:5px 6px 5px 9px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
 .hnp-idea-main{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:34px;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -158,7 +163,7 @@
    verdict, a weight and a shopping answer without each one truncating the next. */
 .hnp-idea-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
 .hnp-idea-name{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hnp-idea-meta{display:flex;align-items:center;flex:1 0 100%;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b)}
+.hnp-idea-meta{grid-column:2 / -1;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b)}
 .hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
 .hnp-fit{font-size:8.5px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 6px;border-radius:999px;flex-shrink:0;border:1px solid transparent}
 .hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
@@ -212,7 +217,6 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
    pixel of the name is worth having. */
 .hnp-idea-more .hnp-more-toggle{min-width:34px;height:44px;padding:0}
-.hnp-idea-meta{padding-left:24px}
 /* Rows open their menu DOWNWARD: the row menu has the whole card below it,
    while the details pane's footer menu (which this shares) has nothing. */
 .hnp-idea .hnp-more-list{top:calc(100% + 6px);bottom:auto;min-width:180px}
@@ -487,6 +491,10 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-pack-title{color:#7dd3fc;font:850 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
 .hnp-pack-rows{color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hnp-pack-note{color:var(--text-primary,#f8fafc);font:750 10.5px/1.35 Inter,system-ui,sans-serif}
+/* A row the meals already answer: still stated (it may be in the checklist),
+   but greyed so it cannot be read as a second thing to pack. */
+.hnp-pack-covered{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font:600 10px/1.35 Inter,system-ui,sans-serif;opacity:.75}
+.hnp-pack-covered > span[aria-hidden]{opacity:.7;filter:grayscale(1)}
 .hnp-pack-chip{flex-shrink:0;padding:3px 7px;border-radius:5px;font:850 8.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.6px;white-space:nowrap}
 .hnp-pack-chip.is-auto{background:rgba(6,182,212,.16);border:1px solid rgba(6,182,212,.38);color:#7dd3fc}
 .hnp-pack-chip.is-manual{background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.38);color:#fbbf24}
