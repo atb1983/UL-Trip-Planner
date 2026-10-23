@@ -5734,88 +5734,56 @@ function _scanTripTemps(dayArr, draft) {
       nominal = true;
     }
 
-    // Manual mode recommends nothing (optimizer parity), so the advisory is
-    // weather guidance only — how to dress for the trip's conditions with clean observational triggers.
-    if (isManual) {
-      var nightVal = ctx.nightTemp != null ? ctx.nightTemp : (tempLow != null ? tempLow : '--');
-      var dayVal = ctx.dayTemp != null ? ctx.dayTemp : (tempHigh != null ? tempHigh : '--');
-      var windVal = ctx.wind != null ? ctx.wind : '0';
-      var rainVal = ctx.precip != null ? ctx.precip : (ctx.rain != null ? ctx.rain : '0');
+    // ── The four RULES, as chips ────────────────────────────────────────
+    //
+    // One chip per rule the collapsed pill row can state: the night low, the
+    // day high, the wind and the rain. They are built BEFORE the mode branch so
+    // every mode draws the same four — the chips used to be manual-only, so the
+    // expanded body of an auto pack repeated the pill row instead of explaining
+    // it (user request: "we should have as many pills as we have wx-rule-chip
+    // and viceversa"). Collapsed shows the pills, expanded shows these, and no
+    // surface states the same reading twice.
+    var nightVal = ctx.nightTemp != null ? ctx.nightTemp : (tempLow != null ? tempLow : '--');
+    var dayVal = ctx.dayTemp != null ? ctx.dayTemp : (tempHigh != null ? tempHigh : '--');
+    var windVal = ctx.wind != null ? ctx.wind : '0';
+    var rainVal = ctx.precip != null ? ctx.precip : (ctx.rain != null ? ctx.rain : '0');
+    // The chips' OWN verdicts, read from the same trigger list the strip uses.
+    // `hot` is the 30 °C heat rule; `uv` is the 20 °C sun band and only softens
+    // the ADVICE under a mild peak — folding the two together put 29 °C in a
+    // red HEAT chip that told the user it was too hot to walk.
+    var chipHot = !!trigOn['gear.trigger.hot'];
+    var chipSun = !!trigOn['gear.trigger.uv'];
+    var chipWind = !!trigOn['gear.trigger.windy'];
+    var chipRain = !!trigOn['gear.trigger.rainy'];
+    var _ruleChips = '<div class="gp-wx-manual-triggers">'
+      + '<div class="wx-rule-chip">'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (freezing ? 'amber' : 'green') + '">' + (freezing ? 'FREEZE' : 'NOMINAL') + '</span></div>'
+        + '<div class="wx-rule-action"><span>' + (freezing ? '\u26A0\uFE0F Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>'
+      + '</div>'
+      + '<div class="wx-rule-chip">'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + ')</span><span class="card-badge ' + (chipHot ? 'amber' : 'cyan') + '">' + (chipHot ? 'HEAT' : 'MILD') + '</span></div>'
+        + '<div class="wx-rule-action"><span>' + (chipHot
+          ? '\u26A0\uFE0F Too hot for comfort \u00b7 water, shade and rest stops essential'
+          : (chipSun ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature')) + '</span></div>'
+      + '</div>'
+      + '<div class="wx-rule-chip">'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Gusts (' + windVal + ')</span><span class="card-badge ' + (chipWind ? 'amber' : 'green') + '">' + (chipWind ? 'GUSTY' : 'CALM') + '</span></div>'
+        + '<div class="wx-rule-action"><span>' + (chipWind ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>'
+      + '</div>'
+      + '<div class="wx-rule-chip">'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('rain', rainVal) + '>\uD83C\uDF27\uFE0F Precip (' + rainVal + ')</span><span class="card-badge ' + (chipRain ? 'critical' : 'green') + '">' + (chipRain ? 'RAIN' : 'DRY') + '</span></div>'
+        + '<div class="wx-rule-action"><span>' + (chipRain ? 'Waterproof rain jacket mandatory' : '72h clear radar \u00b7 Rain shell optional') + '</span></div>'
+      + '</div>'
+      + '</div>';
 
-      // The four triggers print each reading AS-IS: `nightVal`/`dayVal` are
-      // the ctx values ('18°C'), `windVal` is '7 km/h' and `rainVal` '0%' —
-      // the chips used to append a unit of their own, which is where the
-      // reported '34°C°C' / '7 km/h km/h' / '0%%' came from. A reading the
-      // payload does not state is '--' and stays bare.
-      //
-      // Every threshold below used to be evaluated against the DISPLAY string
-      // ('35°C', '7 km/h', '0%'), so `Number('35°C')` was NaN and `NaN >= 25`
-      // is false — all four chips were dead and always printed their benign
-      // branch. A 35 °C day therefore sat there reading "MILD · Comfortable
-      // hiking temperature" directly under the strip's own "Hot 35°C" pill
-      // (user report: "the former is the wrong one, in fact over 30 is not
-      // longer confortable"). The NUMBERS behind those strings are already in
-      // hand — `tempLow`/`tempHigh` are parsed above, and the display values
-      // were only ever meant to be printed.
-      //
-      // The heat / wind / rain / sun verdicts are asked of the SAME owner the
-      // strip uses (`gearTriggerBadges`: heat at 30 °C, wind at 15 km/h, rain
-      // at 20 %, sun at 20 °C) rather than a second threshold table, so a chip
-      // can no more disagree with the pill above it than the strip can disagree
-      // with the requirement ladder. Above the heat rule "comfortable" is
-      // simply false, so the sentence stops claiming it.
-      // Same argument shape the strip passes (line ~2280) — the only thing
-      // left out is its label-wording opts, which this surface does not have
-      // context for: `_weatherContext` receives no trip draft. Which RULES
-      // fire does not depend on those opts, only the phrasing does, and these
-      // chips are the ones that carry the phrasing.
-      var trigList = gearTriggerBadges({
-        tempLow: tempLow, tempHigh: tempHigh,
-        wind: ctx.wind,
-        rain: ctx.rain != null ? ctx.rain : ctx.precip
-      });
-      var trigKeys = {};
-      for (var tk = 0; tk < trigList.length; tk++) trigKeys[trigList[tk].key] = true;
-      var hotFires = !!trigKeys['gear.trigger.hot'];
-      var windFires = !!trigKeys['gear.trigger.windy'];
-      var rainFires = !!trigKeys['gear.trigger.rainy'];
-      // The sun band grades the day, it does not switch a requirement — but it
-      // is still the engine's number (20 °C), not a local 22.
-      var dayWarm = !!trigKeys['gear.trigger.uv'];
-      // FREEZE is the one threshold kept here: 0 °C is where water freezes, not
-      // an engine rule (the engine's `coldC` grades at a strict `< 0`).
-      var freezeFires = tempLow != null && Number(tempLow) <= 0;
-      //
-      // No inline styles: the grid, the chip box and the badge sizing are
-      // class rules in the widget's injected stylesheet
-      // (.gp-wx-manual-triggers …), so this markup is pure structure.
-      // No second strategy UI: the pack-context row-1 segment is the only
-      // mode switcher (v2 consolidation). Readings are color-graded through
-      // the canonical WeatherGrades palette (temp / rain / wind).
+    if (isManual) {
+      // The manual advisory: the sentence, then the four chips built above. It
+      // recommends NOTHING (optimizer parity) — the readings are the guidance.
       return '<div class="gp-wx-ctx gp-wx-ctx--manual">' +
         '<div class="gp-wx-txt"><strong>Packing Advisory</strong> &middot; Trail weather triggers' +
           ' <span class="gp-txt-missing">Mode switches live in Strategy above.</span>' +
         '</div>' +
-        '<div class="gp-wx-manual-triggers">' +
-          '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (freezeFires ? 'amber' : 'green') + '">' + (freezeFires ? 'FREEZE' : 'NOMINAL') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (freezeFires ? '\u26A0\uFE0F Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>' +
-          '</div>' +
-          '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + ')</span><span class="card-badge ' + (hotFires ? 'amber' : 'cyan') + '">' + (hotFires ? 'HEAT' : 'MILD') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (hotFires
-              ? '\u26A0\uFE0F Too hot for comfort \u00b7 water, shade and rest stops essential'
-              : (dayWarm ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature')) + '</span></div>' +
-          '</div>' +
-          '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Gusts (' + windVal + ')</span><span class="card-badge ' + (windFires ? 'amber' : 'green') + '">' + (windFires ? 'GUSTY' : 'CALM') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (windFires ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>' +
-          '</div>' +
-          '<div class="wx-rule-chip">' +
-            '<div class="wx-rule-top"><span' + _gradeStyle('rain', rainVal) + '>\uD83C\uDF27\uFE0F Precip (' + rainVal + ')</span><span class="card-badge ' + (rainFires ? 'critical' : 'green') + '">' + (rainFires ? 'RAIN' : 'DRY') + '</span></div>' +
-            '<div class="wx-rule-action"><span>' + (rainFires ? 'Waterproof rain jacket mandatory' : '72h clear radar \u00b7 Rain shell optional') + '</span></div>' +
-          '</div>' +
-        '</div>' +
+        _ruleChips +
       '</div>';
     }
 
@@ -5845,10 +5813,14 @@ function _scanTripTemps(dayArr, draft) {
       ? ' &nbsp;·&nbsp; <span class="gp-txt-trigger">Also: ' + extras.join(' &nbsp;·&nbsp; ') + '</span>'
       : (nominal ? ' &nbsp;·&nbsp; <span class="gp-txt-nominal">no extra weather triggers</span>' : '');
 
+    // …and the same four chips UNDER the sentence — a SIBLING of `.gp-wx-ctx`,
+    // not a child: that box is the icon-and-sentence row, so nesting a grid in
+    // it would lay the chips out beside the text. One dialect for every mode
+    // (see `_ruleChips` above).
     return '<div class="gp-wx-ctx">' +
       '<span class="gp-wx-ico">' + wxIcon + '</span>' +
       '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + primary + ': ' + summaryTxt + extraTxt + '</div>' +
-      '</div>';
+      '</div>' + _ruleChips;
   }
 
   // Quick packed-items summary (user request): a card-scoped modal listing

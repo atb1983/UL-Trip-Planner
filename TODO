@@ -143,13 +143,14 @@ Recommendations ARE kcal-driven: deriveMealPlan takes scenario totalCalories, di
 Party scaling: panel divides totalCalories by resolved party (user + crew + companions) in simulator path. Verify real-trip path (_scenario()) also per-person or document why not.
 Protein is passed through but only shown as hint; not used in ranking. Acceptable if documented.
 Usability
-Two tabs (Plan / Shop) with persistent _activeTab. Good.
-Cards collapsible session-only. Good.
-Simulator (5 pills) drives live plan without a trip. Good.
-Shopping list: two columns (To buy / I have it) same rows split by ownership. Good.
-Export CSV + print window. Good.
+
+
+- <button type="button" class="hnp-slot-add" data-hnp-add-many="u_meal179244015457365" data-hnp-count="4" title="Add the best option, mm (copy) (4 servings)" aria-label="Add the best option, mm (copy) (4 servings)">＋ Add 4 servings</button> instead we could say Add best so it is clear what this button does. and make the bg purple
+- <div class="hnp-idea-row"><label class="hnp-idea-pick" title="Select mm (copy)"><input type="checkbox" data-hnp-pick="u_meal179244015457365" aria-label="Select mm (copy)"></label><button type="button" class="hnp-idea-main" data-hnp-select="u_meal179244015457365" data-hnp-sel-key="idea:u_meal179244015457365" aria-label="Show details for mm (copy) · Cold"><span class="hnp-idea-ico" aria-hidden="true">🍽️</span><span class="hnp-idea-copy"><span class="hnp-idea-name">mm (copy)<span class="hnp-idea-own">Mine</span></span></span><span class="hnp-fit hnp-fit--stretch">off target</span></button><button type="button" class="hnp-idea-add" data-hnp-add="u_meal179244015457365" title="Add mm (copy) to this trip" aria-label="Add mm (copy) to this trip">＋</button><span class="hnp-more hnp-idea-more"><button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1" aria-haspopup="true" aria-expanded="false" aria-label="More actions for mm (copy)" title="More actions for mm (copy)">⋯</button><div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden=""><button type="button" class="hnp-menu-item" role="menuitem" data-hnp-fav="u_meal179244015457365">☆ Pin</button><button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="u_meal179244015457365">⧉ Duplicate</button><button type="button" class="hnp-menu-item" role="menuitem" data-hnp-edit="u_meal179244015457365">✏️ Edit</button><button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del="u_meal179244015457365">🗑️ Delete</button></div></span><div class="hnp-idea-meta"><span class="hnp-idea-amt">24 kcal · 28 g</span><span class="hnp-idea-serv"> · 4× servings</span><span class="hnp-idea-cook is-cold"><span aria-hidden="true">❄️</span> Cold</span><span class="hnp-idea-trait hnp-idea-band" data-hnp-meal-band="ultra">Ultra light</span></div></div> . include the meta part as part of the class="hnp-idea-main" so the outer border covers the meta as well. right now it feels disconnected
+- remove <div class="hnp-plan-acts"><button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1"><span aria-hidden="true">＋</span> Add meal</button></div>
+
+
 Shopping list tab
-Derived via MealShoppingList.deriveShoppingItems, single owner. Good.
 Aisle grouping by keyword; unmatched → Other. Acceptable but fragile for non-English ingredient names (Spanish labels may miss aisle rules). Consider locale-aware keywords or just "Other" fallback (already does).
 Progress bar + ⋯ menu with grouping/layout/copy/export/import. Good.
 Open questions for implementation
