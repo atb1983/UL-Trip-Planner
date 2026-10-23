@@ -50,13 +50,15 @@
 // caches on the SW's activate sweep. Exposed to page context through the
 // window.OfflineCache bridge so warm/check helpers can open the real tile
 // cache by name (offline-map proposal §0.4).
-var CACHE_VERSION = '2026-10-07';    // bump: the Packed Items card removal and the
-                                      // missing-import fixes were served stale by the SW
-                                      // (stale-while-revalidate kept today's earlier build
-                                      // alive under the old name); purge old statics.
-                                      // (Prior bumps: tile REBUILT response shape; gear
+var CACHE_VERSION = '2026-10-23';    // bump: the hydration/pack-sync panel rewrite and the
+                                      // closet-cache refresh were served stale by the SW —
+                                      // stale-while-revalidate kept the earlier build alive
+                                      // under the old name, so a reload showed the OLD panel
+                                      // (user: "I don't see your changes"); purge old statics.
+                                      // (Prior bumps: Packed Items card removal + missing-
+                                      // import fixes; tile REBUILT response shape; gear
                                       // exporter — js/gear-exporter.mjs + panel.gear.export.*
-                                      // — was served stale by the SW.)
+                                      // — served stale.)
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
 
 // Tile hosts (the base layers declared in src/utils/Config.mjs MAP_CONFIG.tiles
