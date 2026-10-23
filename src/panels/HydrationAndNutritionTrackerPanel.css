@@ -126,20 +126,28 @@
 .hnp-idea-pick{display:grid;place-items:center;flex:0 0 auto;width:30px;min-height:44px;margin:0;cursor:pointer}
 .hnp-idea-pick input[type="checkbox"]{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent,#06b6d4)}
 .hnp-idea-pick input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:3px}
-.hnp-idea.is-pick-checked .hnp-idea-main{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.08)}
 
 /* Two sibling buttons, never nested: the row SELECTS the meal into the details
    pane, the ＋ quick-adds it to this trip. */
 /* The row is TWO lines INSIDE one container (`hnp-idea-row`): the controls and
    the facts (`hnp-idea-meta`, which wraps onto its own full-width line). The
    facts sit outside the select BUTTON — the pantry chip is its own control, and
-   a button inside the row's button would nest two actions in one tap. */
+   a button inside the row's button would nest two actions in one tap.
+
+   The ROW is the card, and that is what makes one border enclose the name AND
+   its facts (user request: the bottom line read as a detached paragraph under
+   the row's box). The select button is the surface-less interior — it still
+   owns the tap and the focus ring, but the frame, the fill, the hover and the
+   selected tint belong to the container that holds both lines. */
 .hnp-idea{display:flex;flex-direction:column;gap:3px;min-width:0}
-.hnp-idea-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
-.hnp-idea-main{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:44px;padding:7px 10px;text-align:left;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
-.hnp-idea-main:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.4)}
+.hnp-idea-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;padding:5px 6px 5px 9px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+.hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
+.hnp-idea-main{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:34px;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-idea.is-selected .hnp-idea-main{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
+.hnp-idea.is-selected .hnp-idea-row{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
+/* A BATCH-SELECTED row (its checkbox) reads in the selection violet, so it is
+   distinguishable from the row the details pane is showing. */
+.hnp-idea.is-pick-checked .hnp-idea-row{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.08)}
 .hnp-idea-add{width:40px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 16px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
 .hnp-idea-add:hover{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.55)}
 .hnp-idea-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -204,7 +212,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
    pixel of the name is worth having. */
 .hnp-idea-more .hnp-more-toggle{min-width:34px;height:44px;padding:0}
-.hnp-idea-meta{padding-left:34px}
+.hnp-idea-meta{padding-left:24px}
 /* Rows open their menu DOWNWARD: the row menu has the whole card below it,
    while the details pane's footer menu (which this shares) has nothing. */
 .hnp-idea .hnp-more-list{top:calc(100% + 6px);bottom:auto;min-width:180px}
@@ -311,8 +319,12 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-sim-stat strong{font:850 12px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 /* "Add the best option, ×N": a quiet pill in the slot head, next to the target
    it satisfies — so the recommendation is one tap from the number it hits. */
-.hnp-slot-add{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;margin:0 0 0 2px;padding:0 7px;border-radius:999px;border:1px solid rgba(52,211,153,.3);background:rgba(52,211,153,.1);color:#a7f3d0;font:800 10.5px/1 Sora,Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-.hnp-slot-add:hover{background:rgba(52,211,153,.2);border-color:rgba(52,211,153,.55)}
+/* The one-tap answer for a meal time. Purple is the app's "this is a smart
+   pick" channel — the same family as ✨ Auto-fill — so the button reads as a
+   suggestion rather than as a servings stepper (user request: the label now
+   says "Add best", and the fill names that job too). */
+.hnp-slot-add{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;margin:0 0 0 2px;padding:0 8px;border-radius:999px;border:1px solid rgba(168,85,247,.42);background:rgba(168,85,247,.18);color:#e9d5ff;font:800 10.5px/1 Sora,Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.hnp-slot-add:hover{background:rgba(168,85,247,.28);border-color:rgba(168,85,247,.62)}
 .hnp-slot-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* ── The meal detail, rendered in the right inspector's sub-panel ─────────
    `openSubPanel` supplies its own head (icon + meal name + ✕) and padding, so
