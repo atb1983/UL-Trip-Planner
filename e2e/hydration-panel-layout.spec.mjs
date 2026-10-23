@@ -289,23 +289,20 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(fill.span).toBeLessThanOrEqual(fill.track + 1);
     expect(fill.pct).toMatch(/%$/);
 
-    // The strip is ONE action — import/export/delete-all moved to the hero's ⋯
-    // (the plan card's second ⋯ offered the same two files), and nothing
-    // competes with Add meal for the primary slot.
-    await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
-    await expect(page.locator('.hnp-plan-acts .hnp-btn--primary:visible'),
-      'exactly one primary action stands in the strip').toHaveCount(1);
-    await expect(page.locator('.hnp-plan-acts [data-hnp-autofill]'),
-      'auto-fill is not in the plan toolbar any more').toHaveCount(0);
+    // NO action strip under the filters (user request: "remove … Add meal"):
+    // the HERO carries that primary action on every tab, so a second one one
+    // line above the list was a duplicate.
+    await expect(page.locator('.hnp-plan-acts'), 'the duplicate strip is gone').toHaveCount(0);
+    await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();
     await expect(page.locator('.hnp-card--chosen .hnp-chosen-foot [data-hnp-autofill]'),
-      'it is a quiet action on the list it fills').toHaveClass(/hnp-btn--quiet/);
+      'auto-fill is a quiet action on the list it fills').toHaveClass(/hnp-btn--quiet/);
     // Each filter control names itself with a glyph (search, sort, source), so
     // three grey chips are no longer interchangeable.
     await expect(page.locator('.hnp-plan-search-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
     await expect(page.locator('.hnp-plan-sort-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
     await expect(page.locator('.hnp-plan-mode-wrap .hnp-plan-field-ico svg.ul-ico-svg')).toBeVisible();
-    await expect(page.locator('.hnp-plan-acts [data-hnp-more-toggle]'),
-      'the toolbar carries no second ⋯').toHaveCount(0);
+    await expect(page.locator('.hnp-card--plan [data-hnp-more-toggle]'),
+      'the plan card carries no second ⋯').toHaveCount(0);
     const heroMenuToggle = page.locator('.hnp-hero-more [data-hnp-more-toggle]');
     await heroMenuToggle.click();
     const heroMenu = page.locator('.hnp-hero-more [data-hnp-more-list]');
@@ -524,7 +521,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(plan.locator('.hnp-idea').first()).toBeVisible();
     await expect(plan.locator('.hnp-idea-add').first(), 'the ＋ is here too').toBeVisible();
     await expect(plan.locator('[data-hnp-edit]').first(), 'and the library actions').toBeAttached();
-    await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
+    await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();
 
     // PARITY: the same two tabs and the same picks card, so the no-trip state is
     // the panel with a different scenario — not a different panel.
@@ -601,7 +598,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const ownRow = page.locator('.hnp-card--plan [data-hnp-meal-row]', { hasText: 'Overnight oats with almonds' });
     await expect(ownRow).toBeVisible();
     await expect(ownRow.locator('.hnp-idea-own')).toHaveText('Mine');
-    await expect(page.locator('.hnp-plan-acts [data-hnp-add-meal]')).toBeVisible();
+    await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();
 
     // Changing the length re-derives the scenario: the per-DAY plate stays the
     // same (that is what a daily figure means), while the food to CARRY grows.

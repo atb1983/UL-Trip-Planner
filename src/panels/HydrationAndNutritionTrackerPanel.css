@@ -212,12 +212,9 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-hidden-note{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(148,163,184,.22);color:var(--text-tertiary,#64748b);font:650 10.5px/1.4 Inter,system-ui,sans-serif}
 .hnp-hidden-note span{flex:1;min-width:0}
 
-/* Add meal / Import / Export sit on their own line under search+sort+mode: the
-   first line is what FILTERS the list, the second is what changes it, and four
-   more controls on the filter line pushed the source mode onto a line of its
-   own at 375px. */
-.hnp-plan-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.hnp-plan-acts .hnp-btn{min-height:32px;font-size:10.5px;white-space:nowrap}
+/* No action strip under the filters: "Add meal" is the hero's primary action
+   on every tab, and Import / Export / Delete-all live in the hero's ⋯. The
+   filter row is the whole toolbar. */
 /* The library's ⋯ opens DOWNWARD: it sits at the top of the card, so there is
    nothing above it to show the menu over (the row menus open up for the same
    reason, mirrored). */
@@ -755,7 +752,6 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
   /* The row's ⋯ keeps the 44px height of the row but not the width floor: three
      44px controls would leave the meal's name nothing at 320px. */
   .hnp-idea-more .hnp-more-toggle,.hnp-idea-add{width:44px;height:44px}
-  .hnp-plan-acts{gap:8px}
   /* The slot/kind pills are choices, so they take the same touch floor as the
      buttons beside them (the desktop 34px is a mouse-only rhythm). */
   .hnp-pick>label{min-height:44px}

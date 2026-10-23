@@ -18156,6 +18156,55 @@ tester.group('AT weather: the trip\u2019s place resolves by its label OR its pla
       + emptyWrites[hiSel] + ' / ' + emptyWrites[loSel] + ')');
   tester.assert(!!emptyWrites['.wx-temp-now .wx-temp-val'],
     'while the intensity preview still paints a current temp (the capsule is never empty)');
+
+  // ── e) ONE "Now" reading: the hero follows the card's own payload ──────
+  // User report: the hero capsule said `Now 18°C` while the Conditions card
+  // said `19°C` for the same trip and place — the hero read its per-origin
+  // slot, the card read `__tdLastWeatherData`, and nothing made them agree.
+  // `_atWithSharedNow` folds the card's reading onto the hero's, field by
+  // field (the flat payload never carries gust/snow/visibility, so a wholesale
+  // replacement would trade a disagreement for a missing warning chip).
+  const sameWin = makeDefaultSandboxWindow();
+  sameWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP));
+  const sameSb = runOrchestratorInSandbox(sameWin);
+  const sw = sameSb.window;
+  sw.AppCache = { peek: function () { return { data: MADRID }; } };
+  sw.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  // The Conditions card's seam: the same place, a fresher reading (19 vs 21),
+  // flat as the designer publishes it.
+  sw.__tdLastWeatherData = {
+    location: 'Madrid', temp: 19, feel: 17, wind: 7, windDeg: 90, humidity: 44,
+    rain: 0, uvi: 3, condition: 'Clear', clouds: 10, isDemo: false,
+    days: null, _fetchedAt: Date.now(),
+  };
+  // Booked to the trip's coordinates, like a designer fetch for this place
+  // would be — so the bridge leaves it alone instead of republishing its own.
+  sw.__tdForecastOrigin = '40.4,-3.7';
+  const sameWrites = {};
+  sw.atHydrateHeroWeather(heroCanvas(sameWrites), TRIP);
+  tester.assert(sameWrites['.wx-temp-now .wx-temp-val'] === '19°C',
+    'the hero states the card\u2019s current reading, not its own slot\u2019s (got '
+      + sameWrites['.wx-temp-now .wx-temp-val'] + ')');
+  tester.assert(sameWrites[hiSel] === '24°' && sameWrites[loSel] === '9°',
+    'while today\u2019s max/min still come from the fuller bridge payload (got '
+      + sameWrites[hiSel] + ' / ' + sameWrites[loSel] + ')');
+
+  // ── f) A DIFFERENT place never becomes the shared reading ──────────────
+  const otherWin = makeDefaultSandboxWindow();
+  otherWin.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP));
+  const otherSb = runOrchestratorInSandbox(otherWin);
+  const ow = otherSb.window;
+  ow.AppCache = { peek: function () { return { data: MADRID }; } };
+  ow.WeatherDemoState = { isWeatherDemo: function () { return false; } };
+  ow.__tdLastWeatherData = {
+    location: 'Mock City', temp: 30, isDemo: false, _fetchedAt: Date.now(),
+  };
+  ow.__tdForecastOrigin = '40.4,-3.7';
+  const otherWrites = {};
+  ow.atHydrateHeroWeather(heroCanvas(otherWrites), TRIP);
+  tester.assert(otherWrites['.wx-temp-now .wx-temp-val'] === '21°C',
+    'a shared payload naming another city is refused, so its temp never leads (got '
+      + otherWrites['.wx-temp-now .wx-temp-val'] + ')');
 });
 
 // ─── Group 44-D: the hero states TODAY, not only the steps still ahead ──────

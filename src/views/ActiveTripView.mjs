@@ -2501,6 +2501,102 @@ function _atNameIdentifiesPlace(s) {
   return true;
 }
 
+/**
+ * The reading the CONDITIONS CARD is painting, in the shape the AT reads.
+ *
+ * ONE source of truth for "Now". The hero capsule and the Trip Designer's
+ * Conditions card both state the current temperature, and they used to ask two
+ * different questions: the hero read its own per-origin slot off the weather
+ * bridge, the card read `window.__tdLastWeatherData`. Two caches, two answers —
+ * measured in the served app as `Now 18°C` in the hero beside `19°C` on the
+ * card for the same trip and the same place (user report: "we need 1 source of
+ * truth when displaying the Now temp").
+ *
+ * That seam is not a third cache: `publishEnvPreviewWeather` below already
+ * writes this bridge's payload into it, and declines to overwrite a fresher
+ * payload the designer just fetched for the same place. So it is where the two
+ * surfaces meet. This adapter reads it back into `{ current, days }`, lifting
+ * only what the designer's FLAT payload states; `null` means "the card has
+ * nothing to say about this place", and the caller keeps its own payload.
+ */
+function _atSharedNowPayload(origin) {
+  try {
+    if (typeof window === 'undefined') return null;
+    var flat = window.__tdLastWeatherData;
+    if (!flat || typeof flat !== 'object') return null;
+    // Demo/seasonal payloads are the card's own fallback, never a live reading
+    // the hero may quote as real.
+    if (flat.isDemo === true || flat.demo === true) return null;
+    var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+    if (num(flat.temp) === null) return null;
+    if (!_atWeatherCoversOrigin(flat, origin)) return null;
+    return {
+      location: flat.location,
+      days: (Array.isArray(flat.days) && flat.days.length) ? flat.days : null,
+      current: {
+        temp: num(flat.temp),
+        feel: num(flat.feel),
+        wind: num(flat.wind),
+        windDeg: num(flat.windDeg),
+        humidity: num(flat.humidity),
+        uvi: num(flat.uvi),
+        clouds: num(flat.clouds),
+        condition: flat.condition || '',
+        thermalIcon: flat.thermalIcon || ''
+      }
+    };
+  } catch (_) { /* best-effort — the bridge payload is still a valid answer */ }
+  return null;
+}
+
+/**
+ * Fold the card's Now reading onto the bridge payload, so both surfaces print
+ * the same number.
+ *
+ * Field-by-field, not wholesale: the designer's flat payload never carries
+ * gust, snow, visibility or the precipitation amount, so replacing the payload
+ * outright would silently drop hero chips — trading a disagreement for a
+ * missing warning. Fields the card does not state keep the bridge's value, and
+ * a field it states wins.
+ *
+ * `rain` is deliberately NOT merged: the flat contract writes `rain: 0` for a
+ * payload that states no probability (`tdMapWeatherToPreviewShape`), so a
+ * merged 0 would read as a measured dry hour and silence the rain chip.
+ */
+function _atWithSharedNow(data, origin) {
+  var shared = _atSharedNowPayload(origin);
+  if (!shared) return data;
+  if (!data || !data.current || typeof data.current !== 'object') {
+    return { current: shared.current, days: shared.days, location: shared.location };
+  }
+  var merged = {};
+  var key;
+  for (key in data.current) {
+    if (Object.prototype.hasOwnProperty.call(data.current, key)) merged[key] = data.current[key];
+  }
+  for (key in shared.current) {
+    if (!Object.prototype.hasOwnProperty.call(shared.current, key)) continue;
+    var v = shared.current[key];
+    if (v === null || v === '') continue;
+    merged[key] = v;
+  }
+  // Everything else the payload states rides through UNTOUCHED — `wholeDays`
+  // and `daily` in particular, which are what `atTodayHiLo` answers "today's
+  // max/min" from. Rebuilding only `{ current, days }` here silently demoted a
+  // payload that knew today's whole-day range to the 3-hour blocks around now
+  // (measured: 26/11 printed as 21/21).
+  var out = {};
+  for (key in data) {
+    if (Object.prototype.hasOwnProperty.call(data, key)) out[key] = data[key];
+  }
+  out.current = merged;
+  // The card's day rows are the same server payload's, so they only fill a
+  // gap: a bridge answer that already states the window is the fuller one.
+  if (!(Array.isArray(out.days) && out.days.length)) out.days = shared.days;
+  out.location = out.location || shared.location;
+  return out;
+}
+
 // The bridge object: a synchronous getWeatherData() (the legacy consumers'
 // contract) backed by the cachedRpc live forecast for the resolved origin.
 // Sync reads hit the primed payload or the AppCache; a cold origin kicks an
@@ -2572,6 +2668,15 @@ function atBuildWeatherBridge() {
         (payload.current && payload.current.isDemo === true));
       var cur = (payload.current && typeof payload.current === 'object') ? payload.current : null;
       if (demo || !cur || typeof cur.temp !== 'number') return; // real data only
+      // The payload's OWN place must be this trip's place. Without this guard
+      // the shaped payload below is stamped with `loc.name` whatever the
+      // source actually named, so a cache entry found under the trip's
+      // coordinates but describing ANOTHER city was published into the
+      // conditions seam — real numbers, wrong place, wearing the trip's label
+      // (which then beat the hero's own origin gate, because the label
+      // agreed). The hero and the Conditions card share this seam, so a
+      // mislabelled payload is how they end up disagreeing about "Now".
+      if (!_atWeatherCoversOrigin(payload, loc.name || '')) return;
       var locKey = String(loc.lat) + ',' + String(loc.lon);
       // Do not clobber a fresher real payload already owned by the same
       // seam for the same location (designer may have just fetched).
@@ -9686,6 +9791,9 @@ function atHydrateWeatherFocusCard(canvas, draft) {
   } catch (_) {}
   // Verify payload covers the trip's origin.
   if (wData && !_atWeatherCoversOrigin(wData, origin || '')) wData = null;
+  // …and state the SAME current reading the Conditions card states (one source
+  // of truth for "Now", see `_atWithSharedNow`).
+  wData = _atWithSharedNow(wData, origin || '');
   var hasLive = !!(wData && wData.current);
   // ── Hero temp + description ──────────────────────────────────
   if (hasLive) {
@@ -11792,6 +11900,10 @@ function atHydrateHeroWeather(canvas, draft) {
   } catch (_) {}
   // Verify payload covers the trip's origin.
   if (wData && !_atWeatherCoversOrigin(wData, origin || '')) wData = null;
+  // ONE "Now" reading across surfaces: the Conditions card's own numbers win
+  // when it has them, so the hero capsule and the card can never print two
+  // different current temperatures for one trip (see `_atWithSharedNow`).
+  wData = _atWithSharedNow(wData, origin || '');
   var cur = (wData && wData.current) ? wData.current : null;
   var hasLive = !!cur;
 

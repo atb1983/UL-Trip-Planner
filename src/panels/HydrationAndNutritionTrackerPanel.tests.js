@@ -889,8 +889,8 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'no right-hand stack wrapper \u2014 the library is inside the plan card');
   t.assert(wide.indexOf('.hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}') !== -1,
     'the no-trip body pairs the preview with the picks card, one row under the simulator strip');
-  t.assert(rule('hnp-plan-acts').indexOf('flex-wrap') !== -1,
-    'Add meal / Import / Export wrap as a group under the filter row');
+  t.assert(!/\.hnp-plan-acts\{/.test(css),
+    'the duplicate action strip under the filters is gone — the hero owns Add meal');
   t.assert(css.indexOf('.hnp-idea .hnp-more-list{top:') !== -1,
     'a row menu opens DOWNWARD into the card, unlike the details footer one');
   t.assert(rule('hnp-hidden-note').indexOf('display:flex') !== -1,
@@ -965,18 +965,22 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the plan card lists meals as rows — there is no second list inside it');
   t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
     'and it is neither a card of its own nor a separate right-hand stack');
-  // The strip is ONE action: Add meal. Import/export/delete-all live in the
-  // HERO's ⋯, because the plan card's second ⋯ offered the same two files
-  // (user request). Auto-fill moved to the picks card (it writes picks).
-  const acts = planPanel.slice(planPanel.indexOf('hnp-plan-acts'), planPanel.indexOf('data-hnp-plan-body'));
-  t.assert(acts.indexOf('data-hnp-add-meal="1"') !== -1, 'Add meal is in the plan toolbar');
-  t.assert(acts.indexOf('data-hnp-more-list="1"') === -1 && acts.indexOf('hnp-plan-more') === -1,
+  // NO action strip under the filters (user request: "remove … Add meal"): the
+  // hero carries the same primary action on every tab, so the strip was a
+  // duplicate one line above the list. Import/export/delete-all live in the
+  // HERO's ⋯, and Auto-fill moved to the picks card (it writes picks).
+  t.assert(planPanel.indexOf('hnp-plan-acts') === -1,
+    'the plan card has no action strip under its filters');
+  t.assert(planPanel.indexOf('hnp-plan-more') === -1,
     'and no second ⋯ beside it — the hero owns library actions');
+  t.assert(html.indexOf('hnp-hero-actions [data-hnp-add-meal]') !== -1 ||
+    /hnp-hero-actions[\s\S]{0,400}data-hnp-add-meal/.test(html),
+    'Add meal is the hero primary action instead');
   t.assert(html.indexOf('data-hnp-import-meals="1"') !== -1 &&
     html.indexOf('data-hnp-export-meals="1"') !== -1 &&
     html.indexOf('data-hnp-del-all-meals="1"') !== -1,
     'Import, Export and Delete-all live in the hero’s ⋯ (one door, not two)');
-  t.assert(acts.indexOf('data-hnp-autofill') === -1,
+  t.assert(planPanel.indexOf('data-hnp-autofill="1"') > planPanel.indexOf('data-hnp-plan-body'),
     'auto-fill is not in the plan toolbar any more — it belongs to the picks card');
   t.assert(planPanel.indexOf('data-hnp-autofill="1"') > planPanel.indexOf('hnp-card--chosen'),
     'and it renders inside the picks card, in its footer');
