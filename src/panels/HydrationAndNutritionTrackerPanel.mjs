@@ -93,6 +93,10 @@
   // How the meal plan is laid out (session only): one section per meal time, or
   // one section per trip day. A view choice — it never changes what is stored.
   var _groupBy = 'slot';   // slot | day
+  // Was the cooking-help sheet opened? Session only, like the other view
+  // choices: it is a reference the reader pulls up while deciding, not a
+  // preference the next visit has to reopen.
+  var _helpOpen = false;
   // Which cards the reader has folded away (session only, keyed by card kind).
   // Deliberately NOT a storage preference: `td_hnp_collapsed` was retired, and
   // reading it again would let a stale value from an older build hide a card
@@ -421,6 +425,45 @@
   }
 
   /**
+   * The user's own copy of a bundled meal, if they already saved it.
+   *
+   * "Save to My meals" writes a COPY with its own id, so the recommendation it
+   * came from cannot tell that it was adopted: every repaint re-offered the same
+   * action and a second press made a second copy (user report: "I keep seeing
+   * Save to My meals"). Adoption keeps the original name (`asIs`), so the name
+   * is the join — normalised, and checked in both locales because a Spanish
+   * library names the copy in Spanish.
+   *
+   * @param {?Object} meal a bundled meal
+   * @returns {?Object} the owned copy, or null
+   */
+  function _ownedCopyOf(meal) {
+    if (!meal || meal.userOwned) return null;
+    var M = _meals();
+    if (!M || typeof M.listUserMeals !== 'function') return null;
+    var norm = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
+    var wanted = [];
+    var sides = [meal.en, meal.es];
+    for (var s = 0; s < sides.length; s++) {
+      var n = sides[s] && sides[s].name;
+      if (n) wanted.push(norm(n));
+    }
+    if (meal.name) wanted.push(norm(meal.name));
+    if (!wanted.length) return null;
+    var mine = [];
+    try { mine = M.listUserMeals() || []; } catch (_) { return null; }
+    for (var i = 0; i < mine.length; i++) {
+      var other = mine[i];
+      if (!other) continue;
+      var names = [other.en && other.en.name, other.es && other.es.name, other.name];
+      for (var j = 0; j < names.length; j++) {
+        if (names[j] && wanted.indexOf(norm(names[j])) !== -1) return other;
+      }
+    }
+    return null;
+  }
+
+  /**
    * Parse CSV text into rows of cells. Hand-rolled because the app carries no
    * CSV dependency and the format here is narrow: quoted cells, doubled quotes,
    * CRLF or LF, and a comma separator. A malformed trailing quote simply ends
@@ -498,7 +541,7 @@
    * gather, grouped by aisle, each with its box to tick — because a printed
    * list is carried around a shop and the shelf is already at home.
    */
-  function _printShopList(tripKey, chosen, pantry) {
+  function _printShopList(tripKey, chosen, pantry, opts) {
     var toast = function (msg, kind) {
       if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
     };
@@ -509,7 +552,58 @@
       if (pantry && pantry[items[i].key]) owned++;
       else buy.push(items[i]);
     }
-    if (!items.length) {
+    // The TRIP's sheet adds what the list alone cannot say: the meals and the
+    // consumables the pack is carrying, each marked packed or not. A shopper
+    // wants the buy list; someone packing wants the whole trip on one page.
+    var withCarried = !!(opts && opts.packed);
+    var carriedHtml = '';
+    if (withCarried) {
+      var bridge = _packBridge();
+      var packedOf = function (label) {
+        if (!bridge || typeof bridge.hasRow !== 'function') return false;
+        try { return bridge.hasRow(label) === true; } catch (_) { return false; }
+      };
+      var markOf = function (isPacked) {
+        return '<span class="box" aria-hidden="true">' + (isPacked ? '☑' : '☐') + '</span>';
+      };
+      var wordOf = function (isPacked) {
+        return '<span class="meal">' + _esc(isPacked
+          ? _t('panel.hydrationNutrition.printPacked', 'packed')
+          : _t('panel.hydrationNutrition.printNotPacked', 'not packed')) + '</span>';
+      };
+      var mealRows = '';
+      var pickIds = Object.keys(chosen || {});
+      for (var mi = 0; mi < pickIds.length; mi++) {
+        var mCount = Number(chosen[pickIds[mi]]) || 0;
+        if (mCount <= 0) continue;
+        var mM = _mealById(pickIds[mi]);
+        if (!mM) continue;
+        var mPacked = packedOf(_mealName(mM));
+        mealRows += '<li>' + markOf(mPacked) +
+          '<span class="item">' + _esc(_mealDisplayName(mM)) + '</span>' +
+          '<span class="meal">' + _esc(String(mCount)) + ' × ' +
+            _esc(_t('panel.hydrationNutrition.servings', 'servings')) + '</span>' +
+          wordOf(mPacked) + '</li>';
+      }
+      var carriedRows = '';
+      var hydRows = _adjustedDerivedRows() || [];
+      for (var hi = 0; hi < hydRows.length; hi++) {
+        var hRow = hydRows[hi];
+        if (!hRow || !hRow.name) continue;
+        var hPacked = packedOf(hRow.name);
+        carriedRows += '<li>' + markOf(hPacked) +
+          '<span class="item">' + _esc(hRow.name) + '</span>' + wordOf(hPacked) + '</li>';
+      }
+      if (mealRows) {
+        carriedHtml += '<h2>' + _esc(_t('panel.hydrationNutrition.printSectionMeals', 'Meals carried')) +
+          '</h2><ul>' + mealRows + '</ul>';
+      }
+      if (carriedRows) {
+        carriedHtml += '<h2>' + _esc(_t('panel.hydrationNutrition.printSectionCarried', 'Carried with the pack')) +
+          '</h2><ul>' + carriedRows + '</ul>';
+      }
+    }
+    if (!items.length && !carriedHtml) {
       toast(_t('panel.hydrationNutrition.printEmpty', 'Pick a few meals first — there is nothing to print.'), 'warning');
       return;
     }
@@ -541,7 +635,9 @@
       (owned
         ? ' · ' + _t('panel.hydrationNutrition.printOwned', '{n} already in your cupboard').replace('{n}', String(owned))
         : '');
-    var title = _t('panel.hydrationNutrition.shopTitle', 'Shopping list');
+    var title = withCarried
+      ? _t('panel.hydrationNutrition.printTitleTrip', 'This trip’s list')
+      : _t('panel.hydrationNutrition.shopTitle', 'Shopping list');
     var css = 'body{font:13px/1.45 Inter,system-ui,sans-serif;color:#111;margin:24px auto;max-width:640px}' +
       'h1{font-size:20px;margin:0 0 4px}h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;' +
       'color:#555;margin:18px 0 6px;border-bottom:1px solid #ddd;padding-bottom:4px}' +
@@ -553,8 +649,11 @@
       '<title>' + _esc(title) + '</title><style>' + css + '</style></head><body>' +
       '<h1>' + _esc(title) + '</h1>' +
       (meta ? '<p class="meta">' + _esc(meta) + '</p>' : '') +
-      '<p class="meta">' + _esc(counts) + '</p>' +
-      (rows || '<p class="meta">' + _esc(_t('panel.hydrationNutrition.shopAllDone', 'You have everything on this list.')) + '</p>') +
+      carriedHtml +
+      (items.length ? '<p class="meta">' + _esc(counts) + '</p>' : '') +
+      (rows || (items.length
+        ? '<p class="meta">' + _esc(_t('panel.hydrationNutrition.shopAllDone', 'You have everything on this list.')) + '</p>'
+        : '')) +
       '</body></html>';
     var w = null;
     try { w = (typeof window.open === 'function') ? window.open('', '_blank', 'width=820,height=1100') : null; } catch (_) { w = null; }
@@ -961,16 +1060,47 @@
     try {
       if (M && typeof M.getExtras === 'function') extraMap = M.getExtras(_tripKey()) || {};
     } catch (_) { extraMap = {}; }
+    var list = [];
     try {
-      return S.deriveShoppingItems({
+      list = (S.deriveShoppingItems({
         chosen: chosen || {},
         extras: extraMap,
         mealById: _mealById,
         ingredientLines: _mealIngredients,
         mealName: _mealName,
         normalizeItemKey: (M && typeof M.normalizeItemKey === 'function') ? M.normalizeItemKey : null,
-      }) || [];
+      }) || []).slice();
     } catch (_) { return []; }
+    // ELECTROLYTES are added to the trip by the plan, so they are bought with
+    // it (user request: "electrolytes should be part of the shopping list if
+    // added"). One extra line, only while the plan carries tabs — the same
+    // derived row the pack is asked to carry.
+    try {
+      var tabsAmount = 0;
+      var hydRows = _derivedPackRows() || [];
+      for (var hi = 0; hi < hydRows.length; hi++) {
+        var row = hydRows[hi];
+        if (!row || String(row._hydKey || '') !== 'electrolytes') continue;
+        tabsAmount += Math.max(0, Math.round(Number(row.weight) / 5) || 0);
+      }
+      if (tabsAmount > 0) {
+        var tabsLabel = _t('panel.hydrationNutrition.electrolytesItem', 'Electrolyte tabs');
+        var tabsKey = tabsLabel;
+        try { tabsKey = M ? M.normalizeItemKey(tabsLabel) : tabsLabel.toLowerCase(); } catch (_) { tabsKey = tabsLabel.toLowerCase(); }
+        var already = false;
+        for (var li = 0; li < list.length; li++) {
+          if (list[li] && list[li].key === tabsKey) { already = true; break; }
+        }
+        if (!already) {
+          list.push({
+            key: tabsKey,
+            label: tabsLabel,
+            meal: _t('panel.hydrationNutrition.fromPlan', 'the plan'),
+          });
+        }
+      }
+    } catch (_) { /* no plan rows → no electrolyte line */ }
+    return list;
   }
 
   /**
@@ -1443,8 +1573,11 @@
         (canEditMeal
           ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-edit="' + _esc(meal.id) + '">' +
               '✏️ ' + _esc(_t('panel.hydrationNutrition.addRecipe', 'Add ingredients & method')) + '</button>'
-          : '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-save-copy="' + _esc(meal.id) + '">' +
-              '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>') +
+          : (_ownedCopyOf(meal)
+            ? '<button type="button" class="hnp-btn hnp-btn--quiet" disabled>' +
+              '✓ ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
+            : '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-save-copy="' + _esc(meal.id) + '">' +
+              '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>')) +
         '</div>';
     }
     var uses = 0;
@@ -1473,8 +1606,13 @@
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dup="' + _esc(meal.id) + '">' +
         '⧉ ' + _esc(_t('panel.hydrationNutrition.duplicate', 'Duplicate')) + '</button>';
     } else {
-      menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
-        '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
+      // Already adopted: the action becomes the fact, disabled, so the reader
+      // can see that it was done instead of saving the same meal twice.
+      menuItems += _ownedCopyOf(meal)
+        ? '<button type="button" class="hnp-menu-item" role="menuitem" disabled>' +
+          '✓ ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
+        : '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
+          '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
     }
     // Available in BOTH states, exactly as the picked row is: the pack is a
     // device-level checklist, not a trip's, so a meal picked for a scenario can
@@ -1622,12 +1760,18 @@
         '<div class="hnp-menu-sep" role="separator"></div>';
     }
     h += item('data-hnp-import-meals="1"', '⬆', _t('panel.hydrationNutrition.importMealsMenu', 'Import meals')) +
-      item('data-hnp-shop-import="1"', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import a list')) +
+      // The shopping list's pair says what it is (user request), and both sides
+      // are CSV: the file one surface exports is the file the other imports.
+      item('data-hnp-shop-import="1"', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
       '<div class="hnp-menu-sep" role="separator"></div>' +
       item('data-hnp-export-meals="1"', '⬇', _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
       item('data-hnp-export-trip-meals="1"', '⬇', _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
-      item('data-hnp-export-list="1"', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export the shopping list (CSV)'), off) +
-      item('data-hnp-export-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print the shopping list'), off);
+      item('data-hnp-export-list="1"', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)'), off) +
+      // Two prints, and they answer different questions: the buy list (what is
+      // still to gather) and the TRIP's list (the meals and consumables it
+      // carries, each marked packed or not).
+      item('data-hnp-export-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print shopping list'), off) +
+      item('data-hnp-export-trip-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportTripListPdf', 'Print this trip’s list (carried + to buy)'), off);
     // Destructive last, and only while there is something to delete: the plan
     // card's second ⋯ used to be its only home, and that menu was a duplicate
     // of this one apart from this row.
@@ -1758,6 +1902,16 @@
       '</label>' +
       '</div>' +
       '</div>';
+    // THE HELP DOOR. Cold-soaking and hot cooking need different kit, and the
+    // fire rules change with the season — a meal list cannot answer any of
+    // that, so it sits one press away instead of being assumed (user request).
+    var helpLabel = _t('panel.hydrationNutrition.helpAria', 'How to cook on the trail');
+    h += '<button type="button" class="hnp-help-btn" data-hnp-help-toggle="1"'
+      + ' aria-expanded="' + (_helpOpen ? 'true' : 'false') + '" aria-controls="hnp-help"'
+      + ' title="' + _esc(helpLabel) + '" aria-label="' + _esc(helpLabel) + '">'
+      + '<span class="hnp-help-q" aria-hidden="true">?</span> '
+      + _esc(_t('panel.hydrationNutrition.helpBtn', 'Cooking help')) + '</button>'
+      + _helpHtml();
     // NO ACTION STRIP under the filters. It held "Add meal" — the same primary
     // action the HERO already carries a few pixels above, on every tab (user
     // request: "remove … Add meal"). Import, export, print and "Delete all my
@@ -1770,6 +1924,37 @@
     // the format: Export writes JSON (lossless — both languages, the icon,
     // the metadata) and the importer reads JSON or CSV either way.
     return h;
+  }
+
+  /**
+   * The cooking reference: what cold-soaking needs, what hot cooking needs, and
+   * the fire rules in a dry summer.
+   *
+   * It is a BLOCK in the plan card, not a modal: the reader is choosing meals
+   * when the question comes up ("can this trip do this?"), and a sheet over the
+   * list would hide the thing being decided. The toggle in `_planToolsHtml`
+   * flips `hidden` in place, so opening it never loses scroll or focus.
+   */
+  function _helpHtml() {
+    var block = function (icon, title, body) {
+      return '<div class="hnp-help-item">'
+        + '<div class="hnp-help-item-head"><span aria-hidden="true">' + icon + '</span> '
+        + _esc(title) + '</div>'
+        + '<p>' + _esc(body) + '</p></div>';
+    };
+    return '<div class="hnp-help" id="hnp-help"' + (_helpOpen ? '' : ' hidden') + '>'
+      + '<div class="hnp-help-head">'
+      + '<span class="hnp-help-title">' + _esc(_t('panel.hydrationNutrition.helpTitle', 'Cooking on the trail')) + '</span>'
+      + '<button type="button" class="hnp-help-close" data-hnp-help-toggle="1" aria-label="'
+        + _esc(_t('panel.hydrationNutrition.helpClose', 'Close the cooking help')) + '">✕</button>'
+      + '</div>'
+      + block('❄️', _t('panel.hydrationNutrition.helpColdTitle', 'Cold soak — no stove, no fuel'),
+        _t('panel.hydrationNutrition.helpColdBody', 'Put the dry meal and drinking water in a leak-proof jar the night before, or at least 4–6 hours ahead. Shake it, keep it upright in the pack, and top it up with water before eating. Use water from a safe source — soaking does not purify it.'))
+      + block('🔥', _t('panel.hydrationNutrition.helpHotTitle', 'Hot meal — what you need'),
+        _t('panel.hydrationNutrition.helpHotBody', 'A stove, fuel for every boil, a lighter or matches, and a sheltered spot out of the wind. Bring the water to a boil, add the meal, then simmer or steep as the recipe says. Let the pot cool before you pack it, and never cook inside a closed tent.'))
+      + block('🌲', _t('panel.hydrationNutrition.helpFireTitle', 'Summer and fire risk'),
+        _t('panel.hydrationNutrition.helpFireBody', 'In hot, dry weather check the local fire ban before lighting anything. Cook on bare ground, never on dry grass or under trees, keep water within reach, and never leave a lit stove. If a ban is in force, take cold-soak meals instead.'))
+      + '</div>';
   }
 
   /**
@@ -2095,9 +2280,12 @@
         '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del="' + _esc(meal.id) + '">' +
           '🗑️ ' + _esc(_t('panel.hydrationNutrition.del', 'Delete')) + '</button>';
     } else {
-      items += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
-          '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>' +
-        '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dismiss="' + _esc(meal.id) + '">' +
+      items += _ownedCopyOf(meal)
+        ? '<button type="button" class="hnp-menu-item" role="menuitem" disabled>' +
+          '✓ ' + _esc(_t('panel.hydrationNutrition.inMyMeals', 'In My meals')) + '</button>'
+        : '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
+          '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
+      items += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-dismiss="' + _esc(meal.id) + '">' +
           '🚫 ' + _esc(_t('panel.hydrationNutrition.dontRecommend', 'Hide this meal')) + '</button>';
     }
     return '<span class="hnp-more hnp-idea-more">' +
@@ -2148,6 +2336,11 @@
   function _pickBarHtml() {
     return '<div class="hnp-pick-bar" data-hnp-pick-bar hidden>' +
       '<span class="hnp-pick-count" data-hnp-pick-count aria-live="polite"></span>' +
+      // Select-all is the bar's own companion to the per-row boxes: after
+      // ticking one row the reader can take the whole visible list (or drop it)
+      // with one press instead of aiming at every 18px box in turn.
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pick-all" data-hnp-pick-all="1">' +
+        _esc(_t('panel.hydrationNutrition.pickAll', 'Select all')) + '</button>' +
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pick-add" data-hnp-pick-add="1">' +
         _esc(_t('panel.hydrationNutrition.addSelected', 'Add selected')) + '</button>' +
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pick-remove" data-hnp-pick-remove="1">' +
@@ -2182,6 +2375,19 @@
       if (countEl) {
         countEl.textContent = _t('panel.hydrationNutrition.selectedCount', '{n} selected')
           .replace('{n}', String(ids.length));
+      }
+      // The select-all control states the NEXT press, not the current state:
+      // with every row ticked its work is to drop the selection.
+      var allBtn = bar.querySelector ? bar.querySelector('[data-hnp-pick-all]') : null;
+      if (allBtn) {
+        var boxes = slotEl.querySelectorAll('[data-hnp-pick]');
+        var allChecked = boxes.length > 0;
+        for (var a = 0; a < boxes.length; a++) {
+          if (!boxes[a] || !boxes[a].checked) { allChecked = false; break; }
+        }
+        allBtn.textContent = allChecked
+          ? _t('panel.hydrationNutrition.pickNone', 'Unselect all')
+          : _t('panel.hydrationNutrition.pickAll', 'Select all');
       }
       var removeBtn = bar.querySelector ? bar.querySelector('[data-hnp-pick-remove]') : null;
       if (removeBtn) {
@@ -2398,8 +2604,13 @@
             (stock.total > 0 ? ' · ' + (stock.missing === 0
               ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
               : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) : '');
+          // The row "＋ Add best" will write, marked in the same amber as the
+          // button: the button sat in the slot head with no way to tell WHICH of
+          // the five rows it meant (user request).
+          var isBestRow = !!(best && best.meal && best.meal.id === meal.id);
           h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
               (meal.userOwned ? ' is-own' : '') + (picked ? ' is-picked' : '') +
+              (isBestRow ? ' is-best' : '') +
               '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
             // TWO lines: the row itself (select, quick-add, ⋯) and the meta
             // line under it. The meta line sits OUTSIDE the select button
@@ -2500,28 +2711,16 @@
    * handler).
    */
   /**
-   * The picks card's footer: the two actions that belong to the trip's own
-   * list — fill it from the planner's best fits, and empty it.
+   * The picks card's FOOTER: the two actions that finish the job — put every
+   * picked meal in the pack, and start the list over.
    *
-   * Auto-fill used to sit in the PLAN card's toolbar, one card away from the
-   * meals it writes. It is the PICKS card's action: it adds servings, and those
-   * appear right here. The button is always rendered (disabled without a plan),
-   * because an EMPTY trip is the moment it is most useful — which is exactly
-   * when the old footer disappeared (it was the Clear action's frame).
+   * Both moved here from the old mixed action row (user request): they act on
+   * the WHOLE list, so they read at its end, under the rows they apply to.
+   * Auto-fill left this strip — it now sits in the control bar under the card
+   * head, beside the mode that decides what a filled day means.
    */
   function _chosenFootHtml(plan) {
-    var canFill = !!(plan && plan.slots && plan.slots.length);
-    var fillLabel = _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
-    var h = '<div class="hnp-chosen-foot">' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1"' +
-        (canFill ? '' : ' disabled') +
-        ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
-        // The visible word says WHAT it fills (user: "the auto fill button is
-        // now not clear what it does — does it add meals to the trip or to the
-        // pack?"). It writes the TRIP's picks, one serving per meal time; the
-        // pack has its own two actions beside it and never runs from this one.
-        '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
-      '</button>';
+    var h = '';
     if (_tripMealCount() > 0) {
       // ONE write for the whole list (user request: adding the plan's meals
       // one details-pane at a time was the only way). Rows already in the pack
@@ -2551,7 +2750,39 @@
         '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) +
       '</button>';
     }
-    return h + '</div>';
+    // No actions, no strip: an empty footer would still draw its top border.
+    return h ? '<div class="hnp-chosen-foot">' + h + '</div>' : '';
+  }
+
+  /**
+   * The card's control bar, directly under its head: the pack-sync mode on the
+   * LEFT and "Auto-fill the day" on the RIGHT (user request — the fill belongs
+   * under the header, and the mode is the choice that decides what it writes).
+   *
+   * The mode carries a visible label, not only its AUTO/MANUAL chip: the glyph
+   * alone read as a badge with no question behind it (user request: "add a
+   * title or label to the auto/manual").
+   */
+  function _planBarHtml(pack, plan) {
+    var canFill = !!(plan && plan.slots && plan.slots.length);
+    var fillLabel = _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
+    var bar = '<div class="hnp-plan-bar">';
+    if (pack) {
+      bar += '<span class="hnp-plan-bar-mode">' +
+        '<span class="hnp-plan-bar-label">' +
+          _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>' +
+        _packChipHtml(pack.auto, pack.canFlip) +
+      '</span>';
+    }
+    // The visible word says WHAT it fills (user: "the auto fill button is now
+    // not clear what it does — does it add meals to the trip or to the pack?"):
+    // it writes the TRIP's picks, one serving per meal time.
+    bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1"' +
+      (canFill ? '' : ' disabled') +
+      ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
+      '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
+    '</button></div>';
+    return bar;
   }
 
   /**
@@ -2566,10 +2797,31 @@
       + '<div class="hnp-sec-head">'
       + '<span class="hnp-sec-ico" aria-hidden="true">🍱</span>'
       + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.mealsSecTitle', 'Meals')) + '</span>'
+      // The head states the water the trip carries (user request: "we can add
+      // the water"): it is the one number a walker checks before leaving, and it
+      // belongs beside the meals that need it rather than only two sections down.
+      + _waterHeadChipHtml()
       + '<span class="hnp-sec-count">' + Number(count || 0) + '</span>'
       + '</div>'
       + inner
       + '</div>';
+  }
+
+  /** "💧 2.8 L" for the meals section head, from the plan's own water row. */
+  function _waterHeadChipHtml() {
+    try {
+      var rows = _adjustedDerivedRows() || [];
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row || String(row._hydKey || '') !== 'water') continue;
+        var litres = _rowAmount(row);
+        if (!(litres > 0)) continue;
+        var label = _t('panel.hydrationNutrition.waterOnTrip', 'Water carried on this trip');
+        return '<span class="hnp-sec-extra" title="' + _esc(label) + '" aria-label="' + _esc(label) + '">'
+          + '<span aria-hidden="true">💧</span> ' + _esc(Number(litres).toFixed(1)) + ' L</span>';
+      }
+    } catch (_) { /* no plan rows → no water chip */ }
+    return '';
   }
 
   /**
@@ -2609,6 +2861,13 @@
         '</div>';
     }
     var h = progress;
+    // ONE pack read per paint: the mode governs the rows below (AUTO locks the
+    // steppers and the pack toggles — the plan owns those amounts), and the
+    // section must state the same mode the bar does.
+    var pack = _packSection();
+    var autoMode = !!(pack && pack.auto);
+    var planBar = _planBarHtml(pack, plan);
+    var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
     if (!ids.length) {
       var empty = hasPlan
         ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
@@ -2618,10 +2877,9 @@
     // to be PASSED here: this branch called `_cardHtml` without it, so a trip
     // with nothing picked (the state the pack section is most useful in —
     // nothing is in the pack yet) rendered no verdict at all.
-    var emptyPack = _packSection();
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      _mealsSectionHtml(h + '<div class="hnp-empty">' + _esc(empty) + '</div>' + _chosenFootHtml(plan), 0),
-      emptyPack ? emptyPack.html : '', emptyPack ? _packChipHtml(emptyPack.auto, emptyPack.canFlip) : '');
+      planBar + _mealsSectionHtml(h + '<div class="hnp-empty">' + _esc(empty) + '</div>', 0),
+      (pack ? pack.html : '') + _chosenFootHtml(plan));
   }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -2677,19 +2935,27 @@
             ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"' +
                 ' data-hnp-pack="' + _esc(id) + '"' +
                 ' aria-pressed="' + (inPack ? 'true' : 'false') + '"' +
-                ' title="' + _esc(inPack
+                (autoMode ? ' disabled' : '') +
+                ' title="' + _esc(autoMode ? lockLabel : (inPack
                   ? _t('panel.hydrationNutrition.inPackHint', 'In your gear pack — click to take it out')
-                  : _t('panel.hydrationNutrition.toPackHint', 'Add this meal to your gear pack')) + '">' +
+                  : _t('panel.hydrationNutrition.toPackHint', 'Add this meal to your gear pack'))) + '">' +
                 '<span class="hnp-pack-btn-ico" aria-hidden="true">🎒</span> ' +
                 _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) +
               '</button>'
             : '') +
-          '<button type="button" class="hnp-step" data-hnp-dec="' + _esc(id) + '" aria-label="' +
+          // AUTO owns the servings too: the plan computed them, so they render
+          // as state and a press cannot move them (user request: "if auto mode
+          // is selected we don't allow the user to change the units" — MANUAL
+          // hands both lists back).
+          '<button type="button" class="hnp-step" data-hnp-dec="' + _esc(id) + '"' +
+            (autoMode ? ' disabled' : '') + ' title="' + _esc(autoMode ? lockLabel : _t('panel.hydrationNutrition.less', 'One serving less of {name}').replace('{name}', label)) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.less', 'One serving less of {name}').replace('{name}', label)) + '">−</button>' +
           '<input class="hnp-servings" type="number" min="0" max="99" inputmode="numeric"' +
             ' data-hnp-servings="' + _esc(id) + '" value="' + Number(chosen[id]) + '"' +
+            (autoMode ? ' disabled' : '') +
             ' aria-label="' + _esc(_t('panel.hydrationNutrition.servingsAria', 'Servings of {name}').replace('{name}', label)) + '" />' +
-          '<button type="button" class="hnp-step" data-hnp-inc="' + _esc(id) + '" aria-label="' +
+          '<button type="button" class="hnp-step" data-hnp-inc="' + _esc(id) + '"' +
+            (autoMode ? ' disabled' : '') + ' title="' + _esc(autoMode ? lockLabel : _t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '">+</button>' +
         '</span></div>';
     }
@@ -2701,10 +2967,9 @@
     if (hasPlan && !plan.chosen.coversDay) {
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
-    var pack = _packSection();
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      _mealsSectionHtml(h + _chosenFootHtml(plan), ids.length), pack ? pack.html : '',
-      pack ? _packChipHtml(pack.auto, pack.canFlip) : '');
+      planBar + _mealsSectionHtml(h, ids.length),
+      (pack ? pack.html : '') + _chosenFootHtml(plan));
   }
 
   /**
@@ -2867,7 +3132,7 @@
    * Carry"), never a bare +/−, and each row's value is a live region so a
    * stepping press is announced rather than silently repainting.
    */
-  function _packRowsHtml(rows, canStep) {
+  function _packRowsHtml(rows, canStep, auto) {
     var icons = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' };
     var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
     var html = '';
@@ -2893,16 +3158,43 @@
       var valueText = stepKey ? _fmtAdjustValue(stepKey, _rowAmount(row)) : '';
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
+      // The pack's own state on the row it describes, like the meal rows above
+      // (user request: "add the In pack button to those rows that were packed").
+      // AUTO owns the row: the plan put it there, so it renders as state and
+      // can only be changed after switching to MANUAL (user request).
+      var inPack = _packHasMeal(String(row.name || ''));
+      var packLabel = inPack
+        ? _t('panel.hydrationNutrition.inPack', 'In pack')
+        : _t('panel.hydrationNutrition.toPack', 'Add to pack');
+      var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
+      var packBtn = _packAvailable()
+        ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"'
+          + ' data-hnp-pack-row="' + _esc(String(row.name || '')) + '"'
+          + ' aria-pressed="' + (inPack ? 'true' : 'false') + '"'
+          + (auto ? ' disabled' : '')
+          + ' title="' + _esc(auto ? lockLabel : (inPack
+            ? _t('panel.hydrationNutrition.inPackHint', 'In your gear pack — click to take it out')
+            : _t('panel.hydrationNutrition.toPackHint', 'Add this meal to your gear pack'))) + '">'
+          + '<span class="hnp-pack-btn-ico" aria-hidden="true">🎒</span> ' + _esc(packLabel) + '</button>'
+        : '';
       // The SAME anatomy as a meal row (user: consolidate the gear pack sync
       // with "On this trip" and treat the consumables uniformly): icon, name,
       // then the amount where a meal row holds its servings, and — in MANUAL
       // only — the shared `.hnp-step` pair. AUTO keeps the rows but not the
       // steps, because there the plan owns those amounts.
-      html += '<div class="hnp-row hnp-row--pack"'
+      // AUTO's rows are the plan's RECOMMENDATION, so they carry the ✨ marker
+      // the auto-fill button uses: the number came from the planner, not from a
+      // hand (user request: "add a magic wand to those rows").
+      var wand = auto
+        ? '<span class="hnp-row-wand" title="' + _esc(_t('panel.hydrationNutrition.recommended', 'Recommended by the plan')) + '" aria-hidden="true">✨</span>'
+        : '';
+      html += '<div class="hnp-row hnp-row--pack' + (auto ? ' is-auto' : '') + '"'
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
         + '<span class="hnp-row-name">' + _esc(label) + '</span>'
+        + wand
         + '<span class="hnp-row-acts">'
+        + packBtn
         + (valueText
           ? '<span class="hnp-pack-adj-val"' + (adjustable ? ' aria-live="polite"' : '') + '>'
             + _esc(valueText) + '</span>'
@@ -2971,16 +3263,7 @@
       var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
       if (!sync || !sync.total) return null;
       var auto = sync.mode !== 'MANUAL';
-      // AUTO keeps the checklist in step with the plan, so "already added" is a
-      // fact there; MANUAL is the user's own list, and the honest line states
-      // both numbers instead of implying the plan wrote them.
-      var line = auto
-        ? _t('widget.hydration.packAddedCta', 'Already added · {packed} of {total} packed')
-          .replace('{packed}', String(sync.packed)).replace('{total}', String(sync.total))
-        : _t('panel.hydrationNutrition.packPartial', 'In your checklist · {present} of {total} · {packed} packed')
-          .replace('{present}', String(sync.present)).replace('{total}', String(sync.total))
-          .replace('{packed}', String(sync.packed));
-      // The mode itself lives on the card HEAD (`_packChipHtml`), because it
+      // The mode itself lives on the card's control bar (`_packChipHtml`), because it
       // governs the meals above as well as these rows.
       // MANUAL is the user's own list, so the plan's rows land only when they
       // say so — the same shape the full planner has (steppers, then one Add
@@ -2996,22 +3279,11 @@
       // plan already owns the rows and the chip is the only statement.
       var missing = Math.max(0, Number(sync.total || 0) - Number(sync.present || 0));
       var allPresent = canSync && missing === 0;
-      var rowsHtml = _packRowsHtml(subjectRows, canSync);
-      // The figure the reader cares about here is the CALORIES, not the derived
-      // ration's grams: the row is greyed because the meals already supply the
-      // day, and "380 kcal of 2,350" is that statement while "Food Rations
-      // 0.28kg" restates the very row being replaced (user: "we are more
-      // interested in the kcals").
-      var coveredHtml = coveredFoodRow
-        ? '<div class="hnp-sec-note hnp-sec-note--muted">'
-          + '<span aria-hidden="true">🍎</span> '
-          + _esc(coverage.kcal > 0
-            ? _t('panel.hydrationNutrition.foodCoveredKcal', '{kcal} of {target} kcal from your meals — no Food Rations row')
-              .replace('{kcal}', coverage.kcal.toLocaleString())
-              .replace('{target}', (coverage.target || coverage.kcal).toLocaleString())
-            : _t('panel.hydrationNutrition.foodCovered', 'your meals cover the day — not added again'))
-          + '</div>'
-        : '';
+      var rowsHtml = _packRowsHtml(subjectRows, canSync, auto);
+      // The two notes that used to sit here are GONE (user request): "Already
+      // added · 0 of 4 packed" restated the rows above it, and the kcal line
+      // explained an absence the progress bar already stated. The rows' own
+      // pack buttons and the section count carry both facts once.
       var addLabel = missing > 0
         ? _t('widget.hydration.packAddCtaCount', 'Add {n} to gear checklist').replace('{n}', String(missing))
         : _t('widget.hydration.packAddCta', 'Add to gear checklist');
@@ -3068,8 +3340,6 @@
           ? '<div class="hnp-sec-cap">' + _esc(_t('widget.hydration.packAdjustTitle', 'Adjust before adding')) + '</div>'
           : '')
         + rowsHtml
-        + (allPresent ? '' : '<div class="hnp-sec-note">' + _esc(line) + '</div>')
-        + coveredHtml
         + (addHtml || openHtml ? '<div class="hnp-sec-acts">' + addHtml + openHtml + '</div>' : '')
         + '</div>';
       // The section's own verdict carries the MODE it was painted from, so the
@@ -4684,6 +4954,21 @@
       // The DOM holds the selection (a checkbox is the user's answer), so these
       // read the rows at click time. Add is the ＋ action applied per row; Remove
       // zeroes the trip's servings, which is the SAME write the steppers use.
+      // Select all / unselect all: one press covers every visible row, and a
+      // press with everything already ticked clears them — the direction the
+      // toggle's own label states (see `_syncPickBar`).
+      if (target.closest('[data-hnp-pick-all]')) {
+        var pickBoxes = slotEl.querySelectorAll('[data-hnp-pick]');
+        var everyChecked = pickBoxes.length > 0;
+        for (var pbi = 0; pbi < pickBoxes.length; pbi++) {
+          if (!pickBoxes[pbi] || !pickBoxes[pbi].checked) { everyChecked = false; break; }
+        }
+        for (var pci = 0; pci < pickBoxes.length; pci++) {
+          if (pickBoxes[pci]) pickBoxes[pci].checked = !everyChecked;
+        }
+        _syncPickBar(slotEl);
+        return;
+      }
       if (target.closest('[data-hnp-pick-clear]')) {
         var clearBoxes = slotEl.querySelectorAll('[data-hnp-pick]');
         for (var cbi = 0; cbi < clearBoxes.length; cbi++) {
@@ -4762,6 +5047,24 @@
       if (groupBtn) {
         var nextGroup = groupBtn.getAttribute('data-hnp-groupby') === 'day' ? 'day' : 'slot';
         if (nextGroup !== _groupBy) { _groupBy = nextGroup; refresh(); }
+        return;
+      }
+
+      // The cooking-help block: a reference, so it opens and closes in place
+      // (no repaint -> the list keeps its scroll and the button its focus).
+      var helpBtn = target.closest('[data-hnp-help-toggle]');
+      if (helpBtn) {
+        var helpEl = slotEl.querySelector('#hnp-help');
+        if (helpEl) {
+          _helpOpen = !!helpEl.hidden;
+          helpEl.hidden = !_helpOpen;
+          var helpToggles = slotEl.querySelectorAll('[data-hnp-help-toggle]');
+          for (var ht = 0; ht < helpToggles.length; ht++) {
+            if (helpToggles[ht] && helpToggles[ht].classList && helpToggles[ht].classList.contains('hnp-help-btn')) {
+              helpToggles[ht].setAttribute('aria-expanded', _helpOpen ? 'true' : 'false');
+            }
+          }
+        }
         return;
       }
 
@@ -5059,6 +5362,17 @@
           pdfStore ? (pdfStore.getPantry(tripKey) || {}) : {});
         return;
       }
+      // The same sheet, plus the meals and consumables the trip carries and
+      // whether each is packed — the page you take to the shop AND to the pack.
+      if (target.closest('[data-hnp-export-trip-list-pdf]')) {
+        _closeMoreMenus();
+        var tripListStore = _meals();
+        _printShopList(tripKey,
+          tripListStore ? (tripListStore.getSelection(tripKey) || {}) : {},
+          tripListStore ? (tripListStore.getPantry(tripKey) || {}) : {},
+          { packed: true });
+        return;
+      }
 
       // The simulator's controls are TWO controls: a PILL opens the picker
       // that holds the choices, and an OPTION in that picker picks one. The
@@ -5322,6 +5636,14 @@
         var modeRows = _adjustedDerivedRows() || [];
         var applied = null;
         if (nextMode === 'AUTO') {
+          // AUTO means the PLAN owns this trip, so switching it on fills the
+          // trip as well as the checklist: the best meal for every meal time,
+          // then every picked meal and the derived consumable rows (water, the
+          // electrolyte tabs, the animals' water and food) into the pack.
+          var autoPlan = _planResult();
+          try {
+            withStore(function () { _autoFill(autoPlan && autoPlan.plan); });
+          } catch (_) { /* no plan yet → nothing to fill */ }
           try { _packAllPickedMeals(); } catch (_) { /* no bridge → nothing to pack */ }
         }
         if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
@@ -5338,6 +5660,45 @@
           window.globalShowToast(nextMode === 'AUTO'
             ? _t('panel.hydrationNutrition.packModeAutoToast', 'Gear Pack sync is AUTO — the plan keeps your checklist in step.')
             : _t('panel.hydrationNutrition.packModeManualToast', 'Gear Pack sync is MANUAL — you add the rows yourself.'), 'success');
+        }
+        refresh();
+        return;
+      }
+      // A consumable row's own pack control (Water Carry, Electrolyte Tabs,
+      // the animals' rows). Removing takes out that ONE row; adding asks the
+      // plan's reconcile for the whole derived set, so the amounts and names
+      // are the plan's own rather than a second hand-built row.
+      var packRowBtn = target.closest ? target.closest('[data-hnp-pack-row]') : null;
+      if (packRowBtn) {
+        if (packRowBtn.disabled) return;
+        var packRowName = packRowBtn.getAttribute('data-hnp-pack-row');
+        var rowBridge = _packBridge();
+        if (!rowBridge || !packRowName) return;
+        var rowWasPacked = _packHasMeal(packRowName);
+        var rowOk = false;
+        if (rowWasPacked) {
+          try { rowOk = !!rowBridge.removeMealRow(packRowName); } catch (_) { rowOk = false; }
+        } else if (typeof rowBridge.syncPlanRows === 'function') {
+          var packRowsNow = _adjustedDerivedRows() || [];
+          try {
+            rowBridge.syncPlanRows(packRowsNow.map(function (r) {
+              return {
+                name: r && r.name,
+                item: r && r.item,
+                weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
+                category: r && r.category,
+                sub: r && r.sub,
+              };
+            }));
+            rowOk = true;
+          } catch (_) { rowOk = false; }
+        }
+        if (rowOk && typeof window.globalShowToast === 'function') {
+          window.globalShowToast('✓ ' + _t(rowWasPacked
+            ? 'panel.hydrationNutrition.unpackToast'
+            : 'panel.hydrationNutrition.packToast', rowWasPacked
+            ? 'Removed from your gear checklist'
+            : 'Added to your gear checklist'), 'success');
         }
         refresh();
         return;
@@ -5433,6 +5794,7 @@
         _syncPickBar(slotEl);
         return;
       }
+
       var servings = target.closest('[data-hnp-servings]');
       if (servings) {
         var servingsId = servings.getAttribute('data-hnp-servings');

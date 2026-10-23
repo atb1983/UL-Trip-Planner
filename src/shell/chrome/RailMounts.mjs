@@ -1225,15 +1225,15 @@ function globalMountRail(container) {
               try { window.globalRightInspector.mountPanel('gear'); } catch (_) { /* best-effort */ }
             }
             return;
-          }// PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.
-          // Hydration & Nutrition follows the GEAR CLOSET's logic (user
-          // request), not the full-sheet route: on the dashboard this tab opens
-          // the panel in the RIGHT COLUMN first — `mountPanel` resets
-          // fullscreen unless a caller asks for it — and the panel's own
-          // "⛶ Open full planner" CTA is the way to the full sheet. The Active
-          // Trip rail keeps the full planner: its deployed handler routes
-          // through `globalShowPanel`, whose hydration branch mounts it with
-          // `{ fullscreen: true }`.
+          }          // PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.
+          // Hydration & Nutrition follows the GEAR CLOSET rule on the dashboard:
+          // mount the panel in the RIGHT COLUMN (the generic path below) and let
+          // the panel's own "⛶ Open full planner" CTA widen it. Routing it
+          // through globalShowPanel here opened the full meal planner as a modal
+          // straight from the sidebar (user report: "it shows the modal meal
+          // planner panel directly when tapping on the dashboard->sidebar").
+          // The Active Trip rail is the one that opens the full surface: its
+          // deployed handler routes through globalShowPanel's hydration branch.
           if (PANEL_TABS.indexOf(tab.id) >= 0) {
             // P5.17 — Diag: when ?tddiag=1 is set, log full sidebar routing
             // state BEFORE calling mountPanel so we can tell apart "tab
