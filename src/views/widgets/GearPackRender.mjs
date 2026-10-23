@@ -103,6 +103,20 @@ function _hydrationBadgeHtml() {
     '">' + _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) + '</span>';
 }
 
+/**
+ * A placeholder the MEAL PLAN added — the same badge treatment as a derived
+ * row, with a tooltip that names the plan rather than explaining an amount.
+ *
+ * A packed meal is still not in the closet, so the purple tint stays; what
+ * changes is the sentence: the reader never put this row there by hand, and
+ * "NOT IN CLOSET" alone reads as something they forgot to add (user request).
+ */
+function _planAddedBadgeHtml() {
+  return '<span class="gp-badge gp-badge-auto" title="' +
+    _esc(_tR('widget.gearpack.badge.planAddedTip', 'Added by your Hydration & Nutrition plan — it is not in your gear closet yet')) +
+    '">' + _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) + '</span>';
+}
+
 function _packedRowBadges(g) {
   var row = g || {};
   // The ghost reason is resolved ONLY for a ghost row. The first version resolved
@@ -126,6 +140,15 @@ function _packedRowBadges(g) {
   // to recommended"). The tint stays purple (missing).
   if (row._ghost) {
     var tiered = row._must === true || row._badge === _tierWord('OPTIONAL');
+    // The plan's own rows name their author (user request: "those elements were
+    // added by the hydration and nutrition so it should say so instead of Not
+    // in closet").
+    if (row._planSource) {
+      return {
+        html: (tiered ? _recBadge(ghostReason) : '') + _planAddedBadgeHtml(),
+        cls: ' gp-item-missing'
+      };
+    }
     return {
       html: (tiered ? _recBadge(ghostReason) : '') + notInCloset,
       cls: ' gp-item-missing'
@@ -1639,9 +1662,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.
                 ((g._badge === _tierWord('RECOMMENDED') || g._must === true) ? '<br><span class="dh-reason">&#9888;&#65039; ' + _esc(_mustReason(g, wxCtx)) + '</span>' : ''),
-              fullHtml: '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
+              // A PLAN-added row has no closet record behind it to swap and
+              // nothing this pack owns to show in Full Details: both buttons
+              // opened surfaces about an item that does not exist yet (user
+              // request: "in the items details don't show the SWAP or full
+              // details buttons"). Remove and Add to Closet stay.
+              fullHtml: g._planSource ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
               actionsHtml:
-                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
+                (g._planSource ? '' : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>') +
                 // Ghost rows (packed NOT-IN-CLOSET placeholders) offer
                 // "+ Add to Closet" instead of "Edit" — the item isn't in the
                 // closet, so editing a non-existent row is the wrong action;

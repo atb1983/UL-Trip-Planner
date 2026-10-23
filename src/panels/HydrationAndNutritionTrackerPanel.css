@@ -464,7 +464,17 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-autofill{margin-left:auto;border-color:rgba(167,139,250,.45);background:rgba(139,92,246,.18);color:#ede9fe}
 .hnp-autofill:hover:not([disabled]){border-color:rgba(167,139,250,.7);background:rgba(139,92,246,.3);color:#f5f3ff}
 /* The plan's own numbers, marked as the plan's: the ✨ the auto-fill button uses. */
-.hnp-row-wand{flex-shrink:0;font-size:11px;line-height:1;opacity:.9}
+.hnp-row-wand{margin-left:5px;font-size:10px;line-height:1;opacity:.9;vertical-align:0}
+/* MANUAL's auto-fill is the plan's own recommendation doing the writing, so it
+   wears the plan's purple (user request) — scoped to the bar so the hero's
+   "Fill day" keeps the shared quiet treatment. */
+.hnp-plan-bar .hnp-autofill--plan{border-color:rgba(192,132,252,.55);background:rgba(168,85,247,.22);color:#f3e8ff}
+.hnp-plan-bar .hnp-autofill--plan:hover:not([disabled]){border-color:rgba(192,132,252,.85);background:rgba(168,85,247,.34);color:#faf5ff}
+/* The water bar under the calorie bar, in the water's own colour so the two
+   never read as the same measurement. */
+.hnp-progress--water{height:5px;margin-top:7px;margin-bottom:0}
+.hnp-progress--water .hnp-progress-fill{background:linear-gradient(90deg,#38bdf8,#22d3ee);box-shadow:0 0 8px rgba(34,211,238,.4)}
+.hnp-progress-meta--water{margin-top:3px;font-size:9.5px;opacity:.9}
 .hnp-row--pack.is-auto .hnp-row-acts{opacity:.92}
 .hnp-sec-extra{margin-left:auto;display:inline-flex;align-items:center;gap:3px;color:#7dd3fc;font:800 9px/1.4 Inter,system-ui,sans-serif}
 /* When the head carries both, the chip takes the free space and the count sits
@@ -567,7 +577,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    fallback for a 320px sheet. */
 .hnp-sec-acts{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px}
 .hnp-sec-acts>.hnp-pack-action{margin-top:3px}
-.hnp-sec-acts>.hnp-pack-open{margin-top:3px;margin-left:0}
+.hnp-sec-acts>.hnp-pack-open{margin-top:3px;margin-left:auto}
 /* A row the meals already answer: still stated (it may be in the checklist),
    but greyed so it cannot be read as a second thing to pack. */
 .hnp-pack-chip{flex-shrink:0;padding:3px 7px;border-radius:5px;font:850 8.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.6px;white-space:nowrap}
@@ -696,6 +706,13 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-pack-btn-ico{font-size:11px;line-height:1}
 .hnp-pack-btn.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
 .hnp-pack-btn.is-packed:hover{background:rgba(52,211,153,.24)}
+/* Packed, but the ingredients are not bought yet: the app's NOT-IN-CLOSET
+   purple, because it means the same thing one step on — the row is on the list
+   but what it needs is not in hand. */
+.hnp-pack-btn.is-packed.is-short{border-color:rgba(192,132,252,.48);background:rgba(192,132,252,.16);color:#e9d5ff}
+.hnp-pack-btn.is-packed.is-short:hover{background:rgba(192,132,252,.26)}
+.hnp-chosen-warn{display:flex;align-items:flex-start;gap:6px;margin:0 0 8px;padding:7px 9px;border-radius:8px;border:1px solid rgba(192,132,252,.34);background:rgba(192,132,252,.1);color:#e9d5ff;font:600 11.5px/1.4 Inter,system-ui,sans-serif}
+.hnp-chosen-foot .hnp-chosen-warn{flex:1 0 100%;margin:0 0 2px}
 .hnp-step{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1;cursor:pointer;margin:0;padding:0}
 .hnp-step:hover{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 .hnp-step:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}

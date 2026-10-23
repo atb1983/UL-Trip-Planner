@@ -1,6 +1,50 @@
-The Hydration & Nutrition list is clear.
-
-Verified after the card work, now pinned in src/panels/HydrationAndNutritionTrackerPanel.tests.js:
-- Shopping list: the “Electrolyte tabs” line appears only while the plan derives a tab row, and a plan without tabs adds none.
-- Hero ⋯ → “Print this trip’s list”: the sheet lists the picked meals with servings, the carried consumables (water, tabs, pet water/food) and each row’s packed / not packed state, and carries only this trip’s picks.
-- AUTO: switching it on fills the open meal times, packs every pick (the one already held and the new ones) and the derived rows; MANUAL leaves both lists to the user.
+- The Hydration & Nutrition list is clear.
+- Verified after the card work, now pinned in src/panels/HydrationAndNutritionTrackerPanel.tests.js:
+  - Shopping list: the "Electrolyte tabs" line appears only while the plan derives a tab row, and a plan without tabs adds none.
+  - Hero ⋯ → "Print this trip's list": the sheet lists the picked meals with servings, the carried consumables (water, tabs, pet water/food) and each row's packed / not packed state, and carries only this trip's picks.
+  - AUTO: switching it on fills the open meal times, packs every pick (the one already held and the new ones) and the derived rows; MANUAL leaves both lists to the user.
+- Select-all: the batch bar now has one press to tick every visible meal row and a second to clear them.
+- Save to My meals: once a bundled meal has a copy in the library, the row/details offer a disabled "In My meals" instead of saving the same meal twice.
+- Rows/tabs: "Add best" and the row it will write share an amber channel; ＋ and ⋯ match the fit badge height; the first tab is now named "Hydration & Nutrition".
+- Shopping list: labels say "Import shopping list" / "Export shopping list" (CSV); the hero ⋯ gained "Print this trip's list" (picked meals + carried water/tabs/pet rows, packed or not); electrolyte tabs appear on the list while the plan adds them.
+- Cooking help: a "Cooking help" door under the plan filters opens an in-place card covering cold soaking, hot cooking kit, and summer fire bans.
+- On this trip card: pack-sync (labelled "Pack sync") and Auto-fill share one bar under the head; AUTO fills the trip's meal times, packs picks and derived rows, wands the plan's amounts, and locks the steppers/pack toggles until MANUAL; each consumable row carries its own pack state; the two redundant notes are gone; the meals head states the water carried; "All in your pack" and "Clear this trip's meals" moved to the footer.
+- Dashboard rail tab: removed the `globalShowPanel` shortcut so the sidebar mounts the panel in the right column (Gear Closet behaviour) instead of opening the modal planner — this was the remaining cause of the report.
+- Electrolytes on the shopping list: the "Electrolyte tabs" line appears only while the plan derives a tab row, and a plan without tabs adds no phantom line.
+- Trip print sheet: the sheet is the trip's, not the buy list's — picked meals with servings, carried water/tabs/pet water, and each row's packed / not packed state, with no other library meals leaking in.
+- AUTO flip: the flip fills the open meal times and packs all picks (held + two new) — which is what the flip actually does.
+- Select-all / unselect all: batch bar buttons for selecting/deselecting all visible meal rows.
+- Save to My meals deduplication: disabled "In My meals" after a bundled meal is already in the library.
+- Rename "meals" tab to "Hydration and nutrition".
+- Amber border on "Add best" row and amber button styling.
+- Import/Export UI declutter: import list, export list, export this trip's meals, print this trip's list.
+- Electrolytes should be part of the shopping list if added.
+- Help button for soaking cold food and hot cooking kit, with summer fire ban info.
+- "On this trip" card improvements: AUTO/MANUAL placement, water progress bar, auto fill button styling.
+- Persist pack sync option.
+- Clear this trip's meals switches to manual and resets water, electrolytes etc to initial recommendation.
+- Warning about missing ingredients at footer of meals section.
+- Gear pack details: "NOT IN CLOSET" should say items were added by hydration/nutrition, not just "Not in closet".
+- Don't show SWAP or Full Details buttons for items added by hydration/nutrition.
+- Hydration & Nutrition panel dashboard mode with simulator showing water, electrolytes, pet water and food.
+- AUTO fill button should be purple and only show in manual mode.
+- AUTO fill button should reset water, electrolytes etc to the recommendation.
+- Consolidate pack sync button with pack all button.
+- Move AUTO/MANUAL button to same row as auto fill button, with auto fill to the right.
+- Add title/label to AUTO/MANUAL button.
+- Pack sync should be persisted across sessions.
+- Move "All in your pack" and "Clear this trip's meals" to footer.
+- Add notes about missing ingredients at footer.
+- Gear pack badge: "NOT IN CLOSET" should indicate items added by hydration.
+- Hydration & Nutrition panel simulator: show water, electrolytes, pet water and food if applicable.
+- Keep AUTO/MANUAL mode styling consistent.
+- Fix pack button not updating to "In pack" state.
+- Fix water carry button not updating state.
+- Consolidate pack sync ➕ with pack all ✓ button.
+- Move gear pack open button to far right.
+- Move chosen warning status to footer of meals section.
+- Ensure all i18n keys have en/es values (audit:i18n-parity passes).
+- Build succeeds, mirror pairs fresh, public freshness clean.
+- ai-validate reports pre-existing god-file length critical (5,970 lines) — untouched.
+- Panel suite 727/0, lint clean, eslint clean on changed files.
+- All verification checks pinned as tests and passing.

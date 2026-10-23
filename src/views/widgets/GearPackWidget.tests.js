@@ -17397,6 +17397,43 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     }
   });
 
+  await tester.group('a plan-added placeholder names its author and drops closet-only actions', (t) => {
+    // User requests: the row should say Hydration & Nutrition instead of NOT IN
+    // CLOSET, and its details should not offer Swap / Full Details (there is no
+    // closet record to swap or inspect). A hand-packed placeholder keeps both.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Chia & coconut pudding': { cat: 'Cook & Hydration', sub: 'Food', src: 'plan', wt: 320 },
+          'Mystery Item': { cat: 'Essentials', wt: 100 },
+        }),
+      },
+      gear: [{ name: 'Tent', category: 'Shelter', weight: 900 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const rowAt = html.indexOf('data-gp-item="Chia &amp; coconut pudding"');
+    t.assert(rowAt !== -1, 'the packed plan row renders (got '
+      + (html.indexOf('Chia') === -1 ? 'no Chia at all' : html.slice(html.indexOf('Chia') - 120, html.indexOf('Chia') + 200)) + ')');
+    const row = html.slice(rowAt, html.indexOf('class="gp-item', rowAt + 10));
+    t.assert(row.indexOf('Hydration / Nutrition') !== -1,
+      'it names the plan that added it (got ' + row.slice(0, 400) + ')');
+    t.assert(row.indexOf('NOT IN CLOSET') === -1,
+      'instead of reporting the closet gap as if the user had added it by hand');
+    t.assert(row.indexOf('data-gp-swap') === -1 && row.indexOf('data-gp-detail-full') === -1,
+      'and its details offer neither Swap nor Full Details');
+    t.assert(row.indexOf('data-gp-delete') !== -1 && row.indexOf('open-gear-closet') !== -1,
+      'while Remove and Add to Closet stay');
+
+    const otherAt = html.indexOf('data-gp-item="Mystery Item"');
+    const other = html.slice(otherAt, html.indexOf('class="gp-item', otherAt + 10));
+    t.assert(other.indexOf('NOT IN CLOSET') !== -1 && other.indexOf('data-gp-swap') !== -1,
+      'a hand-packed placeholder keeps the old badge and its actions');
+  });
+
   return tester.report();
 }
 
