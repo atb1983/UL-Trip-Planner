@@ -1256,6 +1256,23 @@
    * Returns the sub-panel BODY only — the shell supplies the head (icon + meal
    * name + ✕), the scroll container and the dialog role.
    */
+  /**
+   * The details pane's forward button, in words: what the press will do, and
+   * the two facts about the meal it acts on (already in this trip, already
+   * carried in the pack). Text only — it rides on `title`, never on the label
+   * the eye scans, because the action is one thing and the state is context.
+   */
+  function _addButtonHint(picked, inPack) {
+    var hint = picked > 0
+      ? _t('panel.hydrationNutrition.addAnotherHint', '{n} in this trip — add one more serving')
+        .replace('{n}', String(picked))
+      : (_hasTrip()
+        ? _t('panel.hydrationNutrition.addToTrip', 'Add to this trip')
+        : _t('panel.hydrationNutrition.addToPlan', 'Add to the plan'));
+    if (inPack) hint += ' · ' + _t('panel.hydrationNutrition.packFact', 'already in your gear pack');
+    return hint;
+  }
+
   function _detailHtml() {
     var meal = _selectedMealId ? _mealById(_selectedMealId) : null;
     if (!meal) {
@@ -1431,10 +1448,19 @@
       // to the draft bucket, which `adoptTrip` carries into the first real trip
       // — so telling the reader to "plan a trip first" was not a limitation,
       // it was a leftover from before that bucket was real.
-      '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '">' +
-        _esc(_hasTrip()
-          ? _t('panel.hydrationNutrition.addToTrip', 'Add to this trip')
-          : _t('panel.hydrationNutrition.addToPlan', 'Add to the plan')) + '</button>' +
+      // The button states the meal's OWN presence (user: "if added already to
+      // the pack, we need to update this button as well"): with servings
+      // already in the trip, "Add to this trip" promised a first add that had
+      // happened, so it offers the next serving instead and puts the count and
+      // the pack fact in the title (the pack is a second surface; its control
+      // lives in ⋯ and must not become a second meaning for this one).
+      '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add="' + _esc(meal.id) + '"' +
+        ' title="' + _esc(_addButtonHint(picked, inPack)) + '">' +
+        _esc(picked > 0
+          ? _t('panel.hydrationNutrition.addAnotherServing', 'Add another serving')
+          : (_hasTrip()
+            ? _t('panel.hydrationNutrition.addToTrip', 'Add to this trip')
+            : _t('panel.hydrationNutrition.addToPlan', 'Add to the plan'))) + '</button>' +
       // The ⋯ menu is LAST, at the right edge: the row reads left-to-right in
       // the order of what the buttons DO — pin, the forward action, then the
       // rest behind one disclosure — and a menu in the middle of the row read
@@ -2432,7 +2458,11 @@
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill" data-hnp-autofill="1"' +
         (canFill ? '' : ' disabled') +
         ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
-        '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill')) +
+        // The visible word says WHAT it fills (user: "the auto fill button is
+        // now not clear what it does — does it add meals to the trip or to the
+        // pack?"). It writes the TRIP's picks, one serving per meal time; the
+        // pack has its own two actions beside it and never runs from this one.
+        '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
       '</button>';
     if (_tripMealCount() > 0) {
       // ONE write for the whole list (user request: adding the plan's meals
@@ -2581,6 +2611,18 @@
    * as the hydration engine states them for this trip — the same rows the pack
    * draws, since both read the one scenario.
    */
+  /**
+   * True when the meals picked for this trip already cover the day's calories —
+   * the one case where the engine's aggregate Food Rations row describes food
+   * the pack is already carrying meal by meal.
+   */
+  function _mealsCoverFood() {
+    try {
+      var res = _planResult();
+      return !!(res && res.plan && res.plan.chosen && res.plan.chosen.coversDay);
+    } catch (_) { return false; }
+  }
+
   function _derivedPackRows() {
     try {
       var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
@@ -2769,9 +2811,25 @@
       // that a dated draft the user never created is not a trip, so the verdict
       // stays hidden. A derived pack is a trip's fact, not a draft's.
       if (!_hasTrip()) return '';
+      // A day the MEALS already cover needs no aggregate "Food Rations" row on
+      // top of them: the pack would carry the same calories twice (user: "the
+      // gear pack sync shows the food rations but we already have the meals, so
+      // it is duplicated info. perhaps we could make it gray out"). The row is
+      // not REMOVED — it may already be in the checklist, and a strip that hides
+      // a real entry is a worse lie than a duplicate. It leaves the WRITE
+      // subject (the button stops offering it), renders muted with its reason,
+      // and the verdict counts only what the button would actually pack.
+      var covered = _mealsCoverFood();
+      var subjectRows = [];
+      var coveredFoodRow = null;
+      for (var r = 0; r < rows.length; r++) {
+        if (covered && _adjustKeyForRow(rows[r]) === 'food') { coveredFoodRow = rows[r]; continue; }
+        subjectRows.push(rows[r]);
+      }
+      if (!subjectRows.length) return '';
       var names = [];
-      for (var i = 0; i < rows.length; i++) {
-        if (rows[i] && rows[i].name) names.push(rows[i].name);
+      for (var i = 0; i < subjectRows.length; i++) {
+        if (subjectRows[i] && subjectRows[i].name) names.push(subjectRows[i].name);
       }
       if (!names.length) return '';
       var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
@@ -2803,7 +2861,13 @@
       // button). AUTO keeps the list in step already, so neither is offered
       // there: two ways to write the same rows would be two places to disagree.
       var canSync = !auto && typeof bridge.syncPlanRows === 'function';
-      var adjustHtml = canSync ? _packAdjustHtml(planRows) : '';
+      var adjustHtml = canSync ? _packAdjustHtml(subjectRows) : '';
+      var coveredHtml = coveredFoodRow
+        ? '<span class="hnp-pack-covered">'
+          + '<span aria-hidden="true">🍎</span> ' + _esc(coveredFoodRow.name) + ' · '
+          + _esc(_t('panel.hydrationNutrition.foodCovered', 'your meals cover the day — not added again'))
+          + '</span>'
+        : '';
       var addHtml = canSync
         ? '<button type="button" class="hnp-pack-action" data-hnp-pack-sync="1"'
           + ' title="' + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '"'
@@ -2828,6 +2892,7 @@
         + '<span class="hnp-pack-title">' + _esc(_t('widget.hydration.packSyncTitle', 'Gear Pack sync')) + '</span>'
         + '<span class="hnp-pack-rows">' + _esc(names.join(' · ')) + '</span>'
         + '<span class="hnp-pack-note">' + _esc(line) + '</span>'
+        + coveredHtml
         + adjustHtml
         + addHtml
         + openHtml

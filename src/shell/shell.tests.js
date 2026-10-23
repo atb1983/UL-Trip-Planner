@@ -4585,6 +4585,15 @@ async function runTests() {
       'dashboard click handler calls globalRightInspector.mountPanel(tab.id) for panel IDs');
     t.assert(/mountPanel\(tab\.id\)/.test(railMountsSrc),
       'dashboard click handler passes tab.id to mountPanel');
+    // User request: on the DASHBOARD the Hydration & Nutrition tab opens the
+    // full planner sheet (library + picks + shopping list), not a narrow side
+    // column. It goes through globalShowPanel, whose own branch mounts it with
+    // `{ fullscreen: true }`; every other panel tab keeps its column, and the
+    // Active Trip rail (a different handler) is unchanged.
+    t.assert(/tab\.id === 'hydration-and-nutrition'[\s\S]{0,260}globalShowPanel\('hydration-and-nutrition'\)/.test(railMountsSrc),
+      'the dashboard handler routes Hydration & Nutrition through globalShowPanel (the full sheet)');
+    t.assert(!/if \(DEPLOYED_TOOL_TAB_IDS\.indexOf\(tab\.id\)[\s\S]{0,200}hydration-and-nutrition/.test(railMountsSrc),
+      'and the deployed rail\u2019s tool dispatch is not rewritten by it');
 
     // (c) Negative: non-panel dashboard tabs are NOT in the whitelist
     // (so they fall through to the existing scrollIntoView behavior).

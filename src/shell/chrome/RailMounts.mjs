@@ -1226,6 +1226,21 @@ function globalMountRail(container) {
             }
             return;
           }// PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.
+          // Hydration & Nutrition is a WORKSPACE (library, picks, shopping
+          // list), and on the dashboard it opens as the FULL planner sheet, the
+          // same surface the Active Trip tab and the widgets' meal doorways
+          // open (user request: "tapping [the rail tab] should open the right
+          // panel hydration and nutrition full widget"). Route it through the
+          // shell's own panel seam that already carries the fullscreen rule;
+          // the deployed rail is deliberately untouched (it routes through
+          // globalShowPanel's deployed branch and behaves as before).
+          if (tab.id === 'hydration-and-nutrition') {
+            if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+              try {
+                if (window.globalShowPanel('hydration-and-nutrition')) return;
+              } catch (_err) { /* fall through to the side column */ }
+            }
+          }
           if (PANEL_TABS.indexOf(tab.id) >= 0) {
             // P5.17 — Diag: when ?tddiag=1 is set, log full sidebar routing
             // state BEFORE calling mountPanel so we can tell apart "tab

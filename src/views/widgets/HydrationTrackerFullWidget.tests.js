@@ -483,6 +483,12 @@ function assert(condition, message) {
     'the disclosure is still the native <details>, not a custom aria-expanded button');
   assert(/\[open\] > summary \.htfp-dash-chev\{transform:rotate\(180deg\)\}/.test(source),
     'and the chip rotates with the open state');
+  // The gear sheet's bare `summary::after` chevron is still in the global
+  // cascade, so every <details> was drawing a SECOND marker beside the widget'
+  // own chip (user: "remove the duplicated ::after button"). The section
+  // cancels it locally — the chip is the only chevron here.
+  assert(/\.htfp-dash-sec>summary::after\{content:none;display:none\}/.test(source),
+    'the section suppresses the inherited summary::after chevron');
 })();
 // User request: Gear Pack sync is a TWO-WAY component. The strip in the
 // ACTIVE TRIP (gearManager enabled) keeps the derived consumables (Water
@@ -985,12 +991,22 @@ function assert(condition, message) {
   // The food figure must follow the heuristic the card printed its kcal
   // target under (125 kcal per 100 g packed → 0.8 g/kcal), computed here from
   // the kcal the CARD rendered, not from the module under test.
-  const kcalMatch = /htfp-fuel-value">([\d,]+)</.exec(pmHtml);
+  // The number now carries its unit (`3,550 kcal`), so the reading stops at the
+  // digits rather than at the tag.
+  const kcalMatch = /htfp-fuel-value">\s*([\d,]+)/.exec(pmHtml);
   const kcal = kcalMatch ? Number(kcalMatch[1].replace(/,/g, '')) : 0;
   const foodGrams = Math.round(kcal * 0.8);
   assert(kcal > 0 && foodGrams < 1000 &&
     pmHtml.indexOf('htfp-pm-val">' + foodGrams + ' g</div><div class="htfp-pm-lbl">Food (packed)<') !== -1,
     'mount: food weight follows the packed-density heuristic (' + foodGrams + ' g for ' + kcal + ' kcal)');
+  // ONE kcal figure in the estimate: the tile and the nutrition row printed the
+  // same number in two boxes, which taught the reader to check whether they
+  // agreed (user: "can we remove duplicated info?").
+  assert((pmHtml.match(/class="htfp-fuel-value"/g) || []).length === 1 &&
+    pmHtml.indexOf('htfp-stat-label">Total kcal') === -1,
+    'mount: the kcal total is stated once, in the nutrition row that gives it context');
+  assert(pmHtml.indexOf('htfp-fuel-unit">kcal<') !== -1,
+    'mount: and that one figure carries its unit');
   assert(/htfp-pm-val">\d+ g<\/div><div class="htfp-pm-lbl">Fuel</.test(pmHtml),
     'mount: the fuel cell states a weight');
   assert(pmHtml.indexOf('htfp-pm-lbl">Canister to buy<') !== -1 &&

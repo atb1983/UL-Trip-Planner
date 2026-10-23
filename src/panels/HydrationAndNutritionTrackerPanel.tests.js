@@ -800,6 +800,58 @@ tester.group('the sub-panel\u2019s own buttons write through the panel (not a de
     'Add to this trip inside the pane increments the pick (got ' + JSON.stringify(writes) + ')');
 });
 
+tester.group('the details pane\u2019s forward button states the meal\u2019s own presence', (t) => {
+  // It read "Add to this trip" with servings already in the trip — a first-time
+  // promise for a meal the reader had already planned (user: "if added already
+  // to the pack, we need to update this button as well").
+  // A FRESH inspector per pane: the panel reuses an overlay that is already open
+  // (`detailOverlay()`), so a shared stub would hand back the previous meal's
+  // pane and the assertions would read the wrong render.
+  const mkPane = (selection, inPack) => {
+    const inspector = mkInspector();
+    const store = mkMealLibrary({
+      getSelection() { return selection; },
+      setSelectionCount() { return true; },
+    });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store, MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; }, globalRightInspector: inspector,
+        gearPackChecklistProgress: {
+          hasRow() { return inPack; }, addMealRow() { return { changed: true }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+      ? { getAttribute: () => 'oat' } : null) } });
+    const opened = inspector.opened[inspector.opened.length - 1];
+    return (opened && opened.opts.props.html) || '';
+  };
+
+  const fresh = mkPane({}, false);
+  t.assert(/data-hnp-add="oat"[^>]*>Add to this trip</.test(fresh),
+    'a meal not in the trip offers the first add');
+
+  const planned = mkPane({ oat: 2 }, false);
+  const addAt = planned.indexOf('data-hnp-add="oat"');
+  t.assert(/data-hnp-add="oat"[^>]*>Add another serving</.test(planned),
+    'a meal already in the trip offers the next serving, not the first (got '
+      + (addAt === -1 ? 'no forward button' : planned.slice(addAt, addAt + 160)) + ')');
+
+  t.assert(planned.indexOf('2 in this trip — add one more serving') !== -1,
+    'and the title names the count the press acts on');
+
+  const packed = mkPane({ oat: 2 }, true);
+  t.assert(packed.indexOf('already in your gear pack') !== -1,
+    'a meal already in the pack says so in the same title, without becoming a second pack control');
+  t.assert((packed.match(/data-hnp-add="oat"/g) || []).length === 1,
+    'the forward action is still one button');
+});
+
 // ── 6. The stylesheet keeps the panel's own rhythm (the reported crowding) ──
 tester.group('the stylesheet separates the panel’s blocks', (t) => {
   const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
@@ -852,8 +904,14 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the plan toolbar carries no second ⋯ — the hero owns library actions');
   // The facts line is a CHILD of the row container (user request: it read as a
   // detached paragraph), wrapped onto its own full-width line.
-  t.assert(/flex-wrap:wrap/.test(rule('hnp-idea-row')) && /flex:1 0 100%/.test(rule('hnp-idea-meta')),
-    'the row\u2019s facts line wraps inside the same row container');
+  // The facts line is a CHILD of the row container (user request: it read as a
+  // detached paragraph) and its OWN grid row, aligned under the meal — not a
+  // full-bleed line with a hand-tuned indent (user: "it is a bit off since we
+  // embedded the meta row").
+  t.assert(/display:grid/.test(rule('hnp-idea-row')) && /grid-column:2 \/ -1/.test(rule('hnp-idea-meta')),
+    'the row\u2019s facts line sits on its own grid row, aligned with the meal');
+  t.assert(!/padding-left:24px/.test(rule('hnp-idea-meta')),
+    'and no longer relies on a magic indent');
   // …and the container is the CARD: one border encloses the name and the facts
   // (user request: the bottom line read as a detached paragraph under the row's
   // box). The select button is the surface-less interior, so the frame is not
@@ -3257,6 +3315,57 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const bare = mkSlot();
     api.mount(bare);
     t.assert(bare._html.indexOf('hnp-pack-sync') === -1, 'no pack bridge, no verdict');
+  });
+
+  tester.group('a day the meals cover does not also count a Food Rations row', (t) => {
+    // The pack would carry the same calories twice: once as meal rows, once as
+    // the engine's aggregate rations (user: "the gear pack sync shows the food
+    // rations but we already have the meals, so it is duplicated info. perhaps
+    // we could make it gray out"). The row stays STATED and greyed — it may
+    // already be in the checklist — but it leaves the write subject and the
+    // verdict, which are about what the button would pack.
+    const ROWS = [
+      { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Food Rations 0.28kg', item: 'Food Rations', weight: 280, _derivedHydration: true, _hydKey: 'food' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _derivedHydration: true, _hydKey: 'electrolytes' },
+    ];
+    const coveredPlan = () => {
+      const plan = mkPlan();
+      plan.chosen = { kcalPerDay: 2400, coversDay: true, grams: 700 };
+      return plan;
+    };
+    const seen = [];
+    const bridge = {
+      addMealRow() { return { changed: true }; },
+      hasRow() { return false; },
+      planSyncState(rows) {
+        seen.push(rows);
+        return { mode: 'MANUAL', total: rows.length, present: 0, packed: 0, added: false };
+      },
+      setPlanMode(next) { return next; },
+      syncPlanRows() { return { changed: true }; },
+    };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(coveredPlan),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: bridge,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const at = slot._html.indexOf('hnp-pack-sync');
+    const strip = at === -1 ? '' : slot._html.slice(at, slot._html.indexOf('hnp-pack-chip', at) + 200);
+    t.assert(strip.indexOf('Water Carry 1.0L · Electrolyte Tabs x2') !== -1,
+      'the sync names only the rows the meals do not answer (got ' + strip.slice(0, 300) + ')');
+    t.assert(strip.indexOf('hnp-pack-covered') !== -1 && strip.indexOf('Food Rations 0.28kg') !== -1,
+      'the covered ration stays stated, greyed, instead of vanishing from the strip');
+    t.assert(strip.indexOf('your meals cover the day') !== -1, 'and carries its reason');
+    t.assert(seen.length === 1 && seen[0].length === 2 && !seen[0].some((r) => /Food Rations/.test(r.name)),
+      'the verdict counts what the button would pack, not the covered row');
+    t.assert(!/data-hnp-adj="food"/.test(strip), 'and no food stepper is offered for a row that is not written');
   });
 
   // ── "Adjust before adding": the plan's amounts are the user's to tune ─────
