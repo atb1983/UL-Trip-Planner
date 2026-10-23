@@ -178,7 +178,11 @@
 /* A BATCH-SELECTED row (its checkbox) reads in the selection violet, so it is
    distinguishable from the row the details pane is showing. */
 .hnp-idea.is-pick-checked .hnp-idea-row{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.08)}
-.hnp-idea-add{grid-column:3;grid-row:1 / span 2;align-self:center;width:40px;height:44px;min-height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:10px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 16px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
+/* The row "＋ Add best" will write, in the same amber as that button — the
+   recommendation was a tag in the slot head with no line back to its row. */
+.hnp-idea.is-best .hnp-idea-row{border-color:rgba(245,158,11,.6);background:rgba(245,158,11,.09);box-shadow:0 0 0 1px rgba(245,158,11,.25) inset}
+.hnp-idea.is-best:not(.is-selected) .hnp-idea-row:hover{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.75)}
+.hnp-idea-add{grid-column:3;grid-row:1 / span 2;align-self:center;width:40px;height:22px;min-height:22px;flex-shrink:0;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
 .hnp-idea-add:hover{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.55)}
 .hnp-idea-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea-star{margin-right:4px;color:#fbbf24;font-size:10px}
@@ -190,7 +194,7 @@
 .hnp-idea-name{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hnp-idea-meta{grid-column:2 / -1;grid-row:2;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b)}
 .hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
-.hnp-fit{font-size:8.5px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 6px;border-radius:999px;flex-shrink:0;border:1px solid transparent}
+.hnp-fit{font-size:8.5px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 6px;border-radius:999px;flex-shrink:0;border:1px solid transparent;align-self:center;display:inline-flex;align-items:center;line-height:1}
 .hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
 .hnp-fit--close{color:#fbbf24;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .hnp-fit--stretch{color:var(--text-tertiary,#64748b);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
@@ -241,7 +245,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* The row's ⋯ sits at the same weight as the ＋ beside it, and a touch
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
    pixel of the name is worth having. */
-.hnp-idea-more .hnp-more-toggle{min-width:34px;height:44px;padding:0}
+.hnp-idea-more .hnp-more-toggle{min-width:30px;height:22px;padding:0}
 .hnp-idea-more{grid-column:4;grid-row:1 / span 2;align-self:center;align-items:center;height:44px}
 /* Rows open their menu DOWNWARD: the row menu has the whole card below it,
    while the details pane's footer menu (which this shares) has nothing. */
@@ -285,6 +289,20 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    the hero's ⋯ menu where "Group by" lived unread. The container is a plain
    flex column: the search row and the tag row share the full card width. */
 .hnp-plan-tools{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+/* The cooking reference: a quiet door under the filters. It is reference material,
+   not a filter, so it never joins the segmented row above it. */
+.hnp-help-btn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:0;padding:0 10px;border-radius:999px;border:1px solid rgba(148,163,184,.32);background:rgba(148,163,184,.1);color:var(--text-secondary,#94a3b8);font:700 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.hnp-help-btn:hover{background:rgba(148,163,184,.18);border-color:rgba(148,163,184,.5)}
+.hnp-help-btn:focus-visible,.hnp-help-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-help-q{display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:rgba(148,163,184,.22);font:800 10px/1 Inter,system-ui,sans-serif;color:#e2e8f0}
+.hnp-help{display:flex;flex-direction:column;gap:8px;margin-top:2px;padding:10px 11px;border:1px solid rgba(148,163,184,.24);border-radius:10px;background:rgba(148,163,184,.07)}
+.hnp-help[hidden]{display:none}
+.hnp-help-head{display:flex;align-items:center;gap:8px}
+.hnp-help-title{flex:1;font:800 11px/1.2 Sora,Inter,system-ui,sans-serif;letter-spacing:.02em;color:var(--text-primary,#f8fafc)}
+.hnp-help-close{display:grid;place-items:center;width:28px;height:28px;margin:0;padding:0;border-radius:6px;border:1px solid rgba(148,163,184,.3);background:transparent;color:var(--text-secondary,#94a3b8);font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-help-item{display:flex;flex-direction:column;gap:2px}
+.hnp-help-item-head{font:800 11px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}
+.hnp-help-item p{margin:0;font:500 11px/1.45 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}
 /* `wrap` + a minimum for the search: the source-mode control must never squeeze
    the query down to an unusable sliver on a phone (measured 112px before). */
 .hnp-plan-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -349,12 +367,11 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-sim-stat strong{font:850 12px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 /* "Add the best option, ×N": a quiet pill in the slot head, next to the target
    it satisfies — so the recommendation is one tap from the number it hits. */
-/* The one-tap answer for a meal time. Purple is the app's "this is a smart
-   pick" channel — the same family as ✨ Auto-fill — so the button reads as a
-   suggestion rather than as a servings stepper (user request: the label now
-   says "Add best", and the fill names that job too). */
-.hnp-slot-add{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;margin:0 0 0 2px;padding:0 8px;border-radius:999px;border:1px solid rgba(168,85,247,.42);background:rgba(168,85,247,.18);color:#e9d5ff;font:800 10.5px/1 Sora,Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-.hnp-slot-add:hover{background:rgba(168,85,247,.28);border-color:rgba(168,85,247,.62)}
+/* The one-tap answer for a meal time. AMBER, the same channel as the row it
+   writes (`.hnp-idea.is-best`): the button and its target are one thought, and
+   the old purple read as another smart-pick badge rather than as "this row". */
+.hnp-slot-add{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;margin:0 0 0 2px;padding:0 8px;border-radius:999px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.18);color:#fcd34d;font:800 10.5px/1 Sora,Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.hnp-slot-add:hover{background:rgba(245,158,11,.3);border-color:rgba(245,158,11,.75)}
 .hnp-slot-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* ── The meal detail, rendered in the right inspector's sub-panel ─────────
    `openSubPanel` supplies its own head (icon + meal name + ✕) and padding, so
@@ -439,8 +456,21 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-chosen-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07)}
 /* Auto-fill is the card's constructive action, so it wears the app's violet
    "assist" tint instead of the neutral quiet-button grey (user request). */
-.hnp-chosen-foot .hnp-autofill{margin-right:auto;border-color:rgba(167,139,250,.45);background:rgba(139,92,246,.18);color:#ede9fe}
-.hnp-chosen-foot .hnp-autofill:hover:not([disabled]){border-color:rgba(167,139,250,.7);background:rgba(139,92,246,.3);color:#f5f3ff}
+/* The card's control bar, directly under its head: pack-sync mode on the left,
+   Auto-fill on the right (user request). */
+.hnp-plan-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.hnp-plan-bar-mode{display:inline-flex;align-items:center;gap:6px;min-height:26px}
+.hnp-plan-bar-label{color:var(--text-tertiary,#64748b);font:850 8.5px/1 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
+.hnp-autofill{margin-left:auto;border-color:rgba(167,139,250,.45);background:rgba(139,92,246,.18);color:#ede9fe}
+.hnp-autofill:hover:not([disabled]){border-color:rgba(167,139,250,.7);background:rgba(139,92,246,.3);color:#f5f3ff}
+/* The plan's own numbers, marked as the plan's: the ✨ the auto-fill button uses. */
+.hnp-row-wand{flex-shrink:0;font-size:11px;line-height:1;opacity:.9}
+.hnp-row--pack.is-auto .hnp-row-acts{opacity:.92}
+.hnp-sec-extra{margin-left:auto;display:inline-flex;align-items:center;gap:3px;color:#7dd3fc;font:800 9px/1.4 Inter,system-ui,sans-serif}
+/* When the head carries both, the chip takes the free space and the count sits
+   beside it; on its own the count keeps the right edge (its base rule). */
+.hnp-sec-extra + .hnp-sec-count{margin-left:6px}
+.hnp-step[disabled],.hnp-servings[disabled],.hnp-pack-btn[disabled]{opacity:.45;cursor:not-allowed}
 .hnp-chosen-clear{min-height:32px;color:var(--text-tertiary,#64748b)}
 .hnp-chosen-clear:hover{color:var(--text-secondary,#94a3b8)}
 /* ── Add/Edit meal dialog (the shared modal's body) ──────────────────────── */
