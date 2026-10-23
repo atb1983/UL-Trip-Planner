@@ -922,6 +922,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the row\u2019s facts line sits on its own grid row, aligned with the meal');
   t.assert(!/padding-left:24px/.test(rule('hnp-idea-meta')),
     'and no longer relies on a magic indent');
+  // ONE control line: the checkbox, the select button, the ＋ and the ⋯ all
+  // state the same 44px box and center inside it, so none of them can sit on a
+  // different midline (user: "the + and ... buttons aren't vertically aligned
+  // nor the checkbox button"). Content-sized boxes were the cause: a 34px main
+  // beside a 44px checkbox drifted as soon as one of them grew.
+  t.assert(/align-items:center/.test(rule('hnp-idea-row')), 'the row centers its first-line controls');
+  ['hnp-idea-pick', 'hnp-idea-main', 'hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
+    t.assert(/height:44px/.test(rule(sel)) && /align-self:center/.test(rule(sel)),
+      sel + ' shares the 44px control line (got ' + rule(sel) + ')');
+  });
   // …and the container is the CARD: one border encloses the name and the facts
   // (user request: the bottom line read as a detached paragraph under the row's
   // box). The select button is the surface-less interior, so the frame is not
