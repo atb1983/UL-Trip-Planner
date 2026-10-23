@@ -12498,6 +12498,50 @@ async function runTests() {
     bridge.setPlanMode('AUTO', [{ name: 'Water Carry 1.0L', weight: 1000 }]);
     t.assert(Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === rowsBefore,
       'and a second AUTO sync adds nothing twice');
+
+    // The AMOUNT half: the planner's "Adjust before adding" steppers can only
+    // state a new figure, because a derived row's amount lives in its NAME.
+    // Without a reconcile the tuned figure arrived as a SECOND row beside the
+    // old one ("Water Carry 2.8L · Water Carry 3.1L"), so the pack is asked to
+    // reconcile by BASE and rename the unticked row instead.
+    t.assert(typeof bridge.syncPlanRows === 'function', 'the bridge publishes the plan-row reconcile');
+    const sbPlan = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({
+          'Water Carry 2.8L': false,
+          'Food Rations 0.76kg': true,
+          'Pet Food 0.13kg': false,
+        }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Water Carry 2.8L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 2800 },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbPlan.sandbox);
+    const planBridge = sbPlan.sandbox.window.gearPackChecklistProgress;
+    const counts = planBridge.syncPlanRows([
+      { name: 'Water Carry 3.1L', item: 'Water Carry', weight: 3100, category: 'Cook & Hydration', sub: 'Hydration' },
+      { name: 'Food Rations 0.5kg', item: 'Food Rations', weight: 500, category: 'Cook & Hydration', sub: 'Food' },
+      { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, category: 'Companion', sub: 'Dog Gear' },
+    ]);
+    const planList = JSON.parse(sbPlan.storage['td_gear_checklist'] || '{}');
+    t.assert(planList['Water Carry 3.1L'] === false && planList['Water Carry 2.8L'] === undefined,
+      'an unticked row is RENAMED to the amount the user chose, never joined by a second row (got '
+        + JSON.stringify(Object.keys(planList)) + ')');
+    t.assert(planList['Food Rations 0.76kg'] === true && planList['Food Rations 0.5kg'] === undefined,
+      'a row the user TICKED keeps both its tick and its amount \u2014 that decision is theirs');
+    t.assert(planList['Pet Water 0.6L'] === false,
+      'and a row the plan asks for that the checklist lacks lands unpacked');
+    t.assert(planList['Pet Food 0.13kg'] === undefined,
+      'while an unticked derived row the plan no longer asks for is dropped (got '
+        + JSON.stringify(Object.keys(planList)) + ')');
+    const planGhosts = JSON.parse(sbPlan.storage['td_gear_packed_missing'] || '{}');
+    t.assert(planGhosts['Water Carry 3.1L'] && planGhosts['Water Carry 3.1L'].wt === 3100,
+      'the renamed row weighs the new amount (got ' + JSON.stringify(planGhosts) + ')');
+    t.assert(counts && counts.changed === true && counts.renamed === 1 && counts.added === 1 && counts.removed === 1,
+      'and the answer states what it did (got ' + JSON.stringify(counts) + ')');
   });
 
   await tester.group('Pack All packs the checklist, never the whole gear closet', (t) => {

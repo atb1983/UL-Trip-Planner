@@ -8012,6 +8012,105 @@ function _gpRunPackAll(names, opts) {
         return next;
       } catch (_) { return null; }
     };
+    // The PLAN's own reconcile, for the amounts the user tunes before they land
+    // in the checklist ("Adjust before adding": Water Carry / Food Rations /
+    // Electrolyte Tabs −/+). A derived row's AMOUNT is baked into its NAME
+    // ("Water Carry 2.8L"), so an adjusted amount is a renamed row — and the
+    // planner cannot do that itself: it is a classic include with no access to
+    // the checklist's maps, and `setPlanMode` only ADDS missing names, which
+    // would leave the old amount beside the new one.
+    //
+    // So this seam states the plan's rows and lets the pack reconcile them by
+    // BASE (`Water Carry`, whatever the amount): an unticked row at another
+    // amount is RENAMED to the plan's spelling (keeping its ghost weight in step
+    // through the quick-add path), a base the plan no longer asks for is dropped
+    // while it is unticked, and a row the user has TICKED is never touched — that
+    // tick is their decision, and the planner's strip already reports the
+    // conflict it creates rather than rewriting it here.
+    //
+    // A property on the existing bridge, not a new `window.*`, and the writes go
+    // through the ONE checklist mutation, so every gear surface re-reads the pack.
+    window.gearPackChecklistProgress.syncPlanRows = function (rows) {
+      try {
+        var list = Array.isArray(rows) ? rows : [];
+        var desired = {};
+        var wantBases = [];
+        for (var di = 0; di < list.length; di++) {
+          var dr = list[di] || {};
+          var dBase = String(dr.item || '').trim();
+          var dName = String(dr.name || '').trim();
+          if (!dBase || !dName) continue;
+          if (!desired[dBase]) wantBases.push(dBase);
+          desired[dBase] = {
+            name: dName,
+            grams: Math.round(Number(dr.weight) || 0),
+            category: dr.category || '',
+            sub: dr.sub || ''
+          };
+        }
+        if (!wantBases.length) return { added: 0, renamed: 0, removed: 0, changed: false };
+        // The labels the plan can derive, so a row it no longer asks for is still
+        // recognised as the plan's row rather than as user gear with a similar name.
+        var planBases = [
+          _tGp('widget.gearPack.waterCarry', 'Water Carry'),
+          _tGp('widget.gearPack.foodRations', 'Food Rations'),
+          _tGp('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
+          _tGp('widget.gearPack.petWater', 'Pet Water'),
+          _tGp('widget.gearPack.petFood', 'Pet Food')
+        ];
+        function baseOf(key) {
+          var k = String(key || '');
+          if (!k) return null;
+          for (var bi = 0; bi < planBases.length; bi++) {
+            var b = String(planBases[bi] || '');
+            if (b && k.indexOf(b) === 0) return b;
+          }
+          return null;
+        }
+        var counts = { added: 0, renamed: 0, removed: 0, changed: false };
+        var state = _getPackedState() || {};
+        var byBase = {};
+        for (var key in state) {
+          if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
+          var kb = baseOf(key);
+          if (!kb || byBase[kb]) continue;
+          byBase[kb] = { key: key, packed: state[key] === true };
+        }
+        for (var wi = 0; wi < wantBases.length; wi++) {
+          var wb = wantBases[wi];
+          var want = desired[wb];
+          var now = byBase[wb];
+          if (!now) {
+            if (window.gearPackChecklistProgress.addMealRow({
+              name: want.name, grams: want.grams, category: want.category, sub: want.sub
+            })) { counts.added++; counts.changed = true; }
+            continue;
+          }
+          if (now.packed) continue;                 // the user's tick: never rewritten
+          if (now.key !== want.name) {
+            var ren = gearPackChecklistMutation('rename', { name: now.key, newName: want.name });
+            if (ren && ren.changed) { counts.renamed++; counts.changed = true; }
+          }
+          // The same quick-add path the plan uses for a weight: `add` on the row's
+          // own name moves its ghost weight and leaves the tick alone.
+          window.gearPackChecklistProgress.addMealRow({
+            name: want.name, grams: want.grams, category: want.category, sub: want.sub
+          });
+        }
+        // Stale amounts: the plan no longer asks for this row at all.
+        for (var sb in byBase) {
+          if (!Object.prototype.hasOwnProperty.call(byBase, sb)) continue;
+          if (desired[sb]) continue;
+          var stale = byBase[sb];
+          if (stale.packed) continue;
+          if (gearPackChecklistMutation('remove', { name: stale.key })) {
+            counts.removed++;
+            counts.changed = true;
+          }
+        }
+        return counts;
+      } catch (_) { return null; }
+    };
     // The BULK half of the same bridge. `setPacked` is per-NAME, so the only
     // list a caller outside this module can mark is the CHECKLIST — and the
     // plan-derived consumables (Water Carry / Food Rations / Electrolyte Tabs)

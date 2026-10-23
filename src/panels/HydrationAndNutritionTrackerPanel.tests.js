@@ -3237,6 +3237,94 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(bare._html.indexOf('hnp-pack-sync') === -1, 'no pack bridge, no verdict');
   });
 
+  // ── "Adjust before adding": the plan's amounts are the user's to tune ─────
+  tester.group('MANUAL lets the user tune the plan\u2019s amounts before they land in the pack', (t) => {
+    // The full planner could tune Water Carry / Food Rations / Electrolyte Tabs
+    // before they reached the checklist; this panel could not, so the plan's
+    // figure was the only one it could ever write (user request). The amounts
+    // are the HUMAN share — the animals' rows follow their own weight and trip.
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Food Rations 0.76kg', item: 'Food Rations', weight: 760, category: 'Cook & Hydration', sub: 'Food', _derivedHydration: true, _hydKey: 'food' },
+      { name: 'Electrolyte Tabs x5', item: 'Electrolyte Tabs', weight: 25, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'electrolytes' },
+      { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, category: 'Companion', sub: 'Dog Gear', _derivedHydration: true, _hydKey: 'petWater' },
+    ];
+    const synced = [];
+    const mkBridge = (mode) => ({
+      addMealRow() { return { changed: true }; },
+      hasRow() { return false; },
+      planSyncState(rows) { return { mode, total: rows.length, present: 0, packed: 0, added: false }; },
+      setPlanMode(next) { return next; },
+      syncPlanRows(rows) { synced.push(rows); return { added: rows.length, renamed: 0, removed: 0, changed: true }; },
+    });
+    const scenario = Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } });
+    const mount = (mode) => {
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenario,
+          globalIsPluginEnabled() { return true; },
+          gearPackChecklistProgress: mkBridge(mode),
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      return { api, slot };
+    };
+    // One stepper press: the control reads its key and direction off itself.
+    const press = (slot, key, dir) => slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? key : (k === 'data-hnp-adj-dir' ? String(dir) : null)) }
+          : null),
+      },
+    });
+
+    const manual = mount('MANUAL');
+    const html = manual.api.getContent();
+    t.assert(html.indexOf('Adjust before adding') !== -1,
+      'MANUAL states that the amounts are the user\u2019s before the plan writes them');
+    t.assert(html.indexOf('data-hnp-adj="water"') !== -1 && html.indexOf('data-hnp-adj="food"') !== -1
+      && html.indexOf('data-hnp-adj="tabs"') !== -1, 'with one stepper per row the user chooses');
+    t.assert(html.indexOf('2.8 L') !== -1 && html.indexOf('0.76 kg') !== -1 && html.indexOf('5 tabs') !== -1,
+      'showing the amounts the plan computed (got ' + html.slice(html.indexOf('hnp-pack-adjust'), html.indexOf('hnp-pack-adjust') + 500) + ')');
+    t.assert(html.indexOf('aria-label="Increase Water Carry"') !== -1
+      && html.indexOf('aria-label="Decrease Electrolyte Tabs"') !== -1,
+      'and each button names its own amount \u2014 a bare + in a strip of three is a guess');
+    t.assert(html.indexOf('data-hnp-adj="petWater"') === -1,
+      'the animals\u2019 rows are the plan\u2019s: a hand on the human carry must not rescale the dog\u2019s water');
+    t.assert(html.indexOf('data-hnp-pack-sync="1"') !== -1 && html.indexOf('Add to gear checklist') !== -1,
+      'and one action writes them, because MANUAL is the user\u2019s own list');
+
+    // AUTO keeps the checklist in step by itself: two ways to write the same
+    // rows would be two places to disagree.
+    const auto = mount('AUTO').api.getContent();
+    t.assert(auto.indexOf('Adjust before adding') === -1 && auto.indexOf('data-hnp-adj="water"') === -1,
+      'AUTO offers no steppers \u2014 the plan already owns those rows');
+    t.assert(auto.indexOf('data-hnp-pack-sync="1"') === -1, 'and no second Add button beside it');
+
+    // A press moves the figure the SAME number the row's name and grams state:
+    // 2.8 L + 0.25 L quantised to the name's one decimal.
+    press(manual.slot, 'water', 1);
+    const stepped = manual.api.getContent();
+    t.assert(stepped.indexOf('3.1 L') !== -1, 'the press moves the amount on screen '
+      + '(got ' + stepped.slice(stepped.indexOf('data-hnp-adj="water"') - 120, stepped.indexOf('data-hnp-adj="water"') + 220) + ')');
+    t.assert(stepped.indexOf('Water Carry 3.1L') !== -1,
+      'and the row the strip states is the row at the new amount');
+
+    // Add hands over the ADJUSTED rows; the pack reconciles by base, so the old
+    // amount is renamed rather than joined by a second row.
+    clickAttr(manual.slot, '[data-hnp-pack-sync]', 'data-hnp-pack-sync', '1');
+    t.assert(synced.length === 1, 'the press asks the pack to reconcile the plan\u2019s rows once');
+    const sent = synced[0] || [];
+    const water = sent.find((r) => r.name && r.name.indexOf('Water Carry') === 0);
+    t.assert(water && water.name === 'Water Carry 3.1L',
+      'at the amount the user chose (got ' + JSON.stringify(sent.map((r) => r.name)) + ')');
+    t.assert(water && water.weight === 3100, 'and weighing what that amount weighs');
+    const pet = sent.find((r) => r.name && r.name.indexOf('Pet Water') === 0);
+    t.assert(pet && pet.name === 'Pet Water 0.6L', 'while the animals\u2019 row is unchanged');
+  });
+
   // ── Cooking mode: cold soak vs hot, and every row says which ───────────────
   tester.group('the plan scopes to cold-soak or hot, and every row states which', (t) => {
     const hotMeal = { id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150, icon: '🍜' };
