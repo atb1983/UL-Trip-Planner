@@ -2358,8 +2358,37 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         try { mountGearPackWidget(slotEl, props); } catch (_) {}
         _refreshSideWidgets();
         _gpGhostConfirmSaved(fromGhostOv, missingName, missingCat, wtHint);
+        _gpRepaintAfterClosetWrite(slotEl, props);
       });
     } catch (_) {}
+  }
+
+  /**
+   * After a closet write launched from this pack: re-read the AUTHORITATIVE
+   * closet and repaint once it lands.
+   *
+   * The immediate re-mount in the save callbacks can only show what the local
+   * cache already held. That cache is `gearClosetStore` (`td_gear_closet`), and
+   * the dialog refreshed the AllGearManager modal — not this pair — so the item
+   * the user had just created was missing from the pack's closet read: the ghost
+   * row kept its NOT IN CLOSET badge and the “Not in your closet” modal kept
+   * listing it (user report). `gearClosetStore.refresh()` is the one path that
+   * writes both keys, drops tombstoned names and announces the change.
+   */
+  function _gpRepaintAfterClosetWrite(slotEl, props) {
+    var repaint = function () {
+      try { mountGearPackWidget(slotEl, props); } catch (_) { /* best-effort */ }
+    };
+    try {
+      var st = (typeof window !== 'undefined') ? window.gearClosetStore : null;
+      if (st && typeof st.refresh === 'function') {
+        // Same promise the dialog's own refresh returns, so the save costs ONE
+        // read of the library however many surfaces react to it.
+        st.refresh().then(repaint, repaint);
+        return;
+      }
+    } catch (_) { /* no store on this host */ }
+    repaint();
   }
 
   // Paint the open modal's rows. ONE builder, one options shape — the open
@@ -5602,6 +5631,7 @@ function _gpRunPackAll(names, opts) {
                 _refreshSideWidgets();
                 // Ghost-modal launches confirm the row ✓ Saved in the modal.
                 _gpGhostConfirmSaved(fromGhostOv, missingName, missingCat, addrWt);
+                _gpRepaintAfterClosetWrite(slotEl, props);
               });
             } catch (launchErr) {
               // A swallowed throw here used to be a SILENT dead button — the
@@ -5647,6 +5677,7 @@ function _gpRunPackAll(names, opts) {
                 _refreshSideWidgets();
                 // Ghost-modal launches confirm the row ✓ Saved in the modal.
                 _gpGhostConfirmSaved(fromGhostOv, missingName, missingCat, addrWt);
+                _gpRepaintAfterClosetWrite(slotEl, props);
               });
             } catch (_) {}
             return;

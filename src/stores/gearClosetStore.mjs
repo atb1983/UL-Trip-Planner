@@ -155,10 +155,58 @@ function announce(count) {
     if (bus && typeof bus.emit === 'function') {
       bus.emit('gear', 'closet:changed', { count: count });
     }
+    // …and the DOM half of the same announcement. The Gear Pack reads the
+    // closet through `read()` and invalidates its caches on
+    // `td:gear-closet-changed` (GearPackCore's listener), so a write announced
+    // only on the plugin bus left that surface showing the pre-write closet
+    // until something else happened to repaint it.
+    if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed', { detail: { count: count } }));
+    }
   } catch (_) { /* noop */ }
 }
 
 function count() { return read().length; }
+
+/**
+ * Re-read the AUTHORITATIVE closet (the server's `getGearLibraryFull`) and write
+ * it through `write()` — the one path that keeps both storage keys, the
+ * in-memory global and the announcement in step.
+ *
+ * Why it lives here: a closet write made anywhere (the Gear Edit dialog, an
+ * import, a queued replay) only reaches the surfaces that ask the SERVER again.
+ * Every local reader — Gear Pack, Gear Weight, Pitch, the optimizer — resolves
+ * through this store, so an add that never came back through here left the pack
+ * with a ghost row reading NOT IN CLOSET and the "Not in your closet" modal
+ * still listing the item the user had just created (user report).
+ *
+ * Tombstoned names are dropped, exactly as a delete owes: the server may still
+ * answer with a row the user has thrown away. A newer local write wins over an
+ * answer this request did not see (`isTokenCurrent`), for the same reason the
+ * closet panel guards its own fetch.
+ *
+ * @returns {Promise<boolean>} true when the store was rewritten from the answer.
+ */
+function refresh() {
+  if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function') {
+    return Promise.resolve(false);
+  }
+  // ONE request at a time: several callers react to the same save (the dialog
+  // itself, and the surface that opened it), and two parallel reads of the same
+  // list would race each other's `write()` for no gain.
+  if (inflight) return inflight;
+  const token = mutationToken();
+  inflight = window.API.rpc('getGearLibraryFull').then((items) => {
+    if (!Array.isArray(items)) return false;
+    if (!isTokenCurrent(token)) return false;
+    const kept = items.filter((it) => {
+      const name = (it && (it.name || it.item || it.displayName)) || '';
+      return !hasTombstone(name);
+    });
+    return write(kept);
+  }).catch(() => false).then((ok) => { inflight = null; return ok; });
+  return inflight;
+}
 
 /**
  * THE DELETE TOMBSTONES — "this name is deleted; do not let a read put it back".
@@ -300,6 +348,8 @@ function hasTombstone(name) {
  * screen.
  */
 let epoch = 0;
+// The in-flight `refresh()` (see below). Reset when it settles.
+let inflight = null;
 
 /** Capture BEFORE issuing a read; pass the result to `isTokenCurrent`. */
 function mutationToken() { return epoch; }
@@ -308,7 +358,7 @@ function mutationToken() { return epoch; }
 function isTokenCurrent(token) { return token === epoch; }
 
 export const gearClosetStore = {
-  read, write, readPersisted, count, announce,
+  read, write, readPersisted, count, announce, refresh,
   mutationToken, isTokenCurrent,
   readTombstones, addTombstones, clearTombstones, hasTombstone,
   KEY, MIRROR_KEY, GLOBAL, TOMBSTONE_KEY, TOMBSTONE_TTL_MS,

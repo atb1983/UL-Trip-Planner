@@ -6089,6 +6089,17 @@ async function runTests() {
     });
     let captured = null;
     let savedCb = null;
+    // The closet cache is the pack's READ half. The dialog updates the server
+    // and the AllGearManager modal; without this the just-created item is
+    // absent from `gearClosetStore` → `td_gear_closet`, so the ghost row keeps
+    // its NOT IN CLOSET badge and "Not in your closet" keeps listing it (user
+    // report: "I added the element but this list is not updated … it seems we
+    // are not updating after adding or editing gear closet elements").
+    let refreshes = 0;
+    const storeStub = {
+      refresh: function () { refreshes++; return { then: function (fn) { fn(true); } }; },
+    };
+    sb.sandbox.window.gearClosetStore = storeStub;
     sb.sandbox.window.globalShowAddGearModalWithPrefilledItem = function (opts, cb) {
       captured = { name: opts.name, category: opts.category };
       savedCb = cb;
@@ -6118,6 +6129,8 @@ async function runTests() {
     const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(checklist['Merino Base Layer'] === true,
       'creating the item auto-packs it (missing row resolved AND checked)');
+    t.assert(refreshes === 1,
+      'and the closet cache is re-read before the repaint, so the ghost row can resolve');
   });
 
   await tester.group('Missing-row Add to Closet pre-fills the full SUGGEST data', (t) => {

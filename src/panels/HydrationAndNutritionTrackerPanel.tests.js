@@ -3327,6 +3327,94 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(bare._html.indexOf('hnp-pack-sync') === -1, 'no pack bridge, no verdict');
   });
 
+  tester.group('once the checklist holds every row the strip states it instead of offering the write', (t) => {
+    // The press left "Add to gear checklist" beside "4 of 4" (user: "I click here
+    // and the button remains the same — perhaps we can combine it with the
+    // note"). With nothing missing, the note and the button become ONE status.
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Food Rations 0.76kg', item: 'Food Rations', weight: 760, _derivedHydration: true, _hydKey: 'food' },
+      { name: 'Electrolyte Tabs x5', item: 'Electrolyte Tabs', weight: 25, _derivedHydration: true, _hydKey: 'electrolytes' },
+    ];
+    const mkStrip = (present) => {
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+          globalIsPluginEnabled() { return true; },
+          gearPackChecklistProgress: {
+            addMealRow() { return { changed: true }; },
+            hasRow() { return false; },
+            planSyncState(rows) { return { mode: 'MANUAL', total: rows.length, present, packed: 0, added: false }; },
+            setPlanMode(next) { return next; },
+            syncPlanRows() { return { changed: true }; },
+          },
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      const at = slot._html.indexOf('hnp-pack-sync');
+      return at === -1 ? '' : slot._html.slice(at, slot._html.indexOf('hnp-pack-chip', at) + 200);
+    };
+
+    const done = mkStrip(3);
+    t.assert(done.indexOf('data-hnp-pack-sync="1"') === -1,
+      'a complete checklist offers no write (got ' + done.slice(0, 300) + ')');
+    t.assert(done.indexOf('class="hnp-pack-action is-done" role="status"') !== -1 &&
+      done.indexOf('In your checklist · 3 of 3') !== -1,
+      'and states the fact in its place, in the same slot');
+    t.assert(done.indexOf('hnp-pack-note') === -1,
+      'with no second sentence beside it — one statement, not two');
+
+    const partial = mkStrip(1);
+    t.assert(partial.indexOf('data-hnp-pack-sync="1"') !== -1 && partial.indexOf('Add 2 to gear checklist') !== -1,
+      'a partial checklist names how many the press would add');
+    t.assert(partial.indexOf('hnp-pack-note') !== -1, 'and keeps the note while there is still a gap');
+  });
+
+  tester.group('Open checklist reaches the surface that exists: widget on the dashboard, panel on a trip', (t) => {
+    // `globalShowPanel('gear-checklist')` resolves the Active Trip's inline
+    // panel only, so on the dashboard the button warned "panel not registered"
+    // and did nothing (user: "doesn't seem to work").
+    const ROWS = [{ name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' }];
+    const mkPanel = (mode) => {
+      const fullCalls = [];
+      const panelCalls = [];
+      const { api, win } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+          globalIsPluginEnabled() { return true; },
+          globalOpenWidgetFullPanel(name) { fullCalls.push(name); return true; },
+          globalShowPanel(id) { panelCalls.push(id); return true; },
+          globalShellMode: { currentMode: mode },
+          gearPackChecklistProgress: {
+            addMealRow() { return { changed: true }; },
+            hasRow() { return false; },
+            planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+            setPlanMode(next) { return next; },
+          },
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      clickAttr(slot, '[data-hnp-open-pack]', 'data-hnp-open-pack', '1');
+      return { fullCalls, panelCalls, win };
+    };
+
+    const dash = mkPanel('dashboard');
+    t.assert(dash.fullCalls.length === 1 && dash.fullCalls[0] === 'GearPack',
+      'the dashboard opens the Gear Pack full widget (got ' + JSON.stringify(dash.fullCalls) + ')');
+    t.assert(dash.panelCalls.length === 0, 'and does not stop at the unregistered panel id');
+
+    const trip = mkPanel('deployed');
+    t.assert(trip.panelCalls.indexOf('gear-checklist') !== -1,
+      'the Active Trip still opens its own checklist panel (got ' + JSON.stringify(trip.panelCalls) + ')');
+    t.assert(trip.fullCalls.length === 0, 'without mounting the dashboard widget over it');
+  });
+
   tester.group('a day the meals cover does not also count a Food Rations row', (t) => {
     // The pack would carry the same calories twice: once as meal rows, once as
     // the engine's aggregate rations (user: "the gear pack sync shows the food
@@ -3370,9 +3458,14 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const strip = at === -1 ? '' : slot._html.slice(at, slot._html.indexOf('hnp-pack-chip', at) + 200);
     t.assert(strip.indexOf('Water Carry 1.0L · Electrolyte Tabs x2') !== -1,
       'the sync names only the rows the meals do not answer (got ' + strip.slice(0, 300) + ')');
-    t.assert(strip.indexOf('hnp-pack-covered') !== -1 && strip.indexOf('Food Rations 0.28kg') !== -1,
+    t.assert(strip.indexOf('class="hnp-pack-covered"') !== -1,
       'the covered ration stays stated, greyed, instead of vanishing from the strip');
-    t.assert(strip.indexOf('your meals cover the day') !== -1, 'and carries its reason');
+    // …and it states the CALORIES, not the derived row's grams (user: "we are
+    // more interested in the kcals"): the number the meals actually supply.
+    t.assert(strip.indexOf('2,400 of 2,350 kcal from your meals') !== -1,
+      'with the kcal the meals cover, not the Food Rations weight');
+    t.assert(!/hnp-pack-covered">.{0,160}0\.28kg/.test(strip),
+      'and without restating the row weight it replaces');
     t.assert(seen.length === 1 && seen[0].length === 2 && !seen[0].some((r) => /Food Rations/.test(r.name)),
       'the verdict counts what the button would pack, not the covered row');
     t.assert(!/data-hnp-adj="food"/.test(strip), 'and no food stepper is offered for a row that is not written');
@@ -3443,8 +3536,9 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and no second control language of its own');
     t.assert(html.indexOf('data-hnp-adj="petWater"') === -1,
       'the animals\u2019 rows are the plan\u2019s: a hand on the human carry must not rescale the dog\u2019s water');
-    t.assert(html.indexOf('data-hnp-pack-sync="1"') !== -1 && html.indexOf('Add to gear checklist') !== -1,
-      'and one action writes them, because MANUAL is the user\u2019s own list');
+    t.assert(html.indexOf('data-hnp-pack-sync="1"') !== -1 && /Add \d+ to gear checklist/.test(html),
+      'and one action writes them, naming how many are actually missing (got '
+        + (html.match(/Add \d+ to gear checklist/) || ['no count label'])[0] + ')');
 
     // AUTO keeps the checklist in step by itself: two ways to write the same
     // rows would be two places to disagree.
