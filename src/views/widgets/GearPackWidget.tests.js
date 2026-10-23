@@ -12452,6 +12452,29 @@ async function runTests() {
       'and it is never ghost-PACKED \u2014 a ghost entry renders as a ticked row');
     t.assert(bridge.hasRow('Pack curry') === true, 'presence is what In pack reads');
     t.assert(bridge.isPacked('Pack curry') === false, 'and the tick is still the user\u2019s');
+    // A meal is EATEN on the trip, so it is a consumable by definition — a row
+    // that defaulted to Carry charged the pack for food the trip eats (user
+    // request). Written once, when the row is added.
+    const wornAfterAdd = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
+    t.assert(wornAfterAdd['Pack curry'] === 'consumable',
+      'a planner-added meal is marked Consumable (got ' + JSON.stringify(wornAfterAdd) + ')');
+
+    // …and a servings change does not re-decide what the user chose. Asked
+    // BEFORE the write on purpose: "this row weighs this now" is not "reset
+    // what I said it counts as".
+    const sbUser = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Pack curry': false }),
+        'td_gear_worn_state': JSON.stringify({ 'Pack curry': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbUser.sandbox);
+    sbUser.sandbox.window.gearPackChecklistProgress.addMealRow({ name: 'Pack curry', grams: 350 });
+    const wornUser = JSON.parse(sbUser.storage['td_gear_worn_state'] || '{}');
+    t.assert(wornUser['Pack curry'] === true,
+      'a row the user set to Worn keeps that answer across a servings change (got '
+        + JSON.stringify(wornUser) + ')');
     const row = (res.planItems || []).filter((r) => (r.name || r.item) === 'Pack curry')[0];
     t.assert(!!row && row.weight === 600, 'the row it draws weighs the plan\u2019s grams (got '
       + JSON.stringify(row && row.weight) + ')');

@@ -7931,6 +7931,12 @@ function _gpRunPackAll(names, opts) {
         var name = String(o.name || '').trim();
         if (!name) return null;
         var grams = Math.round(Number(o.grams) || 0);
+        // Was the row already on the list? Asked BEFORE the write, so the
+        // Counts-As decision below is made once per NEW row rather than on every
+        // servings change (a re-add says "this weighs this now", not "reset what
+        // I decided about it").
+        var existed = false;
+        try { existed = _packedKeyHas(_checklistPresentSet(_getPackedState()), name); } catch (_) { existed = false; }
         var res = gearPackChecklistMutation('add', {
           name: name,
           category: 'Cook & Hydration',
@@ -7940,6 +7946,16 @@ function _gpRunPackAll(names, opts) {
           ghost: true,
           syncWeight: true
         });
+        // A MEAL IS A CONSUMABLE: it is eaten on the trip, so it must not count
+        // towards base weight or "carried home" — a planner row that defaulted
+        // to Carry charged the pack for food the trip eats (user request:
+        // "elements added to the pack should be marked as consumable"). Written
+        // through the ONE owner of that decision (`_setCountsAs`, the same seam
+        // the row's 🍵 pill writes), and only for a row this call ADDED: the
+        // user's own answer for an existing row is theirs.
+        if (!existed && res && res.changed) {
+          try { _setCountsAs(name, 'consumable'); } catch (_) {}
+        }
         var ghosts = _getGhostPacked() || {};
         var gk = _checklistKeyFor(ghosts, name);
         if (grams > 0 && gk && Object.prototype.hasOwnProperty.call(ghosts, gk)
