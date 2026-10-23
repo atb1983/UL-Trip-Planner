@@ -17088,9 +17088,12 @@ async function runTests() {
     // The tier lines the doc's §14.2 table prints, spelled out: they come from the
     // profile's declared half, so a ladder edit that moved one is visible here
     // rather than silently stale on the tab.
+    // The 4 °C tier carries the shell with the gloves: a walk or hike at 5-12 °C
+    // met rain/wind with no outer layer to answer it, because the shell lived
+    // only on the ≤ 1 °C tier. The marker is where that decision is visible.
     t.assert(markerText('Clothing') === '2 tiers'
-      && markerTitle('Clothing').indexOf('≤ 4 °C → gloves') !== -1
-      && markerTitle('Clothing').indexOf('≤ 1 °C → shell + static') !== -1,
+      && markerTitle('Clothing').indexOf('≤ 4 °C → gloves + shell') !== -1
+      && markerTitle('Clothing').indexOf('≤ 1 °C → static') !== -1,
       'Clothing states its two tiers and what each one adds');
     t.assert(markerText('Sleep') === '2 tiers'
       && markerTitle('Sleep').indexOf('≤ 2 °C → top + bottom') !== -1,
@@ -19618,8 +19621,12 @@ async function runTests() {
     const searchLine = (html) => ((html.match(/gop-row-state[^"]*"[^>]*title="([^"]*)"/) || [])[1] || '');
 
     const clear = renderWx('clear');
-    t.assert(shellCell(clear).indexOf('gop-chip-sug') === -1 && shellCell(clear).indexOf('Shell') === -1,
-      'a clear day still offers no shell at all (precondition: the severity picks are additive)');
+    // A clear day at 5-8 °C DOES offer the ordinary shell now — the ladder puts
+    // it on the ≤ 4 °C tier, so it is a required-tier answer rather than a
+    // weather pick. That makes the precondition "clear never reaches the STORM
+    // shell", which is still exactly what the severity picks below have to add.
+    t.assert(shellCell(clear).indexOf('Full Technical Shell') === -1,
+      'a clear day never reaches the storm shell (precondition: the severity picks are additive)');
 
     const rain = renderWx('rain');
     t.assert(shellCell(rain).indexOf('Rain Shell') !== -1,

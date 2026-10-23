@@ -5342,26 +5342,51 @@ function _scanTripTemps(dayArr, draft) {
         shellRow.name = shellRow._name;
       }
     }
-    // Say WHY the shell is here. A windy trip has no rain to protect against,
-    // so quoting a rain chance on its windbreaker row was simply wrong.
+    // Say WHY the shell is here, off the engine's TRIGGER token: 'temp' when the
+    // ladder asked for it, 'weather' when rain/wind did. Three reasons this
+    // reads the trigger and not the badge:
+    //   • a windy trip has no rain to protect against, so quoting a rain chance
+    //     on its windbreaker row was simply wrong;
+    //   • the ladder now requires the shell from 8–12 °C down, and a clear
+    //     10 °C walk was answered "Rain chance 0% protection";
+    //   • at those mild bands the catalog's shell pick is the weather row, which
+    //     is NOT `recommended` for a dry day — so the badge read a temperature
+    //     requirement as an optional layer. The trigger cannot be fooled that way.
+    var shellTrigger = layerTrigger(plan && plan.required, 'shell');
+    // WET beats TEMP for the COPY (the rain chance is the magnitude the user
+    // wants to see on a rain shell); the tier is the same either way.
+    var wetShell = !windyShell && /^(rain|snow)$/i.test(String((plan && plan.weatherToken) || ''));
+    var tempShell = !windyShell && !wetShell && shellTrigger === 'temp';
     if (windyShell) {
       shellRow._reason = cycling
         ? 'Cycling Essential · Packable wind protection for fast descents'
-        : _t('widget.gearpack.windShell',
-            'Wind Protection · ' + (wxCtx.wind || '--') + ' of wind on the route');
+        : _tWith('widget.gearpack.windShell',
+            'Wind Protection · {wind} of wind on the route', { wind: wxCtx.wind || '--' });
+    } else if (tempShell) {
+      shellRow._reason = cycling
+        ? 'Cycling Essential · Windproof insulation for freezing rides'
+        : _tWith('widget.gearpack.tempShell',
+            'Temperature Essential · Shell required at this band (low {temp})',
+            { temp: wxCtx.nightTemp || '--' });
     } else {
       shellRow._reason = cycling
         ? (rank >= 3 ? 'Cycling Essential · Packable wind protection for fast descents' : 'Cycling Essential · Windproof insulation for freezing rides')
         : 'Weather Precaution · Rain chance ' + (wxCtx.precip || '--') + ' protection';
     }
     applyTier(shellRow, 'shell');
-    if (!windyShell && shellRow._badge === _recTierValue('RECOMMENDED')) {
-      // The temperature ladder asked for the shell (deep cold), not a rain
-      // chance: quoting "Rain chance 0%" beside a REQUIRED shell said the
-      // wrong reason for the right requirement.
-      shellRow._reason = cycling
-        ? 'Cycling Essential · Windproof insulation for freezing rides'
-        : 'Cold Weather Essential · Shell required for low temps (' + (wxCtx.nightTemp || '--') + ')';
+    if (shellTrigger === 'temp' || shellTrigger === 'weather') {
+      // A layer the LADDER or the FORECAST requires is not optional because the
+      // catalogue's pick for this band happens not to be flagged `recommended`:
+      // the mild band's shell pick is the rain row, so a clear 10 °C trip got a
+      // REQUIRED shell badged optional beside a coverage row counting it as
+      // missing (user report: "we are missing some shell clothing"). `tiers` is
+      // the engine's severity for that requirement — reading it cannot invent
+      // one. Scoped to the shell on purpose: the other conditional layers keep
+      // the pick-flag rule their surfaces and plans were built around.
+      var shellTier = (plan && plan.required && plan.required.tiers && plan.required.tiers.shell)
+        || _recTierValue('RECOMMENDED');
+      shellRow._badge = shellTier;
+      shellRow._must = shellTier === _recTierValue('RECOMMENDED');
     }
     pushIfMissing('shell', shellRow);
     // Static warmth's tier is the engine's: the ladder's ≤0–2°C requirement

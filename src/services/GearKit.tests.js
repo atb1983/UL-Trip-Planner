@@ -242,8 +242,17 @@ function run() {
   const base5 = k.requiredLayersForBand('Clothing', 'range5_8', 'clear');
   assert.ok(base5.req.indexOf('active') !== -1 && base5.req.indexOf('socks') !== -1 && base5.req.indexOf('acc') !== -1,
     'mild band: base layers always required');
-  assert.ok(base5.req.indexOf('shell') === -1, 'clear weather at 5–8°C: no shell forced');
+  // A cool, CLEAR walk needs a shell whether or not it is raining (user
+  // report: "at 9 degrees walk, with a hoodie only it is too little … we are
+  // missing some shell clothing"), so the shell is a temperature role from the
+  // mild band down — it used to wait for 0–2°C or for rain/wind.
+  assert.ok(base5.req.indexOf('shell') !== -1,
+    'clear weather at 5–8°C still asks for a shell over the active layer');
   assert.ok(base5.req.indexOf('gloves') !== -1, '5–8°C base model already requires thin gloves');
+  assert.equal(k.requiredLayersForBand('Clothing', 'range12_15', 'clear').req.indexOf('shell'), -1,
+    '12–15°C clear is warm enough to leave the shell as an offer, not a role');
+  assert.ok(k.requiredLayersForBand('Clothing', 'range8_12', 'clear').req.indexOf('shell') !== -1,
+    '8–12°C clear requires the shell too');
   const wetMild = k.requiredLayersForBand('Clothing', 'range12_15', 'rain');
   assert.ok(wetMild.req.indexOf('shell') !== -1, 'rain forces the shell');
   assert.ok(wetMild.req.indexOf('gloves') === -1,

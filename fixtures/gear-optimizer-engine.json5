@@ -177,12 +177,21 @@
       // boots/merino when cold — see fallbackGapFillCatalog). Headwear (acc)
       // too — a sun cap when warm, beanie/buff when cold (matches
       // rules.clothingAndActivities: caps/sunglasses in the heat,
-      // beanies/buffs in the cold). Thin gloves from 8–12°C down;
-      // shell+static from 0–2°C.
+      // beanies/buffs in the cold). Thin gloves and the SHELL from 8–12°C
+      // down; static (a fleece over the active layer) from 0–2°C.
+      //
+      // The shell was previously gated to 0–2°C unless it rained or blew, so
+      // a clear 9 °C walk asked for a hoodie and nothing over it — the
+      // optimizer's Shell column read 0 while the user was told they were
+      // covered (user report: "at 9 degrees walk, with a hoodie only it is too
+      // little … we are missing some shell clothing"). A wind shell is what
+      // makes a cool, exposed walk work, so it is a temperature role now; the
+      // catalog still answers it with the windbreaker in wind and the rain
+      // shell when it is wet.
       baseRequiredLayers: ["active", "bottom", "shoes", "socks", "acc"],
       temperatureTiers: [
-        { atBandIndex: 4, maxTempBand: "range8_12", addRequiredLayers: ["gloves"] },
-        { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["shell", "static"] },
+        { atBandIndex: 4, maxTempBand: "range8_12", addRequiredLayers: ["gloves", "shell"] },
+        { atBandIndex: 1, maxTempBand: "range0_2", addRequiredLayers: ["static"] },
       ],
       anyOfRule: [],
     },
