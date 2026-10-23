@@ -139,8 +139,12 @@ if (celestialPro.length < 3) {
 // Dashboard widgets must also be represented in the gallery catalogue;
 // otherwise they can render on the dashboard but cannot be configured.
 const requiredGalleryWidgets = [
-  // Hydration & Nutrition widget is owned by the `weather` plugin.
-  { id: 'slot-hydration', pluginId: 'weather', label: 'Hydration & Nutrition' },
+  // Hydration & Nutrition is its OWN opt-in plugin (user request): it used to
+  // ride the `weather` plugin's switch, so a user who turned weather on got a
+  // hydration planner they never asked for, and turning hydration off meant
+  // turning the forecast off. It requires `weather` (the plan is derived from
+  // the forecast), which is a dependency, not an ownership.
+  { id: 'slot-hydration', pluginId: 'hydrationNutrition', label: 'Hydration & Nutrition' },
   { id: 'slot-saved-routes', pluginId: 'map', label: 'Routes' },
 ];
 
