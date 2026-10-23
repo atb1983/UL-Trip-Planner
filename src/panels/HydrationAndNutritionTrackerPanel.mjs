@@ -2439,10 +2439,24 @@
       // one details-pane at a time was the only way). Rows already in the pack
       // are skipped by the handler, so a second press is a no-op.
       if (_packAvailable()) {
-        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1"' +
-          ' title="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '">' +
-          '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
+        // The label STATES the state: with every picked meal already in the
+        // pack the button read "Add all to pack" and its press toasted "every
+        // picked meal is already there" — an action performed over nothing (user
+        // request: "if not remaining elements to pack, we could say All in your
+        // pack"). It stays a button (the press is harmless and idempotent) but
+        // the words and the tick say what is true.
+        var allPacked = _allPickedInPack();
+        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all' + (allPacked ? ' is-packed' : '') + '" data-hnp-pack-all="1"' +
+          ' title="' + _esc(allPacked
+            ? _t('panel.hydrationNutrition.packAllDoneAria', 'Every picked meal is in your gear pack')
+            : _t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '"' +
+          ' aria-label="' + _esc(allPacked
+            ? _t('panel.hydrationNutrition.packAllDoneAria', 'Every picked meal is in your gear pack')
+            : _t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '">' +
+          '<span aria-hidden="true">' + (allPacked ? '✓' : '🎒') + '</span> ' +
+          _esc(allPacked
+            ? _t('panel.hydrationNutrition.packAllDone', 'All in your pack')
+            : _t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
         '</button>';
       }
       h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
@@ -2551,14 +2565,13 @@
             _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '">+</button>' +
         '</span></div>';
     }
-    // The "covers the day" note compares the picks with the PLAN's target, so
-    // it only exists when there is a plan. Without one the picks are still the
-    // user's own meals; they just cannot be measured against a target that
-    // was never built.
-    if (hasPlan) {
-      h += '<div class="hnp-note">' + _esc(plan.chosen.coversDay
-        ? _t('panel.hydrationNutrition.coversNote', 'These meals cover the day, so the pack does not add its single “Food Rations” row on top — pack these instead.')
-        : _t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
+    // The SHORT-of-target note explains a row the user can SEE (the pack keeps
+    // its "Food Rations" row for the rest). The mirror sentence — "these meals
+    // cover the day, so the pack does not add Food Rations" — explained an
+    // ABSENCE, restating the progress bar directly above it, and it was the one
+    // note a complete plan carried (user: "I think this note could go").
+    if (hasPlan && !plan.chosen.coversDay) {
+      h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta, h + _chosenFootHtml(plan), _panelPackSyncHtml());
   }
@@ -2608,6 +2621,23 @@
     if (key === 'water') return Number(row && row.weight) / 1000 || 0;
     if (key === 'food') return Number(row && row.weight) / 1000 || 0;
     return Math.round(Number(row && row.weight) / 5) || 0;
+  }
+
+  /** True when every meal picked for this trip is already in the gear pack. */
+  function _allPickedInPack() {
+    try {
+      var store = _meals();
+      if (!store) return false;
+      var chosen = store.getSelection(_tripKey()) || {};
+      var ids = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
+      if (!ids.length) return false;
+      for (var i = 0; i < ids.length; i++) {
+        var meal = _mealById(ids[i]);
+        var label = meal ? _mealName(meal) : '';
+        if (!label || !_packHasMeal(label)) return false;
+      }
+      return true;
+    } catch (_) { return false; }
   }
 
   /**
@@ -2781,6 +2811,17 @@
           + '<span aria-hidden="true">➕</span> '
           + _esc(_t('widget.hydration.packAddCta', 'Add to gear checklist')) + '</button>'
         : '';
+      // …and the way to SEE what was added. The strip stated a verdict about a
+      // list the user could not open from here, so the one question it raises
+      // ("what is on it?") had no answer on this surface (user request). It
+      // opens the gear CHECKLIST panel — the same destination the full
+      // planner's CTA uses — not the Gear Closet, which is where the items come
+      // from rather than what the trip carries.
+      var openHtml = '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
+        + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
+        + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
+        + '<span aria-hidden="true">📋</span> '
+        + _esc(_t('panel.hydrationNutrition.packOpen', 'Open checklist')) + '</button>';
       return '<div class="hnp-pack-sync">'
         + '<span class="hnp-pack-ico" aria-hidden="true">🎒</span>'
         + '<span class="hnp-pack-main">'
@@ -2789,6 +2830,7 @@
         + '<span class="hnp-pack-note">' + _esc(line) + '</span>'
         + adjustHtml
         + addHtml
+        + openHtml
         + '</span>'
         + (canFlip
           ? '<button type="button" class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" data-hnp-pack-mode="' + (auto ? 'MANUAL' : 'AUTO') + '"' +
@@ -4937,6 +4979,27 @@
           wroteAny ? 'success' : 'info');
         }
         refresh();
+        return;
+      }
+      // Open the gear checklist this strip is a verdict about. Same destination
+      // the full planner's CTA opens (`gear-checklist`), with the opener handed
+      // over so the panel can put focus back where the press came from.
+      var openPackBtn = target.closest ? target.closest('[data-hnp-open-pack]') : null;
+      if (openPackBtn) {
+        try {
+          if (typeof window.globalShowPanel === 'function') {
+            window.__atHeroToolOpener = openPackBtn;
+            window.globalShowPanel('gear-checklist', { tool: true, opener: openPackBtn });
+            return;
+          }
+        } catch (_) {}
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('gear-checklist');
+            return;
+          }
+        } catch (_) {}
+        try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear'); } catch (_) {}
         return;
       }
       // The Gear Pack sync chip: flip AUTO ⇄ MANUAL through the pack's own

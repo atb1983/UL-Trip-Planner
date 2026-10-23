@@ -3204,8 +3204,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(auto.indexOf('Already added · 1 of 3 packed') !== -1,
       'and the pack\u2019s own verdict (got ' + auto.slice(0, 400) + ')');
     t.assert(auto.indexOf('is-auto') !== -1 && auto.indexOf('AUTO') !== -1, 'with the mode in words');
-    t.assert(auto.indexOf('<button') === -1,
-      'and no control when the bridge cannot write the mode \u2014 a dead chip is worse than a label');
+    // No MODE control when the bridge cannot write it (a dead chip is worse than
+    // a label) — the strip's remaining control is the one that OPENS the list it
+    // is describing, which needs no write.
+    t.assert(auto.indexOf('data-hnp-pack-mode') === -1,
+      'and no mode control when the bridge cannot write it \u2014 a dead chip is worse than a label');
+    t.assert(auto.indexOf('data-hnp-open-pack') !== -1,
+      'the strip still offers the way to SEE the list it is a verdict about');
     t.assert(seen[0] && seen[0].length === 3 && seen[0][0].name === 'Water Carry 1.0L',
       'the rows reach the OWNER, never a local count');
 
@@ -3340,6 +3345,93 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(water && water.weight === 3100, 'and weighing what that amount weighs');
     const pet = sent.find((r) => r.name && r.name.indexOf('Pet Water') === 0);
     t.assert(pet && pet.name === 'Pet Water 0.6L', 'while the animals\u2019 row is unchanged');
+  });
+
+  // ── The strip, the note and the bulk action state what is TRUE ───────────
+  tester.group('a complete plan drops the explaining note, and the bulk action states when it is done', (t) => {
+    const meal = { id: 'm1', name: 'Oatmeal', kind: 'cold', kcal: 520, grams: 120, icon: '🥣' };
+    const planCovers = () => ({
+      days: 1, kcalPerDay: 2000,
+      // The picks cover the day: the progress bar already says so, which is why
+      // the sentence restating it was the one note a complete plan carried.
+      chosen: { kcalPerDay: 2100, coversDay: true, grams: 420 },
+      slots: [{ key: 'breakfast', kcalTarget: 600, ideas: [{ meal, fit: 'spot', servings: 1, kcalTotal: 520, needsFuel: false }] }],
+    });
+    const opened = [];
+    // The pack's presence answer is the STATE under test, so it is a variable:
+    // every pick packed, then none.
+    let rowsInPack = true;
+    const mkBridge = () => ({
+      addMealRow() { return { changed: true }; },
+      hasRow() { return rowsInPack; },
+      planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: rows.length, packed: 0, added: false }; },
+      setPlanMode(next) { return next; },
+    });
+    // ONE picked meal, in the library AND in the trip's selection: the card is
+    // about the picks, so a store with none would test an empty state instead.
+    const store = () => mkMealLibrary({
+      getSelection() { return { m1: 1 }; },
+      listLibrary() { return [meal]; },
+      listUserMeals() { return []; },
+    });
+    const build = (plan) => {
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: store(), MealPlanner: mkMealPlanner(plan), HydrationScenarioCalculator: scenarioBridge(),
+          globalIsPluginEnabled() { return true; },
+          globalShowPanel(id, props) { opened.push([id, props]); },
+          gearPackChecklistProgress: mkBridge(),
+        },
+      });
+      return api.getContent();
+    };
+    const coversHtml = build(planCovers);
+    t.assert(coversHtml.indexOf('These meals cover the day') === -1,
+      'a complete plan carries no note restating its own progress bar');
+    t.assert(coversHtml.indexOf('All in your pack') !== -1 && coversHtml.indexOf('data-hnp-pack-all') !== -1,
+      'and the bulk action states that every pick is already packed (got '
+        + (coversHtml.match(/data-hnp-pack-all[\s\S]{0,200}/) || ['none'])[0] + ')');
+    t.assert(coversHtml.indexOf('aria-label="Every picked meal is in your gear pack"') !== -1,
+      'with the same fact in its accessible name');
+
+    rowsInPack = false;
+    const shortHtml = build(() => ({
+      days: 1, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 900, coversDay: false, grams: 180 },
+      slots: [{ key: 'breakfast', kcalTarget: 600, ideas: [{ meal, fit: 'close', servings: 1, kcalTotal: 520, needsFuel: false }] }],
+    }));
+    t.assert(shortHtml.indexOf('Still short of the day') !== -1,
+      'a short plan keeps the note that explains the Food Rations row');
+    t.assert(shortHtml.indexOf('All in your pack') === -1
+      && shortHtml.indexOf('Add all to pack') !== -1,
+      'and the bulk action invites the write again once a pick is not packed (got '
+        + (shortHtml.match(/data-hnp-pack-all[\s\S]{0,160}/) || ['none'])[0] + ')');
+
+    // The way to SEE what was added: the strip opens the gear checklist panel,
+    // the same destination the full planner's CTA opens.
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store(), MealPlanner: mkMealPlanner(planCovers), HydrationScenarioCalculator: Object.assign(scenarioBridge(), {
+          deriveHydrationRows() { return [{ name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water' }]; },
+        }),
+        globalIsPluginEnabled() { return true; },
+        globalShowPanel(id, props) { opened.push([id, props]); },
+        gearPackChecklistProgress: mkBridge(),
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    t.assert(slot._html.indexOf('data-hnp-open-pack') !== -1 && slot._html.indexOf('Open checklist') !== -1,
+      'the pack sync strip offers the way to the checklist it describes');
+    slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-open-pack]' ? { getAttribute: () => '1' } : null) },
+    });
+    t.assert(opened.length === 1 && opened[0][0] === 'gear-checklist',
+      'which opens the gear CHECKLIST (not the closet) — got ' + JSON.stringify(opened.map((o) => o[0])));
+    t.assert(opened[0][1] && opened[0][1].tool === true,
+      'with the tool flag the full planner passes, so the panel opens the same way');
   });
 
   // ── Cooking mode: cold soak vs hot, and every row says which ───────────────

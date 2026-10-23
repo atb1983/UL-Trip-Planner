@@ -511,6 +511,14 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-pack-action{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:7px;padding:8px 11px;min-height:36px;border-radius:8px;background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.35);color:#d1fae5;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
 .hnp-pack-action:hover{background:rgba(52,211,153,.24)}
 .hnp-pack-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* The way to SEE the list the strip states a verdict about: a quiet ghost
+   beside the write, never a second primary. */
+.hnp-pack-open{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:6px;margin-left:6px;padding:6px 10px;min-height:32px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:var(--text-secondary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.hnp-pack-open:hover{background:rgba(255,255,255,.08);border-color:rgba(148,163,184,.4);color:var(--text-primary,#f8fafc)}
+.hnp-pack-open:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* Every picked meal already in the pack: the button states the fact instead of
+   inviting a write over nothing. */
+.hnp-pack-all.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.12);color:#d1fae5}
 .hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45}
 /* The state box inside a card needs a step of its own above it. MEASURED in
    the served panel: the box's top sat at 291.23px and the coverage caption
