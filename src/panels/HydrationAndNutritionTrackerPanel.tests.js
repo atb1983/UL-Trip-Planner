@@ -299,6 +299,13 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
   t.assert(html.indexOf('hnp-slot-name">Breakfast') !== -1 && html.indexOf('hnp-slot-name">Dinner') !== -1,
     'the three slots render');
   t.assert(html.indexOf('data-hnp-add="oat"') !== -1, 'an idea carries its add-to-trip action');
+  // The slot's one-tap answer says what the TAP does. "＋ Add 2 servings" read
+  // as a servings stepper (user request); the count now lives in the
+  // aria-label/title, which is where a screen reader and a tooltip look.
+  const addBest = /<button type="button" class="hnp-slot-add"[^>]*aria-label="Add the best option, ([^"]+)"[^>]*>＋ Add best<\/button>/.exec(html);
+  t.assert(addBest !== null,
+    'the slot offers "Add best", naming the meal and the servings in its label (got '
+      + (html.match(/class="hnp-slot-add"[^>]*>[^<]*/) || ['none'])[0] + ')');
   t.assert(html.indexOf('class="hnp-card-title">Shopping list<') !== -1,
     'and the shopping list card is there');
   t.assert(html.indexOf('A guide built on this trip') !== -1,
@@ -847,6 +854,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // detached paragraph), wrapped onto its own full-width line.
   t.assert(/flex-wrap:wrap/.test(rule('hnp-idea-row')) && /flex:1 0 100%/.test(rule('hnp-idea-meta')),
     'the row\u2019s facts line wraps inside the same row container');
+  // …and the container is the CARD: one border encloses the name and the facts
+  // (user request: the bottom line read as a detached paragraph under the row's
+  // box). The select button is the surface-less interior, so the frame is not
+  // drawn twice — the row owns it and the button refuses it.
+  t.assert(/border:1px solid/.test(rule('hnp-idea-row')) && /border-radius:10px/.test(rule('hnp-idea-row')),
+    'the row container draws the one frame');
+  t.assert(/border:0/.test(rule('hnp-idea-main')) && /background:transparent/.test(rule('hnp-idea-main')),
+    'and the select button inside it draws none');
+  t.assert(/background:rgba\(168,85,247/.test(rule('hnp-slot-add')),
+    'the one-tap add wears the violet assist tint (user request), not the quiet green');
   // The filter row's three controls each carry a glyph: the wrappers own the
   // chrome and the field inside drops its own box (one control, one border).
   t.assert(/display:inline-flex/.test(rule('hnp-plan-field')) &&

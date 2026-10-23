@@ -2217,7 +2217,10 @@
             ? ' data-hnp-add-many="' + _esc(best.meal.id) + '" data-hnp-count="' + bestCount + '"'
             : ' data-hnp-add-day="' + _esc(best.meal.id) + '" data-hnp-day="' + dayTag + '"') +
           ' title="' + _esc(bestLabel) + '" aria-label="' + _esc(bestLabel) + '">＋ ' +
-          _esc(_t('panel.hydrationNutrition.addBestShort', 'Add {n} servings').replace('{n}', String(bestCount))) +
+          // The LABEL says what the tap does ("Add best"), the aria/title say how
+          // much ("Add the best option, Overnight oats (2 servings)"). "＋ Add 2
+          // servings" read as a serving stepper, which it is not (user request).
+          _esc(_t('panel.hydrationNutrition.addBestShort', 'Add best')) +
           '</button>';
       }
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
