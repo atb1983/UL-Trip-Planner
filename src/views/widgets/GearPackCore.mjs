@@ -1784,6 +1784,95 @@ function _ghostRow(name, entry) {
     try { window.localStorage.removeItem('td_gear_packed_missing'); } catch (_) {}
   }
 
+  // ── Rows a PLAN wrote on the checklist ────────────────────────────────────
+  //
+  // The ghost map above records "PACKED and not in the closet", so a plan row
+  // the user has NOT ticked leaves no trace of who added it — measured, an
+  // unpacked "Water Carry 2.8L" from the planner was indistinguishable from the
+  // user's own checklist entry, and the gear checklist offered Remove for it.
+  // Removing it there desynced the two lists (the planner kept asking for a row
+  // the checklist no longer had, and AUTO re-added it on the next sync), which is
+  // the defect the read-only rule exists for (user request: "elements from the
+  // meal planner should be readonly in the gear checklist so we avoid any
+  // issues?" — and, when offered, "add a small owner key").
+  //
+  // ONE key, normalized names, owned by this module like every other pack key:
+  //   `gearPackChecklistMutation('add', { src: 'plan' })` records the row, a
+  //   `remove` forgets it, and both trip resets drop the list with the rest of
+  //   the trip's pack state.
+  //
+  // MIGRATION: a checklist written before this key existed has no authorship
+  // record. The only plan rows such a checklist can PROVE are the packed
+  // placeholders (`src: 'plan'` on the ghost entry), so the first read seeds the
+  // list from them — an unpacked legacy row stays the user's, which is the
+  // honest answer when nothing recorded otherwise. An explicitly stored empty
+  // list is left alone: presence of the key, not its contents, decides.
+  function _readPlanRowsRaw() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_gear_plan_rows');
+      if (raw == null) return null;
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.map(function (n) { return _normGearName(n); }).filter(Boolean) : [];
+    } catch (_) { return []; }
+  }
+
+  function _setPlanRows(names) {
+    try {
+      var list = [];
+      for (var i = 0; i < (names || []).length; i++) {
+        var n = _normGearName(names[i]);
+        if (n && list.indexOf(n) === -1) list.push(n);
+      }
+      window.localStorage.setItem('td_gear_plan_rows', JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function _getPlanRows() {
+    var stored = _readPlanRowsRaw();
+    if (stored) return stored;
+    // Absent key → seed from the ghosts a plan packed, then persist the seed so
+    // the migration runs once.
+    var seeded = [];
+    try {
+      var ghosts = _getGhostPacked() || {};
+      for (var key in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, key)) continue;
+        var gd = ghosts[key] || {};
+        if (gd.src !== 'plan') continue;
+        var n = _normGearName(key);
+        if (n) seeded.push(n);
+      }
+    } catch (_) { seeded = []; }
+    _setPlanRows(seeded);
+    return seeded;
+  }
+
+  /** Is this checklist row one a PLAN wrote? (name is normalized here) */
+  function gearPackIsPlanRow(name) {
+    var n = _normGearName(name);
+    if (!n) return false;
+    return _getPlanRows().indexOf(n) !== -1;
+  }
+
+  /** Remember that a plan wrote this row (called only by the mutation below). */
+  function _rememberPlanRow(name) {
+    var n = _normGearName(name);
+    if (!n) return;
+    var list = _getPlanRows();
+    if (list.indexOf(n) === -1) { list.push(n); _setPlanRows(list); }
+  }
+
+  /** Forget it again — the row left the checklist, or the trip did. */
+  function _forgetPlanRow(name) {
+    var n = _normGearName(name);
+    if (!n) return;
+    var list = _getPlanRows();
+    var at = list.indexOf(n);
+    if (at === -1) return;
+    list.splice(at, 1);
+    _setPlanRows(list);
+  }
+
   // EVERY trip-scoped pack key, not just the ghost map. The bridge that calls
   // this is named `clearTripScoped`, and until now it cleared the ghost map
   // alone while its own comment — and both fresh-trip call sites — claimed it
@@ -1798,6 +1887,9 @@ function _ghostRow(name, entry) {
   // §16.8). Neither is a decision about one trip.
   function _clearTripScopedPackState() {
     _clearGhostPacked();
+    // The plan's authorship list is trip-scoped for the same reason the ghost
+    // map is: the rows it names belong to the trip that packed them.
+    _setPlanRows([]);
     _writeGearMap('td_gear_worn_state', {});
     // The Undo SNAPSHOT is trip-scoped too: it lives in one device-local key
     // (`td_gear_pack_snapshot`), so without this it survived the trip that wrote
@@ -6085,6 +6177,10 @@ function _scanTripTemps(dayArr, draft) {
 
     if (action === 'add') {
       if (!name) return result;
+      // Authorship, recorded BEFORE the ghost branch below can decline to store
+      // one: an unpacked plan row has no ghost, and this is the only durable
+      // record that the plan — not the user — put it on the checklist.
+      if (opts.src === 'plan') _rememberPlanRow(name);
       if (opts.unpacked) {
         if (state[key] === undefined) setEntry(false);
       } else {
@@ -6434,6 +6530,9 @@ function _scanTripTemps(dayArr, draft) {
       // keeps charging grams for an item that is no longer in the pack.
       delete used[_checklistKeyFor(used, name)];
       removeGhost();
+      // The row is gone, so the plan no longer authors anything here. Both the
+      // planner's own Reset and a row's 🎒 toggle come through this branch.
+      _forgetPlanRow(name);
     } else if (action === 'swap') {
       var source = opts.sourceName || '';
       var target = opts.targetName || '';
@@ -6500,6 +6599,11 @@ function _scanTripTemps(dayArr, draft) {
       if (rekey(used)) { result.changed = true; result.usedChanged = true; }
       if (rekey(overrides)) { result.changed = true; result.overridesChanged = true; }
       if (rekey(ghosts)) { result.changed = true; result.renamed = true; }
+      // A PLAN row's amounts live in its name ("Water Carry 2.8L"), and the
+      // planner renames it through this branch — so its authorship has to follow
+      // the new spelling or the row would lose its read-only state the moment
+      // the plan changed the amount.
+      if (gearPackIsPlanRow(name)) { _forgetPlanRow(name); _rememberPlanRow(newName); }
       // The plan rows are the trip-side copy of the same list — renamed here so
       // the row the user just edited is not drawn twice under two spellings.
       for (var rni = 0; rni < plan.length; rni++) {
@@ -6591,4 +6695,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
+export { _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };

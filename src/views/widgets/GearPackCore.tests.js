@@ -367,6 +367,66 @@ async function runTests() {
       'an explicit weight is still honoured, not replaced by the typical one');
   });
 
+  // ── Who wrote a checklist row ──────────────────────────────────────────
+  // The gear checklist states a plan's rows as read-only (their amount is the
+  // planner's), but an UNPACKED plan row has no ghost entry, so before this key
+  // the pack could not tell "Water Carry 2.8L" it had just added from the user's
+  // own row — and offered Remove, which the planner then re-added on its next
+  // AUTO sync (user request: plan rows are readonly in the checklist).
+  await tester.group('the pack remembers which checklist rows a plan wrote', (t) => {
+    const sb = buildCore({ storage: {}, lastApiResult: null });
+    const api = sb.api;
+    t.assert(api.gearPackIsPlanRow('Water Carry 2.8L') === false,
+      'nothing is a plan row before a plan writes one');
+
+    api.gearPackChecklistMutation('add', {
+      name: 'Water Carry 2.8L', unpacked: true, ghost: true, syncWeight: true, src: 'plan', weight: 2800,
+    });
+    t.assert(api.gearPackIsPlanRow('water carry 2.8 l') === true,
+      'an UNPACKED plan row is remembered — the ghost map deliberately does not store it');
+    t.assert(sb.storage['td_gear_plan_rows'] === JSON.stringify(['watercarry28l']),
+      'in the owned key, normalized (got ' + sb.storage['td_gear_plan_rows'] + ')');
+
+    api.gearPackChecklistMutation('add', { name: 'Rain Shell', unpacked: true, weight: 320 });
+    t.assert(api.gearPackIsPlanRow('Rain Shell') === false,
+      'a row the user added is never claimed by the plan');
+
+    // The planner renames a derived row when its amount changes — the author
+    // has to move with the spelling, or the row loses its read-only state the
+    // moment the plan is tuned.
+    api.gearPackChecklistMutation('rename', { name: 'Water Carry 2.8L', newName: 'Water Carry 3.1L' });
+    t.assert(api.gearPackIsPlanRow('Water Carry 3.1L') === true
+      && api.gearPackIsPlanRow('Water Carry 2.8L') === false,
+      'a renamed plan row keeps its author and drops the old spelling');
+
+    api.gearPackChecklistMutation('remove', { name: 'Water Carry 3.1L' });
+    t.assert(api.gearPackIsPlanRow('Water Carry 3.1L') === false,
+      'removing the row forgets it');
+
+    api.gearPackChecklistMutation('add', { name: 'Food Rations 0.6kg', unpacked: true, src: 'plan', weight: 600 });
+    api._resetTripPack();
+    t.assert(api.gearPackIsPlanRow('Food Rations 0.6kg') === false,
+      'a fresh trip starts with no plan rows');
+
+    // MIGRATION: a checklist written before this key existed proves authorship
+    // only for the plan placeholders it PACKED (`src: 'plan'` on the ghost).
+    const legacy = buildCore({
+      storage: {
+        td_gear_packed_missing: JSON.stringify({
+          'Water Carry 2.8L': { cat: 'Cook & Hydration', src: 'plan', wt: 2800 },
+          Headlamp: { cat: 'Essentials', wt: 60 },
+        }),
+      },
+      lastApiResult: null,
+    });
+    t.assert(legacy.api.gearPackIsPlanRow('Water Carry 2.8L') === true,
+      'the first read seeds the list from a packed plan placeholder');
+    t.assert(legacy.api.gearPackIsPlanRow('Headlamp') === false,
+      'and does not claim an ordinary placeholder');
+    t.assert(typeof legacy.storage['td_gear_plan_rows'] === 'string',
+      'the seed is persisted, so the migration runs once');
+  });
+
   // ── Estimation is the ENGINE's job, and this module holds no table ────
   // This module used to carry `TYPICAL_LAYER_WEIGHTS`, a 31-key duplicate of
   // the engine's own `TYPICAL_LAYER_ESTIMATE`, and the two had already drifted

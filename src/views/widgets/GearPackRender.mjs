@@ -183,6 +183,28 @@ function _packedRowBadges(g) {
  * A bare harness with no plugin registry also gets the escape hatch: refusing
  * to render a control is worse than offering one.
  */
+/**
+ * Is THIS row one a plan wrote?
+ *
+ * Two sources, one answer: the row object carries `_planSource` when it came
+ * from a ghost (a PACKED placeholder) or `_derivedHydration` when the pack
+ * calculated it, and the pack's own authorship list answers for an UNPACKED
+ * plan row (the planner's meal rows), which has no ghost to carry the marker.
+ * The list lives behind the pack's bridge — this module does not read pack
+ * storage itself (AGENTS.md §4.3: one owner per key).
+ */
+function _isPlanOwnedRow(g) {
+  if (!g) return false;
+  if (g._planSource || g._derivedHydration) return true;
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.isPlanRow === 'function') {
+      return bridge.isPlanRow(g._name || g.name || g.item) === true;
+    }
+  } catch (_) { /* no bridge → the row is the user's */ }
+  return false;
+}
+
 function _planRowsEditableElsewhere() {
   try {
     if (typeof window === 'undefined') return false;
@@ -1733,7 +1755,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 // says whether the row is IN the bag, which is not the plan's
                 // question. With the planner plugin off there is nothing to open,
                 // so the escape hatch stays (see `_planRowsEditableElsewhere`).
-                ((g._planSource || g._derivedHydration) && _planRowsEditableElsewhere()
+                (_isPlanOwnedRow(g) && _planRowsEditableElsewhere()
                   ? '<span class="gp-dpa gp-dpa-note" title="' + _esc(_tt('widget.gearpack.planRowManagedTip', 'This row comes from your Hydration & Nutrition plan — change the amount, or take it out, in the meal planner')) + '">&#127890; ' + _esc(_tt('widget.gearpack.planRowManaged', 'Set in the meal planner')) + '</span>'
                   : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
             }) +
