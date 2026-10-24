@@ -3374,13 +3374,15 @@ var packBtn = (_packAvailable())
         + '<span class="hnp-row-name">' + _esc(label) + wand + '</span>'
         + '<span class="hnp-row-acts">'
         + packBtn
+        + (adjustable
+          ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
+          : '')
         + (valueText
           ? '<span class="hnp-pack-adj-val"' + (adjustable ? ' aria-live="polite"' : '') + '>'
             + _esc(valueText) + '</span>'
           : '')
         + (adjustable
-          ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
-            + '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="1" aria-label="' + _esc(inc) + '">+</button>'
+          ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="1" aria-label="' + _esc(inc) + '">+</button>'
           : '')
         + '</span></div>';
     }
