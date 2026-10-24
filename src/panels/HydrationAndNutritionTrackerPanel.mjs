@@ -5365,6 +5365,12 @@ function _packOpenHtml() {
           var store = _meals();
           var ok = false;
           try { ok = !!(store && typeof store.removeMeal === 'function' && store.removeMeal(delId)); } catch (_) { ok = false; }
+          // The pack carries a ROW for this meal, and that row is named after it
+          // (user request: "delete meals or change … we need to make sure it [is]
+          // in sync with the gear checklist"). Deleting the meal leaves nothing
+          // for the row to describe, so it leaves with it — the same single
+          // removal seam the row's own 🎒 toggle uses.
+          if (ok) { try { _removeFromPack(delMeal); } catch (_) { /* no pack → nothing to sync */ } }
           if (_selectedMealId === delId) _selectedMealId = null;
           refresh();
           if (ok && typeof window.globalShowToast === 'function') {
@@ -6004,9 +6010,25 @@ function _packOpenHtml() {
       if (clearBtn) {
         var doClear = function () {
           var clearStore = _meals();
-          // Read the carried rows BEFORE the picks go: which rows the plan asks
-          // for depends on whether the meals already cover the day's food.
-          var clearCarry = _hasTrip() ? _carriedRowNames() : [];
+          // Read the rows this card owns BEFORE the picks go: which carried rows
+          // the plan asks for depends on whether the meals already cover the
+          // day's food, and a MEAL row is named after the meal the library is
+          // about to forget.
+          var clearRows = _hasTrip() ? _carriedRowNames() : [];
+          // The meal rows belong to the same reset (user request: "it should
+          // unpack all, reset any meals or water or pet food and water"): the
+          // card put them on the checklist, so Reset leaves nothing of the card
+          // behind — the water, the rations, the electrolytes and the animals'
+          // rows come out with them.
+          if (_hasTrip()) {
+            var clearChosen = _chosenNow() || {};
+            Object.keys(clearChosen).forEach(function (clearMealId) {
+              if (!(Number(clearChosen[clearMealId]) > 0)) return;
+              var clearMeal = _mealById(clearMealId);
+              var clearLabel = clearMeal ? _mealName(clearMeal) : '';
+              if (clearLabel && clearRows.indexOf(clearLabel) === -1) clearRows.push(clearLabel);
+            });
+          }
           withStore(function () { clearStore.clearTrip(tripKey); });
           // A cleared trip is a MANUAL one (user request): the plan no longer
           // owns a list that does not exist, and the next pick is the user's
@@ -6018,12 +6040,12 @@ function _packOpenHtml() {
           if (clearBridge && typeof clearBridge.setPlanMode === 'function') {
             try { clearBridge.setPlanMode('MANUAL', []); } catch (_) { /* no pack → nothing to persist */ }
           }
-          // …and the rows this card put on the checklist leave with the trip
-          // (user request: the clear covers the whole card — the meals AND what
+          // …and every row this card put on the checklist leaves with the trip
+          // (user request: the reset covers the whole card — the meals AND what
           // the pack carried for them, which nothing else ever removed).
           if (clearBridge && typeof clearBridge.removeMealRow === 'function') {
-            for (var ci = 0; ci < clearCarry.length; ci++) {
-              try { clearBridge.removeMealRow(clearCarry[ci]); } catch (_) { /* that row is not on the list */ }
+            for (var ci = 0; ci < clearRows.length; ci++) {
+              try { clearBridge.removeMealRow(clearRows[ci]); } catch (_) { /* that row is not on the list */ }
             }
           }
           refresh();
@@ -6034,8 +6056,8 @@ function _packOpenHtml() {
         if (typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
             title: _t('panel.hydrationNutrition.clearTitle', 'Reset?'),
-            message: _t('panel.hydrationNutrition.clearMessage', 'This removes the meals picked for this trip, its shopping list, the water and food it put on your gear checklist and the items you marked as already owned. Your own meals stay in the library.'),
-            confirmLabel: _t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals'),
+            message: _t('panel.hydrationNutrition.clearMessage', 'This clears the trip: no meals picked, no shopping list, and every row it put on your gear checklist — the meals, the water, the food, the electrolytes and the pet water and food — is taken back out. Your own meals stay in the library.'),
+            confirmLabel: _t('panel.hydrationNutrition.clearTrip', 'Reset'),
             cancelLabel: _t('panel.hydrationNutrition.cancel', 'Cancel'),
             type: 'danger',
             onConfirm: doClear,
