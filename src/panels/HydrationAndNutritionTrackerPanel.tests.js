@@ -3776,10 +3776,11 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'switching AUTO on fills the trip times AND packs every pick, old and new (got ' + JSON.stringify(added) + ')');
   });
 
-  tester.group('once the checklist holds every row the strip states it instead of offering the write', (t) => {
-    // The press left "Add to gear checklist" beside "4 of 4" (user: "I click here
-    // and the button remains the same — perhaps we can combine it with the
-    // note"). With nothing missing, the note and the button become ONE status.
+  tester.group('the section states its rows and one way into the checklist, nothing twice', (t) => {
+    // The status pill ("In your checklist · n of n") is GONE (user request):
+    // every row's own 🎒 button already says whether it is on the list, so the
+    // pill restated the rows and left the reader with two counts that could
+    // disagree.
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _derivedHydration: true, _hydKey: 'water' },
       { name: 'Food Rations 0.76kg', item: 'Food Rations', weight: 760, _derivedHydration: true, _hydKey: 'food' },
@@ -3809,29 +3810,23 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const done = mkStrip(3);
     t.assert(done.indexOf('data-hnp-pack-sync="1"') === -1,
       'a complete checklist offers no write (got ' + done.slice(0, 300) + ')');
-    t.assert(done.indexOf('class="hnp-pack-action is-done" role="status"') !== -1 &&
-      done.indexOf('In your checklist · 3 of 3') !== -1,
-      'and states the fact in its place, in the same slot');
-    // …and the pair sits on ONE line (user: "perhaps the status and the button
-    // could be side by side?"): the status is the first child of the acts row and
-    // the CTA follows it inside the same flex container, so nothing is stacked.
-    t.assert(/<div class="hnp-sec-acts"><span class="hnp-pack-action is-done"[\s\S]*?<button type="button" class="hnp-pack-open"/.test(done),
-      'the status and the Gear pack CTA are siblings on one row — status first, CTA after it');
-    // One box for the pair: same min-height and radius, so their tops align
-    // instead of reading as two stacked rows 4px apart.
+    t.assert(done.indexOf('hnp-pack-action') === -1 && done.indexOf('In your checklist') === -1,
+      'and no status pill restates the rows above it (user request: remove it)');
+    t.assert(/<div class="hnp-sec-acts"><button type="button" class="hnp-pack-open"/.test(done),
+      'the acts row holds the way into the checklist and nothing else');
+    // …and the pill left no rule behind: a dead box in the cascade is the next
+    // reader's puzzle.
     const css2 = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
-    const ruleOf = (sel) => {
-      const m = css2.match(new RegExp('\\n\\' + sel + '\\{([^}]*)\\}'));
-      return m ? m[1] : '';
-    };
-    t.assert(/min-height:32px/.test(ruleOf('.hnp-pack-action')) && /min-height:32px/.test(ruleOf('.hnp-pack-open')),
-      'the write/status box and the CTA share one 32px height — a 4px difference offset the pair');
+    t.assert(css2.indexOf('hnp-pack-action') === -1,
+      'the removed pill keeps no CSS rule behind it');
     t.assert(done.indexOf('🎒') !== -1,
       'the way into the pack wears the backpack, not the clipboard (user request)');
     t.assert(done.indexOf('Open checklist') === -1 && done.indexOf('🎒') !== -1 && done.indexOf('See My Gear Pack') !== -1,
       'and is named after where it goes — "See My Gear Pack"');
     t.assert(done.indexOf('class="hnp-sec-note"') === -1,
       'with no second sentence beside it — one statement, not two');
+    t.assert(done.indexOf('class="hnp-sec-cap"') === -1 && css2.indexOf('hnp-sec-cap') === -1,
+      'and the "Adjust before adding" caption is gone from both the markup and the cascade');
 
     // The write moved to the card FOOTER (user request: consolidate it with
     // "All in your pack"): the section states, the footer writes. One action
@@ -3989,8 +3984,8 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
 
     const manual = mount('MANUAL');
     const html = manual.api.getContent();
-    t.assert(html.indexOf('Adjust before adding') !== -1,
-      'MANUAL states that the amounts are the user\u2019s before the plan writes them');
+    t.assert(html.indexOf('Adjust before adding') === -1,
+      'the "Adjust before adding" caption is gone (user request): the steppers state what they move');
     t.assert(html.indexOf('data-hnp-adj="water"') !== -1 && html.indexOf('data-hnp-adj="food"') !== -1
       && html.indexOf('data-hnp-adj="tabs"') !== -1, 'with one stepper per row the user chooses');
     t.assert(html.indexOf('2.8 L') !== -1 && html.indexOf('0.76 kg') !== -1 && html.indexOf('5 tabs') !== -1,
@@ -4147,6 +4142,160 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and the water goes back to the recommendation with it');
   });
 
+  // ── The carried section: its switch, its warnings, what "all" covers ─────
+  tester.group('the pack switch and the carry warnings live with the rows they describe', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x5', item: 'Electrolyte Tabs', weight: 25, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'electrolytes' },
+    ];
+    const mkBridge = (mode) => ({
+      addMealRow() { return { changed: true }; },
+      hasRow() { return false; },
+      planSyncState(rows) { return { mode, total: rows.length, present: 0, packed: 0, added: false }; },
+      setPlanMode(next) { return next; },
+      syncPlanRows() { return { changed: true }; },
+    });
+    const mount = (mode, surface) => {
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+          globalIsPluginEnabled() { return true; },
+          globalShellMode: { currentMode: surface || 'deployed' },
+          gearPackChecklistProgress: mkBridge(mode),
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      return { api, slot, html: slot._html };
+    };
+    const press = (slot, key, dir) => slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? key : (k === 'data-hnp-adj-dir' ? String(dir) : null)) }
+          : null),
+      },
+    });
+
+    // DASHBOARD: the rows were here and the switch was not (user request: "we
+    // still need this in the dashboard → meal planner panel"). The mode is the
+    // gear pack's own setting, so the surface states it and offers the flip.
+    const dash = mount('MANUAL', 'dashboard');
+    t.assert(/class="hnp-plan-bar-mode"/.test(dash.html) && dash.html.indexOf('data-hnp-pack-mode="AUTO"') !== -1,
+      'the dashboard offers the pack sync switch (got '
+        + (dash.html.match(/<div class="hnp-plan-bar">[^]*?<\/div>/) || ['none'])[0].slice(0, 300) + ')');
+    t.assert(/class="hnp-plan-bar-label"><span class="hnp-plan-bar-ico" aria-hidden="true">🎒<\/span>Pack sync/.test(dash.html),
+      'and its label wears the backpack, so "Pack sync" names what it syncs');
+    t.assert(dash.html.indexOf('data-hnp-pack-row') === -1 && dash.html.indexOf('data-hnp-adj=') === -1,
+      'while its rows stay read-only \u2014 a scenario has no checklist to keep in step');
+
+    // A carry that still matches the plan is not a warning.
+    const trip = mount('MANUAL');
+    t.assert(trip.html.indexOf('hnp-chosen-warn--carry') === -1,
+      'the plan\u2019s own amounts raise no note');
+
+    // …two steps of water short, then one tab over. Same rule both ways.
+    press(trip.slot, 'water', -1);
+    press(trip.slot, 'water', -1);
+    const short = trip.api.getContent();
+    t.assert(/class="hnp-chosen-warn hnp-chosen-warn--carry"/.test(short)
+      && short.indexOf('Less than the plan recommends: Water Carry (') !== -1,
+      'less water than the plan recommends is stated, with both figures (got ' + packSec(short).slice(-400) + ')');
+    press(trip.slot, 'tabs', 1);
+    const both = trip.api.getContent();
+    t.assert(both.indexOf('More than the plan recommends: Electrolyte Tabs (6 tabs / 5 tabs)') !== -1,
+      'and an over-carry is the other direction of the same note (got ' + packSec(both).slice(-500) + ')');
+  });
+
+  tester.group('\u201cAll in your pack\u201d covers the whole card, and clearing empties it', (t) => {
+    const meal = { id: 'm1', name: 'Oatmeal', kind: 'cold', kcal: 520, grams: 120, icon: '🥣' };
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _derivedHydration: true, _hydKey: 'water' },
+    ];
+    let carriedPresent = 1;
+    const removed = [];
+    const mkBridge = (opts) => {
+      const o = opts || {};
+      return {
+        addMealRow() { return { changed: true }; },
+        // Every picked MEAL is in the pack in this fixture — the carried rows
+        // are the half under test.
+        hasRow() { return o.rowPacked !== false; },
+        planSyncState(rows) { return { mode: o.mode || 'AUTO', total: rows.length, present: carriedPresent, packed: 0, added: false }; },
+        setPlanMode(next) { return next; },
+        syncPlanRows() { return { changed: true }; },
+        removeMealRow(name) { removed.push(String(name)); return { changed: true }; },
+      };
+    };
+    const plan = () => ({
+      days: 1, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 2100, coversDay: true, grams: 420 },
+      slots: [{ key: 'breakfast', kcalTarget: 600, ideas: [{ meal, fit: 'spot', servings: 1, kcalTotal: 520, needsFuel: false }] }],
+    });
+    const build = (opts) => {
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: mkMealLibrary({
+            getSelection() { return { m1: 1 }; },
+            listLibrary() { return [meal]; },
+            listUserMeals() { return []; },
+          }),
+          MealPlanner: mkMealPlanner(plan),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+          globalIsPluginEnabled() { return true; },
+          globalShowConfirmDialogV2(dialogOpts) { if (dialogOpts && typeof dialogOpts.onConfirm === 'function') dialogOpts.onConfirm(); },
+          gearPackChecklistProgress: mkBridge(opts),
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      return { api, slot, html: slot._html };
+    };
+
+    // The pick is packed but the water is not: "all" would be a claim the rows
+    // under the button contradict (user request: the action covers the meals AND
+    // the carried section).
+    carriedPresent = 0;
+    const partial = build();
+    t.assert(partial.html.indexOf('Add all to pack') !== -1 && partial.html.indexOf('All in your pack') === -1,
+      'the bulk action invites the write while a carried row is missing, even with every meal packed');
+
+    carriedPresent = 1;
+    const full = build();
+    t.assert(full.html.indexOf('All in your pack') !== -1,
+      'and states the whole card is packed once the carried rows are on the list too');
+
+    removed.length = 0;
+    full.slot.clickHandler({
+      target: { closest: (sel) => (sel === '[data-hnp-clear]' ? { getAttribute: () => '1' } : null) },
+    });
+    t.assert(removed.indexOf('Water Carry 2.8L') !== -1,
+      'clearing the trip takes the carried rows out of the checklist too (got ' + JSON.stringify(removed) + ')');
+
+    // A packed row can be taken back OUT (user request) — in MANUAL, where the
+    // list is the user's, not in AUTO, where the plan owns it.
+    const unlocked = build({ mode: 'MANUAL' });
+    t.assert(/data-hnp-pack-row="Water Carry 2\.8L"[^>]*aria-pressed="true"/.test(unlocked.html)
+      && !/data-hnp-pack-row="Water Carry 2\.8L"[^>]*disabled/.test(unlocked.html),
+      'a packed MANUAL row offers the way out (got '
+        + (unlocked.html.match(/<button[^>]*data-hnp-pack-row[^>]*>/) || ['none'])[0].slice(0, 260) + ')');
+    removed.length = 0;
+    unlocked.slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-pack-row]'
+          ? { disabled: false, getAttribute: (k) => (k === 'data-hnp-pack-row' ? 'Water Carry 2.8L' : null) }
+          : null),
+      },
+    });
+    t.assert(removed.indexOf('Water Carry 2.8L') !== -1,
+      'and the press takes that row out of the checklist (got ' + JSON.stringify(removed) + ')');
+    const locked = build({ mode: 'AUTO' });
+    t.assert(/data-hnp-pack-row="Water Carry 2\.8L"[^>]*disabled/.test(locked.html),
+      'AUTO keeps the row locked — there the plan owns the checklist');
+  });
+
   // ── The strip, the note and the bulk action state what is TRUE ───────────
   tester.group('a complete plan drops the explaining note, and the bulk action states when it is done', (t) => {
     const meal = { id: 'm1', name: 'Oatmeal', kind: 'cold', kcal: 520, grams: 120, icon: '🥣' };
@@ -4192,8 +4341,8 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(coversHtml.indexOf('All in your pack') !== -1 && coversHtml.indexOf('data-hnp-pack-all') !== -1,
       'and the bulk action states that every pick is already packed (got '
         + (coversHtml.match(/data-hnp-pack-all[\s\S]{0,200}/) || ['none'])[0] + ')');
-    t.assert(coversHtml.indexOf('aria-label="Every picked meal is in your gear pack"') !== -1,
-      'with the same fact in its accessible name');
+    t.assert(coversHtml.indexOf('aria-label="Every picked meal and everything the pack carries for this trip is in your gear pack"') !== -1,
+      'with the same fact in its accessible name \u2014 the whole card, not only the meals');
 
     rowsInPack = false;
     const shortHtml = build(() => ({
