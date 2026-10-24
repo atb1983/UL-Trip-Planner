@@ -1770,7 +1770,7 @@
 
   /**
    * The hero's one disclosure: what you do to the whole LIBRARY or the whole
-   * LIST, rather than to a meal.
+   * TRIP, rather than to a meal.
    *
    * "Reset hidden recommendations (N)" is the way back from "Hide this meal":
    * a hidden meal survived a reload and the only other route back was the note
@@ -1782,6 +1782,13 @@
    * have (one implementation each, three doors), and "this trip’s meals" is
    * the picks in the SAME `{ version, meals: [...] }` shape the library export
    * writes, so one importer reads both files.
+   *
+   * ONE SUBJECT PER MENU (user: "the two menus were not otherwise simplified or
+   * merged … improve this and simplify"). This menu no longer carries the
+   * shopping list's import/export/print: they were a second copy of three rows
+   * the list's own ⋯ already has, six rows apart from the card they act on, and
+   * a reader who wanted the list had to know which of the two menus was the
+   * real one. The list's ⋯ is the only door to the list; this one is meals.
    */
   function _heroMenuHtml(chosen) {
     var hiddenCount = Object.keys(_dismissedIds()).length;
@@ -1804,17 +1811,12 @@
         '<div class="hnp-menu-sep" role="separator"></div>';
     }
     h += item('data-hnp-import-meals="1"', '⬆', _t('panel.hydrationNutrition.importMealsMenu', 'Import meals')) +
-      // The shopping list's pair says what it is (user request), and both sides
-      // are CSV: the file one surface exports is the file the other imports.
-      item('data-hnp-shop-import="1"', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
       '<div class="hnp-menu-sep" role="separator"></div>' +
       item('data-hnp-export-meals="1"', '⬇', _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
       item('data-hnp-export-trip-meals="1"', '⬇', _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
-      item('data-hnp-export-list="1"', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list'), off) +
-      // Two prints, and they answer different questions: the buy list (what is
-      // still to gather) and the TRIP's list (the meals and consumables it
-      // carries, each marked packed or not).
-      item('data-hnp-export-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print shopping list'), off) +
+      // The TRIP's list, not the shopping list: it is the one print that covers
+      // both halves of the trip (the meals/consumables it carries AND what is
+      // still to buy). The buy list's own print lives on the list's ⋯.
       item('data-hnp-export-trip-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportTripListPdf', 'Print this trip’s list (carried + to buy)'), off);
     // NO "delete all my meals" (user request: "remove teh delete my meals . it
     // is not needed"). A library-wide wipe is not a meal-planner action: the ⋯
@@ -2223,9 +2225,19 @@
    *
    * This is the same pick the slot's ＋N makes, repeated across the plan: the
    * lowest fit rank among the ideas the current scope allows (source mode,
-   * cooking mode, dismissals). A slot whose best meal is ALREADY picked is
-   * skipped, so a second tap cannot double the trip — the button means "give me
-   * a plan", not "give me more".
+   * cooking mode, dismissals). A meal time a day ALREADY answers is skipped, so
+   * a second tap cannot double the trip — the button means "give me a plan",
+   * not "give me more".
+   *
+   * THREE rules make it a plan rather than three taps:
+   *   • PER DAY — the picks are written day by day (`setDayServings`), so the
+   *     day view and the trip total stay one quantity;
+   *   • THE TARGET IS A CEILING — a meal is added only while it fits the day,
+   *     with a lighter idea tried first. Three ~380 kcal meals against a 475 kcal
+   *     day was 240% of the day (user: "it is adding too many kcals");
+   *   • VARIATION — a meal time already served on an earlier day draws the next
+   *     best idea, so a five-day trip is not five identical days (user: "try to
+   *     add a bit of variation so the meals aren´t always the same").
    *
    * @returns {number} meals added
    */
@@ -2263,24 +2275,104 @@
     });
 
     var added = 0;
-    for (var i = 0; i < slots.length; i++) {
-      var ideas = (slots[i] && slots[i].ideas) || [];
-      var best = null;
-      for (var j = 0; j < ideas.length; j++) {
-        var meal = ideas[j] && ideas[j].meal;
-        if (!meal || off[meal.id] || !_modeAllows(meal)) continue;
-        if (!best || _fitRank(ideas[j].fit) < _fitRank(best.fit)) best = ideas[j];
+    var perDay = Number(plan.kcalPerDay) || 0;
+    var days = Math.max(1, Number(plan.days) || 1);
+    // The ideas a meal time may draw on, in fit order. ONE filter for both paths
+    // below, so the day path cannot admit a meal the trip path would skip (a
+    // dismissed recommendation, a hot meal on a cold-soak trip).
+    function bestIdeas(slot) {
+      var ideas = ((slot && slot.ideas) || []).filter(function (idea) {
+        var m = idea && idea.meal;
+        return !!(m && !off[m.id] && _modeAllows(m));
+      });
+      ideas.sort(function (a, b) { return _fitRank(a.fit) - _fitRank(b.fit); });
+      return ideas;
+    }
+
+    var perDayFill = typeof M.getDayPlan === 'function' && typeof M.setDayServings === 'function';
+    if (!perDayFill) {
+      // A store with no day plan: the whole-trip path, unchanged.
+      for (var i0 = 0; i0 < slots.length; i0++) {
+        var ideas0 = bestIdeas(slots[i0]);
+        var best0 = ideas0.length ? ideas0[0] : null;
+        if (!best0 || !best0.meal) continue;
+        var id0 = best0.meal.id;
+        var slotKey0 = String((slots[i0] && slots[i0].key) || '');
+        if (slotKey0 && bySlot[slotKey0] && bySlot[slotKey0].length) continue;
+        if (Number(sel[id0] || 0) > 0) continue;
+        M.setSelectionCount(tripKey, id0, Math.max(1, Math.round(Number(best0.servings) || 1)));
+        added++;
       }
-      if (!best || !best.meal) continue;
-      var id = best.meal.id;
-      // The meal time already has a pick that survived the mode check above.
-      var slotKey = String((slots[i] && slots[i].key) || '');
-      if (slotKey && bySlot[slotKey] && bySlot[slotKey].length) continue;
-      // …and the best fit itself is never added twice (the guard that covered
-      // picks whose meal carries no slot, e.g. an older library entry).
-      if (Number(sel[id] || 0) > 0) continue;
-      M.setSelectionCount(tripKey, id, Math.max(1, Math.round(Number(best.servings) || 1)));
-      added++;
+      return added;
+    }
+
+    // ── Per day, per meal time ─────────────────────────────────────────────
+    //
+    // The fill used to write the TRIP's total, one serving per meal time, and
+    // never look at the day the plan was for: with three meals of ~380 kcal and
+    // a 475 kcal day it produced 240% of the day (user: "auto fill is not working
+    // as expected. it is adding too many kcals"). It now fills day by day,
+    // against THAT day's target, so the picks cannot stack past the plan.
+    var dayPlan = M.getDayPlan(tripKey, days) || {};
+    var dayKcal = [];
+    var daySlot = [];
+    for (var d0 = 0; d0 < days; d0++) { dayKcal.push(0); daySlot.push({}); }
+    Object.keys(dayPlan).forEach(function (id) {
+      var m = _mealById(id);
+      if (!m) return;
+      var counts = dayPlan[id] || [];
+      for (var k = 0; k < days; k++) {
+        var n = Number(counts[k]) || 0;
+        if (!(n > 0)) continue;
+        dayKcal[k] += (Number(m.kcal) || 0) * n;
+        if (m.slot) daySlot[k][String(m.slot)] = true;
+      }
+    });
+    // A meal time served on one day is not served by the SAME meal on the next
+    // while the library offers another option (user: "if multiple days, try to
+    // add a bit of variation so the meals aren´t always the same").
+    var usedBySlot = {};
+    for (var d = 0; d < days; d++) {
+      for (var i = 0; i < slots.length; i++) {
+        var slotKey = String((slots[i] && slots[i].key) || '');
+        // This day already answers the meal time — the user's own pick, or one
+        // this fill (or an earlier day's) already wrote.
+        if (slotKey && daySlot[d][slotKey]) continue;
+        var ideas = bestIdeas(slots[i]);
+        if (!ideas.length) continue;
+        var used = usedBySlot[slotKey] || (usedBySlot[slotKey] = {});
+        var pick = null;
+        for (var j = 0; j < ideas.length; j++) {
+          if (!used[ideas[j].meal.id]) { pick = ideas[j]; break; }
+        }
+        if (!pick) pick = ideas[0];
+        var n = Math.max(1, Math.round(Number(pick.servings) || 1));
+        var kcal = (Number(pick.meal.kcal) || 0) * n;
+        // THE DAY'S TARGET IS A CEILING. A slot may only be filled while the
+        // meal fits inside it; overshooting by a rounding step (10%) is the
+        // tolerance, not a licence to triple the day. When the first pick does
+        // not fit, the LIGHTER ideas for that meal time are tried before the
+        // slot is left empty — a day still gets its dinner.
+        if (perDay > 0 && dayKcal[d] + kcal > perDay * 1.1) {
+          var lighter = null;
+          for (var k2 = 0; k2 < ideas.length; k2++) {
+            var cn = Math.max(1, Math.round(Number(ideas[k2].servings) || 1));
+            var ck = (Number(ideas[k2].meal.kcal) || 0) * cn;
+            if (dayKcal[d] + ck <= perDay * 1.1) { lighter = ideas[k2]; n = cn; kcal = ck; break; }
+          }
+          if (!lighter) continue;
+          pick = lighter;
+        }
+        var already = Number((dayPlan[pick.meal.id] || [])[d]) || 0;
+        M.setDayServings(tripKey, pick.meal.id, d, already + n, days);
+        // Keep the local view in step, so the NEXT meal time on this day (and the
+        // next day) measures the day the write just changed.
+        if (!dayPlan[pick.meal.id]) dayPlan[pick.meal.id] = [];
+        dayPlan[pick.meal.id][d] = already + n;
+        dayKcal[d] += kcal;
+        if (slotKey) { daySlot[d][slotKey] = true; used[pick.meal.id] = true; }
+        added++;
+      }
     }
     return added;
   }
@@ -3062,7 +3154,72 @@
    * "no trip yet" key, so the list is real (steppers, coverage, clear) rather
    * than a mock of a list.
    */
-  function _chosenHtml(plan, chosen) {
+  /**
+   * What the trip CAN carry, and what it would have to gather — inside the card
+   * it is about.
+   *
+   * The numbers were already computed and already on screen, but in their own
+   * card BELOW the picks, drawn with the full planner's `htfp-*` classes — which
+   * this panel does not ship, so in a trip it read as a paragraph of unstyled
+   * text after the list (user: "the on this trip lacks of [the resupply warning]
+   * … there must be a limit of food, of water we can carry each day").
+   *
+   * The LIMIT is stated on every trip, not only on one that overflows: it is a
+   * property of the plan (the cap the resupply legs are measured against), and a
+   * reader deciding what to buy needs it before the trip is over-budget. The
+   * SHORTFALL is not restated when the shared block already spells it out — the
+   * block is the one that says how much and between which stops.
+   *
+   * The route CTA is a real button on a real trip: the route card is what OWNS
+   * resupply tagging, so the advisory points AT it instead of offering a second
+   * place to tag stops. A simulator has no route, so it gets no button (its own
+   * input is the trip length).
+   */
+  function _resupplyBlockHtml(scen) {
+    try {
+      var rs = scen && scen.resupply;
+      if (!rs) return '';
+      var cap = Number(rs.waterCarryCapacityL);
+      var capFood = Number(rs.foodCarryCapacityKg);
+      if (!(cap > 0) && !(capFood > 0)) return '';
+      var hasTrip = _hasTrip();
+      var blocks = _blocks();
+      var detail = (blocks && typeof blocks.resupplyPlanHtml === 'function')
+        ? blocks.resupplyPlanHtml(scen, _t, _esc, { simulator: !hasTrip })
+        : '';
+      // The shortfall is the DETAIL's to state when it renders. Only when it
+      // renders nothing (a plan that fits) does the compact line stand alone.
+      var shortTxt = '';
+      if (!detail) {
+        var waterShort = 0, foodShort = 0;
+        var legs = Array.isArray(rs.legsNeedingResupply) ? rs.legsNeedingResupply : [];
+        for (var i = 0; i < legs.length; i++) {
+          waterShort += Number(legs[i].waterShortfallL) || 0;
+          foodShort += Number(legs[i].foodShortfallKg) || 0;
+        }
+        var bits = [];
+        if (waterShort > 0) bits.push(_t('panel.hydrationNutrition.gatherWater', 'gather {n} L water').replace('{n}', waterShort.toFixed(1)));
+        if (foodShort > 0) bits.push(_t('panel.hydrationNutrition.gatherFood', 'gather {n} kg food').replace('{n}', foodShort.toFixed(2)));
+        if (bits.length) shortTxt = ' \u00b7 ' + bits.join(' \u00b7 ');
+      }
+      var limit = _t('panel.hydrationNutrition.carryLimit', 'carry limit {water} L water \u00b7 {food} kg food')
+        .replace('{water}', String(cap))
+        .replace('{food}', String(capFood));
+      var cta = hasTrip
+        ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-resupply-cta" data-hnp-resupply-route="1"'
+            + ' title="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '"'
+            + ' aria-label="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">'
+            + _esc(_t('panel.hydrationNutrition.resupplyCta', 'Plan stops')) + '</button>'
+        : '';
+      return '<div class="hnp-resupply-warn" role="status">'
+        + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
+        + '<span class="hnp-resupply-txt">' + _esc(limit) + _esc(shortTxt) + '</span>'
+        + cta
+        + '</div>' + detail;
+    } catch (_) { return ''; }
+  }
+
+  function _chosenHtml(plan, chosen, scen) {
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
     // The PLAN is the engine's output; the PICKS are the user's own state. A
     // trip whose planner failed (or never loaded) still owns the meals it
@@ -3102,6 +3259,10 @@
     var pack = _packSection();
     var autoMode = !!(pack && pack.auto);
     var planBar = _planBarHtml(pack, plan);
+    // The carry limit (and, when the shared block has nothing to add, the
+    // shortfall) sits with the picks it constrains — not in a separate card
+    // below them.
+    var resupply = _resupplyBlockHtml(scen);
     var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
     if (!ids.length) {
       var empty = hasPlan
@@ -3113,7 +3274,7 @@
     // with nothing picked (the state the pack section is most useful in —
     // nothing is in the pack yet) rendered no verdict at all.
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      planBar + _mealsSectionHtml(h + '<div class="hnp-empty">' + _esc(empty) + '</div>', 0),
+      planBar + resupply + _mealsSectionHtml(h + '<div class="hnp-empty">' + _esc(empty) + '</div>', 0),
       (pack ? pack.html : '') + _chosenFootHtml(plan));
   }
     var packAvailable = _packAvailable();
@@ -3216,7 +3377,7 @@
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      planBar + _mealsSectionHtml(h, ids.length),
+      planBar + resupply + _mealsSectionHtml(h, ids.length),
       (pack ? pack.html : '') + _chosenFootHtml(plan));
   }
 
@@ -3912,10 +4073,11 @@ function _packOpenHtml() {
           menuRadio('data-hnp-shop-layout', 'grid', '\u25A6', _t('panel.hydrationNutrition.shopViewGrid', 'Grid'), grid) +
           '<div class="hnp-menu-sep" role="separator"></div>' +
           menuAction('data-hnp-copy-list', '📋', _t('panel.hydrationNutrition.copyList', 'Copy list')) +
-          // The SAME two words as the hero ⋯ (user request: "here say import
-          // shopping list … and here say Export shopping list"): one list, one
-          // name for each direction, and both sides are CSV.
+          // The list's OWN doors — the hero ⋯ no longer carries a second copy
+          // (one subject per menu). Both files are CSV, so neither label says
+          // so: the format is a fact about the file, not the action.
           menuAction('data-hnp-export-list', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list')) +
+          menuAction('data-hnp-export-list-pdf', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) +
           menuAction('data-hnp-shop-import', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
           (buy.length
             ? '<div class="hnp-menu-sep" role="separator"></div>' +
@@ -4491,8 +4653,8 @@ function _packOpenHtml() {
     // picks, their steppers and the clear action all stay reachable. It is only
     // shown when the key actually owns something: an empty card next to an error
     // says nothing.
-    if (plan) cards += _chosenHtml(plan, chosen);
-    else if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen);
+    if (plan) cards += _chosenHtml(plan, chosen, scen);
+    else if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen, scen);
     // A scenario's resupply plan, after the picks: what has to be gathered
     // between stops. The block is the SHARED renderer over this scenario's own
     // result (`_scenario()`), so it cannot state different numbers from the
@@ -4506,10 +4668,12 @@ function _packOpenHtml() {
     // sentence follows the state: without a trip there is no route card to tag,
     // so it points at the length control instead (user-facing copy is a
     // testable claim — AGENTS.md §5.6).
-    var resupplyBlocks = _blocks();
-    if (resupplyBlocks && typeof resupplyBlocks.resupplyPlanHtml === 'function') {
-      cards += resupplyBlocks.resupplyPlanHtml(scen, _t, _esc, { simulator: !hasTrip });
-    }
+    // …and it now lives INSIDE the "On this trip" card (`_resupplyBlockHtml`),
+    // with the picks and the pack it constrains. As its own card below the list
+    // it was drawn with the full planner's `htfp-*` classes, which this panel
+    // does not ship: in a trip it read as unstyled text after the list. The
+    // shared renderer is unchanged and still the ONLY author of the detail —
+    // the card above calls it, it does not copy it.
     // The shopping tab only exists when it can say something; with a broken
     // planner and nothing picked it would be a tab of guidance for a step that
     // is blocked.
@@ -4748,7 +4912,10 @@ function _packOpenHtml() {
         }
         return false;
       }
-      return !!bridge.addMealRow({ name: label, grams: grams });
+      // The meal's own glyph travels with the row (user: "we are missing the
+      // meal´s emoji"): the gear checklist drew every planner meal with the
+      // category fallback (🍳) while this card showed 🥣/🍜/🍪.
+      return !!bridge.addMealRow({ name: label, grams: grams, icon: String((meal && meal.icon) || '').trim() || undefined });
     } catch (_) { return false; }
   }
 
@@ -5863,6 +6030,17 @@ function _packOpenHtml() {
       if (autoFillBtn && !autoFillBtn.disabled) {
         var filled = 0;
         withStore(function () { filled = _autoFill(planNow && planNow.plan); });
+        // A fill WRITES the trip's picks, so the pack's rows follow it in the
+        // same press: every pick is re-weighed, and under AUTO (the plan owns
+        // the list) the meals it just added join the checklist too. Without
+        // that, the card said "5 meals" while the gear list still carried the
+        // two from before (user: "if the user clicks on autofill when in auto
+        // mode, we need to make sure we unpack and pack the elements correctly.
+        // so it is not out of sync, same if we click on reset").
+        try {
+          Object.keys(_chosenNow()).forEach(function (fillId) { _syncPackWeight(fillId); });
+          if (_packAvailable() && _packMode() === 'AUTO') _packAllPickedMeals();
+        } catch (_) { /* no pack on this surface → nothing to sync */ }
         // Filling the day is the plan taking over the trip, so the amounts go
         // back to its recommendation too (user request: "Auto-fill … should
         // reset the water, electrolites etc to the recommendation"): a tuned
@@ -5981,7 +6159,19 @@ function _packOpenHtml() {
         // idempotent, so a second press changes nothing.
         var allBridge = _packBridge();
         if (allBridge && typeof allBridge.syncPlanRows === 'function') {
-          var allRows = _adjustedDerivedRows() || [];
+          // The aggregate Food Rations row travels only when the MEALS do not:
+          // with picks on the trip the meals ARE the food, and a rations row
+          // beside them charges the bag twice (user: "it is not necessary to
+          // have this row anymore … as we have the individual meals' rows").
+          var allRowsBase = _adjustedDerivedRows() || [];
+          var hasPicks = false;
+          try {
+            var pickSel = _meals() ? (_meals().getSelection(_tripKey()) || {}) : {};
+            for (var pk in pickSel) {
+              if (Object.prototype.hasOwnProperty.call(pickSel, pk) && Number(pickSel[pk]) > 0) { hasPicks = true; break; }
+            }
+          } catch (_) { hasPicks = false; }
+          var allRows = hasPicks ? _carryRowsForDisplay(allRowsBase) : allRowsBase;
           try {
             allBridge.syncPlanRows(allRows.map(function (r) {
               return {
@@ -6027,6 +6217,28 @@ function _packOpenHtml() {
           var adjMin = adjKey === 'tabs' ? 1 : (adjLitres ? 0.1 : 0.01);
           _packAdjust[adjKey] = Math.max(adjMin, adjNext);
           refresh();
+        }
+        return;
+      }
+      // The carry advisory's ONE control: open the route card, which OWNS
+      // resupply tagging (`js/waypoint-checkins.mjs` is its store). Same
+      // canonical opener the route widget's own expand control uses, with a
+      // direct mount as the pre-load fallback — this panel must not become a
+      // second place to tag stops.
+      var resupplyBtn = target.closest ? target.closest('[data-hnp-resupply-route]') : null;
+      if (resupplyBtn) {
+        var openedRoute = false;
+        try {
+          if (typeof window.globalOpenWidgetFullPanel === 'function') {
+            openedRoute = !!window.globalOpenWidgetFullPanel('TripRoute');
+          }
+        } catch (_) { openedRoute = false; }
+        if (!openedRoute) {
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('TripRouteFull');
+            }
+          } catch (_) { /* no route surface on this page */ }
         }
         return;
       }

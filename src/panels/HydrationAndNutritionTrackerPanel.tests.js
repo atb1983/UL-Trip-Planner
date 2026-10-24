@@ -1266,15 +1266,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // which put them above the card's own middle once the facts line existed.
   t.assert(/align-items:center/.test(rule('hnp-idea-row')), 'the row centers its grid items');
   ['hnp-idea-pick', 'hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
-    t.assert(/grid-row:1 \/ span 2/.test(rule(sel)) && /align-self:center/.test(rule(sel)),
-      sel + ' spans both lines and centers against the whole card (got ' + rule(sel) + ')');
+    t.assert(/grid-row:1 \/ span 2/.test(rule(sel)),
+      sel + ' spans both lines so its target is the whole card (got ' + rule(sel) + ')');
   });
-  // COMPACT card (user: too much gap between the name line and the facts line).
-  // The name line no longer reserves 44px of its own: the controls below keep
-  // the 44px floor, and the select strip is 30px tall across the whole copy
-  // column — over WCAG 2.5.8's 24px minimum — so shrinking it costs no reach.
-  t.assert(/min-height:30px/.test(rule('hnp-idea-main')),
-    'the name line is 30px, so the facts do not float a 44px band below the name (got ' + rule('hnp-idea-main') + ')');
+  // COMPACT card, second pass (user: "can we reskin this a bit so we don´t take
+  // too much empty space? I´m referding to the height of hte row"). The first
+  // pass cut the name line to 30px but left the controls fixed at 44, which set
+  // the row's height instead of its content: the controls now FILL the row, so
+  // the two text lines size it and the band of empty space is gone.
+  t.assert(/min-height:20px/.test(rule('hnp-idea-main')),
+    'the name line is 20px, so the row is sized by its two lines (got ' + rule('hnp-idea-main') + ')');
   // The ＋ and ⋯ are the row's CONTROLS, so they share one 22px height (user
   // request: "the (+) and ... button could have the same height") and match the
   // fit badge they sit beside. The ⋯ keeps its 44px wrapper as the hit area,
@@ -1283,9 +1284,9 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the quick-add matches the fit badge’s 22px height (got ' + rule('hnp-idea-add') + ')');
   t.assert(/\.hnp-idea-more \.hnp-more-toggle\{[^}]*height:22px/.test(css),
     'and the ⋯ button is the same 22px high');
-  t.assert(/height:44px/.test(rule('hnp-idea-more')),
-    'while the ⋯ wrapper keeps the 44px hit area');
-  t.assert(/gap:3px/.test(rule('hnp-idea-row')) && /gap:2px/.test(rule('hnp-idea-copy')),
+  t.assert(/height:100%/.test(rule('hnp-idea-more')) && /min-height:34px/.test(rule('hnp-idea-more')),
+    'while the ⋯ wrapper fills the row without dictating its height');
+  t.assert(/gap:1px/.test(rule('hnp-idea-row')) && /gap:2px/.test(rule('hnp-idea-copy')),
     'and both vertical gaps are tightened to match');
   t.assert(/grid-column:2;grid-row:1/.test(rule('hnp-idea-main')),
     'the meal name owns line 1 of the copy column');
@@ -4988,15 +4989,21 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       heroMenu.indexOf('Reset hidden recommendations (2)') !== -1,
       'the LIVE count is the way back from two hidden meals');
     t.assert(heroMenu.indexOf('data-hnp-import-meals="1"') !== -1 &&
-      heroMenu.indexOf('data-hnp-shop-import="1"') !== -1 &&
       heroMenu.indexOf('data-hnp-export-meals="1"') !== -1 &&
-      heroMenu.indexOf('data-hnp-export-list="1"') !== -1 &&
-      heroMenu.indexOf('data-hnp-export-list-pdf="1"') !== -1 &&
       heroMenu.indexOf('data-hnp-export-trip-list-pdf="1"') !== -1,
-      'both importers and the five exports are here, reusing their one handler each');
-    t.assert(heroMenu.indexOf('Import shopping list') !== -1 &&
-      heroMenu.indexOf('Export shopping list<') !== -1,
-      'the shopping pair says what it is');
+      'the meal importer, the library export and the trip’s print are here, reusing their one handler each');
+    // ONE SUBJECT PER MENU (user: "the two menus were not otherwise simplified
+    // or merged … improve this and simplify"): the shopping list’s import,
+    // export and print are the LIST’s actions and live on its own ⋯, not a
+    // second time in the hero six rows above the card they act on.
+    t.assert(heroMenu.indexOf('data-hnp-shop-import="1"') === -1 &&
+      heroMenu.indexOf('data-hnp-export-list="1"') === -1 &&
+      heroMenu.indexOf('data-hnp-export-list-pdf="1"') === -1,
+      'and the shopping list’s own actions are NOT duplicated here');
+    t.assert(html.indexOf('data-hnp-shop-import="1"') !== -1 &&
+      html.indexOf('data-hnp-export-list="1"') !== -1 &&
+      html.indexOf('data-hnp-export-list-pdf="1"') !== -1,
+      'the list keeps them on its own menu — one door per subject');
     // No "(CSV)" suffix (user request: "do not say export CSV as it is always
     // CSV"): every export here is CSV, so naming the format on one label only
     // made that row a different kind of thing.
@@ -5077,9 +5084,8 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(heroMenu.indexOf('data-hnp-restore-hidden') === -1,
       'nothing hidden → no reset item');
     t.assert(/data-hnp-export-trip-meals="1" disabled/.test(heroMenu) &&
-      /data-hnp-export-list="1" disabled/.test(heroMenu) &&
-      /data-hnp-export-list-pdf="1" disabled/.test(heroMenu),
-      'no picks → the list exports are disabled while they are still shown');
+      /data-hnp-export-trip-list-pdf="1" disabled/.test(heroMenu),
+      'no picks → the trip’s exports are disabled while they are still shown');
     t.assert(heroMenu.indexOf('data-hnp-export-meals="1"') !== -1 &&
       !/data-hnp-export-meals="1" disabled/.test(heroMenu),
       'and the library export stays available — the library exists without a trip');
@@ -5188,6 +5194,19 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(calls.every((r) => r && r.resupply && r.totalWater === 9),
       'and every call gets the TRIP\u2019s own result, never a second scenario');
     t.assert(html.indexOf('STUB RESUPPLY') !== -1, 'renders what the block returned');
+    // …and it renders INSIDE "On this trip", not as a card of its own below the
+    // list (user: "the on this trip lacks of [the resupply warning] … there must
+    // be a limit of food, of water we can carry each day").
+    const chosenAt = html.indexOf('hnp-card--chosen');
+    const warnAt = html.indexOf('hnp-resupply-warn');
+    t.assert(chosenAt !== -1 && warnAt > chosenAt && warnAt < html.indexOf('STUB RESUPPLY'),
+      'the carry advisory sits with the picks it constrains');
+    // Case-insensitive: the copy is the DICTIONARY's, and the assertion is
+    // about the number and the two caps, not about a capital letter.
+    t.assert(/carry limit 3 L water/i.test(html.slice(warnAt, warnAt + 700)),
+      'and states the cap the resupply legs are measured against');
+    t.assert(html.slice(warnAt, warnAt + 700).indexOf('data-hnp-resupply-route') !== -1,
+      'a trip gets the route CTA — the route card owns resupply tagging');
     // The old widget markup is not in this file: one home for the block.
     t.assert(MJS_SRC.indexOf('htfp-resupply-line') === -1,
       'the panel carries no private copy of the resupply markup');
@@ -5238,6 +5257,11 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and the note points at the simulator\u2019s length control');
     t.assert(simHtml.indexOf('Tag your resupply stops') === -1,
       'it never sends a simulator user to a trip route card that does not exist');
+    t.assert(simHtml.indexOf('data-hnp-resupply-route') === -1,
+      'and offers no route CTA — a simulator has no route to tag');
+    t.assert(simHtml.indexOf('hnp-resupply-warn') !== -1
+      && /carry limit 3 L water/i.test(simHtml),
+      'but still states the carry limit the legs were measured against');
 
     // A real trip keeps the route-card sentence — the block is shared, the
     // sentence follows the state.
@@ -5249,14 +5273,102 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
         globalIsPluginEnabled: () => false,
       },
     });
-    trip.api.mount(mkSlot());
+    const tripSlot = mkSlot();
+    trip.api.mount(tripSlot);
     const tripHtml = trip.api.getContent();
     t.assert(tripHtml.indexOf('htfp-resupply') !== -1
       && tripHtml.indexOf('Tag your resupply stops') !== -1,
       'a trip still says where to tag its stops');
+
+    // The CTA is a REAL control: it opens the route card, the surface that owns
+    // resupply tagging (`js/waypoint-checkins.mjs`), rather than doing nothing.
+    const opened = [];
+    trip.win.globalOpenWidgetFullPanel = (name) => { opened.push(name); return true; };
+    clickAttr(tripSlot, '[data-hnp-resupply-route]', 'data-hnp-resupply-route', '1');
+    t.assert(opened[0] === 'TripRoute',
+      'Plan stops opens the route card (got ' + JSON.stringify(opened) + ')');
   });
 
   // ── The meals card's newer controls ─────────────────────────────────
+  tester.group('auto-fill fills each day up to its target, with a different meal a day', (t) => {
+    // User: "auto fill is not working as expected. it is adding too many kcals"
+    // and "if multiple days, try to add a bit of variation so the meals aren´t
+    // always the same". Three ~400 kcal meals against a 500 kcal day is 240%
+    // of it; the fill must stop at the day, and day two must not repeat day
+    // one's breakfast while the library offers another.
+    const meals = [
+      { id: 'b1', name: 'Oats', slot: 'breakfast', kcal: 400, grams: 120, icon: '🥣' },
+      { id: 'b2', name: 'Muesli', slot: 'breakfast', kcal: 380, grams: 110, icon: '🥣' },
+      { id: 't1', name: 'Bites', slot: 'trail', kcal: 420, grams: 100, icon: '🍪' },
+      { id: 'd1', name: 'Couscous', slot: 'dinner', kcal: 450, grams: 130, icon: '🍲' },
+    ];
+    const plan = {
+      days: 2,
+      kcalPerDay: 500,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [
+        { key: 'breakfast', kcalTarget: 200, ideas: [
+          { meal: meals[0], fit: 'spot', servings: 1 }, { meal: meals[1], fit: 'close', servings: 1 }] },
+        { key: 'trail', kcalTarget: 200, ideas: [{ meal: meals[2], fit: 'spot', servings: 1 }] },
+        { key: 'dinner', kcalTarget: 200, ideas: [{ meal: meals[3], fit: 'spot', servings: 1 }] },
+      ],
+    };
+    // A store with the REAL day plan contract: one total per meal, split over
+    // the trip's days.
+    const sel = {};
+    const days = {};
+    const writes = [];
+    const store = mkMealLibrary({
+      listLibrary: () => meals.slice(),
+      getSelection: () => Object.assign({}, sel),
+      getDayPlan: () => {
+        const out = {};
+        Object.keys(sel).forEach((id) => {
+          out[id] = days[id] ? days[id].slice() : [sel[id], 0].slice(0, plan.days);
+        });
+        return out;
+      },
+      setDayServings: (trip, id, day, count) => {
+        const arr = days[id] ? days[id].slice() : new Array(plan.days).fill(0);
+        arr[day] = count;
+        days[id] = arr;
+        sel[id] = arr.reduce((a, b) => a + b, 0);
+        if (!sel[id]) { delete sel[id]; delete days[id]; }
+        writes.push({ id: id, day: day, count: count });
+        return true;
+      },
+    });
+
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store,
+        MealPlanner: mkMealPlanner(() => plan),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+    });
+
+    const kcalOf = (id) => (meals.find((m) => m.id === id) || {}).kcal || 0;
+    const dayKcal = [0, 0];
+    Object.keys(days).forEach((id) => {
+      for (let d = 0; d < plan.days; d++) dayKcal[d] += (Number(days[id][d]) || 0) * kcalOf(id);
+    });
+    t.assert(writes.length > 0, 'the fill wrote day servings (got ' + JSON.stringify(writes) + ')');
+    t.assert(dayKcal[0] <= plan.kcalPerDay * 1.1 && dayKcal[1] <= plan.kcalPerDay * 1.1,
+      'neither day goes past its target (got ' + JSON.stringify(dayKcal) + ')');
+    t.assert(dayKcal[0] > 0 && dayKcal[1] > 0, 'both days got a meal');
+    t.assert(writes.some((w) => w.day === 0 && w.id === 'b1'),
+      'day one takes the best breakfast');
+    t.assert(writes.some((w) => w.day === 1 && w.id === 'b2'),
+      'day two takes the NEXT best, so the days are not identical (got ' + JSON.stringify(writes) + ')');
+  });
+
   tester.group('the batch bar can take every row at once', (t) => {
     const { api } = loadPanel({
       storage: {},

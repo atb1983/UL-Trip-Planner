@@ -48,7 +48,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
 import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -4229,6 +4229,39 @@ function _gpRunPackAll(names, opts) {
       // pack string uses is passed in (they used to render English-only) — and
       // the same one the planner writes its checklist keys with.
       var _hydRows = deriveHydrationRows(_gpHydResult(), _tGp);
+      // THE PLAN'S MEALS ARE THE FOOD (user: "it is not necessary to have this row
+      // anymore … as we have the individual meals' rows"). Once a meal the plan
+      // wrote is on the checklist, the aggregate Food Rations row stands down:
+      // keeping it charges the bag for the same calories twice, and the meal
+      // rows already state their own grams. Water Carry / Electrolyte Tabs and the
+      // animals' rows stay — nothing else on the list carries those.
+      //
+      // The test is AUTHORSHIP, not the presence of any checklist row: a user's
+      // own snacks are not the plan's answer for the day, so they must not
+      // suppress the rations row the plan computed.
+      try {
+        var _hydBases = [
+          _tGp('widget.gearPack.waterCarry', 'Water Carry'),
+          _tGp('widget.gearPack.foodRations', 'Food Rations'),
+          _tGp('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
+          _tGp('widget.gearPack.petWater', 'Pet Water'),
+          _tGp('widget.gearPack.petFood', 'Pet Food')
+        ].map(function (b) { return _normGearName(b); }).filter(Boolean);
+        var _planMealRows = 0;
+        var _planNames = gearPackPlanRowNames();
+        for (var _pni = 0; _pni < _planNames.length; _pni++) {
+          var _pn = String(_planNames[_pni] || '');
+          if (!_pn) continue;
+          var _isBase = false;
+          for (var _pbi = 0; _pbi < _hydBases.length; _pbi++) {
+            if (_hydBases[_pbi] && _pn.indexOf(_hydBases[_pbi]) === 0) { _isBase = true; break; }
+          }
+          if (!_isBase) { _planMealRows++; break; }
+        }
+        if (_planMealRows > 0) {
+          _hydRows = _hydRows.filter(function (hr) { return hr && hr._hydKey !== 'food'; });
+        }
+      } catch (_) { /* no authorship list → keep the aggregate row */ }
       var _hydManualPack = _readHydrationPackMode() === 'MANUAL';
       var _hydChecklist = _getPackedState() || {};
       var _hydChecklistNorm = {};
@@ -7532,6 +7565,16 @@ function _gpRunPackAll(names, opts) {
       '.gp-txt-incloset { color:#4ade80; font-weight:700; } ' +
       '.gp-item-missing { background:rgba(168,85,247,0.07); border:1px dashed rgba(168,85,247,0.4); border-radius:10px; } ' +
       '.gp-item-missing:hover { background:rgba(168,85,247,0.14); border-color:rgba(168,85,247,0.6); } ' +
+      // A row a PLAN wrote is not "missing" in the reader's sense — the plan
+      // supplied it, and the checklist is not waiting for the user to add it to
+      // the closet by hand. It wears the DERIVED row's frame instead: a solid
+      // border in the row's own layer colour, on a cyan wash, with the purple
+      // NOT-IN-CLOSET tint and its ghost pulse gone (user: "should look like [the
+      // Food Rations row] … we are missing the correct badge and row border´s
+      // color and style"). Declared after `.gp-item-missing` (and its hover) so
+      // the plan's frame wins the cascade without a specificity war.
+      '.gp-item.gp-item-planadded { background:rgba(56,189,248,0.06); border:1px solid var(--gp-layer-color, #f472b6); animation:none; } ' +
+      '.gp-item.gp-item-planadded:hover { background:rgba(56,189,248,0.12); border-color:var(--gp-layer-color, #f472b6); } ' +
       '.gp-missing-act { font-size:9.5px; font-weight:850; color:var(--accent,#06b6d4); padding:3px 9px; margin:0; line-height:1; border-radius:6px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; transition:all 0.15s ease; } ' +
       '.gp-missing-act:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-txt-missing { color:#fbbf24; font-weight:700; } ' +
@@ -8029,7 +8072,11 @@ function _gpRunPackAll(names, opts) {
           unpacked: true,
           ghost: true,
           syncWeight: true,
-          src: 'plan'
+          src: 'plan',
+          // The meal's own glyph, carried with its authorship so the checklist
+          // draws the meal the planner drew instead of the category fallback
+          // (user: "we are missing the meal´s emoji").
+          icon: String(o.icon || '').trim() || undefined
         });
         // A MEAL IS A CONSUMABLE: it is eaten on the trip, so it must not count
         // towards base weight or "carried home" — a planner row that defaulted
@@ -8087,6 +8134,11 @@ function _gpRunPackAll(names, opts) {
     // list it reads is Core's (`td_gear_plan_rows`), which this module owns.
     window.gearPackChecklistProgress.isPlanRow = function (name) {
       try { return gearPackIsPlanRow(name) === true; } catch (_) { return false; }
+    };
+    // The glyph that authorship recorded (a planner meal's emoji) — the row
+    // renderer asks the OWNER rather than reading the plan-row storage itself.
+    window.gearPackChecklistProgress.planRowIcon = function (name) {
+      try { return gearPackPlanRowIcon(name) || ''; } catch (_) { return ''; }
     };
     // The plan→pack VERDICT for a set of derived rows (mode, how many are on
     // the list, how many are ticked). The planner's own "Gear Pack sync" strip
