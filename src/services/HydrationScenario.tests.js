@@ -1145,6 +1145,26 @@ function loadDashboardSandbox(store, extraWindow) {
   scen = sb.dashboardScenario({}, { patch: { partySize: 1, crew: { sam: { selected: true }, milo: { selected: true }, 'alex-b': { selected: true } } } });
   assert(scen.participants.length === 2,
     'only roster members can be selected; a stale id adds nobody');
+
+  // The simulator's own animal case: a party that states a pet the roster does
+  // not hold (the "1 person + 1 pet" option). The pet is planned, takes no
+  // person slot, and gives the engine something to put pet rows on.
+  scen = sb.dashboardScenario({}, { patch: { partySize: 1, petCount: 1 } });
+  // `participants` is everyone BESIDES the user (the party is the user + this
+  // list), so the animal case adds exactly one entry here.
+  assert(scen.participants.length === 1 && scen.participants[0].type === 'pet',
+    'the stated pet joins the party (got ' + JSON.stringify(scen.participants.map((m) => m.type)) + ')');
+  const answered = sb.calculateScenario(scen);
+  assert(answered.people.length === 1 && answered.pets.length === 1,
+    'and it plans as an animal beside one person, not as a second person');
+  assert(answered.petWater > 0 && answered.petCalories > 0,
+    'so it drinks and eats (water ' + answered.petWater + ' L, ' + answered.petCalories + ' kcal)');
+
+  // A people count CLEARS the animal: the options are alternatives, so the
+  // panel writes petCount back to 0 with the count it picked.
+  scen = sb.dashboardScenario({}, { patch: { partySize: 2, petCount: 0 } });
+  assert(scen.participants.every((m) => m.type === 'person'),
+    'no pet lingers after a people count is picked');
 })();
 
 (function dashboardScenarioMigratesTheWidgetKeyOnce() {

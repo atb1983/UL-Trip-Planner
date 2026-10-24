@@ -143,7 +143,8 @@
   var _simTemp = 'mild';   // cool | mild | warm | hot
   var _simActivity = 'hike';
   var _simIntensity = 'moderate';
-  var _simPeople = 1;      // 1..4
+  var _simPeople = 1;      // 1..4 (people; pets take no slot)
+  var _simPets = 0;        // 0..2 synthetic animals beside the party
   var _SIM_DAYS = [1, 2, 3, 4, 5, 6, 7];
   // Plan toolbar state (session only). A filter narrows what the planner
   // OFFERS; it never changes what is stored — the trip's picks stay whole.
@@ -232,6 +233,7 @@
     var days = (patch.resupplyDays != null) ? patch.resupplyDays : (scen && scen.resupplyDays);
     _simDays = Math.max(1, Math.round(Number(days) || 1));
     _simPeople = Math.max(1, Math.round(Number(patch.partySize) || 1));
+    _simPets = Math.max(0, Math.round(Number(patch.petCount) || 0));
     _simTemp = (scen && scen.temperature) || patch.temperature || 'mild';
     _simActivity = (scen && scen.activity) || patch.activity || 'hike';
     _simIntensity = (scen && scen.intensity) || patch.intensity || 'moderate';
@@ -2749,6 +2751,9 @@
   /** The ONE note a packed-but-uncookable trip raises, at the foot of the meals
    *  section it describes. A meal outside the pack raises nothing. */
   function _packShortWarnHtml() {
+    // No gear manager, no pack: the note is about meals the PACK carries, so
+    // with the plugin off there is nothing for it to be true about.
+    if (!_packAvailable()) return '';
     var shortMeals = _packedShortMeals();
     if (!shortMeals.length) return '';
     return '<div class="hnp-chosen-warn" role="status">' +
@@ -2809,7 +2814,7 @@
     var bar = open;
     // The mode is a TRIP's choice (which checklist to keep in step). A
     // simulator scenario has no checklist, so it shows no chip there.
-    if (pack && _hasTrip()) {
+    if (pack && _hasTrip() && _packAvailable()) {
       bar += '<span class="hnp-plan-bar-mode">' +
         '<span class="hnp-plan-bar-label">' +
           _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>' +
@@ -3000,7 +3005,7 @@
       // step further on: this meal is packed, but you cannot cook it yet (user
       // request: "the In pack button of the row where that meal is missing the
       // ingredients could be tinted in purple").
-      var packShort = stock.total > 0 && stock.missing > 0;
+      var packShort = packAvailable && stock.total > 0 && stock.missing > 0;
       var readyNote = stock.total === 0
         ? ''
         : (ingredientReady
@@ -3101,8 +3106,20 @@
     try {
       var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
       if (!hsc || typeof hsc.deriveHydrationRows !== 'function') return null;
-      if (typeof hsc.readTripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
-      var result = hsc.calculate(hsc.readTripDraftScenario());
+      var result = null;
+      // The rows describe the SAME scenario the card states: the trip's own
+      // plan, or — with no trip — the simulator's dialled one. Reading the
+      // draft unconditionally made the pills cosmetic: the crew's pet never
+      // added a pet row, and the roster's animal put Pet Food on a simulator
+      // with one walker and no animal (user report: "shouldn't show pet food if
+      // no pet companion"). The hero already answers from `_simScenario()`, so
+      // this is the one scenario the rest of the card was already claiming.
+      if (_hasTrip()) {
+        if (typeof hsc.readTripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
+        result = hsc.calculate(hsc.readTripDraftScenario());
+      } else {
+        result = _simScenario();
+      }
       if (!result || typeof result !== 'object') return null;
       var rows = hsc.deriveHydrationRows(result, _t);
       return (rows && rows.length) ? rows : null;
@@ -3339,6 +3356,11 @@
   }
 
   function _packSection() {
+    // NO GEAR MANAGER, NO PACK (user request: "make sure if gear manager plugin
+    // is disable we don't show anything related to packing"). The section, its
+    // mode chip, its rows' toggles and the "See My Gear Pack" door all belong to
+    // the pack plugin, so they leave together rather than one at a time.
+    if (!_packAvailable()) return null;
     try {
       // ONE engine pass per paint: the plan's rows are read once and the two
       // views (the plan's own amounts, the adjusted names) are derived from it.
@@ -4008,17 +4030,30 @@
       effortOpts += simOpt('intensity', efforts[e][0], effortIcon(efforts[e][0]), efforts[e][1], efforts[e][2], _simIntensity === efforts[e][0]);
       if (_simIntensity === efforts[e][0]) { effortValue = efforts[e][1]; effortIco = effortIcon(efforts[e][0]); }
     }
-    // ── People: the party the totals are for ───────────────────────
+    // ── Crew: the party the totals are for ─────────────────────────
+    // "People" named half of it: the party also carries the animals' water and
+    // food, and the app calls that list the Crew everywhere else (user request:
+    // "rename this to Crew"). One option is the animal case — 1 person + 1 pet —
+    // because a walker with a dog could not state it at all (the roster's crew
+    // editor is a separate trip, and the pet rows on the plan had no control
+    // that would put them there).
     var peopleOpts = '';
     var peopleValue = '';
+    var petOption = _t('panel.hydrationNutrition.simOnePersonOnePet', '1 person + 1 pet');
     for (var p = 1; p <= 4; p++) {
       var pTitle = p === 1
         ? _t('panel.hydrationNutrition.simOnePerson', '1 person')
         : _t('panel.hydrationNutrition.simPeopleAria', '{n} people').replace('{n}', String(p));
       var pDesc = _t('panel.hydrationNutrition.simCookingFor', 'Cooking for {n}').replace('{n}', String(p));
-      peopleOpts += simOpt('people', p, '👥', pTitle, pDesc, _simPeople === p);
-      if (_simPeople === p) peopleValue = pTitle;
+      peopleOpts += simOpt('people', p, '👥', pTitle, pDesc, _simPeople === p && !_simPets);
+      if (_simPeople === p && !_simPets) peopleValue = pTitle;
     }
+    // The animal case is a PARTY of one, with one pet beside it (pets take no
+    // person slot — the service's own rule).
+    peopleOpts += simOpt('crew', 1, '🐕', petOption,
+      _t('panel.hydrationNutrition.simOnePersonOnePetDesc', 'One walker and one animal'),
+      _simPeople === 1 && _simPets > 0);
+    if (_simPeople === 1 && _simPets > 0) peopleValue = petOption;
 
     // The live numbers: what ONE person eats and drinks a day, plus the food the
     // TWO per-person, per-day numbers. Food weight is deliberately NOT repeated
@@ -4061,7 +4096,7 @@
         simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +
         simPill('activity', actIco, _t('panel.hydrationNutrition.simActivity', 'Activity'), actValue, actOpts) +
         simPill('intensity', effortIco, _t('panel.hydrationNutrition.simIntensity', 'Intensity'), effortValue, effortOpts) +
-        simPill('people', '👥', _t('panel.hydrationNutrition.simPeople', 'People'), peopleValue, peopleOpts) +
+        simPill('people', _simPets > 0 ? '🐕' : '👥', _t('panel.hydrationNutrition.simPeople', 'Crew'), peopleValue, peopleOpts) +
       '</div>' +
       '</div>';
     return _cardHtml('sim', _t('panel.hydrationNutrition.simTitle', 'Try a scenario'), '', body);
@@ -5525,7 +5560,11 @@
         // it, bounds it (1–7 days, 1–4 people) and announces the change, so
         // the compact card and every other reader follow this tap.
         if (simKey === 'days') _writeSim({ resupplyDays: Number(simVal) || 2 });
-        else if (simKey === 'people') _writeSim({ partySize: Number(simVal) || 1 });
+        // A people count CLEARS the pet: the options are alternatives, and a
+        // pet left over from the animal case would keep adding water and food
+        // the picker no longer shows.
+        else if (simKey === 'people') _writeSim({ partySize: Number(simVal) || 1, petCount: 0 });
+        else if (simKey === 'crew') _writeSim({ partySize: 1, petCount: 1 });
         else if (simKey === 'temp' && simVal) _writeSim({ temperature: simVal });
         else if (simKey === 'activity' && simVal) _writeSim({ activity: simVal });
         else if (simKey === 'intensity' && simVal) _writeSim({ intensity: simVal });
