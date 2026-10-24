@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0f54a8b8981d2fce",
+      "dest": "586656ebee119d5d",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -121,8 +121,8 @@
         "src/panels/GearOptimizerPanel.mjs": "c92c906c67faf24e",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
-        "src/panels/HydrationAndNutritionTrackerPanel.css": "e462b382d0b07c92",
-        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "816e0b781a4c3704",
+        "src/panels/HydrationAndNutritionTrackerPanel.css": "56d643ff0b42695e",
+        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "05756316e53476d7",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
         "src/panels/InspirationConfigPanel.mjs": "4a1bfee053bb1085",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "5522560c7d47a653",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "1d8b3c56c6ef8ecd",
+        "src/utils/ver.html": "4a6d6d48bf6d0ea8",
         "src/views/ActiveTripView.html": "656b84354960b250",
         "src/views/ActiveTripView.mjs": "32400f419221adf3",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "da52b8167a6a6f95",
+      "dest": "ba1141d4a2964c86",
       "inputs": {
         "src/views/Landing.html": "8127dc36b314798f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "a1bfae7fbdf4ec21",
+      "dest": "23387ce605367935",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

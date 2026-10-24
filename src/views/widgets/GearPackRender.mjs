@@ -142,11 +142,21 @@ function _packedRowBadges(g) {
     var tiered = row._must === true || row._badge === _tierWord('OPTIONAL');
     // The plan's own rows name their author (user request: "those elements were
     // added by the hydration and nutrition so it should say so instead of Not
-    // in closet").
-    if (row._planSource) {
+    // in closet"). AUTHORSHIP is asked from the pack's own list, not from the
+    // ghost marker alone: a placeholder written before the marker existed (or by
+    // a writer that did not know it) still belongs to the plan, and the row it
+    // drew said NOT IN CLOSET for a row the user never added by hand (user
+    // report, twice). `_isPlanOwnedRow` is the one answer both surfaces use.
+    if (row._planSource || _isPlanOwnedRow(row)) {
       return {
         html: (tiered ? _recBadge(ghostReason) : '') + _planAddedBadgeHtml(),
-        cls: ' gp-item-missing'
+        // The purple identity class STAYS (handlers resolve the row through
+        // `closest('.gp-item-missing')`), but `gp-item-planadded` replaces its
+        // dashed purple frame with the plan's solid one — the same treatment a
+        // derived row wears, because it is the same kind of row (user: "should
+        // look like [the Food Rations row] … we are missing the correct badge
+        // and row border´s color and style").
+        cls: ' gp-item-missing gp-item-planadded'
       };
     }
     return {
@@ -203,6 +213,24 @@ function _isPlanOwnedRow(g) {
     }
   } catch (_) { /* no bridge → the row is the user's */ }
   return false;
+}
+
+/**
+ * The glyph the plan wrote for this row (a planner meal's emoji), or ''.
+ *
+ * Asked from the pack's owner through the bridge — this module does not read
+ * pack storage itself. Empty when the plan recorded none, so the caller's visual
+ * falls back to its normal chain.
+ */
+function _planRowIcon(g) {
+  if (!g) return '';
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.planRowIcon === 'function') {
+      return String(bridge.planRowIcon(g._name || g.name || g.item) || '');
+    }
+  } catch (_) { /* no bridge → no glyph */ }
+  return '';
 }
 
 function _planRowsEditableElsewhere() {
@@ -1561,6 +1589,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // badge + its row tint are suppressed there.
         var badgeHtml = '';
         var tierCls = '';
+        // Does a PLAN own this row, and what glyph did it write? Asked once: the
+        // badge, the frame and the thumbnail all state the same row.
+        var planOwned = _isPlanOwnedRow(g);
+        var planIco = (planOwned && !g.icon) ? _planRowIcon(g) : '';
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml();
           // `gp-item-auto` is the derived-row selector in the DOM (alongside
@@ -1586,6 +1618,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           var packedBadges = _packedRowBadges(g);
           badgeHtml = packedBadges.html;
           tierCls = packedBadges.cls;
+        }
+        // A PLAN's row that is NOT a placeholder (a meal still unticked, so no
+        // ghost was ever written) states its author too. It read as an ordinary
+        // closet-less row with no badge at all, which is how a planner meal
+        // looked like something the user had added by hand.
+        else if (planOwned) {
+          badgeHtml = _planAddedBadgeHtml();
+          tierCls = ' gp-item-planadded';
         }
         // Both engine tiers land on the same badge, and the `!isManual` gate
         // is gone: it made the distinction half-dead exactly where the user hit
@@ -1650,7 +1690,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           // on a row the user owns (user report). The popover below now reads
           // the SAME resolution, so a row and its own detail card cannot show
           // two different pictures of one item.
-          '<span class="gp-thumb">' + _itemVisual(g, gCatKey, { cls: 'gp-item-visual' }) + '</span>' +
+          '<span class="gp-thumb">' + _itemVisual(g, gCatKey, { cls: 'gp-item-visual', icon: planIco }) + '</span>' +
           // Named, like its sibling two blocks up (the recommendation row
           // `data-gp-cb-pack`): a `role="checkbox"` with no accessible name is an
           // unnamed control to a screen reader, and this row shipped one on
@@ -1677,7 +1717,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               name: g._name,
               badgeHtml: badgeHtml,
               closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="Close details">\u2715</button>',
-              photoHtml: _itemVisual(g, gCatKey),
+              photoHtml: _itemVisual(g, gCatKey, { icon: planIco }),
               url: g.url,
               tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
               tempHtml: _tempChipHtml(g),
@@ -1719,9 +1759,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               // opened surfaces about an item that does not exist yet (user
               // request: "in the items details don't show the SWAP or full
               // details buttons"). Remove and Add to Closet stay.
-              fullHtml: g._planSource ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
+              // AUTHORSHIP for the actions too, not just the badge: these two
+              // read `_planSource` alone, so a plan row whose ghost predates the
+              // marker (or was written without it) offered Swap and Full Details
+              // on a closet record that does not exist. A DERIVED row keeps both
+              // (its own rule: only Edit is meaningless for it).
+              fullHtml: (planOwned && !g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
               actionsHtml:
-                (g._planSource ? '' : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>') +
+                ((planOwned && !g._derivedHydration) ? '' : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>') +
                 // Ghost rows (packed NOT-IN-CLOSET placeholders) offer
                 // "+ Add to Closet" instead of "Edit" — the item isn't in the
                 // closet, so editing a non-existent row is the wrong action;

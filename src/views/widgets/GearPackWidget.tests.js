@@ -17492,10 +17492,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sb = buildSandbox({
       storage: {
         'td_gear_checklist': JSON.stringify({ Tent: true }),
+        // NO `src` on the ghost: a placeholder written before the marker existed
+        // (or by a writer that did not know it). AUTHORSHIP is the pack's own
+        // list, so the row still names the plan — it read NOT IN CLOSET on a row
+        // the user never added by hand.
         'td_gear_packed_missing': JSON.stringify({
-          'Chia & coconut pudding': { cat: 'Cook & Hydration', sub: 'Food', src: 'plan', wt: 320 },
+          'Chia & coconut pudding': { cat: 'Cook & Hydration', sub: 'Food', wt: 320 },
           'Mystery Item': { cat: 'Essentials', wt: 100 },
         }),
+        // …and the glyph the plan wrote for it (the meal's own emoji).
+        'td_gear_plan_rows': JSON.stringify([{ n: 'chia & coconut pudding', i: '🥣' }]),
       },
       gear: [{ name: 'Tent', category: 'Shelter', weight: 900 }],
     });
@@ -17506,11 +17512,23 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const rowAt = html.indexOf('data-gp-item="Chia &amp; coconut pudding"');
     t.assert(rowAt !== -1, 'the packed plan row renders (got '
       + (html.indexOf('Chia') === -1 ? 'no Chia at all' : html.slice(html.indexOf('Chia') - 120, html.indexOf('Chia') + 200)) + ')');
-    const row = html.slice(rowAt, html.indexOf('class="gp-item', rowAt + 10));
+    // From the row's OPENING TAG: the class list (which now carries the plan
+    // frame) sits before the attributes this position points at.
+    const row = html.slice(html.lastIndexOf('<div class="gp-item', rowAt), html.indexOf('class="gp-item', rowAt + 10));
     t.assert(row.indexOf('Hydration / Nutrition') !== -1,
       'it names the plan that added it (got ' + row.slice(0, 400) + ')');
     t.assert(row.indexOf('NOT IN CLOSET') === -1,
       'instead of reporting the closet gap as if the user had added it by hand');
+    // The frame is the DERIVED row's, not the purple dashed NOT-IN-CLOSET one:
+    // the plan supplied this row, so the checklist is not asking the user to add
+    // it by hand (user: "we are missing the correct badge and row border´s
+    // color and style").
+    t.assert(row.indexOf('gp-item-planadded') !== -1,
+      'it wears the plan row frame (got ' + row.slice(0, 260) + ')');
+    // …and the meal's own emoji, not the category glyph every meal row fell back
+    // to (user: "we are missing the meal´s emoji").
+    t.assert(row.indexOf('🥣') !== -1,
+      'the row draws the glyph the plan recorded for it (got ' + row.slice(0, 320) + ')');
     t.assert(row.indexOf('data-gp-swap') === -1 && row.indexOf('data-gp-detail-full') === -1,
       'and its details offer neither Swap nor Full Details');
     t.assert(row.indexOf('data-gp-delete') !== -1 && row.indexOf('open-gear-closet') !== -1,
@@ -17520,6 +17538,50 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const other = html.slice(otherAt, html.indexOf('class="gp-item', otherAt + 10));
     t.assert(other.indexOf('NOT IN CLOSET') !== -1 && other.indexOf('data-gp-swap') !== -1,
       'a hand-packed placeholder keeps the old badge and its actions');
+    t.assert(other.indexOf('gp-item-planadded') === -1,
+      'and keeps its own frame — the plan treatment is not a general restyle');
+
+    // The GLYPH travels through the bridge too, and the module really IMPORTS
+    // its reader: the harness injects the Core source as globals, so a missing
+    // import is visible to every assertion above and throws only in the browser
+    // — where the bridge's catch turned it into '' and the row fell back to the
+    // category glyph, which is exactly what shipped once.
+    t.assert(/import \{[^}]*\bgearPackPlanRowIcon\b[^}]*\} from '[^']*GearPackCore\.mjs'/.test(mjsSrc),
+      'planRowIcon is IMPORTED by the widget, not resolved from the harness');
+    const withIcon = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), withIcon.sandbox);
+    withIcon.sandbox.window.gearPackChecklistProgress.addMealRow({
+      name: 'Muesli & milk', grams: 120, icon: '🥣',
+    });
+    t.assert(withIcon.sandbox.window.gearPackChecklistProgress.planRowIcon('Muesli & milk') === '🥣',
+      'the meal’s emoji is recorded with its authorship and read back');
+  });
+
+  await tester.group('a plan meal on the checklist stands in for the aggregate Food Rations row', (t) => {
+    // User: "it is not necessary to have this row anymore … as we have the
+    // individual meals' rows". The aggregate row charges the bag for calories
+    // the meal rows already carry, so it stands down once a MEAL the plan wrote
+    // is on the checklist. Water / Electrolyte are untouched — nothing else
+    // carries them.
+    const base = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), base.sandbox);
+    const baseSlot = buildMockSlot();
+    base.sandbox.window.mountGearPackWidget(baseSlot);
+    const baseHtml = String(baseSlot._innerHTML);
+    t.assert(baseHtml.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
+      'with no plan meal the aggregate row is the only food on the list');
+
+    const sb = buildSandbox({ storage: { 'td_gear_plan_rows': JSON.stringify(['overnight oats & nut butter']) } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('Food Rations') === -1,
+      'with a plan meal the aggregate row is gone (got '
+        + (html.indexOf('Food Rations') === -1 ? '' : html.slice(html.indexOf('Food Rations') - 160, html.indexOf('Food Rations') + 120)) + ')');
+    t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'while the water and electrolyte rows stay — nothing else carries them');
   });
 
   return tester.report();
