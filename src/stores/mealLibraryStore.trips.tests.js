@@ -136,6 +136,42 @@ globalThis.window = {
   delete globalThis.window.tdDraftIsCreated;
   assert.strictEqual(M.surfaceTripKey(null), 'draft:current', 'no draft at all is the trip-less bucket');
 
+  // ── The DASHBOARD is the simulator, and a simulator is not a trip ────────
+  // The dashboard used to share the trip-less bucket with the panel, and the
+  // first created trip ADOPTS that bucket — so a meal picked in the sandbox
+  // turned up in the user's real trip (user report: "if adding meals in the
+  // dashboard mode, I see them in the active trip mode as well"). The bucket
+  // rule answers for the surface, so no caller has to remember the difference.
+  globalThis.window.globalShellMode = { currentMode: 'dashboard' };
+  assert.strictEqual(M.isDashboardSurface(), true, 'the dashboard states its mode');
+  assert.strictEqual(M.surfaceTripKey(dated), M.DASHBOARD_TRIP_KEY,
+    'the dashboard reads the SIMULATOR bucket even while a created trip exists');
+  assert.strictEqual(M.surfaceTripKey(null), M.DASHBOARD_TRIP_KEY,
+    'and with no draft at all — the sandbox is one bucket');
+
+  M.setSelectionCount(M.DASHBOARD_TRIP_KEY, 'u_9', 2);
+  assert.strictEqual(M.adoptTrip('draft:current', 'id:42'), false,
+    'a created trip adopts the PRE-TRIP bucket, which the sandbox no longer fills');
+  assert.deepStrictEqual(Object.keys(M.getSelection(M.DASHBOARD_TRIP_KEY)), ['u_9'],
+    'the sandbox pick is still the sandbox\u2019s');
+  assert.deepStrictEqual(M.getSelection('id:42'), {}, 'and the new trip owns nothing');
+
+  // …and the trip's own picks never leak back into the sandbox.
+  M.setSelectionCount('id:42', 'u_10', 1);
+  assert.deepStrictEqual(Object.keys(M.getSelection(M.DASHBOARD_TRIP_KEY)), ['u_9'],
+    'the simulator does not read a trip\u2019s picks');
+
+  globalThis.window.globalShellMode = { currentMode: 'deployed' };
+  assert.strictEqual(M.isDashboardSurface(), false, 'the Active Trip is not the simulator');
+  assert.strictEqual(M.surfaceTripKey(dated), 'fp:Sierra|Whitney|2026-08-01',
+    'and reads the trip\u2019s own bucket again');
+  globalThis.window.globalShellMode = { currentMode: 'designing' };
+  assert.strictEqual(M.surfaceTripKey(dated), 'fp:Sierra|Whitney|2026-08-01',
+    'designing is a real surface too — the designer is not the sandbox');
+  delete globalThis.window.globalShellMode;
+  assert.strictEqual(M.surfaceTripKey(dated), 'fp:Sierra|Whitney|2026-08-01',
+    'no stated mode keeps the trip semantics (a panel outside the shell)');
+
   console.log('mealLibraryStore.trips: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.trips: FAILED —', err && err.message);
