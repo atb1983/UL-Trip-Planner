@@ -96,7 +96,6 @@
   // Was the cooking-help sheet opened? Session only, like the other view
   // choices: it is a reference the reader pulls up while deciding, not a
   // preference the next visit has to reopen.
-  var _helpOpen = false;
   // Which cards the reader has folded away (session only, keyed by card kind).
   // Deliberately NOT a storage preference: `td_hnp_collapsed` was retired, and
   // reading it again would let a stale value from an older build hide a card
@@ -1708,6 +1707,16 @@
       // The two surfaces this panel shares its subject with: the library it
       // reads (add/edit/delete a meal) and the pack those meals are carried in.
       '<div class="hnp-hero-actions">' +
+        // The cooking reference sits BESIDE the primary action (user request:
+        // "move the cooking help button to the hero banner, put it to the left
+        // of the + Add meal button"). It is a question about the meals this
+        // panel plans, so it belongs where those actions are, not under the
+        // plan's filters where it read as one more filter.
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-help-btn" data-hnp-help-open="1" aria-haspopup="dialog"'
+          + ' title="' + _esc(_t('panel.hydrationNutrition.helpAria', 'How to cook on the trail')) + '"'
+          + ' aria-label="' + _esc(_t('panel.hydrationNutrition.helpAria', 'How to cook on the trail')) + '">'
+          + '<span class="hnp-help-q" aria-hidden="true">?</span> '
+          + _esc(_t('panel.hydrationNutrition.helpBtn', 'Cooking help')) + '</button>' +
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
         // The ⋯ is BACK, with a different set of items. It was removed when its
@@ -1904,16 +1913,9 @@
       '</label>' +
       '</div>' +
       '</div>';
-    // THE HELP DOOR. Cold-soaking and hot cooking need different kit, and the
-    // fire rules change with the season — a meal list cannot answer any of
-    // that, so it sits one press away instead of being assumed (user request).
-    var helpLabel = _t('panel.hydrationNutrition.helpAria', 'How to cook on the trail');
-    h += '<button type="button" class="hnp-help-btn" data-hnp-help-toggle="1"'
-      + ' aria-expanded="' + (_helpOpen ? 'true' : 'false') + '" aria-controls="hnp-help"'
-      + ' title="' + _esc(helpLabel) + '" aria-label="' + _esc(helpLabel) + '">'
-      + '<span class="hnp-help-q" aria-hidden="true">?</span> '
-      + _esc(_t('panel.hydrationNutrition.helpBtn', 'Cooking help')) + '</button>'
-      + _helpHtml();
+    // The cooking reference is NOT here: it moved to the hero, beside the
+    // primary action (user request), and it opens as a dialog rather than a
+    // block that pushed the plan down.
     // NO ACTION STRIP under the filters. It held "Add meal" — the same primary
     // action the HERO already carries a few pixels above, on every tab (user
     // request: "remove … Add meal"). Import, export, print and "Delete all my
@@ -1937,19 +1939,14 @@
    * list would hide the thing being decided. The toggle in `_planToolsHtml`
    * flips `hidden` in place, so opening it never loses scroll or focus.
    */
-  function _helpHtml() {
+  function _helpBlocksHtml() {
     var block = function (icon, title, body) {
       return '<div class="hnp-help-item">'
         + '<div class="hnp-help-item-head"><span aria-hidden="true">' + icon + '</span> '
         + _esc(title) + '</div>'
         + '<p>' + _esc(body) + '</p></div>';
     };
-    return '<div class="hnp-help" id="hnp-help"' + (_helpOpen ? '' : ' hidden') + '>'
-      + '<div class="hnp-help-head">'
-      + '<span class="hnp-help-title">' + _esc(_t('panel.hydrationNutrition.helpTitle', 'Cooking on the trail')) + '</span>'
-      + '<button type="button" class="hnp-help-close" data-hnp-help-toggle="1" aria-label="'
-        + _esc(_t('panel.hydrationNutrition.helpClose', 'Close the cooking help')) + '">✕</button>'
-      + '</div>'
+    return '<div class="hnp-help hnp-help--dialog">'
       + block('❄️', _t('panel.hydrationNutrition.helpColdTitle', 'Cold soak — no stove, no fuel'),
         _t('panel.hydrationNutrition.helpColdBody', 'Put the dry meal and drinking water in a leak-proof jar the night before, or at least 4–6 hours ahead. Shake it, keep it upright in the pack, and top it up with water before eating. Use water from a safe source — soaking does not purify it.'))
       + block('🔥', _t('panel.hydrationNutrition.helpHotTitle', 'Hot meal — what you need'),
@@ -1957,6 +1954,27 @@
       + block('🌲', _t('panel.hydrationNutrition.helpFireTitle', 'Summer and fire risk'),
         _t('panel.hydrationNutrition.helpFireBody', 'In hot, dry weather check the local fire ban before lighting anything. Cook on bare ground, never on dry grass or under trees, keep water within reach, and never leave a lit stove. If a ban is in force, take cold-soak meals instead.'))
       + '</div>';
+  }
+
+  /**
+   * The cooking reference as a DIALOG (user request: "make the content to be a
+   * dialog or popover"). The plan card is where meals are chosen; a block that
+   * opened inside it pushed the list down and then had to be closed again, so
+   * the answer now sits over the panel in the app's shared modal, which already
+   * owns the focus trap, Escape and the close button.
+   */
+  function _openCookingHelp() {
+    var show = (typeof window !== 'undefined') ? window.globalShowSharedModal : null;
+    if (typeof show !== 'function') return;
+    try {
+      show({
+        id: 'hnp-cooking-help',
+        icon: '🍳',
+        title: _t('panel.hydrationNutrition.helpTitle', 'Cooking on the trail'),
+        localMount: true,
+        bodyHtml: _helpBlocksHtml(),
+      });
+    } catch (_) { /* no shared modal on this surface → nothing to open */ }
   }
 
   /**
@@ -5217,21 +5235,10 @@
         return;
       }
 
-      // The cooking-help block: a reference, so it opens and closes in place
-      // (no repaint -> the list keeps its scroll and the button its focus).
-      var helpBtn = target.closest('[data-hnp-help-toggle]');
-      if (helpBtn) {
-        var helpEl = slotEl.querySelector('#hnp-help');
-        if (helpEl) {
-          _helpOpen = !!helpEl.hidden;
-          helpEl.hidden = !_helpOpen;
-          var helpToggles = slotEl.querySelectorAll('[data-hnp-help-toggle]');
-          for (var ht = 0; ht < helpToggles.length; ht++) {
-            if (helpToggles[ht] && helpToggles[ht].classList && helpToggles[ht].classList.contains('hnp-help-btn')) {
-              helpToggles[ht].setAttribute('aria-expanded', _helpOpen ? 'true' : 'false');
-            }
-          }
-        }
+      // The cooking reference: a DIALOG over the panel (user request), so the
+      // plan keeps its scroll and the button keeps its focus on close.
+      if (target.closest('[data-hnp-help-open]')) {
+        _openCookingHelp();
         return;
       }
 

@@ -5046,28 +5046,32 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'a plan with no tabs adds no phantom line');
   });
 
-  tester.group('the cooking help opens in place', (t) => {
+  tester.group('the cooking help is a hero action that opens a dialog', (t) => {
+    // User request: "move the cooking help button to the hero banner, put it to
+    // the left of the + Add meal button, and make the content a dialog".
+    const modals = [];
     const { api } = loadPanel({
       storage: {},
       bridges: {
         MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
         HydrationScenarioCalculator: scenarioBridge(), globalIsPluginEnabled() { return true; },
+        globalShowSharedModal(opts) { modals.push(opts); return null; },
       },
     });
     const slot = mkSlot();
     api.mount(slot);
-    t.assert(slot._html.indexOf('data-hnp-help-toggle="1"') !== -1
-      && slot._html.indexOf('Cold soak') !== -1 && slot._html.indexOf('fire ban') !== -1,
-      'the plan carries the reference: cold soak, hot cooking and the fire rule');
-    const helpEl = { hidden: true };
-    const btn = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, classList: { contains: (c) => c === 'hnp-help-btn' } };
-    slot.querySelector = (s) => (s === '#hnp-help' ? helpEl : null);
-    slot.querySelectorAll = (s) => (s === '[data-hnp-help-toggle]' ? [btn] : []);
-    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-help-toggle]' ? {} : null) } });
-    t.assert(helpEl.hidden === false && btn.attrs['aria-expanded'] === 'true',
-      'a press opens the block without a repaint');
-    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-help-toggle]' ? {} : null) } });
-    t.assert(helpEl.hidden === true && btn.attrs['aria-expanded'] === 'false', 'and closes it again');
+    const helpAt = slot._html.indexOf('data-hnp-help-open="1"');
+    const addAt = slot._html.indexOf('data-hnp-add-meal="1"');
+    t.assert(helpAt !== -1 && addAt !== -1 && helpAt < addAt,
+      'the help sits in the hero, before the add-meal action');
+    t.assert(slot._html.indexOf('Cold soak') === -1,
+      'and the reference is not inline in the plan any more — it is behind the dialog');
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-help-open]' ? {} : null) } });
+    t.assert(modals.length === 1 && modals[0].id === 'hnp-cooking-help',
+      'a press opens the shared dialog (got ' + JSON.stringify(modals.map((m) => m && m.id)) + ')');
+    const body = modals.length ? String(modals[0].bodyHtml) : '';
+    t.assert(body.indexOf('Cold soak') !== -1 && body.indexOf('fire ban') !== -1 && body.indexOf('Hot meal') !== -1,
+      'and it carries the whole reference: cold soak, hot cooking and the fire rule');
   });
 
   process.exit(tester.report() ? 0 : 1);
