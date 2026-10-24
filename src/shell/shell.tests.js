@@ -3065,6 +3065,10 @@ async function runTests() {
       sb
     );
 
+    // The ACTIVE TRIP counts the created trip's own bucket; the dashboard case
+    // below is the one that used to disappear. Stated explicitly because the
+    // shell's default mode is the dashboard.
+    sb.window.globalShellMode = { currentMode: 'deployed' };
     let selection = { oat: 2, bar: 1, gone: 0 };
     const keysAsked = [];
     sb.window.MealLibrary = {
@@ -3095,6 +3099,24 @@ async function runTests() {
     listeners['td:meals-changed']();
     t.assert(badge.textContent === '1' && badge.style.display === '',
       'a meal written in the planner moves the badge without a reload');
+
+    // DASHBOARD IS THE SIMULATOR (user report: "if dashboard, this sidebar
+    // button is missing the badge counter (number of my meals)"). The planner
+    // beside the rail reads the simulated bucket there, so a badge counting the
+    // created draft's bucket read 0 — and vanished — while the panel listed the
+    // picks. The rail must ask the store the same question the panel asks.
+    sb.window.globalShellMode = { currentMode: 'dashboard' };
+    keysAsked.length = 0;
+    sb.window.MealLibrary = {
+      surfaceTripKey(draft) { keysAsked.push(draft); return draft ? 'id:trip-1' : 'draft:current'; },
+      getSelection(key) { return key === 'draft:current' ? { oat: 3 } : {}; },
+    };
+    sb.refreshAllBadges();
+    t.assert(badge.textContent === '1' && badge.style.display === '',
+      'the dashboard counts the simulated plan, not the created trip\u2019s (got "' + badge.textContent + '")');
+    t.assert(keysAsked.length === 1 && keysAsked[0] === null,
+      'it asks surfaceTripKey for the no-created-trip bucket, not for the draft');
+    sb.window.globalShellMode = { currentMode: 'deployed' };
 
     // A store that throws is a broken read, not a crash in the rail render.
     sb.window.MealLibrary = { surfaceTripKey() { throw new Error('storage unavailable'); } };

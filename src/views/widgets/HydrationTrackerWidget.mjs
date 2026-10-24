@@ -678,8 +678,15 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     var lytesTxt = (Number(hData.lytes) > 0)
       ? ' · 🧂 ' + hData.lytes + ' ' + _t('widget.hydration.tabsShort', 'tabs')
       : '';
+    // The mini also says how much FOOD the trip is adding (user request: "mention
+    // also how many meals we are adding"): the servings the planner's own line
+    // counts, so the collapsed card and the plan cannot disagree about the number.
+    var mealsTxt = (brief && brief.hasPicks && Number(brief.servings) > 0)
+      ? ' · 🍱 ' + Number(brief.servings) + ' ' + _t('widget.hydration.servingsShort', 'servings')
+      : '';
     var miniSub = nData.cals.toLocaleString() + ' kcal'
       + lytesTxt
+      + mealsTxt
       + ' · ' + _esc(labelTxt)
       + (scenTotals
         ? ' · ' + _t('widget.hydration.compactTotal', 'total')

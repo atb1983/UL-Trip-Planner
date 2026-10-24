@@ -772,6 +772,12 @@ async function runTests() {
       'a planned trip is styled as planned, not as pending');
     t.assert(/aria-label="Open the meal planner — 3 servings picked, 50% of the day covered"/.test(slot._innerHTML),
       'the accessible name states the same two numbers');
+    // The collapsed card's own sub line names the FOOD too (user request:
+    // "mention also how many meals we are adding"), from the same brief, so the
+    // mini and the line above it cannot disagree about the number.
+    t.assert(/class="ht-mini-sub">[^<]*🍱 3 servings/.test(slot._innerHTML),
+      'the mini sub line states the servings the trip is adding (got '
+        + (slot._innerHTML.match(/<span class="ht-mini-sub">[^]*?<\/span>/) || ['none'])[0] + ')');
 
     // No picks is a different message — not "0% of the day", which reads as a
     // measured shortfall rather than a step the user has not taken yet.
@@ -784,6 +790,9 @@ async function runTests() {
     t.assert(emptySlot._innerHTML.indexOf('class="ht-meals is-empty"') !== -1, 'and styled as pending');
     t.assert(emptySlot._innerHTML.indexOf('0% of the day') === -1,
       'no measured shortfall is claimed before anything is picked');
+    const emptyMini = (emptySlot._innerHTML.match(/class="ht-mini-sub">([^<]*)</) || [])[1] || '';
+    t.assert(emptyMini.indexOf('🍱') === -1,
+      'and the mini makes no claim about servings when nothing is picked (got "' + emptyMini + '")');
 
     // Without the store/planner seams the line is absent, never zeroed.
     const bare = buildSandbox({});

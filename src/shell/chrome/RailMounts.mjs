@@ -1732,11 +1732,21 @@ const BADGE_SOURCES = {
       try {
         draft = (typeof window.tdReadCreatedDraft === 'function') ? window.tdReadCreatedDraft() : null;
       } catch (_) { draft = null; }
+      // DASHBOARD IS THE SIMULATOR (user report: "if dashboard, this sidebar
+      // button is missing the badge counter (number of my meals)"). The shell is
+      // in `dashboard` mode, so the planner beside it reads the SIMULATED bucket —
+      // the panel's `_tripKey` returns `MOCK_TRIP_KEY` there rather than the
+      // created trip's key. Counting the created draft's bucket meant the badge
+      // read 0 (and so vanished) while the planner on screen listed five meals.
+      // Handing `surfaceTripKey` no draft asks the same store for the bucket it
+      // uses when there is no created trip — no second copy of the literal here.
+      var simulated = false;
+      try { simulated = !!(window.globalShellMode && window.globalShellMode.currentMode === 'dashboard'); } catch (_) { simulated = false; }
       var key = null;
       try {
         key = (typeof M.surfaceTripKey === 'function')
-          ? M.surfaceTripKey(draft || {})
-          : (typeof M.mealTripKey === 'function' ? M.mealTripKey(draft || {}) : null);
+          ? M.surfaceTripKey(simulated ? null : (draft || {}))
+          : (typeof M.mealTripKey === 'function' ? M.mealTripKey(simulated ? {} : (draft || {})) : null);
       } catch (_) { key = null; }
       if (!key) return 0;
       var selection = M.getSelection(key);
