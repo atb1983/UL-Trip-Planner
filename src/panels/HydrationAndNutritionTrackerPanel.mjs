@@ -2805,7 +2805,8 @@
   function _planBarHtml(pack, plan) {
     var canFill = !!(plan && plan.slots && plan.slots.length);
     var fillLabel = _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
-    var bar = '<div class="hnp-plan-bar">';
+    var open = '<div class="hnp-plan-bar">';
+    var bar = open;
     // The mode is a TRIP's choice (which checklist to keep in step). A
     // simulator scenario has no checklist, so it shows no chip there.
     if (pack && _hasTrip()) {
@@ -2831,7 +2832,13 @@
         '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
       '</button>';
     }
-    return bar;
+    // CLOSED here, not left to the caller: an unclosed wrapper made the LANE
+    // open — the meals section, the carried-consumables section and the footer
+    // all became flex children of this bar (MEASURED in the served panel: the
+    // bar was 391px tall and the pack section sat 207px wide beside a 397px
+    // meals section). No control, no bar: an empty one would still draw its
+    // 10px margin over the card body.
+    return bar === open ? '' : bar + '</div>';
   }
 
   /**
