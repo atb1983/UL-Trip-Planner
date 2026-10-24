@@ -848,6 +848,12 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'each body card carries its layout modifier');
   t.assert(/class="hnp-hero-stats">[\s\S]*class="hnp-hero-stat"/.test(body),
     'the four targets render as hero pills');
+  // The pills are the PLAN's recommendation, and the group says so once (user
+  // request: "we need to have some prefix saying Recommendation") — above the
+  // numbers, so no pill has to repeat it.
+  t.assert(/class="hnp-hero-stats-label">Recommendation<\/div>[\s\S]{0,80}class="hnp-hero-stats"/.test(body),
+    'and the group is captioned as the recommendation it is (got '
+      + (body.match(/hnp-hero-stats-label[^]{0,80}/) || ['none'])[0] + ')');
   t.assert(typeof slot.__hnpCleanup === 'function', 'and the panel leaves a cleanup seam');
   t.assert(win.HydrationAndNutritionTrackerPanel === api, 'mount and getContent come from the same published panel');
   // Which surface it opens on is the CALLER'S decision (AGENTS.md §4.4): the
@@ -1034,6 +1040,12 @@ tester.group('a picked row opens the meal in the RIGHT INSPECTOR (sub-panel), no
     'the picked row icon+name is a select button');
   t.assert(slot.innerHTML.indexOf('data-hnp-sel-key="chosen:oat"') !== -1,
     'the row carries a stable focus key for the repaint');
+  // The row states what it WEIGHS for the servings it holds (user request:
+  // "include how many grams or kgs does the meal"), beside the name it belongs
+  // to — the pack accumulates the same grams when the row is packed.
+  t.assert(/class="hnp-row-name">Oats &amp; nuts<span class="hnp-row-wt">[\d.]+ (g|kg)<\/span>/.test(slot.innerHTML),
+    'and the picked row states its weight (got '
+      + (slot.innerHTML.match(/hnp-row-name">[^]{0,120}/) || ['none'])[0] + ')');
 
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
     ? { getAttribute: (a) => (a === 'data-hnp-select' ? 'oat' : null) }
@@ -3808,8 +3820,11 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const rowAt = html.indexOf('class="hnp-row hnp-row--pack"');
     t.assert(pickAt !== -1 && rowAt > pickAt,
       'the consumable rows are `.hnp-row` rows like the picks above them');
-    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<\/span><span class="hnp-row-acts">/.test(html),
-      'icon, name, then the controls in `.hnp-row-acts` \u2014 nothing nested differently');
+    // The name cell carries the row's WEIGHT beside its label (user request:
+    // "the What this trip carries weights"), so the anatomy is icon · name(+weight)
+    // · acts and nothing else is nested differently.
+    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<span class="hnp-row-wt">[^<]+<\/span><\/span><span class="hnp-row-acts">/.test(html),
+      'icon, name (+ its weight), then the controls in `.hnp-row-acts` \u2014 nothing nested differently');
     // The mode chip belongs to the CARD, not to either section: it governs the
     // meals too, so it sits on the head line above both.
     const cardAt2 = html.indexOf('hnp-card--chosen');
@@ -4128,7 +4143,7 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const stepped = manual.api.getContent();
     t.assert(stepped.indexOf('3.1 L') !== -1, 'the press moves the amount on screen '
       + '(got ' + packSec(stepped).slice(0, 500) + ')');
-    t.assert(/class="hnp-row-name">Water Carry<\/span>/.test(stepped) &&
+    t.assert(/class="hnp-row-name">Water Carry<span class="hnp-row-wt">/.test(stepped) &&
       /class="hnp-pack-adj-val" aria-live="polite">3\.1 L</.test(stepped),
       'and the Water Carry row is the one stating the new amount (got ' + packSec(stepped).slice(0, 500) + ')');
 
@@ -4150,7 +4165,7 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     press(manual.slot, 'petWater', 1);
     const petStep = manual.api.getContent();
     t.assert(petStep.indexOf('3.1 L') !== -1, 'the human carry stays where the user put it');
-    t.assert(/hnp-row-name">Pet Water<\/span>[\s\S]{0,520}?<span class="hnp-pack-adj-val" aria-live="polite">0\.7 L</.test(petStep),
+    t.assert(/hnp-row-name">Pet Water<span class="hnp-row-wt">[^<]+<\/span><\/span>[\s\S]{0,520}?<span class="hnp-pack-adj-val" aria-live="polite">0\.7 L</.test(petStep),
       'the press moves the dog\u2019s water on its own row (got ' + packSec(petStep).slice(0, 700) + ')');
     clickAttr(manual.slot, '[data-hnp-pack-all]', 'data-hnp-pack-all', '1');
     const sentPet = (synced[1] || []).find((r) => r.name && r.name.indexOf('Pet Water') === 0);
@@ -4299,8 +4314,15 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
         + (dash.html.match(/<div class="hnp-plan-bar">[^]*?<\/div>/) || ['none'])[0].slice(0, 300) + ')');
     t.assert(/class="hnp-plan-bar-label"><span class="hnp-plan-bar-ico" aria-hidden="true">🎒<\/span>Pack sync/.test(dash.html),
       'and its label wears the backpack, so "Pack sync" names what it syncs');
-    t.assert(dash.html.indexOf('data-hnp-pack-row') === -1 && dash.html.indexOf('data-hnp-adj=') === -1,
-      'while its rows stay read-only \u2014 a scenario has no checklist to keep in step');
+    // MANUAL is the user's own list, so the two controls that WRITE it are
+    // offered on the dashboard too (user request: "if manual mode I should be
+    // able to see the in pack button and the - and + buttons") — they write the
+    // SIMULATOR's checklist, which the gear store keeps apart from the trip's.
+    t.assert(dash.html.indexOf('data-hnp-pack-row=') !== -1 && dash.html.indexOf('data-hnp-adj=') !== -1,
+      'and MANUAL offers the row\u2019s pack toggle and the amount steppers');
+    const dashAuto = mount('AUTO', 'dashboard');
+    t.assert(dashAuto.html.indexOf('data-hnp-pack-row') === -1 && dashAuto.html.indexOf('data-hnp-adj=') === -1,
+      'while AUTO owns those rows and offers neither');
 
     // A carry that still matches the plan is not a warning.
     const trip = mount('MANUAL');
@@ -4327,16 +4349,20 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     ];
     let carriedPresent = 1;
     const removed = [];
+    // What each write was asked for — the single-row rule is about WHICH rows a
+    // press touches, so the calls themselves are the evidence.
+    const added = [];
+    let synced = 0;
     const mkBridge = (opts) => {
       const o = opts || {};
       return {
-        addMealRow() { return { changed: true }; },
+        addMealRow(rowOpts) { added.push(rowOpts && rowOpts.name); return { changed: true }; },
         // Every picked MEAL is in the pack in this fixture — the carried rows
         // are the half under test.
         hasRow() { return o.rowPacked !== false; },
         planSyncState(rows) { return { mode: o.mode || 'AUTO', total: rows.length, present: carriedPresent, packed: 0, added: false }; },
         setPlanMode(next) { return next; },
-        syncPlanRows() { return { changed: true }; },
+        syncPlanRows() { synced++; return { changed: true }; },
         removeMealRow(name) { removed.push(String(name)); return { changed: true }; },
       };
     };
@@ -4371,8 +4397,15 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     // the carried section).
     carriedPresent = 0;
     const partial = build();
-    t.assert(partial.html.indexOf('Add all to pack') !== -1 && partial.html.indexOf('All in your pack') === -1,
-      'the bulk action invites the write while a carried row is missing, even with every meal packed');
+    // …and it says HOW MUCH is left rather than "all", which the rows under it
+    // contradict (user request: "it needs to show how many will we add if
+    // clicking this button and how many are added"). One of the card's two rows
+    // is on the list, so one is left.
+    t.assert(partial.html.indexOf('Add 1 to pack') !== -1 && partial.html.indexOf('All in your pack') === -1,
+      'the bulk action states how many rows it would add (got '
+        + (partial.html.match(/hnp-pack-all"[^>]*>[^]*?<\/button>/) || ['none'])[0].slice(0, 300) + ')');
+    t.assert(/1 of 2 are already there/.test(partial.html),
+      'and its title says how many of the card\u2019s rows are already packed');
 
     carriedPresent = 1;
     const full = build();
@@ -4410,6 +4443,25 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     t.assert(removed.indexOf('Water Carry 2.8L') !== -1,
       'and the press takes that row out of the checklist (got ' + JSON.stringify(removed) + ')');
+    // ONE row, never the set (user report: "I clicked on the first row´s add to
+    // pack but it adds all the rest instead"): the press names a row, so the
+    // single-row write is the only one it may make. Reconciling the plan's rows
+    // here put every row beside it on the checklist.
+    const oneRow = build({ mode: 'MANUAL', rowPacked: false });
+    added.length = 0;
+    synced = 0;
+    oneRow.slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-pack-row]'
+          ? { disabled: false, getAttribute: (k) => (k === 'data-hnp-pack-row' ? 'Water Carry 2.8L' : null) }
+          : null),
+      },
+    });
+    t.assert(added.length === 1 && added[0] === 'Water Carry 2.8L',
+      'a row press packs that one row (got ' + JSON.stringify(added) + ')');
+    t.assert(synced === 0,
+      'and reconciles nothing — no other row joins the checklist with it');
+
     const locked = build({ mode: 'AUTO' });
     t.assert(/data-hnp-pack-row="Water Carry 2\.8L"[^>]*disabled/.test(locked.html),
       'AUTO keeps the row locked — there the plan owns the checklist');

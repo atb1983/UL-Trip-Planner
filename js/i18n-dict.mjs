@@ -824,6 +824,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.planFailed': 'Could not build a meal plan for this trip — check its dates in the Trip Designer.',
     // The hero banner's four target pills (they were unkeyed English until the
     // targets moved into the hero).
+    'panel.hydrationNutrition.recommendation': 'Recommendation',
     'panel.hydrationNutrition.needsWater': 'Total fluids',
     'panel.hydrationNutrition.needsKcal': 'Total kcal',
     'panel.hydrationNutrition.needsTabs': 'Electrolyte tabs',
@@ -988,6 +989,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.packModeAria': 'Gear Pack sync mode: {mode}. Click to switch to {next}.',
     'panel.hydrationNutrition.packAll': 'Add all to pack',
     'panel.hydrationNutrition.packAllAria': 'Add every meal picked for this trip to your gear pack',
+    'panel.hydrationNutrition.packAllCount': 'Add {n} to pack',
+    'panel.hydrationNutrition.packAllSomeAria': 'Adds {n} to your gear pack — {added} of {total} are already there',
     'panel.hydrationNutrition.packAllToast': 'Added {n} meals to your gear checklist',
     'panel.hydrationNutrition.packAllNone': 'Everything this trip needs is already in your gear pack.',
     'panel.hydrationNutrition.carryShort': 'Less than the plan recommends: {items}',
@@ -8813,6 +8816,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.engineMissing': 'El planificador de comidas no se pudo cargar en esta pantalla, así que las ideas de comidas quedan ocultas. Comprueba tu conexión y recarga.',
     'panel.hydrationNutrition.engineLoading': 'Cargando el planificador de comidas…',
     'panel.hydrationNutrition.planFailed': 'No se pudo crear un plan de comidas para este viaje: revisa sus fechas en el Diseñador de Viajes.',
+    'panel.hydrationNutrition.recommendation': 'Recomendación',
     'panel.hydrationNutrition.needsWater': 'Líquidos totales',
     'panel.hydrationNutrition.needsKcal': 'Kcal totales',
     'panel.hydrationNutrition.needsTabs': 'Pastillas de electrolitos',
@@ -8969,6 +8973,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.waterOnTrip': 'Agua que llevas en este viaje',
     'panel.hydrationNutrition.packModeAria': 'Modo de sincronización con la mochila: {mode}. Haz clic para cambiar a {next}.',
     'panel.hydrationNutrition.packAll': 'Añadir todo a la mochila',
+    'panel.hydrationNutrition.packAllCount': 'Añadir {n} a la mochila',
+    'panel.hydrationNutrition.packAllSomeAria': 'Añade {n} a tu mochila de equipo — {added} de {total} ya están dentro',
     'panel.hydrationNutrition.packAllAria': 'Añadir a tu mochila todas las comidas elegidas para este viaje',
     'panel.hydrationNutrition.packAllToast': 'Añadidas {n} comidas a tu checklist de la mochila',
     'panel.hydrationNutrition.packAllNone': 'Todo lo que necesita este viaje ya está en tu mochila.',

@@ -12,8 +12,10 @@
  * split: the build, the wiring, and the repaint all pass on their own.
  *
  * What this measures, in order:
- *   1. the dashboard rail mounts the panel in the RIGHT COLUMN — narrow and NOT
+ *   1. the inspector mounts the panel in the RIGHT COLUMN — narrow and NOT
  *      fullscreen (the Gear Closet behaviour; only the sheet's own answer does),
+ *      on the TRIP: the dashboard is the simulator, and this panel answers with
+ *      the scenario there, so the widen CTA exists only where there is a trip,
  *   2. a store announcement repaints the panel (the button node is replaced —
  *      asserted by identity, so the test cannot pass against the old node),
  *   3. pressing the re-created CTA still expands the sheet to the viewport width.
@@ -79,7 +81,20 @@ test.describe('Hydration & Nutrition: full-sheet mount', () => {
       { timeout: 20_000 },
     );
     await dismissOverlays(page);
-    await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
+    // THE PLANNER IN THE RIGHT COLUMN, not through the rail tab: since 59583992
+    // the dashboard rail opens the CONDENSED meals card (the complaint that
+    // change answered), so the rail no longer mounts this panel at all. The
+    // column mount IS the contract this spec is about — which surface opens on
+    // which width is the CALLER's decision — so it asks the inspector directly
+    // instead of borrowing a door that now leads somewhere else.
+    // DEPLOYED, because the CTA is the TRIP panel's: in the dashboard's simulator
+    // state the panel plans a scenario (no trip, so nothing to widen into), and
+    // the mode is set here rather than through `?mode=`, which the boot sequence
+    // resets to the dashboard.
+    await page.evaluate(() => {
+      window.globalShellMode.set('deployed');
+      window.globalRightInspector.mountPanel('hydration-and-nutrition');
+    });
     await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
     await page.waitForTimeout(500);
 

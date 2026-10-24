@@ -8018,10 +8018,13 @@ function _gpRunPackAll(names, opts) {
         // unpacked, so the ghost that a later pack writes is where the marker
         // can live, and it needs the fact at that moment.
         _planMealNames[_normGearName(name)] = true;
+        // Category/sub follow the row the caller is naming when it states them
+        // (a plan's Water Carry and Electrolyte Tabs are not "Food"), and fall
+        // back to the meal row's own filing when it does not.
         var res = gearPackChecklistMutation('add', {
           name: name,
-          category: 'Cook & Hydration',
-          sub: 'Food',
+          category: String(o.category || 'Cook & Hydration'),
+          sub: String(o.sub || 'Food'),
           weight: grams,
           unpacked: true,
           ghost: true,
