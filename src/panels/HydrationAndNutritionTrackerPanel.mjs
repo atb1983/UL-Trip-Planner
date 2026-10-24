@@ -3388,8 +3388,9 @@ var packBtn = (_packAvailable())
 
   /** The "See My Gear Pack" door — one builder for the trip card and the
    *  simulator card, so the two surfaces name the destination the same way. */
-  function _packOpenHtml() {
-    return '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
+function _packOpenHtml() {
+     if (_dashboardSurface()) return '';
+     return '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
       + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
       + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
       + '<span aria-hidden="true">🎒</span> '
