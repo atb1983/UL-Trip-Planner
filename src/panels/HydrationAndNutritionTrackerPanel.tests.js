@@ -669,8 +669,11 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
     'and its empty line points at the ideas, because they ARE addable in this state');
   t.assert(html.indexOf('this list fills in once you plan a trip') === -1,
     'the rehearsal copy is gone — this list is real');
-  t.assert(html.indexOf('data-hnp-clear') === -1,
-    'an empty card still offers nothing to clear');
+  // Reset is ALWAYS available (user request: "Always visible footer: Reset
+  // always") — it is the trip's one start-over action, and hiding it on an empty
+  // trip made the control appear only after the user had already done work.
+  t.assert(html.indexOf('data-hnp-clear="1"') !== -1,
+    'Reset is present even with nothing picked yet');
 });
 
 // ── 3. Trip + no engine: exactly one honest line, and no trip claim ─────────
@@ -1565,10 +1568,11 @@ tester.group('no trip: no footer, and the library still works', (t) => {
     'no verdict title without pack rows');
 });
 
-tester.group('each card head ends with its own fold button, and the head stays a label', (t) => {
+tester.group('the cards have no fold control — the heads are labels', (t) => {
+  // User request: remove the per-card chevrons ("remove … we don't need it").
+  // A stale preference from an older build must not hide a card either: the
+  // storage key is retired and nothing renders `is-collapsed` any more.
   const storage = withTrip();
-  // A stale preference from an older build must not hide a card: the key is
-  // still retired, and the fold state lives in memory instead.
   storage['td_hnp_collapsed'] = JSON.stringify({ plan: true });
   const { api } = loadPanel({
     storage,
@@ -1579,74 +1583,35 @@ tester.group('each card head ends with its own fold button, and the head stays a
     'a stale td_hnp_collapsed never renders a card collapsed');
   t.assert(html.indexOf('data-hnp-toggle') === -1,
     'the retired whole-head toggle is still gone');
+  t.assert(html.indexOf('data-hnp-card-toggle') === -1,
+    'and the per-card chevron is gone with it (user request)');
+  t.assert(html.indexOf('hnp-card-toggle') === -1,
+    'no control of that class renders either');
   t.assert(html.indexOf('<div class="hnp-card-head">') !== -1,
     'the head is still there — as a label row');
   t.assert(html.indexOf('<button type="button" class="hnp-card-head"') === -1,
     'and it is not a button: clicking the title folds nothing');
-  // One button per card, and only cards that are rendered get one.
   const cards = (html.match(/id="hnp-card-[a-z]+"/g) || []);
-  const toggles = (html.match(/data-hnp-card-toggle="[a-z]+"/g) || []);
   t.assert(cards.length > 0, 'the panel renders cards');
-  t.assert(toggles.length === cards.length,
-    'every card has exactly one fold button (' + toggles.length + ' of ' + cards.length + ')');
-  cards.forEach(function (idAttr) {
-    const kind = idAttr.replace(/.*id="hnp-card-([a-z]+)"/, '$1');
-    t.assert(html.indexOf('aria-controls="hnp-card-' + kind + '"') !== -1,
-      'the ' + kind + ' fold button points at that card\u2019s body');
-  });
-  // FURTHER RIGHT: the button comes after the title (and the meta) inside the
-  // head, so the head reads "what card \u2192 what it holds \u2192 fold it".
-  const headStart = html.indexOf('hnp-card--plan');
-  const head = html.slice(headStart, html.indexOf('</div>', headStart));
-  t.assert(head.indexOf('hnp-card-title') < head.indexOf('data-hnp-card-toggle'),
-    'the title comes first and the fold button is last in the head');
-  t.assert(head.indexOf('</button>') > head.indexOf('data-hnp-card-toggle'),
-    'the button is inside the head, not floating after it');
-  t.assert(/class="hnp-card-toggle"[^>]*aria-expanded="true"/.test(head),
-    'an unfrozen card opens expanded');
-  t.assert(head.indexOf('aria-label="Show or hide Meal plan"') !== -1,
-    'and the icon-only button has an accessible name that states its job');
-});
 
-tester.group('the fold button hides that card in place and the fold survives a re-render', (t) => {
-  const { api } = loadPanel({
-    storage: withTrip(),
-    bridges: {
-      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
-      MealPlanner: mkMealPlanner(),
-      HydrationScenarioCalculator: scenarioBridge(),
-    },
-  });
+  // A synthetic press on the removed control is inert: the handler went with
+  // the markup, so a stale node (or an old cached page) cannot fold a card.
   const slot = mkSlot();
   api.mount(slot);
   const card = { folded: false, classList: { toggle(name, on) { card.folded = !!on; } } };
   const toggle = {
-    attrs: {},
     getAttribute(sel) { return sel === 'data-hnp-card-toggle' ? 'chosen' : null; },
     closest(sel) {
       if (sel === '[data-hnp-card-toggle]') return toggle;
       if (sel === '.hnp-card') return card;
       return null;
     },
-    setAttribute(k, v) { this.attrs[k] = v; },
+    setAttribute() {},
   };
   slot.clickHandler({ target: toggle });
-  t.assert(card.folded === true, 'the card is folded in place');
-  t.assert(toggle.attrs['aria-expanded'] === 'false', 'and the button says so');
-  // No repaint on the click (scroll and focus stay put); the NEXT render is
-  // what proves the state is remembered rather than applied once.
-  const after = api.getContent();
-  t.assert(/hnp-card--chosen is-collapsed/.test(after),
-    'a later paint renders the card folded');
-  t.assert(/data-hnp-card-toggle="chosen"[^>]*aria-expanded="false"/.test(after),
-    'with aria-expanded false on its own button');
-  t.assert(/hnp-card--plan(?! is-collapsed)/.test(after),
-    'and folds nothing else');
-  slot.clickHandler({ target: toggle });
-  t.assert(card.folded === false && toggle.attrs['aria-expanded'] === 'true',
-    'pressing it again unfolds the same card');
+  t.assert(card.folded === false, 'a press on the removed chevron folds nothing');
   t.assert(api.getContent().indexOf('is-collapsed') === -1,
-    'and the next paint is expanded again');
+    'and no paint can render a folded card');
 });
 
 tester.group('the clear action lives at the bottom of the \u201cOn this trip\u201d card', (t) => {
@@ -1685,14 +1650,20 @@ tester.group('the clear action lives at the bottom of the \u201cOn this trip\u20
     'the footer no longer carries the destructive clear action');
 });
 
-tester.group('nothing to clear, no clear button', (t) => {
+tester.group('Reset is always offered, and names its job plainly', (t) => {
+  // User request: the card's clear action is called Reset and is always there
+  // (it clears the picks, the shopping list AND the rows the card put on the
+  // gear checklist). Hiding it on an empty trip meant the one start-over control
+  // appeared only after the user had already built something.
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-clear="1"') === -1,
-    'a trip with no picks, no shelf and no buy list has no clear action');
+  t.assert(html.indexOf('data-hnp-clear="1"') !== -1,
+    'a trip with no picks still offers Reset');
+  t.assert(/Reset<\/button>/.test(html), 'and the button says Reset, not \u201cClear this trip\u2019s meals\u201d');
+  t.assert(html.indexOf('Clear this trip') === -1, 'the old wording is gone');
 });
 
 tester.group('a planner that fails does not take the trip\u2019s meals with it', (t) => {
@@ -3653,9 +3624,18 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     const offSlot = mkSlot();
     off.api.mount(offSlot);
-    t.assert(packSec(offSlot._html) === '', 'plugin off → no carried-with-the-pack section');
+    // User request: "if no gear manager, we still need to display the
+    // hidratation, electrolites, food for the pet companion etc." The ROWS are
+    // the trip's, so they stay — read-only, because there is no checklist to
+    // write a toggle or a stepper to.
+    const offSec = packSec(offSlot._html);
+    t.assert(offSec !== '', 'plugin off → the carried rows are still shown');
+    t.assert(offSec.indexOf('What this trip carries') !== -1,
+      'under a title that does not promise a pack');
+    t.assert(offSec.indexOf('Water Carry') !== -1, 'with the water row in it');
     t.assert(offSlot._html.indexOf('hnp-pack-chip') === -1, 'and no pack-sync chip');
     t.assert(offSlot._html.indexOf('data-hnp-pack') === -1, 'and no pack control on any row');
+    t.assert(offSlot._html.indexOf('data-hnp-adj') === -1, 'and no stepper either');
     t.assert(offSlot._html.indexOf('See My Gear Pack') === -1, 'and no door into the pack');
   });
 
@@ -4092,8 +4072,12 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
 
     const auto = mount('AUTO');
     const autoHtml = auto.api.getContent();
-    t.assert(autoHtml.indexOf('data-hnp-autofill') === -1,
-      'AUTO hides auto-fill — the mode already keeps the trip filled');
+    // Auto-fill stays in AUTO (user request: "if AUTO mode we still need to show
+    // the auto fill button"): the mode keeps the CHECKLIST in step, it does not
+    // choose meals for the trip, so the one button that fills the day still has
+    // a job there.
+    t.assert(autoHtml.indexOf('data-hnp-autofill="1"') !== -1,
+      'AUTO still offers auto-fill — the mode does not pick the meals');
     // The wand rides INSIDE the name cell, so a `.hnp-row` (three grid columns)
     // cannot be pushed onto a second line by a fourth child.
     t.assert(/class="hnp-row-name">Water Carry<span class="hnp-row-wand"/.test(autoHtml),
@@ -4589,6 +4573,88 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     t.assert(empty.api.getContent().indexOf('data-hnp-autofill') === -1,
       'an empty trip with no plan has no picks card, so no dead auto-fill');
+  });
+
+  tester.group('Auto-fill adjusts the day around the meals already picked', (t) => {
+    // User request: auto-fill "should take into account the meal already added.
+    // it should remove or edit so it adjusts correctly the meals for that trip".
+    // Two rules follow, and both are measured here: a pick that still fits the
+    // current mode stands (the fill tops up the empty meal times instead of
+    // describing a different day), and a pick the trip can no longer use leaves
+    // with the fill that replaces it.
+    const BFAST = Object.assign({}, COLD_BFAST, { slot: 'breakfast' });
+    const HOTB = Object.assign({}, HOT_MEAL, { slot: 'breakfast' });
+    const DIN = Object.assign({}, COLD_DINNER, { slot: 'dinner' });
+    const plan = () => ({
+      days: 1, kcalPerDay: 2000, chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [
+        { key: 'breakfast', kcalTarget: 600, ideas: [
+          { meal: HOTB, fit: 'spot', servings: 2, kcalTotal: 1200, needsFuel: false },
+          { meal: BFAST, fit: 'close', servings: 1, kcalTotal: 500, needsFuel: false },
+        ] },
+        { key: 'dinner', kcalTarget: 700, ideas: [
+          { meal: DIN, fit: 'spot', servings: 1, kcalTotal: 700, needsFuel: false },
+        ] },
+      ],
+    });
+    const mount = (sel) => {
+      const writes = [];
+      const store = mkMealLibrary({
+        listLibrary() { return [BFAST, HOTB, DIN]; },
+        getSelection() { return sel; },
+        setSelectionCount(trip, id, n) {
+          if (n === 0) delete sel[id]; else sel[id] = n;
+          writes.push([id, n]);
+          return true;
+        },
+      });
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: store, MealPlanner: mkMealPlanner(plan),
+          HydrationScenarioCalculator: scenarioBridge(),
+          globalIsPluginEnabled() { return true; },
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      return { slot, writes, sel };
+    };
+    const clickFill = (slot) => slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+    });
+    const clickFuel = (slot, fuel) => slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-fuel]' ? { getAttribute: () => fuel } : null) },
+    });
+
+    // 1. A hot breakfast on a cold-soak trip is REPLACED, not doubled: the pick
+    // the mode excludes is cleared (through the store's own 0-removal) and the
+    // cold meal takes the slot.
+    const cold = mount({ hot1: 2 });
+    clickFuel(cold.slot, 'cold');
+    clickFill(cold.slot);
+    t.assert(cold.writes.some((w) => w[0] === 'hot1' && w[1] === 0),
+      'the hot pick leaves a cold-soak trip (got ' + JSON.stringify(cold.writes) + ')');
+    t.assert(cold.writes.some((w) => w[0] === 'cold1' && w[1] === 1),
+      'and the cold breakfast takes its place');
+    t.assert(!('hot1' in cold.sel), 'the excluded pick is gone from the store, not stored as 0');
+
+    // 2. A valid pick STANDS even though it is not the best fit, and the fill
+    // only tops up the meal time that has nothing.
+    const filled = mount({ cold1: 1 });
+    clickFill(filled.slot);
+    t.assert(!filled.writes.some((w) => w[0] === 'cold1'),
+      'an existing breakfast is not replaced (got ' + JSON.stringify(filled.writes) + ')');
+    t.assert(!filled.writes.some((w) => w[0] === 'hot1'),
+      'and a second breakfast is not added beside it');
+    t.assert(filled.writes.some((w) => w[0] === 'din1'),
+      'while the empty dinner is filled');
+
+    // 3. Tapping fill again changes nothing — the day is already described.
+    filled.writes.length = 0;
+    clickFill(filled.slot);
+    t.assert(filled.writes.length === 0,
+      'a second tap adds nothing (got ' + JSON.stringify(filled.writes) + ')');
   });
 
   /**

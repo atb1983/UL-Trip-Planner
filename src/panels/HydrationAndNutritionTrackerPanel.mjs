@@ -2186,6 +2186,33 @@
     var tripKey = _tripKey();
     var off = _dismissedIds();
     var slots = plan.slots || [];
+    // What the trip already holds, read once per fill. This is the difference
+    // between "fill the empty meal times" and "replace the day": a pick that
+    // still fits the CURRENT mode is the user's answer for that meal time, and
+    // the fill must not add a second meal beside it (user request: "auto-fill
+    // should take into account the meal already added … it should remove or edit
+    // so it adjusts correctly the meals for that trip").
+    var sel = M.getSelection(tripKey) || {};
+    var bySlot = {};
+    Object.keys(sel).forEach(function (id) {
+      if (!(Number(sel[id]) > 0)) return;
+      var meal = _mealById(id);
+      if (!meal) return;
+      // A pick the surface no longer admits — a hot meal after the trip switched
+      // to cold soak, a recommendation the user hid — cannot stay in a day the
+      // fill is about to describe. It leaves WITH its pack row, or the checklist
+      // would carry food this trip will not eat.
+      if (!_modeAllows(meal) || off[meal.id]) {
+        try { M.setSelectionCount(tripKey, id, 0); } catch (_) { /* already gone */ }
+        delete sel[id];
+        try { if (_packAvailable()) _removeFromPack(meal, { silent: true }); } catch (_) { /* no pack */ }
+        return;
+      }
+      var slotKey = meal.slot ? String(meal.slot) : '';
+      if (!slotKey) return;                       // no slot to place it in
+      (bySlot[slotKey] || (bySlot[slotKey] = [])).push(id);
+    });
+
     var added = 0;
     for (var i = 0; i < slots.length; i++) {
       var ideas = (slots[i] && slots[i].ideas) || [];
@@ -2197,8 +2224,12 @@
       }
       if (!best || !best.meal) continue;
       var id = best.meal.id;
-      var already = Number(M.getSelection(tripKey)[id] || 0);
-      if (already > 0) continue;
+      // The meal time already has a pick that survived the mode check above.
+      var slotKey = String((slots[i] && slots[i].key) || '');
+      if (slotKey && bySlot[slotKey] && bySlot[slotKey].length) continue;
+      // …and the best fit itself is never added twice (the guard that covered
+      // picks whose meal carries no slot, e.g. an older library entry).
+      if (Number(sel[id] || 0) > 0) continue;
       M.setSelectionCount(tripKey, id, Math.max(1, Math.round(Number(best.servings) || 1)));
       added++;
     }
@@ -3296,7 +3327,11 @@
    * Carry"), never a bare +/−, and each row's value is a live region so a
    * stepping press is announced rather than silently repainting.
    */
-  function _packRowsHtml(rows, canStep, auto) {
+  function _packRowsHtml(rows, canStep, auto, showPack) {
+    // `showPack` is the caller's answer to "is there a pack to write this row
+    // to". FALSE on both read-only surfaces (the simulator and the gear-manager-
+    // off card): a toggle there would be a control with no checklist behind it.
+    var packWritable = showPack !== false;
     var icons = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' };
     var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
     var html = '';
@@ -3312,8 +3347,12 @@
       // AUTO owns the amounts, so its rows state the figure but carry no
       // `data-hnp-adj`: a row that advertises an adjuster it does not have is a
       // promise the markup cannot keep (and the one thing distinguishing the
-      // two modes in the DOM).
-      var adjustable = !!stepKey;
+      // two modes in the DOM). `canStep` is the caller's answer to "may this
+      // surface write amounts at all" — MANUAL with a pack sync seam — and it
+      // was previously IGNORED here, so AUTO rows shipped steppers their own
+      // mode says the plan owns (user request / failing assertion: "AUTO offers
+      // no steppers — the plan already owns those rows").
+      var adjustable = !!stepKey && !!canStep;
       // `item` is the base label; a row of a shape this panel does not know
       // keeps the name the engine gave it (which already states its amount)
       // rather than being restated with a figure nobody computed.
@@ -3333,7 +3372,7 @@
       var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
       // The simulator has no checklist to write: its rows are what the scenario
       // WOULD carry, so they state the amount and nothing else.
-var packBtn = (_packAvailable())
+var packBtn = (_packAvailable() && packWritable)
 ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"'
           + ' data-hnp-pack-row="' + _esc(String(row.name || '')) + '"'
           + ' aria-pressed="' + (inPack ? 'true' : 'false') + '"'
@@ -3461,11 +3500,35 @@ function _packOpenHtml() {
    * the two controls; both write through that bridge, never to a checklist key.
    */
   function _packSection() {
-    // NO GEAR MANAGER, NO PACK (user request: "make sure if gear manager plugin
-    // is disable we don't show anything related to packing"). The section, its
-    // mode chip, its rows' toggles and the "See My Gear Pack" door all belong to
-    // the pack plugin, so they leave together rather than one at a time.
-    if (!_packAvailable()) return null;
+    // NO GEAR MANAGER: no checklist to write — but the ROWS are the trip's, not
+    // the plugin's, so they stay (user request: "if no gear manager, we still
+    // need to display the hidratation, electrolites, food for the pet companion
+    // etc."). This is the read-only shape the simulator already uses: amounts
+    // stated, no pack toggles (they require the plugin), no steppers (nothing
+    // to write them to), no mode chip and no "See My Gear Pack" door.
+    if (!_packAvailable()) {
+      var offRows = _adjustedDerivedRows();
+      if (!offRows) return null;
+      var offCoverage = _mealCoverage();
+      var keepRows = [];
+      for (var or = 0; or < offRows.length; or++) {
+        if (offCoverage.covered && _adjustKeyForRow(offRows[or]) === 'food') continue;
+        keepRows.push(offRows[or]);
+      }
+      if (!keepRows.length) return null;
+      return {
+        html: '<div class="hnp-sec" data-hnp-sec="pack">'
+          + '<div class="hnp-sec-head">'
+          + '<span class="hnp-sec-ico" aria-hidden="true">🎒</span>'
+          + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTripTitle', 'What this trip carries')) + '</span>'
+          + '<span class="hnp-sec-count">' + keepRows.length + '</span>'
+          + '</div>'
+          + _packRowsHtml(keepRows, false, true, false)
+          + '</div>',
+        auto: true,
+        canFlip: false,
+      };
+    }
     try {
       // ONE engine pass per paint: the plan's rows are read once and the two
       // views (the plan's own amounts, the adjusted names) are derived from it.
@@ -3500,7 +3563,7 @@ function _packOpenHtml() {
             + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Carried with the pack')) + '</span>'
             + '<span class="hnp-sec-count">' + simRows.length + '</span>'
             + '</div>'
-            + _packRowsHtml(simRows, false, false)
+            + _packRowsHtml(simRows, false, false, false)
             + '<div class="hnp-sec-acts">' + _packOpenHtml() + '</div>'
             + '</div>',
           auto: _packMode() !== 'MANUAL',
@@ -4488,13 +4551,14 @@ function _packOpenHtml() {
    * list to undo, and the write still goes through the owner's mutation
    * (`remove`), which also clears the row's worn/used/ghost entries.
    */
-  function _removeFromPack(meal) {
+  function _removeFromPack(meal, opts) {
     var label = _mealName(meal);
     if (!label) return false;
+    var silent = !!(opts && opts.silent);
     try {
       var bridge = _packBridge();
       if (!bridge || typeof bridge.removeMealRow !== 'function') {
-        if (typeof window.globalShowToast === 'function') {
+        if (!silent && typeof window.globalShowToast === 'function') {
           window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packUnavailable', 'Gear pack is not available on this surface.'), 'error');
         }
         return false;
@@ -5259,22 +5323,6 @@ function _packOpenHtml() {
         });
         for (var wi = 0; wi < batchIds.length; wi++) _syncPackWeight(batchIds[wi]);
         refresh();
-        return;
-      }
-
-      // Fold/unfold one card IN PLACE: no repaint, so the reader's scroll
-      // position and focus stay where they are. `_cardCollapsed` is what the
-      // next render reads, so the fold survives the store writes that follow.
-      var cardToggle = target.closest('[data-hnp-card-toggle]');
-      if (cardToggle) {
-        var foldKind = cardToggle.getAttribute('data-hnp-card-toggle');
-        var cardEl = cardToggle.closest ? cardToggle.closest('.hnp-card') : null;
-        if (foldKind && cardEl && cardEl.classList) {
-          var nowFolded = !_cardCollapsed[foldKind];
-          _cardCollapsed[foldKind] = nowFolded;
-          cardEl.classList.toggle('is-collapsed', nowFolded);
-          cardToggle.setAttribute('aria-expanded', nowFolded ? 'false' : 'true');
-        }
         return;
       }
 
