@@ -76,6 +76,11 @@ export const OWNED_GEAR_KEYS = [
   'td_gear_pack_snapshot',
   'td_gear_pack_template',
   'td_gear_pack_template_autoload',
+  // Which checklist rows a PLAN wrote (the Hydration & Nutrition planner). An
+  // unpacked plan row has no ghost entry, so without this list the gear
+  // checklist could not tell it from the user's own row and offered Remove.
+  // Written only by GearPackCore's mutation, cleared with the trip.
+  'td_gear_plan_rows',
 ];
 
 // Source roots that are feature code (mirrors the window-namespace gate).

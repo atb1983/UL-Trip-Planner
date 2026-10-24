@@ -7790,6 +7790,12 @@ async function runTests() {
       category: 'Cook & Hydration', sub: 'Hydration', weight: 2800,
       _derivedHydration: true, packed: true,
     }, extra || {});
+    // An UNPACKED plan row carries neither marker on its object — the planner's
+    // meal rows are plain checklist entries, and only the pack's own authorship
+    // list (`td_gear_plan_rows`, read through the bridge) knows who wrote them.
+    const unpackedPlanRow = {
+      _name: 'Oat porridge', name: 'Oat porridge', category: 'Cook & Hydration', weight: 240,
+    };
     const userRow = {
       _name: 'Rain Shell', name: 'Rain Shell', category: 'Clothing', weight: 320,
     };
@@ -7798,17 +7804,22 @@ async function runTests() {
         gear: [],
         globalIsPluginEnabled: pluginOn ? (id) => id === 'hydrationNutrition' : () => false,
       });
+      // The pack's bridge, as the widget publishes it: one question — did a plan
+      // write this checklist row?   
+      sb.sandbox.window.gearPackChecklistProgress = {
+        isPlanRow: (n) => String(n) === 'Oat porridge',
+      };
       const cat = sb.sandbox.LAYERS || {};
       const html = sb.sandbox._buildItems(
-        { 'Cook & Hydration': [planRow({ _layer: cat.food })], Clothing: [userRow] },
-        ['Water Carry 2.8L'], {}, [], null, false, null, {});
+        { 'Cook & Hydration': [planRow({ _layer: cat.food }), unpackedPlanRow], Clothing: [userRow] },
+        ['Water Carry 2.8L', 'Oat porridge'], {}, [], null, false, null, {});
       const slice = (name) => {
         const i = html.indexOf('data-gp-item="' + name + '"');
         if (i === -1) return '';
         const j = html.indexOf('data-gp-item="', i + 10);
         return html.slice(i, j === -1 ? html.length : j);
       };
-      return { plan: slice('Water Carry 2.8L'), user: slice('Rain Shell'), html };
+      return { plan: slice('Water Carry 2.8L'), meal: slice('Oat porridge'), user: slice('Rain Shell'), html };
     };
 
     const on = render(true);
@@ -7823,6 +7834,15 @@ async function runTests() {
       'the cell states that it is read-only instead of advertising an editor');
     t.assert(on.user.indexOf('data-gp-delete') !== -1 && on.user.indexOf('data-gp-wt-name') !== -1,
       'a row the user owns keeps Remove and its weight editor — the rule did not over-reach');
+    /* …and an UNPACKED planner row, whose object carries no marker at all, is
+       recognised through the pack's authorship list. This is the case that made
+       the user's report "nothing changed": every meal the planner adds is one of
+       these until it is packed. */
+    t.assert(on.meal !== '', 'PRECONDITION: the unpacked plan row rendered');
+    t.assert(on.meal.indexOf('Set in the meal planner') !== -1,
+      'an unpacked plan row is read-only too (got ' + on.meal.slice(0, 400) + ')');
+    t.assert(on.meal.indexOf('data-gp-delete') === -1,
+      'with no Remove on it either');
 
     /* The escape hatch: with the planner plugin OFF there is no surface to send
        the user to, so an orphaned plan row must stay removable or it is stuck on
