@@ -55,6 +55,13 @@ const OWNER = 'src/views/widgets/GearPackCore.mjs';
  *   td_gear_pack_strategy        the chosen checklist strategy
  *   htfp_pack_mode               AUTO/MANUAL hydration packing
  *
+ * …and the SIMULATOR's documents (the dashboard is a sandbox, not a view of the
+ * running trip — Core resolves each per-surface key through
+ * `gearPackStorageKey`):
+ *
+ *   td_gear_sim_checklist / _used_state / _worn_state / _packed_missing /
+ *   _plan_rows / _pack_snapshot / _pack_mode
+ *
  * `td_gear_closet` is deliberately NOT here: the closet is owned by the closet
  * layer (GearClosetPanel / appDataStore / gearClosetData), and Core only reads
  * it as a fallback. Claiming it here would make the gate wrong rather than
@@ -81,6 +88,18 @@ export const OWNED_GEAR_KEYS = [
   // checklist could not tell it from the user's own row and offered Remove.
   // Written only by GearPackCore's mutation, cleared with the trip.
   'td_gear_plan_rows',
+  // The simulator's own documents. Same keys, same owner, one surface over: the
+  // dashboard is a sandbox, and packing there must never become a row in the
+  // trip's pack. Gated for the same reason as their trip twins — a reader that
+  // opens `td_gear_sim_checklist` directly would answer with the sandbox's
+  // rows on a surface that is showing the trip's.
+  'td_gear_sim_checklist',
+  'td_gear_sim_used_state',
+  'td_gear_sim_worn_state',
+  'td_gear_sim_packed_missing',
+  'td_gear_sim_plan_rows',
+  'td_gear_sim_pack_snapshot',
+  'td_gear_sim_pack_mode',
 ];
 
 // Source roots that are feature code (mirrors the window-namespace gate).

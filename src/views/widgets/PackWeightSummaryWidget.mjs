@@ -22,7 +22,7 @@
 // this summary buckets on each item's own `weightType` field alone, so a worn
 // garment that states nothing — a Clothing `Static` layer, a base layer, socks —
 // counts as CARRY and inflates the total this card reports.
-import { _rowCountsAs } from '/js/widgets/GearPackCore.mjs';
+import { _rowCountsAs, gearPackStorageKey } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -90,7 +90,8 @@ import { _rowCountsAs } from '/js/widgets/GearPackCore.mjs';
 
   function _getPacked() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      // The surface's own checklist — Core's key rule (dashboard = simulator).
+      var raw = window.localStorage && window.localStorage.getItem(gearPackStorageKey('td_gear_checklist'));
       if (raw !== null && raw !== undefined) {
         var packedLive = JSON.parse(raw);
         // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw

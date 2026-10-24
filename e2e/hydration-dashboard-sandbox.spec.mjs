@@ -128,4 +128,67 @@ test.describe('Hydration & Nutrition: the dashboard sandbox', () => {
     expect(reverse.rows, 'and the dashboard lists none of the trip’s picks')
       .not.toContain('chosen:b_oat_porridge');
   });
+
+  /**
+   * The GEAR half of the same claim.
+   *
+   * Packing had no surface of its own: one `td_gear_checklist` held the trip's
+   * pack and the simulator's, so "Add all to pack" on the dashboard put rows in
+   * the REAL trip's gear pack and the trip then carried gear its user never
+   * packed for it. The gear store now keeps the simulator's documents
+   * (`td_gear_sim_*`) apart from the trip's — measured here with one real press
+   * in the planner and one real pack read on each surface.
+   */
+  test('gear packed in the simulator never joins the trip’s pack', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!(window.globalShellMode && window.gearPackChecklistProgress), null, { timeout: 20_000 });
+    await page.evaluate(() => {
+      localStorage.removeItem('td_gear_checklist');
+      localStorage.removeItem('td_gear_sim_checklist');
+      window.globalShellMode.set('dashboard');
+    });
+    await page.waitForTimeout(400);
+    await dismissOverlays(page);
+
+    const pickedId = await openPlannerAndPick(page);
+    expect(pickedId, 'the planner offers an add control to press').toBeTruthy();
+    await page.waitForTimeout(600);
+
+    // The card's own footer action — the control the report named.
+    const pressed = await page.evaluate(() => {
+      const btn = document.querySelector('[data-hnp-pack-all]');
+      if (!btn) return false;
+      btn.click();
+      return true;
+    });
+    expect(pressed, 'the planner offers "Add all to pack" on the dashboard').toBe(true);
+    await page.waitForTimeout(700);
+
+    const sandbox = await page.evaluate(() => ({
+      sim: Object.keys(JSON.parse(localStorage.getItem('td_gear_sim_checklist') || '{}')),
+      trip: localStorage.getItem('td_gear_checklist'),
+    }));
+    expect(sandbox.sim.length, 'the sandbox pack received the row').toBeGreaterThan(0);
+    expect(sandbox.trip, 'the trip’s gear pack was not written').toBeNull();
+
+    // Each surface answers `hasRow` from its OWN document — both directions.
+    const reverse = await page.evaluate((rows) => {
+      localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Trip only row': true }));
+      window.globalShellMode.set('deployed');
+      const bridge = window.gearPackChecklistProgress;
+      return {
+        simRowsSeenByTrip: rows.map((n) => bridge.hasRow(n)),
+        tripRowSeenByTrip: bridge.hasRow('Trip only row'),
+      };
+    }, sandbox.sim);
+    expect(reverse.simRowsSeenByTrip, 'the trip counts none of the sandbox’s rows').toEqual(
+      sandbox.sim.map(() => false));
+    expect(reverse.tripRowSeenByTrip, 'but it counts its own').toBe(true);
+
+    const back = await page.evaluate(() => {
+      window.globalShellMode.set('dashboard');
+      return { tripRowSeenByDashboard: window.gearPackChecklistProgress.hasRow('Trip only row') };
+    });
+    expect(back.tripRowSeenByDashboard, 'and the dashboard counts none of the trip’s rows').toBe(false);
+  });
 });

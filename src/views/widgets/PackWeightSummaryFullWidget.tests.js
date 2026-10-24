@@ -152,8 +152,11 @@ async function runTests() {
     // pack's classifier about what counts as worn. Both names live in Core, so
     // the invariant is still one owner per concern: the allowed import list is
     // spelled out and anything else fails.
-    t.assert(!/^\s*import\s+(?!\{ _ghostRow, _rowCountsAs, gearPackPackedExtraRows \})/m.test(mjsSrc),
-      'the only import is Core\'s (`_ghostRow` + `_rowCountsAs` + the packed-published-rows seam) — one owner each');
+    // `gearPackStorageKey` joined the list for the same reason: the card reads
+    // the checklist, and which DOCUMENT that is (the trip's or the simulator's)
+    // is Core's rule, never a literal here.
+    t.assert(!/^\s*import\s+(?!\{ _ghostRow, _rowCountsAs, gearPackPackedExtraRows, gearPackStorageKey \})/m.test(mjsSrc),
+      'the only import is Core\'s (`_ghostRow` + `_rowCountsAs` + the packed-published-rows seam + the surface key rule) — one owner each');
     t.assert(/window\.mountPackWeightSummaryFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountPackWeightSummaryFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('PackWeightSummaryFull'/.test(mjsSrc), 'WidgetRegistry.register called');

@@ -22,7 +22,7 @@
   // no reason to until its private copy of the ghost row began disagreeing with
   // the owner about `weightType`, and a placeholder packed as worn or consumable
   // was counted as carry in these very stats.
-  import { _ghostRow, _rowCountsAs, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
+  import { _ghostRow, _rowCountsAs, gearPackPackedExtraRows, gearPackStorageKey } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -189,7 +189,7 @@
     // same way the pack and weight surfaces do, so a ghost-only pack still
     // has a weight breakdown.
     try {
-      var rawGhost = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+      var rawGhost = window.localStorage && window.localStorage.getItem(gearPackStorageKey('td_gear_packed_missing'));
       if (rawGhost) {
         var ghosts = JSON.parse(rawGhost) || {};
         for (var gk in ghosts) {
@@ -222,7 +222,8 @@
 
   function _getPacked() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      // The surface's own checklist — Core's key rule (dashboard = simulator).
+      var raw = window.localStorage && window.localStorage.getItem(gearPackStorageKey('td_gear_checklist'));
       if (raw !== null && raw !== undefined) {
         var packedLive = JSON.parse(raw);
         // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw

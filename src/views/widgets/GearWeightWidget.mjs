@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, _isCarryItem, _rowCountsAs, gearResolvedWeight, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, gearResolvedWeight, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -177,7 +177,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
   function _getPacked() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      // The surface's own checklist (the simulator's own document on the
+      // dashboard) — the key rule is Core's, never a literal here.
+      var raw = window.localStorage && window.localStorage.getItem(gearPackStorageKey('td_gear_checklist'));
       if (raw !== null && raw !== undefined) {
         var packedLive = JSON.parse(raw);
         // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw

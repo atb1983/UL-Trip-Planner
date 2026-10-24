@@ -21,7 +21,7 @@
 // gearPackChecklistProgress counts; _packedKeySet / _packedKeyHas are the
 // canonical packed lookup (an item packed under its emoji/case twin must read
 // packed here too).
-import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPackedExtraRows, _catOfItem, _catOrder, _catKey, _catColor } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPackedExtraRows, gearPackStorageKey, _catOfItem, _catOrder, _catKey, _catColor } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -115,7 +115,8 @@ import { _getGearItems, _getGhostPacked, _checklistPresentSet, _normGearName, _p
 
   function _getPacked() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      // The surface's own checklist — Core's key rule (dashboard = simulator).
+      var raw = window.localStorage && window.localStorage.getItem(gearPackStorageKey('td_gear_checklist'));
       if (raw !== null && raw !== undefined) {
         var packedLive = JSON.parse(raw);
         // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw

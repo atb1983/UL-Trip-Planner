@@ -3396,8 +3396,11 @@
         ? _t('panel.hydrationNutrition.inPack', 'In pack')
         : _t('panel.hydrationNutrition.toPack', 'Add to pack');
       var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
-      // The simulator has no checklist to write: its rows are what the scenario
-      // WOULD carry, so they state the amount and nothing else.
+      // The simulator's rows state what the scenario WOULD carry: the amount and
+      // nothing else. The dashboard now HAS a pack of its own (the gear store
+      // keeps the simulator's documents separate from the trip's), but these
+      // rows are the scenario's projection, not entries the user placed — the
+      // card's "Add all to pack" is what writes them, into the sandbox pack.
 var packBtn = (_packAvailable() && packWritable)
 ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"'
           + ' data-hnp-pack-row="' + _esc(String(row.name || '')) + '"'
@@ -3588,18 +3591,21 @@ function _packOpenHtml() {
       // "present" against a row nobody is being shown.
       var rows = _adjustedDerivedRows(planRows);
       if (!rows) return null;
-      // DASHBOARD / SIMULATOR: there is no created trip, so no checklist to
-      // keep in step — but the scenario still needs to SAY what it would carry
-      // (user request: "dashboard mode with simulator. we still need to show the
-      // water, electrolites, pet water and food if applicable"). The rows are
-      // read-only: no pack toggle, no steppers, no mode.
+      // DASHBOARD / SIMULATOR: there is no created trip — but the scenario still
+      // needs to SAY what it would carry (user request: "dashboard mode with
+      // simulator. we still need to show the water, electrolites, pet water and
+      // food if applicable"). The rows are read-only: no pack toggle, no
+      // steppers. What they describe is the SIMULATOR's pack (the gear store
+      // resolves every pack key per surface), so the card's footer action lands
+      // in the sandbox and the trip never inherits it.
       if (!_hasTrip()) {
         var simRows = _carryRowsForDisplay(rows);
         if (!simRows.length) return null;
         // The MODE is the pack's own setting, so this surface states it too
-        // (user request). The rows above stay read-only — a scenario has no
-        // checklist to keep in step — but the switch is about the checklist the
-        // dashboard's Gear Pack widget holds, not about this scenario.
+        // (user request). The rows above stay read-only — the scenario's rows
+        // are the plan's projection — but the switch is about the checklist the
+        // dashboard's Gear Pack widget holds, which on this surface is the
+        // SIMULATOR's own document (`td_gear_sim_*`), never the trip's.
         var simBridge = _packBridge();
         return {
           html: '<div class="hnp-sec" data-hnp-sec="pack">'
