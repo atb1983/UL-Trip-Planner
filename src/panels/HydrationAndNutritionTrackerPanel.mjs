@@ -2973,9 +2973,11 @@
           '<span class="hnp-progress-fill" style="--hnp-pct:' + fill + '%"></span>' +
         '</div>' +
         '<div class="hnp-progress-meta">' +
+          meta + ' ' +
           '<span class="hnp-progress-pct">' + pct + '%</span>' +
           '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
         '</div>';
+      meta = '';
     }
     var h = progress + _waterProgressHtml();
     // ONE pack read per paint: the mode governs the rows below (AUTO locks the
