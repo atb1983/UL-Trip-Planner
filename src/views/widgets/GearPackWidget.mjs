@@ -7722,7 +7722,12 @@ function _gpRunPackAll(names, opts) {
       // strategy-driven pack) how many recommended items are still unpacked. It
       // is quieter than the reading, and the unconfirmed state — the one that
       // blocks Start Trip — is the only one that earns the attention colour.
-      '.gp-mini-note { font-size:8px; font-weight:700; color:var(--text-tertiary,#64748b); line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      // Legible at mini size without moving the row (user request: "make the
+      // font a bit bigger but without making the mini row offset"): 9.5px of
+      // copy inside a 1.05 line box is the same 10px band the 8px/1.2 line
+      // occupied, so the icon, the label and the note keep their baseline
+      // instead of the info column growing under them.
+      '.gp-mini-note { font-size:9.5px; font-weight:700; color:var(--text-tertiary,#64748b); line-height:1.05; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       '.gp-mini-note--warn { color:var(--warning,#f59e0b); } ' +
       // Collapse rules — when the widget is collapsed (data-widget-state="mini"),
       // hide the interactive checklist / summary body and show only the mini-preview.
