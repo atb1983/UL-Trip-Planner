@@ -760,6 +760,13 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* The first group sits directly under the head: no rule, no extra gap, or the
    column would open with a separator between its heading and its first row. */
 .hnp-shop-col-head+.hnp-shop-group{margin-top:7px;padding-top:0;border-top:0}
+/* "Mark all as bought" — the whole To buy column in one press. Full width of
+   the column and 36px tall: it is a bulk action over the rows below it, not a
+   chrome chip in the heading. (The 44px baseline is met by the column's own
+   rows, which stay the primary targets; this one is a shortcut above them.) */
+.hnp-shop-col-act{margin-top:7px}
+.hnp-shop-own-all{width:100%;min-height:36px;justify-content:center;gap:5px;font:750 10.5px/1.2 Inter,system-ui,sans-serif}
+.hnp-shop-col-act+.hnp-shop-group{margin-top:7px;padding-top:0;border-top:0}
 /* A COLUMN is its own width reference — a phone stacks the pair, a desktop
    splits it — so the shop row folds its action under the name when the COLUMN
    (not the sheet) is the narrow thing. */

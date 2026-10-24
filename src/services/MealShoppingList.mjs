@@ -20,9 +20,12 @@
  * only what IT knows (the locale-aware meal names and ingredient lines, and the
  * store's per-trip maps).
  *
- * NOTHING HERE RENDERS AND NOTHING HERE STORES. Aisles, grouping, the panel's
- * markup, the "I own this" writes — all of that belongs to the caller. This
- * module is pure: same inputs, same rows, no `window`, no storage.
+ * NOTHING HERE RENDERS AND NOTHING HERE STORES. The panel's markup, the "I own
+ * this" writes, the aisle NAMES (they are translated) — all of that belongs to
+ * the caller. This module is pure: same inputs, same rows, no `window`, no
+ * storage. It does own which aisle an item belongs to (`aisleOf`), because the
+ * panel groups by aisle and the dashboard lists the same items under an icon:
+ * two classifiers would draw two answers for one bottle of oil.
  *
  * The two functions the callers share beyond the list itself are the ingredient
  * line reader and its formatter. `parseIngredient` is also the shape the
@@ -191,4 +194,51 @@ export function countToBuy(items, pantry) {
     if (it && it.key && shelf[it.key]) owned++;
   }
   return { total: list.length, toBuy: list.length - owned, owned: owned };
+}
+
+// ── Aisles ────────────────────────────────────────────────────────────────
+// Which aisle of the shop an ingredient line belongs to, and the glyph that
+// stands for it. The panel groups the list by aisle and the dashboard lists
+// the same items with an icon, so the classification lives here: "oats is dry
+// goods" must not be answered twice, and a new rule reaches both surfaces.
+//
+// The NAME of each aisle is NOT here — it is translated, and translating
+// belongs to whichever caller paints it.
+
+/** The order a shopper walks the shop in. */
+export var AISLE_ORDER = ['produce', 'protein', 'dairy', 'bakery', 'pantry', 'other'];
+
+/** Decorative glyph per aisle (`other` is also the fallback). */
+export var AISLE_ICON = {
+  produce: '\u{1F96C}',
+  protein: '\u{1F357}',
+  dairy: '\u{1F9C0}',
+  bakery: '\u{1F956}',
+  pantry: '\u{1F96B}',
+  other: '\u{1F6D2}',
+};
+
+// First match wins, in the order the words are most specific (a "pepper" is
+// produce before it is a spice) — the rule list is the whole classifier, and a
+// line that matches nothing is "other" rather than guessed at.
+var AISLE_RULES = [
+  ['produce', /apple|banana|berr|carrot|onion|garlic|lettuce|spinach|tomato|potato|lemon|lime|pepper|avocado|fruit|veg|mushroom|cucumber|herb/],
+  ['protein', /tuna|chicken|beef|pork|jerky|sausage|salmon|fish|egg|tofu|beans|lentil|chickpea/],
+  ['dairy', /milk|cheese|yogurt|yoghurt|butter|cream/],
+  ['bakery', /bread|tortilla|wrap|bagel|pita|bun|cracker/],
+  ['pantry', /rice|pasta|oat|couscous|noodle|nut|seed|honey|oil|sauce|spice|flour|sugar|miso|chia|coconut|chocolate|coffee|tea|salt|stock|powder/],
+];
+
+/**
+ * The aisle an ingredient line is bought in — always one of `AISLE_ORDER`.
+ *
+ * @param {string} label — the item's name as the list states it ("210 g oats")
+ * @returns {string} aisle key
+ */
+export function aisleOf(label) {
+  var text = String(label || '').toLowerCase();
+  for (var i = 0; i < AISLE_RULES.length; i++) {
+    if (AISLE_RULES[i][1].test(text)) return AISLE_RULES[i][0];
+  }
+  return 'other';
 }

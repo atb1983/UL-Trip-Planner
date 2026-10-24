@@ -203,6 +203,11 @@ function loadPanel(opts) {
       fmtQty: sb.fmtQty,
       deriveShoppingItems: sb.deriveShoppingItems,
       countToBuy: sb.countToBuy,
+      // The aisle classifier and its glyphs are the service's too: the panel
+      // groups by them and the dashboard lists the same items under them.
+      aisleOf: sb.aisleOf,
+      AISLE_ICON: sb.AISLE_ICON,
+      AISLE_ORDER: sb.AISLE_ORDER,
     };
   }
   vm.runInContext(MJS_SRC, sb, { filename: 'HydrationAndNutritionTrackerPanel.mjs' });
@@ -2785,6 +2790,50 @@ tester.group('an owned item can be put back on the list', (t) => {
     'the pressed control clears the pantry flag (writes: ' + JSON.stringify(writes) + ')');
 });
 
+tester.group('“Mark all as bought” takes the whole To buy column in one press', (t) => {
+  // User request: "lets have a mark all as bought" on the To buy column head.
+  // The write is the ⋯ menu's own handler (`data-hnp-buy-all`) — one bulk
+  // action, two places it can be reached from, never two implementations.
+  const writes = [];
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  store.getPantry = () => ({});
+  store.setPantryItem = (trip, key, on) => { writes.push([key, on]); return true; };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const shop = shopCardOf(api);
+  const buyCol = shop.slice(shop.indexOf('data-hnp-shop-col="buy"'), shop.indexOf('data-hnp-shop-col="have"'));
+  t.assert(/class="hnp-shop-col-act"><button[^>]*data-hnp-buy-all="1"/.test(buyCol),
+    'the bulk action sits in the To buy column, above the rows it moves');
+  t.assert(buyCol.indexOf('Mark all as bought') !== -1,
+    'and it says what it does, in words');
+  t.assert(/aria-label="Mark all 2 items as bought"/.test(buyCol),
+    'its accessible name states how many rows it takes');
+  t.assert(shop.indexOf('data-hnp-shop-col="have"') !== -1
+    && shop.slice(shop.indexOf('data-hnp-shop-col="have"')).indexOf('data-hnp-buy-all') === -1,
+    'only the column with something to buy offers it');
+
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-buy-all]' ? {} : null) } });
+  t.assert(writes.length === 2 && writes.every((w) => w[1] === true),
+    'one press marks every missing item as owned (writes: ' + JSON.stringify(writes) + ')');
+
+  // A single row is already one press away through its own “I own this”, so
+  // the bulk control would be that same write twice.
+  const single = mkRichLibrary({});
+  single.getSelection = () => ({ u_1: 1 });
+  single.getPantry = () => ({ almonds: true });
+  const singleShop = shopCardOf(loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: single, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  }).api);
+  t.assert(singleShop.indexOf('hnp-shop-col-act') === -1,
+    'and a column of one row leaves it to that row\u2019s own button');
+});
+
 tester.group('a long library: one search, no cap, import/export in the toolbar', (t) => {
   const meals = [];
   for (let i = 0; i < 10; i++) {
@@ -3533,9 +3582,14 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
 
     const auto = mkStrip({ mode: 'AUTO', total: 3, present: 3, packed: 1, added: true });
     t.assert(auto.section.indexOf('Carried with the pack') !== -1, 'the section paints on the picks card');
-    t.assert(auto.section.indexOf('Water Carry') !== -1 && auto.section.indexOf('Food Rations') !== -1
+    t.assert(auto.section.indexOf('Water Carry') !== -1
       && auto.section.indexOf('Electrolyte Tabs') !== -1,
       'naming the rows the plan derives, one row each in the meal rows\u2019 frame (got ' + auto.section.slice(0, 500) + ')');
+    // Food is the MEALS\u2019 section (user request: "hide [Food Rations] as this
+    // is the meal\u2019s section"). The row is still the pack\u2019s when the day is
+    // short \u2014 the meals\u2019 own note says so \u2014 it just is not listed twice.
+    t.assert(auto.section.indexOf('Food Rations') === -1,
+      'and leaving the aggregate Food Rations row to the meals section');
     t.assert(/class="hnp-row hnp-row--pack is-auto"/.test(auto.section) && /class="hnp-row-name">Water Carry</.test(auto.section),
       'as `.hnp-row` rows: icon, name, then the amount in the acts slot \u2014 the same anatomy as a pick');
     t.assert(/class="hnp-pack-adj-val">1\.0 L</.test(auto.section),
@@ -3561,8 +3615,8 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(/class="hnp-pack-chip is-auto"/.test(auto.html), 'the label still states the mode');
     t.assert(auto.section.indexOf('data-hnp-open-pack') !== -1,
       'the section still offers the way to SEE the list it is a verdict about');
-    t.assert(seen[0] && seen[0].length === 3 && seen[0][0].name === 'Water Carry 1.0L',
-      'the rows reach the OWNER, never a local count');
+    t.assert(seen[0] && seen[0].length === 2 && seen[0][0].name === 'Water Carry 1.0L',
+      'the rows it shows reach the OWNER, never a local count');
 
     // MANUAL is the user\u2019s own list: state both numbers instead of claiming
     // the plan added rows it did not.
@@ -3626,8 +3680,10 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     off.api.mount(offSlot);
     // User request: "if no gear manager, we still need to display the
     // hidratation, electrolites, food for the pet companion etc." The ROWS are
-    // the trip's, so they stay — read-only, because there is no checklist to
-    // write a toggle or a stepper to.
+    // the trip's, so they stay — and with no AUTO sync to own their amounts the
+    // card is MANUAL by definition (user request: "if no gear manager we should
+    // assume manual mode by default"), so the rows carry the same −/+ the meal
+    // rows do ("unify the rows … the - and + buttons are missing").
     const offSec = packSec(offSlot._html);
     t.assert(offSec !== '', 'plugin off → the carried rows are still shown');
     t.assert(offSec.indexOf('What this trip carries') !== -1,
@@ -3635,7 +3691,10 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(offSec.indexOf('Water Carry') !== -1, 'with the water row in it');
     t.assert(offSlot._html.indexOf('hnp-pack-chip') === -1, 'and no pack-sync chip');
     t.assert(offSlot._html.indexOf('data-hnp-pack') === -1, 'and no pack control on any row');
-    t.assert(offSlot._html.indexOf('data-hnp-adj') === -1, 'and no stepper either');
+    t.assert(offSec.indexOf('data-hnp-adj="water"') !== -1 && /class="hnp-step hnp-pack-adj-btn"/.test(offSec),
+      'the amounts are the user\u2019s (MANUAL by default), so each row carries the meal rows\u2019 steppers');
+    t.assert(offSec.indexOf('hnp-row-wand') === -1 && offSec.indexOf(' is-auto') === -1,
+      'and none of them is marked as the plan\u2019s recommendation');
     t.assert(offSlot._html.indexOf('See My Gear Pack') === -1, 'and no door into the pack');
   });
 
@@ -3966,9 +4025,14 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const html = manual.api.getContent();
     t.assert(html.indexOf('Adjust before adding') === -1,
       'the "Adjust before adding" caption is gone (user request): the steppers state what they move');
-    t.assert(html.indexOf('data-hnp-adj="water"') !== -1 && html.indexOf('data-hnp-adj="food"') !== -1
-      && html.indexOf('data-hnp-adj="tabs"') !== -1, 'with one stepper per row the user chooses');
-    t.assert(html.indexOf('2.8 L') !== -1 && html.indexOf('0.76 kg') !== -1 && html.indexOf('5 tabs') !== -1,
+    t.assert(html.indexOf('data-hnp-adj="water"') !== -1 && html.indexOf('data-hnp-adj="tabs"') !== -1,
+      'with one stepper per row the user chooses');
+    // Food is the meals\u2019 subject (user request: "hide [Food Rations] as this
+    // is the meal\u2019s section"), so it is the one row with no stepper here —
+    // its amount belongs to the meals\u2019 own shortfall note.
+    t.assert(html.indexOf('data-hnp-adj="food"') === -1 && html.indexOf('0.76 kg') === -1,
+      'and no Food Rations row, whose section is the meals\u2019 above it');
+    t.assert(html.indexOf('2.8 L') !== -1 && html.indexOf('5 tabs') !== -1,
       'showing the amounts the plan computed (got ' + packSec(html).slice(0, 500) + ')');
     t.assert(html.indexOf('aria-label="Increase Water Carry"') !== -1
       && html.indexOf('aria-label="Decrease Electrolyte Tabs"') !== -1,

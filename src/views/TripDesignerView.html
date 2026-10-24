@@ -8131,8 +8131,20 @@
        `GearKit.triggerBadgesHtml(badges, 'td-fc')` — the markup is generated,
        so these rules are the only place the two surfaces could have drifted
        apart. Tints arrive as inline background/border from the badge colour. */
-    #td-detail-conditions {
+    /* The strip and the TITLE over it form one block (user request: "add a
+       title label saying 'Important info about the trip' or something
+       similar"). The block — not the strip — carries the gap to the field
+       above, and the title reuses the section's own .td-field-label caption so
+       it reads as a peer of "Trip Name" / "Additional description" rather than
+       as a new kind of heading. tdRefreshDetailConditions toggles the block's
+       `hidden` with the strip's contents, because a title over an empty strip
+       would name nothing. */
+    .td-detail-cond-block {
       margin-top: 8px;
+    }
+
+    #td-detail-conditions {
+      margin-top: 0;
     }
 
     .td-fc-strip {

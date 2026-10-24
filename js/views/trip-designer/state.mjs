@@ -574,7 +574,16 @@ globalThis.DETAILS_TEMPLATE = `
            popover that used to sit above this strip are GONE (user request):
            the strip already states the same rows, so the popover was a second
            home for one answer. -->
-      <div class="td-fc-strip td-detail-conditions" id="td-detail-conditions" aria-label="Conditions" data-i18n-aria-label="designer.env.band.conditions"></div>
+      <!-- The strip's TITLE (user request: "add a title label saying 'Important
+           info about the trip' or something similar"). The block carries the
+           label AND the strip so ONE hidden attribute retires both: an empty
+           strip already collapses through its own :empty rule, and a title
+           left over an empty box would name nothing. tdRefreshDetailConditions
+           owns that toggle (it is the one writer of the strip's contents). -->
+      <div class="td-detail-cond-block" id="td-detail-cond-block" hidden>
+        <span class="td-field-label" data-i18n="designer.details.conditionsTitle">Important info about the trip</span>
+        <div class="td-fc-strip td-detail-conditions" id="td-detail-conditions" aria-label="Conditions" data-i18n-aria-label="designer.env.band.conditions"></div>
+      </div>
     </div>
   </section>
   `;
