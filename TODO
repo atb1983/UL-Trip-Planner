@@ -26,10 +26,10 @@ as they are redundent.  perhaps the <div class="hnp-sec-head"><span class="hnp-s
 
 
 
-- rename this to Crew and allow to add a new case 1 person + 1 pet. <button type="button" class="sim-param-pill" id="hnp-pill-people" data-hnp-pill="people" aria-haspopup="true" aria-expanded="false" aria-controls="hnp-picker-people"><span class="pill-ico" aria-hidden="true">👥</span><span class="pill-lbl">People:</span><span class="pill-val" id="hnp-pill-people-val">1 person</span><span class="pill-caret" aria-hidden="true">▼</span></button>
-- ON this trip card shouldn´t show pet food if no pet ocmpanion is coming to the trip
-- make sure if gear manager plugin is disable we don´t show  anythign related to ´packing´
-- Move the cooking help button to to hero banner , put it to the left of the the + Add meal button. and make the conent to be a dialog or popover
+- [x] rename this to Crew and allow to add a new case 1 person + 1 pet. <button type="button" class="sim-param-pill" id="hnp-pill-people" data-hnp-pill="people" aria-haspopup="true" aria-expanded="false" aria-controls="hnp-picker-people"><span class="pill-ico" aria-hidden="true">👥</span><span class="pill-lbl">People:</span><span class="pill-val" id="hnp-pill-people-val">1 person</span><span class="pill-caret" aria-hidden="true">▼</span></button>
+- [x] ON this trip card shouldn´t show pet food if no pet ocmpanion is coming to the trip
+- [x] make sure if gear manager plugin is disable we don´t show  anythign related to ´packing´
+- [x] Move the cooking help button to to hero banner , put it to the left of the the + Add meal button. and make the conent to be a dialog or popover
 - tapping here <button type="button" role="tab" class="rail-tab" data-tab="hydration-and-nutrition" aria-selected="false" tabindex="-1" aria-label="Hydration &amp; Nutrition" data-i18n-aria-label="sidebar.tab.hydration-and-nutrition">
         <span class="rail-icon-wrap">
           <span aria-hidden="true">🍽️</span>
