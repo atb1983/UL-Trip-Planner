@@ -774,7 +774,13 @@
    * names this bucket, but the panel needs the literal: with no trip it is the
    * ONE bucket, and the created-trip migration moves out of it.
    */
+  // The trip-less bucket a REAL surface (the panel with no trip yet) shares,
+  // and the ONE bucket a created trip adopts its work out of. The dashboard does
+  // NOT live here: it is the simulator and owns `_simKey()` below, so its picks
+  // can never be adopted into a trip (user report: "if adding meals in the
+  // dashboard mode, I see them in the active trip mode as well").
   var MOCK_TRIP_KEY = 'draft:current';
+  var SIM_TRIP_KEY = 'sim:current';
 
   /**
    * The key for THIS surface's meal state.
@@ -785,6 +791,17 @@
    * deliberately allows. A fingerprint only makes sense for a trip that
    * exists — which is exactly what `_hasTrip()` asks.
    */
+  /**
+   * The SIMULATOR's bucket — read from the store's ONE declaration, so the
+   * panel, the compact card, the full widget and the rail badge cannot name
+   * different keys for the dashboard's sandbox.
+   */
+  function _simKey() {
+    var M = _meals();
+    if (M && typeof M.DASHBOARD_TRIP_KEY === 'string' && M.DASHBOARD_TRIP_KEY) return M.DASHBOARD_TRIP_KEY;
+    return SIM_TRIP_KEY;
+  }
+
   function _tripKey() {
     var M = _meals();
     // THE SURFACE DECIDES FIRST. `surfaceTripKey` is the store's rule for "which
@@ -793,7 +810,7 @@
     // simulator's numbers beside the trip's picks. The dashboard is the
     // simulated surface (`_dashboardSurface`), so its bucket is the simulated
     // one; the store's rule only speaks for surfaces that have a real trip.
-    if (_dashboardSurface()) return MOCK_TRIP_KEY;
+    if (_dashboardSurface()) return _simKey();
     // The bucket rule is the STORE's (`surfaceTripKey`): the compact card and
     // its full widget name the same bucket, so a pick made here cannot be
     // invisible there. Older stores (and the panel's test doubles) only have
@@ -820,7 +837,11 @@
     var M = _meals();
     if (!M || typeof M.adoptTrip !== 'function') return false;
     var to = _tripKey();
-    if (to === MOCK_TRIP_KEY) return false;
+    // Only a REAL trip adopts, and only the pre-trip bucket moves into it. The
+    // dashboard's simulator bucket is a scenario, not a rehearsal: a trip must
+    // never inherit it (the guard reads the key, not the mode, so a stale mode
+    // global cannot turn a sandbox into a trip's list).
+    if (to === MOCK_TRIP_KEY || to === _simKey()) return false;
     var moved = false;
     try { moved = withStore(function () { return M.adoptTrip(MOCK_TRIP_KEY, to); }); } catch (_) { moved = false; }
     return !!moved;

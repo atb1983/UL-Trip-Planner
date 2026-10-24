@@ -392,6 +392,67 @@ tester.group('the dashboard is the simulator; the Active Trip keeps the trip it 
     'no stated surface means the trip (a panel mounted outside the shell)');
 });
 
+tester.group('the dashboard\u2019s planner owns the SIMULATOR bucket', (t) => {
+  // The dashboard shared the trip-less bucket, and the first created trip ADOPTS
+  // that bucket — so a sandbox meal appeared in the user's real trip (user
+  // report: "if adding meals in the dashboard mode, I see them in the active
+  // trip mode as well"). The bucket is the store's answer, so this pins which
+  // key the panel ASKS for on each surface.
+  const askedKeys = [];
+  const store = mkMealLibrary({
+    DASHBOARD_TRIP_KEY: 'sim:current',
+    getSelection(k) { askedKeys.push(k); return {}; },
+  });
+  const mountWith = (mode) => {
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store,
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalShellMode: { currentMode: mode },
+      },
+    });
+    api.mount(mkSlot());
+  };
+
+  askedKeys.length = 0;
+  mountWith('dashboard');
+  const dashKeys = askedKeys.slice();
+  t.assert(dashKeys.length > 0 && dashKeys.every((k) => k === 'sim:current'),
+    'the dashboard reads the simulator bucket (asked: ' + JSON.stringify(dashKeys) + ')');
+
+  askedKeys.length = 0;
+  mountWith('deployed');
+  const tripKeys = askedKeys.slice();
+  t.assert(tripKeys.length > 0 && tripKeys.every((k) => k === 'trip:1'),
+    'the Active Trip reads the trip\u2019s own bucket (asked: ' + JSON.stringify(tripKeys) + ')');
+
+  // An older store (or a test double) that does not declare the key still gets
+  // the simulator's own bucket rather than the pre-trip one, so the panel can
+  // never fall back into the bucket a created trip adopts.
+  const legacy = mkMealLibrary({ getSelection() { return {}; } });
+  delete legacy.DASHBOARD_TRIP_KEY;
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: legacy,
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled() { return true; },
+      globalShellMode: { currentMode: 'dashboard' },
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = String(slot.innerHTML);
+  // The pick row's own add control carries the bucket through the write; the
+  // read is what proves the bucket, and `adoptTrip` must not be reachable for it.
+  t.assert(html.indexOf('data-hnp-sim=') !== -1,
+    'a store without the declared key still opens the simulator (not the trip)');
+});
+
 tester.group('no trip: the simulator derives a live plan from its own scenario', (t) => {
   const scenarios = [];
   const plans = [];

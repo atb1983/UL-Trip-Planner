@@ -440,15 +440,55 @@ export function hasSurfaceTrip(draft) {
 }
 
 /**
+ * The SIMULATOR's bucket — the dashboard's sandbox, and nobody else's.
+ *
+ * The dashboard is where scenarios are explored; the Active Trip is the trip
+ * that is running. Both used to write `draft:current` when no trip existed, and
+ * the first created trip ADOPTS that bucket (`adoptTrip`), so a meal picked in
+ * the simulator turned up in the user's real trip the moment they created one
+ * (user report: "if adding meals in the dashboard mode, I see them in the
+ * active trip mode as well"). A separate key is what makes the two answers two
+ * answers rather than one bucket read by two surfaces.
+ *
+ * Deliberately NOT migrated from `draft:current`: that bucket is also the
+ * pre-trip plan a user builds on the panel, and moving it here would push a
+ * real plan into the sandbox — the same mixing, in the other direction. The
+ * sandbox starts empty instead; the legacy picks stay where their own surfaces
+ * already read them.
+ */
+export const DASHBOARD_TRIP_KEY = 'sim:current';
+
+/**
+ * Is the surface asking the DASHBOARD (the simulator)?
+ *
+ * ONE test, read by the bucket rule below, so every caller of
+ * `surfaceTripKey` — the panel, the compact card, the full widget, the plan
+ * brief and the rail badge — agrees without each carrying its own mode check.
+ * Only an EXPLICIT dashboard mode counts: a surface that states no mode (a
+ * panel mounted outside the shell, a Node suite) keeps the trip semantics,
+ * because "which trip am I planning for" is not a question a missing global
+ * may answer.
+ */
+export function isDashboardSurface() {
+  try {
+    return !!(typeof window !== 'undefined' && window.globalShellMode
+      && window.globalShellMode.currentMode === 'dashboard');
+  } catch (_) { return false; }
+}
+
+/**
  * The key THIS surface's meal state lives under.
  *
- * A created trip keeps its own identity (`mealTripKey`); anything else is the
- * ONE trip-less bucket every surface shares, which is also the bucket a created
- * trip adopts its work out of. Never the draft's fingerprint for a draft the
- * user has not created: typing a destination would move the picks they were
- * just making.
+ * Three answers, in this order:
+ *   - the DASHBOARD is the simulator → its own bucket (`DASHBOARD_TRIP_KEY`);
+ *   - a created trip keeps its own identity (`mealTripKey`);
+ *   - anything else is the ONE trip-less bucket every real surface shares,
+ *     which is also the bucket a created trip adopts its work out of. Never
+ *     the draft's fingerprint for a draft the user has not created: typing a
+ *     destination would move the picks they were just making.
  */
 export function surfaceTripKey(draft) {
+  if (isDashboardSurface()) return DASHBOARD_TRIP_KEY;
   var d = draft && typeof draft === 'object' ? draft : {};
   return hasSurfaceTrip(d) ? mealTripKey(d) : 'draft:current';
 }
@@ -921,6 +961,7 @@ export function resetLibrary() {
 }
 
 export default {
+  DASHBOARD_TRIP_KEY,
   MEAL_LIBRARY_KEY,
   MEAL_LIBRARY_VERSION,
   addExtra,
@@ -934,6 +975,7 @@ export default {
   getExtras,
   getPantry,
   getSelection,
+  isDashboardSurface,
   isDismissed,
   isFavorite,
   listLibrary,
