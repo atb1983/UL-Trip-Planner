@@ -2817,7 +2817,7 @@
         '</button>';
       }
       h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
-        '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals')) +
+        '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
       '</button>';
     }
     // No actions, no strip: an empty footer would still draw its top border.
@@ -6038,7 +6038,7 @@
         // native confirmation prompt (AGENTS.md §5.3).
         if (typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
-            title: _t('panel.hydrationNutrition.clearTitle', 'Clear this trip’s meals?'),
+            title: _t('panel.hydrationNutrition.clearTitle', 'Reset?'),
             message: _t('panel.hydrationNutrition.clearMessage', 'This removes the meals picked for this trip, its shopping list, the water and food it put on your gear checklist and the items you marked as already owned. Your own meals stay in the library.'),
             confirmLabel: _t('panel.hydrationNutrition.clearTrip', 'Clear this trip’s meals'),
             cancelLabel: _t('panel.hydrationNutrition.cancel', 'Cancel'),

@@ -426,7 +426,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // It ASKS first: the shared danger dialog, not a silent wipe.
     await clearBtn.click();
     await expect(page.locator('#gconfirm-overlay')).toBeVisible();
-    await expect(page.locator('#gconfirm-title')).toHaveText('Clear this trip’s meals?');
+    await expect(page.locator('#gconfirm-title')).toHaveText('Reset?');
     await page.locator('#gconfirm-cancel-btn').click();
     await expect(page.locator('#gconfirm-overlay')).toHaveCount(0);
     await expect(chosen.locator('.hnp-row--pick')).not.toHaveCount(0);
