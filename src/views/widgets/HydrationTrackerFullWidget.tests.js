@@ -397,11 +397,18 @@ function assert(condition, message) {
   function mountDash(doc, opts) {
     opts = opts || {};
     const opened = [];
+    // The store's announcements arrive on WINDOW events. Collected here so a
+    // test can fire one at a card that has been torn down (the rail reuses one
+    // body element for every panel, which is exactly how a stale listener ends
+    // up painting over the panel that replaced it).
+    const winListeners = {};
     const w = Object.assign({}, window, {
       localStorage: {
         getItem: (k) => (doc && k === 'td_meal_library' ? JSON.stringify(doc) : null),
         setItem: () => {},
       },
+      addEventListener(type, fn) { winListeners[type] = fn; },
+      removeEventListener(type) { delete winListeners[type]; },
       globalShowPanel(id) { opened.push(id); return true; },
       MealPlanner: {
         deriveMealPlan() {
@@ -426,7 +433,12 @@ function assert(condition, message) {
     };
     sb.window.mountHydrationTrackerFull(slot, {});
     if (opts.click) listeners.click({ target: { closest: (sel) => (sel === '[data-htfp-meals-panel]' ? {} : null) }, stopPropagation() {} });
-    return { html: markup, opened };
+    return {
+      get html() { return markup; },
+      opened,
+      cleanup() { if (typeof slot.__htfpCleanup === 'function') slot.__htfpCleanup(); },
+      announce() { if (typeof winListeners['td:meals-changed'] === 'function') winListeners['td:meals-changed']({}); },
+    };
   }
 
   const planned = mountDash(mealDoc());
@@ -457,6 +469,21 @@ function assert(condition, message) {
   const opened = mountDash(mealDoc(), { click: true });
   assert(opened.opened[0] === 'hydration-and-nutrition',
     'the CTA opens the meal planner panel (got ' + JSON.stringify(opened.opened) + ')');
+
+  // A STALE MOUNT MUST NOT PAINT. The rail mounts every panel into ONE body
+  // element, so a card listener left behind after a swap repaints the card over
+  // the panel on screen — measured in the app: the planner's first pick
+  // announced `td:meals-changed`, this card answered, and "Add best" looked like
+  // it closed the planner.
+  const live = mountDash(mealDoc());
+  live.announce();
+  assert(live.html.indexOf('Meal Planner') !== -1,
+    'an announcement repaints the card while it is still mounted');
+  live.cleanup();
+  const frozen = live.html;
+  live.announce();
+  assert(live.html === frozen,
+    'and a torn-down card never paints again — the sheet belongs to the next panel');
 
   // Empty library: the sections say so instead of showing a measured zero.
   const empty = mountDash(null);

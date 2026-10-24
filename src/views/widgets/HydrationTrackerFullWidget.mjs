@@ -1021,7 +1021,16 @@
    */
   function _mountDashboardBody(slotEl, props) {
     props = props || {};
+    // LIVE FLAG. The rail reuses ONE body element for every panel it mounts, so
+    // a store listener left behind by a previous mount does not paint into a
+    // detached node — it paints into whatever panel is on screen now (measured:
+    // the planner's first pick dispatched `td:meals-changed`, this card's
+    // listener answered, and the sheet showed the card instead of the planner,
+    // reading as "Add best closes the planner"). `__htfpCleanup` clears it, so
+    // the guard also covers a teardown that arrives with no slot argument.
+    slotEl.__htfpLive = true;
     var paint = function () {
+      if (slotEl.__htfpLive !== true) return;
       var meals = _dashboardMeals(_mealDraft());
       slotEl.innerHTML = '<style>' + CSS + '</style>' + _dashboardHtml(meals);
     };
@@ -1044,6 +1053,7 @@
       document.addEventListener('td:hydration-changed', repaint);
     }
     slotEl.__htfpCleanup = function () {
+      slotEl.__htfpLive = false;
       slotEl.removeEventListener('click', onClick);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', repaint);
