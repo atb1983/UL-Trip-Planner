@@ -3836,7 +3836,16 @@ function _gpRunPackAll(names, opts) {
         var _mlIt = allItems[_mli];
         if (!_mlIt) continue;
         var _mlName = _mlIt._name || _mlIt.name || _mlIt.item || '';
-        if (!_mlName || !_packedKeyHas(_manualPresent, _mlName)) continue;
+        if (!_mlName) continue;
+        // A MERGED GHOST IS PACKED BY DEFINITION (`td_gear_packed_missing` means
+        // "packed and not in your closet"), and the merge above already dropped
+        // the ones the checklist explicitly unticked. Narrowing it away here
+        // because the checklist map is SILENT about the name is the exact vanish
+        // the merge exists to prevent — a plan-added placeholder the user can see
+        // in their pack disappeared from a MANUAL list (user report: the packed
+        // plan row "is not updated. and I keep seeing …"). Non-ghost rows still
+        // need a checklist entry: manual mode is the user's own list.
+        if (!_mlIt._ghost && !_packedKeyHas(_manualPresent, _mlName)) continue;
         _manualItems.push(_mlIt);
       }
       allItems = _manualItems;

@@ -36,7 +36,7 @@
  *   - `EXPECTED.phase141Banner`     = 1   (per file; post-Phase-146)
  *   - `EXPECTED.phase142Banner`     = 1   (per file; post-Phase-146)
  *   - `EXPECTED.charcountMin`        = 20000    (floor — catches a reset)
- *   - `EXPECTED.growthBudget`       = 25000    (one change may add this many)
+ *   - `EXPECTED.growthBudget`       = 20000    (one change may add this many)
  *   - `EXPECTED.charcountMax`        = 1000000  (coarse backstop only)
  *   (current file ≈ 850,000 chars. The ceiling is deliberately NOT the working
  *    bound: it was raised 26 times and cleared by under 300 chars on several
@@ -175,11 +175,13 @@ export const EXPECTED = Object.freeze({
     // How many characters ONE change may add before it looks like a runaway
     // rather than a feature. Measured: a normal localized feature lands
     // between 150 and 900 characters (the largest in recent history was the
-    // radar telemetry strip at ~28 keys x 2 locales). 25,000 is ~3% of the
-    // file and ~25x the largest legitimate feature, so ordinary work never
+    // radar telemetry strip at ~28 keys x 2 locales). 20,000 is ~2% of the
+    // file and ~20x the largest legitimate feature, so ordinary work never
     // touches it — while a duplicated block (which would add ~850,000 in one
-    // go) is caught immediately.
-    growthBudget: 25_000,
+    // go) is caught immediately. It sits BELOW the ceiling's remaining slack
+    // on purpose: this budget is the operative check, the ceiling only a
+    // backstop (see the ceiling's own note).
+    growthBudget: 20_000,
     // Details rework + honest hazard-dialog tone). Four new keys and the two
     // reprocessed hazard-dialog sentences: designer.details.elevation,
     // at.score.dialog.titleMild / toastMild and at.sidebar.previewTab (EN
