@@ -2965,8 +2965,8 @@
         '</div>' +
         '<div class="hnp-progress-meta">' +
           '<span class="hnp-progress-pct">' + pct + '%</span>' +
-          ' ' + meta +
           '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
+          ' ' + meta +
         '</div>';
       meta = '';
     }
