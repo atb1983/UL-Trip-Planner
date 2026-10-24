@@ -2782,11 +2782,9 @@
 
   function _chosenFootHtml(plan) {
     var h = '';
-    if (_tripMealCount() > 0) {
-      // ONE write for the whole list (user request: adding the plan's meals
-      // one details-pane at a time was the only way). Rows already in the pack
-      // are skipped by the handler, so a second press is a no-op.
-      if (_packAvailable()) {
+    // Always visible footer: Reset always; Add all to pack only when there are
+    // picked meals and a pack to write to.
+    if (_tripMealCount() > 0 && _packAvailable()) {
         // The label STATES the state: with every picked meal already in the
         // pack the button read "Add all to pack" and its press toasted "every
         // picked meal is already there" — an action performed over nothing (user
@@ -2809,11 +2807,10 @@
             ? _t('panel.hydrationNutrition.packAllDone', 'All in your pack')
             : _t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
         '</button>';
-      }
-      h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
-        '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
-      '</button>';
     }
+    h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
+      '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
+    '</button>';
     // No actions, no strip: an empty footer would still draw its top border.
     return h ? '<div class="hnp-chosen-foot">' + h + '</div>' : '';
   }
