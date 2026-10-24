@@ -2843,17 +2843,6 @@
     // including the dashboard's planner, which was the one place it never
     // appeared (user request: "we still need this in the dashboard → meal
     // planner panel").
-    if (pack && _packAvailable()) {
-      bar += '<span class="hnp-plan-bar-mode">' +
-        '<span class="hnp-plan-bar-label">' +
-          // The backpack names WHAT is being synced: "Pack sync" beside a bare
-          // AUTO/MANUAL chip could be about the meals, the day or the planner
-          // (user request: "add the packgear icon so we know what it is about").
-          '<span class="hnp-plan-bar-ico" aria-hidden="true">🎒</span>' +
-          _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>' +
-        _packChipHtml(pack.auto, pack.canFlip) +
-      '</span>';
-    }
     // MANUAL ONLY (user request: "make it purple and only show it in manual
     // mode"). AUTO already keeps the trip filled — the button there offered a
     // write the mode had performed — and the simulator (no pack section) keeps
@@ -2869,6 +2858,22 @@
         ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
         '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
       '</button>';
+    }
+    // The mode belongs to the GEAR PACK (`htfp_pack_mode`), not to a trip, so
+    // every surface that states the pack's rows states the switch beside them —
+    // including the dashboard's planner, which was the one place it never
+    // appeared (user request: "we still need this in the dashboard → meal
+    // planner panel").
+    if (pack && _packAvailable()) {
+      bar += '<span class="hnp-plan-bar-mode">' +
+        '<span class="hnp-plan-bar-label">' +
+          // The backpack names WHAT is being synced: "Pack sync" beside a bare
+          // AUTO/MANUAL chip could be about the meals, the day or the planner
+          // (user request: "add the packgear icon so we know what it is about").
+          '<span class="hnp-plan-bar-ico" aria-hidden="true">🎒</span>' +
+          _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>' +
+        _packChipHtml(pack.auto, pack.canFlip) +
+      '</span>';
     }
     // CLOSED here, not left to the caller: an unclosed wrapper made the LANE
     // open — the meals section, the carried-consumables section and the footer
