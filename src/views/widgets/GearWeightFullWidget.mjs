@@ -19,7 +19,7 @@
 // of them are packed must be the same rules the card beside it uses (audit O4:
 // a packed name that differs from the checklist key by emoji/case read as
 // unpacked here while the checklist row showed ticked).
-import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChecklistProgress, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
@@ -117,7 +117,8 @@ import { _getGearItems, _packedKeySet, _packedKeyHas, _rowCountsAs, gearPackChec
 
   function _getPacked() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      // The surface's own checklist — Core's key rule (dashboard = simulator).
+      var raw = window.localStorage && window.localStorage.getItem(gearPackStorageKey('td_gear_checklist'));
       if (raw !== null && raw !== undefined) {
         var packedLive = JSON.parse(raw);
         // Heal legacy ARRAY-shaped checklists (old toggle stringified a raw

@@ -31,7 +31,7 @@
 // now agree on the KEY, the ORDER and the colour by construction.
 import {
   _getGhostPacked, _ghostRow, gearRowWeight, gearPackPackedExtraRows, _packedKeySet, _packedKeyHas, _normGearName,
-  _catOfItem, _catOrder, _catKey, _catColor, _catLabel
+  gearPackStorageKey, _catOfItem, _catOrder, _catKey, _catColor, _catLabel
 } from '/js/widgets/GearPackCore.mjs';
 
 // The card's own collapse control (user request): the ▾/▸ switch is the ONE
@@ -171,7 +171,8 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   // atMountGearSideWidgets' try/catch).
   function _getPacked() {
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+      // The surface's own checklist — Core's key rule (dashboard = simulator).
+      var raw = window.localStorage && window.localStorage.getItem(gearPackStorageKey('td_gear_checklist'));
       if (raw !== null && raw !== undefined) {
         var packedLive = JSON.parse(raw);
         if (Array.isArray(packedLive)) {

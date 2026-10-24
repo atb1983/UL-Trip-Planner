@@ -96,6 +96,10 @@ function buildCore(opts) {
   // the re-hydration through it — mirrors the real shell where
   // ActiveTripView exposes window.atHydrateDeployBtn.
   if (typeof opts.deployBtn === 'function') win.atHydrateDeployBtn = opts.deployBtn;
+  // The shell's mode singleton, when a case needs a SURFACE. Absent by default,
+  // like the real pre-boot state, so a case that says nothing keeps the trip's
+  // semantics (the resolver's documented fallback).
+  if (opts.shellMode) win.globalShellMode = { currentMode: opts.shellMode };
   // The trip-shape bridge. TripSummaryChips.resolveDurationSource is the ONE
   // owner of the trip's shape spellings, and the pack reads it when present
   // (the real shell includes that component as a classic script, so it is
@@ -3958,6 +3962,83 @@ async function runTests() {
     const one = a.api._ghostRow('Chia & coconut pudding', { cat: 'Cook & Hydration', src: 'plan', wt: 320 });
     t.assert(one._planSource === true,
       '_ghostRow\u2019s row agrees with the merged list about its author');
+  });
+
+  await tester.group('surface split: the simulator packs its own document, the trip keeps its own', (t) => {
+    // User report: "if adding meals in the dashboard mode, I see them in the
+    // active trip mode as well" — and the pack keys had no surface at all, so
+    // packing from the dashboard put rows in the real trip's gear pack.
+    const dash = buildCore({ storage: {}, shellMode: 'dashboard' });
+    const trip = buildCore({ storage: {}, shellMode: 'deployed' });
+
+    // 1. The rule itself. Three answers, and a missing shell is the TRIP's.
+    t.assert(dash.api.gearPackStorageKey('td_gear_checklist') === 'td_gear_sim_checklist',
+      'the dashboard resolves the checklist to its own document');
+    t.assert(trip.api.gearPackStorageKey('td_gear_checklist') === 'td_gear_checklist',
+      'the active trip resolves the canonical one');
+    t.assert(dash.api.gearPackStorageKey('td_gear_checklist', 'trip') === 'td_gear_checklist',
+      'and a trip-scoped read stays canonical even from the dashboard');
+    t.assert(dash.api.gearPackStorageKey('td_gear_pack_weight_overrides') === 'td_gear_pack_weight_overrides',
+      'a device-wide key (the user\u2019s own weights) is never split');
+    t.assert(dash.api.gearPackStorageKey('td_gear_pack_strategy') === 'td_gear_pack_strategy',
+      'nor is the device\u2019s strategy preference');
+    t.assert(dash.api.gearPackStorageKey('td_gear_pack_template') === 'td_gear_pack_template',
+      'nor the saved template');
+
+    // 2. A write on the dashboard lands in the sandbox, not in the trip.
+    dash.api._writeChecklist({ 'Puffy Jacket': true });
+    t.assert(dash.storage.td_gear_sim_checklist === JSON.stringify({ 'Puffy Jacket': true }),
+      'the dashboard checklist is written to the simulator document');
+    t.assert(!('td_gear_checklist' in dash.storage),
+      'and the trip\u2019s checklist is untouched');
+
+    // 3. Each surface reads its own rows — the leak in both directions.
+    t.assert(dash.api._getPackedState()['Puffy Jacket'] === true,
+      'the dashboard reads back its own pack');
+    t.assert(!trip.api._getPackedState()['Puffy Jacket'],
+      'and the trip does not see the sandbox\u2019s row');
+    trip.api._writeChecklist({ 'Rain Shell': true });
+    t.assert(!dash.api._getPackedState()['Rain Shell'],
+      'nor does the sandbox see the trip\u2019s row');
+
+    // 4. The per-surface state that follows the checklist: ghosts, the
+    //    plan-authorship rows and the AUTO/MANUAL sync mode.
+    dash.api._setGhostPacked({ 'Trail mix': { cat: 'Cook & Hydration', wt: 200 } });
+    t.assert(!('td_gear_packed_missing' in dash.storage),
+      'a placeholder packed in the sandbox is not a ghost of the trip');
+    t.assert(dash.api._getGhostPacked()['Trail mix'] !== undefined,
+      '…but the sandbox still has it');
+    t.assert(!trip.api._getGhostPacked()['Trail mix'],
+      '…and the trip has never heard of it');
+    dash.api._writeHydrationPackMode('MANUAL');
+    t.assert(dash.storage.td_gear_sim_pack_mode === 'MANUAL',
+      'the sandbox owns its AUTO/MANUAL choice');
+    t.assert(!('htfp_pack_mode' in dash.storage),
+      'and flipping it cannot change the trip\u2019s sync mode');
+    t.assert(trip.api._readHydrationPackMode() === 'AUTO',
+      'the trip keeps its own (default) mode');
+
+    // 5. Trip LIFECYCLE writes are about the trip whatever is on screen: a user
+    //    who creates a trip from the dashboard resets THAT trip's pack.
+    dash.storage.td_gear_checklist = JSON.stringify({ 'Sleeping Bag': true });
+    dash.api._resetTripPack();
+    t.assert(dash.storage.td_gear_checklist === '{}',
+      'a fresh trip\u2019s reset clears the TRIP\u2019s checklist even from the dashboard');
+    t.assert(dash.storage.td_gear_sim_checklist === JSON.stringify({ 'Puffy Jacket': true }),
+      'and leaves the sandbox\u2019s pack alone');
+
+    // 6. The CONFIRMATION belongs to the trip (it is the Active Trip's deploy
+    //    state, not a pack key): exploring a scenario may not un-confirm the
+    //    pack the user already confirmed for the trip.
+    const confirmed = JSON.stringify({ weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' });
+    dash.storage.td_active_trip_confirm_state = confirmed;
+    dash.api._invalidateGearConfirmation();
+    t.assert(dash.storage.td_active_trip_confirm_state === confirmed,
+      'a sandbox write never un-confirms the trip\u2019s pack');
+    trip.storage.td_active_trip_confirm_state = confirmed;
+    trip.api._invalidateGearConfirmation();
+    t.assert(JSON.parse(trip.storage.td_active_trip_confirm_state).packedComplete === false,
+      'while the same write on the trip still does');
   });
 
   const ok = tester.report();
