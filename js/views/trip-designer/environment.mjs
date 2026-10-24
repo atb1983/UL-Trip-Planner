@@ -1169,6 +1169,7 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
     // (the caller's own values) rather than borrowing another day's numbers or
     // a window range that would be mislabelled as this day's.
   }
+
   // THE TRIP WINDOW'S OWN HOURS — the scope a plan actually occupies.
   //
   // The gate is the window's LENGTH (< one day), not whether it stays inside one
@@ -1241,6 +1242,29 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
       feelLo: (typeof _h.feel === 'number') ? Math.round(_h.feel) : out.scopeAgg.feelLo,
       uviHi: (typeof _h.uvi === 'number') ? _h.uvi : out.scopeAgg.uviHi,
     });
+  }
+  // THE DAY THE WINDOW OCCUPIES — the last scope left for a TRIP that fits
+  // inside one calendar day.
+  //
+  // tdEnvWindowAggregate refuses a single-day window by design (it answers the
+  // MULTI-day summary), and the sub-day aggregate below needs the payload's
+  // hourly blocks to actually reach the window. When they do not — a window
+  // that opened before the payload's first block, a forecast whose hourly list
+  // starts at the current hour, a provider that states day bands only — BOTH
+  // aggregates were null, and the card printed the live CURRENT reading under
+  // the TRIP chip: byte-identical to the NOW chip, in the one place whose job
+  // is to say which reading is on screen (user report: "the now and trip window
+  // are currently showing the same data"). The day the trip occupies is then
+  // the only reading left that is about the window rather than about this
+  // instant, and it is the SAME rule a multi-day trip already follows: the day
+  // band's cold→warm across the window's days. The sub-day branch above still
+  // outranks it whenever the window's own hours exist, so a short window that
+  // the forecast can describe keeps quoting those hours and not the whole day.
+  if (!out.scopeAgg && !out.subDayAgg && !out.isNow && out.dayIdx < 0 && wxAll
+      && typeof globalThis.tdEnvDayAggregate === 'function'
+      && typeof globalThis.tdEnvCalendarDayCount === 'function'
+      && globalThis.tdEnvCalendarDayCount(state) === 1) {
+    out.scopeAgg = globalThis.tdEnvDayAggregate(state, wxRaw, wxAll, 0);
   }
   return out;
 };

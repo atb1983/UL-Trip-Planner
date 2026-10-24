@@ -615,8 +615,9 @@
       groups[aisle].push(buy[b]);
     }
     var rows = '';
-    for (var a = 0; a < _AISLE_ORDER.length; a++) {
-      var aisleKey = _AISLE_ORDER[a];
+    var _walk = _aisleOrder();
+    for (var a = 0; a < _walk.length; a++) {
+      var aisleKey = _walk[a];
       var list = groups[aisleKey];
       if (!list || !list.length) continue;
       rows += '<h2>' + _esc(_aisleName(aisleKey)) + '</h2><ul>';
@@ -677,19 +678,23 @@
   // Aisle buckets for the shopping list. Keyword membership, not a category
   // field: ingredient lines are free text, and an unmatched line falls to
   // "Other" rather than disappearing.
-  var _AISLE_RULES = [
-    ['produce', /apple|banana|berr|carrot|onion|garlic|lettuce|spinach|tomato|potato|lemon|lime|pepper|avocado|fruit|veg|mushroom|cucumber|herb/],
-    ['protein', /tuna|chicken|beef|pork|jerky|sausage|salmon|fish|egg|tofu|beans|lentil|chickpea/],
-    ['dairy', /milk|cheese|yogurt|yoghurt|butter|cream/],
-    ['bakery', /bread|tortilla|wrap|bagel|pita|bun|cracker/],
-    ['pantry', /rice|pasta|oat|couscous|noodle|nut|seed|honey|oil|sauce|spice|flour|sugar|miso|chia|coconut|chocolate|coffee|tea|salt|stock|powder/],
-  ];
-  var _AISLE_ORDER = ['produce', 'protein', 'dairy', 'bakery', 'pantry', 'other'];
+  // WHICH aisle an item is in, and its glyph, are the shopping-list service's
+  // answers (`aisleOf` / `AISLE_ICON`), not this panel's: the dashboard lists
+  // the same items under an icon, and two classifiers would draw two answers
+  // for one bottle of oil (user report: the dashboard list "is not using the
+  // right emojis"). Only the NAME of an aisle lives here — it is translated.
+  var _AISLE_FALLBACK_ORDER = ['produce', 'protein', 'dairy', 'bakery', 'pantry', 'other'];
+
+  function _aisleOrder() {
+    var S = _shopping();
+    var order = (S && S.AISLE_ORDER) || null;
+    return (order && order.length) ? order : _AISLE_FALLBACK_ORDER;
+  }
 
   function _aisleOf(label) {
-    var t = String(label || '').toLowerCase();
-    for (var i = 0; i < _AISLE_RULES.length; i++) {
-      if (_AISLE_RULES[i][1].test(t)) return _AISLE_RULES[i][0];
+    var S = _shopping();
+    if (S && typeof S.aisleOf === 'function') {
+      try { return S.aisleOf(label); } catch (_) { /* fall through */ }
     }
     return 'other';
   }
@@ -697,7 +702,12 @@
   // Aisle glyphs: a numbered block of text rows is hard to scan in a shop, and
   // the aisle is what the shopper is walking to. The name stays (a glyph alone
   // is not a label), the emoji is decorative.
-  var _AISLE_ICON = { produce: '🥬', protein: '🍗', dairy: '🧀', bakery: '🥖', pantry: '🥫', other: '🛒' };
+  function _aisleIcon(key) {
+    var S = _shopping();
+    var map = (S && S.AISLE_ICON) || null;
+    if (map && map[key]) return map[key];
+    return '🛒';
+  }
 
   function _aisleName(key) {
     var names = {
@@ -3446,7 +3456,11 @@ function _packOpenHtml() {
    */
   function _carryWarnHtml(planRows, rows) {
     try {
-      if (!_packAvailable()) return '';
+      // No `_packAvailable()` guard: the rows are steppable on every surface
+      // that shows them (the gear-manager-off card included, where MANUAL is
+      // the mode), so a carry that leaves the plan's answer has to be named
+      // there too — an amount no longer matching the recommendation is a fact
+      // about the ROWS, not about the checklist behind them.
       var planByKey = {};
       for (var p = 0; p < (planRows || []).length; p++) {
         var pk = _adjustKeyForRow(planRows[p]);
@@ -3499,22 +3513,42 @@ function _packOpenHtml() {
    * made "Add to pack" do nothing). The mode chip and the MANUAL steppers are
    * the two controls; both write through that bridge, never to a checklist key.
    */
+  /**
+   * The rows this section SHOWS: the plan's carried rows without the aggregate
+   * "Food Rations" one.
+   *
+   * Food is the MEALS' subject on this card — they state what the day is short
+   * of, and their own note says the pack keeps a rations row for the rest (user
+   * request: "hide [Food Rations] as this is the meal's section"). Hiding the
+   * row is a DISPLAY decision: a row the pack already holds stays on the
+   * checklist, and the write subject (`_carriedRowNames`, which still counts
+   * the rations row when the meals do not cover the day) is untouched — the
+   * note under the meals is what tells the reader it is there.
+   */
+  function _carryRowsForDisplay(rows) {
+    var out = [];
+    for (var i = 0; i < (rows || []).length; i++) {
+      if (!rows[i]) continue;
+      if (_adjustKeyForRow(rows[i]) === 'food') continue;
+      out.push(rows[i]);
+    }
+    return out;
+  }
+
   function _packSection() {
     // NO GEAR MANAGER: no checklist to write — but the ROWS are the trip's, not
     // the plugin's, so they stay (user request: "if no gear manager, we still
     // need to display the hidratation, electrolites, food for the pet companion
-    // etc."). This is the read-only shape the simulator already uses: amounts
-    // stated, no pack toggles (they require the plugin), no steppers (nothing
-    // to write them to), no mode chip and no "See My Gear Pack" door.
+    // etc."). With no plugin there is no AUTO sync either, so the card is in
+    // MANUAL by definition (user request: "if no gear manager we should assume
+    // manual mode by default"): the amounts are the user's, so the rows carry
+    // the SAME −/+ the meal rows do (user request: "unify the rows … the - and +
+    // buttons are missing"). What they do not carry is a pack toggle (there is
+    // no checklist to write) or the "See My Gear Pack" door (nothing to open).
     if (!_packAvailable()) {
       var offRows = _adjustedDerivedRows();
       if (!offRows) return null;
-      var offCoverage = _mealCoverage();
-      var keepRows = [];
-      for (var or = 0; or < offRows.length; or++) {
-        if (offCoverage.covered && _adjustKeyForRow(offRows[or]) === 'food') continue;
-        keepRows.push(offRows[or]);
-      }
+      var keepRows = _carryRowsForDisplay(offRows);
       if (!keepRows.length) return null;
       return {
         html: '<div class="hnp-sec" data-hnp-sec="pack">'
@@ -3523,9 +3557,9 @@ function _packOpenHtml() {
           + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTripTitle', 'What this trip carries')) + '</span>'
           + '<span class="hnp-sec-count">' + keepRows.length + '</span>'
           + '</div>'
-          + _packRowsHtml(keepRows, false, true, false)
+          + _packRowsHtml(keepRows, true, false, false)
           + '</div>',
-        auto: true,
+        auto: false,
         canFlip: false,
       };
     }
@@ -3544,12 +3578,7 @@ function _packOpenHtml() {
       // water, electrolites, pet water and food if applicable"). The rows are
       // read-only: no pack toggle, no steppers, no mode.
       if (!_hasTrip()) {
-        var simRows = [];
-        var simCoverage = _mealCoverage();
-        for (var sr = 0; sr < rows.length; sr++) {
-          if (simCoverage.covered && _adjustKeyForRow(rows[sr]) === 'food') continue;
-          simRows.push(rows[sr]);
-        }
+        var simRows = _carryRowsForDisplay(rows);
         if (!simRows.length) return null;
         // The MODE is the pack's own setting, so this surface states it too
         // (user request). The rows above stay read-only — a scenario has no
@@ -3580,14 +3609,7 @@ function _packOpenHtml() {
       // a real entry is a worse lie than a duplicate. It leaves the WRITE
       // subject (the button stops offering it), renders muted with its reason,
       // and the verdict counts only what the button would actually pack.
-      var coverage = _mealCoverage();
-      var covered = coverage.covered;
-      var subjectRows = [];
-      var coveredFoodRow = null;
-      for (var r = 0; r < rows.length; r++) {
-        if (covered && _adjustKeyForRow(rows[r]) === 'food') { coveredFoodRow = rows[r]; continue; }
-        subjectRows.push(rows[r]);
-      }
+      var subjectRows = _carryRowsForDisplay(rows);
       if (!subjectRows.length) return null;
       var names = [];
       for (var i = 0; i < subjectRows.length; i++) {
@@ -3831,7 +3853,7 @@ function _packOpenHtml() {
       // hard to scan, and the same emoji in both layouts is the one picture the
       // user learns for "this is produce / dairy / dry goods". It is decorative
       // (`aria-hidden`): the aisle is already stated by the group heading.
-      var itemIco = _AISLE_ICON[_aisleOf(it.label)] || _AISLE_ICON.other;
+      var itemIco = _aisleIcon(_aisleOf(it.label));
       var main = ownedRow
         ? '<span class="hnp-shop-main">' +
             '<span class="hnp-shop-box hnp-shop-box--owned" aria-hidden="true">🏠</span>' +
@@ -3886,7 +3908,7 @@ function _packOpenHtml() {
             : _t('panel.hydrationNutrition.itemFrom', 'for {meal}').replace('{meal}', it.meal));
       var removeLabel = _t('panel.hydrationNutrition.shopExtraRemoveAria', 'Remove {name} from the list')
         .replace('{name}', it.label);
-      var ico = _AISLE_ICON[_aisleOf(it.label)] || _AISLE_ICON.other;
+      var ico = _aisleIcon(_aisleOf(it.label));
       return '<div class="hnp-shop-tile' + (ownedTile ? ' is-owned' : '') + '">' +
         '<button type="button" class="hnp-shop-tile-main" data-hnp-own="' + _esc(it.key) + '"' +
           ' aria-pressed="' + (ownedTile ? 'true' : 'false') + '"' +
@@ -3925,7 +3947,7 @@ function _packOpenHtml() {
             : vis.meal;
         } else {
           gKey = _aisleOf(vis.label);
-          gIco = _AISLE_ICON[gKey] || _AISLE_ICON.other;
+          gIco = _aisleIcon(gKey);
           gName = _aisleName(gKey);
         }
         if (!groupOf[gKey]) {
@@ -3936,7 +3958,7 @@ function _packOpenHtml() {
       }
       if (grouped === 'aisle') {
         // The walk, not the recipe: a shopper visits the aisles in one order.
-        groups = _AISLE_ORDER.filter(function (k) { return !!groupOf[k]; });
+        groups = _aisleOrder().filter(function (k) { return !!groupOf[k]; });
       }
       var html = '';
       for (var gi = 0; gi < groups.length; gi++) {
@@ -3976,8 +3998,20 @@ function _packOpenHtml() {
     // "To buy" with nothing left is a DONE list (with the one undo it needs);
     // "I have it" with nothing in it is a hint that names the action that
     // fills it. Neither column is blank.
+    // The whole column in one press (user request: "lets have a mark all as
+    // bought"). It states how many rows it moves, sits under the column head
+    // rather than in it, and only appears when there IS more than one row to
+    // take — a list of one already has its own “I own this” button, and a
+    // second one beside it would be the same write twice.
+    var buyAllHtml = buy.length > 1
+      ? '<div class="hnp-shop-col-act"><button type="button" class="hnp-btn hnp-btn--quiet hnp-shop-own-all" data-hnp-buy-all="1"'
+          + ' title="' + _esc(_t('panel.hydrationNutrition.shopOwnAllHint', 'Move every item still to buy into “I have it”')) + '"'
+          + ' aria-label="' + _esc(_t('panel.hydrationNutrition.shopOwnAllAria', 'Mark all {n} items as bought').replace('{n}', String(buy.length))) + '">'
+          + '<span aria-hidden="true">✓</span> ' + _esc(_t('panel.hydrationNutrition.shopOwnAll', 'Mark all as bought'))
+          + '</button></div>'
+      : '';
     var buyBody = buy.length
-      ? columnItemsHtml(buy, 'need')
+      ? buyAllHtml + columnItemsHtml(buy, 'need')
       : '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
           _esc(_t('panel.hydrationNutrition.shopAllDone', 'You have everything on this list.')) +
           '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +
@@ -5614,15 +5648,29 @@ function _packOpenHtml() {
         var allStore = _meals();
         if (!allStore) return;
         var allChosen = allStore.getSelection(tripKey);
-        var allPantry = allStore.getPantry(tripKey);
+        var allPantry = allStore.getPantry(tripKey) || {};
+        // The rows are re-derived from the store, never carried in the
+        // attribute: the list is derived state, and a list of keys in the
+        // markup would be a second copy that can disagree with the card the
+        // user is looking at. The count is taken BEFORE the write so the toast
+        // can state what actually moved.
+        var allMoved = 0;
         withStore(function () {
           _shopItems(allChosen).forEach(function (it) {
-            if (allPantry[it.key]) return;
+            if (!it || !it.key || allPantry[it.key]) return;
             // Bought everything on the list: that IS the shelf, not a second
             // "ticked" state beside it.
-            allStore.setPantryItem(tripKey, it.key, true);
+            if (allStore.setPantryItem(tripKey, it.key, true)) allMoved++;
           });
         });
+        // The control sits in the "To buy" column now, above rows that vanish
+        // when it runs: without a word of confirmation the whole list emptying
+        // at once reads as a glitch (user request: the bulk action in the
+        // column, where the rows it moves are).
+        if (allMoved && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('panel.hydrationNutrition.shopOwnAllToast', '{n} items moved to “I have it”.')
+            .replace('{n}', String(allMoved)), 'success');
+        }
         refresh();
         return;
       }

@@ -96,8 +96,10 @@ const source = widgetSource
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/services\/MealPlanner\.mjs'\s*;?\s*/m,
     'var mealText = (function () {\n' + mealCatalogSource + '\n' + mealPlannerSource + '\nreturn mealText;\n})();\n')
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/services\/MealShoppingList\.mjs'\s*;?\s*/m,
-    'var __mealShopping = (function () {\n' + mealShoppingSource + '\nreturn { deriveShoppingItems: deriveShoppingItems, countToBuy: countToBuy };\n})();\n'
-    + 'var deriveShoppingItems = __mealShopping.deriveShoppingItems;\nvar countToBuy = __mealShopping.countToBuy;\n')
+    'var __mealShopping = (function () {\n' + mealShoppingSource
+    + '\nreturn { deriveShoppingItems: deriveShoppingItems, countToBuy: countToBuy, aisleOf: aisleOf, AISLE_ICON: AISLE_ICON };\n})();\n'
+    + 'var deriveShoppingItems = __mealShopping.deriveShoppingItems;\nvar countToBuy = __mealShopping.countToBuy;\n'
+    + 'var aisleOf = __mealShopping.aisleOf;\nvar AISLE_ICON = __mealShopping.AISLE_ICON;\n')
   // The two consequence blocks, inlined the same way (no imports of their own).
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/HydrationScenarioBlocks\.mjs'\s*;?\s*/m,
     'var __scenarioBlocks = (function () {\n' + scenarioBlocksSource + '\nreturn { resupplyPlanHtml: resupplyPlanHtml, adventureCrewHtml: adventureCrewHtml, crewSelectionFrom: crewSelectionFrom };\n})();\n'
@@ -453,16 +455,24 @@ function assert(condition, message) {
     'the "Favourites" stat counts the store’s favourites');
   assert(/class="v">1<\/span><span class="k">To buy</.test(planned.html),
     'the "To buy" stat is countToBuy’s own number (2 items, 1 on the shelf)');
-  // Sections.
-  assert(planned.html.indexOf('Meals for this trip') !== -1 && planned.html.indexOf('My noodles') !== -1,
-    'the picks section lists the trip’s own meals');
-  assert(planned.html.indexOf('2 servings · 700 kcal per serving') !== -1,
-    'a pick states its servings and kcal per serving');
+  // Sections. There is NO "Meals for this trip" section on the dashboard
+  // (user request: "hide this if dashboard mode"): it listed the picks of a
+  // trip this surface does not have. The servings are counted in the head's
+  // summary and the picks are their ingredients, below.
+  assert(planned.html.indexOf('data-htfp-dash-sec="picks"') === -1 && planned.html.indexOf('Meals for this trip') === -1,
+    'the dashboard carries no "Meals for this trip" section');
+  assert(planned.html.indexOf('2 servings · 75% of the day') !== -1,
+    'the picks are stated once, in the head\u2019s summary line');
   // Two servings scale the AMOUNT, not the key (E-2's own rule): 2 × 120 g.
   assert(planned.html.indexOf('240 g noodles') !== -1 && planned.html.indexOf('1 already on the shelf') !== -1,
     'the shopping section renders the shared derivation and how much is owned');
-  assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="picks" open>/.test(planned.html),
-    'the picks section is open');
+  // The list's rows lead with their AISLE, from the same classifier the
+  // planner's list groups under (user report: "it is not using the right
+  // emojis" about 23 identical 🧾 rows). Noodles are dry goods.
+  assert(/<span class="htfp-dash-ico" aria-hidden="true">\uD83E\uDD6B<\/span><span class="htfp-dash-name">240 g noodles<\/span>/.test(planned.html),
+    'a shopping row leads with its own aisle glyph, not a generic receipt');
+  assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="mine">/.test(planned.html),
+    'the user\u2019s own meals are the section the card opens with');
   assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="shop" open>/.test(planned.html),
     'the shopping section is open when there is something to buy');
 
@@ -487,7 +497,8 @@ function assert(condition, message) {
 
   // Empty library: the sections say so instead of showing a measured zero.
   const empty = mountDash(null);
-  assert(empty.html.indexOf('No meals picked yet.') !== -1, 'an empty plan says so plainly');
+  assert(empty.html.indexOf('No meals of your own yet') !== -1,
+    'an empty plan says so plainly, in the section the card now opens with');
   assert(empty.html.indexOf('No meals of your own yet') !== -1, 'and so does an empty My meals');
   assert(empty.html.indexOf('Nothing to buy yet') !== -1, 'and an empty shopping list');
   assert(/<details class="htfp-dash-sec" data-htfp-dash-sec="shop">/.test(empty.html),
@@ -498,8 +509,8 @@ function assert(condition, message) {
   // carries the app's chevron chip + its own icon, and the stat strip an icon
   // per tile — while the disclosure stays the NATIVE `<details>` (no custom
   // expander, no second aria-expanded to keep in sync).
-  assert(planned.html.indexOf('<summary><span class="htfp-dash-sec-ico" aria-hidden="true">\u{1F371}</span>') !== -1,
-    'each section head carries its own icon (picks = the meal tray)');
+  assert(planned.html.indexOf('<summary><span class="htfp-dash-sec-ico" aria-hidden="true">\u{1F4DA}</span>') !== -1,
+    'each section head carries its own icon (My meals = the books)');
   assert(planned.html.indexOf('class="htfp-dash-chev" aria-hidden="true"') !== -1,
     'and the chevron chip that shows the open state');
   assert(planned.html.indexOf('class="htfp-dash-stat"><span class="ico" aria-hidden="true">') !== -1,

@@ -50,7 +50,7 @@
   // widget's "To buy" stat and the panel's shopping tab cannot disagree because
   // they are the same call.
   import { mealText } from '/js/services/MealPlanner.mjs';
-  import { deriveShoppingItems, countToBuy } from '/js/services/MealShoppingList.mjs';
+  import { deriveShoppingItems, countToBuy, aisleOf, AISLE_ICON } from '/js/services/MealShoppingList.mjs';
   // The two scenario-consequence blocks (the resupply plan and the Adventure
   // Crew editor). They live in their own module because the Hydration &
   // Nutrition panel shows the same blocks: the panel is a classic include, so
@@ -965,14 +965,14 @@
 
   function _dashboardHtml(meals) {
     var summary = mealPlanSummaryText(meals.brief, _t) || _t('widget.hydration.mealsNone', 'No meals picked yet');
-    // ── This trip's picks ───────────────────────────────────────────────
-    var picksBody = meals.picks.length
-      ? meals.picks.map(function (row) {
-        var meta = _t('widget.hydration.dashServings', '{n} servings').replace('{n}', String(row.servings))
-          + ' · ' + _t('widget.hydration.dashKcalPer', '{n} kcal per serving').replace('{n}', String(row.kcal));
-        return _dashRow(row.icon, row.name, meta);
-      }).join('')
-      : '<div class="htfp-dash-empty">' + _esc(_t('widget.hydration.dashPicksEmpty', 'No meals picked yet.')) + '</div>';
+    // ── No "Meals for this trip" section here ───────────────────────────
+    // The dashboard is the SIMULATOR surface, and that section listed the
+    // picks of a trip that does not exist there (user request: "hide this if
+    // dashboard mode"). The chosen meals are already stated twice on this
+    // card — the head's summary line counts the servings, and the shopping
+    // list below is their ingredients — so a third list of them, under a
+    // heading naming a trip, is the one statement that belongs to the OTHER
+    // mode.
     // ── The user's own meals ────────────────────────────────────────────
     var mineBody = meals.mine.length
       ? meals.mine.map(function (row) {
@@ -984,7 +984,14 @@
     // ── What is left to buy ─────────────────────────────────────────────
     var shopBody;
     if (meals.items.length) {
-      var rows = meals.items.slice(0, 8).map(function (it) { return _dashRow('🧾', it.label, it.meal || ''); });
+      // The aisle glyph, from the shopping-list service's one classifier —
+      // the same table the planner's list groups under, so a bottle of oil is
+      // the same picture on both surfaces (user report: "it is not using the
+      // right emojis"). A bare 🧾 on all 23 rows said nothing about any of them.
+      var rows = meals.items.slice(0, 8).map(function (it) {
+        var ico = AISLE_ICON[aisleOf(it.label)] || AISLE_ICON.other;
+        return _dashRow(ico, it.label, it.meal || '');
+      });
       var more = meals.items.length - 8;
       if (more > 0) {
         rows.push('<div class="htfp-dash-more">' + _esc(_t('widget.hydration.dashMore', '+{n} more in the planner').replace('{n}', String(more))) + '</div>');
@@ -1005,7 +1012,6 @@
       + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u2B50</span><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
       + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u{1F6D2}</span><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
       + '</div>'
-      + _dashSection('picks', '\u{1F371}', _t('widget.hydration.dashTripPicks', 'Meals for this trip'), meals.picks.length, true, picksBody)
       + _dashSection('mine', '\u{1F4DA}', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, false, mineBody)
       + _dashSection('shop', '\u{1F9FE}', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, meals.counts.toBuy > 0, shopBody)
       + '<button type="button" class="htfp-dash-cta" data-htfp-meals-panel="1"'

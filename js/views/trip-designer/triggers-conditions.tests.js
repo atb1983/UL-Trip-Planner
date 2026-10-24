@@ -213,6 +213,31 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
   assert(refresh(sb, {}) === '', 'nothing to state → the container is emptied (no empty box)');
 }
 
+// ─── 4b. The strip's TITLE lives and dies with the strip ───────────────────
+// User request: "add a title label saying 'Important info about the trip' or
+// something similar". The label sits in the block that also holds the strip, so
+// the ONE writer of the strip's contents decides whether the band has anything
+// to name — a title left over an empty strip would name nothing.
+{
+  const sb = buildSandbox({ risks: [{ severity: 'med' }] }).sandbox;
+  const block = {
+    hidden: true,
+    classList: { contains: function (c) { return c === 'td-detail-cond-block'; } },
+  };
+  const strip = fakeStrip();
+  strip.parentNode = block;
+  const root = { querySelector: function (sel) { return sel === '#td-detail-conditions' ? strip : null; } };
+  sb.tdRefreshDetailConditions(root, startedTrip());
+  assert(strip.innerHTML !== '' && block.hidden === false,
+    'a strip with rows shows the title block');
+
+  sb.tdBuildTripTriggers = function () { return []; };
+  sb.tdComputeDetailConditionPills = function () { return []; };
+  sb.tdRefreshDetailConditions(root, {});
+  assert(strip.innerHTML === '' && block.hidden === true,
+    'nothing to state → the title hides with the strip');
+}
+
 // ─── 5. The Quick Trip range prints ≤, never its escaped entity ────────────
 // User report: the Quick Trip pill read "&le; 6 h". The pill set is handed to
 // a renderer that inserts it as MARKUP, so a value written as the entity

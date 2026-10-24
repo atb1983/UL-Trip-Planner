@@ -9061,13 +9061,17 @@ async function runTests() {
     st.durationDays = 1;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
     t.assert(wxCond && wxCond.textContent === 'Clear', 'single-day keeps the real condition text');
+    // No hourly coverage for this one-day window, so the TRIP scope states the
+    // day the window occupies (environment.mjs, tdEnvScopeAggregate) — the
+    // single live reading is NOW's answer, and printing it under the TRIP chip
+    // is the reported bug. Every tile follows the same scope.
     const wxTemp1 = sb.canvas.querySelector('[data-bind="env-temp-now"]');
-    t.assert(wxTemp1 && wxTemp1.textContent === '10°C',
-      'single-day: banner temp reverts to the single value (got "' + (wxTemp1 && wxTemp1.textContent) + '")');
-    t.assert(windTile && windTile.textContent === '25 km/h',
-      'single-day: wind tile reverts to the single value (got "' + (windTile && windTile.textContent) + '")');
-    t.assert(rainTile && rainTile.textContent === '40%',
-      'single-day: rain tile reverts to the day-0 probability (got "' + (rainTile && rainTile.textContent) + '")');
+    t.assert(wxTemp1 && wxTemp1.textContent === '4–12°C',
+      'single-day: banner temp states the day band, not NOW\'s reading (got "' + (wxTemp1 && wxTemp1.textContent) + '")');
+    t.assert(windTile && windTile.textContent === '8–20 km/h',
+      'single-day: wind tile states the same scope\'s range (got "' + (windTile && windTile.textContent) + '")');
+    t.assert(rainTile && rainTile.textContent === '5–40%',
+      'single-day: rain tile states the same scope\'s range (got "' + (rainTile && rainTile.textContent) + '")');
 
     // (f) Waypoint names are escaped (XSS-safe): a hostile destination name
     // renders as text, never markup. Fresh sandbox so the first-chip region
@@ -11555,9 +11559,18 @@ async function runTests() {
   // its day summaries, a same-calendar-day trip from the hourly slots inside its
   // own window. Covered here: the range for a 2h window, the window (not the
   // day) being what is summarised, NOW keeping a single live reading, and the
-  // two cases where NO range may be invented (no hourly coverage; a flat window)
-  // — where the card falls back to the single reading instead of borrowing the
-  // whole day's spread for a two-hour trip.
+  // two cases where NO range may be invented from a flat window — the card
+  // states one value rather than "16–16°C".
+  //
+  // ONE case changed after this group was written: a window the payload's
+  // hourly list does not reach. It used to fall back to the single live
+  // reading, which made the TRIP chip print the NOW chip's exact number — in
+  // the one place whose job is to say which reading is on screen (user report:
+  // "the now and trip window are currently showing the same data"). The day
+  // the trip occupies is the reading left, and it is the rule a multi-day trip
+  // already follows: the day band's cold→warm (see tdEnvScopeAggregate in
+  // environment.mjs, and the e2e that pins it in
+  // e2e/trip-designer-trip-temp.spec.mjs).
   await tester.group('Conditions Preview: TRIP states the window range on a non-overnight trip', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     // The app shell loads WeatherHazards app-wide (index-shell); the sub-day
@@ -11620,15 +11633,17 @@ async function runTests() {
       'NOW still states a single reading, no range (got ' + p('env-temp-now') + ')');
     sb.sandbox._tdEnvPreviewNow = false;
 
-    // (c) No hourly coverage (a day summary only): the card states the single
-    //     reading rather than borrowing the DAY's 4–30°C spread for a 2h trip.
+    // (c) No hourly coverage (a day summary only): the card states the DAY the
+    //     window occupies — never the live current reading, which is what the
+    //     NOW chip already states (user report: "the now and trip window are
+    //     currently showing the same data").
     sb.sandbox.window.__tdLastWeatherData = {
       temp: 14,
       days: [{ dt: Math.floor(t0 / 1000), actualLow: 4, actualHigh: 30 }],
     };
     refresh();
-    t.assert(p('env-temp-now') === '14°C',
-      'a window with no hourly coverage states the single reading, never the day range (got '
+    t.assert(p('env-temp-now') === '4–30°C',
+      'a window with no hourly coverage states the day band, not the live reading it shares with NOW (got '
         + p('env-temp-now') + ')');
 
     // (d) A window that does not vary says so once — "16–16°C" is noise.
@@ -12062,7 +12077,12 @@ async function runTests() {
       return sb.canvas.querySelector('[data-bind="env-temp-range"]') === null;
     };
 
-    // (a) ONE day: the banner states the current temp.
+    // (a) ONE day with no sub-day wind/rain aggregate in reach (this sandbox
+    // does not load WeatherHazards, so the window's own hours cannot be
+    // filtered): the TRIP scope states the day the window occupies rather than
+    // the live CURRENT reading, which is NOW's answer — printing it under both
+    // chips is the reported "now and trip show the same data". See
+    // tdEnvScopeAggregate in environment.mjs.
     st.startDate = isoOf(t0);
     st.durationDays = 1;
     sb.sandbox.window.__tdLastWeatherData = {
@@ -12071,8 +12091,8 @@ async function runTests() {
         hourly: [hour(t0, 20, '14')] }],
     };
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(p('env-temp-now') === '20\u00B0C',
-      '1-day: the banner still states the single reading (got ' + p('env-temp-now') + ')');
+    t.assert(p('env-temp-now') === '9\u201327\u00B0C',
+      '1-day: the banner states the day band, not the live reading (got ' + p('env-temp-now') + ')');
     t.assert(noPair(),
       '1-day: the retired pair renders no node at all');
 
@@ -19029,6 +19049,16 @@ async function runTests() {
     // checklist". A second copy of the thresholds here is exactly how the two
     // surfaces would come to disagree about what counts as Cold.
     t.assert(/id="td-detail-conditions"/.test(detailsSec), 'the strip container ships in the Details section');
+    // The strip carries a TITLE (user request: "add a title label saying
+    // 'Important info about the trip' or something similar") in the block that
+    // also holds the strip, so tdRefreshDetailConditions can retire both with
+    // one `hidden`. The label reuses the section's own .td-field-label caption.
+    t.assert(/class="td-detail-cond-block" id="td-detail-cond-block" hidden/.test(detailsSec),
+      'the strip ships inside a hidden title block (hidden until it has something to state)');
+    t.assert(/class="td-field-label" data-i18n="designer\.details\.conditionsTitle"/.test(detailsSec),
+      'and its title is a translated .td-field-label caption');
+    t.assert(/\.td-detail-cond-block\s*\{/.test(htmlSrc),
+      'the block that holds the label + strip is styled (it owns the gap to the field above)');
     // The intent is "the thresholds come from GearKit, not from a copy here",
     // and that holds — the strip calls `gk.triggerBadgesHtml(pills, 'td-fc')`
     // on the ONE owner it resolves off window. The assertion used to name a

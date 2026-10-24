@@ -128,6 +128,69 @@ test('changing the start day moves the range (the reported "stays the same")', a
   expect(twoDay.temp).toBe('1–34°C');
 });
 
+/**
+ * A window the payload's hourly list does not reach.
+ *
+ * A day trip has no multi-day summary (tdEnvWindowAggregate refuses it), so its
+ * TRIP range comes from the window's own hourly blocks. A payload whose hourly
+ * list STARTS AT THE CURRENT HOUR — what a live forecast looks like for a
+ * window that already opened — has no block inside a 09:00 → 18:24 window, so
+ * BOTH aggregates came back empty and the card printed the live current
+ * reading under the TRIP chip: the two chips read the same number, in the one
+ * place whose job is to say which reading is on screen (user report: "the now
+ * and trip window are currently showing the same data").
+ *
+ * The day the trip occupies is the reading left, and it is the rule a
+ * multi-day trip already follows: the day band's cold→warm.
+ */
+const SET_TRIP_WITHOUT_WINDOW_HOURS = ({ nowScope }) => {
+  const dayMs = 86400000;
+  const pad = (n) => String(n).padStart(2, '0');
+  const st = window.__tripDesignerState;
+  const canvas = document.getElementById('shell-canvas');
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const m0 = midnight.getTime();
+  // Hourly blocks AFTER the 09:00 → 18:24 day window: the payload describes the
+  // day (band 8/28) but not one hour the trip occupies.
+  const hourly = [20, 21, 22].map((h) => ({
+    time: pad(h) + ':00',
+    dt: Math.floor((m0 + h * 3600000) / 1000),
+    slot: { temp: 25, rain: 0, wind: 5, condition: 'Clear' },
+  }));
+  window.__tdLastWeatherData = {
+    temp: 21,
+    days: [{ dt: Math.floor(m0 / 1000), actualLow: 8, actualHigh: 28, hourly }],
+  };
+  const isoAt = (ms) => {
+    const d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+      + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  };
+  st.origin = 'Mock City';
+  st.durationSource = '';
+  st.startDate = isoAt(m0 + 9 * 3600000);
+  st.durationDays = 1;
+  window.__tdForecastOrigin = undefined;
+  window._tdEnvPreviewNow = !!nowScope;
+  window._tdEnvPreviewDay = null;
+  window.tdRefreshEnvironmentPreview(canvas, st);
+  const el = canvas.querySelector('[data-bind="env-temp-now"]');
+  return { temp: el ? String(el.textContent) : null, isNow: window.tdEnvPreviewIsNow(st) };
+};
+
+test('a day trip whose payload misses the window still states the day band, not the live reading', async ({ page }) => {
+  await openDesigner(page);
+  const trip = await page.evaluate(SET_TRIP_WITHOUT_WINDOW_HOURS, { nowScope: false });
+  const now = await page.evaluate(SET_TRIP_WITHOUT_WINDOW_HOURS, { nowScope: true });
+
+  expect(trip.isNow, 'precondition: the TRIP scope').toBe(false);
+  expect(now.isNow, 'precondition: the NOW scope').toBe(true);
+  expect(trip.temp, "the day the window occupies, cold→warm").toBe('8–28°C');
+  expect(now.temp, 'NOW is the live current reading, one value').toBe('21°C');
+  expect(trip.temp, 'the two chips must not print the same reading').not.toBe(now.temp);
+});
+
 test('the NOW scope keeps a single current reading (a current observation has no min/max)', async ({ page }) => {
   await openDesigner(page);
   const r = await page.evaluate(SET_TRIP, { durationDays: 1, startOffsetDays: 0, nowScope: true });

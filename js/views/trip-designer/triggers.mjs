@@ -588,6 +588,16 @@ globalThis.tdRefreshDetailConditions = function tdRefreshDetailConditions(rootEl
   // #td-detail-conditions collapses through `.td-fc-strip:empty` instead of
   // rendering an empty box.
   strip.innerHTML = html ? '<div class="td-fc-strip">' + html + '</div>' : '';
+  // The strip's TITLE is part of the same statement, so it lives and dies with
+  // it: the block that holds the label + the strip hides while the strip is
+  // empty (user request: a title label over the strip). Toggled HERE because
+  // this function is the one writer of the strip's contents — a second place
+  // deciding whether the band has anything to say is a second place to be
+  // wrong.
+  var block = strip.parentNode;
+  if (block && block.classList && block.classList.contains('td-detail-cond-block')) {
+    block.hidden = !html;
+  }
   // The strip reads data that lands AFTER it paints — the forecast fetch and
   // the ASYNC trip envelope — and the render pipeline only re-runs this
   // function when the Conditions card repaints. Without this, a trip whose
