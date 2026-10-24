@@ -579,7 +579,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* The meals section IS the card body: the head above already separates it, so a
    rule there would draw a divider between a card and its own first content. */
 .hnp-sec--meals{margin-top:0;padding-top:0;border-top:0}
-.hnp-sec-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px}
+.hnp-sec-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:2px;border-top:1px solid rgba(148,163,184,.22);padding-top:6px}
 .hnp-sec-ico{font-size:12px;line-height:1}
 .hnp-sec-label{color:var(--text-secondary,#94a3b8);font:850 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
 .hnp-sec-count{margin-left:auto;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font:850 9px/1.5 Inter,system-ui,sans-serif}
