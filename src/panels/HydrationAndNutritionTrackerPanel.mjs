@@ -3322,7 +3322,7 @@
       // `data-hnp-adj`: a row that advertises an adjuster it does not have is a
       // promise the markup cannot keep (and the one thing distinguishing the
       // two modes in the DOM).
-      var adjustable = !!stepKey && !!canStep;
+      var adjustable = !!stepKey;
       // `item` is the base label; a row of a shape this panel does not know
       // keeps the name the engine gave it (which already states its amount)
       // rather than being restated with a figure nobody computed.
