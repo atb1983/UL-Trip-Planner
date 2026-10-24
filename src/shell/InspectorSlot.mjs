@@ -587,6 +587,9 @@ export class InspectorSlot {
         // banner do not disagree about what this surface is.
         // 🍽️ — food, legible at rail size (the same mark the rail tab uses).
         'hydration-and-nutrition': '🍽️',
+        // Same surface, condensed body: the dashboard rail's card wears the
+        // same mark as the planner it opens.
+        'hydration-and-nutrition-card': '🍽️',
         profile: '👤', 'set-location': '📍',
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
@@ -632,6 +635,10 @@ export class InspectorSlot {
         // the prettifier would read "Hydration Tracker Full", the raw
         // registry id with the "Full" suffix showing. Matches the card title.
         'HydrationTrackerFull': 'Hydration & Nutrition',
+        // The dashboard rail's condensed card: the prettifier would read
+        // "Hydration And Nutrition Card" — the panel it stands in for is named
+        // "Hydration & Nutrition" everywhere else.
+        'hydration-and-nutrition-card': 'Hydration & Nutrition',
       };
       // Prettify: keep the raw registry names from leaking. Splits
       // camelCase so FullWidget bridges read "Weather Full" / "Insights

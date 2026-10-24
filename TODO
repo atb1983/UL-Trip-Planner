@@ -30,7 +30,7 @@ as they are redundent.  perhaps the <div class="hnp-sec-head"><span class="hnp-s
 - [x] ON this trip card shouldn´t show pet food if no pet ocmpanion is coming to the trip
 - [x] make sure if gear manager plugin is disable we don´t show  anythign related to ´packing´
 - [x] Move the cooking help button to to hero banner , put it to the left of the the + Add meal button. and make the conent to be a dialog or popover
-- tapping here <button type="button" role="tab" class="rail-tab" data-tab="hydration-and-nutrition" aria-selected="false" tabindex="-1" aria-label="Hydration &amp; Nutrition" data-i18n-aria-label="sidebar.tab.hydration-and-nutrition">
+- [x] tapping here <button type="button" role="tab" class="rail-tab" data-tab="hydration-and-nutrition" aria-selected="false" tabindex="-1" aria-label="Hydration &amp; Nutrition" data-i18n-aria-label="sidebar.tab.hydration-and-nutrition">
         <span class="rail-icon-wrap">
           <span aria-hidden="true">🍽️</span>
           <span class="rail-badge rail-badge--purple" data-badge-for="hydration-and-nutrition" style="">3</span>

@@ -1914,6 +1914,20 @@
         // resolves here rather than through the WidgetRegistry FullWidget
         // bridge (which would mount the tracker, not the planner).
         if (window.HydrationAndNutritionTrackerPanel) window.globalRightInspector.registerPanel('hydration-and-nutrition', window.HydrationAndNutritionTrackerPanel);
+        // The DASHBOARD rail's card (user request: the sidebar used to open the
+        // full planner in the right column, where it is a workspace squeezed
+        // into 380px; the Gear Closet's condensed card is the shape the rail
+        // wants). Same id family, different surface: this adapter mounts the
+        // hydration widget's dashboard body — counts, the trip's picks, my
+        // meals, what's left to buy — whose own CTA opens the full planner. The
+        // full planner keeps the 'hydration-and-nutrition' id, so every
+        // `globalShowPanel('hydration-and-nutrition')` doorway is unchanged.
+        if (window.mountHydrationTrackerFull) window.globalRightInspector.registerPanel('hydration-and-nutrition-card', {
+          id: 'hydration-and-nutrition-card',
+          mount: function (slotEl, props) { try { window.mountHydrationTrackerFull(slotEl, props); } catch (_) { /* the card is best-effort */ } },
+          refresh: function (slotEl, props) { try { window.mountHydrationTrackerFull(slotEl, props); } catch (_) { /* the card is best-effort */ } },
+          unmount: function (slotEl) { try { if (slotEl && typeof slotEl.__htfpCleanup === 'function') slotEl.__htfpCleanup(); } catch (_) { /* already gone */ } }
+        });
         if (window.TravelHelperPanel) window.globalRightInspector.registerPanel('travelHelper', window.TravelHelperPanel);
         if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
         if (window.AchievementsPanel) window.globalRightInspector.registerPanel('achievements', window.AchievementsPanel);
