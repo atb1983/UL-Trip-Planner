@@ -3346,8 +3346,8 @@
       var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
       // The simulator has no checklist to write: its rows are what the scenario
       // WOULD carry, so they state the amount and nothing else.
-      var packBtn = (_packAvailable() && _hasTrip())
-        ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"'
+var packBtn = (_packAvailable())
+? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"'
           + ' data-hnp-pack-row="' + _esc(String(row.name || '')) + '"'
           + ' aria-pressed="' + (inPack ? 'true' : 'false') + '"'
           + (auto ? ' disabled' : '')
