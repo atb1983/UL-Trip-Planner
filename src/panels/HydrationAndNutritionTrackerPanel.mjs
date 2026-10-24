@@ -1153,13 +1153,7 @@
       '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
-        (headExtraHtml || '') +
-        '<button type="button" class="hnp-card-toggle" data-hnp-card-toggle="' + kind + '"' +
-          ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
-          ' aria-controls="hnp-card-' + kind + '"' +
-          ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
-          '<span class="hnp-card-chevron" aria-hidden="true">▾</span>' +
-        '</button>' +
+(headExtraHtml || '') +
       '</div>' +
       '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + (packSyncHtml || '') + '</div>' +
       '</div>';
