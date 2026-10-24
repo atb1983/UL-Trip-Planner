@@ -2773,7 +2773,7 @@
     if (!_packAvailable()) return '';
     var shortMeals = _packedShortMeals();
     if (!shortMeals.length) return '';
-    return '<div class="hnp-chosen-warn" role="status">' +
+    return '<div class="hnp-chosen-warn" role="status" data-hnp-tab="shop" style="cursor:pointer">' +
       '<span aria-hidden="true">🛒</span> ' +
       _esc(_t('panel.hydrationNutrition.packShortWarn', '{n} of your packed meals still need ingredients — see the shopping list.')
         .replace('{n}', String(shortMeals.length))) +
