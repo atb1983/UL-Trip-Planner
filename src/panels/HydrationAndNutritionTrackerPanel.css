@@ -726,7 +726,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    but what it needs is not in hand. */
 .hnp-pack-btn.is-packed.is-short{border-color:rgba(192,132,252,.48);background:rgba(192,132,252,.16);color:#e9d5ff}
 .hnp-pack-btn.is-packed.is-short:hover{background:rgba(192,132,252,.26)}
-.hnp-chosen-warn{display:flex;align-items:flex-start;gap:6px;margin:0 0 8px;padding:12px 9px;border-radius:8px;border:1px solid rgba(192,132,252,.34);background:rgba(192,132,252,.1);color:#e9d5ff;font:600 11.5px/1.4 Inter,system-ui,sans-serif}
+.hnp-chosen-warn{display:flex;align-items:flex-start;gap:6px;margin:6px 0 8px;padding:12px 9px;border-radius:8px;border:1px solid rgba(192,132,252,.34);background:rgba(192,132,252,.1);color:#e9d5ff;font:600 11.5px/1.4 Inter,system-ui,sans-serif}
 .hnp-chosen-foot .hnp-chosen-warn{flex:1 0 100%;margin:0 0 2px}
 /* A carry that has left the plan's recommendation is a CAUTION, not the
    shopping note's violet: water you did not bring and weight you did not need
