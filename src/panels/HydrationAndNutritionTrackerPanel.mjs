@@ -2834,22 +2834,16 @@
     // including the dashboard's planner, which was the one place it never
     // appeared (user request: "we still need this in the dashboard → meal
     // planner panel").
-    // MANUAL ONLY (user request: "make it purple and only show it in manual
-    // mode"). AUTO already keeps the trip filled — the button there offered a
-    // write the mode had performed — and the simulator (no pack section) keeps
-    // it, because there is no mode to defer to and filling is how its plan is
-    // demonstrated.
-    if (!pack || !pack.auto) {
-      // The visible word says WHAT it fills (user: "the auto fill button is now
-      // not clear what it does — does it add meals to the trip or to the pack?"):
-      // it writes the TRIP's picks, one serving per meal time. Purple, because
-      // it is the plan's own recommendation doing the writing (user request).
-      bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill hnp-autofill--plan" data-hnp-autofill="1"' +
-        (canFill ? '' : ' disabled') +
-        ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
-        '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
-      '</button>';
-    }
+    // Always show the auto-fill button (user request).
+    // The visible word says WHAT it fills (user: "the auto fill button is now
+    // not clear what it does — does it add meals to the trip or to the pack?"):
+    // it writes the TRIP's picks, one serving per meal time. Purple, because
+    // it is the plan's own recommendation doing the writing (user request).
+    bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill hnp-autofill--plan" data-hnp-autofill="1"' +
+      (canFill ? '' : ' disabled') +
+      ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
+      '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
+    '</button>';
     // The mode belongs to the GEAR PACK (`htfp_pack_mode`), not to a trip, so
     // every surface that states the pack's rows states the switch beside them —
     // including the dashboard's planner, which was the one place it never
