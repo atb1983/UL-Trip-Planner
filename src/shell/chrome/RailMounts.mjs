@@ -1225,7 +1225,30 @@ function globalMountRail(container) {
               try { window.globalRightInspector.mountPanel('gear'); } catch (_) { /* best-effort */ }
             }
             return;
-          }          // PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.
+          }
+          // THE DASHBOARD RAIL'S HYDRATION TAB OPENS THE CONDENSED CARD (user
+          // request: "it shows the full version at the right panel. we need the
+          // condensed version (see gear closet for guidance)"). The full
+          // planner is a workspace — library, picks, shopping list, pantry — and
+          // a 380px column squeezed it to a few rows, so the rail mounts the
+          // widget's dashboard body instead: the counts, the trip's picks, my
+          // meals and what is left to buy, with ONE door into the planner. The
+          // planner keeps the 'hydration-and-nutrition' id, so every other
+          // doorway (the widgets' buttons, `globalShowPanel`) is unchanged; if
+          // the card is not registered (a page where the widget never loaded)
+          // the tab falls back to the planner rather than doing nothing.
+          if (tab.id === 'hydration-and-nutrition') {
+            var cardMounted = false;
+            if (typeof window !== 'undefined' && window.globalRightInspector &&
+                typeof window.globalRightInspector.mountPanel === 'function') {
+              try { cardMounted = window.globalRightInspector.mountPanel('hydration-and-nutrition-card') === true; } catch (_) { cardMounted = false; }
+              if (!cardMounted) {
+                try { window.globalRightInspector.mountPanel('hydration-and-nutrition'); } catch (_) { /* panel unavailable */ }
+              }
+            }
+            return;
+          }
+          // PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.
           // Hydration & Nutrition follows the GEAR CLOSET rule on the dashboard:
           // mount the panel in the RIGHT COLUMN (the generic path below) and let
           // the panel's own "⛶ Open full planner" CTA widen it. Routing it
