@@ -630,7 +630,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* Every picked meal already in the pack: the button states the fact instead of
    inviting a write over nothing. */
 .hnp-pack-all.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.12);color:#d1fae5}
-.hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45;border-top:1px solid rgba(148,163,184,.22)}
+.hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45;border-top:2px solid rgba(148,163,184,.45);margin-top:10px}
 /* The state box inside a card needs a step of its own above it. MEASURED in
    the served panel: the box's top sat at 291.23px and the coverage caption
    above it ended at 291.23px too — zero gap, so the dashed border touched the
