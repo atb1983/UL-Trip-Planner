@@ -73,8 +73,16 @@ test.describe('Hydration & Nutrition: self-loading meal planner', () => {
     });
     expect(removed).toEqual({ meals: 'undefined', planner: 'undefined', scenario: 'undefined' });
 
-    await dismissOverlays(page);
-    await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
+    // The PLANNER itself, mounted in the inspector column — not through the rail
+    // tab, which opens the condensed card since 59583992 (a different surface,
+    // with its own test). This spec is about the panel loading its own engine.
+    await page.evaluate(() => {
+      // The plan card is the TRIP panel's: the dashboard is the simulator and
+      // states a scenario there instead. This spec is about the engine loading
+      // itself, so it asks from the surface that shows the plan.
+      window.globalShellMode.set('deployed');
+      window.globalRightInspector.mountPanel('hydration-and-nutrition');
+    });
     await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
 
     // The load is asynchronous: the first paint may say "Loading the meal

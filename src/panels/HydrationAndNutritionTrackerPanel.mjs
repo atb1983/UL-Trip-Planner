@@ -1722,6 +1722,14 @@
       '<div class="hnp-hero-body">' +
         '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
         (sub ? '<div class="hnp-hero-sub">' + _esc(sub) + '</div>' : '') +
+        // The four numbers are the PLAN's RECOMMENDATION, not a record of what
+        // is packed (user request: "we need to have some prefix saying
+        // Recommendation"). The caption says so once, above them, and is left
+        // out when the engine has no scenario to recommend from — a label over
+        // four dashes would claim a recommendation nobody computed.
+        (scen
+          ? '<div class="hnp-hero-stats-label">' + _esc(_t('panel.hydrationNutrition.recommendation', 'Recommendation')) + '</div>'
+          : '') +
         '<div class="hnp-hero-stats">' +
           _heroStat('💧', water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
           _heroStat('🔥', kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
@@ -1817,6 +1825,21 @@
     // looking at. The store's `removeAllUserMeals` is unchanged and tested — the
     // panel simply no longer offers it.
     return h + '</div></span>';
+  }
+
+  /**
+   * A row's own weight, in the unit the eye reads at a glance.
+   *
+   * The meals card stated servings and kcal but never how much the row WEIGHS,
+   * and the carried rows stated an amount without its weight (user request:
+   * "include how many grams or kgs does the meal + the What this trip carries
+   * weights"). One formatter, so a row and the pack it lands in cannot spell the
+   * same number two ways.
+   */
+  function _fmtRowWeight(grams) {
+    var n = Number(grams) || 0;
+    if (n <= 0) return '';
+    return n >= 1000 ? (n / 1000).toFixed(2) + ' kg' : Math.round(n) + ' g';
   }
 
   function _heroStat(icon, value, label) {
@@ -2837,6 +2860,45 @@
     '</div>';
   }
 
+  /**
+   * What the card's ONE bulk action would write, in numbers.
+   *
+   * The button read "Add all to pack" whatever the state was, so a reader had
+   * to press it (and read the toast) to find out how much was left (user
+   * request: "it needs to show how many will we add if clicking this button and
+   * how many are added"). The subject is the SAME one the action writes — the
+   * picked meals plus the carried rows the section draws — and "already there"
+   * is the pack's own answer per row (`_packHasMeal` / `planSyncState.present`),
+   * never a second opinion built here.
+   */
+  function _packAllCounts() {
+    var out = { total: 0, added: 0 };
+    try {
+      var store = _meals();
+      var chosen = store ? (store.getSelection(_tripKey()) || {}) : {};
+      var ids = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
+      for (var i = 0; i < ids.length; i++) {
+        var meal = _mealById(ids[i]);
+        var label = meal ? _mealName(meal) : '';
+        if (!label) continue;
+        out.total++;
+        if (_packHasMeal(label)) out.added++;
+      }
+      if (_packAvailable()) {
+        var names = _carriedRowNames();
+        out.total += names.length;
+        var bridge = _packBridge();
+        var present = 0;
+        if (names.length && bridge && typeof bridge.planSyncState === 'function') {
+          var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
+          present = sync ? (Number(sync.present) || 0) : 0;
+        }
+        out.added += Math.max(0, Math.min(present, names.length));
+      }
+    } catch (_) { /* no store / no bridge → the counts stay 0 and the copy says nothing it cannot prove */ }
+    return out;
+  }
+
   function _chosenFootHtml(plan) {
     var h = '';
     // Always visible footer: Reset always; Add all to pack only when there are
@@ -2852,17 +2914,29 @@
         // meals alone said "All in your pack" while the water and the rations
         // under it were still to add.
         var allPacked = _allPickedInPack() && _allCarriedInPack();
+        // HOW MUCH is left, on the face of the control (user request): the
+        // label names the rows the press would add, and the title says how many
+        // of the card's rows are already in the pack. Nothing to add keeps the
+        // tick and the two words it already had.
+        var packCounts = _packAllCounts();
+        var toAdd = Math.max(0, packCounts.total - packCounts.added);
+        var allTitle = _t('panel.hydrationNutrition.packAllDoneAria', 'Every picked meal and everything the pack carries for this trip is in your gear pack');
+        var addTitle = toAdd > 0 && packCounts.added > 0
+          ? _t('panel.hydrationNutrition.packAllSomeAria', 'Adds {n} to your gear pack — {added} of {total} are already there')
+            .replace('{n}', String(toAdd))
+            .replace('{added}', String(packCounts.added))
+            .replace('{total}', String(packCounts.total))
+          : _t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack');
+        var allLabel = _t('panel.hydrationNutrition.packAllDone', 'All in your pack');
+        var addLabel = toAdd > 0 && packCounts.added > 0
+          ? _t('panel.hydrationNutrition.packAllCount', 'Add {n} to pack').replace('{n}', String(toAdd))
+          : _t('panel.hydrationNutrition.packAll', 'Add all to pack');
         h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all' + (allPacked ? ' is-packed' : '') + '" data-hnp-pack-all="1"' +
-          ' title="' + _esc(allPacked
-            ? _t('panel.hydrationNutrition.packAllDoneAria', 'Every picked meal and everything the pack carries for this trip is in your gear pack')
-            : _t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '"' +
-          ' aria-label="' + _esc(allPacked
-            ? _t('panel.hydrationNutrition.packAllDoneAria', 'Every picked meal and everything the pack carries for this trip is in your gear pack')
-            : _t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '">' +
+          ' data-hnp-pack-all-n="' + toAdd + '"' +
+          ' title="' + _esc(allPacked ? allTitle : addTitle) + '"' +
+          ' aria-label="' + _esc(allPacked ? allTitle : addTitle) + '">' +
           '<span aria-hidden="true">' + (allPacked ? '✓' : '🎒') + '</span> ' +
-          _esc(allPacked
-            ? _t('panel.hydrationNutrition.packAllDone', 'All in your pack')
-            : _t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
+          _esc(allPacked ? allLabel : addLabel) +
         '</button>';
     }
     h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
@@ -3072,6 +3146,10 @@
         : (ingredientReady
           ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
           : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing)));
+      // The row's own weight for the servings it holds (user request: "include
+      // how many grams or kgs does the meal"). Shown in the name cell, because a
+      // fourth grid child pushes the stepper onto its own line.
+      var rowWeight = _fmtRowWeight(Number(meal.grams) * Number(chosen[id] || 0));
       // The row's icon + name is the DOOR to the right-hand details pane (the
       // recipe, per-serving numbers and pack action live there). The pack and
       // stepper controls are siblings, never nested in that button.
@@ -3088,7 +3166,9 @@
             ? '<span class="hnp-row-ready' + (ingredientReady ? ' is-ready' : '') + '"' +
               ' title="' + _esc(readyNote) + '" aria-hidden="true"></span>'
             : '') +
-          '<span class="hnp-row-name">' + _esc(displayLabel) + '</span>' +
+          '<span class="hnp-row-name">' + _esc(displayLabel) +
+            (rowWeight ? '<span class="hnp-row-wt">' + _esc(rowWeight) + '</span>' : '') +
+          '</span>' +
           '<span class="hnp-row-chevron" aria-hidden="true">›</span>' +
         '</button>' +
         '<span class="hnp-row-acts">' +
@@ -3422,6 +3502,14 @@ var packBtn = (_packAvailable() && packWritable)
       var wand = auto
         ? '<span class="hnp-row-wand" title="' + _esc(_t('panel.hydrationNutrition.recommended', 'Recommended by the plan')) + '" aria-hidden="true">✨</span>'
         : '';
+      // What this row WEIGHS, beside the amount it is named with (user request:
+      // "the What this trip carries weights"): "2.70 kg" and "2.7 L" are the
+      // same water said two ways, and "25 g" is the only place a tab count
+      // becomes a weight the pack can add up.
+      var rowWeightHtml = (function () {
+        var wt = _fmtRowWeight(Number(row.weight != null ? row.weight : row.wt));
+        return wt ? '<span class="hnp-row-wt">' + _esc(wt) + '</span>' : '';
+      })();
       html += '<div class="hnp-row hnp-row--pack' + (auto ? ' is-auto' : '') + '"'
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
@@ -3430,7 +3518,7 @@ var packBtn = (_packAvailable() && packWritable)
         // button onto its own line (user request: "it should try to keep it in
         // 1 row"). The name cell already truncates, so a long label loses its
         // tail rather than the row losing its shape.
-        + '<span class="hnp-row-name">' + _esc(label) + wand + '</span>'
+        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + '</span>'
         + '<span class="hnp-row-acts">'
         + packBtn
         + (adjustable
@@ -3607,6 +3695,13 @@ function _packOpenHtml() {
         // dashboard's Gear Pack widget holds, which on this surface is the
         // SIMULATOR's own document (`td_gear_sim_*`), never the trip's.
         var simBridge = _packBridge();
+        // MANUAL is the user's own list, so the two controls that WRITE it are
+        // offered there and only there (user request: "if manual mode I should
+        // be able to see the in pack button and the - and + buttons"): the row's
+        // 🎒 packs that one row into the SIMULATOR's checklist, and the steppers
+        // move the amount the row would be named with. AUTO keeps the plan's
+        // figures and offers neither — the plan owns those rows.
+        var simManual = _packMode() === 'MANUAL';
         return {
           html: '<div class="hnp-sec" data-hnp-sec="pack">'
             + '<div class="hnp-sec-head">'
@@ -3614,7 +3709,7 @@ function _packOpenHtml() {
             + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Carried with the pack')) + '</span>'
             + '<span class="hnp-sec-count">' + simRows.length + '</span>'
             + '</div>'
-            + _packRowsHtml(simRows, false, false, false)
+            + _packRowsHtml(simRows, simManual, !simManual, simManual)
             + '<div class="hnp-sec-acts">' + _packOpenHtml() + '</div>'
             + '</div>',
           auto: _packMode() !== 'MANUAL',
@@ -6027,19 +6122,26 @@ function _packOpenHtml() {
         var rowOk = false;
         if (rowWasPacked) {
           try { rowOk = !!rowBridge.removeMealRow(packRowName); } catch (_) { rowOk = false; }
-        } else if (typeof rowBridge.syncPlanRows === 'function') {
-          var packRowsNow = _adjustedDerivedRows() || [];
+        } else if (typeof rowBridge.addMealRow === 'function') {
+          // ONE row. The press names a row, so it may only write that row —
+          // `syncPlanRows` reconciles the WHOLE derived set, which is how a tap
+          // on the first row's 🎒 landed every row beside it on the checklist
+          // (user report: "I clicked on the first row´s add to pack but it adds
+          // all the rest instead"). `addMealRow` is the pack's single-row
+          // write: it names the plan as the row's author (so the checklist keeps
+          // it read-only) and lands it unpacked, like the meal rows above.
+          var rowNow = null;
+          var rowList = _adjustedDerivedRows() || [];
+          for (var ri = 0; ri < rowList.length; ri++) {
+            if (rowList[ri] && String(rowList[ri].name || '') === packRowName) { rowNow = rowList[ri]; break; }
+          }
           try {
-            rowBridge.syncPlanRows(packRowsNow.map(function (r) {
-              return {
-                name: r && r.name,
-                item: r && r.item,
-                weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
-                category: r && r.category,
-                sub: r && r.sub,
-              };
-            }));
-            rowOk = true;
+            rowOk = !!rowBridge.addMealRow({
+              name: packRowName,
+              grams: rowNow ? Number(rowNow.weight != null ? rowNow.weight : rowNow.wt) || 0 : 0,
+              category: rowNow && rowNow.category,
+              sub: rowNow && rowNow.sub
+            });
           } catch (_) { rowOk = false; }
         }
         if (rowOk && typeof window.globalShowToast === 'function') {

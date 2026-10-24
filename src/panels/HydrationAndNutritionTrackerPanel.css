@@ -50,6 +50,10 @@
    chips is what keeps the banner short. Higher specificity than
    `.panel-hero-tinted [class*="hero-stats"]` so the tighter rhythm wins
    whatever order the two sheets land in. */
+/* The caption over the four hero numbers: they are the plan's recommendation,
+   so the group says so once instead of each pill repeating it. Quiet enough to
+   stay a caption (tertiary, small, tracked) — the numbers are still the content. */
+.hnp .hnp-hero .hnp-hero-stats-label{margin-top:6px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
 .hnp .hnp-hero .hnp-hero-stats{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:1px;font-size:11px;color:var(--text-secondary,#94a3b8)}
 .hnp .hnp-hero .hnp-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);line-height:normal;white-space:nowrap}
 .hnp .hnp-hero .hnp-hero-stat strong{font-family:Sora,Inter,sans-serif;font-weight:850;color:var(--panel-hero-tint,#38bdf8)}
@@ -708,6 +712,11 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-row-ready{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--text-tertiary,#64748b);opacity:.45}
 .hnp-row-ready.is-ready{background:#34d399;opacity:1;box-shadow:0 0 0 2px rgba(52,211,153,.16)}
 .hnp-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
+/* A row's own weight, inside its name cell: a quiet chip so "360 g" reads as a
+   measurement beside the meal rather than as part of its name. A very long name
+   may clip it — the name is what the row is about, and the details pane repeats
+   the weight. */
+.hnp .hnp-row .hnp-row-wt{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:var(--text-tertiary,#64748b);font:750 9.5px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;vertical-align:1px}
 .hnp-row-sub{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:600}
 .hnp-row-acts{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
 .hnp-btn{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.1);color:#bae6fd;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
