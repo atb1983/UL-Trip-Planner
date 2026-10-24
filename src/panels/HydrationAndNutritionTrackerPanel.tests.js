@@ -1133,6 +1133,17 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the card carries one control bar under its head');
   t.assert(/\.hnp-autofill\{[^}]*margin-left:auto/.test(css),
     'auto-fill sits at the trailing edge of the bar, beside the list it fills');
+  // The water bar is measured against the plan's water, not the day's calories.
+  // Its fill has to say so in EVERY tone: the calories' `.is-full` fill rule is
+  // 3 classes deep and used to beat the 2-class water rule, so a full water
+  // carry painted itself emerald — MEASURED on the served panel, the 22.5 L bar
+  // sat under "0% of the day" in the calories' green.
+  const waterFill = /\.hnp-progress\.hnp-progress--water[^{]*\{([^}]*)\}/.exec(css);
+  t.assert(/is-full \.hnp-progress-fill/.test(waterFill ? waterFill[0] : '') &&
+    /is-low \.hnp-progress-fill/.test(waterFill ? waterFill[0] : ''),
+    'the water colour is declared for the full and low tones, not only the plain one');
+  t.assert(waterFill && /#38bdf8/.test(waterFill[1]) && !/#22c55e|#fbbf24/.test(waterFill[1]),
+    'and it stays the water blue in every tone (the tone classes state the proportion, not the colour)');
   t.assert(/\.hnp-autofill\{[^}]*background:rgba\(139,92,246/.test(css),
     'auto-fill wears the violet assist tint (user request), not the quiet grey');
   // The pack sync's consumables are a SECTION of the picks card, drawn with the
@@ -4087,7 +4098,7 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'a water progress bar renders with the plan');
     t.assert(manualHtml.indexOf('of 2.8 L planned') !== -1,
       'and it states the planned litres it is measured against');
-    t.assert(/\.hnp-progress--water \.hnp-progress-fill\{[^}]*38bdf8/.test(css),
+    t.assert(/\.hnp-progress\.hnp-progress--water[^{]*\{[^}]*38bdf8/.test(css),
       'in the water\u2019s own colour');
 
     // A tuned amount is reset by the two "start over" actions: Auto-fill (the
@@ -4326,6 +4337,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       slot._html.indexOf('data-hnp-autofill="1"') > slot._html.indexOf('hnp-plan-bar') &&
       slot._html.indexOf('data-hnp-autofill="1"') < slot._html.indexOf('hnp-sec--meals'),
       'in the control bar directly under the card head, above the list it fills');
+    // The bar is a BAR, not a wrapper around the card: it shipped unclosed, so
+    // the meals section, the carried-consumables section and the footer all
+    // became its flex children (MEASURED in the served panel: a 391px-tall bar
+    // holding a 397px meals section beside a 207px pack section). The markup
+    // contract is that the bar closes BEFORE the first section it sits above.
+    t.assert(/<div class="hnp-plan-bar">(?:(?!<\/div>)[\s\S])*<\/div><div class="hnp-sec hnp-sec--meals"/.test(slot._html),
+      'the control bar closes before the list — otherwise the whole card body lays out as the bar');
     const clickFill = () => slot.clickHandler({
       target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
     });
