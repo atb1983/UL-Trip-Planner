@@ -4273,6 +4273,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     t.assert(removed.indexOf('Water Carry 2.8L') !== -1,
       'clearing the trip takes the carried rows out of the checklist too (got ' + JSON.stringify(removed) + ')');
+    // Reset unpacks the MEALS as well (user request: "it should unpack all, reset
+    // any meals or water or pet food and water"): the row the card added for the
+    // pick leaves with the pick, not with a second trip to the gear checklist.
+    t.assert(removed.indexOf('Oatmeal') !== -1,
+      'and the rows it added for the picked meals (got ' + JSON.stringify(removed) + ')');
+    t.assert(removed.indexOf('Water Carry 2.8L') < removed.indexOf('Oatmeal'),
+      'both halves come out in one pass, before the picks are forgotten');
 
     // A packed row can be taken back OUT (user request) — in MANUAL, where the
     // list is the user's, not in AUTO, where the plan owns it.

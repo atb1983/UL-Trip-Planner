@@ -306,10 +306,15 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    chrome of its own (the modal owns the card, the title and the close). It is
    still one stack of three blocks. */
 .hnp-help{display:flex;flex-direction:column;gap:8px;margin-top:2px;padding:10px 11px;border:1px solid rgba(148,163,184,.24);border-radius:10px;background:rgba(148,163,184,.07)}
-.hnp-help--dialog{margin:0;padding:0;border:0;border-radius:0;background:none;gap:12px}
-.hnp-help-item{display:flex;flex-direction:column;gap:2px}
-.hnp-help-item-head{font:800 13px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}
-.hnp-help-item p{margin:0;font:500 13px/1.45 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}
+/* The dialog is read at arm's length from a pack, not skimmed beside a list
+   (user request: "bigger font pls"): 13px was the size of the inline block the
+   reference used to be, and it was too small once the copy became the body of
+   a sheet. Body copy sits a step above the shell's smallest text and the gap
+   between topics grows with it. */
+.hnp-help--dialog{margin:0;padding:0;border:0;border-radius:0;background:none;gap:16px}
+.hnp-help-item{display:flex;flex-direction:column;gap:4px}
+.hnp-help-item-head{font:800 15.5px/1.32 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}
+.hnp-help-item p{margin:0;font:500 14.5px/1.6 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}
 /* `wrap` + a minimum for the search: the source-mode control must never squeeze
    the query down to an unusable sliver on a phone (measured 112px before). */
 .hnp-plan-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

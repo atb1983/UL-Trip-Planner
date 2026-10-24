@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8c41b9f7b7d11b3b",
+      "dest": "38c9c8fd5c5309c4",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -33,7 +33,7 @@
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "733dba22e395d32f",
         "src/components/GearEditDialog.html": "eec9fff20ba3eb28",
-        "src/components/GearItemDetail.mjs": "1b2f5fb2864ec3d8",
+        "src/components/GearItemDetail.mjs": "93d8e12a69152b4f",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "a36ea631064ddb0f",
         "src/components/HeroRing.mjs": "988ef424affe6d80",
@@ -121,8 +121,8 @@
         "src/panels/GearOptimizerPanel.mjs": "c92c906c67faf24e",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
-        "src/panels/HydrationAndNutritionTrackerPanel.css": "03ee0fe7072b91ee",
-        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "e902ae1c78399ebe",
+        "src/panels/HydrationAndNutritionTrackerPanel.css": "ba667dfd67a320b8",
+        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "0e8ebd8aecd353d1",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
         "src/panels/InspirationConfigPanel.mjs": "4a1bfee053bb1085",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "5522560c7d47a653",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "98f02349a77b52ee",
+        "src/utils/ver.html": "28ec61ead4e22881",
         "src/views/ActiveTripView.html": "656b84354960b250",
         "src/views/ActiveTripView.mjs": "32400f419221adf3",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ede826c07a4587b8",
+      "dest": "55a89e5161d33a39",
       "inputs": {
         "src/views/Landing.html": "8127dc36b314798f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "5e833acaae87bfb8",
+      "dest": "7be2b59f968e2c12",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

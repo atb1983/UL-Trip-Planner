@@ -603,6 +603,13 @@ function buildSandbox(opts) {
     },
     console: console,
   };
+  // The plugin registry, for the rules that ask whether another surface is still
+  // reachable (GearPackRender's `_planRowsEditableElsewhere`). Omitted by
+  // default — a sandbox with no registry must behave like the plugin-off case
+  // rather than inventing a plugin state.
+  if (typeof opts.globalIsPluginEnabled === 'function') {
+    win.globalIsPluginEnabled = opts.globalIsPluginEnabled;
+  }
   // The shared chrome icon registry. `noUiIcons` models the pre-boot fallback
   // (_gpModalIcon degrades to plain text) so both branches stay covered.
   if (!opts.noUiIcons) win.UL_ICONS = UL_ICONS;
@@ -7766,6 +7773,67 @@ async function runTests() {
       'and no longer writes the Counts-As into the trip result, which is re-fetched');
   });
 
+  await tester.group('a plan row is edited in the planner, not on the checklist', (t) => {
+    /* User request: "if reset, or we remove meal or water from the gear
+       checklist or delete meals or change … we need to make sure it [is] in
+       sync with the gear checklist. perhaps elements from the meal planner
+       should be readonly in the gear checklist so we avoid any issues?"
+
+       The plan owns those rows: its name carries the plan's amount, and AUTO
+       re-adds whatever is missing on the next sync. Removing one HERE desynced
+       the two lists (the planner kept asking for a row the checklist no longer
+       had), so the row states where it is edited instead of offering Remove.
+       Driven through `_buildItems` for the same reason as the ghost group below:
+       the rule is about ONE row's popover, not about a whole mount. */
+    const planRow = (extra) => Object.assign({
+      _name: 'Water Carry 2.8L', name: 'Water Carry 2.8L', item: 'Water Carry',
+      category: 'Cook & Hydration', sub: 'Hydration', weight: 2800,
+      _derivedHydration: true, packed: true,
+    }, extra || {});
+    const userRow = {
+      _name: 'Rain Shell', name: 'Rain Shell', category: 'Clothing', weight: 320,
+    };
+    const render = (pluginOn) => {
+      const sb = buildSandbox({
+        gear: [],
+        globalIsPluginEnabled: pluginOn ? (id) => id === 'hydrationNutrition' : () => false,
+      });
+      const cat = sb.sandbox.LAYERS || {};
+      const html = sb.sandbox._buildItems(
+        { 'Cook & Hydration': [planRow({ _layer: cat.food })], Clothing: [userRow] },
+        ['Water Carry 2.8L'], {}, [], null, false, null, {});
+      const slice = (name) => {
+        const i = html.indexOf('data-gp-item="' + name + '"');
+        if (i === -1) return '';
+        const j = html.indexOf('data-gp-item="', i + 10);
+        return html.slice(i, j === -1 ? html.length : j);
+      };
+      return { plan: slice('Water Carry 2.8L'), user: slice('Rain Shell'), html };
+    };
+
+    const on = render(true);
+    t.assert(on.plan !== '', 'PRECONDITION: the plan row rendered (else this group measures nothing)');
+    t.assert(on.plan.indexOf('Set in the meal planner') !== -1,
+      'the plan row says where it is edited (got ' + on.plan.slice(0, 400) + ')');
+    t.assert(on.plan.indexOf('data-gp-delete') === -1,
+      'and offers no Remove — the planner is the one writer for the row');
+    t.assert(on.plan.indexOf('data-gp-wt-name') === -1,
+      'its weight is the plan\u2019s amount, so the inline weight picker is not offered either');
+    t.assert(/gp-weight gp-weight--plan/.test(on.plan),
+      'the cell states that it is read-only instead of advertising an editor');
+    t.assert(on.user.indexOf('data-gp-delete') !== -1 && on.user.indexOf('data-gp-wt-name') !== -1,
+      'a row the user owns keeps Remove and its weight editor — the rule did not over-reach');
+
+    /* The escape hatch: with the planner plugin OFF there is no surface to send
+       the user to, so an orphaned plan row must stay removable or it is stuck on
+       the checklist forever. */
+    const off = render(false);
+    t.assert(off.plan.indexOf('data-gp-delete') !== -1,
+      'with the meal planner unavailable, the plan row keeps Remove (got ' + off.plan.slice(0, 400) + ')');
+    t.assert(off.plan.indexOf('Set in the meal planner') === -1,
+      'and does not point at a surface the user cannot open');
+  });
+
   await tester.group('a packed placeholder never claims "In your closet"', (t) => {
     /* User report: every packed NOT-IN-CLOSET row carried BOTH badges at once —
        "NOT IN CLOSET" from `_packedRowBadges` and "In your closet" from the
@@ -14366,11 +14434,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const waterIdx = html.indexOf('data-gp-item="Water Carry 1.0L"');
     // Wide enough to include the row's own strip/checkbox chrome (the layer
     // strip renders BEFORE the data-gp-item marker).
-    const waterRow = html.slice(waterIdx - 400, waterIdx + 900);
+    const waterRow = html.slice(waterIdx - 400, waterIdx + 1300);
     t.assert(waterRow.indexOf('gp-checked') === -1,
       'Water Carry renders UNpacked by default (nothing auto-packed)');
     const foodIdx = html.indexOf('data-gp-item="Food Rations 0.28kg"');
-    const foodRow = html.slice(foodIdx - 150, foodIdx + 900);
+    const foodRow = html.slice(foodIdx - 150, foodIdx + 1300);
     t.assert(foodRow.indexOf('gp-checked') === -1,
       'Food Rations renders UNpacked by default (nothing auto-packed)');
     t.assert(waterRow.indexOf('gp-sub">Hydration<') !== -1,

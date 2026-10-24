@@ -6996,6 +6996,10 @@ function _gpRunPackAll(names, opts) {
       '.gp-wx-enable-btn:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
       '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
+      // A plan-derived row's amount is the plan's (its name states it), so its
+      // weight cell must not ADVERTISE an editor it no longer opens: no pointer,
+      // no dashed underline, no hover accent.
+      '.gp-weight--plan, .gp-weight--plan:hover { cursor:default; border-bottom-color:transparent; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-item-missing { animation:ghostPulse 2.5s ease-in-out infinite; } ' +
       '@keyframes ghostPulse { 0%, 100% { border-color:rgba(168,85,247,0.35); box-shadow:0 0 8px rgba(168,85,247,0.08); } 50% { border-color:rgba(168,85,247,0.55); box-shadow:0 0 16px rgba(168,85,247,0.2); } } ' +
       // The bar is a flex row: the canonical input grows (flex:1), then the

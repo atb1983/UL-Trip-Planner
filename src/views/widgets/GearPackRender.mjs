@@ -169,6 +169,28 @@ function _packedRowBadges(g) {
   return { html: '', cls: '' };
 }
 
+/**
+ * Can the meal planner still be reached from this app?
+ *
+ * A row the Hydration & Nutrition plan put on the checklist is EDITED there
+ * (user request: "elements from the meal planner should be readonly in the
+ * gear checklist so we avoid any issues"). Removing it here left the planner
+ * asking for a row nobody could see — and under AUTO it simply came back on
+ * the next sync, which is the desync the request is about. The one exception is
+ * a disabled plugin: with no planner to open, that row would be stuck on the
+ * checklist forever, so the escape hatch (Remove) has to stay.
+ *
+ * A bare harness with no plugin registry also gets the escape hatch: refusing
+ * to render a control is worse than offering one.
+ */
+function _planRowsEditableElsewhere() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalIsPluginEnabled !== 'function') return false;
+    return !!window.globalIsPluginEnabled('hydrationNutrition');
+  } catch (_) { return false; }
+}
+
 function _tierWord(which) {
   const gk = _gk();
   if (gk && gk.TIER && gk.TIER[which]) return gk.TIER[which];
@@ -1619,7 +1641,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             '<span class="gp-sub">' + _esc(subTxt) + '</span>' +
           '</div>' +
           wornBtnHtml +
-          '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>' +
+          // A plan-derived row's WEIGHT is the amount baked into its NAME ("Water
+          // Carry 2.8L"), and the planner rewrites both together. Offering the
+          // inline weight picker here let a hand set 3000 g on a row still called
+          // "2.8L" — and the next plan sync renamed it back to the plan's figure,
+          // silently discarding the edit. The cell states the plan's number; the
+          // −/+ steppers beside the row are where the user changes it.
+          (g._derivedHydration
+            ? '<span class="gp-weight gp-weight--plan" title="' + _esc(_tt('widget.gearpack.planWeightTip', 'Set by your Hydration & Nutrition plan — use the step buttons on the row to change it')) + '">' + wtStr + '</span>'
+            : '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>') +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
               name: g._name,
@@ -1693,7 +1723,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                   : (g._derivedHydration
                     ? ''
                     : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>')) +
-                '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>'
+                // ONE writer per row. A row the plan owns (a planner meal, Water
+                // Carry, Food Rations, Electrolyte Tabs, the animals' rows) is
+                // edited in the planner: removing it here desynced the two lists
+                // — the planner kept asking for a row the checklist no longer had,
+                // and AUTO re-added it on the next sync (user request: "elements
+                // from the meal planner should be readonly in the gear checklist so
+                // we avoid any issues"). The pack tick above stays the user's: it
+                // says whether the row is IN the bag, which is not the plan's
+                // question. With the planner plugin off there is nothing to open,
+                // so the escape hatch stays (see `_planRowsEditableElsewhere`).
+                ((g._planSource || g._derivedHydration) && _planRowsEditableElsewhere()
+                  ? '<span class="gp-dpa gp-dpa-note" title="' + _esc(_tt('widget.gearpack.planRowManagedTip', 'This row comes from your Hydration & Nutrition plan — change the amount, or take it out, in the meal planner')) + '">&#127890; ' + _esc(_tt('widget.gearpack.planRowManaged', 'Set in the meal planner')) + '</span>'
+                  : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
             }) +
           '</div>' +
         '</div>';

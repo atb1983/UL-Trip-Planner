@@ -159,6 +159,10 @@
       '.gid-pop .dh-detail-btn:hover { background:rgba(96,165,250,0.22); border-color:rgba(96,165,250,0.50); color:#fff; transform:translateY(-1px); } ' +
       '.gid-pop .dla { display:flex; gap:6px; margin-top:8px; } ' +
       '.gid-pop .dla button { flex:1; margin:0; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; border:none; transition:all 0.15s ease; font-family:inherit; } ' +
+      // A row the plan owns states WHERE it is edited instead of offering the
+      // action (user request: plan rows are readonly in the checklist). It is a
+      // note, not a disabled button: there is nothing here to press.
+      '.gid-pop .dla .gp-dpa-note { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; text-align:center; line-height:1.25; color:#93c5fd; background:rgba(96,165,250,0.10); border:1px dashed rgba(96,165,250,0.40); } ' +
       '.gid-pop .dla button:hover { transform:translateY(-1px); } ' +
       '.gid-pop .dla .swap { background:rgba(6,182,212,0.14); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.3); } ' +
       '.gid-pop .dla .swap:hover { filter:brightness(1.25); background:rgba(6,182,212,0.25); border-color:var(--accent,#06b6d4); color:#fff; } ' +
