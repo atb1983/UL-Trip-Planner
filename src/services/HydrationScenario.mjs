@@ -1135,7 +1135,15 @@ var DASHBOARD_ACTIVE_HOURS = 8;
 // in the panel's simulator (and in the widget's crew rows), so a "what if we
 // were four" answer was four copies of a magic number.
 var DEFAULT_COMPANION_WEIGHT = 68;
+// A synthetic pet plans at this weight — the roster's own default for a partner
+// (`readCrewMembers` falls back to 25kg), so a pet the simulator adds weighs
+// what a pet the user created weighs.
+var DEFAULT_PET_WEIGHT = 25;
 var DASHBOARD_PARTY_MAX = 4;
+// How many pets the scenario may add beyond the roster's crew. The engine states
+// one pack line for the pets' TOTAL water and food, so a second animal changes
+// the numbers rather than the shape.
+var DASHBOARD_PET_MAX = 2;
 var DASHBOARD_DAYS_MAX = 7;
 // The crew row's bounds. They are the CONTRACT for the row, so they live with
 // the state and the renderer rather than in each surface's markup.
@@ -1180,6 +1188,11 @@ function _sanitizeDashboardPatch(raw, opts) {
   }
   if (o.partySize !== undefined && o.partySize !== null && o.partySize !== '') {
     out.partySize = Math.round(_boundedNumber(o.partySize, 1, DASHBOARD_PARTY_MAX, 1));
+  }
+  // Pets do NOT consume a party slot: `partySize` counts people, and the pill's
+  // "1 person + 1 pet" writes 1 + 1 (user request). 0 means "no pets added".
+  if (o.petCount !== undefined && o.petCount !== null && o.petCount !== '') {
+    out.petCount = Math.round(_boundedNumber(o.petCount, 0, DASHBOARD_PET_MAX, 0));
   }
   if (o.companionWeight !== undefined && o.companionWeight !== null && o.companionWeight !== '') {
     out.companionWeight = _boundedNumber(o.companionWeight, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, DEFAULT_COMPANION_WEIGHT);
@@ -1375,6 +1388,20 @@ function dashboardScenario(draft, opts) {
       type: 'person',
       selected: true,
       weight: companionWeight
+    });
+  }
+  // The party's animals: the scenario may add pets beyond the roster's crew
+  // (the simulator's "1 person + 1 pet" case). A pet is not a person: it takes
+  // no party slot, but it does drink and eat, which is what puts the pet rows on
+  // the plan and gives them something to count.
+  var petCount = Math.round(_boundedNumber(patch.petCount, 0, DASHBOARD_PET_MAX, 0));
+  for (var p = 1; p <= petCount; p++) {
+    participants.push({
+      id: 'pet-' + p,
+      name: 'Pet ' + p,
+      type: 'pet',
+      selected: true,
+      weight: DEFAULT_PET_WEIGHT
     });
   }
   scenario.participants = participants;

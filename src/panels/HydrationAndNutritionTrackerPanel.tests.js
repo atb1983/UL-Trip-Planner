@@ -534,11 +534,16 @@ tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
   t.assert(html.indexOf('class="sim-pills-row"') !== -1,
     'the controls are ONE row of pills, not a few rows of chips');
   t.assert((html.match(/class="sim-param-pill"/g) || []).length === 5,
-    'one pill per parameter: length, weather, activity, intensity, people');
+    'one pill per parameter: length, weather, activity, intensity, crew');
   t.assert((html.match(/class="sim-popover-picker"/g) || []).length === 5,
     'each pill owns a picker, so the choices are not a wall of inline chips');
-  t.assert((html.match(/class="sim-opt-card/g) || []).length === 7 + 4 + 4 + 4 + 4,
+  t.assert((html.match(/class="sim-opt-card/g) || []).length === 7 + 4 + 4 + 4 + 5,
     'the pickers hold the real options for their parameter');
+  // The crew pill's fifth option is the animal case (user request), and it is a
+  // PARTY statement: one person plus one pet, written as its own axis so a
+  // people count can clear it again.
+  t.assert(/data-hnp-sim="crew" data-hnp-sim-value="1"/.test(html) && html.indexOf('1 person + 1 pet') !== -1,
+    'the crew picker offers "1 person + 1 pet"');
   // The ENGINE's whole vocabulary, not a subset: a walker and a very-hard
   // effort are real trips, and the widget's own simulator already offers both.
   ['walk', 'hike', 'run', 'cycle'].forEach(function (act) {
@@ -3633,6 +3638,25 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     const bare = mkSlot();
     api.mount(bare);
     t.assert(packSec(bare._html) === '', 'no pack bridge, no verdict');
+
+    // GEAR MANAGER OFF: everything about packing leaves together (user request:
+    // "if gear manager plugin is disable we don't show anything related to
+    // packing"). A surface that kept the section but lost its toggles would
+    // read as a broken pack rather than as a plugin the user turned off.
+    const off = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return false; },
+        gearPackChecklistProgress: mkBridge({ mode: 'AUTO', total: 3, present: 3, packed: 1, added: true }),
+      },
+    });
+    const offSlot = mkSlot();
+    off.api.mount(offSlot);
+    t.assert(packSec(offSlot._html) === '', 'plugin off → no carried-with-the-pack section');
+    t.assert(offSlot._html.indexOf('hnp-pack-chip') === -1, 'and no pack-sync chip');
+    t.assert(offSlot._html.indexOf('data-hnp-pack') === -1, 'and no pack control on any row');
+    t.assert(offSlot._html.indexOf('See My Gear Pack') === -1, 'and no door into the pack');
   });
 
   tester.group('the consumables are a SECTION of the picks card, drawn with the meals\u2019 own row', (t) => {
