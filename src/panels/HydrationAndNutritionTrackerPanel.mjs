@@ -1802,25 +1802,20 @@
       '<div class="hnp-menu-sep" role="separator"></div>' +
       item('data-hnp-export-meals="1"', '⬇', _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
       item('data-hnp-export-trip-meals="1"', '⬇', _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
-      item('data-hnp-export-list="1"', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)'), off) +
+      item('data-hnp-export-list="1"', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list'), off) +
       // Two prints, and they answer different questions: the buy list (what is
       // still to gather) and the TRIP's list (the meals and consumables it
       // carries, each marked packed or not).
       item('data-hnp-export-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print shopping list'), off) +
       item('data-hnp-export-trip-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportTripListPdf', 'Print this trip’s list (carried + to buy)'), off);
-    // Destructive last, and only while there is something to delete: the plan
-    // card's second ⋯ used to be its only home, and that menu was a duplicate
-    // of this one apart from this row.
-    if (_ownMealsCount() > 0) {
-      h += '<div class="hnp-menu-sep" role="separator"></div>' +
-        '<button type="button" class="hnp-menu-item hnp-menu-item--danger" role="menuitem" data-hnp-del-all-meals="1">' +
-          // Inline SVG, not the 🗑️ pictograph: a bare emoji as an element's only
-          // content is an icon position drawn by whatever font is installed, and
-          // U+1F5D1 is text-default, so a text font answers with a box
-          // (`audit:emoji-presentation`).
-          '<span class="hnp-menu-ico" aria-hidden="true">' + _svgIcon('svgTrash', '') + '</span>' +
-          _esc(_t('panel.hydrationNutrition.deleteAllMeals', 'Delete all my meals')) + '</button>';
-    }
+    // NO "delete all my meals" (user request: "remove teh delete my meals . it
+    // is not needed"). A library-wide wipe is not a meal-planner action: the ⋯
+    // menu is about the list in front of the user (import, export, print), and a
+    // destructive, irreversible sweep of the whole library sat one row under
+    // "Print this trip's list". Deleting a meal is still on the meal's own ⋯
+    // (`data-hnp-del`), where the thing being deleted is the thing you are
+    // looking at. The store's `removeAllUserMeals` is unchanged and tested — the
+    // panel simply no longer offers it.
     return h + '</div></span>';
   }
 
@@ -3819,7 +3814,7 @@ function _packOpenHtml() {
           // The SAME two words as the hero ⋯ (user request: "here say import
           // shopping list … and here say Export shopping list"): one list, one
           // name for each direction, and both sides are CSV.
-          menuAction('data-hnp-export-list', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)')) +
+          menuAction('data-hnp-export-list', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list')) +
           menuAction('data-hnp-shop-import', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
           (buy.length
             ? '<div class="hnp-menu-sep" role="separator"></div>' +
@@ -5557,34 +5552,6 @@ function _packOpenHtml() {
           withStore(function () { restoreStore.restoreDismissed(); });
         }
         refresh();
-        return;
-      }
-      // Delete every meal the user wrote. Irreversible and plural → the shared
-      // danger dialog, and a store call that clears MEALS only: the trip's
-      // picks, its shelf and its buy list are not "my meals".
-      if (target.closest('[data-hnp-del-all-meals]')) {
-        var wipeStore = _meals();
-        var wipeCount = _ownMealsCount();
-        var doWipe = function () {
-          if (wipeStore && typeof wipeStore.removeAllUserMeals === 'function') {
-            withStore(function () { wipeStore.removeAllUserMeals(); });
-          }
-          _selectedMealId = null;
-          refresh();
-        };
-        if (typeof window.globalShowConfirmDialogV2 === 'function') {
-          window.globalShowConfirmDialogV2({
-            title: _t('panel.hydrationNutrition.deleteAllTitle', 'Delete all {n} of your meals?')
-              .replace('{n}', String(wipeCount)),
-            message: _t('panel.hydrationNutrition.deleteAllMessage', 'This removes the meals you wrote, and any servings of them on this trip. Recommended meals, your trip’s picks, the pantry and the shopping list stay.'),
-            confirmLabel: _t('panel.hydrationNutrition.deleteAllConfirm', 'Delete my meals'),
-            cancelLabel: _t('panel.hydrationNutrition.cancel', 'Cancel'),
-            type: 'danger',
-            onConfirm: doWipe,
-          });
-        } else {
-          doWipe();
-        }
         return;
       }
       // ── The shopping card's own controls ────────────────────────────────

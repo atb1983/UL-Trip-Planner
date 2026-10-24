@@ -1424,9 +1424,13 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     /hnp-hero-actions[\s\S]{0,400}data-hnp-add-meal/.test(html),
     'Add meal is the hero primary action instead');
   t.assert(html.indexOf('data-hnp-import-meals="1"') !== -1 &&
-    html.indexOf('data-hnp-export-meals="1"') !== -1 &&
-    html.indexOf('data-hnp-del-all-meals="1"') !== -1,
-    'Import, Export and Delete-all live in the hero’s ⋯ (one door, not two)');
+    html.indexOf('data-hnp-export-meals="1"') !== -1,
+    'Import and Export live in the hero’s ⋯ (one door, not two)');
+  // The library-wide wipe is GONE (user request: "remove teh delete my meals .
+  // it is not needed"): the menu is about the list in front of the user, and
+  // deleting one meal stays on that meal's own ⋯.
+  t.assert(html.indexOf('data-hnp-del-all-meals') === -1,
+    'the hero’s ⋯ offers no library-wide delete');
   t.assert(planPanel.indexOf('data-hnp-autofill="1"') > planPanel.indexOf('data-hnp-plan-body'),
     'auto-fill is not in the plan toolbar any more — it belongs to the picks card');
   t.assert(planPanel.indexOf('data-hnp-autofill="1"') > planPanel.indexOf('hnp-card--chosen'),
@@ -1901,7 +1905,11 @@ tester.group('with no list to open, the pantry chip stays a plain fact', (t) => 
     'the count is still stated, as plain text');
 });
 
-tester.group('deleting every meal asks first, and leaves the trip’s picks', (t) => {
+tester.group('no library-wide delete: a meal is deleted from its own row', (t) => {
+  // User request: "remove teh delete my meals . it is not needed". The wipe was
+  // a destructive, irreversible sweep of the whole library sitting one row under
+  // "Print this trip's list"; deleting ONE meal still has a home on that meal's
+  // own ⋯, where the thing being deleted is the thing on screen.
   const dialogs = [];
   const store = mkRichLibrary({ meals: [USER_MEAL] });
   let wiped = 0;
@@ -1916,22 +1924,19 @@ tester.group('deleting every meal asks first, and leaves the trip’s picks', (t
     },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-del-all-meals="1"') !== -1,
-    'the library menu offers “delete all my meals” when there are any');
-  t.assert(/Delete all my meals/.test(html), 'with its own label');
+  t.assert(html.indexOf('data-hnp-del-all-meals') === -1,
+    'the library menu offers no wipe, even with the user\u2019s own meals present');
+  t.assert(html.indexOf('data-hnp-del="u_1"') !== -1,
+    'while the meal’s own delete action stays on its row');
 
   const slot = mkSlot();
   api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-del-all-meals]' ? {} : null) } });
-  t.assert(dialogs.length === 1 && dialogs[0].type === 'danger', 'it opens the shared danger dialog');
-  t.assert(wiped === 0, 'and nothing is deleted until the user confirms');
-  t.assert(/picks, the pantry and the shopping list stay/.test(dialogs[0].message),
-    'the dialog states what is NOT touched');
-  dialogs[0].onConfirm();
-  t.assert(wiped === 1, 'confirming writes through the store');
+  slot.clickHandler({ target: { closest: () => null } });
+  t.assert(dialogs.length === 0 && wiped === 0,
+    'and nothing in the panel can reach the store\u2019s library wipe');
 });
 
-tester.group('no meals of your own: no delete-all menu to offer', (t) => {
+tester.group('an empty library keeps the ⋯ menu and its Import', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -1941,10 +1946,8 @@ tester.group('no meals of your own: no delete-all menu to offer', (t) => {
     },
   });
   const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-del-all-meals') === -1,
-    'a destructive action is not offered when it would delete nothing');
-  // But the menu itself must still be there: Import is what an empty library
-  // needs most, so it cannot be conditional on having meals.
+  // Import is what an empty library needs most, so the menu cannot be
+  // conditional on having meals.
   t.assert(html.indexOf('data-hnp-more-list="1"') !== -1 && html.indexOf('data-hnp-import-meals="1"') !== -1,
     'the hero’s ⋯ and its Import remain for an empty library');
 });
@@ -4940,8 +4943,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       heroMenu.indexOf('data-hnp-export-trip-list-pdf="1"') !== -1,
       'both importers and the five exports are here, reusing their one handler each');
     t.assert(heroMenu.indexOf('Import shopping list') !== -1 &&
-      heroMenu.indexOf('Export shopping list (CSV)') !== -1,
-      'the shopping pair says what it is and stays CSV');
+      heroMenu.indexOf('Export shopping list<') !== -1,
+      'the shopping pair says what it is');
+    // No "(CSV)" suffix (user request: "do not say export CSV as it is always
+    // CSV"): every export here is CSV, so naming the format on one label only
+    // made that row a different kind of thing.
+    t.assert(heroMenu.indexOf('(CSV)') === -1,
+      'and does not name the file format it always uses');
     // …and the list’s OWN ⋯ says the same two things instead of a second name
     // for them (user request: "here say import shopping list … here say Export
     // shopping list"). One list, one word per direction.
