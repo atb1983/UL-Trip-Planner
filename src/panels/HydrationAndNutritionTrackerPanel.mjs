@@ -1784,7 +1784,7 @@
         '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
       '</div>' +
       '<div class="hnp-hero-body">' +
-        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '<br>' + _esc(_t('panel.hydrationNutrition.subtitle', 'Hydratation & Nutirtion Planner')) + '</div>' +
+        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
         (sub ? '<div class="hnp-hero-sub">' + _esc(sub) + '</div>' : '') +
         // The four numbers are the PLAN's RECOMMENDATION, not a record of what
         // is packed (user request: "we need to have some prefix saying
@@ -3140,13 +3140,8 @@
             (stock.total > 0 ? ' · ' + (stock.missing === 0
               ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
               : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) : '');
-          // The row "＋ Add best" will write, marked in the same amber as the
-          // button: the button sat in the slot head with no way to tell WHICH of
-          // the five rows it meant (user request).
-          var isBestRow = !!(best && best.meal && best.meal.id === meal.id);
           h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
               (meal.userOwned ? ' is-own' : '') + (picked ? ' is-picked' : '') +
-              (isBestRow ? ' is-best' : '') +
               '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
             // TWO lines: the row itself (select, quick-add, ⋯) and the meta
             // line under it. The meta line sits OUTSIDE the select button
@@ -3166,9 +3161,10 @@
                     // name button so the whole left group reads as ONE visual
                     // unit: checkbox → icon → cart → name.
                     '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+                    // ONE glyph: the tick that marks it ready is the CSS
+                    // overlay, so the two never drift apart at another size.
                     '<span class="hnp-idea-cart' + (ingredientReady ? ' is-ready' : '') + '"' +
-                      ' title="' + _esc(pantryNote || '') + '" aria-hidden="true">' +
-                      (ingredientReady ? '🛒✅' : '🛒') + '</span>'
+                      ' title="' + _esc(pantryNote || '') + '" aria-hidden="true">🛒</span>'
                   : '') +
                 '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
                   ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
@@ -3179,13 +3175,11 @@
                   '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
                     // EVERY row says where it came from: a suggestion used to be
                     // identified only by the ABSENCE of "Mine", which reads as
-                    // "unknown" in Blend.
+                    // "unknown" in Blend. "Recommended" is the planner's advice,
+                    // in the amber the slot's one-tap add uses.
                     (meal.userOwned
                       ? '<span class="hnp-idea-own">' + _esc(_t('panel.hydrationNutrition.mine', 'Mine')) + '</span>'
-                      : '<span class="hnp-idea-suggested">' + _esc(_t('panel.hydrationNutrition.suggested', 'Suggested')) + '</span>') +
-                    (picked
-                      ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
-                      : '') +
+                      : '<span class="hnp-idea-suggested">' + _esc(_t('panel.hydrationNutrition.suggested', 'Recommended')) + '</span>') +
                   '</span>' +
                 '</span>' +
               '</button>' +
@@ -3197,22 +3191,21 @@
                 ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
               _rowMenuHtml(meal, name) +
               // The facts line is part of the ROW (user request: it read as a
-              // detached paragraph). It wraps onto its own line inside the row,
-              // with the row's own left inset, so the chips travel with the meal
-              // they describe.
+              // detached paragraph). Every fact is ONE pill in it — the calories
+              // and servings share the first pill (same basis, same number line),
+              // then the picked count, the cooking mode, band, traits, pantry and
+              // fit verdict. The line WRAPS, so a narrow card moves the last pills
+              // to a second row instead of cutting them off.
               '<div class="hnp-idea-meta">' +
-                '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g</span>' +
-                '<span class="hnp-idea-serv"> · ' + _esc(servingsTxt) + '</span>' +
+                '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g · ' + _esc(servingsTxt) + '</span>' +
+                (picked
+                  ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
+                  : '') +
                 cookChip +
                 _mealTraitChips(meal) +
                 pantryChip +
+                '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
               '</div>' +
-              // The fit badge is a column of its own, spanning BOTH row lines, so
-              // it centres on the row instead of on the name line. It sits after
-              // the facts line in the DOM (its grid cell is explicit) so it
-              // paints over the facts strip rather than under it if the two
-              // ever meet on a narrow sheet.
-              '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
             '</div>' +
             '</div>';
         }
@@ -3798,8 +3791,7 @@
           '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
           (stock.total > 0
             ? '<span class="hnp-row-ready' + (ingredientReady ? ' is-ready' : '') + '"' +
-              ' title="' + _esc(readyNote) + '" aria-hidden="true">' +
-              (ingredientReady ? '🛒✅' : '🛒') + '</span>'
+              ' title="' + _esc(readyNote) + '" aria-hidden="true">🛒</span>'
             : '') +
           '<span class="hnp-row-name">' + _esc(displayLabel) +
             (rowWeight ? '<span class="hnp-row-wt">' + _esc(rowWeight) + '</span>' : '') +
@@ -5789,11 +5781,11 @@ function _packOpenHtml() {
         '<div class="hnp-recipe-body">' +
           '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIngredients', 'Ingredients — one per line')) + '</span>' +
             '<textarea id="hnp-m-ing" rows="3" placeholder="' +
-              _esc(_t('panel.hydrationNutrition.fieldIngredientsHint', '60 g rolled oats · 2 tbsp nut butter')) + '">' +
+              _esc(_t('panel.hydrationNutrition.fieldIngredientsHint', '60 g rolled oats\n2 tbsp nut butter')) + '">' +
               _esc((en.ingredients || []).join('\n')) + '</textarea></label>' +
           '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldSteps', 'Method — one step per line')) + '</span>' +
             '<textarea id="hnp-m-steps" rows="3" placeholder="' +
-              _esc(_t('panel.hydrationNutrition.fieldStepsHint', 'Mix everything in a jar · Leave overnight')) + '">' +
+              _esc(_t('panel.hydrationNutrition.fieldStepsHint', 'Mix everything in a jar\nLeave overnight')) + '">' +
               _esc((en.steps || []).join('\n')) + '</textarea></label>' +
         '</div>' +
       '</details>' +
@@ -5859,6 +5851,25 @@ function _packOpenHtml() {
     };
     overlay.addEventListener('input', paintPreview);
     overlay.addEventListener('change', paintPreview);
+    /**
+     * DIGITS ONLY in the two number fields. `type="number"` still accepts "e",
+     * "+", "-" and "." (and silently reports an empty value for them), so a
+     * half-typed exponent looked like an empty field and only failed at submit.
+     * The keystroke is refused before it lands and a pasted value is stripped,
+     * so what is visible is what will be saved.
+     */
+    ['hnp-m-kcal', 'hnp-m-grams'].forEach(function (id) {
+      var field = overlay.querySelector('#' + id);
+      if (!field || typeof field.addEventListener !== 'function') return;
+      field.addEventListener('keydown', function (event) {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (event.key && event.key.length === 1 && !/[0-9]/.test(event.key)) event.preventDefault();
+      });
+      field.addEventListener('input', function () {
+        var digits = String(field.value || '').replace(/[^0-9]/g, '');
+        if (digits !== field.value) field.value = digits;
+      });
+    });
     overlay.addEventListener('click', function (event) {
       var t = event.target;
       if (!t || typeof t.closest !== 'function') return;

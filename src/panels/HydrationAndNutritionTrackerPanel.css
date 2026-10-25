@@ -65,11 +65,8 @@
 /* ── The menu items (the DETAIL pane's ⋯ list) ─────────────────────────────
    A `role=menu` of menuitems, not a row of glyphs: the detail pane's
    less-frequent actions (duplicate, pack, edit, delete) sit one tap away
-   instead of competing with the pane's CTA. */
-.hnp-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;margin:0;padding:7px 9px;border:0;border-radius:7px;background:none;color:var(--text-secondary,#94a3b8);font:700 11.5px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease}
-.hnp-menu-item:hover{background:rgba(56,189,248,.14);color:#e0f2fe}
-.hnp-menu-item[aria-checked="true"]{background:rgba(56,189,248,.16);color:#e0f2fe}
-.hnp-menu-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+   instead of competing with the pane's CTA. The one block lives beside
+   `.hnp-more-list` below; a second copy here used to be overridden by it. */
 .hnp-menu-sep{height:1px;margin:4px 6px;background:rgba(255,255,255,.09)}
 .hnp-menu-label{padding:4px 9px 2px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 /* Narrow panel: the actions drop to their own row instead of squeezing the
@@ -153,13 +150,17 @@
 /* Meal icon + pantry cart badge sit between the checkbox and the name, as one
    left-aligned group. Same vertical centre as the row. */
 .hnp-idea-ico{grid-column:2;grid-row:1;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
-.hnp-idea-cart{grid-column:3;grid-row:1;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b)}
+.hnp-idea-cart{position:relative;grid-column:3;grid-row:1;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b)}
 .hnp-idea-cart.is-ready{opacity:1;color:#34d399}
+/* ONE cart glyph, with the tick as an OVERLAY on its corner.
+   "🛒✅" was two emoji and their own spacing: the tick floated beside the cart
+   at the emoji's baseline instead of marking it, and its size could not be
+   controlled. The badge is drawn here, pinned to the cart's bottom-right. */
+.hnp-idea-cart.is-ready::after,.hnp-row-ready.is-ready::after{content:'✓';position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:#34d399;color:#04231a;font:850 7px/1 Inter,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(5,10,20,.6)}
 .hnp-idea-main{grid-column:4;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:20px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 
 /* Two sibling buttons, never nested: the row SELECTS the meal into the details
-   pane, the ＋ quick-adds it to this trip. */
-/* The row is TWO lines INSIDE one container (`hnp-idea-row`): the controls and
+   pane, the ＋ quick-adds it to this trip. *//* The row is TWO lines INSIDE one container (`hnp-idea-row`): the controls and
    the facts (`hnp-idea-meta`, which spans the copy column on a second grid
    row). The
    facts sit outside the select BUTTON — the pantry chip is its own control, and
@@ -171,60 +172,44 @@
    owns the tap and the focus ring, but the frame, the fill, the hover and the
    selected tint belong to the container that holds both lines. */
 .hnp-idea{display:flex;flex-direction:column;gap:3px;min-width:0}
-/* FOUR columns, not a wrapping flex line: the facts (`hnp-idea-meta`) span the
-   copy column on their own grid row, so they align under the meal name instead
-   of starting at the card edge with a hand-tuned indent (user: the embedded
-   meta row read "a bit off"). */
-/* COMPACT: the name line is 30px, not 44 (user: "we have too much gap between
-   those 2 rows … try to reduce the height of this"). The 44px floor bought
-   nothing here — the text was 15px of glyphs floating in 29px of empty band, so
-   the facts line read as a second, detached row. What keeps the row reachable
-   is the CONTROLS: the checkbox and the ＋ stay 44px and span both lines, and
-   the select strip still spans the whole copy column, which is 30px tall by the
-   card's width — comfortably over WCAG 2.5.8's 24px minimum. The card itself is
-   30 + 3 + 14 + 8 = 55px, down from ~74. */
-/* SECOND compaction pass (user: "can we reskin this a bit so we don´t take too
-   much empty space? I´m referding to the height of hte row"). The first one cut
-the name line to 30px but left 8px of padding and a 44px control column, so the
-card still measured ~55px and the facts line floated in the gap. The controls
-are no longer fixed at 44px: they FILL the row (`height:100%`) and the row is
-sized by its two lines (24 + 14 + 1), which measures ~41px. The select strip is
-the 24px+ target WCAG 2.5.8 asks for and the checkbox keeps an 18px box inside
-a 30px-wide label, so every control is still reachable — this is the documented
-exception to the 44px §5.2 floor, on a dense list row (the step buttons on
-`.hnp-row` are 28px for the same reason, and go to 44px at the narrow breakpoint
-below). */
-.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 6px 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+/* SIX columns, one per control: pick | icon | cart | copy | ＋ | ⋯. The facts
+   line is NOT a column of its own — it spans the copy column onward on grid
+   row 2, so the chips align under the meal name instead of starting at the card
+   edge with a hand-tuned indent. Nothing here is a fixed height: the two text
+   lines size the row (~41px) and the controls FILL it (`height:100%`), which is
+   the documented exception to the 44px §5.2 floor on a dense list row (the
+   `.hnp-row` steppers are 28px for the same reason and go to 44px on a coarse
+   pointer). The select strip is still a 24px+ target (WCAG 2.5.8) across the
+   copy column, and the checkbox keeps an 18px box inside a 30px-wide label. */
+.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 6px 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
-.hnp-idea-main{grid-column:2;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:20px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea.is-selected .hnp-idea-row{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
 /* A BATCH-SELECTED row (its checkbox) reads in the selection violet, so it is
    distinguishable from the row the details pane is showing. */
 .hnp-idea.is-pick-checked .hnp-idea-row{border-color:rgba(167,139,250,.55);background:rgba(167,139,250,.08)}
-/* The row "＋ Add best" will write, in the same amber as that button — the
-   recommendation was a tag in the slot head with no line back to its row. */
-.hnp-idea.is-best .hnp-idea-row{border-color:rgba(245,158,11,.6);background:rgba(245,158,11,.09);box-shadow:0 0 0 1px rgba(245,158,11,.25) inset}
-.hnp-idea.is-best:not(.is-selected) .hnp-idea-row:hover{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.75)}
 .hnp-idea-add{grid-column:5;grid-row:1 / span 2;align-self:center;width:40px;height:22px;min-height:22px;flex-shrink:0;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
 .hnp-idea-add:hover{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.55)}
 .hnp-idea-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea-star{margin-right:4px;color:#fbbf24;font-size:10px}
-/* TWO lines inside the row: what it is, then what it costs and whether you
-   already have it. One flex line could not hold a name, an origin tag, a fit
-   verdict, a weight and a shopping answer without each one truncating the next. */
+/* TWO lines inside the row: what it is, then the facts as wrapping pills. One
+   flex line could not hold a name, an origin tag, a fit verdict, a weight and a
+   shopping answer without each one truncating the next. */
 .hnp-idea-copy{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
 .hnp-idea-name{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hnp-idea-meta{grid-column:4 / -1;grid-row:2;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:9.5px;line-height:1.15;font-weight:700;color:var(--text-tertiary,#64748b)}
+/* WRAPS, never truncates. The facts are a row of pills, so a narrow card puts
+   the ones that do not fit on a second line instead of cutting them off at the
+   right edge (the old `nowrap` + `overflow:hidden` silently swallowed the fit
+   verdict and the pantry answer on a phone). The row grows in height; the
+   controls beside it stay centred because they span both grid lines. */
+.hnp-idea-meta{grid-column:4;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;min-width:0;font-size:9.5px;line-height:1.15;font-weight:700;color:var(--text-tertiary,#64748b)}
 .hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
-/* The fit badge is a COLUMN of the row, spanning both of its lines, so `center`
-   means the row's centre. It used to live inside the select button, whose box is
-   the name line only — the badge then centred on that line and sat high in a
-   row whose height is set by the controls beside it (user: "the on target badge
-   could be vertically centered in the row"). It is a sibling of the button for
-   the same reason the pantry chip is: a label inside the select would make its
-   text part of the control's name. */
-.hnp-fit{grid-column:7;grid-row:1 / span 2;justify-self:end;font-size:8.5px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 6px;border-radius:999px;flex-shrink:0;border:1px solid transparent;align-self:center;display:inline-flex;align-items:center;line-height:1}
+/* The fit verdict is ONE MORE PILL in the facts row, not a grid column of its
+   own: it shares the pills' rhythm, so it aligns with them and, on a narrow
+   card, moves to the next line with them instead of being hidden. It is a
+   sibling of the select button (a label inside it would become part of the
+   control's accessible name). */
+.hnp-fit{flex:0 0 auto;display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;border:1px solid transparent;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
 .hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
 .hnp-fit--close{color:#fbbf24;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .hnp-fit--stretch{color:var(--text-tertiary,#64748b);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
@@ -237,13 +222,17 @@ below). */
 
 /* "Mine" rides inside the name so it travels with the ellipsis instead of
    being a second column competing with the calories for a 320px row. */
-/* Origin, on EVERY row: "Mine" or "Suggested". Both are quiet — the meal name
-   is the subject and this is a qualifier, not a status light. */
+/* Origin, on EVERY row: "Mine" or "Recommended". Both are quiet — the meal
+   name is the subject and this is a qualifier, not a status light. */
 .hnp-idea-own,.hnp-idea-suggested{flex:0 0 auto;padding:1px 5px;border-radius:999px;border:1px solid rgba(52,211,153,.32);background:rgba(52,211,153,.12);color:#a7f3d0;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase}
-.hnp-idea-suggested{border-color:rgba(148,163,184,.3);background:rgba(148,163,184,.1);color:#cbd5e1}
+/* AMBER, shared with the picked count below: the two amber pills on a row are
+   the same tone, declared once. "Recommended" carries the planner's advice; the
+   row around it stays neutral (the amber frame went away — one signal, not
+   two). */
+.hnp-idea-suggested,.hnp-idea-picked{border:1px solid rgba(251,191,36,.34);background:rgba(251,191,36,.12);color:#fde68a}
 /* The count already on this trip. Amber, because it is the user's own state —
    the same tone the slot target uses for "how much this slot needs". */
-.hnp-idea-picked{flex:0 0 auto;padding:1px 5px;border-radius:999px;border:1px solid rgba(251,191,36,.34);background:rgba(251,191,36,.12);color:#fde68a;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
+.hnp-idea-picked{flex:0 0 auto;padding:1px 5px;border-radius:999px;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
 /* Pantry readiness: the one thing the plan could not say before. Green = cook it
    now; neutral = a shopping line. Never colour alone (the words say it too). */
 .hnp-idea-pantry{flex:0 0 auto;padding:1px 5px;border-radius:999px;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
@@ -402,9 +391,10 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-sim-stat strong{font:850 12px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 /* "Add the best option, ×N": a quiet pill in the slot head, next to the target
    it satisfies — so the recommendation is one tap from the number it hits. */
-/* The one-tap answer for a meal time. AMBER, the same channel as the row it
-   writes (`.hnp-idea.is-best`): the button and its target are one thought, and
-   the old purple read as another smart-pick badge rather than as "this row". */
+/* The one-tap answer for a meal time. AMBER, the same tone as the row's
+   "Recommended" badge and its picked count: the button belongs to that family
+   of advice, while the row frame stays neutral so the selection tints
+   (`.is-selected` / `.is-pick-checked`) remain the only row-level colour. */
 .hnp-slot-add{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;margin:0 0 0 2px;padding:0 8px;border-radius:999px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.18);color:#fcd34d;font:800 10.5px/1 Sora,Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
 .hnp-slot-add:hover{background:rgba(245,158,11,.3);border-color:rgba(245,158,11,.75)}
 .hnp-slot-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -471,6 +461,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-more-list[hidden]{display:none}
 .hnp-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text-primary,#f8fafc);font:inherit;font-size:11.5px;font-weight:650;text-align:left;cursor:pointer}
 .hnp-menu-item:hover:not(:disabled){background:rgba(56,189,248,.14);color:#e0f2fe}
+.hnp-menu-item[aria-checked="true"]{background:rgba(56,189,248,.16);color:#e0f2fe}
 .hnp-menu-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
 .hnp-menu-item:disabled{color:var(--text-tertiary,#64748b);cursor:default}
 .hnp-menu-item--danger{color:#fca5a5}
@@ -589,6 +580,11 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    nothing about what was counted. */
 .hnp-input-wrap{position:relative;display:flex;align-items:center}
 .hnp-input-wrap input{padding-right:46px}
+/* No spinner arrows: they paint over the unit adornment at the field's right
+   edge (and over the placeholder's tail), so the number is typed instead of
+   stepped. `inputmode="numeric"` still opens the numeric keypad. */
+.hnp-input-wrap input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+.hnp-input-wrap input[type="number"]::-webkit-outer-spin-button,.hnp-input-wrap input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
 .hnp-input-unit{position:absolute;right:10px;color:var(--text-tertiary,#64748b);font:800 9.5px/1 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;pointer-events:none}
 .hnp-field input,.hnp-field select,.hnp-field textarea{width:100%;box-sizing:border-box;margin:0;padding:9px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.28);color:var(--text-primary,#f8fafc);font:600 12px/1.35 Inter,system-ui,sans-serif;transition:border-color .15s ease,background .15s ease}
 .hnp-field input:hover,.hnp-field select:hover,.hnp-field textarea:hover{border-color:rgba(56,189,248,.35)}
@@ -741,8 +737,8 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    request). State, not a control: the row's aria-label states it in words, so
    the dot is decoration for AT. A meal with no ingredient lines carries no dot
    at all — greying it would claim something the library does not know. */
-.hnp-row-ready{flex:0 0 auto;width:auto;height:auto;min-width:14px;height:14px;background:none;border-radius:0;opacity:.45;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
-.hnp-row-ready.is-ready{background:none;border-radius:0;opacity:1;color:#34d399}
+.hnp-row-ready{position:relative;flex:0 0 auto;width:14px;height:14px;opacity:.45;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
+.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
 /* A row's own weight, inside its name cell: a quiet chip so "360 g" reads as a
    measurement beside the meal rather than as part of its name. A very long name
@@ -975,21 +971,13 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    one — a 164px mode control next to a squeezed search was unreadable. */
 @media (max-width:420px){.hnp-plan-search{flex:1 1 100%}.hnp-plan-mode-wrap{flex:1 1 auto}}
 @media (max-width:420px){.hnp-hero{padding:11px 12px;gap:10px}.hnp-hero-ico{width:40px;height:40px}.hnp-hero-title{font-size:17px}}
-/* A NARROW SHEET (the rail, and every phone) drops the row down to the facts it
-   cannot do without: the name, what it costs, what is missing, and how to add
-   it. MEASURED at 320px with everything on, the row gave the meal name 67px and
-   the words to buy had to share the line — the fit pill (68px) and the picked
-   count were eating a 194px row.
-
-   The panel is its own width container, so this keys off the SHEET's width, not
-   the window: the rail is narrow on a 1440px desktop and this is the layout it
-   needs there too. The fit verdict is the one thing that goes — the slot header
-   already states the target and the row states the calories, so the verdict is
-   the only fact on the row that is derivable. */
+/* A NARROW card gives the facts a line of their OWN, full width, under the
+   name row. The copy column alone is too narrow for five pills, and letting
+   them wrap there would slide them under the ＋/⋯ column (they used to be
+   clipped there instead). The controls sit on the name line at this width. */
 @container hnp (max-width:560px){
-  .hnp-idea .hnp-fit,.hnp-idea-picked,.hnp-idea-serv{display:none}
-  .hnp-idea-name{gap:4px}
-  .hnp-idea-copy{min-width:0}
+  .hnp-idea-pick,.hnp-idea-add,.hnp-idea-more{grid-row:1}
+  .hnp-idea-meta{grid-column:1 / -1;grid-row:2;padding-top:2px}
 }
 /* A narrow full sheet (a phone, or a laptop window dragged small) keeps the
    condensed rhythm: the 4-up targets need ~640px to stay readable. */
