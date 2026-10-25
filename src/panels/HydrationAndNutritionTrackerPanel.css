@@ -134,17 +134,14 @@
 .hnp-pick-clear{width:30px;height:32px;padding:0;margin:0;border:0;border-radius:8px;background:transparent;color:var(--text-tertiary,#64748b);font:800 13px/1 Inter,system-ui,sans-serif;cursor:pointer}
 .hnp-pick-clear:hover{background:rgba(255,255,255,.06);color:var(--text-primary,#f8fafc)}
 .hnp-pick-clear:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-/* The three CONTROLS (checkbox, ＋, ⋯) span BOTH lines of the row and center
-   against the whole card, not against the name line alone (user: "you are not
-   taking into account the hnp-idea-meta when making the checkbox or the + or
-   the ... vertically centered … can you redesign the whole row"). With the
-   facts line now part of the card, centering the controls on line 1 alone put
-   them visibly above the card's own middle — the taller the facts line, the
-   more the row read as lopsided. `grid-row:1 / span 2` + `align-self:center`
-   makes the row's full height the reference, so the controls sit on ONE shared
-   vertical centre however tall the name or the facts grow. Each box stays 44px
-   so the touch target is unchanged. */
-.hnp-idea-pick{grid-column:1;grid-row:1 / span 2;align-self:stretch;display:grid;place-items:center;flex:0 0 auto;width:30px;height:100%;min-height:34px;margin:0;cursor:pointer}
+/* THE LEFT GROUP is ONE line: checkbox, meal emoji and pantry cart all sit on
+   the name row and share its vertical centre (user: "the first emojis
+   (checkbox, food emoji, shopping cart) should be in the same line and
+   vertically centered"). The checkbox is the group's ANCHOR, so it takes row 1
+   like the two glyphs — spanning both rows centred it on the card instead, and
+   the taller the facts line the further it drifted below the emoji beside it.
+   The label still fills row 1, so its hit area is the row's full height. */
+.hnp-idea-pick{grid-column:1;grid-row:1;align-self:stretch;display:grid;place-items:center;flex:0 0 auto;width:30px;height:100%;min-height:34px;margin:0;cursor:pointer}
 .hnp-idea-pick input[type="checkbox"]{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent,#06b6d4)}
 .hnp-idea-pick input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:3px}
 /* Meal icon + pantry cart badge sit between the checkbox and the name, as one
@@ -973,7 +970,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    them wrap there would slide them under the ＋/⋯ column (they used to be
    clipped there instead). The controls sit on the name line at this width. */
 @container hnp (max-width:560px){
-  .hnp-idea-pick,.hnp-idea-add,.hnp-idea-more{grid-row:1}
+  .hnp-idea-add,.hnp-idea-more{grid-row:1}
   .hnp-idea-meta{grid-column:1 / -1;grid-row:2;padding-top:2px}
 }
 /* A narrow full sheet (a phone, or a laptop window dragged small) keeps the
