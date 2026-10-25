@@ -295,12 +295,12 @@
       'journal': 'journal.svg',
       'gearManager': 'gear closet.svg',
       'achievements': 'achivements.svg',
-      // The advice plugin draws the travel-tips brand asset — it is the glyph
-      // the rail tab, the gallery tile, both tip widgets and the panel hero all
-      // paint (user request 2026-10; a distinct asset is a design follow-up).
-      // It inherited this asset when `tips` was retired into it (2026-10-18),
-      // which is why both plugin ids used to name it.
-      'travelHelper': 'travel tips.svg',
+      // Travel Helper draws its SOS emoji (🆘) everywhere — the rail tab,
+      // the Extensions card, the sheet head, and the Preferences tile all
+      // wear the same mark. No SVG override here: resolvePrefPluginIcon
+      // falls through to p.icon ('🆘') for this plugin. The `tips` lightbulb
+      // asset stays for tips/TipsFull surfaces only.
+      // 'travelHelper': 'travel tips.svg', — removed; use p.icon 🆘 instead
       'adventureTeam': 'adventure crew.svg',
       'activities': 'activities customization.svg',
       'pitch': 'pitch guide.svg',

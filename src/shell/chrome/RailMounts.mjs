@@ -360,7 +360,6 @@ const DEPLOYED_PINNED_TOP = [];
 // request: the sidebar should match the stepper).
 const DEPLOYED_TABS = [
   { id: 'briefing',        icon: '🌤️', label: 'Briefing'             },
-  { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
   // Hydration & Nutrition tool tab — user request 2026-10: the sidebar needs
   // the same button the widget has. It opens the meal PLANNER (the plan, this
   // trip's picks, the pantry, the shopping list) in the inspector, which is
@@ -368,6 +367,7 @@ const DEPLOYED_TABS = [
   // own `hydrationNutrition` Pro plugin (which requires `weather`), see
   // _deployedTabPluginId below.
   { id: 'hydration-and-nutrition', icon: '🍽️', label: 'Hydration & Nutrition' },
+  { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
   { id: 'active',          icon: '🚀', label: 'Active'              },
   // Journal tool icon = 📓 (the Journal identity across the hero/modal);
   // the 🥾 boot belongs to the stepper's On Trail step node only (user
@@ -467,7 +467,7 @@ const DEPLOYED_TAB_TO_STEP = {
   'summary': 'summary',
 };
 const DEPLOYED_PRIMARY_TAB_IDS = ['briefing', 'active', 'summary'];
-const DEPLOYED_TOOL_TAB_IDS = ['gear-checklist', 'journal', 'pitch', 'map', 'hydration-and-nutrition', 'travelHelper'];
+const DEPLOYED_TOOL_TAB_IDS = ['hydration-and-nutrition', 'gear-checklist', 'journal', 'pitch', 'map', 'travelHelper'];
 
 // Open a deployed (Active Trip) tool from the rail — shared by the mouse
 // click path and the roving keyboard nav so both behave identically.

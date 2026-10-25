@@ -22,6 +22,15 @@ function _dbwTripKm(rec, fallback) {
   if (!api || typeof api.km !== 'function') return fallback;
   return api.km(rec, { fallback: fallback });
 }
+// HNP Consumption Store — single owner for td_hnp_consumption_state, shared
+// with the Active Trip panel, compact card and full widget. Reached through
+// the published window seam (this widget is ESM but its test strips imports,
+// so the bridge is the same surface the classic-include panel uses).
+function _dbwConsumptionStore() {
+  try {
+    return (typeof window !== 'undefined' && window.hnpConsumptionStore) ? window.hnpConsumptionStore : null;
+  } catch (_) { return null; }
+}
 
   var TEMPLATE =
     '<div class="ov-card widget" id="ov-debrief-card">' +
@@ -46,6 +55,7 @@ function _dbwTripKm(rec, fallback) {
         '<div class="ov-debrief-stat accent"><div class="k">Ascent</div><div class="v" data-bind="ov-debrief-asc">--</div></div>' +
         '<div class="ov-debrief-stat purple"><div class="k">Days</div><div class="v" data-bind="ov-debrief-days">--</div></div>' +
         '<div class="ov-debrief-stat warning"><div class="k">Packed</div><div class="v" data-bind="ov-debrief-packed">--/--</div></div>' +
+        '<div class="ov-debrief-stat hnp"><div class="k">HNP consumed</div><div class="v" data-bind="ov-debrief-hnp-consumed">--</div></div>' +
       '</div>' +
     '</div>';
 
@@ -149,6 +159,36 @@ function _dbwTripKm(rec, fallback) {
     setBind(slotEl, 'ov-mp-debrief-dist', (debriefDist ? debriefDist : '--') + ' km');
     setBind(slotEl, 'ov-mp-debrief-days', debriefDaysLabel || '--');
     setBind(slotEl, 'ov-mp-debrief-packed', (debriefPacked || '--') + ' / ' + (debriefTotalGear || '--'));
+    // ── HNP consumption summary (PR 5) ───────────────────────────────────
+    // Reads td_hnp_consumption_state across all trip dates; shows consumed vs
+    // total items overall and per category (meals, water, food, electrolytes).
+    var hnpTotal = 0, hnpConsumed = 0;
+    var hnpByCat = { meals: { c: 0, t: 0 }, water: { c: 0, t: 0 }, food: { c: 0, t: 0 }, electrolytes: { c: 0, t: 0 } };
+    try {
+      var store = _dbwConsumptionStore();
+      var hnpState = store ? store.getConsumptionState() : {};
+      var days = Object.keys(hnpState);
+      for (var d = 0; d < days.length; d++) {
+        var day = hnpState[days[d]];
+        if (day && typeof day === 'object') {
+          for (var n in day) {
+            if (!Object.prototype.hasOwnProperty.call(day, n)) continue;
+            var pressed = day[n] === true;
+            hnpTotal++;
+            if (pressed) hnpConsumed++;
+            // Bucket by category keyword match (same categories as the panel).
+            var lower = String(n).toLowerCase();
+            var cat = null;
+            if (lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1) cat = 'water';
+            else if (lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1) cat = 'food';
+            else if (lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1) cat = 'electrolytes';
+            else cat = 'meals';
+            if (hnpByCat[cat]) { hnpByCat[cat].t++; if (pressed) hnpByCat[cat].c++; }
+          }
+        }
+      }
+    } catch (_) { /* best-effort */ }
+    setBind(slotEl, 'ov-debrief-hnp-consumed', hnpTotal ? (hnpConsumed + ' of ' + hnpTotal + ' items') : '--');
     var stateLabel = 'Not Started';
     try {
       if (typeof window !== 'undefined' && window.atDeriveTripState) {

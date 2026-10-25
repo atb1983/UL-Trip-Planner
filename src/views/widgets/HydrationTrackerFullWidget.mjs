@@ -57,6 +57,9 @@
   // it reaches them through this widget's bridge, but the MARKUP and its
   // arithmetic have exactly one home.
   import { resupplyPlanHtml, carryLimitsHtml, adventureCrewHtml, crewSelectionFrom } from '/js/widgets/HydrationScenarioBlocks.mjs';
+  // HNP Consumption Store — single owner for td_hnp_consumption_state, shared
+  // with the Active Trip panel and the compact card.
+  import { getConsumptionCount, getConsumptionState, toggleConsumption, subscribe as _consumeSubscribe } from '/js/stores/hnpConsumptionStore.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -150,6 +153,35 @@
     + '.htfp-dash-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
     + '@media (prefers-reduced-motion:reduce){.htfp-meter-fill,.htfp-fuel-fill,.htfp-results{animation:none!important}}'
+    // ── HNP consumption (PR 4) ───────────────────────────────────────────
+    + '.htfp-targets{display:flex;align-items:center;gap:9px;width:100%;margin-top:9px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07)}'
+    + '.htfp-target-row{display:flex;align-items:center;gap:7px;min-width:0}'
+    + '.htfp-target-label{font:700 9px/1.3 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);min-width:78px}'
+    + '.htfp-target-input{width:72px;padding:4px 6px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.18);color:var(--text-primary,#f8fafc);font:700 10px/1.3 Inter,system-ui,sans-serif}'
+    + '.htfp-target-input:focus{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;border-color:transparent}'
+    + '.htfp-target-unit{font:700 9px/1.3 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b)}'
+    + '.htfp-consumption{display:flex;flex-direction:column;gap:7px;margin-top:9px}'
+    + '.htfp-consumption-category{font:700 8.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:.6px}'
+    + '.htfp-consumption-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}'
+    + '.htfp-consumption-item{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:8px;border:1px solid transparent;background:rgba(255,255,255,0.02);transition:background .15s ease}'
+    + '.htfp-consumption-item:hover{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.35)}'
+    + '.htfp-consume-toggle{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;margin:0;padding:0;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}'
+    + '.htfp-consume-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.htfp-consume-ico{flex:0 0 auto;width:18px;text-align:center;font-size:14px;line-height:1}'
+    + '.htfp-consume-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 10.5px/1.25 Inter,system-ui,sans-serif}'
+    + '.htfp-consume-state{flex:0 0 auto;font-size:8.5px;font-weight:600;color:var(--text-tertiary,#64748b);white-space:nowrap}'
+    + '.htfp-consume-date-nav{display:flex;align-items:center;gap:7px;margin-top:8px}'
+    + '.htfp-consume-date-label{font:700 9px/1.3 Sora,Inter,sans-serif;color:var(--text-secondary,#94a3b8);white-space:nowrap}'
+    + '.htfp-consumption-table{width:100%;border-collapse:separate;border-spacing:0;margin-top:8px}'
+    + '.htfp-consumption-table th{text-align:left;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);font:700 8.5px/1.3 Inter,system-ui,sans-serif;text-transform:uppercase}'
+    + '.htfp-consumption-table td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.04);font-size:9.5px}'
+    + '.htfp-cell-consumed{color:#34d399;font-weight:700}'
+    + '.htfp-cell-not-consumed{color:#94a3b8}'
+    + '.htfp-cell-total{font-weight:700;color:#e0f2fe}'
+    + '.htfp-btn--quiet{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:none;border:1px solid rgba(255,255,255,0.12);color:var(--accent,#06b6d4);font:700 9px/1.3 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    + '.htfp-btn--quiet:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
+    + '.htfp-btn--quiet:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.htfp-btn-ico{font-size:11px;line-height:1;flex:0 0 auto}';
 
   function _esc(value) {
     return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -348,6 +380,9 @@
   // event; see the compact widget's live-sync bridge).
   var _htfpPackWired = false;
   var _htfpLiveRefresh = null;
+  var _htfpConsumeDocWired = false;
+  var _htfpSlot = null;
+  var _htfpProps = null;
   function _wirePackLiveSync(refresh) {
     _htfpLiveRefresh = refresh;
     if (typeof window !== 'undefined' && window.addEventListener && !_htfpPackWired) {
@@ -666,6 +701,305 @@
     + '</div>';
   }
 
+  // ── HNP Consumption (PR 4) ─────────────────────────────────────────────
+  // Reads/writes td_hnp_consumption_state through the single-owner store seam.
+  // The widget is an ESM module, so it imports the store directly.
+
+  function _locale() {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try { var s = window.localStorage.getItem('td_locale'); if (s === 'en' || s === 'es') return s; } catch (_) {}
+    }
+    return 'en';
+  }
+
+  var _CONSUME_CATEGORIES = [
+    { key: 'meals', labelKey: 'panel.hydrationNutrition.consumeCategoryMeals', stateTrueKey: 'panel.hydrationNutrition.consumeEaten', stateFalseKey: 'panel.hydrationNutrition.consumeNotEaten' },
+    { key: 'water', labelKey: 'panel.hydrationNutrition.consumeCategoryWater', stateTrueKey: 'panel.hydrationNutrition.consumeDrank', stateFalseKey: 'panel.hydrationNutrition.consumeNotDrank' },
+    { key: 'food', labelKey: 'panel.hydrationNutrition.consumeCategoryFood', stateTrueKey: 'panel.hydrationNutrition.consumeEaten', stateFalseKey: 'panel.hydrationNutrition.consumeNotEaten' },
+    { key: 'electrolytes', labelKey: 'panel.hydrationNutrition.consumeCategoryElectrolytes', stateTrueKey: 'panel.hydrationNutrition.consumeTaken', stateFalseKey: 'panel.hydrationNutrition.consumeNotTaken' },
+  ];
+
+  // Session-only date the on-trip card is showing; lazily set to today.
+  var _consumeDate = null;
+
+  function _consumeToday() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function _consumeDateIso() {
+    if (!_consumeDate) _consumeDate = _consumeToday();
+    return _consumeDate;
+  }
+
+  function _consumeDateLabel(dateISO) {
+    try {
+      var d = new Date(dateISO + 'T00:00:00');
+      var opts = { weekday: 'short', month: 'short', day: 'numeric' };
+      return d.toLocaleDateString(_locale(), opts);
+    } catch (_) { return String(dateISO); }
+  }
+
+  // Derived consumable rows from the scenario result (water, food, electrolytes,
+  // pet water, pet food), plus the trip's picked meals — the same union the
+  // Active Trip panel renders from.
+  function _consumeItems(result) {
+    var names = [];
+    var seen = {};
+    var rows = result && result.rows ? result.rows : [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row || !row.name) continue;
+      var n = String(row.name);
+      if (!seen[n]) { seen[n] = true; names.push(n); }
+    }
+    // Meals: read through the library's own picks, same as the panel does.
+    try {
+      var M = (typeof window !== 'undefined' && window.MealLibrary) || null;
+      if (M && typeof M.listLibrary === 'function') {
+        var lib = M.listLibrary() || [];
+        var tripKey = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey() : 'td_shell_designer_draft';
+        var chosen = {};
+        if (tripKey && typeof M.getSelection === 'function') {
+          chosen = M.getSelection(tripKey) || {};
+        }
+        var byId = {};
+        for (var j = 0; j < lib.length; j++) {
+          if (lib[j] && lib[j].id) byId[lib[j].id] = lib[j];
+        }
+        var ids = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0 && !!byId[id]; });
+        for (var k = 0; k < ids.length; k++) {
+          var mn = byId[ids[k]];
+          if (!mn) continue;
+          var mname = mealText(mn, _locale(), 'name') || mn.name || '';
+          if (!seen[mname]) { seen[mname] = true; names.push(mname); }
+        }
+      }
+    } catch (_) { /* best-effort */ }
+    return names;
+  }
+
+  function _consumeCategoryHtml(cat, dateISO) {
+    var items = _consumeItems({ rows: [] });
+    // Filter items to this category by keyword match on the name.
+    var catItems = items.filter(function (name) {
+      var lower = String(name).toLowerCase();
+      if (cat.key === 'meals') return lower.indexOf('water') === -1 &&
+        lower.indexOf('food') === -1 && lower.indexOf('electrolyte') === -1 &&
+        lower.indexOf('tab') === -1 && lower.indexOf('pet') === -1;
+      if (cat.key === 'water') return lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1;
+      if (cat.key === 'food') return lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1;
+      if (cat.key === 'electrolytes') return lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1;
+      return false;
+    });
+    if (!catItems.length) return '';
+    try {
+      var state = getConsumptionState(dateISO) || {};
+    } catch (_) { var state = {}; }
+    var lis = '';
+    for (var i = 0; i < catItems.length; i++) {
+      var name = String(catItems[i]);
+      var pressed = state[name] === true;
+      var stateKey = pressed ? cat.stateTrueKey : cat.stateFalseKey;
+      var stateLabel = _t(stateKey, pressed ? (cat.key === 'water' ? 'Drank today' : 'Taken today') : (cat.key === 'water' ? 'Not drunk today' : 'Not taken today'));
+      lis += '<li class="htfp-consumption-item">' +
+        '<button type="button" class="htfp-consume-toggle" ' +
+        'data-htfp-consume="item:' + _esc(name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '"' +
+        ' aria-label="' + _esc(_t('hnp.consumption.consumeAria', 'Mark {item} consumed today').replace('{item}', name)) + '">' +
+        '<span class="htfp-consume-ico" aria-hidden="true">' + (pressed ? '☑' : '☐') + '</span>' +
+        '<span class="htfp-consume-label">' + _esc(name) + '</span>' +
+        '<span class="htfp-consume-state">' + _esc(stateLabel) + '</span>' +
+        '</button>' +
+        '</li>';
+    }
+    return '<div class="htfp-consumption-category">' + _t(cat.labelKey, cat.key.charAt(0).toUpperCase() + cat.key.slice(1)) + '</div>' +
+      '<ul class="htfp-consumption-list">' + lis + '</ul>' +
+      '</div>';
+  }
+
+  // On-trip consumption card: one group per category, totals chip, date nav.
+  function _consumptionOnTripHtml(dateISO) {
+    var storeState = {};
+    try { storeState = getConsumptionState(dateISO) || {}; } catch (_) { /* */ }
+    var consumed = 0, total = 0;
+    for (var k in storeState) { if (Object.prototype.hasOwnProperty.call(storeState, k)) { total++; if (storeState[k] === true) consumed++; } }
+    var groups = '';
+    for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
+      groups += _consumeCategoryHtml(_CONSUME_CATEGORIES[c], dateISO);
+    }
+    var totalsLabel = _t('hnp.totals.consumedToday', '{x} of {y} items consumed today')
+      .replace('{x}', String(consumed)).replace('{y}', String(total));
+    var dayLabel = _t('hnp.totals.dayTotal', 'Day {n} of {m}')
+      .replace('{n}', String(1)).replace('{m}', String(1));
+    return '<div class="htfp-consumption">' +
+      groups +
+      '<div class="htfp-consume-date-nav">' +
+      '<button type="button" class="htfp-btn htfp-btn--quiet" data-htfp-consume-date="prev" aria-label="' + _t('widget.hydration.prevDayAria', 'Previous day') + '">‹</button>' +
+      '<span class="htfp-consume-date-label" data-bind="htfp-consumption-date">' + _esc(dayLabel) + '</span>' +
+      '<button type="button" class="htfp-btn htfp-btn--quiet" data-htfp-consume-date="next" aria-label="' + _t('widget.hydration.nextDayAria', 'Next day') + '">›</button>' +
+      '</div>' +
+      '<div style="margin-top:6px;color:var(--text-secondary,#94a3b8);font:700 9px/1.3 Inter,system-ui,sans-serif">' + _esc(totalsLabel) + '</div>' +
+      '</div>';
+  }
+
+  // Summary: days × items table with ✓/✗ cells.
+  function _consumptionSummaryHtml() {
+    var state = {};
+    try { state = getConsumptionState() || {}; } catch (_) { /* */ }
+    var days = Object.keys(state).sort();
+    if (!days.length) return '<div style="padding:8px;color:var(--text-secondary,#94a3b8);font-size:9.5px">' + _esc(_t('hnp.debrief.noData', 'No consumption data for this day.')) + '</div>';
+    // Union of all item names across all days.
+    var allItems = [];
+    var seen = {};
+    for (var d = 0; d < days.length; d++) {
+      var day = state[days[d]];
+      if (day && typeof day === 'object') {
+        for (var n in day) {
+          if (Object.prototype.hasOwnProperty.call(day, n) && !seen[n]) { seen[n] = true; allItems.push(n); }
+        }
+      }
+    }
+    if (!allItems.length) return '<div style="padding:8px;color:var(--text-secondary,#94a3b8);font-size:9.5px">' + _esc(_t('hnp.debrief.noData', 'No consumption data for this day.')) + '</div>';
+    var head = '<tr><th>' + _t('hnp.category.meals', 'Item') + '</th>';
+    for (var d = 0; d < days.length; d++) {
+      head += '<th>' + _esc(_consumeDateLabel(days[d])) + '</th>';
+    }
+    head += '<th>' + _t('hnp.totals.consumed', 'Consumed') + '</th></tr>';
+    var rows = '';
+    for (var i = 0; i < allItems.length; i++) {
+      var name = allItems[i];
+      var row = '<tr><td>' + _esc(name) + '</td>';
+      var rowConsumed = 0;
+      for (var d = 0; d < days.length; d++) {
+        var day = state[days[d]];
+        var pressed = day && typeof day === 'object' && day[name] === true;
+        row += '<td class="' + (pressed ? 'htfp-cell-consumed' : 'htfp-cell-not-consumed') + '">' + (pressed ? '✓' : '✗') + '</td>';
+        if (pressed) rowConsumed++;
+      }
+      row += '<td class="htfp-cell-total">' + rowConsumed + ' of ' + days.length + '</td></tr>';
+      rows += row;
+    }
+    return '<table class="htfp-consumption-table"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  // Briefing: inline editable targets (water L, kcal, electrolytes tabs).
+  function _consumptionTargetsHtml(draft) {
+    var water = draft && draft.waterTargetL != null ? Number(draft.waterTargetL) : null;
+    var kcal = draft && draft.kcalTarget != null ? Number(draft.kcalTarget) : null;
+    var lyte = draft && draft.electrolyteTarget != null ? Number(draft.electrolyteTarget) : null;
+    var parts = [];
+    if (water != null && isFinite(water)) {
+      parts.push('<div class="htfp-target-row">' +
+        '<label class="htfp-target-label">' + _esc(_t('hnp.targets.water', 'Water target')) + '</label>' +
+        '<input type="number" class="htfp-target-input" data-htfp-target="water" min="0" step="0.1" value="' + water.toFixed(1) + '" aria-label="' + _esc(_t('hnp.targets.water', 'Water target')) + '">' +
+        '<span class="htfp-target-unit">' + _esc(_t('hnp.targets.unit.water', 'L')) + '</span>' +
+        '</div>');
+    }
+    if (kcal != null && isFinite(kcal)) {
+      parts.push('<div class="htfp-target-row">' +
+        '<label class="htfp-target-label">' + _esc(_t('hnp.targets.kcal', 'kcal target')) + '</label>' +
+        '<input type="number" class="htfp-target-input" data-htfp-target="kcal" min="0" step="100" value="' + kcal.toLocaleString() + '" aria-label="' + _esc(_t('hnp.targets.kcal', 'kcal target')) + '">' +
+        '<span class="htfp-target-unit">' + _esc(_t('hnp.targets.unit.kcal', 'kcal')) + '</span>' +
+        '</div>');
+    }
+    if (lyte != null && isFinite(lyte)) {
+      parts.push('<div class="htfp-target-row">' +
+        '<label class="htfp-target-label">' + _esc(_t('hnp.targets.electrolytes', 'Electrolytes target')) + '</label>' +
+        '<input type="number" class="htfp-target-input" data-htfp-target="electrolytes" min="0" step="1" value="' + Math.round(lyte) + '" aria-label="' + _esc(_t('hnp.targets.electrolytes', 'Electrolytes target')) + '">' +
+        '<span class="htfp-target-unit">' + _esc(_t('hnp.targets.unit.electrolytes', 'tabs')) + '</span>' +
+        '</div>');
+    }
+    if (!parts.length) return '';
+    return '<div class="htfp-targets">' + parts.join('') + '</div>';
+  }
+
+  // Export consumption PDF — best-effort, opens the full widget panel.
+  function _printConsumptionPdf() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('HydrationTracker');
+      }
+    } catch (_) { /* no full panel surface */ }
+  }
+
+  function _wireConsumePdf(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = null;
+    try { btn = slotEl.querySelector('[data-htfp-export-consumption-pdf]'); } catch (_) { btn = null; }
+    if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
+    btn._wired = true;
+    btn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      _printConsumptionPdf();
+    });
+  }
+
+  function _wireConsumeToggles(slotEl) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    try {
+      var toggles = slotEl.querySelectorAll('[data-htfp-consume]');
+      for (var i = 0; i < toggles.length; i++) {
+        var btn = toggles[i];
+        if (btn._wired || typeof btn.addEventListener !== 'function') continue;
+        btn._wired = true;
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var target = ev.target.closest ? ev.target.closest('[data-htfp-consume]') : null;
+          if (!target) return;
+          var key = target.getAttribute('data-htfp-consume');
+          if (!key || key.indexOf('item:') !== 0) return;
+          var itemName = key.slice(5);
+          var pressed = target.getAttribute('aria-pressed') === 'true';
+          try { toggleConsumption(_consumeDateIso(), itemName); } catch (_) { /* best-effort */ }
+          target.setAttribute('aria-pressed', String(!pressed));
+          var ico = target.querySelector('.htfp-consume-ico');
+          if (ico) ico.textContent = !pressed ? '☑' : '☐';
+          var stateSpan = target.querySelector('.htfp-consume-state');
+          if (stateSpan) {
+            var catKey = !pressed ? (itemName.toLowerCase().indexOf('water') !== -1 ? 'panel.hydrationNutrition.consumeDrank' : 'panel.hydrationNutrition.consumeTaken') : (itemName.toLowerCase().indexOf('water') !== -1 ? 'panel.hydrationNutrition.consumeNotDrank' : 'panel.hydrationNutrition.consumeNotTaken');
+            stateSpan.textContent = _t(catKey, !pressed ? (itemName.toLowerCase().indexOf('water') !== -1 ? 'Drank today' : 'Taken today') : (itemName.toLowerCase().indexOf('water') !== -1 ? 'Not drunk today' : 'Not taken today'));
+          }
+        });
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  function _wireConsumeDateNav(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var prev = null, next = null;
+    try { prev = slotEl.querySelector('[data-htfp-consume-date="prev"]'); } catch (_) { prev = null; }
+    try { next = slotEl.querySelector('[data-htfp-consume-date="next"]'); } catch (_) { next = null; }
+    if (!prev && !next) return;
+    var step = function (dir) {
+      return function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var cur = _consumeDateIso();
+        var d = new Date(cur + 'T00:00:00');
+        d.setDate(d.getDate() + dir);
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        _consumeDate = y + '-' + m + '-' + day;
+        // Re-render the consumption block only.
+        var block = slotEl.querySelector('.htfp-consumption');
+        if (block) {
+          var replacement = document.createElement('div');
+          replacement.innerHTML = _consumptionOnTripHtml(_consumeDateIso());
+          var nextEl = replacement.firstChild;
+          if (nextEl) block.parentNode.replaceChild(nextEl, block);
+          _wireConsumeToggles(slotEl);
+          _wireConsumeDateNav(slotEl);
+        }
+      };
+    };
+    if (prev && !prev._wired) { prev._wired = true; prev.addEventListener('click', step(-1)); }
+    if (next && !next._wired) { next._wired = true; next.addEventListener('click', step(1)); }
+  }
+
   function _resultsHtml(result, adjust, animFirst) {
     var activityLabel = _t('widget.hydration.activity.' + result.scenario.activity, result.activity.label);
     var intensityLabel = _t('widget.hydration.intensity.' + result.scenario.intensity, result.intensity.label);
@@ -724,8 +1058,15 @@
       resupplyPlanHtml(result, _t, _esc) +
       _mealsCtaHtml(result) +
       _packingMathHtml(result) +
-      _packStatusHtml(result, adjust) +
-      '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
+      _packStatusHtml(result, adjust)
+      // ── HNP consumption (PR 4) ─────────────────────────────────────────
+      // Briefing phase: inline editable targets (below pack sync).
+      + _consumptionTargetsHtml(_getDraft({}))
+      // On Trip phase: per-item consumption list grouped by category.
+      + _consumptionOnTripHtml(_consumeDateIso())
+      // Summary phase: days × items table (renders empty when no data).
+      + _consumptionSummaryHtml()
+      + '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
     '</div>';
   }
 
@@ -951,6 +1292,35 @@
       + '</div>';
   }
 
+  // ── Section open/closed persistence ─────────────────────────────────────
+  // The dashboard rebuilds its HTML on every repaint (innerHTML), so the
+  // <details> open state must be read from storage before paint and written
+  // back on every toggle. KEY: td_htfp_dash_sec_open → JSON { mine: bool, shop: bool }.
+  // Returns only the STORED state (caller applies its own fallback defaults).
+  function _htfpSecOpen() {
+    try {
+      if (window.localStorage) {
+        var raw = window.localStorage.getItem('td_htfp_dash_sec_open');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            return { mine: !!parsed.mine, shop: !!parsed.shop };
+          }
+        }
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function _htfpSecOpenSet(id, open) {
+    try {
+      if (!window.localStorage) return;
+      var cur = _htfpSecOpen();
+      cur[id] = !!open;
+      window.localStorage.setItem('td_htfp_dash_sec_open', JSON.stringify(cur));
+    } catch (_) {}
+  }
+
   /**
    * A `<details>` section: icon, title, count, and the chevron chip.
    *
@@ -968,7 +1338,9 @@
       + '</details>';
   }
 
-  function _dashboardHtml(meals) {
+  function _dashboardHtml(meals, secOpen) {
+    secOpen = secOpen || {};
+    var shopDefault = meals.counts.toBuy > 0;
     var summary = mealPlanSummaryText(meals.brief, _t) || _t('widget.hydration.mealsNone', 'No meals picked yet');
     // ── No "Meals for this trip" section here ───────────────────────────
     // The dashboard is the SIMULATOR surface, and that section listed the
@@ -1017,8 +1389,8 @@
       + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u2B50</span><span class="v">' + _esc(String(meals.favCount)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashFavourites', 'Favourites')) + '</span></div>'
       + '<div class="htfp-dash-stat"><span class="ico" aria-hidden="true">\u{1F6D2}</span><span class="v">' + _esc(String(meals.counts.toBuy)) + '</span><span class="k">' + _esc(_t('widget.hydration.dashToBuy', 'To buy')) + '</span></div>'
       + '</div>'
-      + _dashSection('mine', '\u{1F4DA}', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, false, mineBody)
-      + _dashSection('shop', '\u{1F9FE}', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, meals.counts.toBuy > 0, shopBody)
+      + _dashSection('mine', '\u{1F4DA}', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, secOpen.mine !== undefined ? secOpen.mine : false, mineBody)
+      + _dashSection('shop', '\u{1F9FE}', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, secOpen.shop !== undefined ? secOpen.shop : shopDefault, shopBody)
       + '<button type="button" class="htfp-dash-cta" data-htfp-meals-panel="1"'
       + ' aria-label="' + _esc(_t('widget.hydration.dashOpenAria', 'Open the meal planner — meals, picks and shopping list')) + '">'
       + '<span aria-hidden="true">🍱</span> ' + _esc(_t('widget.hydration.dashOpen', 'Open the meal planner')) + '</button>'
@@ -1043,7 +1415,8 @@
     var paint = function () {
       if (slotEl.__htfpLive !== true) return;
       var meals = _dashboardMeals(_mealDraft());
-      slotEl.innerHTML = '<style>' + CSS + '</style>' + _dashboardHtml(meals);
+      var secOpen = _htfpSecOpen();
+      slotEl.innerHTML = '<style>' + CSS + '</style>' + _dashboardHtml(meals, secOpen);
     };
     paint();
     var onClick = function (event) {
@@ -1056,6 +1429,16 @@
       openMealsPanel();
     };
     slotEl.addEventListener('click', onClick);
+    // Persist <details> open/closed state across repaints. toggle fires on
+    // the element itself (does not bubble), so capture at the slot root.
+    var onToggle = function (event) {
+      var target = event && event.target;
+      if (!target || !target.classList || !target.classList.contains('htfp-dash-sec')) return;
+      var id = target.getAttribute('data-htfp-dash-sec');
+      if (!id) return;
+      _htfpSecOpenSet(id, target.open === true);
+    };
+    slotEl.addEventListener('toggle', onToggle, true);
     var repaint = function () { paint(); };
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('td:meals-changed', repaint);
@@ -1066,6 +1449,7 @@
     slotEl.__htfpCleanup = function () {
       slotEl.__htfpLive = false;
       slotEl.removeEventListener('click', onClick);
+      slotEl.removeEventListener('toggle', onToggle, true);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', repaint);
       }
@@ -1088,9 +1472,10 @@
     if (!slotEl) return;
     if (typeof slotEl.__htfpCleanup === 'function') slotEl.__htfpCleanup();
     props = props || {};
+    _htfpSlot = slotEl;
+    _htfpProps = props;
     return _inActiveTrip() ? _mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props);
   }
-
 
   /**
    * The Active Trip's body — UNCHANGED (E-4): the trip's own estimate, the
@@ -1337,6 +1722,17 @@
     // live (packed counts + AUTO stale-name reconciliation). Bound once per
     // load; the refresh target is swapped on every mount.
     _wirePackLiveSync(update);
+    // Live-sync: re-mount when the consumption store changes, so the card
+    // stays in sync with toggles from the panel / compact card.
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htfpConsumeDocWired) {
+      _htfpConsumeDocWired = true;
+      document.addEventListener('td:hnp-consumption-changed', function () {
+        if (_htfpSlot) mountHydrationTrackerFull(_htfpSlot, _htfpProps);
+      });
+    }
+    _wireConsumeToggles(slotEl);
+    _wireConsumeDateNav(slotEl);
+    _wireConsumePdf(slotEl);
     slotEl.__htfpCleanup = function () {
       slotEl.removeEventListener('click', onClick);
       slotEl.removeEventListener('keydown', onKeyDown);

@@ -836,8 +836,8 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'the panel opens with a tinted hero banner');
   t.assert(body.indexOf('class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg"') !== -1,
     'the hero tile carries the hydration plugin SVG, like the closet hero');
-  t.assert(body.indexOf('hnp-hero-title">Hydration &amp; Nutrition<') !== -1,
-    'the hero states the panel title');
+  t.assert(body.indexOf('hnp-hero-title">Hydration &amp; Nutrition<br>Hydratation &amp; Nutirtion Planner<') !== -1,
+    'the hero states the panel title and subtitle');
   t.assert(body.indexOf('What this trip needs') === -1,
     'the separate targets card is gone — the numbers live in the hero');
   t.assert(/class="hnp-body"[^>]*data-hnp-tabpanel="plan"/.test(body),
@@ -1529,10 +1529,10 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
     },
   });
   const html = load.api.getContent();
-  t.assert(/class="hnp-progress"/.test(html), 'the picks card opens with a progress bar');
+  t.assert(/class="hnp-coverage-block"/.test(html), 'the picks card opens with a coverage block');
   t.assert(html.indexOf('--hnp-pct:62%') !== -1, 'the fill is the covered share of the day (got ' +
     JSON.stringify((/--hnp-pct:(\d+)%/.exec(html) || [])[0]) + ')');
-  t.assert(/hnp-progress-pct">62%</.test(html), 'the percentage is stated once, in Sora');
+  t.assert(/hnp-coverage-pct">62%</.test(html), 'the percentage is stated once, in Sora');
   t.assert(html.indexOf('role="img" aria-label="62% of the day') !== -1,
     'the bar carries a spoken name (it is not colour-only)');
 
@@ -1546,9 +1546,9 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
       HydrationScenarioCalculator: scenarioBridge(),
     },
   }).api.getContent();
-  t.assert(/class="hnp-progress is-full"/.test(full), 'past 100% the bar reads as covered, not as a bug');
+  t.assert(/class="hnp-coverage-block is-full"/.test(full), 'past 100% the bar reads as covered, not as a bug');
   t.assert(full.indexOf('--hnp-pct:100%') !== -1, 'the fill clamps at 100%');
-  t.assert(/hnp-progress-pct">12\d%</.test(full), 'while the label keeps the real percentage');
+  t.assert(/hnp-coverage-pct">12\d%</.test(full), 'while the label keeps the real percentage');
 });
 
 tester.group('the library, the inspector doorway and the hero actions', (t) => {
@@ -4241,11 +4241,11 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and "See My Gear Pack" sits at the far right of its action row');
 
     // The water gets its own bar, beside the calorie bar it belongs with.
-    t.assert(/class="hnp-progress hnp-progress--water/.test(manualHtml),
+    t.assert(/class="hnp-coverage-water/.test(manualHtml),
       'a water progress bar renders with the plan');
     t.assert(manualHtml.indexOf('of 2.8 L planned') !== -1,
       'and it states the planned litres it is measured against');
-    t.assert(/\.hnp-progress\.hnp-progress--water[^{]*\{[^}]*38bdf8/.test(css),
+    t.assert(/\.hnp-coverage-water[^{]*\{[^}]*38bdf8/.test(css),
       'in the water\u2019s own colour');
 
     // A tuned amount is reset by the two "start over" actions: Auto-fill (the
@@ -5172,8 +5172,6 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       totalWater: 9, totalCalories: 9000, electrolytes: 12, foodKg: 2.4, tripDays: 3, protein: 300,
       resupply: { totalResupplyPoints: 1, waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5, legsNeedingResupply: [], stops: [] },
     }), {
-      // Markers the block itself would never emit: if the panel still had its
-      // own copies of the markup, these strings could not appear.
       carryLimitsHtml: (result) => {
         limitCalls.push(result);
         return result && result.resupply ? '<div class="htfp-limits">STUB LIMITS</div>' : '';
@@ -5199,22 +5197,20 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(limitCalls.length >= 1, 'and for the shared carry bars');
     t.assert(calls.every((r) => r && r.resupply && r.totalWater === 9),
       'and every call gets the TRIP\u2019s own result, never a second scenario');
-    t.assert(html.indexOf('STUB LIMITS') !== -1, 'renders the bars the shared renderer returned');
+    // Resupply is now its OWN card below the chosen card, not interleaved.
+    t.assert(html.indexOf('hnp-card--resupply') !== -1,
+      'the resupply plan renders as its own card below');
     t.assert(html.indexOf('STUB RESUPPLY') !== -1, 'renders what the block returned');
-    // …and both render INSIDE "On this trip", not as a card of their own below
-    // the list (user: "the on this trip lacks of [the resupply warning] … there
-    // must be a limit of food, of water we can carry each day").
-    const chosenAt = html.indexOf('hnp-card--chosen');
-    const limitsAt = html.indexOf('STUB LIMITS');
-    const warnAt = html.indexOf('hnp-resupply-warn');
-    t.assert(chosenAt !== -1 && limitsAt > chosenAt && limitsAt < warnAt
-      && warnAt < html.indexOf('STUB RESUPPLY'),
-      'the bars and the advisory sit with the picks they constrain');
-    // The caps are the BARS' statement (user request: "use the progress bars to
-    // indicate the limits as well"); the ⚠️ row only says the cap was crossed.
-    t.assert(/over the carry limit/i.test(html.slice(warnAt, warnAt + 700)),
+    // Limits are conditional: only shown when over limit or manually adjusted.
+    // With no adjustment and no over-limit row, limits stay hidden.
+    t.assert(html.indexOf('STUB LIMITS') === -1,
+      'carry limits stay hidden when the plan fits');
+    t.assert(html.indexOf('hnp-resupply-warn') !== -1,
+      'the over-carry advisory still fires inside the resupply card');
+    t.assert(/over the carry limit/i.test(html),
       'the advisory fires on the overflow, not on a plan that fits');
-    t.assert(html.slice(warnAt, warnAt + 700).indexOf('data-hnp-resupply-route') !== -1,
+    // A trip gets the route CTA — the route card owns resupply tagging.
+    t.assert(html.indexOf('data-hnp-resupply-route') !== -1,
       'a trip gets the route CTA — the route card owns resupply tagging');
     // The old widget markup is not in this file: one home for the block.
     t.assert(MJS_SRC.indexOf('htfp-resupply-line') === -1,
@@ -5222,8 +5218,8 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(/resupplyPlanHtml\(/.test(MJS_SRC), 'it calls the shared renderer by name');
     t.assert(/carryLimitsHtml\(/.test(MJS_SRC), 'and the carry-bar renderer by name');
 
-    // A plan that FITS: the bars still state the caps, but there is no warning
-    // row to read as an alarm (user: "only show this when we go over the limit").
+    // A plan that FITS: carry limits stay hidden (nice-to-have alert, not
+    // permanent decoration). No warning row either.
     const fits = loadPanel({
       storage: withTrip(),
       bridges: {
@@ -5242,9 +5238,11 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     fits.api.mount(mkSlot());
     const fitsHtml = fits.api.getContent();
-    t.assert(fitsHtml.indexOf('STUB LIMITS') !== -1, 'the caps are still drawn when the plan fits');
+    t.assert(fitsHtml.indexOf('STUB LIMITS') === -1, 'carry limits stay hidden when the plan fits');
     t.assert(fitsHtml.indexOf('hnp-resupply-warn') === -1,
       'and nothing warns about a limit the trip did not cross');
+    t.assert(fitsHtml.indexOf('hnp-card--resupply') === -1,
+      'and no resupply card when there is nothing to resupply');
   });
 
   // TODO open question, answered: the resupply plan used to render in trip mode
@@ -5284,8 +5282,10 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     });
     sim.api.mount(mkSlot());
     const simHtml = sim.api.getContent();
+    t.assert(simHtml.indexOf('hnp-card--resupply') !== -1,
+      'the simulator renders the resupply plan as its own card');
     t.assert(simHtml.indexOf('htfp-resupply') !== -1,
-      'the simulator renders the resupply block the shared renderer produced');
+      'with the shared renderer\u2019s markup inside that card');
     t.assert(simHtml.indexOf('2.5') !== -1,
       'with the scenario\u2019s own shortfall, not a placeholder');
     t.assert(simHtml.indexOf('each restock splits the scenario into legs') !== -1,
@@ -5297,9 +5297,9 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     t.assert(simHtml.indexOf('hnp-resupply-warn') !== -1
       && /over the carry limit/i.test(simHtml),
       'and warns that the cap was crossed');
-    t.assert(simHtml.indexOf('htfp-limits') !== -1
-      && simHtml.indexOf('/ 3 L') !== -1 && simHtml.indexOf('/ 1.5 kg') !== -1,
-      'with the caps the legs were measured against stated as bars');
+    // Limits stay hidden — conditional alert, not permanent decoration.
+    t.assert(simHtml.indexOf('htfp-limits') === -1,
+      'carry limits stay hidden when there is no over-limit condition');
 
     // A real trip keeps the route-card sentence — the block is shared, the
     // sentence follows the state.

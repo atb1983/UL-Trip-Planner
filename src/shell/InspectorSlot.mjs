@@ -464,6 +464,7 @@ export class InspectorSlot {
             </div>
           </div>
           <div class="rail-sheet-body"></div>
+          <div class="sheet-plugin-credit" data-sheet-plugin="hydrationNutrition">Hydration &amp; Nutrition plugin</div>
         </div>
       </div>
     `;

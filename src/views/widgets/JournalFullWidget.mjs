@@ -725,6 +725,9 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   if (includeJournal !== false) {
     tabs.push({ id: 'journal', icon: '📓', label: 'Journal' });
   }
+  // Hydration & Nutrition tab — always offered when HNP data exists for the
+  // trip (consumption state, per-day water/calories/etc., or plan targets).
+  tabs.push({ id: 'hnp', icon: '💧', label: _jfT('widget.journal.hnp.title', 'Hydration & Nutrition') });
   var html = '<div class="jfd-tabs" role="tablist" aria-label="Trip details">';
   for (var i = 0; i < tabs.length; i++) {
     var tb = tabs[i];
@@ -1458,6 +1461,108 @@ function _jfBuildGearTab(trip, mp) {
   return html;
 }
 
+// ── Hydration & Nutrition tab (user request) ─────────────────────────────
+// Read-only summary of the trip day's hydration & nutrition totals, drawn
+// from the per-day journal state (water, electrolytes, calories, protein,
+// food weight, notes). Mirrors the Briefing tab's collapsible HNP section
+// but as its own dedicated tab so the numbers can't be missed.
+function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
+  mp = mp || {};
+  dayData = dayData || {};
+  var waterNum = _formatNumber(dayData.waterConsumed);
+  var electroNum = _formatNumber(dayData.electrolytes);
+  var calNum = _formatNumber(dayData.nutritionCalories);
+  var protNum = _formatNumber(dayData.nutritionProtein);
+  var foodNum = _formatNumber(dayData.nutritionFoodKg);
+  var notes = dayData.hydrationNotes || '';
+  var hasData = (waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || notes !== '');
+
+  // ── Meals (consumption status from the HNP store) ─────────────────────
+  // Reads the same selection the planner/w panel writes, then checks each
+  // picked meal's consumed flag for this day via window.hnpConsumptionStore.
+  var hnpDateIso = (function () {
+    var s = String(activeDayKey || '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var n = parseInt(s.replace(/[^0-9]/g, ''), 10);
+    if (isNaN(n)) return '';
+    var start = (mp && mp.startDate) ? String(mp.startDate).slice(0, 10) : '';
+    if (!start) return '';
+    var d = new Date(start);
+    if (isNaN(d.getTime())) return '';
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
+
+  var mealRows = '';
+  var mealStore = (typeof window !== 'undefined' && window.MealLibrary) ? window.MealLibrary : null;
+  var consumeStore = (typeof window !== 'undefined' && window.hnpConsumptionStore) ? window.hnpConsumptionStore : null;
+  if (mealStore && typeof mealStore.getSelection === 'function' && typeof mealStore.listLibrary === 'function' && consumeStore) {
+    var tripKey = '';
+    try { tripKey = mealStore.surfaceTripKey ? mealStore.surfaceTripKey(mp || trip || {}) : ''; } catch (_) { tripKey = ''; }
+    if (!tripKey) {
+      var t = trip || mp || {};
+      var id = t._id || t.id || t.tripId || t.routeId || '';
+      if (id) tripKey = 'id:' + String(id);
+      else {
+        var parts = [String(t.origin || ''), String(t.destination || ''), String(t.startDate || mp.startDate || '')].join('|');
+        tripKey = (parts === '||') ? '' : 'fp:' + parts;
+      }
+    }
+    var chosen = tripKey ? mealStore.getSelection(tripKey) : {};
+    var lib = mealStore.listLibrary() || [];
+    var libById = {};
+    for (var li = 0; li < lib.length; li++) {
+      var m = lib[li];
+      if (m && m.id) libById[String(m.id)] = m;
+    }
+    var state = consumeStore.getConsumption(hnpDateIso) || {};
+    var ids = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
+    if (ids.length) {
+      var mealConsumed = 0;
+      var mealItems = '';
+      for (var mi = 0; mi < ids.length; mi++) {
+        var entry = libById[String(ids[mi])];
+        if (!entry) continue;
+        var name = String((typeof entry.en === 'object' && entry.en.name) ? entry.en.name : (entry.name || 'Untitled meal'));
+        var consumed = state[name] === true;
+        if (consumed) mealConsumed++;
+        var stateKey = consumed ? 'widget.journal.hnp.mealConsumed' : 'widget.journal.hnp.mealNotConsumed';
+        mealItems += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(entry.icon || '🍽️') + ' ' + _esc(name) + '</span><span class="jfd-val">' + _esc(_jfT(stateKey, consumed ? 'Consumed' : 'Not consumed')) + '</span></div>';
+      }
+      if (mealItems) {
+        var mealLabel = _jfT('widget.journal.hnp.meals', 'Meals');
+        var mealSub = mealConsumed + ' / ' + ids.length;
+        mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' + _esc(mealLabel) + '</span><span class="jfd-chip">' + _esc(mealSub) + '</span></div>' + mealItems + '</div>';
+      }
+    }
+  }
+
+  if (!hasData && !mealRows) {
+    return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>'
+      + '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.empty', 'No hydration & nutrition data recorded for this trip.')) + '</div></div>';
+  }
+
+  var html = '';
+  if (hasData) {
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">💧 ' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>';
+    html += '<div class="jfd-row"><span class="jfd-lbl">💧 ' + _esc(_jfT('widget.journal.hnp.water', 'Water')) + '</span><span class="jfd-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>';
+    html += '<div class="jfd-row"><span class="jfd-lbl">🧂 ' + _esc(_jfT('widget.journal.hnp.electrolytes', 'Electrolytes')) + '</span><span class="jfd-val">' + (electroNum != null ? electroNum + ' tabs' : '--') + '</span></div>';
+    html += '<div class="jfd-row"><span class="jfd-lbl">🔥 ' + _esc(_jfT('widget.journal.hnp.calories', 'Calories')) + '</span><span class="jfd-val">' + (calNum != null ? calNum + ' kcal' : '--') + '</span></div>';
+    html += '<div class="jfd-row"><span class="jfd-lbl">🥩 ' + _esc(_jfT('widget.journal.hnp.protein', 'Protein')) + '</span><span class="jfd-val">' + (protNum != null ? protNum + ' g' : '--') + '</span></div>';
+    html += '<div class="jfd-row"><span class="jfd-lbl">🍞 ' + _esc(_jfT('widget.journal.hnp.food', 'Food')) + '</span><span class="jfd-val">' + (foodNum != null ? foodNum + ' kg' : '--') + '</span></div>';
+    if (notes !== '') {
+      html += '<div class="jfd-row"><span class="jfd-lbl">📝 ' + _esc(_jfT('widget.journal.hnp.notes', 'Notes')) + '</span><span class="jfd-val">' + _esc(notes) + '</span></div>';
+    }
+    html += '</div>';
+  }
+  if (mealRows) html += mealRows;
+  if (!mealRows && hasData) {
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' + _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span></div>'
+      + '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.mealsNone', 'No meals planned')) + '</div></div>';
+  }
+  return html;
+}
+
 // ── Trip-history delete + PDF export (user request) ────────────────────
 // Stable identity for a history entry across the two localStorage stores
 // (mission_history_logs + trip_dialed_pastLogs_cache) so Delete removes
@@ -1837,7 +1942,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // as the old in-content pills).
       (isHistorical && activeTab === 'briefing' ? _jfBriefDayTabsHtml(trip, mp, props && props.briefDay) : '') +
       (isHistorical && activeTab !== 'journal'
-        ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null))
+        ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : (activeTab === 'hnp' ? _jfBuildHNPTab(trip, mp, dayData, activeDayKey) : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null)))
         : (dayPillsHtml +
 
       // Stats strip (user request): a compact at-a-glance row above the day

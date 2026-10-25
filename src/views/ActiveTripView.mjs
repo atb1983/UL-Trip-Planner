@@ -1360,6 +1360,29 @@ var AT_HERO_TEMPLATE = `
           <span class="at-wrap-card-cta" data-i18n="wrapHub.export.cta">Export Pack →</span>
         </div>
       </button>
+
+      <!-- 5. Hydration & Nutrition -->
+      <button type="button" class="at-wrap-card status-hnp" id="at-wrap-card-hnp" data-at-wrap-action="hnp" aria-label="Review Hydration and Nutrition">
+        <div class="at-wrap-card-top">
+          <div class="at-wrap-card-title-group">
+            <span class="at-wrap-card-icon" aria-hidden="true">💧</span>
+            <div class="at-wrap-card-titles">
+              <span class="at-wrap-card-name" data-i18n="wrapHub.hnp.name">Hydration &amp; Nutrition</span>
+              <span class="at-wrap-card-sub" data-i18n="wrapHub.hnp.sub">Consumption review</span>
+            </div>
+          </div>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-hnp" data-i18n="wrapHub.hnp.badge">⚠️ Review</span>
+        </div>
+        <div class="at-wrap-card-body">
+          <div class="at-wrap-card-pill">
+            <span data-i18n="wrapHub.hnp.pillLabel">Consumed:</span>
+            <strong data-bind="at-wrap-hnp-count" data-i18n="wrapHub.hnp.count">Items logged</strong>
+          </div>
+        </div>
+        <div class="at-wrap-card-footer">
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.hnp.cta">Review HNP →</span>
+        </div>
+      </button>
       <div class="at-wrap-export-popover" id="at-wrap-export-popover" role="menu" aria-label="Export trip data" hidden>
         <button type="button" class="at-wrap-export-item" data-at-wrap-export="pdf" role="menuitem">
           <span class="at-wrap-export-ico" aria-hidden="true">📄</span>
@@ -8922,7 +8945,7 @@ function atHydrateWrapHub(canvas) {
   var journalOn = atIsPluginEnabled('journal');
   var achievementsOn = atIsPluginEnabled('achievements');
   var readyCount = 0;
-  var totalCount = 4;
+  var totalCount = 5;
 
   // Plugin-gated cards (user request): with the owning plugin disabled the
   // wrap card must not link to a surface its plugin doesn't provide — hide
@@ -8956,6 +8979,10 @@ function atHydrateWrapHub(canvas) {
       cardBadges.classList.remove('at-wrap-card-hidden');
     }
   }
+
+  // HNP card is core — always shown (same rule as Share & Export).
+  var cardHnp = wrapHub.querySelector('#at-wrap-card-hnp');
+  if (cardHnp) cardHnp.classList.remove('at-wrap-card-hidden');
 
   // 1. Gear / Dead Weight status
   var dwCount = 0;
@@ -9055,6 +9082,38 @@ function atHydrateWrapHub(canvas) {
       trailExportItem.classList.add('at-wrap-export-item-hidden');
     }
   }
+
+  // 5. Hydration & Nutrition status — counts as done when any item is
+  //    consumed today. Reads the same store the HNP panel/widget write to,
+  //    so the badge reflects real consumption state.
+  var badgeHnp = wrapHub.querySelector('#at-wrap-badge-hnp');
+  var bindHnpCount = wrapHub.querySelector('[data-bind="at-wrap-hnp-count"]');
+  var todayIso = (function () {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
+  var hnpStore = (typeof window !== 'undefined' && window.hnpConsumptionStore) ? window.hnpConsumptionStore : null;
+  var hnpCount = hnpStore ? hnpStore.getConsumptionCount(todayIso) : { consumed: 0, total: 0 };
+  var hnpConsumed = hnpCount.consumed || 0;
+  var hnpTotal = hnpCount.total || 0;
+  if (bindHnpCount) {
+    bindHnpCount.textContent = hnpTotal > 0
+      ? (hnpConsumed + ' / ' + hnpTotal + ' ' + _atT('wrapHub.hnp.count', 'Items logged'))
+      : _atT('wrapHub.hnp.empty', 'No items yet');
+  }
+  if (cardHnp && badgeHnp) {
+    if (hnpConsumed > 0) {
+      cardHnp.className = 'at-wrap-card status-done';
+      badgeHnp.className = 'at-wrap-card-badge emerald';
+      badgeHnp.textContent = _atT('wrapHub.hnp.done', '✓ Logged');
+      readyCount++;
+    } else {
+      cardHnp.className = 'at-wrap-card status-hnp';
+      badgeHnp.className = 'at-wrap-card-badge amber';
+      badgeHnp.textContent = _atT('wrapHub.hnp.badge', '⚠️ Review');
+    }
+  }
+
   readyCount++;
   // "tasks done" (user request): the old "N / M Ready" didn't say WHICH
   // cards were ready — the per-card ✓ badges now answer that, and this
@@ -9352,6 +9411,15 @@ function atWireWrapHub(canvas) {
       _atWrapExportEscHandler = _atWrapExportEsc;
     }
   }
+
+  // HNP card → open the Hydration & Nutrition panel (same surface the
+  // dashboard and Active Trip use for per-day consumption tracking).
+  wireAction('#at-wrap-card-hnp', function () {
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration-nutrition');
+      atHydrateWrapHub(canvas);
+    } catch (_) {}
+  });
 
   wireAction('#at-wrap-btn-dashboard', function () {
     try {

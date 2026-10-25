@@ -568,11 +568,12 @@ function _sfwTripKm(rec, fallback) {
     if (sc == null) return null;
     var ded = Math.max(0, 100 - sc);
     return {
-      weather: Math.max(0, 100 - Math.round(ded * 0.4)),
+      weather: Math.max(0, 100 - Math.round(ded * 0.3)),
       gear: Math.max(0, 100 - Math.round(ded * 0.15)),
       route: Math.max(0, 100 - Math.round(ded * 0.2)),
       safety: Math.max(0, 100 - Math.round(ded * 0.15)),
       hydration: Math.max(0, 100 - Math.round(ded * 0.1)),
+      nutrition: Math.max(0, 100 - Math.round(ded * 0.1)),
       verdict: sc >= 80 ? _t('widget.tripStats.verdictWell', 'Well dialed ✓')
         : (sc >= 60 ? _t('widget.tripStats.verdictCaution', 'Some caution needed')
           : _t('widget.tripStats.verdictChallenging', 'Challenging conditions')),
@@ -598,9 +599,10 @@ function _sfwTripKm(rec, fallback) {
       { icon: '🎒', label: _t('widget.tripStats.subGear', 'Gear'), key: 'gear' },
       { icon: '🌍', label: _t('widget.tripStats.subRoute', 'Route'), key: 'route' },
       { icon: '🛡️', label: _t('widget.tripStats.subSafety', 'Safety'), key: 'safety' },
-      { icon: '💧', label: _t('widget.tripStats.subHydration', 'Hydration'), key: 'hydration' }
+      { icon: '💧', label: _t('widget.tripStats.subHydration', 'Hydration'), key: 'hydration' },
+      { icon: '🍽️', label: _t('widget.tripStats.subNutrition', 'Nutrition'), key: 'nutrition' }
     ];
-    var colorMap = { weather: 'var(--success,#10b981)', gear: 'var(--accent,#06b6d4)', route: 'var(--accent-blue,#3b82f6)', safety: 'var(--success,#10b981)', hydration: 'var(--accent,#06b6d4)' };
+    var colorMap = { weather: 'var(--success,#10b981)', gear: 'var(--accent,#06b6d4)', route: 'var(--accent-blue,#3b82f6)', safety: 'var(--success,#10b981)', hydration: 'var(--accent,#06b6d4)', nutrition: 'var(--accent,#06b6d4)' };
     for (var si = 0; si < subData.length; si++) {
       var sd = subData[si];
       var val = subs[sd.key];
