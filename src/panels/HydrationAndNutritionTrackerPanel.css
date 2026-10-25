@@ -457,7 +457,10 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    the list hangs off its left side rather than off the pane's edge. */
 .hnp-more-list{position:absolute;right:0;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;gap:2px;min-width:190px;padding:5px;border-radius:11px;background:#0b1220;border:1px solid rgba(148,163,184,.26);box-shadow:0 14px 34px rgba(0,0,0,.55)}
 .hnp-more-list[hidden]{display:none}
-.hnp-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--text-primary,#f8fafc);font:inherit;font-size:11.5px;font-weight:650;text-align:left;cursor:pointer}
+/* The glyph + label sit INSIDE the popup's 5px frame, so without a real left
+   inset the first character lands almost on the menu's border and the three
+   rows read as flush against it. */
+.hnp-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:7px 10px 7px 14px;border:0;border-radius:8px;background:none;color:var(--text-primary,#f8fafc);font:inherit;font-size:11.5px;font-weight:650;text-align:left;cursor:pointer}
 .hnp-menu-item:hover:not(:disabled){background:rgba(56,189,248,.14);color:#e0f2fe}
 .hnp-menu-item[aria-checked="true"]{background:rgba(56,189,248,.16);color:#e0f2fe}
 .hnp-menu-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
