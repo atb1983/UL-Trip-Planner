@@ -1290,6 +1290,15 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     t.assert(/grid-row:1(;|$)/.test(rule(sel)) && /align-self:(stretch|center)/.test(rule(sel)),
       sel + ' sits on the name row with the rest of the left group (got ' + rule(sel) + ')');
   });
+  // The cart is not pinned flush to its neighbours (user request: "add some
+  // left and right padding"): the grid gap is 1px, so the glyph's own inset is
+  // what separates it from the meal emoji on its left and the name on its
+  // right. Its ✓ badge is measured from the PADDED box, so its `right` is 0 to
+  // stay on the glyph's corner (the unpadded box put it at -4px).
+  t.assert(/padding:0 5px/.test(rule('hnp-idea-cart')),
+    'the cart carries a 5px side inset (got ' + rule('hnp-idea-cart') + ')');
+  t.assert(/\.hnp-idea-cart\.is-ready::after\{right:0\}/.test(css),
+    'and its ready badge stays on the glyph, not on the padded box');
   // The ⋯ and ＋ keep the whole card as their target: they are the row's ACTIONS,
   // not part of the identity group.
   ['hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {

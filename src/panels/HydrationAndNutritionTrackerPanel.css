@@ -151,13 +151,22 @@
 /* Meal icon + pantry cart badge sit between the checkbox and the name, as one
    left-aligned group. Same vertical centre as the row. */
 .hnp-idea-ico{grid-column:2;grid-row:1;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
-.hnp-idea-cart{position:relative;grid-column:3;grid-row:1;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b)}
+.hnp-idea-cart{position:relative;grid-column:3;grid-row:1;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b);
+  /* Side inset so the cart is not pinned flush against the meal icon on its
+     left and the meal name on its right: the row's grid gap is 1px, and the
+     glyph sat directly on the column edges (user request: "add some left and
+     right padding"). */
+  padding:0 5px}
 .hnp-idea-cart.is-ready{opacity:1;color:#34d399}
 /* ONE cart glyph, with the tick as an OVERLAY on its corner.
    "🛒✅" was two emoji and their own spacing: the tick floated beside the cart
    at the emoji's baseline instead of marking it, and its size could not be
    controlled. The badge is drawn here, pinned to the cart's bottom-right. */
 .hnp-idea-cart.is-ready::after,.hnp-row-ready.is-ready::after{content:'✓';position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:#34d399;color:#04231a;font:850 7px/1 Inter,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(5,10,20,.6)}
+/* The cart carries 5px of side padding, so its tick's `right` is measured from
+   the padded box: 0 keeps the badge on the GLYPH's corner exactly where the
+   unpadded box put it at -4px. (.hnp-row-ready has no padding and keeps -4px.) */
+.hnp-idea-cart.is-ready::after{right:0}
 .hnp-idea-main{grid-column:4;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:20px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 
 /* Two sibling buttons, never nested: the row SELECTS the meal into the details
