@@ -58,6 +58,12 @@ const readSrc = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const adviceSrc = readSrc(path.join(WIDGET_DIR, 'GearAdviceWidget.mjs'));
 const coreSrc = readSrc(path.join(WIDGET_DIR, 'GearPackCore.mjs'));
 const i18nBridgeSrc = readSrc(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18n-bridge.mjs'));
+// The card reads the MEAL PLAN through this service (the model asks whether the
+// Hydration & Nutrition planner holds anything for the trip). `stripEsm` blanks
+// the advice file's import, so the service has to be loaded into the sandbox the
+// way the browser's module graph loads it — otherwise the model's `meals` is
+// always null here and the suite would be measuring a permanently unknown plan.
+const mealBriefSrc = readSrc(path.join(WIDGET_DIR, '..', '..', 'services', 'MealPlanBrief.mjs'));
 const cardToggleSrc = readSrc(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'card-toggle.mjs'));
 // The card formats weights through GearPackCore’s `_fmtWt`, which asks the
 // shared gear engine (`window.GearKit`). Without it every weight renders as the
@@ -311,6 +317,7 @@ function buildSandbox(dom, opts) {
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(i18nBridgeSrc), sb); } catch (e) { /* best-effort */ }
+  try { vm.runInContext(stripEsm(mealBriefSrc), sb); } catch (e) { /* best-effort */ }
   vm.runInContext(stripEsm(adviceSrc), sb);
   return { sb, storage };
 }
@@ -760,6 +767,104 @@ async function runTests() {
     const fallback = sandbox.sb.gearPackAdviceModel({ starters: [] });
     t.assert(fallback.packable === null && fallback.progress.total === 22,
       'no count from the pack \u2192 the model says so instead of guessing');
+  });
+
+  await tester.group('the meals step asks the planner, and says nothing it cannot measure', (t) => {
+    // User request: "if the user hasn't added meals or hydration using the
+    // hydration & nutrition planner the pack advice should mention it (if that
+    // plugin is enabled)". Three answers, and the third is the one that keeps
+    // the card honest: unplanned, planned, and UNKNOWN (plugin off / bridges
+    // not loaded) — the last says nothing at all rather than guessing empty.
+    const model = (stubPicks) => {
+      const sandbox = buildSandbox(createDom(), EMPTY_PACK);
+      const win = sandbox.sb.window;
+      win.MealLibrary = {
+        surfaceTripKey: () => 'trip',
+        getSelection: () => stubPicks,
+        listLibrary: () => ([{ id: 'a', name: 'Oats', kind: 'cold', kcal: 400 }]),
+      };
+      // The planner answers FROM the picks, like the real `deriveMealPlan`: a
+      // stub that always reports two servings would make every case "planned".
+      win.MealPlanner = {
+        deriveMealPlan: (opts) => {
+          const n = Object.keys((opts && opts.chosen) || {}).length ? 2 : 0;
+          return { days: 1, kcalPerDay: 2000, chosen: { kcalPerDay: n ? 800 : 0, count: n } };
+        },
+      };
+      return { m: sandbox.sb.gearPackAdviceModel({ starters: [] }), win };
+    };
+
+    const empty = model({});
+    t.assert(empty.m.meals && empty.m.meals.planned === false,
+      'no picks → the model says the plan is a step still to take');
+    t.assert(model({ a: 2 }).m.meals.planned === true,
+      'picks → planned (the planner has been used, so the card stops asking)');
+
+    // Rows the planner already wrote count as USE even with no picks loaded —
+    // the planner can put rows on the checklist without the library answering.
+    const rowsSandbox = buildSandbox(createDom(), {
+      storage: { td_gear_checklist: '{}', td_gear_plan_rows: JSON.stringify(['Oat porridge']) },
+    });
+    rowsSandbox.sb.window.MealLibrary = {
+      surfaceTripKey: () => 'trip', getSelection: () => ({}),
+      listLibrary: () => ([{ id: 'a', name: 'Oats', kind: 'cold', kcal: 400 }]),
+    };
+    rowsSandbox.sb.window.MealPlanner = { deriveMealPlan: () => ({ days: 1, kcalPerDay: 2000, chosen: { kcalPerDay: 0, count: 0 } }) };
+    t.assert(rowsSandbox.sb.gearPackAdviceModel({ starters: [] }).meals.planned === true,
+      'a plan row already on the checklist is proof the planner was used');
+
+    // The plugin GATE is asked by its catalogue id, and a question that cannot
+    // be answered (plugin off) must not be reported as an empty plan.
+    const offSandbox = buildSandbox(createDom(), EMPTY_PACK);
+    const offWin = offSandbox.sb.window;
+    offWin.globalIsPluginEnabled = () => false;
+    offWin.MealLibrary = {
+      surfaceTripKey: () => 'trip', getSelection: () => ({}),
+      listLibrary: () => ([{ id: 'a', name: 'Oats', kind: 'cold', kcal: 400 }]),
+    };
+    offWin.MealPlanner = { deriveMealPlan: () => ({ days: 1, kcalPerDay: 2000, chosen: { kcalPerDay: 0, count: 0 } }) };
+    t.assert(offSandbox.sb.gearPackAdviceModel({ starters: [] }).meals === null,
+      'the plugin off → meals is null, and the card says nothing about a plan it cannot answer for');
+
+    // …and so is a boot where the planner's own bridges are not up yet.
+    const noBridge = buildSandbox(createDom(), EMPTY_PACK).sb.gearPackAdviceModel({ starters: [] });
+    t.assert(noBridge.meals === null,
+      'no MealLibrary/MealPlanner in the page → the plan is UNKNOWN, not empty');
+
+    // THE PRESS, through the card's real wiring: it opens the FULL planner
+    // (the surface that owns meals and targets) and stops the click so it cannot
+    // fall through to the card's own surface.
+    const dom = createDom();
+    const mounted = buildSandbox(dom, EMPTY_PACK);
+    const opened = [];
+    mounted.sb.window.MealLibrary = {
+      surfaceTripKey: () => 'trip', getSelection: () => ({}),
+      listLibrary: () => ([{ id: 'a', name: 'Oats', kind: 'cold', kcal: 400 }]),
+    };
+    mounted.sb.window.MealPlanner = { deriveMealPlan: () => ({ days: 1, kcalPerDay: 2000, chosen: { kcalPerDay: 0, count: 0 } }) };
+    mounted.sb.window.globalOpenWidgetFullPanel = (name) => { opened.push(name); return true; };
+    const dock = buildRealSlot(dom);
+    mounted.sb.mountGearPackAdvice(dock, { starters: [] });
+    const btn = dock.querySelector('[data-gpa-plan-meals]');
+    t.assert(!!btn && btn.textContent.indexOf('Plan meals') !== -1,
+      'the card paints the meals control with its label');
+    btn.dispatch('click');
+    t.assert(opened.join(',') === 'HydrationTracker',
+      'the press opens the Hydration & Nutrition full modal (got ' + opened.join(',') + ')');
+
+    // A planned trip paints no such control at all — the nudge is the empty
+    // state's, not chrome the card always carries.
+    const plannedDom = createDom();
+    const plannedSb = buildSandbox(plannedDom, EMPTY_PACK);
+    plannedSb.sb.window.MealLibrary = {
+      surfaceTripKey: () => 'trip', getSelection: () => ({ a: 2 }),
+      listLibrary: () => ([{ id: 'a', name: 'Oats', kind: 'cold', kcal: 400 }]),
+    };
+    plannedSb.sb.window.MealPlanner = { deriveMealPlan: () => ({ days: 1, kcalPerDay: 2000, chosen: { kcalPerDay: 800, count: 2 } }) };
+    const plannedDock = buildRealSlot(plannedDom);
+    plannedSb.sb.mountGearPackAdvice(plannedDock, { starters: [] });
+    t.assert(!plannedDock.querySelector('[data-gpa-plan-meals]'),
+      'a planned trip paints no meals control at all');
   });
 
   return tester.report();

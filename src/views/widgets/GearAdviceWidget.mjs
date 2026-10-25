@@ -34,7 +34,9 @@
 
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply, _hasPackPreApply,
-  _restorePackPreApply, _catOrder, _catKey, _catLabel } from '/js/widgets/GearPackCore.mjs';
+  _restorePackPreApply, _catOrder, _catKey, _catLabel, _isPluginEnabled,
+  gearPackPlanRowNames, _readDraft } from '/js/widgets/GearPackCore.mjs';
+import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
@@ -349,10 +351,38 @@ function gearPackAdviceModel(ctx) {
   }
   var canUndo = false;
   try { canUndo = _hasPackPreApply() === true; } catch (_) {}
+  // ── MEALS: has the Hydration & Nutrition planner been used for this trip? ──
+  // The pack's food comes FROM that planner: no picks means the checklist is
+  // carrying the engine's baseline ration, and the card said nothing about it,
+  // so an unplanned trip and a dialed one looked the same here (user request:
+  // "if the user hasn't added meals or hydration using the … planner the pack
+  // advice should mention it").
+  //
+  // `null` when the question cannot be answered — the plugin is off, or the
+  // planner's bridges are not loaded — and the card then says NOTHING. An
+  // unmeasured plan must never be reported as an empty one.
+  var meals = null;
+  try {
+    // The catalogue id, not a legacy pair: 'nutrition' and 'hydration' are not
+    // plugin ids in this app, so asking for them answered "off" forever.
+    if (_isPluginEnabled('hydrationNutrition')) {
+      var brief = null;
+      try { brief = mealPlanBrief(_readDraft() || {}); } catch (_) { brief = null; }
+      if (brief) {
+        var planRows = 0;
+        try { planRows = gearPackPlanRowNames().length; } catch (_) { planRows = 0; }
+        // Either half counts as USE: picks in the planner, or rows it already
+        // wrote onto this checklist. A planner the user has touched is not a
+        // step still to be taken.
+        meals = { planned: !!brief.hasPicks || planRows > 0, servings: brief.servings };
+      }
+    }
+  } catch (_) { meals = null; }
   return {
     mode: mode,
     needsForecast: needsForecast,
     progress: progress,
+    meals: meals,
     // {total, remaining} of what the card's bulk write covers, or null.
     packable: packable,
     delta: delta,
@@ -926,6 +956,69 @@ function _emptyPackReadyHtml(m, opts) {
  * @param {object} m — the advice model.
  * @returns {number|null}
  */
+/**
+ * Open the Hydration & Nutrition planner — the FULL modal, not its sidebar
+ * panel: the meal list, the batches and the targets are all in that view.
+ *
+ * `globalOpenWidgetFullPanel('HydrationTracker')` is the canonical route the
+ * hydration card's own expand control uses (the shell resolves the Full variant
+ * from the base widget id). The panel opener is the pre-load fallback, so a
+ * press during boot still lands on the same subject rather than doing nothing.
+ *
+ * @returns {boolean} true when a surface was opened.
+ */
+function _openMealsPlanner() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+      if (window.globalOpenWidgetFullPanel('HydrationTracker')) return true;
+    }
+  } catch (_) { /* fall through */ }
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      if (window.globalShowPanel('hydration-and-nutrition')) return true;
+    }
+  } catch (_) { /* fall through */ }
+  try {
+    if (typeof window !== 'undefined' && window.globalRightInspector &&
+        typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('hydration-and-nutrition');
+      return true;
+    }
+  } catch (_) { /* the sidebar button is the other way in */ }
+  return false;
+}
+
+/**
+ * The MEALS step, when the planner holds nothing for this trip.
+ *
+ * The pack's food rows are the planner's answer: with no picks the checklist
+ * carries a baseline ration, which is a fact the card can state and the reason
+ * a weight comparison against a packed trip does not exist yet. Silence was the
+ * defect — an unplanned trip read exactly like a dialed one.
+ *
+ * It carries ONE control, and the control OPENS the owner (AGENTS §4.3): the
+ * card does not write meal rows itself, so there is no second writer of the
+ * plan's rows here.
+ *
+ * @param {object} m — the advice model (`meals` is null when unknown).
+ * @returns {string} the markup, or '' when the plan is not a step to take.
+ */
+function _mealsNudgeHtml(m) {
+  if (!m || !m.meals || m.meals.planned) return '';
+  var cta = _t('widget.gearPack.advice.mealsCta', 'Plan meals & water');
+  var aria = _t('widget.gearPack.advice.mealsCtaAria',
+    'Open the Hydration and Nutrition planner to pick meals and water for this trip');
+  return '<div class="gpa-block gpa-meals-nudge">'
+    + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.mealsNoneTitle',
+      'No meals planned yet')) + '</div>'
+    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.mealsNoneHint',
+      'Nothing is picked in the Hydration & Nutrition planner, so this pack carries the baseline ration. Pick your meals there and their rows — and their real weight — land on this checklist.')) + '</p>'
+    + '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--ghost" data-gpa-plan-meals'
+    + ' aria-label="' + _esc(aria) + '" title="' + _esc(aria) + '">'
+    + '<span aria-hidden="true">\uD83C\uDF71</span> ' + _esc(cta) + '</button></div>'
+    + '</div>';
+}
+
 function _packableRemaining(m) {
   if (!m) return null;
   var packable = m.packable;
@@ -1045,7 +1138,10 @@ function _gpaBodyHtml(m) {
       + _esc(_t('widget.gearPack.advice.undo', 'Undo')) + '</button></div>'
     : '';
 
-  return body + undo;
+  // The meals step rides BELOW the pack's own news and above the recovery
+  // control: it is adjacent advice, not a replacement for what this card
+  // already answered about the pack.
+  return body + _mealsNudgeHtml(m) + undo;
 }
 
 function buildGearPackAdviceHtml(model) {
@@ -1307,6 +1403,15 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       packAllGearFromAdvice();
       repaint();
+    });
+  }
+  // The meals step OPENS the planner; it writes nothing, so there is no repaint
+  // to schedule and no model to recompute here.
+  var mealsBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-plan-meals]') : null;
+  if (mealsBtn && mealsBtn.addEventListener) {
+    mealsBtn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      _openMealsPlanner();
     });
   }
   // The Ultralight shortcut: one call to the host's owner of the mode. The host

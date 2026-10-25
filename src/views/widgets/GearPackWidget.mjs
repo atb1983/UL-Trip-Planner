@@ -6902,6 +6902,9 @@ function _gpRunPackAll(names, opts) {
       '.gpa-item-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
       '.gpa-item-why { min-width:0; font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
       '.gpa-done { display:flex; flex-direction:column; gap:5px; } ' +
+      // The meals step is a rule-separated aside: adjacent advice, not another
+      // verdict about the pack above it.
+      '.gpa-meals-nudge { padding-top:9px; border-top:1px solid rgba(255,255,255,0.06); } ' +
       '.gpa-item:last-child { border-bottom:0; } ' +
       '.gpa-item-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       // Tertiary is RIGHT here and it is measured, not lazy: composited against
