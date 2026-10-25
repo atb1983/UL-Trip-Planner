@@ -6410,6 +6410,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.sunset': 'Sunset',
     'designer.env.title': 'Trip conditions',
     'designer.env.wind': 'Wind',
+    // Peak gust on the wind tile's second line (the steady wind keeps the
+    // value line). Same scope as the value above it.
+    'designer.env.gusts': 'Gusts {n} km/h',
     // Conditions Preview card (shared bridge — briefing + designer surfaces):
     // keys used by the dynamic render path must live in the canonical dict so
     // tdI18nText resolves outside the designer view too (EN only — the ES
@@ -14052,6 +14055,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.sunset': 'Atardecer',
     'designer.env.title': 'Condiciones del viaje',
     'designer.env.wind': 'Viento',
+    'designer.env.gusts': 'Ráfagas {n} km/h',
     // Conditions Preview card (shared bridge — briefing + designer surfaces).
     'designer.env.afterSunset': 'después de la puesta de sol',
     'designer.env.appliedReturn': 'Regreso fijado a las {time}',

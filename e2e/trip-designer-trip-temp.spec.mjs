@@ -203,3 +203,96 @@ test('the NOW scope keeps a single current reading (a current observation has no
   expect(r.temp).not.toContain('–');
   expect(r.temp, 'and it is not the window range').not.toBe('12–30°C');
 });
+
+/**
+ * The user's own report, measured: "if I change in the trip designer the
+ * starting time of the trip the NOW temperature changes. It shouldn't be the
+ * case. The NOW temperature is the now temperature."
+ *
+ * The scope resolver computed the trip WINDOW's own hourly aggregate for every
+ * scope, so on NOW the banner printed the window's warmest in-window hour
+ * instead of the payload's current reading — and moving the start time moved
+ * that window, and with it the number under the Now chip. The window aggregate
+ * is now the TRIP scope's alone.
+ */
+const SET_START_HOUR = ({ hour, nowScope, live }) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  const st = window.__tripDesignerState;
+  const canvas = document.getElementById('shell-canvas');
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const m0 = midnight.getTime();
+  const HOURS = [9, 10, 11, 15];
+  const TEMPS = [12, 15, 19, 30];
+  // A live payload in the shape the WeatherService builds: `current` (LIVE_READING)
+  // plus per-day hourly blocks carrying their own temperature, gust and amount.
+  window.__tdLastWeatherData = {
+    temp: live, wind: 11, windDeg: 200, gust: 40, rain: 30, precipMm: 4,
+    days: [{
+      dt: Math.floor(m0 / 1000), actualLow: 8, actualHigh: 28,
+      hourly: HOURS.map((h, k) => ({
+        time: pad(h) + ':00',
+        dt: Math.floor((m0 + h * 3600000) / 1000),
+        slot: { temp: TEMPS[k], rain: 0, wind: 5, gust: 45, condition: 'Clear' },
+      })),
+    }],
+  };
+  const isoAt = (ms) => {
+    const d = new Date(ms);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+      + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  };
+  st.origin = 'Mock City';
+  st.durationSource = '';
+  st.startDate = isoAt(m0 + hour * 3600000);
+  st.durationDays = 0.1; // ~2.4h window, same calendar day
+  window.__tdForecastOrigin = undefined;
+  window._tdEnvPreviewDay = null;
+  window._tdEnvPreviewNow = !!nowScope;
+  window.tdRefreshEnvironmentPreview(canvas, st);
+  const read = (bind) => {
+    const el = canvas.querySelector('[data-bind="' + bind + '"]');
+    return el ? String(el.textContent) : null;
+  };
+  return {
+    startDate: st.startDate,
+    isNow: window.tdEnvPreviewIsNow(st),
+    temp: read('env-temp-now'),
+    wind: read('env-wind'),
+    gust: read('env-gust'),
+    rain: read('env-rain'),
+    mm: read('env-rain-mm'),
+  };
+};
+
+test('the NOW reading does not move when the trip start time moves', async ({ page }) => {
+  await openDesigner(page);
+  const nowMorning = await page.evaluate(SET_START_HOUR, { hour: 9, nowScope: true, live: LIVE_READING });
+  const nowNoon = await page.evaluate(SET_START_HOUR, { hour: 12, nowScope: true, live: LIVE_READING });
+
+  expect(nowMorning.isNow && nowNoon.isNow, 'precondition: both reads are on NOW').toBe(true);
+  expect(nowMorning.temp, 'NOW states the payload\u2019s current reading').toBe(LIVE_READING + '°C');
+  expect(nowNoon.temp, 'moving the start time leaves NOW untouched').toBe(nowMorning.temp);
+
+  // The same move DOES narrow/move the TRIP scope — the reading that is about
+  // the window is the one that follows it.
+  const tripMorning = await page.evaluate(SET_START_HOUR, { hour: 9, nowScope: false, live: LIVE_READING });
+  const tripNoon = await page.evaluate(SET_START_HOUR, { hour: 12, nowScope: false, live: LIVE_READING });
+  expect(tripMorning.temp, 'TRIP states the morning window\u2019s own hours').toBe('12–19°C');
+  expect(tripNoon.temp, 'TRIP follows the later window').not.toBe(tripMorning.temp);
+});
+
+test('the wind tile states GUSTS and the rain tile its millimetres', async ({ page }) => {
+  await openDesigner(page);
+  const now = await page.evaluate(SET_START_HOUR, { hour: 9, nowScope: true, live: LIVE_READING });
+
+  expect(now.wind, 'the steady wind keeps the value line').toBe('11 km/h');
+  expect(now.gust, 'the gust sits on the tile\u2019s second line').toBe('Gusts 40 km/h');
+  expect(now.rain, 'the chance keeps the value line, never an mm suffix').toBe('30%');
+  expect(now.mm, 'the amount gets its own line').toBe('4 mm');
+
+  // On the window scope each reading follows the scope: the hours' peak gust,
+  // not the current reading's.
+  const trip = await page.evaluate(SET_START_HOUR, { hour: 9, nowScope: false, live: LIVE_READING });
+  expect(trip.gust, 'TRIP states the window\u2019s peak gust').toBe('Gusts 45 km/h');
+});

@@ -883,7 +883,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   if (daysCount < 2) return null;
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
-  var lows = [], highs = [], winds = [], rains = [], hums = [], precips = [];
+  var lows = [], highs = [], winds = [], gusts = [], rains = [], hums = [], precips = [];
   // The window's coldest feels-like and worst UV: the two readings the Details
   // condition strip states from its SCOPE (Cold / Very Cold / UV). Collected
   // here, in the ONE window aggregate, so those pills widen from the trip's own
@@ -910,6 +910,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     for (var si = 0; si < daySlots.length; si++) {
       var s = daySlots[si];
       if (typeof s.wind === 'number') winds.push(s.wind);
+      if (typeof s.gust === 'number') gusts.push(s.gust);
       if (typeof s.rain === 'number') rains.push(s.rain);
       if (typeof s.humidity === 'number') hums.push(s.humidity);
       if (typeof s.feel === 'number') feels.push(s.feel);
@@ -925,6 +926,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
         var _hp = d.hourly[hpi];
         var _hpSlot = (_hp && _hp.slot && typeof _hp.slot === 'object') ? _hp.slot : _hp;
         if (_hpSlot && typeof _hpSlot.precipMm === 'number') precips.push(_hpSlot.precipMm);
+        if (_hpSlot && typeof _hpSlot.gust === 'number') gusts.push(_hpSlot.gust);
         if (_hpSlot && typeof _hpSlot.feel === 'number') feels.push(_hpSlot.feel);
         if (_hpSlot && typeof _hpSlot.uvi === 'number') uvis.push(_hpSlot.uvi);
       }
@@ -940,6 +942,7 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
   if (winds.length) { wind = Math.max.apply(null, winds); windLo = Math.min.apply(null, winds); windHi = Math.max.apply(null, winds); }
   if (rains.length) { rainLo = Math.min.apply(null, rains); rainHi = Math.max.apply(null, rains); }
   if (hums.length) { humLo = Math.min.apply(null, hums); humHi = Math.max.apply(null, hums); }
+  var gustHi = gusts.length ? Math.max.apply(null, gusts) : null;
   if (lo == null && wxAll && typeof wxAll.temp === 'number') { lo = wxAll.temp - 8; hi = wxAll.temp + 5; }
   if (lo == null) {
     // Deterministic seasonal fallback (same formula as the inspector's
@@ -967,6 +970,8 @@ globalThis.tdEnvWindowAggregate = function tdEnvWindowAggregate(state, wxRaw, wx
     wind: wind != null ? Math.round(wind) : null,
     windLo: windLo != null ? Math.round(windLo) : null,
     windHi: windHi != null ? Math.round(windHi) : null,
+    // Peak gust across the window, `null` when no day states one.
+    gustHi: gustHi != null ? Math.round(gustHi) : null,
     rainLo: rainLo != null ? Math.round(rainLo) : null,
     rainHi: rainHi != null ? Math.round(rainHi) : null,
     // Peak precipitation AMOUNT in the scope (mm per 3h), `null` when the
@@ -1070,12 +1075,13 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
   var dayDate = new Date(start.getTime() + idx * 86400000);
   var day = globalThis.tdEnvPayloadDayFor(wxRaw, globalThis.tdEnvDateKey(dayDate), idx);
   if (!day) return null;
-  var lows = [], highs = [], winds = [], rains = [], hums = [], precips = [];
+  var lows = [], highs = [], winds = [], gusts = [], rains = [], hums = [], precips = [];
   var firstCond = '';
   var push = function (s) {
     if (!s || typeof s !== 'object') return;
     if (typeof s.temp === 'number') { lows.push(s.temp); highs.push(s.temp); }
     if (typeof s.wind === 'number') winds.push(s.wind);
+    if (typeof s.gust === 'number') gusts.push(s.gust);
     if (typeof s.rain === 'number') rains.push(s.rain);
     if (typeof s.humidity === 'number') hums.push(s.humidity);
     if (typeof s.precipMm === 'number') precips.push(s.precipMm);
@@ -1102,6 +1108,7 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
   if (rains.length) { rainLo = Math.min.apply(null, rains); rainHi = Math.max.apply(null, rains); }
   if (precips.length) precipMm = Math.max.apply(null, precips);
   if (hums.length) { humLo = Math.min.apply(null, hums); humHi = Math.max.apply(null, hums); }
+  var gust = gusts.length ? Math.max.apply(null, gusts) : null;
   if (lo == null && wxAll && typeof wxAll.temp === 'number') lo = Math.round(wxAll.temp);
   if (hi == null && wxAll && typeof wxAll.temp === 'number') hi = Math.round(wxAll.temp);
   var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1115,6 +1122,8 @@ globalThis.tdEnvDayAggregate = function tdEnvDayAggregate(state, wxRaw, wxAll, d
     rainLo: rainLo != null ? Math.round(rainLo) : null,
     rainHi: rainHi != null ? Math.round(rainHi) : null,
     precipMm: precipMm,
+    // The day's peak gust, `null` when its slots never stated one.
+    gustHi: gust != null ? Math.round(gust) : null,
     humLo: humLo != null ? Math.round(humLo) : null,
     humHi: humHi != null ? Math.round(humHi) : null,
     // The day's own representative condition — its PEAK slot (the moment the
@@ -1189,7 +1198,15 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
   // (tdTripEndDate: sunset-aware for a 1-day plan, the overnight end for an
   // overnight one), NOT start + durationDays — for durationDays 1 that formula
   // runs a full 24h into the next morning and would summarise the night.
-  if (state.startDate && wxAll
+  // …and only for the TRIP scope. The window's own hours answer "what will this
+  // trip be like", which is not the NOW reading (a current observation has no
+  // window to summarise) and not a selected DAY (that day's band is the
+  // reading). Computing it for those scopes let the window override what the
+  // chip said was on screen — measured: the NOW tile printed the window's
+  // warmest in-window hour (19°C) instead of the payload's 15°C, so moving the
+  // trip's START TIME changed the temperature under the Now chip (user report:
+  // "the NOW temperature is the now temperature — it shouldn't change").
+  if (state.startDate && wxAll && !out.isNow && out.dayIdx < 0
       && typeof globalThis.tdTripEndDate === 'function'
       && typeof globalThis.tdEnvPayloadDayFor === 'function') {
     var _wh = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
@@ -1239,6 +1256,7 @@ globalThis.tdEnvScopeAggregate = function tdEnvScopeAggregate(state, wxRaw, wxAl
       windLo: _r(_h.windMin), windHi: _r(_h.wind),
       rainLo: _r(_h.rainMin), rainHi: _r(_h.rain),
       precipMm: (typeof _h.precipMm === 'number') ? _h.precipMm : out.scopeAgg.precipMm,
+      gustHi: (typeof _h.gust === 'number') ? Math.round(_h.gust) : out.scopeAgg.gustHi,
       feelLo: (typeof _h.feel === 'number') ? Math.round(_h.feel) : out.scopeAgg.feelLo,
       uviHi: (typeof _h.uvi === 'number') ? _h.uvi : out.scopeAgg.uviHi,
     });
