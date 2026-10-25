@@ -6009,6 +6009,17 @@ function _packOpenHtml() {
 
   function mount(slotEl, props) {
     if (!slotEl) return false;
+    // A mount on a node that is ALREADY wired must not stack a second set of
+    // listeners: `refresh` below is this same function, and the shell calls it
+    // on a live slot. Two delegated click handlers run every press twice — a
+    // pack row's toggle then removes the row and immediately re-adds it, so the
+    // button reads "In pack" before and after the press and the action looks
+    // dead (user report: "when in packed it seems I cannot click again and undo
+    // that action"). `unmount` is the documented teardown; this is the same
+    // cleanup applied to a remount, so one slot always has one wiring.
+    if (typeof slotEl.__hnpCleanup === 'function') {
+      try { slotEl.__hnpCleanup(); } catch (_) { /* a stale wiring is still gone */ }
+    }
     // Fire-and-forget: the first paint is honest ("Loading the meal planner…")
     // and the load's completion repaints through the store listener below.
     _ensureBridges();
