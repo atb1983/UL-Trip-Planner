@@ -836,8 +836,8 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'the panel opens with a tinted hero banner');
   t.assert(body.indexOf('class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg"') !== -1,
     'the hero tile carries the hydration plugin SVG, like the closet hero');
-  t.assert(body.indexOf('hnp-hero-title">Hydration &amp; Nutrition<br>Hydratation &amp; Nutirtion Planner<') !== -1,
-    'the hero states the panel title and subtitle');
+  t.assert(body.indexOf('hnp-hero-title">Hydration &amp; Nutrition<') !== -1,
+    'the hero states the panel title');
   t.assert(body.indexOf('What this trip needs') === -1,
     'the separate targets card is gone — the numbers live in the hero');
   t.assert(/class="hnp-body"[^>]*data-hnp-tabpanel="plan"/.test(body),
@@ -934,6 +934,10 @@ tester.group('a picked row states whether its ingredients are already on the she
   const full = pickRows({ 'rolled oats': true, almonds: true });
   t.assert(/class="hnp-row-ready is-ready"/.test(full),
     'a picked meal whose every line is on the shelf carries the green indicator');
+  const readyCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+  t.assert(full.indexOf('🛒✅') === -1 && /\.hnp-row-ready\.is-ready::after\{[^}]*content:'✓'/.test(readyCss) &&
+    /\.hnp-row-ready\.is-ready::after\{[^}]*position:absolute/.test(readyCss),
+    'and the tick is drawn OVER the cart, not pasted beside it as a second emoji');
   t.assert(full.indexOf('All in your cupboard') !== -1,
     'and the row states the same words the idea chip uses');
 
@@ -1255,8 +1259,10 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // detached paragraph) and its OWN grid row, aligned under the meal — not a
   // full-bleed line with a hand-tuned indent (user: "it is a bit off since we
   // embedded the meta row").
-  t.assert(/display:grid/.test(rule('hnp-idea-row')) && /grid-column:4 \/ -1/.test(rule('hnp-idea-meta')),
+  t.assert(/display:grid/.test(rule('hnp-idea-row')) && /grid-column:4/.test(rule('hnp-idea-meta')),
     'the row\u2019s facts line sits on its own grid row, aligned with the meal');
+  t.assert(/@container hnp \(max-width:560px\)\{[\s\S]*?\.hnp-idea-meta\{grid-column:1 \/ -1/.test(css),
+    'and takes the whole card width on a narrow sheet, so its pills wrap clear of the controls');
   t.assert(!/padding-left:24px/.test(rule('hnp-idea-meta')),
     'and no longer relies on a magic indent');
   // The CONTROLS center against the WHOLE card (user: "you are not taking into
@@ -1300,12 +1306,28 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the row container draws the one frame');
   t.assert(/border:0/.test(rule('hnp-idea-main')) && /background:transparent/.test(rule('hnp-idea-main')),
     'and the select button inside it draws none');
-  // AMBER, the same channel as the row it writes (`.hnp-idea.is-best`): the
-  // button and its target are one thought (user request).
+  // AMBER belongs to the ADVICE, not to the row frame: the one-tap add and the
+  // "Recommended" badge share the tone, while the row border stays neutral so
+  // the selection tints are the only row-level colour (user request: "remove
+  // the row's border amber").
   t.assert(/background:rgba\(245,158,11/.test(rule('hnp-slot-add')),
-    'the one-tap add wears the amber tint of the row it will write');
-  t.assert(/\.hnp-idea\.is-best \.hnp-idea-row\{[^}]*rgba\(245,158,11/.test(css),
-    'and that row is marked in the same amber, so the press has a visible target');
+    'the one-tap add wears the advice amber');
+  t.assert(/\.hnp-idea-suggested[^{]*\{[^}]*rgba\(251,191,36/.test(css),
+    'and the Recommended badge carries the same amber family');
+  t.assert(css.indexOf('.hnp-idea.is-best') === -1 && css.indexOf('hnp-idea-serv') === -1,
+    'the amber row frame and the duplicate servings span are gone');
+  // The facts line is a row of pills that WRAPS: at 320px the last pills move
+  // to a second line instead of being clipped (user: "if small screen you can
+  // add another row of pills instead of showing the off screen (cutting off)").
+  t.assert(/flex-wrap:wrap/.test(rule('hnp-idea-meta')) &&
+    !/white-space:nowrap/.test(rule('hnp-idea-meta')) && !/overflow:hidden/.test(rule('hnp-idea-meta')),
+    'the facts wrap onto another line instead of hiding their tail');
+  // ONE declaration per class, not a later block quietly overriding an earlier
+  // one: the second `.hnp-idea-main` put the name in the icon's grid column.
+  t.assert((css.match(/\.hnp-idea-main\{/g) || []).length === 1,
+    'the meal button is declared once');
+  t.assert((css.match(/\.hnp-menu-item\{/g) || []).length === 1,
+    'the menu item is declared once');
   // The filter row's three controls each carry a glyph: the wrappers own the
   // chrome and the field inside drops its own box (one control, one border).
   t.assert(/display:inline-flex/.test(rule('hnp-plan-field')) &&
@@ -1815,8 +1837,8 @@ tester.group('every row says where it came from, what it stocks and what is pick
   const own = rowFor('u_1');
 
   // ORIGIN — both directions, so "no badge" never has to mean anything.
-  t.assert(oat.indexOf('hnp-idea-suggested">Suggested<') !== -1,
-    'a bundled meal is labelled Suggested');
+  t.assert(oat.indexOf('hnp-idea-suggested">Recommended<') !== -1,
+    'a bundled meal is labelled Recommended');
   t.assert(own.indexOf('hnp-idea-own">Mine<') !== -1, 'your own meal is labelled Mine');
   t.assert(oat.indexOf('hnp-idea-own') === -1, 'and the two labels never share a row');
 
@@ -2476,6 +2498,52 @@ tester.group('Add meal: the shared dialog validates and writes through the store
     'the recipe is the one section that still needs a heading');
   t.assert(body.indexOf('class="hnp-input-unit"') !== -1, 'kcal and grams fields show their unit');
   t.assert(body.indexOf('placeholder=') !== -1, 'the empty fields hint at what to type');
+  // The two recipe hints are LISTS: the label asks for one line per item, so the
+  // example shows one line per item instead of a dot-separated sentence.
+  t.assert(body.indexOf('placeholder="60 g rolled oats\n2 tbsp nut butter"') !== -1,
+    'the ingredients hint is a two-line list');
+  t.assert(body.indexOf('placeholder="Mix everything in a jar\nLeave overnight"') !== -1,
+    'and so is the method hint');
+});
+
+tester.group('the meal dialog takes digits only in the calorie and weight fields', (t) => {
+  // `type="number"` still lets "e", "+", "-" and "." in and reports an empty
+  // value for them, so the dialog filters the keystroke AND the paste.
+  const field = (value) => ({
+    value,
+    handlers: {},
+    addEventListener(type, fn) { this.handlers[type] = fn; },
+  });
+  const fields = { 'hnp-m-kcal': field(''), 'hnp-m-grams': field('') };
+  const overlay = {
+    addEventListener() {},
+    querySelector(sel) { return fields[sel.replace('#', '')] || null; },
+  };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ listUserMeals() { return []; }, addMeal() { return null; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalShowSharedModal() { return overlay; },
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-meal]' ? {} : null) } });
+
+  Object.keys(fields).forEach((id) => {
+    const f = fields[id];
+    t.assert(typeof f.handlers.keydown === 'function' && typeof f.handlers.input === 'function',
+      id + ' carries the digit guards');
+    const key = (k) => { let blocked = false; f.handlers.keydown({ key: k, preventDefault() { blocked = true; } }); return blocked; };
+    t.assert(key('e') && key('.') && key('-') && key(' '),
+      id + ' refuses the characters a number input still accepts');
+    t.assert(!key('7') && !key('Backspace'), id + ' and refuses no digit or editing key');
+    f.value = '12a3';
+    f.handlers.input();
+    t.assert(f.value === '123', id + ' strips non-digits from a pasted value (got ' + f.value + ')');
+  });
 });
 
 tester.group('the meal dialog previews the meal live and icon picks fill the field', (t) => {

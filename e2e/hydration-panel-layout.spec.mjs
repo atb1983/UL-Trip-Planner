@@ -1247,12 +1247,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    // The name element now also carries the origin tag ("Suggested" / "Mine"),
-    // so read the meal's own text and not the whole element's string.
+    // The name element now also carries the origin tag ("Recommended" /
+    // "Mine"), so read the meal's own text and not the whole element's string.
     const en = await page.evaluate(() => ({
       title: document.querySelector('.hnp-hero-title').textContent,
       ideas: [...document.querySelectorAll('.hnp-idea-name')].map(
-        (el) => el.textContent.replace(/Suggested|Mine/g, '').trim()),
+        (el) => el.textContent.replace(/Recommended|Mine/g, '').trim()),
     }));
     expect(en.title).toBe('Hydration & Nutrition');
     expect(en.ideas).toContain('Noodle soup, miso style');

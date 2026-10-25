@@ -1066,7 +1066,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.moreActions': 'More actions',
     'panel.hydrationNutrition.rowMoreAria': 'More actions for {name}',
     'panel.hydrationNutrition.mine': 'Mine',
-    'panel.hydrationNutrition.suggested': 'Suggested',
+    'panel.hydrationNutrition.suggested': 'Recommended',
     'panel.hydrationNutrition.inTrip': '{n} in trip',
     'panel.hydrationNutrition.inTripAria': '{n} in this trip',
     'panel.hydrationNutrition.allInPantry': 'All in your cupboard',
@@ -1213,8 +1213,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.fieldNameHint': 'e.g. Overnight oats & nut butter',
     'panel.hydrationNutrition.fieldIconPick': 'Pick an icon',
     'panel.hydrationNutrition.useIconAria': 'Use {icon} as the meal icon',
-    'panel.hydrationNutrition.fieldIngredientsHint': '60 g rolled oats · 2 tbsp nut butter',
-    'panel.hydrationNutrition.fieldStepsHint': 'Mix everything in a jar · Leave overnight',
+    // One example PER LINE: the label says "one per line", so the hint shows a
+    // two-line list instead of a dot-separated sentence the field would store
+    // as one ingredient.
+    'panel.hydrationNutrition.fieldIngredientsHint': '60 g rolled oats\n2 tbsp nut butter',
+    'panel.hydrationNutrition.fieldStepsHint': 'Mix everything in a jar\nLeave overnight',
     // ── Consumption tracking (on-trip checkboxes, summary review) ─────────────
     'panel.hydrationNutrition.consumeCardTitle': 'Today\'s consumption',
     'panel.hydrationNutrition.consumeHistoryTitle': 'Consumption history',
@@ -9151,7 +9154,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.moreActions': 'Más acciones',
     'panel.hydrationNutrition.rowMoreAria': 'Más acciones para {name}',
     'panel.hydrationNutrition.mine': 'Mía',
-    'panel.hydrationNutrition.suggested': 'Sugerida',
+    'panel.hydrationNutrition.suggested': 'Recomendada',
     'panel.hydrationNutrition.inTrip': '{n} en el viaje',
     'panel.hydrationNutrition.inTripAria': '{n} en este viaje',
     'panel.hydrationNutrition.allInPantry': 'Todo en tu armario',
@@ -9295,8 +9298,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.fieldNameHint': 'p. ej. Avena nocturna con crema de cacahuete',
     'panel.hydrationNutrition.fieldIconPick': 'Elige un icono',
     'panel.hydrationNutrition.useIconAria': 'Usar {icon} como icono de la comida',
-    'panel.hydrationNutrition.fieldIngredientsHint': '60 g de avena · 2 cdas de crema de cacahuete',
-    'panel.hydrationNutrition.fieldStepsHint': 'Mezcla todo en un tarro · Déjalo toda la noche',
+    'panel.hydrationNutrition.fieldIngredientsHint': '60 g de avena\n2 cdas de crema de cacahuete',
+    'panel.hydrationNutrition.fieldStepsHint': 'Mezcla todo en un tarro\nDéjalo toda la noche',
     // ── Consumo (casillas de consumo durante el viaje, revisión del resumen) ──
     'panel.hydrationNutrition.consumeCardTitle': 'Consumo de hoy',
     'panel.hydrationNutrition.consumeHistoryTitle': 'Historial de consumo',
