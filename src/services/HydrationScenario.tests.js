@@ -410,6 +410,16 @@ function assert(condition, message) {
     'a one-leg trip puts all water on that leg');
   assert(shortTrip.resupply.waterCarryCapacityL === 3,
     'default water carry capacity is 3L');
+  // The ENGINE's whole leg split, for the carry bars: every leg states its need
+  // and whether it crossed a cap, so a surface can draw "heaviest leg vs cap"
+  // without re-deriving the boundary rule.
+  assert(Array.isArray(shortTrip.resupply.legs) && shortTrip.resupply.legs.length === shortTrip.resupply.numLegs,
+    'the plan states every leg, not only the overflowing ones');
+  assert(shortTrip.resupply.legs[0].overCap === false,
+    'a leg that fits is marked as fitting (got ' + JSON.stringify(shortTrip.resupply.legs[0]) + ')');
+  assert(typeof shortTrip.resupply.legs[0].waterNeededL === 'number'
+    && typeof shortTrip.resupply.legs[0].foodNeededKg === 'number',
+    'each leg states what it needs of both resources');
 
   // A long hard hot outing (12h capped) with high water need per leg.
   const longTrip = sandbox.calculateScenario({ duration: 56, activity: 'hike', intensity: 'hard', temperature: 'hot', userWeight: 80 });
@@ -419,6 +429,10 @@ function assert(condition, message) {
     'a single outing is one leg');
   assert(longTrip.resupply.totalResupplyPoints >= 1,
     'a long hard hot outing needs at least one resupply stop (water need exceeds carry capacity)');
+  assert(longTrip.resupply.legs.some(function (leg) { return leg.overCap; }),
+    'and the overflowing leg is flagged in the whole split');
+  assert(longTrip.resupply.legsNeedingResupply[0].waterShortfallL > 0,
+    'the overflowing subset still states its shortfall');
   const longSummary = sandbox.resupplySummary(longTrip);
   assert(longSummary !== null && (longSummary.waterToGatherL > 0 || longSummary.foodToGatherKg > 0),
     'a trip needing resupply states what to gather');

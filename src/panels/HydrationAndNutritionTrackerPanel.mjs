@@ -3164,11 +3164,13 @@
    * text after the list (user: "the on this trip lacks of [the resupply warning]
    * … there must be a limit of food, of water we can carry each day").
    *
-   * The LIMIT is stated on every trip, not only on one that overflows: it is a
-   * property of the plan (the cap the resupply legs are measured against), and a
-   * reader deciding what to buy needs it before the trip is over-budget. The
-   * SHORTFALL is not restated when the shared block already spells it out — the
-   * block is the one that says how much and between which stops.
+   * The LIMIT and the SHORTFALL are two different statements, and the user asked
+   * for them to stop sharing one line: the cap is drawn as BARS on every trip
+   * (a proportion of the heaviest leg, via the shared `carryLimitsHtml`), while
+   * the ⚠️ advisory appears only when a leg actually overflows (user: "only show
+   * this when we go over the limit. use the progress bars to indicate the limits
+   * as well"). A sentence stating "carry limit 3 L water" beside a plan that
+   * fits is a warning that never fires.
    *
    * The route CTA is a real button on a real trip: the route card is what OWNS
    * resupply tagging, so the advisory points AT it instead of offering a second
@@ -3184,36 +3186,27 @@
       if (!(cap > 0) && !(capFood > 0)) return '';
       var hasTrip = _hasTrip();
       var blocks = _blocks();
+      var limits = (blocks && typeof blocks.carryLimitsHtml === 'function')
+        ? blocks.carryLimitsHtml(scen, _t, _esc)
+        : '';
       var detail = (blocks && typeof blocks.resupplyPlanHtml === 'function')
         ? blocks.resupplyPlanHtml(scen, _t, _esc, { simulator: !hasTrip })
         : '';
-      // The shortfall is the DETAIL's to state when it renders. Only when it
-      // renders nothing (a plan that fits) does the compact line stand alone.
-      var shortTxt = '';
-      if (!detail) {
-        var waterShort = 0, foodShort = 0;
-        var legs = Array.isArray(rs.legsNeedingResupply) ? rs.legsNeedingResupply : [];
-        for (var i = 0; i < legs.length; i++) {
-          waterShort += Number(legs[i].waterShortfallL) || 0;
-          foodShort += Number(legs[i].foodShortfallKg) || 0;
-        }
-        var bits = [];
-        if (waterShort > 0) bits.push(_t('panel.hydrationNutrition.gatherWater', 'gather {n} L water').replace('{n}', waterShort.toFixed(1)));
-        if (foodShort > 0) bits.push(_t('panel.hydrationNutrition.gatherFood', 'gather {n} kg food').replace('{n}', foodShort.toFixed(2)));
-        if (bits.length) shortTxt = ' \u00b7 ' + bits.join(' \u00b7 ');
-      }
-      var limit = _t('panel.hydrationNutrition.carryLimit', 'carry limit {water} L water \u00b7 {food} kg food')
-        .replace('{water}', String(cap))
-        .replace('{food}', String(capFood));
+      // A plan that fits says so with its bars alone: no ⚠️, no copy that reads
+      // like an alarm the trip never tripped.
+      if (!detail) return limits;
       var cta = hasTrip
         ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-resupply-cta" data-hnp-resupply-route="1"'
             + ' title="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '"'
             + ' aria-label="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">'
             + _esc(_t('panel.hydrationNutrition.resupplyCta', 'Plan stops')) + '</button>'
         : '';
-      return '<div class="hnp-resupply-warn" role="status">'
+      // The HOW MUCH is the shared block's (the lines under this row); the row
+      // itself only has to say that the cap was crossed and offer the route.
+      return limits
+        + '<div class="hnp-resupply-warn" role="status">'
         + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
-        + '<span class="hnp-resupply-txt">' + _esc(limit) + _esc(shortTxt) + '</span>'
+        + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
         + cta
         + '</div>' + detail;
     } catch (_) { return ''; }

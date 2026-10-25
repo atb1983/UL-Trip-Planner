@@ -590,10 +590,23 @@ function calculateScenario(input) {
   var waterCarryCap = toNumber(input && input.waterCarryCapacityL, DEFAULT_WATER_CARRY_L);
   var foodCarryCap = toNumber(input && input.foodCarryCapacityKg, DEFAULT_FOOD_CARRY_KG);
   var resupplyLegs = [];
+  // EVERY leg, not only the ones over the cap. A surface that draws the carry
+  // bars needs the heaviest leg's need to measure against the cap, and leg
+  // splitting is this function's rule — re-deriving it in a renderer would be a
+  // second copy that drifts the first time a boundary changes. The overflowing
+  // subset stays `legsNeedingResupply`, which is what the plan text reads.
+  var resupplyAllLegs = [];
   for (var li = 0; li < numLegs; li++) {
     var legDays = tripDays * (boundaries[li + 1] - boundaries[li]);
     var needWater = waterPerDay * legDays;
     var needFood = foodPerDay * legDays;
+    resupplyAllLegs.push({
+      leg: li + 1,
+      days: Math.round(legDays * 10) / 10,
+      waterNeededL: Math.round(needWater * 10) / 10,
+      foodNeededKg: Math.round(needFood * 100) / 100,
+      overCap: needWater > waterCarryCap || needFood > foodCarryCap
+    });
     if (needWater > waterCarryCap || needFood > foodCarryCap) {
       // The stop this leg ENDS at is where the shortfall has to be gathered
       // before — i.e. the next place the plan resumes. Null when the leg runs to
@@ -661,6 +674,10 @@ function calculateScenario(input) {
       foodPerLegKg: Math.round(foodPerLeg * 100) / 100,
       waterCarryCapacityL: Math.round(waterCarryCap * 10) / 10,
       foodCarryCapacityKg: Math.round(foodCarryCap * 100) / 100,
+      // The whole leg split, so a carry bar can state the HEAVIEST leg against
+      // the cap without repeating the boundary rule. `legsNeedingResupply`
+      // remains the overflowing subset the plan text is built from.
+      legs: resupplyAllLegs,
       legsNeedingResupply: resupplyLegs,
       totalResupplyPoints: resupplyLegs.length
     }

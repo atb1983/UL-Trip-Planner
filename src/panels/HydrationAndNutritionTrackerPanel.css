@@ -757,19 +757,23 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    shopping note's violet: water you did not bring and weight you did not need
    are two different questions about the same checklist (user request). */
 .hnp-chosen-warn--carry{border-color:rgba(251,191,36,.34);background:rgba(251,191,36,.1);color:#fde68a}
-/* ── The carry limit, in the card it constrains ───────────────────────────
+/* ── The carry limits, in the card they constrain ─────────────────────────
    The numbers came from the shared resupply block, which the panel rendered as
    its own card below the picks — in the FULL planner's `htfp-*` classes, which
    this panel does not ship, so a trip's advisory read as a run of unstyled text
    (user: "the on this trip lacks of [the resupply warning] … there must be a
-   limit of food, of water we can carry each day"). The line is now part of the
-   "On this trip" card and the block is styled where it renders. */
+   limit of food, of water we can carry each day"). The caps are now the shared
+   CARRY BARS on every trip, and the ⚠️ row only appears when a leg overflows
+   (user: "only show this when we go over the limit"). */
 .hnp-resupply-warn{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:6px 0 8px;padding:8px 9px;border-radius:8px;border:1px solid rgba(251,191,36,.34);background:rgba(251,191,36,.1);color:#fde68a;font:600 11px/1.4 Inter,system-ui,sans-serif}
 .hnp-resupply-ico{flex:0 0 auto;font-size:12px;line-height:1}
 .hnp-resupply-txt{flex:1 1 140px;min-width:0}
 .hnp-resupply-cta{flex:0 0 auto;margin:0;min-height:30px;font-size:10.5px}
-/* The shared block, hosted here: the full planner's class names, painted with
+/* The shared blocks, hosted here: the full planner's class names, painted with
    this panel's tokens so the same markup reads the same in both surfaces. */
+.hnp-card .htfp-limits{margin:0 0 8px;gap:8px}
+.hnp-card .htfp-limit-name{font:800 10.5px/1.2 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}
+.hnp-card .htfp-limit-val{font:850 10.5px/1.2 Sora,Inter,sans-serif;color:#e2e8f0}
 .hnp-resupply-warn + .htfp-resupply{margin:0 0 9px;padding:9px 10px;border:1px solid rgba(251,191,36,.24);border-radius:9px;background:rgba(251,191,36,.06)}
 .hnp-card .htfp-section-label{display:flex;align-items:center;gap:6px;margin:0 0 6px;color:#fde68a;font:800 10px/1.2 Sora,Inter,sans-serif;letter-spacing:.4px;text-transform:uppercase}
 .hnp-card .htfp-resupply-lines{display:grid;gap:3px}

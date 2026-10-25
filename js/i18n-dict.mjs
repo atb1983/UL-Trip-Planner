@@ -995,9 +995,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.packAllNone': 'Everything this trip needs is already in your gear pack.',
     'panel.hydrationNutrition.carryShort': 'Less than the plan recommends: {items}',
     'panel.hydrationNutrition.carryOver': 'More than the plan recommends: {items}',
-    'panel.hydrationNutrition.carryLimit': 'Carry limit {water} L water · {food} kg food',
-    'panel.hydrationNutrition.gatherWater': 'gather {n} L water',
-    'panel.hydrationNutrition.gatherFood': 'gather {n} kg food',
+    // The caps themselves are drawn as bars (the shared `carryLimitsHtml`), and
+    // this line only appears when a leg actually crosses one (user request:
+    // "only show this when we go over the limit").
+    'panel.hydrationNutrition.overCarryLimit': 'Over the carry limit',
     'panel.hydrationNutrition.resupplyCta': 'Plan stops',
     'panel.hydrationNutrition.resupplyCtaAria': 'Open the trip route to tag resupply stops',
     'panel.hydrationNutrition.packModeAutoToast': 'Gear Pack sync is AUTO — the plan keeps your checklist in step.',
@@ -1652,6 +1653,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.resupplyFoodPlan': 'You\u2019ll need to gather {n} kg of food between resupply stops',
     'widget.hydration.resupplyNote': 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.',
     'widget.hydration.resupplyNoteSim': 'Pick the trip length above \u2014 each restock splits the scenario into legs, and the plan above keys off them.',
+    // The carry LIMITS are bars, not a sentence (user request: "use the progress
+    // bars to indicate the limits as well"). They measure the HEAVIEST leg
+    // against the cap, because the cap is per leg — a long trip of light days is
+    // not over a per-leg limit merely because its total is large.
+    'widget.hydration.carryLimitsAria': 'Carry limits \u00b7 heaviest leg',
+    'widget.hydration.carryWater': 'Water carry',
+    'widget.hydration.carryFood': 'Food carry',
+    'widget.hydration.carryWaterAria': '{used} of {cap} L of the water carry limit ({pct}%)',
+    'widget.hydration.carryFoodAria': '{used} of {cap} kg of the food carry limit ({pct}%)',
     'widget.hydration.packMath': 'Packing math',
     'widget.hydration.packMathAria': 'Packing math',
     'widget.hydration.packEstimate': 'estimates',
@@ -8985,9 +8995,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.packAllNone': 'Todo lo que necesita este viaje ya está en tu mochila.',
     'panel.hydrationNutrition.carryShort': 'Menos de lo que recomienda el plan: {items}',
     'panel.hydrationNutrition.carryOver': 'Más de lo que recomienda el plan: {items}',
-    'panel.hydrationNutrition.carryLimit': 'Límite de carga {water} L de agua · {food} kg de comida',
-    'panel.hydrationNutrition.gatherWater': 'recoger {n} L de agua',
-    'panel.hydrationNutrition.gatherFood': 'recoger {n} kg de comida',
+    'panel.hydrationNutrition.overCarryLimit': 'Por encima del límite de carga',
     'panel.hydrationNutrition.resupplyCta': 'Planificar paradas',
     'panel.hydrationNutrition.resupplyCtaAria': 'Abrir la ruta del viaje para marcar paradas de reabastecimiento',
     'panel.hydrationNutrition.packModeAutoToast': 'La sincronización con la mochila está en AUTO — el plan mantiene tu checklist al día.',
@@ -9612,6 +9620,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.resupplyFoodPlan': 'Necesitarás recoger {n} kg de comida entre paradas de reabastecimiento',
     'widget.hydration.resupplyNote': 'Marca tus paradas de reabastecimiento en la tarjeta de ruta del viaje: cada parada marcada cierra una etapa y el plan de arriba se calcula a partir de ella.',
     'widget.hydration.resupplyNoteSim': 'Elige la duración del viaje arriba: cada reabastecimiento divide el escenario en etapas y el plan de arriba se calcula a partir de ellas.',
+    'widget.hydration.carryLimitsAria': 'Límites de carga \u00b7 etapa más exigente',
+    'widget.hydration.carryWater': 'Agua a cargar',
+    'widget.hydration.carryFood': 'Comida a cargar',
+    'widget.hydration.carryWaterAria': '{used} de {cap} L del límite de agua ({pct}%)',
+    'widget.hydration.carryFoodAria': '{used} de {cap} kg del límite de comida ({pct}%)',
     'widget.hydration.packMath': 'C\u00e1lculo de mochila',
     'widget.hydration.packMathAria': 'C\u00e1lculo de mochila',
     'widget.hydration.packEstimate': 'estimaciones',
