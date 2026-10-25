@@ -12057,6 +12057,21 @@ async function runTests() {
     t.assert(/\.td-env-wx-metrics\s*\{[^}]*max-height:\s*0/.test(htmlSrc)
       && /\.td-canvas-env-card:hover\s+\.td-env-wx-metrics[\s\S]{0,140}?max-height:\s*200px/.test(htmlSrc),
       'and the row is COLLAPSED at rest (max-height 0), expanding beneath the temperature on hover');
+    // The pair uses the ROW, not three rows of height (user request: "use the
+    // full width available instead of making the cells with more rows"). Left
+    // to their content the tiles occupied 183px of a 968px row while their
+    // bodies stacked label / value / sub — the width was there and the height
+    // was paid anyway. The contract is in the stylesheet: tiles share the row,
+    // the body flows along it, and the qualifier trails at the tile's edge.
+    t.assert(/\.td-env-wx-tile\s*\{[^}]*flex:\s*1 1 140px/.test(htmlSrc),
+      'each tile GROWS into the row it is given (flex: 1 1 140px) instead of hugging its text');
+    t.assert(/\.td-env-wx-tile-body\s*\{[^}]*flex-direction:\s*row/.test(htmlSrc),
+      'the tile body lays label → value → qualifier ALONG the line (row, not column)');
+    t.assert(/\.td-env-wx-tile-sub\s*\{[^}]*margin-left:\s*auto/.test(htmlSrc),
+      'the supporting reading rides the tile\'s far edge, so the width separates the two numbers');
+    t.assert(/\.td-env-wx-metrics\s*\{[^}]*align-items:\s*stretch/.test(htmlSrc),
+      'the pair stays one row tall — a wrapped qualifier does not leave its neighbour short');
+
     // ONE trigger for every hidden line in the card. Each of the three used to
     // be its own strip's hover, so the card revealed detail one piece at a time
     // depending on where the pointer happened to sit — and a keyboard user had to

@@ -1452,7 +1452,9 @@
   .td-env-wx-metrics {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    /* stretch, not center: the pair is one row, so a tile whose qualifier
+       wrapped must not leave its neighbour short beside it. */
+    align-items: stretch;
     gap: 6px;
     width: 100%;
     min-width: 0;
@@ -1536,10 +1538,19 @@
   @media (max-width: 400px) {
     .td-env-wx-tiles { grid-template-columns: 1fr; }
   }
+  /* The pair SHARES the row it is given (user request: "use the full width
+     available instead of making the cells with more rows"). Sized to content,
+     the two tiles occupied 183px of a 324px row on a narrow card and 183px of
+     a 968px row on a wide canvas, leaving the rest empty while their bodies
+     stacked label / value / sub into three lines of height. Equal shares +
+     a horizontal body turns the surplus width into line, not rows. */
   .td-env-wx-tile {
     display: flex;
     align-items: center;
     gap: 8px;
+    /* 140px is the narrowest a tile reads well; below that the row wraps and
+       each tile takes the whole width rather than squeezing into a stack. */
+    flex: 1 1 140px;
     padding: 7px 9px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.03);
@@ -1550,13 +1561,17 @@
     flex: 0 0 auto;
     font-size: 13px;
   }
+  /* One line, not three: label → reading → qualifier ride the tile's width and
+     only wrap when the tile is genuinely too narrow for them (a phone rail),
+     so the pair costs one text line of height instead of three. */
   .td-env-wx-tile-body {
     flex: 1;
     min-width: 0;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1px 6px;
     line-height: 1.15;
   }
   .td-env-wx-tile-lbl {
@@ -1581,12 +1596,13 @@
     max-width: 100%;
     line-height: 1.25;
   }
-  /* Second line of a tile (gusts under the wind, millimetres under the rain
-     chance): a supporting reading, so it is smaller and muted — the value line
-     above it stays the thing the tile is about. It rides the tile's own body
-     column, so a tile that has one is simply one line taller; the pair is
-     allowed to differ in height because they are separate cards. */
+  /* The supporting reading (gusts beside the wind, millimetres beside the rain
+     chance): smaller and muted, so the value keeps the emphasis. It trails the
+     line at the tile's far edge — the width the tile now owns is what separates
+     the two readings — and drops to its own line only when there is no room
+     left for it. */
   .td-env-wx-tile-sub {
+    margin-left: auto;
     font-size: 9px;
     font-weight: 700;
     letter-spacing: 0.2px;
