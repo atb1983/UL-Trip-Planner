@@ -832,7 +832,26 @@ function _allAddedHtml(m, opts) {
   if ((m.starters || []).length) return '';
   // An empty pack is the EMPTY state's business, not this one's — "pack them
   // all" over nothing packed is a suggestion, not the completion it claims.
-  if ((Number((m.progress || {}).packed) || 0) <= 0) return '';
+  var packedNow = Number((m.progress || {}).packed) || 0;
+  if (packedNow <= 0) return '';
+  // NOTHING LEFT TO PACK is a different state from nothing left to ADD, and the
+  // card printed both as one: "Nothing left to add — every item this trip asks
+  // for is already on your checklist" sat above "Pack them all", a button with
+  // not one row to change (user report: "if packed all elements here shouldn't
+  // see the pack them all button"). The bulk write's own counts answer this —
+  // the same `packable` subject its press acts on, so the button disappears
+  // exactly when the press would be a no-op.
+  var remainingAfter = _packableRemaining(m);
+  if (remainingAfter !== null && remainingAfter <= 0) {
+    return '<div class="gpa-block gpa-done">'
+      // Mode-NEUTRAL for the same reason the line below is: this renders under
+      // Recommended and Ultralight alike.
+      + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.allPackedTitle',
+        'Nothing left to pack')) + '</div>'
+      + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.allPackedHint',
+        'Every item this trip asks for is on your checklist and ticked off.')) + '</p>'
+      + '</div>';
+  }
   var o = opts || {};
   return '<div class="gpa-block gpa-done">'
     // Mode-NEUTRAL wording, and that is a decision rather than a shrug: this
@@ -892,6 +911,32 @@ function _emptyPackReadyHtml(m, opts) {
       { n: packTotal })) + '</p>'
     + _packAllButtonHtml({ primary: o.primary !== false })
     + '</div>';
+}
+
+/**
+ * How many rows the card's bulk write would still change, or `null` when the
+ * pack does not publish that count.
+ *
+ * `packable` is the bulk write's OWN subject (`packableCount` on the pack
+ * bridge): the checklist ∪ the plan-derived rows, which is exactly what
+ * "Pack them all" packs. The pack's `progress` is a wider universe, so it is
+ * only the fallback — used when the bridge is absent, where packed-of-total is
+ * still the best answer available.
+ *
+ * @param {object} m — the advice model.
+ * @returns {number|null}
+ */
+function _packableRemaining(m) {
+  if (!m) return null;
+  var packable = m.packable;
+  if (packable && packable.remaining != null && isFinite(Number(packable.remaining))) {
+    return Math.max(0, Number(packable.remaining));
+  }
+  var progress = m.progress || {};
+  var total = Number(progress.total);
+  var packed = Number(progress.packed);
+  if (!isFinite(total) || !isFinite(packed) || total <= 0) return null;
+  return Math.max(0, total - packed);
 }
 
 function _gpaBodyHtml(m) {

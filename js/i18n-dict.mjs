@@ -2176,6 +2176,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // the other one (`audit:pack-mode-copy` measures exactly that class).
     'widget.gearPack.advice.allAddedTitle': 'Nothing left to add',
     'widget.gearPack.advice.allAddedHint': 'Every item this trip asks for is already on your checklist.',
+    'widget.gearPack.advice.allPackedTitle': 'Nothing left to pack',
+    'widget.gearPack.advice.allPackedHint': 'Every item this trip asks for is on your checklist and ticked off.',
     'widget.gearPack.advice.packAll': 'Pack them all',
     'widget.gearPack.advice.packAllTip': 'Pack every item on this checklist',
     'widget.gearPack.advice.pickCategory': 'Categories this trip asks for',
@@ -10285,6 +10287,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.forecastTag': 'Previsión',
     'widget.gearPack.advice.allAddedTitle': 'Nada más que añadir',
     'widget.gearPack.advice.allAddedHint': 'Todos los artículos que pide este viaje ya están en tu lista.',
+    'widget.gearPack.advice.allPackedTitle': 'Nada más que preparar',
+    'widget.gearPack.advice.allPackedHint': 'Todos los artículos que pide este viaje están en tu lista y marcados.',
     'widget.gearPack.advice.packAll': 'Prepararlos todos',
     'widget.gearPack.advice.packAllTip': 'Preparar todos los elementos de esta lista',
     'widget.gearPack.advice.pickCategory': 'Categorías que pide este viaje',
