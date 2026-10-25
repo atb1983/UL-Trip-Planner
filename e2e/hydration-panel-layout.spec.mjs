@@ -614,10 +614,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(ownRow.locator('.hnp-idea-own')).toHaveText('Mine');
     await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();
 
-    // Changing the length re-derives the scenario: the per-DAY plate stays the
-    // same (that is what a daily figure means), while the food to CARRY grows.
-    // The carry total is the HERO's "Food to pack" pill — the sim card states
-    // only the two per-day figures, so the same weight is not printed twice.
+    // Changing the length re-derives the scenario: the food to CARRY grows.
+    // The figures are the HERO's pills ("Food to pack"); the sim card is the
+    // dials only, so the same numbers are not printed twice.
     // The controls are the Gear Optimizer's pills: the pill OPENS the picker
     // that holds the choices, and the choice itself is an option card.
     const foodBefore = await hero.nth(3).textContent();
@@ -628,10 +627,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(sim.locator('#hnp-pill-days-val')).toHaveText('5 days');
     await expect(sim.locator('#hnp-picker-days [data-hnp-sim="days"][data-hnp-sim-value="5"]')).toHaveClass(/active/);
     await expect.poll(async () => hero.nth(3).textContent()).not.toBe(foodBefore);
-    // A real daily figure, not a trip total wearing a "per day" label.
-    await expect(sim.locator('.hnp-sim-stat strong').first()).toHaveText(/^\d{1,2}(,\d{3})?$/);
+    await expect(sim.locator('.hnp-sim-stats'), 'the sim card states no numbers of its own').toHaveCount(0);
 
-    // Companions change the party totals, not the per-person plate.
+    // Companions change the party totals.
     await sim.locator('#hnp-pill-people').click();
     await sim.locator('#hnp-picker-people [data-hnp-sim="people"][data-hnp-sim-value="3"]').click();
     await expect(sim.locator('#hnp-pill-people-val')).toHaveText('3 people');
