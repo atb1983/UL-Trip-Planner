@@ -485,12 +485,34 @@ export class InspectorSlot {
     const wrapper = c.querySelector('.rail-sheet-wrapper');
     const fullBtn = c.querySelector('[data-sheet-fullscreen]');
     if (fullBtn && wrapper) {
-      fullBtn.addEventListener('click', () => {
-        wrapper.classList.toggle('fullscreen');
-      });
+      fullBtn.addEventListener('click', () => this._toggleFullscreen(wrapper));
     }
 
     return c.querySelector('.rail-sheet-body');
+  }
+
+  /**
+   * One ⛶ press: flip the sheet and, on the way OUT, return the surface it
+   * expanded from.
+   *
+   * A panel registration may name its condensed card (`collapseTo`), and
+   * exiting the expanded sheet mounts that card again — the Hydration &
+   * Nutrition planner expands from the dashboard rail's condensed card, so
+   * EXIT must not leave the full planner in the 480px drawer (user: "it should
+   * only show the condensed version"). A registration without the field keeps
+   * the current panel, and so does a card that is not registered on this page:
+   * `mountPanel` checks the registry before it unmounts anything, so a failed
+   * collapse leaves the sheet exactly as it was.
+   */
+  _toggleFullscreen(wrapper) {
+    if (!wrapper || !wrapper.classList) return false;
+    const wasFull = wrapper.classList.contains('fullscreen');
+    wrapper.classList.toggle('fullscreen');
+    if (!wasFull || !this._collapseTo || this._collapseTo === this._activePanelId) return true;
+    const target = this._collapseTo;
+    this._collapseTo = null;
+    try { this.mountPanel(target); } catch (_) { /* keep the panel on screen */ }
+    return true;
   }
 
   /**
@@ -556,6 +578,19 @@ export class InspectorSlot {
       this._navStack = [];
     }
     this._activeProps = props || null;
+    // The condensed surface this mount would return to when the sheet leaves
+    // fullscreen. Read from the panel's own registration, so EVERY doorway into
+    // the planner (globalShowPanel, the widgets' meal-plan button, a rail tab)
+    // gets the same collapse instead of each caller having to pass it. A
+    // drill-in keeps the panel it pushed from, so `opts.push` opts out.
+    this._collapseTo = null;
+    if (!(opts && opts.push)) {
+      let registration = null;
+      try { registration = this.getPanel(panelId); } catch (_) { registration = null; }
+      if (registration && typeof registration.collapseTo === 'string' && registration.collapseTo !== panelId) {
+        this._collapseTo = registration.collapseTo;
+      }
+    }
     // Unmount current panel first (clears container + calls unmount lifecycle).
     this.unmountCurrent();
 

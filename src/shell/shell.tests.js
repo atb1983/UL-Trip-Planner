@@ -184,7 +184,14 @@ function buildMockContainer(id) {
       // read .hidden after the write.
       if (selector === '[data-sheet-fullscreen]') {
         if ((this._innerHTML || '').indexOf('data-sheet-fullscreen') === -1) return null;
-        if (!this._fullscreenToggle) this._fullscreenToggle = { hidden: false };
+        if (!this._fullscreenToggle) {
+          this._fullscreenToggle = {
+            hidden: false,
+            _handlers: {},
+            addEventListener(type, fn) { this._handlers[type] = fn; },
+            click() { if (this._handlers.click) this._handlers.click({ target: this }); },
+          };
+        }
         return this._fullscreenToggle;
       }
       // Sheet-head title (InspectorSlot.mountPanel title resolution).
@@ -867,6 +874,54 @@ async function runTests() {
     const insSrc = fs.readFileSync(path.join(SHELL_DIR, 'InspectorSlot.mjs'), 'utf8');
     t.assert(/fullToggle\.hidden = \(panelId === 'space-invaders'\)/.test(insSrc),
       'mountPanel still re-applies per-panel fullscreen rules (restores toggle outside AT)');
+  });
+
+  // ─── 6c. InspectorSlot: leaving fullscreen returns the condensed card ─
+  // The Hydration & Nutrition planner expands FROM the dashboard rail's
+  // condensed card. EXIT used to leave the full planner in the 480px drawer
+  // (user: "it shows the full panel in the right drawer. it should only show
+  // the condensed version"). A panel registration names its card
+  // (`collapseTo`) and the ⛶ toggle mounts it again on the way out.
+  await tester.group('InspectorSlot: leaving fullscreen restores the condensed card', (t) => {
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const sb = buildSandbox({ document: buildMockDocument(containers) });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+
+    const i = new InspectorSlot('shell-inspector');
+    const wrapper = buildMockContainer('rail-sheet-wrapper');
+    const realQuery = i.container.querySelector.bind(i.container);
+    i.container.querySelector = (sel) => (sel === '.rail-sheet-wrapper' ? wrapper : realQuery(sel));
+
+    const panel = { mount() {}, unmount() {} };
+    i.registerPanel('planner', Object.assign({ collapseTo: 'planner-card' }, panel));
+    i.registerPanel('planner-card', panel);
+    i.registerPanel('plain', panel);
+
+    t.assert(i.mountPanel('planner', null, { fullscreen: true }) === true,
+      'the expanded planner mounts');
+    // The sandbox has no document.createElement, so `_ensureSheetChrome` does
+    // not build the head and mountPanel cannot apply its fullscreen flag — the
+    // test states the expanded state directly, which is what the ⛶ press sees.
+    wrapper.classList.add('fullscreen');
+    i._toggleFullscreen(wrapper);
+    t.assert(!wrapper.classList.contains('fullscreen'), 'EXIT leaves fullscreen');
+    t.assert(i.activePanelId === 'planner-card',
+      'and the condensed card is mounted in the drawer (got ' + i.activePanelId + ')');
+
+    // Expanding again and exiting lands on the card again — the collapse is the
+    // toggle's behaviour, not a one-shot of the first mount.
+    i.mountPanel('planner', null, { fullscreen: true });
+    wrapper.classList.add('fullscreen');
+    i._toggleFullscreen(wrapper);
+    t.assert(i.activePanelId === 'planner-card', 'and collapses to the card again');
+
+    // A panel with no card keeps the drawer on itself; a drill-in keeps the
+    // panel it pushed from (its Back is the way out, not ⛶).
+    i.mountPanel('plain');
+    t.assert(i._collapseTo === null, 'a panel without collapseTo has no card to return to');
+    i.mountPanel('planner', null, { fullscreen: true, push: true });
+    t.assert(i._collapseTo === null, 'a drill-in keeps the pushed-from panel, not a card');
   });
 
   // ─── 7. globalMountShell: ALWAYS mounts (P1.6 shell decommission) ─────
