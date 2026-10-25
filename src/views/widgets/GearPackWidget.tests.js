@@ -1224,6 +1224,55 @@ async function runTests() {
       'the warn chip has its own CSS variant (a borrowed tone would be a second language)');
   });
 
+  // The advisory card and the checklist beside it must weigh the SAME pack.
+  // The advisory read `lastApiResult.totalList`, which holds no packed
+  // placeholder, so a pack of NOT-IN-CLOSET rows drew twelve ticked lines in
+  // the list, warned "12 packed items not in your gear closet yet", and
+  // reported "0 g of the 4.5 kg UL target" with the advice that only worn or
+  // consumable gear was packed (user report: "but I did add carry elements").
+  await tester.group('Base Pack Weight weighs the pack the checklist draws', (t) => {
+    // ── Structural contract ────────────────────────────────────────────────
+    t.assert(/var listBp = _gpPackRows\(\);/.test(mjsSrc),
+      'the advisory is built from the pack rows, not from `lastApiResult.totalList` directly');
+    t.assert(/var packedBp = _getPackedState\(\) \|\| \{\};[\s\S]{0,400}?var listBp = _gpPackRows\(\);/.test(mjsSrc),
+      'and it is the list handed to `_buildBackpackAdvisory` (not a third collection)');
+    const packRowsSrc = (mjsSrc.match(/function _gpPackRows\(\)[\s\S]{0,1600}?\n  \}/) || [''])[0];
+    t.assert(/_mergeGhostRows\(items\)/.test(packRowsSrc)
+      && /_getWeightOverrides\(\)/.test(packRowsSrc),
+      'the builder merges the packed placeholders and applies the inline weight overrides');
+
+    // ── Behaviour: a packed placeholder is BASE WEIGHT ─────────────────────
+    const sb = buildSandbox({
+      gear: [],
+      storage: { 'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const rows = sb.sandbox._gpPackRows();
+    const ghost = rows.find((r) => (r.name || r.item) === 'Speed Bivy');
+    t.assert(!!ghost && ghost._ghost === true,
+      'the pack rows carry the packed placeholder (got ' + JSON.stringify(rows.map((r) => r.name)) + ')');
+    t.assert(ghost && Number(ghost.weight) === 210,
+      'and its own 210 g, not 0 (got ' + (ghost && ghost.weight) + ')');
+
+    const html = sb.sandbox._buildBackpackAdvisory(rows, { 'Speed Bivy': true });
+    t.assert(html.indexOf('Only worn / consumable gear packed') === -1,
+      'a pack of packed carry placeholders is NOT described as worn-only');
+    t.assert(/<b>210 g<\/b>/.test(html),
+      'the caption states the placeholder\u2019s grams (got ' + (html.match(/<b>[^<]*<\/b>/) || [''])[0] + ')');
+
+    // ── Behaviour: carry rows packed but weightless say so ────────────────
+    // The zero is real; the REASON is not "only worn gear". A row with no grams
+    // yet is a different, actionable state.
+    const weightless = sb.sandbox._buildBackpackAdvisory(
+      [{ name: 'Tent', weight: 0, category: 'Shelter', weightType: 'carry' }], { Tent: true });
+    t.assert(weightless.indexOf('Carry items packed, none with a weight yet.') !== -1,
+      'a weightless carry pack states the weight as the missing thing');
+    t.assert(weightless.indexOf('Only worn / consumable gear packed') === -1,
+      'and does not claim the rows were worn or consumable');
+    t.assert(weightless.indexOf('gp-bp-chip--warn') !== -1,
+      'it is the warn tone — there IS work to do');
+  });
+
   await tester.group('mount renders the weather-driven card markup', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

@@ -873,7 +873,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     }
     var s = (GLC && typeof GLC.computePackWeightSummary === 'function')
       ? GLC.computePackWeightSummary(list, packed || {}, { resolveCountsAs: _rowCountsAs })
-      : { carryWt: 0, packedCount: 0 };
+      : { carryWt: 0, carryCount: 0, packedCount: 0 };
     var out = { chip: '', carryG: s.carryWt || 0, targetG: targetG };
     if (!s.packedCount) {
       out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
@@ -882,9 +882,20 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       return out;
     }
     if (!s.carryWt) {
-      out.chip = '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
-        '<span><b>' + _esc(_tR('widget.gearPack.advisory.onlyWorn', 'Only worn / consumable gear packed.')) + '</b> ' +
-        _esc(_tR('widget.gearPack.advisory.addCarry', 'Add carry items to evaluate base weight against the ' + targetKg + ' kg UL target.')) + '</span></div>';
+      // A ZERO has two causes and the card may not guess which one it is. Carry
+      // rows packed but weighing nothing is NOT "only worn / consumable gear
+      // packed" — that sentence was printed over a list of twelve packed carry
+      // placeholders, which is exactly the case this branch separates (user
+      // report: "but I did add carry elements").
+      out.chip = s.carryCount > 0
+        ? '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
+          '<span><b>' + _esc(_tR('widget.gearPack.advisory.carryNoWeight',
+            'Carry items packed, none with a weight yet.')) + '</b> ' +
+          _esc(_tR('widget.gearPack.advisory.carryNoWeightHint',
+            'Add a weight to the checked rows and your base weight appears against the ' + targetKg + ' kg target.')) + '</span></div>'
+        : '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
+          '<span><b>' + _esc(_tR('widget.gearPack.advisory.onlyWorn', 'Only worn / consumable gear packed.')) + '</b> ' +
+          _esc(_tR('widget.gearPack.advisory.addCarry', 'Add carry items to evaluate base weight against the ' + targetKg + ' kg UL target.')) + '</span></div>';
       return out;
     }
     if (s.carryWt > targetG) {

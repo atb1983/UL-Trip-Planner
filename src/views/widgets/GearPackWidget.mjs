@@ -1613,6 +1613,38 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return out;
   }
 
+  /* The rows that ARE the pack: closet ∪ trip ∪ packed placeholders, with the
+   * inline weight overrides already applied.
+   *
+   * Two surfaces build this list and they used to disagree. The checklist merged
+   * the ghosts (`_mergeGhostRows`) and the Base Pack Weight card did not — it
+   * weighed `lastApiResult.totalList`, which by definition holds no placeholder
+   * — so a pack made of packed placeholders drew twelve ticked rows in the list
+   * and weighed none of them: "0 g of the 4.5 kg UL target" sitting directly
+   * above "12 packed items not in your gear closet yet", with the advice
+   * explaining the zero as "Only worn / consumable gear packed" (user report:
+   * "but I did add carry elements"). ONE builder, so the warning and the number
+   * can no longer describe different packs.
+   */
+  function _gpPackRows() {
+    var items = _getGearItems();
+    // Inline weight-picker overrides (name → grams) land BEFORE any weight math,
+    // so the number the picker set is the number the summary sums.
+    var overrides = _getWeightOverrides();
+    for (var k in overrides) {
+      if (!Object.prototype.hasOwnProperty.call(overrides, k) || overrides[k] == null) continue;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i] && (items[i].name || items[i].item || '') === k) {
+          items[i].weight = Number(overrides[k]) || 0;
+        }
+      }
+    }
+    // Ghosts LAST: the merge skips names the list already holds, so an owned row
+    // always wins over its own placeholder twin.
+    _mergeGhostRows(items);
+    return items;
+  }
+
   /* Which hosts get the trip-specific v2 card.
    *
    * The AT gear SLOT by id, or any host that asks for it with
@@ -2214,9 +2246,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     if (bpEl) {
       try {
         var packedBp = _getPackedState() || {};
-        var listBp = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-          ? window.lastApiResult.totalList
-          : _getGearItems();
+        // The pack the checklist above this card draws — placeholders included.
+        // It used to weigh `totalList`, which holds no placeholder, so every
+        // packed NOT-IN-CLOSET row was missing from the base weight while the
+        // warning under it counted them.
+        var listBp = _gpPackRows();
         var bpHtml = _buildBackpackAdvisory(listBp, packedBp) || '';
         // ── The advisory is the THIRD surface describing the same pack ──────
         // and this refresh runs on every checklist tick, weight edit, mode
@@ -3770,31 +3804,16 @@ function _gpRunPackAll(names, opts) {
     if (!hasWeather) {
       currentStrategy = 'manual';
     }
-    var allItems = _getGearItems();
-    // Apply inline weight-picker overrides (name → grams) before any render
-    // or weight math, so the overridden weight flows through rows, the
-    // carry-weight summary, and the mobile bar.
-    var _weightOverrides = _getWeightOverrides();
-    for (var _woK in _weightOverrides) {
-      if (!Object.prototype.hasOwnProperty.call(_weightOverrides, _woK) || _weightOverrides[_woK] == null) continue;
-      for (var _woI = 0; _woI < allItems.length; _woI++) {
-        if (allItems[_woI] && (allItems[_woI].name || allItems[_woI].item || '') === _woK) {
-          allItems[_woI].weight = Number(_weightOverrides[_woK]) || 0;
-        }
-      }
-    }
+    // Closet ∪ trip ∪ packed placeholders, overrides applied, ghosts merged —
+    // the SAME builder (`_gpPackRows`) the Base Pack Weight advisory weighs, so
+    // the list's rows and the summary above it cannot describe two packs. The
+    // merge is Core's seam, not a local loop: the pack's own UNIVERSE counts
+    // this same trip, and a scan that did not know about ghosts would report a
+    // row the widget has already resolved.
+    var allItems = _gpPackRows();
     // Nothing is auto-packed (user rule): the packed map comes straight from
     // the user's checklist — no hidden auto-pack flag ever fills it in.
     var packed = _getPackedState();
-
-    // Merge ghost-packed items back into the list so a recommendation packed
-    // without creating it in the closet renders as a real packed row after
-    // reloads (and satisfies the missing-detection so its rec row disappears).
-    // The merge is Core's seam, not a local loop: the pack's own UNIVERSE
-    // counts this same trip, and a scan that did not know about ghosts would
-    // report a row the widget has already resolved — the count and the list
-    // then describe different collections, which is the whole bug this fixes.
-    _mergeGhostRows(allItems);
 
     // Manual mode is the user's OWN list (user request): the pack starts
     // EMPTY and gear is added by hand — the quick-add search, a category's

@@ -280,14 +280,23 @@ function itemCountsAs(item) {
  *   gate failure, not a style note. Dependency inversion: the services layer
  *   states the question, the widget layer supplies the answer.
  *   Omitted → `itemCountsAs`, the item-only fallback above.
+ * `carryCount` exists because a ZERO carry weight has two very different
+ * causes and the surfaces advise differently: no carry-classified row is packed
+ * at all (nothing to weigh yet), or carry rows ARE packed and none of them
+ * carries a weight (a placeholder written without a `wt`, a closet row with no
+ * grams entered). "Only worn / consumable gear packed" is false in the second
+ * case — measured on a pack of twelve packed placeholders, which is the report
+ * that added this field.
+ *
  * @returns {{ carryWt: number, wornWt: number, consWt: number, totalWt: number,
- *             packedCount: number, totalCount: number, over: number, delta: number, pct: number }}
+ *             carryCount: number, packedCount: number, totalCount: number, over: number,
+ *             delta: number, pct: number }}
  */
 function computePackWeightSummary(items, packedMap, opts) {
   opts = opts || {};
   var resolveCountsAs = typeof opts.resolveCountsAs === 'function' ? opts.resolveCountsAs : null;
   if (!items || !Array.isArray(items)) {
-    return { carryWt: 0, wornWt: 0, consWt: 0, totalWt: 0, packedCount: 0, totalCount: 0, over: 0, delta: -UL_TARGET_GRAMS, pct: 0 };
+    return { carryWt: 0, wornWt: 0, consWt: 0, totalWt: 0, carryCount: 0, packedCount: 0, totalCount: 0, over: 0, delta: -UL_TARGET_GRAMS, pct: 0 };
   }
   // Packed state is read through the canonical name key (audit O4): the
   // checklist keys by the name the item was packed under, so an emoji/case/
@@ -295,6 +304,7 @@ function computePackWeightSummary(items, packedMap, opts) {
   // checklist row showed ticked.
   var packedKeys = packedKeySet(packedMap);
   var carryWt = 0, wornWt = 0, consWt = 0;
+  var carryCount = 0;
   var packedCount = 0;
   for (var i = 0; i < items.length; i++) {
     var item = items[i];
@@ -307,7 +317,7 @@ function computePackWeightSummary(items, packedMap, opts) {
     if (!countsAs || (countsAs !== 'worn' && countsAs !== 'consumable')) countsAs = 'carry';
     if (countsAs === 'worn') wornWt += wt;
     else if (countsAs === 'consumable') consWt += wt;
-    else carryWt += wt;
+    else { carryWt += wt; carryCount++; }
     packedCount++;
   }
   var totalWt = carryWt + wornWt + consWt;
@@ -319,6 +329,7 @@ function computePackWeightSummary(items, packedMap, opts) {
     wornWt: wornWt,
     consWt: consWt,
     totalWt: totalWt,
+    carryCount: carryCount,
     packedCount: packedCount,
     totalCount: items.length,
     over: over,
