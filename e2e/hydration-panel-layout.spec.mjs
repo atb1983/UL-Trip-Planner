@@ -129,8 +129,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
         bodyIsDirectChild: !!body,
         heroCards: hero ? hero.querySelectorAll('.hnp-card').length : -1,
         // Every card in the body, not only its direct children: My meals is a
-        // SECTION of the plan card, so the body is plan | picks, with no stack
-        // wrapper around the picks.
+        // SECTION of the plan card, so the body is plan | (picks + resupply) —
+        // one stack on the right, never a second library card.
         bodyCards: body ? body.querySelectorAll('.hnp-card').length : -1,
         bodyStacks: body ? body.querySelectorAll(':scope > .hnp-col').length : -1,
         hero: hero ? rect(hero) : null,
@@ -146,7 +146,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // assertion that actually fails on that bug.
     expect(layout.heroCards).toBe(0);
     expect(layout.bodyCards).toBeGreaterThanOrEqual(2);
-    expect(layout.bodyStacks, 'no right-hand stack wrapper — the library lives in the plan card').toBe(0);
+    expect(layout.bodyStacks,
+      'one right-hand stack (picks + resupply) — the library still lives in the plan card').toBe(1);
     // A banner is one title row plus a wrapped action row on a narrow surface;
     // 588px was the measured height of the broken flex container.
     expect(layout.hero.h).toBeLessThan(160);
@@ -261,7 +262,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // there is no second "My meals" section — the duplication the merge removed.
     await expect(page.locator('#hnp-tab-plan .hnp-lib-section'), 'no separate My meals section').toHaveCount(0);
     await expect(page.locator('.hnp-card--library'), 'no library card').toHaveCount(0);
-    await expect(page.locator('.hnp-col'), 'no right-hand stack wrapper').toHaveCount(0);
+    await expect(page.locator('.hnp-col'), 'the picks ride one right-hand stack, not a second library')
+      .toHaveCount(1);
+    await expect(page.locator('.hnp-col > .hnp-card--chosen'),
+      'and the On this trip card is in it').toHaveCount(1);
     await expect(page.locator('.hnp-card--plan [data-hnp-meal-row]').first()).toBeVisible();
     await expect(page.locator('.hnp-card--plan .hnp-idea-own').first(),
       'a user meal is marked as yours inside the plan list').toBeVisible();

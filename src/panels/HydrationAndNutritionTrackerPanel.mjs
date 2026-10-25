@@ -5123,12 +5123,19 @@ function _packOpenHtml() {
     // picks, their steppers and the clear action all stay reachable. It is only
     // shown when the key actually owns something: an empty card next to an error
     // says nothing.
-    if (plan) cards += _chosenHtml(plan, chosen, scen);
-    else if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen, scen);
+    // ONE right-hand column: the picks and the resupply plan they imply. The
+    // two are a stack, not grid neighbours — the plan card beside them is far
+    // taller, so placing them as separate grid rows left the resupply card
+    // stranded at the bottom of the plan with a wall of empty space above it
+    // (user: it belongs "under the On this trip's card").
+    var picks = '';
+    if (plan) picks += _chosenHtml(plan, chosen, scen);
+    else if (_tripMealCount() > 0) picks += _chosenHtml(null, chosen, scen);
     // Resupply as its own card below the chosen card: a separate domain
     // (what to gather en-route) with its own header. Renders nothing when
     // the need fits inside the carry limit.
-    cards += _resupplyCardHtml(scen);
+    picks += _resupplyCardHtml(scen);
+    cards += picks ? '<div class="hnp-col">' + picks + '</div>' : '';
     var showShop = !!(plan || shopItems.length);
     var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
     var shopCards = showShop ? _shopHtml(shopItems, pantry) : '';

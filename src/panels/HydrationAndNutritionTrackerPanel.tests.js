@@ -722,8 +722,15 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
   // duplication the merge removed.
   t.assert(html.indexOf('hnp-lib-section') === -1,
     'no separate My meals section to scroll past');
-  t.assert(html.indexOf('class="hnp-col"') === -1,
-    'no right-hand stack wrapper \u2014 the picks card is a plain body child');
+  // The picks and the resupply they imply are ONE right-hand stack (the plan
+  // beside it is far taller, so grid rows would strand the resupply card).
+  const colStart = html.indexOf('class="hnp-col"');
+  const chosenAt = colStart === -1 ? -1 : html.indexOf('hnp-card--chosen', colStart);
+  const resupplyAt = colStart === -1 ? -1 : html.indexOf('hnp-card--resupply', colStart);
+  t.assert(colStart !== -1 && chosenAt !== -1,
+    'the picks ride one right-hand stack, not a second list card');
+  t.assert(resupplyAt === -1 || resupplyAt > chosenAt,
+    'and the resupply card follows them inside the same stack');
   t.assert(html.indexOf('hnp-card--library') === -1,
     'the library is not a card of its own');
   t.assert(html.indexOf('hnp-card-title">Meal plan<') === -1,
@@ -1376,15 +1383,19 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   t.assert(wide.indexOf('.hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)') !== -1,
     'the cards split into a plan column and a trip/shopping column');
   // The Meals panel is plan | picks. The library is a SECTION of the plan card,
-  // so the right column holds the trip's picks only — no stack wrapper.
+  // so the right column holds the trip's picks and the resupply card they imply.
   t.assert(wide.indexOf('.hnp-card--plan{grid-column:1;grid-row:1}') !== -1,
     'the plan owns the left column');
-  t.assert(wide.indexOf('.hnp-card--chosen{grid-column:2;grid-row:1}') !== -1,
-    'the picks card sits beside it, top-aligned');
-  t.assert(wide.indexOf('.hnp-col') === -1,
-    'no right-hand stack wrapper \u2014 the library is inside the plan card');
-  t.assert(wide.indexOf('.hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}') !== -1,
-    'the no-trip body pairs the preview with the picks card, one row under the simulator strip');
+  // The right column is a STACK, so the resupply card follows the picks card by
+  // the ordinary gap instead of waiting for the far taller plan card's row to
+  // end (user: resupply belongs "under the ON this trip's card").
+  t.assert(wide.indexOf('.hnp-col{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:10px') !== -1,
+    'the picks + resupply stack owns the right column');
+  t.assert(wide.indexOf('.hnp-card--chosen{grid-column:') === -1 &&
+    wide.indexOf('.hnp-card--resupply{grid-column:') === -1,
+    'and neither card is placed as a grid row of its own (that is what stranded resupply)');
+  t.assert(wide.indexOf('.hnp-body--sim>.hnp-col{grid-column:2;grid-row:2}') !== -1,
+    'the no-trip body puts the same stack beside the preview, under the simulator strip');
   t.assert(!/\.hnp-plan-acts\{/.test(css),
     'the duplicate action strip under the filters is gone — the hero owns Add meal');
   t.assert(css.indexOf('.hnp-idea .hnp-more-list{top:') !== -1,
@@ -1459,8 +1470,8 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     'the plan card and the picks card live in the Meals panel');
   t.assert(planPanel.indexOf('hnp-lib-section') === -1 && planPanel.indexOf('data-hnp-meal-row') !== -1,
     'the plan card lists meals as rows — there is no second list inside it');
-  t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') === -1,
-    'and it is neither a card of its own nor a separate right-hand stack');
+  t.assert(planPanel.indexOf('hnp-card--library') === -1 && planPanel.indexOf('class="hnp-col"') !== -1,
+    'the library is no card of its own \u2014 the only stack is the picks + resupply column');
   // NO action strip under the filters (user request: "remove … Add meal"): the
   // hero carries the same primary action on every tab, so the strip was a
   // duplicate one line above the list. Import/export/delete-all live in the
