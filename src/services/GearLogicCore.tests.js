@@ -157,6 +157,8 @@ async function run() {
     t.equal(s.consWt, 240);
     t.equal(s.totalWt, 2400);
     t.equal(s.packedCount, 4);
+    t.equal(s.carryCount, 1,
+      'ONE carry row — the count is rows, not grams, so a weightless pack still says how many carry items it holds');
     // THE DEFECT, at its source: with no resolver, the item-only fallback is
     // all there is, so a worn garment that declares nothing is carry. Pinned
     // here so the fallback's LIMIT is stated rather than assumed — the fix is
@@ -186,6 +188,27 @@ async function run() {
     t.equal(s.wornWt, 550, '…into worn (400 + 150)');
     t.equal(s.consWt, 240);
     t.equal(s.totalWt, 2590, 'the total is unchanged — nothing was lost, only re-bucketed');
+  }
+
+  console.log('\ncarryCount separates "no carry row" from "carry rows with no weight"');
+  {
+    // The two zeros the advisory card must not confuse: a pack of worn and
+    // consumable rows has NO carry row at all; a pack of weightless carry rows
+    // has several. Same carryWt, different advice.
+    const wornOnly = GLC.computePackWeightSummary([
+      { name: 'Hoody', weight: 180, weightType: 'worn' },
+      { name: 'Meal', weight: 240, weightType: 'consumable' },
+    ], { Hoody: true, Meal: true });
+    t.equal(wornOnly.carryWt, 0);
+    t.equal(wornOnly.carryCount, 0, 'nothing carry-classified packed → 0 carry rows');
+
+    const weightless = GLC.computePackWeightSummary([
+      { name: 'Tent', weight: 0, weightType: 'carry' },
+      { name: 'Pad', weight: 0, weightType: 'carry' },
+    ], { Tent: true, Pad: true });
+    t.equal(weightless.carryWt, 0, 'the grams really are 0');
+    t.equal(weightless.carryCount, 2, '…but two carry rows are packed — a different answer');
+    t.equal(weightless.packedCount, 2);
   }
 
   console.log('\na resolver that says nothing useful falls back to carry, never to NaN');
