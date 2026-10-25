@@ -909,6 +909,146 @@
     }).join('') + '</table>';
   }
 
+  /**
+   * Hydration & Nutrition page body (user request 2026-10: the Active Trip's
+   * Export PDF "does not include the hydration and nutrition").
+   *
+   * The PAYLOAD is the planner's own answer — `{ scenario, meals }`, where
+   * `scenario` is `HydrationScenario.calculateScenario`'s result and `meals`
+   * are the trip's picks read through `MealLibrary` (built by
+   * `JournalFullWidget._jfHydrationPayload`, the module that can import both).
+   * This renderer only formats those numbers: no rate, day count or target is
+   * re-derived here, so a printed litre is the litre the panel showed.
+   *
+   * Every value is escaped: meal names are the user's own text.
+   */
+  function _hydrationPageBody(h) {
+    var s = h && h.scenario;
+    if (!s || typeof s !== 'object') return '';
+    var days = Math.max(1, Math.round(Number(s.tripDays) || 1));
+    var totalWater = Number(s.totalWater) || 0;
+    var totalKcal = Number(s.totalCalories) || 0;
+    var foodKg = Number(s.foodKg) || 0;
+    var proteinG = Number(s.protein) || 0;
+    var electrolytes = Number(s.electrolytes) || 0;
+    var waterDay = Number(s.waterPerDay) || (totalWater / days);
+    var foodDay = Number(s.foodPerDay) || (foodKg / days);
+    var kcalDay = totalKcal / days;
+    var proteinDay = proteinG / days;
+    // An engine that answered with a warning measured nothing (`calculateScenario`
+    // returns zeros for a missing nutrition config). Printing those zeros would
+    // state "0 L / 0 kcal" as if it were the trip's requirement.
+    if (!(totalWater > 0) && !(totalKcal > 0)) return '';
+
+    function card(ico, val, lbl, tint) {
+      var bg = tint === 'blue' ? '#eff6ff' : (tint === 'amber' ? '#fffbeb' : '#f0fdf4');
+      var bd = tint === 'blue' ? '#bfdbfe' : (tint === 'amber' ? '#fde68a' : '#bbf7d0');
+      var fg = tint === 'blue' ? '#1e40af' : (tint === 'amber' ? '#92400e' : '#065f46');
+      var sub = tint === 'blue' ? '#2563eb' : (tint === 'amber' ? '#b45309' : '#047857');
+      return '<div class="stat-card" style="background:' + bg + ';border-color:' + bd + ';">' +
+        '<span class="stat-ico">' + ico + '</span><div class="stat-info">' +
+        '<span class="stat-val" style="color:' + fg + ';">' + _esc(val) + '</span>' +
+        '<span class="stat-lbl" style="color:' + sub + ';">' + _esc(lbl) + '</span></div></div>';
+    }
+    var cards = '';
+    if (totalWater > 0) cards += card('\u{1F4A7}', totalWater.toFixed(1) + ' L', 'Water · whole trip', 'blue');
+    if (totalKcal > 0) cards += card('\u{1F525}', Math.round(kcalDay).toLocaleString() + ' kcal', 'Energy · per day', 'amber');
+    if (foodKg > 0) cards += card('\u{1F374}', foodKg.toFixed(2) + ' kg', 'Food · whole trip');
+    if (proteinG > 0) cards += card('\u{1F969}', Math.round(proteinDay) + ' g', 'Protein · per day');
+    if (electrolytes > 0) cards += card('\u{1F9EA}', String(electrolytes), 'Electrolyte tabs');
+
+    function kv(rows) {
+      return '<div class="kv-table"><table class="kv"><tbody>' + rows.map(function (r) {
+        return '<tr><td class="lbl">' + _esc(r[0]) + '</td><td class="val">' + _esc(r[1]) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    }
+    var daily = [];
+    if (waterDay > 0) daily.push(['Water per day', waterDay.toFixed(2) + ' L']);
+    if (foodDay > 0) daily.push(['Food per day', foodDay.toFixed(2) + ' kg']);
+    if (kcalDay > 0) daily.push(['Energy per day', Math.round(kcalDay).toLocaleString() + ' kcal']);
+    if (proteinDay > 0) daily.push(['Protein per day', Math.round(proteinDay) + ' g']);
+    if (electrolytes > 0) daily.push(['Electrolyte tabs', String(electrolytes)]);
+    daily.push(['Trip length', days + (days === 1 ? ' day' : ' days')]);
+
+    // ── Resupply: the caps and the shortfall they break, from the engine's own
+    // legs. No legs → nothing to say (a plan that fits is already the answer).
+    var rs = s.resupply || null;
+    var resupplyHtml = '';
+    if (rs) {
+      var capWater = Number(rs.waterCarryCapacityL) || 0;
+      var capFood = Number(rs.foodCarryCapacityKg) || 0;
+      var legs = Array.isArray(rs.legsNeedingResupply) ? rs.legsNeedingResupply : [];
+      if (legs.length) {
+        var shortWater = 0, shortFood = 0, legRows = '';
+        for (var li = 0; li < legs.length; li++) {
+          var leg = legs[li] || {};
+          var lw = Number(leg.waterShortfallL) || 0;
+          var lf = Number(leg.foodShortfallKg) || 0;
+          shortWater += lw;
+          shortFood += lf;
+          if (lw <= 0 && lf <= 0) continue;
+          var parts = [];
+          if (lw > 0) parts.push(lw.toFixed(1) + ' L water');
+          if (lf > 0) parts.push(lf.toFixed(2) + ' kg food');
+          var where = leg.nextStopLabel
+            ? ' before ' + String(leg.nextStopLabel)
+            : '';
+          legRows += '<tr><td class="gear-cell">' + _esc('Leg ' + (leg.leg != null ? leg.leg : li + 1) +
+            (leg.days ? ' (' + leg.days + 'd)' : '')) + '</td><td class="gear-wt">' +
+            _esc(parts.join(' \u00b7 ') + where) + '</td></tr>';
+        }
+        var capBits = [];
+        if (capWater > 0) capBits.push(capWater + ' L water');
+        if (capFood > 0) capBits.push(capFood + ' kg food');
+        resupplyHtml = '<div class="section-head" style="margin:18px 0 8px;"><h2>Resupply</h2>' +
+          (capBits.length ? '<span class="sec-count">carry limit ' + _esc(capBits.join(' \u00b7 ')) + '</span>' : '') + '</div>' +
+          kv([[ 'Gather between stops', [
+            shortWater > 0 ? shortWater.toFixed(1) + ' L of water' : '',
+            shortFood > 0 ? shortFood.toFixed(2) + ' kg of food' : ''
+          ].filter(Boolean).join(' \u00b7 ') ]]) +
+          (legRows ? '<div class="gear-wrap" style="margin-top:10px;"><table class="gear">' + legRows + '</table></div>' : '');
+      }
+    }
+
+    // ── The meal plan: the trip's own picks, per serving, plus how much of the
+    // day's energy they cover. Missing picks are stated, not left blank.
+    var meals = Array.isArray(h.meals) ? h.meals : [];
+    var mealRows = '';
+    var pickedKcal = 0;
+    var pickedGrams = 0;
+    var pickedServings = 0;
+    for (var mi = 0; mi < meals.length; mi++) {
+      var meal = meals[mi] || {};
+      var servings = Number(meal.servings) || 0;
+      if (servings <= 0) continue;
+      var kcal = Number(meal.kcal) || 0;
+      var grams = Number(meal.grams) || 0;
+      pickedServings += servings;
+      pickedKcal += kcal * servings;
+      pickedGrams += grams * servings;
+      var meta = [];
+      if (kcal > 0) meta.push(Math.round(kcal).toLocaleString() + ' kcal');
+      if (grams > 0) meta.push(Math.round(grams) + ' g');
+      mealRows += '<tr><td class="gear-cell">' + _esc(meal.name || 'Meal') +
+        (meta.length ? ' <span class="gear-tag cons">' + _esc(meta.join(' \u00b7 ')) + '</span>' : '') +
+        '</td><td class="gear-wt">' + _esc(servings + (servings === 1 ? ' serving' : ' servings')) + '</td></tr>';
+    }
+    var pickedKcalDay = pickedKcal / days;
+    var coverage = kcalDay > 0 ? Math.round((pickedKcalDay / kcalDay) * 100) : 0;
+    var mealSection = '<div class="section-head" style="margin:18px 0 8px;"><h2>Meal plan</h2>' +
+      (pickedServings ? '<span class="sec-count">' + _esc(pickedServings + (pickedServings === 1 ? ' serving' : ' servings')) + '</span>' : '') + '</div>';
+    if (mealRows) {
+      mealSection += '<div class="gear-wrap"><table class="gear">' + mealRows + '</table>' +
+        '<div class="gear-total"><span>' + _esc(Math.round(pickedKcalDay).toLocaleString() + ' kcal \u00b7 ' + coverage + '% of the day') +
+        '</span><span>' + _esc((Math.round(pickedGrams / 10) / 100).toFixed(2) + ' kg carried') + '</span></div></div>';
+    } else {
+      mealSection += '<p style="margin:0;color:#64748b;font-size:12.5px;">No meals picked yet \u2014 the daily targets above are the requirement, not a plan.</p>';
+    }
+
+    return '<div class="stat-row" style="margin:0 0 14px;">' + cards + '</div>' +
+      kv(daily) + resupplyHtml + mealSection;
+  }
+
   // ── Pack Load Map page (user request 2026-10) ────────────────────────
   //
   // The map's printable form. The map's OWN module renders it
@@ -1339,10 +1479,11 @@
    * the summary stats page followed by ONE page per plugin that was used
    * during the trip (journal / gear pack / pitch). Each page reuses the
    * SAME renderer as that plugin's standalone export, so every plugin keeps
-   * a single source of truth for its PDF. pack = { journal?, gear?, pitch?,
-   * loadMap? } — `loadMap` is the Pack Load Map payload (or `true` to take it
-   * from the map's bridge), and it becomes a page of its own. Returns true when
-   * a print window/iframe opened.
+   * a single source of truth for its PDF. pack = { journal?, gear?, hydration?,
+   * pitch?, loadMap? } — `loadMap` is the Pack Load Map payload (or `true` to
+   * take it from the map's bridge), `hydration` is the Hydration & Nutrition
+   * payload (`{ scenario, meals }`), and each becomes a page of its own.
+   * Returns true when a print window/iframe opened.
    */
   function openTripPackPdf(mission, pack) {
     pack = pack || {};
@@ -1359,6 +1500,11 @@
       }
       var gearBody = _gearPageBody(pack.gear);
       if (gearBody) pluginSections.push({ title: _gt('print.pack.gear', 'Gear Pack'), html: gearBody });
+      /* WHAT THE PACK IS FOR, beside WHAT IT WEIGHS: the food and water the trip
+         has to carry. The payload is the planner's own answer (see
+         `_hydrationPageBody`), so this page cannot disagree with the panel. */
+      var hydrationBody = _hydrationPageBody(pack.hydration);
+      if (hydrationBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: hydrationBody });
       var pitchBody = _pitchPageBody(pack.pitch);
       if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
       /* WHERE THE GEAR GOES, after the gear page that lists WHAT it is: the two

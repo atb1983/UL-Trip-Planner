@@ -2828,6 +2828,61 @@ function _jfToDaysNumber(v) {
   return null;
 }
 
+// ── Hydration & Nutrition page data (user request 2026-10) ──────────────────
+// "Active Trip → Export PDF … it seems not to include the hydration and
+// nutrition." The pack had pages for the journal, the gear, the pitch and the
+// load map, and nothing that said how much water and food the trip has to
+// carry — even though the Active Trip estimates exactly that.
+//
+// The numbers are the PLANNER'S, not this module's: `calculateScenario` over the
+// draft (the same call the panel, the compact card and the widgets make) and the
+// picks read through `MealLibrary` under the store's own `surfaceTripKey`. Two
+// consequences worth stating: a scenario carrying a `warning` measured nothing
+// (the engine answers a missing nutrition config with zeros), so it returns null
+// rather than printing "0 kcal a day" as a requirement; and a page with no
+// picks still prints, because the daily targets are the requirement the user
+// asked about.
+function _jfHydrationPayload(trip) {
+  if (typeof window === 'undefined') return null;
+  var calc = window.HydrationScenarioCalculator;
+  if (!calc || typeof calc.calculate !== 'function' || typeof calc.tripDraftScenario !== 'function') return null;
+  var scen = null;
+  try { scen = calc.calculate(calc.tripDraftScenario(trip || {})); } catch (_) { return null; }
+  if (!scen || scen.warning) return null;
+  var meals = [];
+  var M = window.MealLibrary;
+  if (M && typeof M.surfaceTripKey === 'function' && typeof M.getSelection === 'function'
+      && typeof M.listLibrary === 'function') {
+    var key = '';
+    try { key = M.surfaceTripKey(trip || {}); } catch (_) { key = ''; }
+    var chosen = key ? (M.getSelection(key) || {}) : {};
+    var lib = [];
+    try { lib = M.listLibrary() || []; } catch (_) { lib = []; }
+    var byId = {};
+    for (var i = 0; i < lib.length; i++) {
+      if (lib[i] && lib[i].id) byId[String(lib[i].id)] = lib[i];
+    }
+    var ids = Object.keys(chosen);
+    for (var n = 0; n < ids.length; n++) {
+      var servings = Number(chosen[ids[n]]) || 0;
+      if (servings <= 0) continue;
+      var entry = byId[String(ids[n])];
+      if (!entry) continue;
+      var name = String((entry.en && entry.en.name) ? entry.en.name : (entry.name || ''));
+      if (!name) continue;
+      meals.push({
+        name: name,
+        servings: servings,
+        // The planner's own per-serving fields (`_kcalOf` / `_gramsOf`), so the
+        // printed kcal is the kcal the plan was ranked on.
+        kcal: Number(entry.kcal) || 0,
+        grams: Number(entry.grams) || 0
+      });
+    }
+  }
+  return { scenario: scen, meals: meals };
+}
+
 function _jfPackMission(state, trip) {
   var mp = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : (trip || {});
   var jState = state || {};
@@ -2888,7 +2943,28 @@ function _jfPackMission(state, trip) {
     photoUrl: (trip && (trip.photoUrl || trip.coverPhoto || trip.photo)) || jState.tripPhotoUrl || '',
     desc: (trip && (trip.desc || trip.description)) || jState.tripDesc || '',
     tags: (trip && Array.isArray(trip.tags)) ? trip.tags : (Array.isArray(jState.tripTags) ? jState.tripTags : null),
-    startDate: (trip && (trip.startDate || trip.startTs)) || mp.startDate || null
+    startDate: (trip && (trip.startDate || trip.startTs)) || mp.startDate || null,
+    /* THE CLOCK AND THE ROUTE (user report: the PDF "doesn't export the
+       timeline and others either"). `_renderTimeline` prints Start / Weather
+       confirmed / Deployed / Completed and `_renderWaypoints` prints the route,
+       but this projection only ever handed over `startDate` — so the Timeline
+       section printed one row and the Route section never appeared at all,
+       however complete the trip. The confirm stamps live on the draft (written
+       by atBuildExportReport) or on the archived entry's own record.
+       `crew` / `intensity` / `packWeight` / `ulTarget` are the same story in the
+       hero: the report shows them, the composed page did not. */
+    crew: (trip && trip.crew) || mp.crew || '',
+    intensity: (trip && trip.intensity) || mp.intensity || '',
+    weight: (trip && trip.weight != null) ? trip.weight
+      : ((trip && trip.packWeight != null) ? trip.packWeight
+        : ((mp.weight != null) ? mp.weight : null)),
+    ulTarget: (trip && trip.ulTarget) || mp.ulTarget || '',
+    confirmState: (trip && trip.confirmState) || mp.confirmState || null,
+    confirmedAt: (trip && trip.confirmedAt) || mp.confirmedAt || '',
+    deployedAt: (trip && trip.deployedAt) || mp.deployedAt || '',
+    completedAt: (trip && trip.completedAt) || mp.completedAt || '',
+    waypoints: (trip && Array.isArray(trip.waypoints) && trip.waypoints.length) ? trip.waypoints
+      : ((mp && Array.isArray(mp.waypoints) && mp.waypoints.length) ? mp.waypoints : null)
   };
 }
 
@@ -2942,7 +3018,11 @@ function _jfExportTripPackPdf(state, trip) {
            bridge the Gear Optimizer's summary prints through), and an empty pack
            resolves to no page rather than to an empty bag. */
         var loadMapPayload = gearPayload ? true : null;
-        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload });
+        /* …and WHAT THE PACK CARRIES: the trip's water, food and meal plan. Its
+           own plugin owns the answer (`hydrationNutrition`), the same way the
+           gear page is gated on the gear pack it describes. */
+        var hydrationPayload = _enabled('hydrationNutrition') ? _jfHydrationPayload(trip) : null;
+        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload });
       }
       if (!opened && typeof window.PrintExport.openJournalPdf === 'function') {
         opened = window.PrintExport.openJournalPdf(payload);
