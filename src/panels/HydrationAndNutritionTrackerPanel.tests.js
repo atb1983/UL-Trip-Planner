@@ -5430,12 +5430,13 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
   });
 
   // ── The meals card's newer controls ─────────────────────────────────
-  tester.group('auto-fill fills each day up to its target, with a different meal a day', (t) => {
-    // User: "auto fill is not working as expected. it is adding too many kcals"
-    // and "if multiple days, try to add a bit of variation so the meals aren´t
-    // always the same". Three ~400 kcal meals against a 500 kcal day is 240%
-    // of it; the fill must stop at the day, and day two must not repeat day
-    // one's breakfast while the library offers another.
+  tester.group('auto-fill feeds each day to its target, with a different meal a day', (t) => {
+    // User: "if multiple days, try to add a bit of variation so the meals aren´t
+    // always the same" — and, later and decisively, "should try to ffill food at
+    // the very least at 100% ... it is ok if we go over a bit. but it is worse
+    // to not get at that 100%". So the day is fed TO its target (not stopped
+    // politely under it), the overshoot is bounded by one serving, and day two
+    // must not repeat day one's breakfast while the library offers another.
     const meals = [
       { id: 'b1', name: 'Oats', slot: 'breakfast', kcal: 400, grams: 120, icon: '🥣' },
       { id: 'b2', name: 'Muesli', slot: 'breakfast', kcal: 380, grams: 110, icon: '🥣' },
@@ -5500,13 +5501,92 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       for (let d = 0; d < plan.days; d++) dayKcal[d] += (Number(days[id][d]) || 0) * kcalOf(id);
     });
     t.assert(writes.length > 0, 'the fill wrote day servings (got ' + JSON.stringify(writes) + ')');
-    t.assert(dayKcal[0] <= plan.kcalPerDay * 1.1 && dayKcal[1] <= plan.kcalPerDay * 1.1,
-      'neither day goes past its target (got ' + JSON.stringify(dayKcal) + ')');
-    t.assert(dayKcal[0] > 0 && dayKcal[1] > 0, 'both days got a meal');
+    // THE TARGET IS A FLOOR. A 500 kcal day cannot be met by one of these meals,
+    // so the fill keeps adding until it is met — under it is the failure the
+    // user reported, over by a serving is the accepted side of the error.
+    t.assert(dayKcal[0] >= plan.kcalPerDay && dayKcal[1] >= plan.kcalPerDay,
+      'both days reach the day\u2019s target (got ' + JSON.stringify(dayKcal) + ')');
+    const maxServing = Math.max.apply(null, meals.map((m) => m.kcal));
+    t.assert(dayKcal.every((cal) => cal <= plan.kcalPerDay + maxServing),
+      'and the overshoot is at most ONE serving, never a second full plan (got '
+        + JSON.stringify(dayKcal) + ' against ' + plan.kcalPerDay + ')');
     t.assert(writes.some((w) => w.day === 0 && w.id === 'b1'),
       'day one takes the best breakfast');
     t.assert(writes.some((w) => w.day === 1 && w.id === 'b2'),
       'day two takes the NEXT best, so the days are not identical (got ' + JSON.stringify(writes) + ')');
+  });
+
+  tester.group('auto-fill tops a day up with servings until it reaches 100%', (t) => {
+    // The rule, stated by the user on the Auto-fill button: "should try to ffill
+    // food at the very least at 100% it is ok if we go over a bit. but it is
+    // worse to not get at that 100%". A day whose meal times can only reach part
+    // of its target (two meals, 350 + 450 against 1500) used to be left at 53%.
+    // The fill now adds servings of what the day already holds until the target
+    // is met, choosing the serving that fits the remaining deficit and the
+    // SMALLEST one when none does (the least overshoot available).
+    const meals = [
+      { id: 'fb', name: 'Oats', slot: 'breakfast', kcal: 350, grams: 100, icon: '🥣' },
+      { id: 'dn', name: 'Couscous', slot: 'dinner', kcal: 450, grams: 130, icon: '🍲' },
+    ];
+    const plan = {
+      days: 1,
+      kcalPerDay: 1500,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [
+        { key: 'breakfast', kcalTarget: 500, ideas: [{ meal: meals[0], fit: 'spot', servings: 1 }] },
+        { key: 'dinner', kcalTarget: 500, ideas: [{ meal: meals[1], fit: 'spot', servings: 1 }] },
+      ],
+    };
+    const sel = {};
+    const days = {};
+    const writes = [];
+    const store = mkMealLibrary({
+      listLibrary: () => meals.slice(),
+      getSelection: () => Object.assign({}, sel),
+      getDayPlan: () => {
+        const out = {};
+        Object.keys(sel).forEach((id) => { out[id] = days[id] ? days[id].slice() : [sel[id]]; });
+        return out;
+      },
+      setDayServings: (trip, id, day, count) => {
+        const arr = days[id] ? days[id].slice() : [0];
+        arr[day] = count;
+        days[id] = arr;
+        sel[id] = arr.reduce((a, b) => a + b, 0);
+        if (!sel[id]) { delete sel[id]; delete days[id]; }
+        writes.push({ id: id, day: day, count: count });
+        return true;
+      },
+    });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: store,
+        MealPlanner: mkMealPlanner(() => plan),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+    });
+
+    const kcalOf = (id) => (meals.find((m) => m.id === id) || {}).kcal || 0;
+    const dayKcal = Object.keys(days).reduce((sum, id) => sum + (Number(days[id][0]) || 0) * kcalOf(id), 0);
+    t.assert(dayKcal >= plan.kcalPerDay,
+      'the day reaches its kcal target (got ' + dayKcal + ' of ' + plan.kcalPerDay + ')');
+    t.assert(dayKcal < plan.kcalPerDay + Math.min.apply(null, meals.map((m) => m.kcal)),
+      'and the overshoot is smaller than one more serving would have been (got ' + dayKcal + ')');
+    // Only the meals the day already had were topped up — a floor pass is not a
+    // licence to introduce a third meal nobody planned.
+    const ids = writes.map((w) => w.id).filter((id, i, arr) => arr.indexOf(id) === i).sort();
+    t.assert(ids.length === 2 && ids[0] === 'dn' && ids[1] === 'fb',
+      'it tops up the day\u2019s own meals, nothing new (got ' + JSON.stringify(writes) + ')');
+    t.assert(writes.filter((w) => w.id === 'fb').pop().count > 1
+      && writes.filter((w) => w.id === 'dn').pop().count > 1,
+      'both are extra SERVINGS of the same meals (got ' + JSON.stringify(writes) + ')');
   });
 
   tester.group('the batch bar can take every row at once', (t) => {
