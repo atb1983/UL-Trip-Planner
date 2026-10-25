@@ -3092,10 +3092,14 @@
           // calories — can I make this from what I already have?
           var stock = _mealPantry(meal, pantry);
           var pantryChip = '';
+          var pantryNote = '';
+          var ingredientReady = false;
           if (stock.total > 0) {
             var pantryTxt = stock.missing === 0
               ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
               : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing));
+            pantryNote = pantryTxt;
+            ingredientReady = stock.missing === 0;
             var pantryClass = 'hnp-idea-pantry ' + (stock.missing === 0 ? 'is-ready' : 'is-short');
             // A SHORTCUT, when there is a list to jump to: the chip states what
             // is still to buy, and tapping it is the shortest way to go and buy
@@ -3140,24 +3144,30 @@
             // line under it. The meta line sits OUTSIDE the select button
             // because the pantry chip is a control of its own — a button inside
             // the row button would nest two actions in one tap.
-            '<div class="hnp-idea-row">' +
-              // One box per ROW, for acting on several meals at once. It is a
-              // real checkbox (keyboard + AT native) and states the meal it
-              // selects; the label supplies the 44px-high hit area without
-              // widening the row.
-              (dayTag === null
-                ? '<label class="hnp-idea-pick" title="' + _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
-                    '<input type="checkbox" data-hnp-pick="' + _esc(meal.id) + '" aria-label="' +
-                      _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
-                  '</label>'
-                : '') +
-              '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
-                ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
-                // The accessible name carries the states a screen reader would
-                // otherwise have to infer from three separate spans.
-                ' aria-label="' + _esc(detailAria) + '">' +
-                '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-                '<span class="hnp-idea-copy">' +
+              '<div class="hnp-idea-row">' +
+                // One box per ROW, for acting on several meals at once. It is a
+                // real checkbox (keyboard + AT native) and states the meal it
+                // selects; the label supplies the 44px-high hit area without
+                // widening the row.
+                (dayTag === null
+                  ? '<label class="hnp-idea-pick" title="' + _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
+                      '<input type="checkbox" data-hnp-pick="' + _esc(meal.id) + '" aria-label="' +
+                        _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
+                    '</label>' +
+                    // Meal icon + pantry (shopping cart) badge sit OUTSIDE the
+                    // name button so the whole left group reads as ONE visual
+                    // unit: checkbox → icon → cart → name.
+                    '<span class="hnp-idea-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
+                    '<span class="hnp-idea-cart' + (ingredientReady ? ' is-ready' : '') + '"' +
+                      ' title="' + _esc(pantryNote || '') + '" aria-hidden="true">' +
+                      (ingredientReady ? '🛒✅' : '🛒') + '</span>'
+                  : '') +
+                '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
+                  ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
+                  // The accessible name carries the states a screen reader would
+                  // otherwise have to infer from three separate spans.
+                  ' aria-label="' + _esc(detailAria) + '">' +
+                  '<span class="hnp-idea-copy">' +
                   '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
                     // EVERY row says where it came from: a suggestion used to be
                     // identified only by the ABSENCE of "Mine", which reads as

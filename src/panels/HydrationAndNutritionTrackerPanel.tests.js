@@ -1255,7 +1255,7 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // detached paragraph) and its OWN grid row, aligned under the meal — not a
   // full-bleed line with a hand-tuned indent (user: "it is a bit off since we
   // embedded the meta row").
-  t.assert(/display:grid/.test(rule('hnp-idea-row')) && /grid-column:2 \/ -1/.test(rule('hnp-idea-meta')),
+  t.assert(/display:grid/.test(rule('hnp-idea-row')) && /grid-column:4 \/ -1/.test(rule('hnp-idea-meta')),
     'the row\u2019s facts line sits on its own grid row, aligned with the meal');
   t.assert(!/padding-left:24px/.test(rule('hnp-idea-meta')),
     'and no longer relies on a magic indent');
@@ -1288,7 +1288,7 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'while the ⋯ wrapper fills the row without dictating its height');
   t.assert(/gap:1px/.test(rule('hnp-idea-row')) && /gap:2px/.test(rule('hnp-idea-copy')),
     'and both vertical gaps are tightened to match');
-  t.assert(/grid-column:2;grid-row:1/.test(rule('hnp-idea-main')),
+  t.assert(/grid-column:4;grid-row:1/.test(rule('hnp-idea-main')),
     'the meal name owns line 1 of the copy column');
   t.assert(/grid-row:2/.test(rule('hnp-idea-meta')),
     'and the facts own line 2, under the name');
