@@ -1274,7 +1274,18 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // themselves, so the card's total height is the reference — not the name line,
   // which put them above the card's own middle once the facts line existed.
   t.assert(/align-items:center/.test(rule('hnp-idea-row')), 'the row centers its grid items');
-  ['hnp-idea-pick', 'hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
+  // CHECKBOX + MEAL EMOJI + CART are ONE left group: all on the name row, so
+  // they share its vertical centre instead of the checkbox centring on the
+  // whole card while the two glyphs centre on line 1 (user: "the first emojis
+  // (checkbox, food emoji, shopping cart) should be in the same line and
+  // vertically centered").
+  ['hnp-idea-pick', 'hnp-idea-ico', 'hnp-idea-cart'].forEach((sel) => {
+    t.assert(/grid-row:1(;|$)/.test(rule(sel)) && /align-self:(stretch|center)/.test(rule(sel)),
+      sel + ' sits on the name row with the rest of the left group (got ' + rule(sel) + ')');
+  });
+  // The ⋯ and ＋ keep the whole card as their target: they are the row's ACTIONS,
+  // not part of the identity group.
+  ['hnp-idea-add', 'hnp-idea-more'].forEach((sel) => {
     t.assert(/grid-row:1 \/ span 2/.test(rule(sel)),
       sel + ' spans both lines so its target is the whole card (got ' + rule(sel) + ')');
   });
