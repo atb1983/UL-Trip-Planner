@@ -869,7 +869,12 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-shop-more .hnp-more-list{top:calc(100% + 6px);bottom:auto;min-width:212px}
 /* A menu section heading and an item's leading glyph: two small things that
    make a menu with two radio groups legible as groups. */
-.hnp-menu-ico{flex:0 0 auto;width:15px;text-align:center;font-size:11px;line-height:1}
+/* The menu's leading mark is a 14px inline SVG (UL_ICONS), so the slot is a
+   centred flex box rather than a text run: `1em` on the svg resolves to this
+   font-size, and the fixed 16px column keeps every row's label on one axis
+   whether the mark is a glyph or a drawing. */
+.hnp-menu-ico{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;font-size:11px;line-height:1}
+.hnp-menu-ico .ul-ico-svg{width:14px;height:14px}
 .hnp-shop-group{display:flex;align-items:center;gap:7px;margin:10px 0 4px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07);color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 .hnp-shop-group:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .hnp-shop-group-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:0}

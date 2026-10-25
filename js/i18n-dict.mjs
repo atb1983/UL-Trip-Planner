@@ -1094,6 +1094,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.exportMealsMenu': 'Export my meals',
     'panel.hydrationNutrition.exportTripMeals': 'Export this trip’s meals',
     'panel.hydrationNutrition.exportTripEmpty': 'This trip has no meals picked yet.',
+    'panel.hydrationNutrition.exportMealsEmpty': 'You have no meals of your own to export yet.',
     // No "(CSV)" (user request: "do not say export CSV as it is always CSV"):
     // every export in this menu is CSV, so the suffix was noise in one label and
     // absent from its neighbours.
@@ -9196,6 +9197,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.exportMealsMenu': 'Exportar mis comidas',
     'panel.hydrationNutrition.exportTripMeals': 'Exportar las comidas de este viaje',
     'panel.hydrationNutrition.exportTripEmpty': 'Este viaje todavía no tiene comidas elegidas.',
+    'panel.hydrationNutrition.exportMealsEmpty': 'Todavía no tienes comidas propias para exportar.',
     'panel.hydrationNutrition.exportListMenu': 'Exportar la lista de la compra',
     'panel.hydrationNutrition.exportListPdf': 'Imprimir la lista de la compra',
     'panel.hydrationNutrition.exportTripListPdf': 'Imprimir la lista de este viaje (llevado + por comprar)',

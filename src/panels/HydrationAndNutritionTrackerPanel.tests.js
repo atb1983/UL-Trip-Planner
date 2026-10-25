@@ -3369,9 +3369,11 @@ tester.group('duplicate keeps the Spanish side and the meal metadata', (t) => {
     'tags and temperatures travel with the copy');
 });
 
-tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
+tester.group('meals export AS CSV only, and that file imports back', (t) => {
   const meals = [Object.assign({}, USER_MEAL, {
-    es: { name: 'Mi curry', ingredients: ['Arroz'], steps: ['Hervir'] },
+    tags: ['quick'], temps: ['cold'],
+    en: { name: 'My curry', desc: 'One pot, no fuss', ingredients: ['Rice', 'Curry paste'], steps: ['Boil rice'] },
+    es: { name: 'Mi curry', desc: 'Una olla, sin l\u00edos', ingredients: ['Arroz'], steps: ['Hervir'] },
   })];
   // mkRichLibrary owns its write log (`_writes`, entries are ['add', raw]).
   const store = mkRichLibrary({ meals });
@@ -3397,13 +3399,31 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       };
     },
   };
-  // `_downloadText` constructs the Blob before the anchor, so the text is
-  // captured here and handed to the stub anchor on click().
-  globals.Blob = function (parts) { files.__lastText = String((parts && parts[0]) || ''); this.parts = parts; };
+  // `_downloadText` constructs the Blob before the anchor, so the text (and the
+  // declared MIME type) are captured here and handed to the stub anchor on
+  // click().
+  globals.Blob = function (parts, opts) {
+    files.__lastText = String((parts && parts[0]) || '');
+    files.__lastType = opts && opts.type;
+    this.parts = parts;
+  };
+
+  // The kit's icons are a WINDOW bridge, so a surface without the kit falls
+  // back to a glyph. Standing it up here is what makes the menu's marks
+  // observable at all.
+  const icons = {
+    svgImport: '<i data-ico="import"></i>',
+    svgExport: '<i data-ico="export"></i>',
+    svgBox: '<i data-ico="box"></i>',
+    svgPrint: '<i data-ico="print"></i>',
+  };
 
   const { api } = loadPanel({
     storage: withTrip(),
-    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+    bridges: {
+      MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+      UL_ICONS: icons,
+    },
     globals,
   });
   const slot = mkSlot();
@@ -3416,21 +3436,54 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     'no separate CSV button');
   t.assert(/accept="[^"]*\.csv/.test(slot.innerHTML), 'the file input accepts .csv as well as .json');
 
+  // The menu's marks are the kit's SVGs, each naming its own row: two bare
+  // arrows used to print the same down arrow on two different exports.
+  t.assert(slot.innerHTML.indexOf('data-ico="import"') !== -1 &&
+    slot.innerHTML.indexOf('data-ico="export"') !== -1 &&
+    slot.innerHTML.indexOf('data-ico="box"') !== -1 &&
+    slot.innerHTML.indexOf('data-ico="print"') !== -1,
+    'the meals ⋯ draws an inbox / outbox / box / printer, not two bare arrows');
+  t.assert(slot.innerHTML.indexOf('<span class="hnp-menu-ico" aria-hidden="true">⬆') === -1 &&
+    slot.innerHTML.indexOf('<span class="hnp-menu-ico" aria-hidden="true">⬇') === -1,
+    'and no row falls back to the arrow glyph');
+
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-export-meals]' ? {} : null) } });
   const exported = files.__lastText;
-  t.assert(files.length === 1 && files[0].name === 'my-meals.json',
-    'Export writes the lossless document, not a spreadsheet');
-  t.assert(exported.indexOf('"My curry"') !== -1 && exported.indexOf('"Mi curry"') !== -1,
+  t.assert(files.length === 1 && files[0].name === 'my-meals.csv',
+    'Export writes a CSV file, whatever the library holds');
+  t.assert(String(files.__lastType).indexOf('text/csv') === 0, 'and declares text/csv, so a sheet opens it');
+  t.assert(exported.split('\r\n')[0] === 'name,name_es,slot,kind,kcal,grams,portions,icon,desc,desc_es,temps,tags,ingredients,steps',
+    'the header is the column contract the importer reads');
+  t.assert(exported.indexOf('My curry') !== -1 && exported.indexOf('Mi curry') !== -1,
     'both languages travel');
 
-  // Feed a hand-written CSV back through the same file input the button opens.
+  // THE ROUND TRIP: the file the export just wrote goes back through the same
+  // file input the button opens. This is the whole reason the columns carry the
+  // description, the traits and the recipe, so it is asserted end to end.
+  const roundTrip = { files: [{ size: exported.length, name: 'my-meals.csv', __text: exported }], value: '' };
+  slot.handlers.change({ target: { closest: (sel) => (sel === '[data-hnp-meal-file]' ? roundTrip : null) } });
+  let addCalls = store._writes.filter((w) => w[0] === 'add');
+  const back = addCalls.length ? addCalls[addCalls.length - 1][1] : null;
+  t.assert(addCalls.length === 1, 'the exported CSV imports as exactly one meal');
+  t.assert(back && back.en && back.en.name === 'My curry' && back.es && back.es.name === 'Mi curry',
+    'both names survive the round trip');
+  t.assert(back && back.en.desc === 'One pot, no fuss' && back.es.desc === 'Una olla, sin l\u00edos',
+    'and so do the descriptions, so a re-imported meal is not a blank');
+  t.assert(back && Array.isArray(back.tags) && back.tags[0] === 'quick'
+    && Array.isArray(back.temps) && back.temps[0] === 'cold',
+    'the traits (tags, storage temperatures) survive too');
+  t.assert(back && back.en.ingredients.length === 2 && back.en.steps[0] === 'Boil rice',
+    'and the recipe cells are split back into lines');
+
+  // A hand-written sheet still works: the columns are matched by name, so a
+  // foreign CSV that only has the required ones imports without the extras.
   const rowText = 'name,name_es,slot,kind,kcal,grams,icon,ingredients,steps\n'
     + '"Pasta pesto","Pasta al pesto",dinner,hot,640,310,🍝,"Pasta | Pesto","Boil | Toss"\n';
   const fileEl = { files: [{ size: rowText.length, name: 'meals.csv', __text: rowText }], value: '' };
   slot.handlers.change({ target: { closest: (sel) => (sel === '[data-hnp-meal-file]' ? fileEl : null) } });
-  const addCalls = store._writes.filter((w) => w[0] === 'add');
+  addCalls = store._writes.filter((w) => w[0] === 'add');
   const imported = addCalls.length ? addCalls[addCalls.length - 1][1] : null;
-  t.assert(addCalls.length === 1, 'exactly one row is imported from the file');
+  t.assert(addCalls.length === 2, 'exactly one row is imported from the second file too');
 
   t.assert(imported && imported.slot === 'dinner' && imported.kind === 'hot' && imported.kcal === 640 && imported.grams === 310,
     'slot, type, kcal and grams come from the columns');
@@ -5139,8 +5192,12 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
     // both files. The unpicked bundled meals must NOT travel.
     clickAttr(slot, '[data-hnp-export-trip-meals]', 'data-hnp-export-trip-meals', '1');
     const tripFile = files[files.length - 1] || {};
-    t.assert(tripFile.name === 'this-trips-meals.json', 'this trip’s meals download as their own file');
-    t.assert(String(tripFile.text || '').indexOf('"My curry"') !== -1 &&
+    // CSV, like every export (user request: "always export to csv"), in the
+    // same columns the library export writes so one importer reads both.
+    t.assert(tripFile.name === 'this-trips-meals.csv', 'this trip’s meals download as their own CSV file');
+    t.assert(/^name,name_es,slot,kind,kcal,grams/.test(String(tripFile.text || '')),
+      'with the header row the importer matches by name');
+    t.assert(String(tripFile.text || '').indexOf('My curry') !== -1 &&
       String(tripFile.text || '').indexOf('Trail bar') === -1,
       'the file holds the PICKS, not the whole library');
 
