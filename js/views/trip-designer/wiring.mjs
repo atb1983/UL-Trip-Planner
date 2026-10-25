@@ -320,6 +320,15 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         try {
           window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
           _tdLocalSaveOk = true;
+          // Auto-fill the meal plan after every create/edit so the trip's picks
+          // are adjusted to the plan's recommendations without the user having
+          // to press "Auto-fill the day" in the HNP panel. Fail-soft: the trip
+          // is saved regardless of whether auto-fill could run.
+          try {
+            if (typeof window.hnpAutoFillApply === 'function') {
+              window.hnpAutoFillApply(DESIGNER_DRAFT_KEY);
+            }
+          } catch (_) { /* best-effort — never block the deploy */ }
         } catch (_) { /* quota / storage failure — flagged below */ }
         // Phase 136 — persist trip to MongoDB for cross-device sync. Offline
         // (offline-app proposal §3.2): queue the save in the durable outbox

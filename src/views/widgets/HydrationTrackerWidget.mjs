@@ -36,6 +36,10 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
+// HNP Consumption Store: single owner for td_hnp_consumption_state. The widget
+// reads consumption totals through the published seam (ESM import here since
+// this module is a real ESM module, not a classic include).
+import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscribe } from '/js/stores/hnpConsumptionStore.mjs';
 
   'use strict';
 
@@ -142,6 +146,17 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite}'
     + '.ht-intensity:hover .ht-intensity-dot{animation:htDotPulse 1.2s ease-in-out infinite;box-shadow:0 0 14px currentColor}'
     + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
+    + '.htw-consumption-row{display:flex;align-items:center;gap:6px;width:100%;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+    + '.htw-consumption-row--summary{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
+    + '.htw-consume-ico{font-size:12px;line-height:1;flex:0 0 auto}'
+    + '.htw-consume-count{min-width:0;flex:1}'
+    + '.htw-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);font:700 9px/1.3 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.4px}'
+    + '.htw-chip--target{background:rgba(56,189,248,0.08);border-color:rgba(56,189,248,0.2);color:#7dd3fc}'
+    + '.htw-btn--quiet{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:none;border:1px solid rgba(255,255,255,0.12);color:var(--accent,#06b6d4);font:700 9px/1.3 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    + '.htw-btn--quiet:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
+    + '.htw-btn--quiet:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.htw-btn-ico{font-size:11px;line-height:1;flex:0 0 auto}'
+    + '.htw-btn-txt{min-width:0}'
     // The FOOD half of the same trip: how much of the meal plan is picked. It
     // was missing entirely — the card stated the water target and the fuel
     // target, while the meals the user had actually chosen (the panel's
@@ -533,6 +548,108 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
       + '</button>';
   }
 
+  // ── HNP consumption (PR 3) ─────────────────────────────────────────────
+  // Reads td_hnp_consumption_state through the single-owner store seam. The
+  // widget is an ESM module, so it imports the store directly rather than
+  // reaching through a window global.
+
+  // Live-sync for consumption changes: re-mount so the chip reflects the
+  // latest toggles from the panel or full widget.
+  var _htConsumeDocWired = false;
+  var _htConsumeSlot = null;
+  var _htConsumeProps = null;
+
+  /** Consumed / total count for a given dateISO, read from the store. */
+  function _consumptionCountForToday(dateISO) {
+    try {
+      var c = getConsumptionCount(dateISO || '');
+      return { consumed: Number(c && c.consumed) || 0, total: Number(c && c.total) || 0 };
+    } catch (_) { return { consumed: 0, total: 0 }; }
+  }
+
+  /** Briefing phase: read-only target pill below the existing water/kcal chips. */
+  function _targetsPillHtml(draft) {
+    var water = draft && draft.waterTargetL != null ? Number(draft.waterTargetL) : null;
+    var kcal = draft && draft.kcalTarget != null ? Number(draft.kcalTarget) : null;
+    var parts = [];
+    if (water != null && isFinite(water)) parts.push('💧 ' + water.toFixed(1) + ' L ' + _t('hnp.targets.water'));
+    if (kcal != null && isFinite(kcal)) parts.push('🔥 ' + kcal.toLocaleString() + ' ' + _t('hnp.targets.kcal'));
+    if (!parts.length) return '';
+    return '<span class="htw-chip htw-chip--target" role="status" aria-label="' + _esc(parts.join(' · ')) + '">'
+      + _esc(parts.join(' · ')) + '</span>';
+  }
+
+  /** On-trip phase: chip row "X of Y items consumed today" for the given date. */
+  function _consumptionChipHtml(dateISO) {
+    var c = _consumptionCountForToday(dateISO);
+    var label = _t('hnp.totals.consumedToday', '{x} of {y} items consumed today')
+      .replace('{x}', String(c.consumed)).replace('{y}', String(c.total));
+    return '<div class="htw-consumption-row" role="status" aria-label="' + _esc(label) + '">'
+      + '<span class="htw-consume-ico" aria-hidden="true">📊</span>'
+      + '<span class="htw-consume-count" data-bind="htw-consumption-count">' + _esc(label) + '</span>'
+      + '</div>';
+  }
+
+  /** Summary phase: read-only chip "Consumed X of Y days on plan" + PDF export. */
+  function _summaryChipHtml(tripKey) {
+    try {
+      var state = getConsumptionState() || {};
+      var days = Object.keys(state);
+      var totalDays = days.length;
+      var consumedDays = 0;
+      for (var i = 0; i < days.length; i++) {
+        var day = state[days[i]];
+        if (day && typeof day === 'object') {
+          var any = false;
+          for (var k in day) { if (day[k] === true) { any = true; break; } }
+          if (any) consumedDays++;
+        }
+      }
+      var label = _t('hnp.summary.allDays', 'Consumed {x} of {y} days on plan')
+        .replace('{x}', String(consumedDays)).replace('{y}', String(totalDays));
+      return '<div class="htw-consumption-row htw-consumption-row--summary" role="status" aria-label="' + _esc(label) + '">'
+        + '<span class="htw-consume-ico" aria-hidden="true">📋</span>'
+        + '<span class="htw-consume-count" data-bind="htw-consumption-summary">' + _esc(label) + '</span>'
+        + '<button type="button" class="htw-btn htw-btn--quiet" data-htw-export-consumption-pdf="1"'
+        + ' aria-label="' + _esc(_t('hnp.export.consumePdf', 'Export consumption PDF')) + '"'
+        + ' title="' + _esc(_t('hnp.export.consumePdf', 'Export consumption PDF')) + '">'
+        + '<span class="htw-btn-ico" aria-hidden="true">🖨️</span>'
+        + '<span class="htw-btn-txt">' + _esc(_t('hnp.export.consumePdf', 'Export consumption PDF')) + '</span>'
+        + '</button>'
+        + '</div>';
+    } catch (_) { return ''; }
+  }
+
+  /** Export consumption PDF — best-effort, reuses the panel's print path when available. */
+  function _printConsumptionPdf(tripKey) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('HydrationTracker');
+      }
+    } catch (_) { /* no full panel surface */ }
+  }
+
+  function _wireConsumePdf(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = null;
+    try { btn = slotEl.querySelector('[data-htw-export-consumption-pdf]'); } catch (_) { btn = null; }
+    if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
+    btn._wired = true;
+    btn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      _printConsumptionPdf(null);
+    });
+  }
+
+  // Live-sync: re-mount when the consumption store changes, so the chip stays
+  // in sync with toggles from the panel / full widget.
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htConsumeDocWired) {
+    _htConsumeDocWired = true;
+    document.addEventListener('td:hnp-consumption-changed', function () {
+      if (_htConsumeSlot) mountHydrationTrackerWidget(_htConsumeSlot, _htConsumeProps);
+    });
+  }
+
   // Live-sync bridge (user request: the compact card + mini must follow the
   // planner in real time, not only after a refresh). The scenario service emits
   // td:hydration-changed on every dashboard-scenario write; we re-mount the live
@@ -554,6 +671,8 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     // mount (Gear Pack pattern) — later mounts only update the target slot.
     _htHydSlot = slotEl;
     _htHydProps = props;
+    _htConsumeSlot = slotEl;
+    _htConsumeProps = props;
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !_htHydDocWired) {
       _htHydDocWired = true;
       document.addEventListener('td:hydration-changed', function () {
@@ -733,6 +852,22 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
       // be invisible on the card). '' when no plan can be built — never a zero.
       + mealPlanLineHtml(brief, _t, _esc)
       + _buildPackStatusHtml()
+      // ── HNP consumption (PR 3) ─────────────────────────────────────────
+      // On-trip: consumption chip "X of Y items consumed today".
+      // Briefing: read-only targets pill below the water/kcal chips.
+      + (function () {
+          if (_inActiveTrip()) {
+            var today = new Date();
+            var y = today.getFullYear();
+            var m = String(today.getMonth() + 1).padStart(2, '0');
+            var d = String(today.getDate()).padStart(2, '0');
+            return _consumptionChipHtml(y + '-' + m + '-' + d);
+          }
+          if (draft && (draft.waterTargetL != null || draft.kcalTarget != null)) {
+            return _targetsPillHtml(draft);
+          }
+          return '';
+        })()
       // Carry-limit advisory (user request). It was WRITTEN but never rendered:
       // `_buildResupplyWarningHtml` had no caller, so the widget the user asked
       // to warn about resupply showed nothing at all.
@@ -778,6 +913,7 @@ import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCor
     _wireResupplyRoute(slotEl);
     _wirePackLink(slotEl);
     wireMealPlanLine(slotEl);
+    _wireConsumePdf(slotEl);
 
     // Resupply warning (user request: warn when a trip needs water/food
   // resupply stops because the carry capacity per leg is exceeded).

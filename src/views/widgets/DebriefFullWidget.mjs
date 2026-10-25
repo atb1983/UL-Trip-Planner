@@ -17,6 +17,15 @@ function _dbfTripKm(rec, fallback) {
   if (!api || typeof api.km !== 'function') return fallback;
   return api.km(rec, { fallback: fallback });
 }
+// HNP Consumption Store — single owner for td_hnp_consumption_state, shared
+// with the Active Trip panel, compact card and full widget. Reached through
+// the published window seam (this widget is ESM but its test strips imports,
+// so the bridge is the same surface the classic-include panel uses).
+function _dbfConsumptionStore() {
+  try {
+    return (typeof window !== 'undefined' && window.hnpConsumptionStore) ? window.hnpConsumptionStore : null;
+  } catch (_) { return null; }
+}
 
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="debrief" id="at-insp-debrief" role="region" aria-labelledby="at-insp-debrief-title">' +
@@ -30,6 +39,7 @@ function _dbfTripKm(rec, fallback) {
         '<div class="at-insp-debrief-stat accent" id="at-insp-debrief-stat-asc"><div class="k">Ascent</div><div class="v" data-bind="at-insp-debrief-asc">-- m</div></div>' +
         '<div class="at-insp-debrief-stat purple" id="at-insp-debrief-stat-days"><div class="k">Days</div><div class="v" data-bind="at-insp-debrief-days">--</div></div>' +
         '<div class="at-insp-debrief-stat warning" id="at-insp-debrief-stat-packed"><div class="k">Packed</div><div class="v" data-bind="at-insp-debrief-packed">-- / --</div></div>' +
+        '<div class="at-insp-debrief-stat hnp" id="at-insp-debrief-stat-hnp"><div class="k">HNP consumed</div><div class="v" data-bind="at-insp-debrief-hnp-consumed">--</div></div>' +
       '</div>' +
       '<div class="at-insp-debrief-note" id="at-insp-debrief-note">' +
         '<span>\u2139\uFE0F</span>' +
@@ -136,6 +146,27 @@ function _dbfTripKm(rec, fallback) {
     setBind(slotEl, 'at-insp-debrief-asc', (debriefAsc ? debriefAsc : '--') + ' m');
     setBind(slotEl, 'at-insp-debrief-days', debriefDaysLabel || '--');
     setBind(slotEl, 'at-insp-debrief-packed', (debriefPacked || '--') + ' / ' + (debriefTotalGear || '--'));
+
+    // ── HNP consumption summary (PR 5) ───────────────────────────────────
+    // Reads td_hnp_consumption_state across all trip dates; shows consumed vs
+    // total items overall.
+    var hnpTotal = 0, hnpConsumed = 0;
+    try {
+      var store = _dbfConsumptionStore();
+      var hnpState = store ? store.getConsumptionState() : {};
+      var days = Object.keys(hnpState);
+      for (var d = 0; d < days.length; d++) {
+        var day = hnpState[days[d]];
+        if (day && typeof day === 'object') {
+          for (var n in day) {
+            if (!Object.prototype.hasOwnProperty.call(day, n)) continue;
+            hnpTotal++;
+            if (day[n] === true) hnpConsumed++;
+          }
+        }
+      }
+    } catch (_) { /* best-effort */ }
+    setBind(slotEl, 'at-insp-debrief-hnp-consumed', hnpTotal ? (hnpConsumed + ' of ' + hnpTotal + ' items') : '--');
 
     var stateLabel = 'Not Started';
     try {

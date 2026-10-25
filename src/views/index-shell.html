@@ -2156,6 +2156,12 @@
     // becomes a module.
     import * as MealShoppingList from '/js/services/MealShoppingList.mjs';
     window.MealShoppingList = MealShoppingList;
+    // The HNP consumption store (td_hnp_consumption_state): whether each HNP
+    // item (water, food, electrolyte, meal) was consumed on a calendar day.
+    // Bridged for the classic Hydration & Nutrition panel, which cannot import
+    // an ESM module. One owner: src/stores/hnpConsumptionStore.mjs.
+    import * as HnpConsumptionStore from '/js/stores/hnpConsumptionStore.mjs';
+    window.hnpConsumptionStore = HnpConsumptionStore;
     import '/js/widgets/GearCategoryWidget.mjs';
     import '/js/widgets/GearCategoryFullWidget.mjs';
     import '/js/widgets/TrailTipsWidget.mjs';

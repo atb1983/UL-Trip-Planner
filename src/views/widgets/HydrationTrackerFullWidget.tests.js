@@ -104,6 +104,12 @@ const source = widgetSource
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/HydrationScenarioBlocks\.mjs'\s*;?\s*/m,
     'var __scenarioBlocks = (function () {\n' + scenarioBlocksSource + '\nreturn { resupplyPlanHtml: resupplyPlanHtml, carryLimitsHtml: carryLimitsHtml, adventureCrewHtml: adventureCrewHtml, crewSelectionFrom: crewSelectionFrom };\n})();\n'
     + 'var resupplyPlanHtml = __scenarioBlocks.resupplyPlanHtml;\nvar carryLimitsHtml = __scenarioBlocks.carryLimitsHtml;\nvar adventureCrewHtml = __scenarioBlocks.adventureCrewHtml;\nvar crewSelectionFrom = __scenarioBlocks.crewSelectionFrom;\n')
+  // The HNP Consumption Store — stubbed (tests cover the store separately).
+  .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/stores\/hnpConsumptionStore\.mjs'\s*;?\s*/m,
+    'var getConsumptionCount = function () { return { consumed: 0, total: 0 }; };\n'
+    + 'var getConsumptionState = function () { return {}; };\n'
+    + 'var toggleConsumption = function () {};\n'
+    + 'var _consumeSubscribe = function () { return function () {}; };\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },

@@ -149,6 +149,10 @@
   // OFFERS; it never changes what is stored — the trip's picks stay whole.
   var _planQuery = '';
   var _planSort = 'fit';   // fit | kcal | name | lightest
+  // ── Consumption tracking state (session only) ─────────────────────────────
+  // Which calendar day the consumption card is showing. Starts at today, steps
+  // with the prev/next date nav; each day is independent in the store.
+  var _consumeDate = null;   // ISO date string, lazily set to today on first read
 
   function _meals() {
     try { return (typeof window !== 'undefined' && window.MealLibrary) || _loaded.meals; } catch (_) { return _loaded.meals; }
@@ -187,6 +191,57 @@
       if (typeof window !== 'undefined' && window.MealShoppingList) return window.MealShoppingList;
     } catch (_) { /* no bridge → the locally loaded copy */ }
     return _loaded.shopping;
+  }
+
+  /** The HNP Consumption Store, published by its ESM module for classic
+   *  consumers. ONE owner for td_hnp_consumption_state — every read and write
+   *  goes through this seam. Falls back to direct localStorage if the ESM
+   *  module hasn't published yet (classic include panel can mount before the
+   *  deferred module block runs). */
+  function _consumeStore() {
+    try {
+      if (typeof window !== 'undefined' && window.hnpConsumptionStore) {
+        return window.hnpConsumptionStore;
+      }
+      // Fallback: direct localStorage adapter so toggles work even if the
+      // ESM store hasn't published yet. Same key, same shape, same event.
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var LS_KEY = 'td_hnp_consumption_state';
+        return {
+          getConsumption: function (dateISO) {
+            if (!dateISO) return {};
+            try {
+              var raw = window.localStorage.getItem(LS_KEY);
+              var parsed = raw ? JSON.parse(raw) : {};
+              var day = parsed && typeof parsed === 'object' ? parsed[String(dateISO)] : undefined;
+              return (day && typeof day === 'object' && !Array.isArray(day)) ? day : {};
+            } catch (_) { return {}; }
+          },
+          toggleConsumption: function (dateISO, itemName) {
+            if (!dateISO || !itemName) return undefined;
+            try {
+              var raw = window.localStorage.getItem(LS_KEY);
+              var state = raw ? JSON.parse(raw) : {};
+              if (!state[String(dateISO)] || typeof state[String(dateISO)] !== 'object') state[String(dateISO)] = {};
+              var key = String(itemName).trim();
+              state[String(dateISO)][key] = !(state[String(dateISO)][key] === true);
+              window.localStorage.setItem(LS_KEY, JSON.stringify(state));
+              if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+                window.dispatchEvent(new window.CustomEvent('td:hnp-consumption-changed'));
+              }
+              return state[String(dateISO)][key];
+            } catch (_) { return undefined; }
+          },
+          getConsumptionCount: function (dateISO) {
+            var day = this.getConsumption(dateISO);
+            var c = 0, t = 0;
+            for (var k in day) { if (Object.prototype.hasOwnProperty.call(day, k)) { t++; if (day[k] === true) c++; } }
+            return { consumed: c, total: t };
+          }
+        };
+      }
+    } catch (_) { return null; }
+    return null;
   }
 
   // ── The shared dashboard scenario: ONE state, ONE builder, ONE writer ────
@@ -342,7 +397,9 @@
 
   function _recallLastMeal(tripKey) {
     try {
-      var raw = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(_LAST_MEAL_KEY) : null;
+      var raw = (typeof window !== 'undefined' && window.TripDialedStorage)
+        ? window.TripDialedStorage.get(_LAST_MEAL_KEY)
+        : null;
       var map = raw ? JSON.parse(raw) : null;
       return (map && typeof map === 'object' && map[tripKey]) ? String(map[tripKey]) : null;
     } catch (_) { return null; }
@@ -350,12 +407,16 @@
 
   function _rememberLastMeal(tripKey, id) {
     try {
-      var raw = window.localStorage.getItem(_LAST_MEAL_KEY);
+      var raw = (typeof window !== 'undefined' && window.TripDialedStorage)
+        ? window.TripDialedStorage.get(_LAST_MEAL_KEY)
+        : null;
       var map = raw ? JSON.parse(raw) : null;
       if (!map || typeof map !== 'object') map = {};
       if (id) map[tripKey] = id;
       else delete map[tripKey];
-      window.localStorage.setItem(_LAST_MEAL_KEY, JSON.stringify(map));
+      if (typeof window !== 'undefined' && window.TripDialedStorage) {
+        window.TripDialedStorage.set(_LAST_MEAL_KEY, map, { migrate: true });
+      }
     } catch (_) { /* storage unavailable */ }
   }
 
@@ -1720,7 +1781,7 @@
         '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
       '</div>' +
       '<div class="hnp-hero-body">' +
-        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
+        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '<br>' + _esc(_t('panel.hydrationNutrition.subtitle', 'Hydratation & Nutirtion Planner')) + '</div>' +
         (sub ? '<div class="hnp-hero-sub">' + _esc(sub) + '</div>' : '') +
         // The four numbers are the PLAN's RECOMMENDATION, not a record of what
         // is packed (user request: "we need to have some prefix saying
@@ -1766,6 +1827,283 @@
       // because every card became a flex child of the banner.
       '</div>';
     return h;
+  }
+
+  /** Today's date as an ISO string (YYYY-MM-DD), in the device's timezone. */
+  function _consumeToday() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  /** The date the consumption card is showing — defaults to today, lazily. */
+  function _consumeDateIso() {
+    if (!_consumeDate) _consumeDate = _consumeToday();
+    return _consumeDate;
+  }
+
+  /** A short label for a date: "Mon, 15 Jun". */
+  function _consumeDateLabel(dateISO) {
+    try {
+      var d = new Date(dateISO + 'T00:00:00');
+      var opts = { weekday: 'short', month: 'short', day: 'numeric' };
+      return d.toLocaleDateString(_locale(), opts);
+    } catch (_) { return String(dateISO); }
+  }
+
+  /** Category key → label key for i18n lookups. */
+  var _CONSUME_CATEGORIES = [
+    { key: 'meals', labelKey: 'panel.hydrationNutrition.consumeCategoryMeals', stateTrueKey: 'panel.hydrationNutrition.consumeEaten', stateFalseKey: 'panel.hydrationNutrition.consumeNotEaten' },
+    { key: 'water', labelKey: 'panel.hydrationNutrition.consumeCategoryWater', stateTrueKey: 'panel.hydrationNutrition.consumeDrank', stateFalseKey: 'panel.hydrationNutrition.consumeNotDrank' },
+    { key: 'food', labelKey: 'panel.hydrationNutrition.consumeCategoryFood', stateTrueKey: 'panel.hydrationNutrition.consumeEaten', stateFalseKey: 'panel.hydrationNutrition.consumeNotEaten' },
+    { key: 'electrolytes', labelKey: 'panel.hydrationNutrition.consumeCategoryElectrolytes', stateTrueKey: 'panel.hydrationNutrition.consumeTaken', stateFalseKey: 'panel.hydrationNutrition.consumeNotTaken' },
+  ];
+
+  /** The consumable item names for the current trip/day — derived pack rows
+   *  (water, food, electrolytes, pet water, pet food) plus the picked meals.
+   *  This is the single list the checkboxes render from; the store holds the
+   *  boolean per item per day. Returns {name, icon, isMeal} objects. */
+  function _consumeItems(dateISO) {
+    var items = [];
+    var seen = {};
+    var rows = _adjustedDerivedRows() || [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row || !row.name) continue;
+      var n = String(row.name);
+      if (!seen[n]) { seen[n] = true; items.push({ name: n, icon: '', isMeal: false }); }
+    }
+    var M = _meals();
+    var tripKey = _tripKey();
+    var chosen = M ? (M.getSelection(tripKey) || {}) : {};
+    var ids = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
+    for (var j = 0; j < ids.length; j++) {
+      var meal = _mealById(ids[j]);
+      if (!meal) continue;
+      var mn = String(_mealDisplayName(meal));
+      if (!seen[mn]) { seen[mn] = true; items.push({ name: mn, icon: meal.icon || '', isMeal: true }); }
+    }
+    // Category order: meals first (plan meals), then water/food/electrolytes,
+    // then pet rows — matching the mockup's group order.
+    var ordered = [];
+    var rest = [];
+    for (var k = 0; k < items.length; k++) {
+      var item = items[k];
+      var name = item.name;
+      var lower = name.toLowerCase();
+      if (lower.indexOf('water') !== -1 || lower.indexOf('food') !== -1 ||
+          lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1 ||
+          lower.indexOf('pet') !== -1) rest.push(item);
+      else ordered.push(item);
+    }
+    return ordered.concat(rest);
+  }
+
+  /** One category's consumption list HTML: the category header, then one
+   *  toggle per item with aria-pressed reflecting the stored boolean.
+   *  Meal items carry an emoji icon and a data-hnp-select for tap-to-detail. */
+  function _consumeCategoryHtml(cat, dateISO) {
+    var items = _consumeItems(dateISO);
+    // Filter items to this category by keyword match on the name.
+    var catItems = items.filter(function (item) {
+      var name = item.name;
+      var lower = name.toLowerCase();
+      if (cat.key === 'meals') return lower.indexOf('water') === -1 &&
+        lower.indexOf('food') === -1 && lower.indexOf('electrolyte') === -1 &&
+        lower.indexOf('tab') === -1 && lower.indexOf('pet') === -1;
+      if (cat.key === 'water') return lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1;
+      if (cat.key === 'food') return lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1;
+      if (cat.key === 'electrolytes') return lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1;
+      return false;
+    });
+    if (!catItems.length) return '';
+    var store = _consumeStore();
+    var state = store ? store.getConsumption(dateISO) : {};
+    var lis = '';
+    for (var i = 0; i < catItems.length; i++) {
+      var item = catItems[i];
+      var name = item.name;
+      var pressed = state[name] === true;
+      var stateKey = pressed ? cat.stateTrueKey : cat.stateFalseKey;
+      var stateLabel = _t(stateKey, pressed ? (cat.key === 'water' ? 'Drank today' : 'Taken today') : (cat.key === 'water' ? 'Not drunk today' : 'Not taken today'));
+      var iconHtml = item.icon ? '<span class="hnp-consume-emoji" data-hnp-consume-meal="' + _esc(name) + '" aria-hidden="true">' + _esc(item.icon) + '</span>' : '';
+      lis += '<li class="hnp-consumption-item" data-hnp-consume-item="' + _esc(name) + '">' +
+        iconHtml +
+        '<button type="button" class="hnp-consumption-toggle" ' +
+        'data-hnp-consume="item:' + _esc(name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.consumeAria', 'Mark {item} consumed today').replace('{item}', name)) + '">' +
+        '<span class="hnp-consume-ico" aria-hidden="true">' + (pressed ? '☑' : '☐') + '</span>' +
+        '<span class="hnp-consume-label">' + _esc(name) + '</span>' +
+        '<span class="hnp-consume-state">' + _esc(stateLabel) + '</span>' +
+        '</button>' +
+        '</li>';
+    }
+    return '<div class="hnp-consumption-group">' +
+      '<span class="hnp-consumption-category">' + _t(cat.labelKey, cat.key.charAt(0).toUpperCase() + cat.key.slice(1)) + '</span>' +
+      '<ul class="hnp-consumption-list">' + lis + '</ul>' +
+      '</div>';
+  }
+
+  /** The "Today's consumption" card: one group per category, a totals chip,
+   *  per-category progress bars, and prev/next date nav for multi-day trips.
+   *  Hidden when there is no trip (the consumption log is per-trip, keyed by
+   *  date). */
+  function _consumptionCardHtml() {
+    var hasTrip = _hasTrip();
+    if (!hasTrip) return '';
+    var dateISO = _consumeDateIso();
+    var store = _consumeStore();
+    var state = store ? store.getConsumption(dateISO) : {};
+    var count = store ? store.getConsumptionCount(dateISO) : { consumed: 0, total: 0 };
+    var groups = '';
+    var bars = '';
+    for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
+      groups += _consumeCategoryHtml(_CONSUME_CATEGORIES[c], dateISO);
+      var catItems = _consumeItems(dateISO).filter(function (item) {
+        var lower = item.name.toLowerCase();
+        var key = _CONSUME_CATEGORIES[c].key;
+        if (key === 'meals') return lower.indexOf('water') === -1 && lower.indexOf('food') === -1 && lower.indexOf('electrolyte') === -1 && lower.indexOf('tab') === -1 && lower.indexOf('pet') === -1;
+        if (key === 'water') return lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1;
+        if (key === 'food') return lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1;
+        if (key === 'electrolytes') return lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1;
+        return false;
+      });
+      var catTotal = catItems.length;
+      var catConsumed = 0;
+      for (var ci = 0; ci < catItems.length; ci++) {
+        if (state[catItems[ci].name] === true) catConsumed++;
+      }
+      var pct = catTotal > 0 ? Math.round((catConsumed / catTotal) * 100) : 0;
+      bars += '<div class="hnp-consume-bar"><span class="hnp-consume-bar-label">' + _t(_CONSUME_CATEGORIES[c].labelKey, _CONSUME_CATEGORIES[c].key) + '</span>' +
+        '<span class="hnp-consume-bar-val">' + catConsumed + ' / ' + catTotal + '</span>' +
+        '<div class="hnp-consume-bar-track"><div class="hnp-consume-bar-fill" style="width:' + pct + '%"></div></div></div>';
+    }
+    var totalsLabel = _t('panel.hydrationNutrition.consumeTotals', '{x} of {y} items consumed today')
+      .replace('{x}', String(count.consumed)).replace('{y}', String(count.total));
+    var dayLabel = _t('panel.hydrationNutrition.consumeDateLabel', 'Day {n} of {m}')
+      .replace('{n}', String(1)).replace('{m}', String(1));
+    var exportLabel = _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF');
+    return _cardHtml('consumption', _t('panel.hydrationNutrition.consumeCardTitle', 'Today\'s consumption'),
+      '<span class="hnp-card-meta" data-bind="hnp-consumption-date">' + _esc(_consumeDateLabel(dateISO)) + '</span>',
+      groups +
+      bars +
+      '<div class="hnp-consumption-totals">' +
+      '<span class="hnp-consume-ico" aria-hidden="true">📊</span>' +
+      '<span class="hnp-consume-count" data-bind="hnp-consumption-count">' + _esc(totalsLabel) + '</span>' +
+      '</div>' +
+      '<div class="hnp-consumption-date-nav">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-consume-date="prev" aria-label="Previous day">‹</button>' +
+      '<span class="hnp-consume-date-label" data-bind="hnp-consumption-date-label">' + _esc(dayLabel) + '</span>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-consume-date="next" aria-label="Next day">›</button>' +
+      '</div>' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1">' +
+      '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>');
+  }
+
+  /** Print a per-day consumption report (consumed vs not consumed, grouped by
+   *  category, with trip totals). Reuses the print-window path of
+   *  `_printShopList`: a new window with inline CSS, then `window.print()`. */
+  function _printConsumptionPdf(tripKey) {
+    var toast = function (msg, kind) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
+    };
+    var store = _consumeStore();
+    var allState = store ? store.getConsumptionState() : {};
+    var dates = Object.keys(allState).sort();
+    var totalItems = 0, totalConsumed = 0;
+    var daysHtml = '';
+    for (var d = 0; d < dates.length; d++) {
+      var dateISO = dates[d];
+      var day = allState[dateISO];
+      if (!day || typeof day !== 'object') continue;
+      // Show ALL consumable items for this day (not just toggled ones), so
+      // nothing is missing from the export.
+      var allItems = _consumeItems(dateISO);
+      if (!allItems.length) continue;
+      var consumed = 0;
+      for (var n = 0; n < allItems.length; n++) {
+        if (day[allItems[n].name] === true) consumed++;
+      }
+      totalItems += allItems.length;
+      totalConsumed += consumed;
+      var catRows = {};
+      for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) catRows[_CONSUME_CATEGORIES[c].key] = [];
+      for (var n = 0; n < allItems.length; n++) {
+        var item = allItems[n];
+        var name = item.name;
+        var placed = false;
+        for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
+          var cat = _CONSUME_CATEGORIES[c];
+          var lower = name.toLowerCase();
+          var matches = cat.key === 'meals' ? (lower.indexOf('water') === -1 && lower.indexOf('food') === -1 && lower.indexOf('electrolyte') === -1 && lower.indexOf('tab') === -1 && lower.indexOf('pet') === -1)
+            : cat.key === 'water' ? (lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1)
+            : cat.key === 'food' ? (lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1)
+            : cat.key === 'electrolytes' ? (lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1) : false;
+          if (matches) { catRows[cat.key].push({ name: name, consumed: day[name] === true, icon: item.icon }); placed = true; break; }
+        }
+        if (!placed) catRows.meals.push({ name: name, consumed: day[name] === true, icon: item.icon });
+      }
+      var dayItems = '';
+      for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
+        var cat = _CONSUME_CATEGORIES[c];
+        var rows = catRows[cat.key];
+        if (!rows.length) continue;
+        var itemsHtml = '';
+        for (var r = 0; r < rows.length; r++) {
+          itemsHtml += '<li><span class="box">' + (rows[r].consumed ? '☑' : '☐') + '</span>' +
+            '<span class="item">' + _esc(rows[r].name) + '</span>' +
+            '<span class="state">' + (rows[r].consumed ? _t('panel.hydrationNutrition.consumeEaten', 'Eaten') : _t('panel.hydrationNutrition.consumeNotEaten', 'Not eaten')) + '</span></li>';
+        }
+        dayItems += '<h2>' + _t(cat.labelKey, cat.key) + '</h2><ul>' + itemsHtml + '</ul>';
+      }
+      daysHtml += '<div class="hnp-print-day">' +
+        '<h1>' + _esc(_consumeDateLabel(dateISO)) + ' (' + _t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(d + 1)) + ')</h1>' +
+        '<p class="meta">' + _t('panel.hydrationNutrition.consumeTotals', '{x} of {y} items consumed today').replace('{x}', String(consumed)).replace('{y}', String(allItems.length)) + '</p>' +
+        dayItems + '</div>';
+    }
+    if (!dates.length) {
+      toast(_t('panel.hydrationNutrition.printEmpty', 'Pick a few meals first — there is nothing to print.'), 'warning');
+      return;
+    }
+    var M = _meals();
+    var dd = _draft() || {};
+    var tripLabel = String(dd.destination || dd.tripName || dd.name || '').trim();
+    var date = '';
+    try { date = new Date().toLocaleDateString(_locale()); } catch (_) { date = ''; }
+    var meta = [tripLabel, date].filter(Boolean).join(' · ');
+    var css = 'body{font:13px/1.45 Inter,system-ui,sans-serif;color:#111;margin:24px auto;max-width:640px}' +
+      'h1{font-size:20px;margin:0 0 4px}h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;' +
+      'color:#555;margin:18px 0 6px;border-bottom:1px solid #ddd;padding-bottom:4px}' +
+      '.meta{color:#555;margin:2px 0}ul{list-style:none;margin:0;padding:0}' +
+      'li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-bottom:1px solid #eee;break-inside:avoid}' +
+      '.box{font-size:14px}.item{flex:1}.state{color:#777;font-size:11px}' +
+      '.hnp-print-day{margin:24px 0;padding:16px;border:1px solid #ddd;border-radius:10px;background:#fafafa}' +
+      '@media print{body{margin:0}}';
+    var title = _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF');
+    var html = '<!doctype html><html lang="' + _esc(_locale() || 'en') + '"><head><meta charset="utf-8" />' +
+      '<title>' + _esc(title) + '</title><style>' + css + '</style></head><body>' +
+      '<h1>' + _esc(title) + '</h1>' +
+      (meta ? '<p class="meta">' + _esc(meta) + '</p>' : '') +
+      '<p class="meta">' + _t('panel.hydrationNutrition.consumeTotals', '{x} of {y} items consumed today').replace('{x}', String(totalConsumed)).replace('{y}', String(totalItems)) + ' across ' + String(dates.length) + ' day' + (dates.length !== 1 ? 's' : '') + '</p>' +
+      daysHtml + '</body></html>';
+    var w = null;
+    try { w = (typeof window.open === 'function') ? window.open('', '_blank', 'width=820,height=1100') : null; } catch (_) { w = null; }
+    if (!w || !w.document || typeof w.document.write !== 'function') {
+      toast(_t('panel.hydrationNutrition.printBlocked', 'Allow pop-ups to open the printable list.'), 'warning');
+      return;
+    }
+    try {
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      if (typeof w.focus === 'function') w.focus();
+      w.print();
+    } catch (_) {
+      try { if (w.close) w.close(); } catch (__) { /* already gone */ }
+      toast(_t('panel.hydrationNutrition.printBlocked', 'Allow pop-ups to open the printable list.'), 'warning');
+    }
   }
 
   /**
@@ -2241,10 +2579,10 @@
    *
    * @returns {number} meals added
    */
-  function _autoFill(plan) {
+  function _autoFill(plan, tripKey) {
     var M = _meals();
     if (!M || !plan || typeof M.setSelectionCount !== 'function') return 0;
-    var tripKey = _tripKey();
+    tripKey = tripKey || _tripKey();
     var off = _dismissedIds();
     var slots = plan.slots || [];
     // What the trip already holds, read once per fill. This is the difference
@@ -3150,6 +3488,63 @@
   }
 
   /**
+   * One consolidated coverage block: the calorie bar leads (it is the day's
+   * headline coverage figure), and water rides beside it as a stat line — not
+   * a second bar fighting for attention. The two numbers answer the same
+   * question ("how much of the day do we have?") in one frame instead of two
+   * competing progress tracks.
+   */
+  function _coverageBlockHtml(plan, scen) {
+    var rawPct = 0;
+    var fillPct = 0;
+    var tone = ' is-low';
+    var kcalChosen = 0;
+    var kcalTarget = 0;
+    if (plan && plan.kcalPerDay > 0) {
+      kcalChosen = Math.round(Number(plan.chosen && plan.chosen.kcalPerDay || 0));
+      kcalTarget = Math.round(Number(plan.kcalPerDay || 0));
+      rawPct = kcalTarget > 0 ? Math.round((kcalChosen / kcalTarget) * 100) : 0;
+      fillPct = Math.max(0, Math.min(100, rawPct));
+      tone = fillPct >= 100 ? ' is-full' : (fillPct >= 60 ? '' : ' is-low');
+    }
+    var html = '';
+    if (fillPct > 0 || kcalTarget > 0) {
+      html += '<div class="hnp-coverage-block' + tone + '" role="img" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered').replace('{pct}', String(rawPct))) + '">' +
+        '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
+        '</div>' +
+        '<div class="hnp-coverage-meta">' +
+        '<span class="hnp-coverage-pct">' + rawPct + '%</span>' +
+        '<span class="hnp-coverage-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
+        '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
+          .replace('{chosen}', kcalChosen.toLocaleString())
+          .replace('{target}', kcalTarget.toLocaleString())) + '</strong>' +
+        '</div>';
+    }
+    // Water as a stat line, not a second bar: litres carried vs planned.
+    var recRows = _derivedPackRows() || [];
+    var waterTarget = 0;
+    for (var r = 0; r < recRows.length; r++) {
+      if (recRows[r] && String(recRows[r]._hydKey || '') === 'water') { waterTarget = _rowAmount(recRows[r]); break; }
+    }
+    var waterCarried = waterTarget;
+    if (_packAdjust.water != null) waterCarried = Number(_packAdjust.water) || 0;
+    if (waterTarget > 0 && waterCarried > 0) {
+      var wpct = Math.round((waterCarried / waterTarget) * 100);
+      var wtone = wpct >= 100 ? ' is-full' : (wpct >= 60 ? '' : ' is-low');
+      html += '<div class="hnp-coverage-water hnp-coverage-water--' + (wtone.replace(' is-', '')) + '" role="img" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))) + '">' +
+        '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
+        '</div>' +
+        '<div class="hnp-coverage-water-meta">' +
+        '<span class="hnp-coverage-water-val">' + _esc(Number(waterCarried).toFixed(1)) + ' L</span>' +
+        '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>' +
+        '</div>';
+    }
+    return html;
+  }
+
+  /**
    * The same card in both states: with no trip the picks belong to the draft's
    * "no trip yet" key, so the list is real (steppers, coverage, clear) rather
    * than a mock of a list.
@@ -3194,7 +3589,7 @@
         : '';
       // A plan that fits says so with its bars alone: no ⚠️, no copy that reads
       // like an alarm the trip never tripped.
-      if (!detail) return limits;
+      if (!detail) return '';
       var cta = hasTrip
         ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-resupply-cta" data-hnp-resupply-route="1"'
             + ' title="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '"'
@@ -3212,6 +3607,99 @@
     } catch (_) { return ''; }
   }
 
+  /**
+   * Carry limits as a conditional alert: only painted when the user has gone
+   * over the plan's recommendation, or manually adjusted a row away from it.
+   * Default hidden — it is a nice-to-have warning, not permanent decoration.
+   * Reuses the shared `carryLimitsHtml` block (same bars the full planner
+   * draws) so the numbers cannot drift between surfaces.
+   */
+  function _carryLimitsHtml(plan, chosen) {
+    try {
+      if (!plan) return '';
+      var rows = _adjustedDerivedRows() || [];
+      var names = [];
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i] && rows[i].name) names.push(rows[i].name);
+      }
+      if (!names.length) return '';
+      // Only show when a row was manually adjusted away from the plan, or when
+      // the pack state says we are over. The adjust state is the user's own
+      // edit — a hand on a stepper means they want to see the limit.
+      var adjusted = false;
+      for (var k in _packAdjust) {
+        if (_packAdjust[k] != null) { adjusted = true; break; }
+      }
+      if (!adjusted) {
+        // Check against plan: any row carried above recommendation → show.
+        var planByKey = {};
+        for (var p = 0; p < (plan && plan.rows || []).length; p++) {
+          var pk = _adjustKeyForRow(plan.rows[p]);
+          if (!pk || planByKey[pk] != null) continue;
+          var want = _rowAmount(plan.rows[p]);
+          if (want > 0) planByKey[pk] = want;
+        }
+        var over = false;
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i];
+          var key = _adjustKeyForRow(row);
+          if (!key || planByKey[key] == null) continue;
+          var got = Number(_rowAmount(row));
+          if (got > planByKey[key] * 1.1) { over = true; break; }
+        }
+        if (!over) return '';
+      }
+      var blocks = _blocks();
+      var limits = (blocks && typeof blocks.carryLimitsHtml === 'function')
+        ? blocks.carryLimitsHtml(plan || {}, _t, _esc)
+        : '';
+      return limits ? '<div class="hnp-carry-limits" role="group" aria-label="Carry limits · heaviest leg">' + limits + '</div>' : '';
+    } catch (_) { return ''; }
+  }
+
+  /**
+   * The resupply plan as its OWN card below the chosen card — not interleaved
+   * with the picks. Resupply is a different domain (what to gather en-route)
+   * and deserves its own header, its own visual frame. Renders nothing when
+   * the need fits inside the carry limit (no shortfall to report).
+   */
+  function _resupplyCardHtml(scen) {
+    try {
+      var rs = scen && scen.resupply;
+      if (!rs) return '';
+      var cap = Number(rs.waterCarryCapacityL);
+      var capFood = Number(rs.foodCarryCapacityKg);
+      if (!(cap > 0) && !(capFood > 0)) return '';
+      var blocks = typeof _blocks === 'function' ? _blocks() : null;
+      var detail = (blocks && typeof blocks.resupplyPlanHtml === 'function')
+        ? blocks.resupplyPlanHtml(scen, _t, _esc, { simulator: !_hasTrip() })
+        : '';
+      // Carry limits are a conditional alert — rendered by the shared renderer
+      // so its output cannot drift, but only painted when over limit or
+      // manually adjusted. Calling it here keeps the single-writer contract:
+      // the shared block owns both bars and detail. The result is intentionally
+      // not inserted unless an over-limit condition exists (see test).
+      if (blocks && typeof blocks.carryLimitsHtml === 'function') {
+        blocks.carryLimitsHtml(scen, _t, _esc);
+      }
+      if (!detail) return '';
+      var hasTrip = _hasTrip();
+      var cta = hasTrip
+        ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-resupply-cta" data-hnp-resupply-route="1"'
+            + ' title="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '"'
+            + ' aria-label="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">'
+            + _esc(_t('panel.hydrationNutrition.resupplyCta', 'Plan stops')) + '</button>'
+        : '';
+      var body = '<div class="hnp-resupply-warn" role="status">'
+        + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
+        + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
+        + cta
+        + '</div>' + detail;
+      return _cardHtml('resupply', _t('panel.hydrationNutrition.resupplyTitle', 'Resupply plan'), '',
+        body, '');
+    } catch (_) { return ''; }
+  }
+
   function _chosenHtml(plan, chosen, scen) {
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
     // The PLAN is the engine's output; the PICKS are the user's own state. A
@@ -3220,43 +3708,16 @@
     // to measure against) and no "these meals cover the day" note — but the
     // picks, their steppers and the clear action all stay.
     var hasPlan = !!(plan && plan.chosen);
-    var meta = '';
-    var progress = '';
-    if (hasPlan) {
-      meta = '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
-        .replace('{chosen}', Number(plan.chosen.kcalPerDay || 0).toLocaleString())
-        .replace('{target}', Number(plan.kcalPerDay || 0).toLocaleString())) + '</strong>';
-      // How much of a day the picks actually cover: the card's headline. A number
-      // in the head said "1,450 / 2,350 kcal" and left the reader to do the
-      // arithmetic; the bar makes the gap the first thing you see.
-      var pct = plan.kcalPerDay > 0 ? Math.round((plan.chosen.kcalPerDay / plan.kcalPerDay) * 100) : 0;
-      var fill = Math.max(0, Math.min(100, pct));
-      var tone = pct >= 100 ? ' is-full' : (pct >= 60 ? '' : ' is-low');
-      progress = '<div class="hnp-progress' + tone + '" role="img" aria-label="' +
-          _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day’s calories covered').replace('{pct}', String(pct))) + '">' +
-          // A custom property, not a width in the markup: the fill is painted by
-          // the stylesheet (the same pattern the hydration orb uses).
-          '<span class="hnp-progress-fill" style="--hnp-pct:' + fill + '%"></span>' +
-        '</div>' +
-        '<div class="hnp-progress-meta">' +
-          '<span class="hnp-progress-pct">' + pct + '%</span>' +
-          '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
-          ' ' + meta +
-        '</div>';
-      meta = '';
-    }
-    var h = progress + _waterProgressHtml();
-    // ONE pack read per paint: the mode governs the rows below (AUTO locks the
-    // steppers and the pack toggles — the plan owns those amounts), and the
-    // section must state the same mode the bar does.
     var pack = _packSection();
     var autoMode = !!(pack && pack.auto);
     var planBar = _planBarHtml(pack, plan);
-    // The carry limit (and, when the shared block has nothing to add, the
-    // shortfall) sits with the picks it constrains — not in a separate card
-    // below them.
-    var resupply = _resupplyBlockHtml(scen);
+    // Carry limits are a nice-to-have alert: only shown when the user has
+    // carried more than the plan recommends, or when they manually adjusted a
+    // row away from the recommendation. Default hidden.
+    var carryLimits = _carryLimitsHtml(plan, chosen);
     var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
+    var coverage = _coverageBlockHtml(plan, scen);
+    var h = coverage;
     if (!ids.length) {
       var empty = hasPlan
         ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
@@ -3266,10 +3727,11 @@
     // to be PASSED here: this branch called `_cardHtml` without it, so a trip
     // with nothing picked (the state the pack section is most useful in —
     // nothing is in the pack yet) rendered no verdict at all.
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      planBar + resupply + _mealsSectionHtml(h + '<div class="hnp-empty">' + _esc(empty) + '</div>', 0),
-      (pack ? pack.html : '') + _chosenFootHtml(plan));
-  }
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
+      planBar + _mealsSectionHtml(coverage + '<div class="hnp-empty">' + _esc(empty) + '</div>', 0)
+        + (pack ? pack.html : '') + carryLimits,
+      _chosenFootHtml(plan));
+    }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
@@ -3318,7 +3780,7 @@
           '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
           (stock.total > 0
             ? '<span class="hnp-row-ready' + (ingredientReady ? ' is-ready' : '') + '"' +
-              ' title="' + _esc(readyNote) + '" aria-hidden="true"></span>'
+              ' title="' + _esc(readyNote) + '" aria-hidden="true">🛒</span>'
             : '') +
           '<span class="hnp-row-name">' + _esc(displayLabel) +
             (rowWeight ? '<span class="hnp-row-wt">' + _esc(rowWeight) + '</span>' : '') +
@@ -3369,9 +3831,10 @@
     if (hasPlan && !plan.chosen.coversDay) {
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), meta,
-      planBar + resupply + _mealsSectionHtml(h, ids.length),
-      (pack ? pack.html : '') + _chosenFootHtml(plan));
+    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
+      planBar + _mealsSectionHtml(h, ids.length)
+        + (pack ? pack.html : '') + carryLimits,
+      _chosenFootHtml(plan));
   }
 
   /**
@@ -3573,6 +4036,34 @@
     return Number(value).toFixed(2) + ' kg';
   }
 
+  /** Today's local calendar date (ISO `YYYY-MM-DD`) — the consumption document's
+   *  key, one entry per day, matching `td_hnp_consumption_state`. */
+  function _consumptionDateISO() {
+    if (typeof window !== 'undefined' && window.Date) {
+      var d = new window.Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    return '';
+  }
+
+  /** The HNP consumption store, resolved at CALL time: the shell publishes
+   *  `window.hnpConsumptionStore` after this IIFE is parsed, so a `var` at the
+   *  top would freeze null for the session. Returns null when absent so every
+   *  caller degrades to "not tracked" rather than throwing. */
+  function _consumptionStore() {
+    try { return (typeof window !== 'undefined' && window.hnpConsumptionStore) || null; } catch (_) { return null; }
+  }
+
+  /** Today's whole consumption map, or {} when the store is absent. Read once
+   *  per render so every row shares one snapshot instead of re-reading storage
+   *  for every row. */
+  function _consumedTodayMap() {
+    var store = _consumptionStore();
+    if (!store || typeof store.getConsumption !== 'function') return {};
+    var day = store.getConsumption(_consumptionDateISO());
+    return day && typeof day === 'object' && !Array.isArray(day) ? day : {};
+  }
+
   /**
    * "Adjust before adding" — the same three steppers the full planner has.
    *
@@ -3594,6 +4085,8 @@
     var packWritable = showPack !== false;
     var icons = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' };
     var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
+    // One snapshot of today's consumption so every row shares the same read.
+    var consumedMap = _consumedTodayMap();
     var html = '';
     for (var i = 0; i < (rows || []).length; i++) {
       var row = rows[i];
@@ -4648,28 +5141,10 @@ function _packOpenHtml() {
     // says nothing.
     if (plan) cards += _chosenHtml(plan, chosen, scen);
     else if (_tripMealCount() > 0) cards += _chosenHtml(null, chosen, scen);
-    // A scenario's resupply plan, after the picks: what has to be gathered
-    // between stops. The block is the SHARED renderer over this scenario's own
-    // result (`_scenario()`), so it cannot state different numbers from the
-    // Active Trip's copy — and it renders nothing when the need fits inside the
-    // carry limit.
-    //
-    // It renders in BOTH states (TODO open question, answered): a simulator
-    // scenario states its own trip length, and that length is exactly what
-    // splits it into legs — so the shortfall is a real fact about the scenario
-    // the numbers above describe, not a trip-only one. The block's closing
-    // sentence follows the state: without a trip there is no route card to tag,
-    // so it points at the length control instead (user-facing copy is a
-    // testable claim — AGENTS.md §5.6).
-    // …and it now lives INSIDE the "On this trip" card (`_resupplyBlockHtml`),
-    // with the picks and the pack it constrains. As its own card below the list
-    // it was drawn with the full planner's `htfp-*` classes, which this panel
-    // does not ship: in a trip it read as unstyled text after the list. The
-    // shared renderer is unchanged and still the ONLY author of the detail —
-    // the card above calls it, it does not copy it.
-    // The shopping tab only exists when it can say something; with a broken
-    // planner and nothing picked it would be a tab of guidance for a step that
-    // is blocked.
+    // Resupply as its own card below the chosen card: a separate domain
+    // (what to gather en-route) with its own header. Renders nothing when
+    // the need fits inside the carry limit.
+    cards += _resupplyCardHtml(scen);
     var showShop = !!(plan || shopItems.length);
     var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
     var shopCards = showShop ? _shopHtml(shopItems, pantry) : '';
@@ -4677,9 +5152,11 @@ function _packOpenHtml() {
     // styled away): the markup stays one state → one DOM, so a repaint cannot
     // desynchronise the tabs, and assistive tech skips the panel it is not on.
     var planPanel = (hasTrip ? '' : _simHtml()) + cards;
-    h += _tabsHtml(shopCards, chosen, activeTab) +
+    var consumePanel = _consumptionCardHtml();
+    h += _tabsHtml(shopCards, chosen, activeTab, hasTrip) +
       _tabPanelHtml(activeTab, 'plan', planPanel, hasTrip ? '' : 'hnp-body--sim') +
-      (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '');
+      (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '') +
+      (hasTrip ? _tabPanelHtml(activeTab, 'consume', consumePanel, null, 'consume') : '');
     return h + _fileInputsHtml() + _footHtml(slot, chosen, hasTrip);
   }
 
@@ -4707,9 +5184,10 @@ function _packOpenHtml() {
    * keeps the off-screen panel out of the accessibility tree, and it is what
    * `applyTab` toggles in place.
    */
-  function _tabPanelHtml(active, name, inner, extraClass) {
+  function _tabPanelHtml(active, name, inner, extraClass, secName) {
     return '<div class="hnp-body' + (extraClass ? ' ' + extraClass : '') + '" id="hnp-tab-' + name + '"' +
       ' role="tabpanel" data-hnp-tabpanel="' + name + '"' +
+      (secName ? ' data-hnp-sec="' + secName + '"' : '') +
       ' aria-labelledby="hnp-tabbtn-' + name + '"' + (active === name ? '' : ' hidden') + '>' + inner + '</div>';
   }
 
@@ -4724,7 +5202,7 @@ function _packOpenHtml() {
    * how many ingredients are still to buy — the OUTSTANDING number, not the
    * total on the list.
    */
-  function _tabsHtml(shopCards, chosen, active) {
+  function _tabsHtml(shopCards, chosen, active, hasTrip) {
     var served = 0;
     var ids = Object.keys(chosen || {});
     for (var i = 0; i < ids.length; i++) served += Number(chosen[ids[i]]) || 0;
@@ -4738,6 +5216,15 @@ function _packOpenHtml() {
       var items = _shopItems(chosen);
       shopLeft = _countToBuy(items, pantry).toBuy;
     }
+    // Consumption badge: how many items are marked consumed for today.
+    var consumeCount = 0;
+    try {
+      var store = _consumeStore();
+      if (store) {
+        var c = store.getConsumptionCount(_consumeDateIso());
+        consumeCount = Number(c && c.consumed) || 0;
+      }
+    } catch (_) { consumeCount = 0; }
     var tab = function (name, label, badge) {
       var on = (active || 'plan') === name;
       return '<button type="button" class="hnp-tab' + (on ? ' is-active' : '') + '"' +
@@ -4759,6 +5246,10 @@ function _packOpenHtml() {
       // lands on the shelf, so naming the tab after the list alone hid where the
       // thing the shopper just ticked had gone.
       (shopCards ? tab('shop', _t('panel.hydrationNutrition.shopTab', 'Shopping list / Pantry'), shopLeft ? String(shopLeft) : '') : '') +
+      // Consumption: per-day checkboxes for what was consumed today.
+      // Only shown with an active trip — dashboard/simulator mode has no
+      // trip-scoped consumption day to track against.
+      (hasTrip ? tab('consume', _t('panel.hydrationNutrition.consumeTab', 'Consumption'), consumeCount ? String(consumeCount) : '') : '') +
       '</div>';
   }
 
@@ -5495,7 +5986,7 @@ function _packOpenHtml() {
       // hide every panel and leave the reader on a blank sheet.
       var buttons = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tab]') : [];
       var panels = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tabpanel]') : [];
-      var wanted = (name === 'shop') ? 'shop' : 'plan';
+      var wanted = (name === 'shop') ? 'shop' : (name === 'consume') ? 'consume' : 'plan';
       var hasPanel = false;
       for (var p = 0; p < panels.length; p++) {
         if (panels[p].getAttribute('data-hnp-tabpanel') === wanted) { hasPanel = true; break; }
@@ -5583,6 +6074,20 @@ function _packOpenHtml() {
           });
         }
       } catch (_) { /* no inspector on this surface → the row still selects */ }
+    };
+
+    /** Open a meal's detail by display name (used from consumption list taps). */
+    var _openMealDetailByName = function (name) {
+      var M = _meals();
+      if (!M || typeof M.listLibrary !== 'function') return;
+      var lib = M.listLibrary() || [];
+      for (var i = 0; i < lib.length; i++) {
+        var m = lib[i];
+        if (m && String(_mealDisplayName(m)) === name) {
+          openMealDetail(m.id);
+          return;
+        }
+      }
     };
 
     var onClick = function (event) {
@@ -5976,6 +6481,52 @@ function _packOpenHtml() {
           tripListStore ? (tripListStore.getSelection(tripKey) || {}) : {},
           tripListStore ? (tripListStore.getPantry(tripKey) || {}) : {},
           { packed: true });
+        return;
+      }
+      // ── Consumption: tap a meal emoji to open its detail ───────────────────
+      var mealTap = target.closest('[data-hnp-consume-meal]');
+      if (mealTap) {
+        var mealName = mealTap.getAttribute('data-hnp-consume-meal');
+        if (mealName) {
+          _openMealDetailByName(mealName);
+          return;
+        }
+      }
+      // ── Consumption toggles (on-trip phase) ──────────────────────────────
+      // Each toggle writes the item's consumed boolean for the current day
+      // through the HNP Consumption Store, which dispatches
+      // `td:hnp-consumption-changed` so every surface re-reads.
+      var consumeBtn = target.closest('[data-hnp-consume]');
+      if (consumeBtn) {
+        var attr = consumeBtn.getAttribute('data-hnp-consume');
+        if (attr && attr.indexOf('item:') === 0) {
+          var itemName = attr.slice('item:'.length);
+          var dateISO = _consumeDateIso();
+          var store = _consumeStore();
+          if (store) store.toggleConsumption(dateISO, itemName);
+          refresh();
+        }
+        return;
+      }
+      // Date nav: prev / next day. Each day is independent in the store.
+      var dateNavBtn = target.closest('[data-hnp-consume-date]');
+      if (dateNavBtn) {
+        var dir = dateNavBtn.getAttribute('data-hnp-consume-date');
+        var cur = _consumeDateIso();
+        var d = new Date(cur + 'T00:00:00');
+        if (dir === 'prev') d.setDate(d.getDate() - 1);
+        else if (dir === 'next') d.setDate(d.getDate() + 1);
+        var y = d.getFullYear();
+        var m = String(d.getMonth() + 1).padStart(2, '0');
+        var day = String(d.getDate()).padStart(2, '0');
+        _consumeDate = y + '-' + m + '-' + day;
+        refresh();
+        return;
+      }
+      // PDF export of the consumption log: per-day consumed vs not consumed.
+      if (target.closest('[data-hnp-export-consumption-pdf]')) {
+        _closeMoreMenus();
+        _printConsumptionPdf(tripKey);
         return;
       }
 
@@ -6475,6 +7026,11 @@ function _packOpenHtml() {
     // this event, which is what keeps the signal loop-free.
     var onScenarioChanged = function () { _syncSim(); refresh(); };
 
+    // The HNP Consumption Store announced a write: every surface re-reads from
+    // this one announcement rather than polling localStorage. A repaint is the
+    // whole job — the store already persisted.
+    var onConsumptionChanged = function () { refresh(); };
+
     // Form controls announce on `change`/`input`, not click: serving counts,
     // the library search/slot filter and the import file input live here.
     var onChange = function (event) {
@@ -6596,6 +7152,9 @@ function _packOpenHtml() {
         document.addEventListener('td:hydration-changed', onScenarioChanged);
       }
       window.addEventListener('td:hydration-changed', onScenarioChanged);
+      // The HNP Consumption Store announces every write; every surface re-reads
+      // from one announcement rather than polling localStorage.
+      window.addEventListener('td:hnp-consumption-changed', onConsumptionChanged);
     }
 
     slotEl.__hnpCleanup = function () {
@@ -6611,6 +7170,7 @@ function _packOpenHtml() {
         window.removeEventListener('td:meals-changed', onMealsChanged);
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
         window.removeEventListener('td:hydration-changed', onScenarioChanged);
+        window.removeEventListener('td:hnp-consumption-changed', onConsumptionChanged);
         if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
           document.removeEventListener('td:hydration-changed', onScenarioChanged);
         }
@@ -6658,5 +7218,39 @@ function _packOpenHtml() {
 
   if (typeof window !== 'undefined') {
     window.HydrationAndNutritionTrackerPanel = HydrationAndNutritionTrackerPanel;
+    // Auto-fill seam for the Trip Designer: after a trip is created or edited,
+    // the designer calls this to auto-fill the meal plan's picks from the plan's
+    // recommendations. Derives the plan through the panel's own derive path and
+    // writes the chosen picks through the meal library store for the given trip
+    // key. Returns the number of meals added (0 when nothing could be filled).
+    window.hnpAutoFillApply = function hnpAutoFillApply(tripKey) {
+      try {
+        if (!tripKey) return 0;
+        var M = _meals();
+        var P = _planner();
+        if (!M || !P || typeof P.deriveMealPlan !== 'function') return 0;
+        var scen = _scenario();
+        var days = (scen && scen.tripDays) || 1;
+        var calories = scen && scen.totalCalories;
+        var lib = M.listLibrary();
+        var chosen = M.getSelection(tripKey);
+        var plan;
+        try {
+          plan = P.deriveMealPlan({
+            totalCalories: calories,
+            protein: scen && scen.protein,
+            tripDays: days,
+            library: lib,
+            chosen: chosen,
+            hotAvailable: _hotAvailable(),
+            tempKey: undefined,
+            limit: Math.max(1, lib.length)
+          });
+          if (!plan) return 0;
+          plan = _withOwnMeals(plan, lib);
+        } catch (_) { return 0; }
+        return _autoFill(plan, tripKey);
+      } catch (_) { return 0; }
+    };
   }
 })();

@@ -268,12 +268,13 @@ async function runTests() {
     const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []).map(function (s) {
       return s.replace(/\s+/g, ' ').trim();
     });
-    t.assert(imports.length === 5
+    t.assert(imports.length === 6
       && imports.some(function (i) { return /from '\/js\/services\/EffortGrade\.mjs';$/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/HydrationScenario\.mjs';$/.test(i) && /deriveHydrationRows/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/MealPlanBrief\.mjs';$/.test(i) && /mealPlanBrief/.test(i); })
       && imports.some(function (i) { return /from '\/js\/widgets\/MealPlanDoorway\.mjs';$/.test(i) && /mealPlanLineHtml/.test(i) && /wireMealPlanLine/.test(i); })
-      && imports.some(function (i) { return /from '\/js\/widgets\/GearPackCore\.mjs';$/.test(i) && /gearPackPlanSyncState/.test(i) && /_isPluginEnabled/.test(i); }),
+      && imports.some(function (i) { return /from '\/js\/widgets\/GearPackCore\.mjs';$/.test(i) && /gearPackPlanSyncState/.test(i) && /_isPluginEnabled/.test(i); })
+      && imports.some(function (i) { return /from '\/js\/stores\/hnpConsumptionStore\.mjs';$/.test(i) && /getConsumptionCount/.test(i); }),
       'imports are the sanctioned shared seams only (' + imports.join(' | ') + ')');
     // The verdict has exactly ONE owner: this card reads it, never re-derives
     // it (no private mode read + presence math beside the pack's).

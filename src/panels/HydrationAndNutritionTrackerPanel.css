@@ -692,6 +692,18 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-progress-meta{display:flex;align-items:baseline;gap:6px;margin-top:5px}
 .hnp-progress-pct{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-progress-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
+.hnp-coverage-block{display:block;width:100%;height:11px;margin-top:6px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
+.hnp-coverage-block .hnp-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;transition:width .25s ease}
+.hnp-coverage-block.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#a3e635)}
+.hnp-coverage-meta{display:flex;align-items:baseline;gap:6px;margin-top:5px}
+.hnp-coverage-pct{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
+.hnp-coverage-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
+.hnp-coverage-water{margin-top:6px;width:100%;height:11px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
+.hnp-coverage-water .hnp-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#67e8f9);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;transition:width .25s ease}
+.hnp-coverage-water.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#a3e635)}
+.hnp-coverage-water-meta{display:flex;align-items:baseline;gap:6px;margin-top:3px;font-size:9.5px;opacity:.9}
+.hnp-coverage-water-val{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
+.hnp-coverage-water-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
 .hnp-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);margin-top:6px}
 /* A picked row's icon + name is ONE button spanning the first two columns: it
    opens the meal in the details pane (recipe + item numbers). The pack button
@@ -720,8 +732,8 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    request). State, not a control: the row's aria-label states it in words, so
    the dot is decoration for AT. A meal with no ingredient lines carries no dot
    at all — greying it would claim something the library does not know. */
-.hnp-row-ready{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--text-tertiary,#64748b);opacity:.45}
-.hnp-row-ready.is-ready{background:#34d399;opacity:1;box-shadow:0 0 0 2px rgba(52,211,153,.16)}
+.hnp-row-ready{flex:0 0 auto;width:auto;height:auto;min-width:14px;height:14px;background:none;border-radius:0;opacity:.45;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
+.hnp-row-ready.is-ready{background:none;border-radius:0;opacity:1;color:#34d399}
 .hnp-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
 /* A row's own weight, inside its name cell: a quiet chip so "360 g" reads as a
    measurement beside the meal rather than as part of its name. A very long name
@@ -739,6 +751,18 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-btn--primary:hover{background:rgba(56,189,248,.32)}
 .hnp-btn--quiet{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8)}
 .hnp-btn--quiet:hover{background:rgba(255,255,255,.09)}
+/* One-row "consumed today" toggle on a consumable row (water, food,
+   electrolyte). Pressed = logged for today via td_hnp_consumption_state.
+   It rides in `.hnp-row-acts` beside the pack button, so it shares the row's
+   height and the 44px tap target comes from the padding + the container's
+   min-height; the glyph alone would be too small. */
+.hnp-consumed-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 9px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.hnp-consumed-btn:hover{background:rgba(255,255,255,.09)}
+.hnp-consumed-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-consumed-btn[aria-pressed="true"]{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.16);color:#d1fae5}
+.hnp-consumed-btn[aria-pressed="true"]:hover{background:rgba(52,211,153,.24)}
+.hnp-consumed-btn .hnp-consumed-ico{font-size:12px;line-height:1}
+.hnp-row--consumed{box-shadow:inset 0 0 0 1px rgba(52,211,153,.35)}
 /* The plan row's gear-pack toggle: the 🎒 names the surface it writes, and a
    packed row wears the pack's green, so "already there" is readable before the
    label is. It toggles — a mis-tap is one click back. */
@@ -987,4 +1011,30 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
   .hnp-shop-tile-main{min-height:92px}
 }
 @media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill,.hnp-recipe-caret,.hnp-pick>label{transition:none}}
+
+/* ── Consumption card (on-trip phase) ─────────────────────────────────────
+   One group per category (Meals, Water, Food, Electrolytes), each item a
+   toggle whose aria-pressed reflects the stored boolean. The card is hidden
+   when there is no trip — the log is per-trip, keyed by dateISO. */
+.hnp-consumption-group{margin-top:9px}
+.hnp-consumption-category{display:block;margin:0 0 4px;padding:0 0 2px 2px;border-bottom:1px solid rgba(148,163,184,.18);color:var(--text-tertiary,#64748b);font:800 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
+.hnp-consumption-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px}
+.hnp-consumption-item{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;border:1px solid transparent;background:rgba(255,255,255,.02);transition:background .15s ease,border-color .15s ease}
+.hnp-consumption-item:hover{background:rgba(255,255,255,.06);border-color:rgba(56,189,248,.28)}
+.hnp-consumption-toggle{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;margin:0;padding:0;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hnp-consumption-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-consume-ico{flex:0 0 auto;width:18px;text-align:center;font-size:14px;line-height:1}
+.hnp-consume-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
+.hnp-consume-state{flex:0 0 auto;font-size:9px;font-weight:600;color:var(--text-tertiary,#64748b);white-space:nowrap}
+.hnp-consume-emoji{flex:0 0 auto;font-size:14px;line-height:1;cursor:pointer}
+.hnp-consume-emoji:hover{filter:drop-shadow(0 0 2px rgba(56,189,248,.5))}
+.hnp-consume-bar{display:flex;align-items:center;gap:6px;margin:6px 0;width:100%}
+.hnp-consume-bar-label{font:700 8.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:.5px;min-width:62px}
+.hnp-consume-bar-val{font:700 9px/1.3 Sora,Inter,sans-serif;color:#e0f2fe;min-width:36px;text-align:right}
+.hnp-consume-bar-track{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.hnp-consume-bar-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--success,#10b981),#a3e635);transition:width .3s ease}
+.hnp-consumption-totals{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid rgba(148,163,184,.22)}
+.hnp-consume-count{font:700 11px/1.3 Sora,Inter,sans-serif;color:#e0f2fe}
+.hnp-consumption-date-nav{display:flex;align-items:center;gap:6px;margin-top:8px}
+.hnp-consume-date-label{font:700 10px/1.3 Sora,Inter,sans-serif;color:var(--text-secondary,#94a3b8);white-space:nowrap}
 

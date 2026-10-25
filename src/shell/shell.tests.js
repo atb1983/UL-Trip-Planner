@@ -3674,8 +3674,8 @@ async function runTests() {
       'briefing',                    // journey
       'active',
       'summary',
-      'gear-checklist',              // tools
-      'hydration-and-nutrition',
+      'hydration-and-nutrition',     // tools — hydration before gear per rail order
+      'gear-checklist',
       'journal',
       'pitch',
       'map',
@@ -4787,7 +4787,7 @@ async function runTests() {
     //
     // Order is DEPLOYED_TABS order (the middle list) + the pinned footer.
     const expectedDeployedTabIds = [
-      'briefing', 'gear-checklist', 'hydration-and-nutrition', 'active', 'journal',
+      'briefing', 'hydration-and-nutrition', 'gear-checklist', 'active', 'journal',
       'pitch', 'map', 'travelHelper', 'summary', 'preferences',
     ];
     t.assert(Array.isArray(deployedTabs) && deployedTabs.length === expectedDeployedTabIds.length,
