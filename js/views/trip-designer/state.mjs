@@ -952,6 +952,14 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
               <span class="td-env-wx-tile-body">
                 <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
                 <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind">—</span>
+                <!-- Gusts, on their own line (user request: "in the wind
+                     section we should include GUSTS"): the steady wind is the
+                     headline, the gust is the number a tent stakes itself
+                     against. It follows the SAME scope as the value above it
+                     (the current slot on Now, the scope's peak on a day or the
+                     window) and stays hidden when the provider states no gust
+                     — never a 0 that would read as "calm". -->
+                <span class="td-env-wx-tile-sub" data-bind="env-gust" hidden></span>
               </span>
             </span>
             <span class="td-env-wx-tile">
@@ -959,6 +967,12 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
               <span class="td-env-wx-tile-body">
                 <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
                 <span class="td-env-wx-tile-val" data-bind="env-rain">—</span>
+                <!-- Precipitation AMOUNT (user request: "also in the rain
+                     section we should include the mm"). Chance and amount
+                     answer different questions, so the % keeps the value line
+                     and the millimetres get their own — the peak 3h block of
+                     the scope, hidden when the provider measures none. -->
+                <span class="td-env-wx-tile-sub" data-bind="env-rain-mm" hidden></span>
               </span>
             </span>
           </span>

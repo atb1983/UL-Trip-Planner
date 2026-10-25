@@ -14,8 +14,15 @@ globalThis.tdMapWeatherToPreviewShape = function tdMapWeatherToPreviewShape(data
     feel: cur.feel,
     wind: cur.wind,
     windDeg: cur.windDeg,
+    // Gusts and the precipitation AMOUNT travel with the reading they belong
+    // to. Without them the Conditions card could only state the steady wind and
+    // the chance of rain, so the two numbers a camper actually acts on (gusts,
+    // mm per block) were in the payload and unreachable from the card.
+    gust: cur.gust,
     humidity: cur.humidity,
     rain: cur.rain != null ? cur.rain : 0,
+    precipMm: cur.precipMm,
+    snowMm: cur.snowMm,
     uvi: cur.uvi,
     condition: cur.condition,
     clouds: cur.clouds,

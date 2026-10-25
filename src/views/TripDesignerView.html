@@ -1581,6 +1581,22 @@
     max-width: 100%;
     line-height: 1.25;
   }
+  /* Second line of a tile (gusts under the wind, millimetres under the rain
+     chance): a supporting reading, so it is smaller and muted — the value line
+     above it stays the thing the tile is about. It rides the tile's own body
+     column, so a tile that has one is simply one line taller; the pair is
+     allowed to differ in height because they are separate cards. */
+  .td-env-wx-tile-sub {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--td-text-tertiary, #94a3b8);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    line-height: 1.2;
+  }
+  .td-env-wx-tile-sub[hidden] { display: none; }
   .td-env-wx-tile:hover {
     border-color: rgba(255, 255, 255, 0.18);
     transform: translateY(-1px);

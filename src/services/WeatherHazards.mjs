@@ -352,8 +352,8 @@ export function filterHourlySlotsInWindow(slots, window, dayDateKey) {
 
 /**
  * Aggregate telemetry across in-window slots for sub-day trips.
- * Returns { temp, tempMin, tempMax, feel, feelMax, wind, windMin, rain, rainMin,
- *          precipMm, snowMm, uvi, humidity, clouds }
+ * Returns { temp, tempMin, tempMax, feel, feelMax, wind, windMin, gust, rain,
+ *          rainMin, precipMm, snowMm, uvi, humidity, clouds }
  * or null when no slots have valid temperature.
  *
  * `rain`/`rainMin` are precipitation PROBABILITY %, while `precipMm`/`snowMm`
@@ -361,12 +361,17 @@ export function filterHourlySlotsInWindow(slots, window, dayDateKey) {
  * when the provider does not measure it). They are separate answers to separate
  * questions — a 20% chance of 12 mm is not a 80% chance of 0.4 mm — so a
  * surface that shows one must not read it as the other.
+ *
+ * `gust` is the scope's PEAK gust (km/h) and is `null` when no in-window slot
+ * states one — a gust is a warning, so only its high is aggregated, and a
+ * missing measurement must not become 0.
  */
 export function aggregateSubDayWeather(slots) {
   if (!Array.isArray(slots) || !slots.length) return null;
   let maxTemp = -Infinity, minTemp = Infinity;
   let minFeel = Infinity, maxFeel = -Infinity;
   let maxWind = -Infinity, minWind = Infinity;
+  let maxGust = -Infinity;
   let maxRain = -Infinity, minRain = Infinity;
   let maxPrecip = -Infinity, maxSnow = -Infinity;
   let maxUvi = -Infinity;
@@ -394,6 +399,10 @@ export function aggregateSubDayWeather(slots) {
       if (w > maxWind) maxWind = w;
       if (w < minWind) minWind = w;
     }
+    // Gusts: only the PEAK matters (a gust is a warning, and the low end of a
+    // gust range is just the steady wind again). null stays null.
+    const g = (s.gust == null) ? NaN : Number(s.gust);
+    if (isFinite(g) && g > maxGust) maxGust = g;
     const r = Number(s.rain != null ? s.rain : (s.r != null ? s.r : null));
     if (isFinite(r)) {
       if (r > maxRain) maxRain = r;
@@ -426,6 +435,7 @@ export function aggregateSubDayWeather(slots) {
     feelMax: isFinite(maxFeel) ? maxFeel : maxTemp,
     wind: isFinite(maxWind) ? maxWind : 0,
     windMin: isFinite(minWind) ? minWind : 0,
+    gust: isFinite(maxGust) ? maxGust : null,
     rain: isFinite(maxRain) ? maxRain : 0,
     rainMin: isFinite(minRain) ? minRain : 0,
     // null (not 0) when no in-window slot carried an amount: an unmeasured

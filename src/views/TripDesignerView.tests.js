@@ -8590,6 +8590,41 @@ async function runTests() {
     t.assert(windTitle && windTitle.indexOf('210°') !== -1,
       'wind tile title keeps the exact degrees for hover (got ' + windTitle + ')');
     t.assert(txt('env-rain') === '0%', 'rain renders as probability %, never mm (got ' + txt('env-rain') + ')');
+    // The two supporting readings the tiles were missing (user request: gusts in
+    // the wind section, mm in the rain section). They live on their OWN line so
+    // the value line stays one answer, and they hide when the payload states
+    // none — this payload states neither.
+    const gustElA = sb.canvas.querySelector('[data-bind="env-gust"]');
+    const rainMmElA = sb.canvas.querySelector('[data-bind="env-rain-mm"]');
+    t.assert(gustElA && gustElA.hidden === true,
+      'no gust in the payload → the gust line stays hidden');
+    t.assert(rainMmElA && rainMmElA.hidden === true,
+      'no measured amount → the mm line stays hidden (never "0 mm")');
+
+    // Same card, a payload that DOES state both: the wind tile gains its peak
+    // gust, the rain tile its amount, and neither steals the value line.
+    sb.sandbox.window.__tdLastWeatherData = {
+      temp: 31, feel: '34°C', wind: 14, windDeg: 210, gust: 38, humidity: 42,
+      rain: 60, precipMm: 8, uvi: 9, condition: 'Clear', clouds: 12,
+      _fetchedAt: Date.now(),
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(txt('env-gust') === 'Gusts 38 km/h',
+      'wind tile states the payload\u2019s gust on its second line (got ' + txt('env-gust') + ')');
+    t.assert(txt('env-wind') === '14 km/h',
+      'the gust is a second line, never a suffix on the steady wind (got ' + txt('env-wind') + ')');
+    t.assert(txt('env-rain-mm') === '8 mm',
+      'rain tile states the measured amount (got ' + txt('env-rain-mm') + ')');
+    t.assert(txt('env-rain') === '60%',
+      'the amount sits beside the chance, not inside it (got ' + txt('env-rain') + ')');
+    const gustTileEl = sb.canvas.querySelector('[data-bind="env-gust"]');
+    const rainMmTileEl = sb.canvas.querySelector('[data-bind="env-rain-mm"]');
+    t.assert(gustTileEl.hidden === false && rainMmTileEl.hidden === false,
+      'both supporting lines are visible when the payload carries them');
+    const windTitleGust = sb.canvas.querySelector('[data-bind="env-wind"]').getAttribute('title');
+    t.assert(windTitleGust && windTitleGust.indexOf('Gusts 38') !== -1,
+      'the wind tooltip names the gust beside the steady wind (got ' + windTitleGust + ')');
     // Tile grid trimmed to wind / rain (user requirement) — the
     // min/max, UV, clouds and humidity tiles are gone.
     const tileCount = (sb.canvas._innerHTML.match(/class="td-env-wx-tile"/g) || []).length;
@@ -11474,8 +11509,12 @@ async function runTests() {
 
     // ── ALL: chance range, then the peak amount ─────────────────────────────
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(bindText('env-rain') === '10–20% · 8 mm',
-      'ALL: the rain tile reads "chance · amount" (got ' + bindText('env-rain') + ')');
+    // ONE answer per line: the chance keeps the value line, the amount its own
+    // (user request: "in the rain section we should include the mm" — a suffix
+    // on a % reads as a second probability).
+    t.assert(bindText('env-rain') === '10–20%' && bindText('env-rain-mm') === '8 mm',
+      'ALL: the rain tile states the chance range, then the peak amount (got '
+        + bindText('env-rain') + ' / ' + bindText('env-rain-mm') + ')');
     const tile = sb.canvas.querySelector('[data-bind="env-rain"]');
     const tileTitle = tile && typeof tile.getAttribute === 'function' ? String(tile.getAttribute('title') || '') : '';
     t.assert(/8 mm/.test(tileTitle),
@@ -11515,13 +11554,15 @@ async function runTests() {
     // ── A day tap: that day's own amount, one decimal where it matters ──────
     sb.sandbox._tdEnvPreviewDay = isoOf(t0);
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(bindText('env-rain') === '10% · 0.4 mm',
-      'day 1: a sub-millimetre block keeps one decimal (got ' + bindText('env-rain') + ')');
+    t.assert(bindText('env-rain') === '10%' && bindText('env-rain-mm') === '0.4 mm',
+      'day 1: a sub-millimetre block keeps one decimal on the amount line (got '
+        + bindText('env-rain') + ' / ' + bindText('env-rain-mm') + ')');
 
     sb.sandbox._tdEnvPreviewDay = isoOf(t0 + dayMs);
     sb.sandbox.window.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(bindText('env-rain') === '20% · 8 mm',
-      'day 2: the day\u2019s own heavy amount (got ' + bindText('env-rain') + ')');
+    t.assert(bindText('env-rain') === '20%' && bindText('env-rain-mm') === '8 mm',
+      'day 2: the day\u2019s own heavy amount (got '
+        + bindText('env-rain') + ' / ' + bindText('env-rain-mm') + ')');
 
     // A block that measures no amount appends NOTHING — never "0 mm", which
     // would claim a dry hour the payload never stated.
@@ -11631,7 +11672,24 @@ async function runTests() {
     refresh();
     t.assert(!/–/.test(p('env-temp-now')),
       'NOW still states a single reading, no range (got ' + p('env-temp-now') + ')');
+    // …and it is the payload's CURRENT reading, which the trip's start time
+    // cannot move (user report: "if I change the starting time of the trip the
+    // NOW temperature changes — it shouldn't be the case"). Moving the window
+    // must move the TRIP scope and nothing else.
+    const nowBefore = p('env-temp-now');
+    t.assert(nowBefore === '15°C',
+      'NOW states the current reading, not a scope aggregate (got ' + nowBefore + ')');
+    st.startDate = isoOf(t0 + 3600000); // same trip, one hour later
+    refresh();
+    t.assert(p('env-temp-now') === nowBefore,
+      'shifting the start time leaves NOW untouched (got ' + p('env-temp-now') + ')');
     sb.sandbox._tdEnvPreviewNow = false;
+    refresh();
+    t.assert(p('env-temp-now') !== nowBefore && /–/.test(p('env-temp-now')),
+      'the same shift DOES move the TRIP scope\u2019s window range (got ' + p('env-temp-now') + ')');
+    // Restore the reported window for the cases below.
+    st.startDate = isoOf(t0);
+    refresh();
 
     // (c) No hourly coverage (a day summary only): the card states the DAY the
     //     window occupies — never the live current reading, which is what the

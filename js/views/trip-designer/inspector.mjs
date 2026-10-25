@@ -1076,6 +1076,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       feel: feelNum(cur.feel != null ? cur.feel : main.feels_like),
       wind: num(cur.wind != null ? cur.wind : (cur.wind && cur.wind.speed)),
       windDeg: num(cur.windDeg != null ? cur.windDeg : (cur.wind && cur.wind.deg)),
+      // Gusts ride the same slot as the wind (the WeatherSlot contract's
+      // `gust`, km/h). null when the provider states none — never 0.
+      gust: num(cur.gust),
       humidity: num(cur.humidity != null ? cur.humidity : main.humidity),
       // Rain = precipitation probability % (canonical WeatherSlot contract).
       // Prefer main.pop (0-1 → %) when present; a numeric cur.rain is
@@ -1301,6 +1304,22 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       : null;
     var _windLabel = _scopeWindTxt
       || (dispWind !== null ? Math.round(dispWind) + ' km/h' : '\u2014');
+    // GUSTS: the steady wind is the value line, the scope's peak gust its own
+    // line beneath (user request: "in the wind section we should include
+    // GUSTS"). The scope decides which gust: the current slot on Now, the
+    // selected day's peak, the window's peak. A provider that states none hides
+    // the line — a 0 would read as "calm", which is the opposite claim.
+    var _gustVal = (scopeAgg && scopeAgg.gustHi != null) ? scopeAgg.gustHi
+      : (subDayAgg && subDayAgg.gust != null) ? subDayAgg.gust
+      : (wxAll.gust != null ? wxAll.gust : null);
+    var _gustTxt = (typeof _gustVal === 'number' && isFinite(_gustVal))
+      ? tdI18nFmt('designer.env.gusts', 'Gusts {n} km/h', { n: String(Math.round(_gustVal)) })
+      : '';
+    var _gustEl = q('[data-bind="env-gust"]');
+    if (_gustEl) {
+      _gustEl.textContent = _gustTxt;
+      _gustEl.hidden = !_gustTxt;
+    }
     var windTileEl = q('[data-bind="env-wind"]');
     if (windTileEl) {
       windTileEl.textContent = _windLabel;
@@ -1316,13 +1335,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
           (_scopeWindTxt
             ? _scopeWindTxt.replace(' km/h', '')
             : (dispWind !== null ? String(Math.round(dispWind)) : ''))
-          + ' km/h' + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
+          + ' km/h'
+          + (_gustTxt ? ' · ' + _gustTxt.replace(' km/h', '') : '')
+          + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
       }
     }
-    // Rain tile: chance LEADS and the amount follows (user decision) —
-    // "60–80% · 8 mm", not a second reading competing with it. The scope's own
-    // peak amount is used (window, selected day, or the current slot on Now);
-    // a 3h block with no measured amount appends nothing rather than "0 mm".
+    // Rain tile: chance is the VALUE line and the amount sits on its own line
+    // beneath it (user request: "in the rain section we should include the
+    // mm") — "60–80%" and "8 mm / 3h" answer different questions, so neither
+    // is a suffix on the other. The scope's own peak amount is used (window,
+    // selected day, or the current slot on Now); a block with no measured
+    // amount hides the line rather than claiming "0 mm".
     var _rainAmt = (scopeAgg && scopeAgg.precipMm != null) ? scopeAgg.precipMm
       : (subDayAgg && subDayAgg.precipMm != null) ? subDayAgg.precipMm
       : (wxAll.precipMm != null ? wxAll.precipMm : null);
@@ -1339,9 +1362,15 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         ? scopeAgg.rainLo + '%'
         : scopeAgg.rainLo + '–' + scopeAgg.rainHi + '%')
       : (rainProb !== null ? Math.round(rainProb) + '%' : na);
-    setText('env-rain', _rainProbTxt + (_rainAmtTxt ? ' \u00B7 ' + _rainAmtTxt : ''));
-    // The tile's own tooltip states WHICH block the amount covers — the value
-    // beside a % would otherwise read as the total for the whole trip.
+    setText('env-rain', _rainProbTxt);
+    // …and the amount on the tile's second line.
+    var _rainMmEl = q('[data-bind="env-rain-mm"]');
+    if (_rainMmEl) {
+      _rainMmEl.textContent = _rainAmtTxt;
+      _rainMmEl.hidden = !_rainAmtTxt;
+    }
+    // The wind tile's tooltip states both readings (and the exact degrees), so
+    // the revealed pair is never ambiguous about which number is the gust.
     var _rainTileEl = q('[data-bind="env-rain"]');
     if (_rainTileEl && typeof _rainTileEl.setAttribute === 'function') {
       if (_rainAmtTxt) {
@@ -1361,6 +1390,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var _rainTileNoData = q('[data-bind="env-rain"]');
     if (_rainTileNoData && typeof _rainTileNoData.removeAttribute === 'function') {
       _rainTileNoData.removeAttribute('title');
+    }
+    // No payload, no second lines: the sub-readings are hidden with the value
+    // they qualify (a gust or an amount beside a dash would be a fact from a
+    // payload this card just refused to show).
+    var _gustNoData = q('[data-bind="env-gust"]');
+    if (_gustNoData) { _gustNoData.textContent = ''; _gustNoData.hidden = true; }
+    var _rainMmNoData = q('[data-bind="env-rain-mm"]');
+    if (_rainMmNoData) { _rainMmNoData.textContent = ''; _rainMmNoData.hidden = true; }
+    var _windTileNoData = q('[data-bind="env-wind"]');
+    if (_windTileNoData && typeof _windTileNoData.removeAttribute === 'function') {
+      _windTileNoData.removeAttribute('title');
     }
     setText('env-feel', '');
     setText('env-cond', '');
