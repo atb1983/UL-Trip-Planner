@@ -1254,6 +1254,31 @@ async function runTests() {
     t.assert(ghost && Number(ghost.weight) === 210,
       'and its own 210 g, not 0 (got ' + (ghost && ghost.weight) + ')');
 
+    // ── Behaviour: a weight typed on a placeholder reaches its row ─────────
+    // The merge only APPENDS names the list does not already hold, so an
+    // override applied before it matched nothing and the placeholder kept its
+    // stored grams while the JSON said the new value was saved (user report on
+    // a packed NOT-IN-CLOSET row: "the item is not updated either with the new
+    // value"). Worn so the two cases cannot pass by accident: the override is
+    // applied to a row that exists only because the merge ran first.
+    t.assert(packRowsSrc.indexOf('_mergeGhostRows(items)') !== -1 &&
+      packRowsSrc.indexOf('_mergeGhostRows(items)') < packRowsSrc.indexOf('_getWeightOverrides()'),
+      'packed placeholders are merged BEFORE the overrides are applied');
+    const sbOv = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }),
+        'td_gear_pack_weight_overrides': JSON.stringify({ 'Speed Bivy': 555 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOv.sandbox);
+    const ovRows = sbOv.sandbox._gpPackRows();
+    const ovGhost = ovRows.find((r) => (r.name || r.item) === 'Speed Bivy');
+    t.assert(ovGhost && Number(ovGhost.weight) === 555,
+      'the placeholder row reads the typed weight (got ' + (ovGhost && ovGhost.weight) + ')');
+    t.assert(sbOv.sandbox._buildBackpackAdvisory(ovRows, { 'Speed Bivy': true }).indexOf('<b>555 g</b>') !== -1,
+      'and the card beside it weighs the same 555 g');
+
     const html = sb.sandbox._buildBackpackAdvisory(rows, { 'Speed Bivy': true });
     t.assert(html.indexOf('Only worn / consumable gear packed') === -1,
       'a pack of packed carry placeholders is NOT described as worn-only');

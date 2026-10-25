@@ -1406,6 +1406,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   var _weightActiveName = null;
   var _weightTriggerEl = null;
   var _weightPickerApi = null;
+  // The props of the mount that opened the picker. The dialog is teleported out
+  // of the card, so its own controls (not the card's delegated handler) do the
+  // commit — and they have no closure over `props`.
+  var _weightPickerProps = null;
   // Which SURFACE owns the open picker (one modal at a time, but the module
   // ref must not be released by an unrelated slot unmounting).
   var _weightPickerSlot = null;
@@ -1459,8 +1463,23 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       '</div>';
   }
 
+  // The picker's overlay is a CHILD of the card until it opens, then it is
+  // teleported to <body> (see `_openWeightPicker`). ONE resolver, so every read
+  // finds it in either position instead of several `slotEl.querySelector`
+  // calls that quietly return null while the dialog is open.
+  var _gpWeightOv = null;
+  var _gpWeightOvHome = null;
+  function _weightOverlayEl(slotEl) {
+    // Only THIS surface's teleported node is a hit. Two pack surfaces can be
+    // mounted at once (the dashboard card and the Active Trip pack), and the
+    // module-scoped ref used to answer for either one — opening the picker on
+    // the second surface drove the first one's dialog.
+    if (_gpWeightOv && _weightPickerSlot === slotEl) return _gpWeightOv;
+    try { return (slotEl && slotEl.querySelector) ? slotEl.querySelector('[data-gp-weight-overlay]') : null; } catch (_) { return null; }
+  }
+
   function _setWeightPopoverValue(slotEl, grams) {
-    var ov = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
+    var ov = _weightOverlayEl(slotEl);
     if (!ov) return;
     var v = Math.max(0, Math.round(grams) || 0);
     var slider = ov.querySelector ? ov.querySelector('[data-gp-weight-slider]') : null;
@@ -1503,13 +1522,41 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   }
 
   function _openWeightPicker(slotEl, props, name, grams) {
-    var ov = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
+    // One picker at a time: a dialog left open on the OTHER pack surface is
+    // closed before this one opens, so its teleported node cannot outlive the
+    // ref and the module state always describes the dialog on screen.
+    if (_gpWeightOv && _weightPickerSlot && _weightPickerSlot !== slotEl) {
+      _closeWeightPicker(_weightPickerSlot);
+    }
+    var ov = _weightOverlayEl(slotEl);
     if (!ov) return;
     _weightActiveName = name;
     _weightPickerSlot = slotEl;
+    _weightPickerProps = props || null;
     try { _weightTriggerEl = document.activeElement || null; } catch (_) { _weightTriggerEl = null; }
     _setWeightPopoverValue(slotEl, grams);
     ov.hidden = false;
+    // A VIEWPORT DIALOG, not an absolutely-positioned child. `inset:0` resolves
+    // against the nearest POSITIONED ancestor, and inside the pack card that is
+    // the scrolling canvas — so the dialog was painted wherever that ancestor
+    // happened to be, far from the row whose weight was pressed (user report:
+    // "the popover shows way offscreen"). The swap/summary/drift overlays in
+    // this same card already teleport to <body> with `position:fixed` for
+    // exactly this reason, so the picker joins them.
+    _gpWeightOv = ov;
+    _gpWeightOvHome = ov.parentNode || null;
+    try { if (ov.classList) ov.classList.add('gp-weight-overlay--modal'); } catch (_) {}
+    try {
+      if (typeof document !== 'undefined' && document.body && ov.parentNode !== document.body) {
+        document.body.appendChild(ov);
+      }
+    } catch (_) { /* a sandbox without a body keeps the in-card position */ }
+    // Once teleported, the card's delegated handler no longer sees this subtree,
+    // so the dialog binds its own controls — the same rule the summary overlay
+    // follows (a node that travels cannot rely on the ancestor's listeners).
+    if (typeof document !== 'undefined' && document.body && ov.parentNode === document.body) {
+      _bindWeightOverlay(slotEl, ov);
+    }
     // Canonical picker: init the instance so its slider/ticks show the item's
     // current weight and its own footer wires Cancel/Confirm to our handlers.
     var prefix = _weightPickerPrefix(slotEl);
@@ -1518,7 +1565,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') _weightPickerApi.destroy();
          _weightPickerApi = window.globalInitTripWeightPicker(prefix, {
            onChange: function (g) {
-             var ov2 = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
+             var ov2 = _weightOverlayEl(slotEl);
              if (ov2) {
                var num2 = ov2.querySelector ? ov2.querySelector('[data-gp-weight-num]') : null;
                if (num2) num2.value = Math.max(0, Math.round(g) || 0);
@@ -1544,15 +1591,82 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     if (num) _focusNoScroll(num);
   }
 
+  /* The dialog's own controls, bound when it is teleported out of the card.
+   *
+   * A node that travels cannot rely on the card's delegated listener: after
+   * `document.body.appendChild`, a press inside the picker never bubbles to the
+   * card, so every control in it would be inert. The summary overlay follows the
+   * same rule in this file. Bound once per overlay, and the card's handler stays
+   * in charge whenever the picker is still in place (tests, a sandbox with no
+   * body). */
+  function _bindWeightOverlay(slotEl, ov) {
+    if (!ov || typeof ov.addEventListener !== 'function' || ov.__gpWeightWired) return;
+    ov.__gpWeightWired = true;
+    ov.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (!t || typeof t.closest !== 'function') return;
+      if (e.stopPropagation) e.stopPropagation();
+      if (t.closest('[data-gp-weight-step]')) {
+        var el = t.closest('[data-gp-weight-step]');
+        _weightNudge(slotEl, Number(el.getAttribute ? el.getAttribute('data-gp-weight-step') : 0));
+        return;
+      }
+      if (t.closest('[data-gp-weight-cancel]')) { _closeWeightPicker(slotEl); return; }
+      if (t.closest('[data-gp-weight-confirm]')) { _weightConfirmOpen(slotEl); return; }
+      // Backdrop: anything inside the overlay but outside the popover card.
+      if (!t.closest('.gp-weight-popover')) _closeWeightPicker(slotEl);
+    });
+    var slider = ov.querySelector ? ov.querySelector('[data-gp-weight-slider]') : null;
+    if (slider && slider.addEventListener) {
+      slider.addEventListener('input', function () { _setWeightPopoverValue(slotEl, parseInt(slider.value, 10)); });
+    }
+    var numIn = ov.querySelector ? ov.querySelector('[data-gp-weight-num]') : null;
+    if (numIn && numIn.addEventListener && numIn !== slider) {
+      numIn.addEventListener('input', function () { _setWeightPopoverValue(slotEl, parseInt(numIn.value, 10)); });
+    }
+  }
+
+  /** The −10/+10 steppers, whichever position the dialog is in. */
+  function _weightNudge(slotEl, delta) {
+    var ov = _weightOverlayEl(slotEl);
+    var num = ov && ov.querySelector ? ov.querySelector('[data-gp-weight-num]') : null;
+    if (!num) return;
+    _setWeightPopoverValue(slotEl, (parseInt(num.value, 10) || 0) + (Number(delta) || 0));
+  }
+
+  /** Confirm: persist the typed weight through the ONE commit helper. */
+  function _weightConfirmOpen(slotEl) {
+    var ov = _weightOverlayEl(slotEl);
+    var num = ov && ov.querySelector ? ov.querySelector('[data-gp-weight-num]') : null;
+    var grams = parseInt(num ? num.value : '0', 10) || 0;
+    _commitWeightOverride(slotEl, _weightPickerProps || {}, _weightActiveName, grams);
+  }
+
   function _closeWeightPicker(slotEl) {
-    var ov = slotEl.querySelector ? slotEl.querySelector('[data-gp-weight-overlay]') : null;
-    if (ov) ov.hidden = true;
+    var ov = _weightOverlayEl(slotEl);
+    if (ov) {
+      ov.hidden = true;
+      try { if (ov.classList) ov.classList.remove('gp-weight-overlay--modal'); } catch (_) {}
+      // Back into the card it belongs to — unless that card re-rendered while the
+      // dialog was open, in which case its home is detached and restoring the
+      // node would add a SECOND picker to the new markup.
+      var home = _gpWeightOvHome;
+      if (home && ov.parentNode !== home) {
+        try {
+          if (home.isConnected === false) { if (ov.remove) ov.remove(); }
+          else home.appendChild(ov);
+        } catch (_) { /* a mock slot without DOM methods keeps it where it is */ }
+      }
+    }
+    _gpWeightOv = null;
+    _gpWeightOvHome = null;
     if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') {
       try { _weightPickerApi.destroy(); } catch (_) {}
     }
     _weightPickerApi = null;
     _weightPickerSlot = null;
     _weightActiveName = null;
+    _weightPickerProps = null;
     if (_weightTriggerEl && _weightTriggerEl.focus) { try { _weightTriggerEl.focus(); } catch (_) {} }
     _weightTriggerEl = null;
   }
@@ -1628,8 +1742,19 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
    */
   function _gpPackRows() {
     var items = _getGearItems();
+    // Ghosts FIRST, overrides AFTER: the merge only appends rows the list does
+    // not already hold, so a weight typed on a packed placeholder matched
+    // nothing and the row kept reading its stored 0 g — the picker said the
+    // value was saved and the row ignored it (user report: "the item is not
+    // updated either with the new value"). An override is about the ROW the
+    // user is looking at, and a placeholder is one of those rows.
+    //
+    // The merge skips names the list already holds, so an owned row still wins
+    // over its own placeholder twin.
+    _mergeGhostRows(items);
     // Inline weight-picker overrides (name → grams) land BEFORE any weight math,
-    // so the number the picker set is the number the summary sums.
+    // so the number the picker set is the number the row, the summary and the
+    // base-weight card all read.
     var overrides = _getWeightOverrides();
     for (var k in overrides) {
       if (!Object.prototype.hasOwnProperty.call(overrides, k) || overrides[k] == null) continue;
@@ -1639,9 +1764,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         }
       }
     }
-    // Ghosts LAST: the merge skips names the list already holds, so an owned row
-    // always wins over its own placeholder twin.
-    _mergeGhostRows(items);
     return items;
   }
 
@@ -4957,12 +5079,7 @@ function _gpRunPackAll(names, opts) {
       var wtStepEl = e.target.closest && e.target.closest('[data-gp-weight-step]');
       if (wtStepEl) {
         if (e.stopPropagation) e.stopPropagation();
-        var ovS = slotEl.querySelector('[data-gp-weight-overlay]');
-        var numS = ovS && ovS.querySelector ? ovS.querySelector('[data-gp-weight-num]') : null;
-        if (numS) {
-          var deltaS = Number(wtStepEl.getAttribute ? wtStepEl.getAttribute('data-gp-weight-step') : 0);
-          _setWeightPopoverValue(slotEl, (parseInt(numS.value, 10) || 0) + deltaS);
-        }
+        _weightNudge(slotEl, wtStepEl.getAttribute ? wtStepEl.getAttribute('data-gp-weight-step') : 0);
         return;
       }
 
@@ -4978,10 +5095,7 @@ function _gpRunPackAll(names, opts) {
       // overrides never promote to the closet).
       if (e.target.closest && e.target.closest('[data-gp-weight-confirm]')) {
         if (e.stopPropagation) e.stopPropagation();
-        var ovC = slotEl.querySelector('[data-gp-weight-overlay]');
-        var numC = ovC && ovC.querySelector ? ovC.querySelector('[data-gp-weight-num]') : null;
-        var gramsC = parseInt(numC ? numC.value : '0', 10) || 0;
-        _commitWeightOverride(slotEl, props, _weightActiveName, gramsC);
+        _weightConfirmOpen(slotEl);
         return;
       }
 
@@ -6730,9 +6844,17 @@ function _gpRunPackAll(names, opts) {
       if (_weightPickerApi && typeof _weightPickerApi.destroy === 'function') {
         try { _weightPickerApi.destroy(); } catch (_) { /* best-effort */ }
       }
+      // A teleported overlay would outlive the card it belongs to (it lives on
+      // <body> while open, and its home is this slot's now-discarded markup).
+      if (_gpWeightOv && _gpWeightOv.parentNode && typeof _gpWeightOv.remove === 'function') {
+        try { _gpWeightOv.remove(); } catch (_) { /* best-effort */ }
+      }
+      _gpWeightOv = null;
+      _gpWeightOvHome = null;
       _weightPickerApi = null;
       _weightPickerSlot = null;
       _weightActiveName = null;
+      _weightPickerProps = null;
       _weightTriggerEl = null;
     }
     // If THIS surface's Edit Pack modal is open (teleported to <body> with a
@@ -7687,6 +7809,12 @@ function _gpRunPackAll(names, opts) {
       // card, matching the mockup's slider + numeric + stepper controls.
       '.gp-weight-overlay { position:absolute; inset:0; z-index:90; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,0.5); border-radius:inherit; } ' +
       '.gp-weight-overlay[hidden] { display:none; } ' +
+      // Open, the picker is a VIEWPORT dialog: it is teleported to <body> and
+      // pinned to the viewport, because `inset:0` against the card's own
+      // containing block put it wherever that ancestor sat — the reported
+      // "popover shows way offscreen". Same treatment as the swap/summary/drift
+      // overlays this card already opens.
+      '.gp-weight-overlay--modal { position:fixed; inset:0; z-index:9999; border-radius:0; } ' +
       '.gp-weight-popover { width:min(300px, 100%); margin:auto; background:#131d2f; border:1px solid rgba(255,255,255,0.15); border-radius:14px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7); } ' +
       '.gwp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:nowrap; } ' +
       '.gwp-title { font-family:Sora,sans-serif; font-size:13px; font-weight:850; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-primary,#f8fafc); white-space:nowrap; } ' +
