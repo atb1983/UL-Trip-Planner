@@ -2671,9 +2671,13 @@
    * THREE rules make it a plan rather than three taps:
    *   • PER DAY — the picks are written day by day (`setDayServings`), so the
    *     day view and the trip total stay one quantity;
-   *   • THE TARGET IS A CEILING — a meal is added only while it fits the day,
-   *     with a lighter idea tried first. Three ~380 kcal meals against a 475 kcal
-   *     day was 240% of the day (user: "it is adding too many kcals");
+   *   • THE TARGET IS A FLOOR — a day is fed to AT LEAST its kcal target, and a
+   *     little over is the acceptable side of that error (user: "should try to
+   *     ffill food at the very least at 100% ... it is ok if we go over a bit.
+   *     but it is worse to not get at that 100%"). Meal times are filled while
+   *     the day is short, then extra servings of what the day already holds top
+   *     it up — the old ceiling left a day it could not fit a whole meal into
+   *     at 60–95% of its target;
    *   • VARIATION — a meal time already served on an earlier day draws the next
    *     best idea, so a five-day trip is not five identical days (user: "try to
    *     add a bit of variation so the meals aren´t always the same").
@@ -2777,30 +2781,40 @@
         // This day already answers the meal time — the user's own pick, or one
         // this fill (or an earlier day's) already wrote.
         if (slotKey && daySlot[d][slotKey]) continue;
+        // THE DAY IS FED: remaining meal times stay empty rather than stacking
+        // a second full meal past a target this day already reached (the
+        // "240% of the day" report is what stacking three meals against a small
+        // target looks like). Below the target the opposite rule applies — the
+        // day gets its meals, and the floor pass finishes the count.
+        if (perDay > 0 && dayKcal[d] >= perDay) continue;
         var ideas = bestIdeas(slots[i]);
         if (!ideas.length) continue;
         var used = usedBySlot[slotKey] || (usedBySlot[slotKey] = {});
-        var pick = null;
-        for (var j = 0; j < ideas.length; j++) {
-          if (!used[ideas[j].meal.id]) { pick = ideas[j]; break; }
-        }
-        if (!pick) pick = ideas[0];
+        // VARIATION first: the ideas this trip's earlier days have not used yet.
+        var pool = ideas.filter(function (idea) { return !used[idea.meal.id]; });
+        if (!pool.length) pool = ideas;
+        // THE PICK THAT LANDS NEAREST THE TARGET — from ABOVE when it can, since
+        // an underfed day is the worse error (user: "it is worse to not get at
+        // that 100%"). Among the ideas that reach it, the LIGHTEST wins so the
+        // overshoot stays small; when none reaches it, the heaviest one that
+        // still fits under it wins, leaving the least to top up later.
+        var pick = pool[0];
         var n = Math.max(1, Math.round(Number(pick.servings) || 1));
         var kcal = (Number(pick.meal.kcal) || 0) * n;
-        // THE DAY'S TARGET IS A CEILING. A slot may only be filled while the
-        // meal fits inside it; overshooting by a rounding step (10%) is the
-        // tolerance, not a licence to triple the day. When the first pick does
-        // not fit, the LIGHTER ideas for that meal time are tried before the
-        // slot is left empty — a day still gets its dinner.
-        if (perDay > 0 && dayKcal[d] + kcal > perDay * 1.1) {
-          var lighter = null;
-          for (var k2 = 0; k2 < ideas.length; k2++) {
-            var cn = Math.max(1, Math.round(Number(ideas[k2].servings) || 1));
-            var ck = (Number(ideas[k2].meal.kcal) || 0) * cn;
-            if (dayKcal[d] + ck <= perDay * 1.1) { lighter = ideas[k2]; n = cn; kcal = ck; break; }
+        if (perDay > 0) {
+          var bestOver = null, bestOverKcal = Infinity, bestOverN = 1;
+          var bestUnder = null, bestUnderKcal = -1, bestUnderN = 1;
+          for (var pj = 0; pj < pool.length; pj++) {
+            var pjN = Math.max(1, Math.round(Number(pool[pj].servings) || 1));
+            var pjK = (Number(pool[pj].meal.kcal) || 0) * pjN;
+            if (dayKcal[d] + pjK >= perDay) {
+              if (pjK < bestOverKcal) { bestOver = pool[pj]; bestOverKcal = pjK; bestOverN = pjN; }
+            } else if (pjK > bestUnderKcal) {
+              bestUnder = pool[pj]; bestUnderKcal = pjK; bestUnderN = pjN;
+            }
           }
-          if (!lighter) continue;
-          pick = lighter;
+          if (bestOver) { pick = bestOver; n = bestOverN; kcal = bestOverKcal; }
+          else if (bestUnder) { pick = bestUnder; n = bestUnderN; kcal = bestUnderKcal; }
         }
         var already = Number((dayPlan[pick.meal.id] || [])[d]) || 0;
         M.setDayServings(tripKey, pick.meal.id, d, already + n, days);
@@ -2811,6 +2825,44 @@
         dayKcal[d] += kcal;
         if (slotKey) { daySlot[d][slotKey] = true; used[pick.meal.id] = true; }
         added++;
+      }
+
+      // ── THE FLOOR PASS ────────────────────────────────────────────────
+      // A day that is still short of its target after its meal times are filled
+      // is topped up with MORE SERVINGS of what it already holds — extra
+      // portions are how a plan reaches 100% when the next whole meal would
+      // blast past it. The serving that fits the remaining deficit best is
+      // added first (heaviest that still fits); when none fits, the LIGHTEST
+      // meal is added, which is the smallest overshoot available. That is the
+      // user's rule: at least 100%, a little over is fine, under is not.
+      if (perDay > 0 && dayKcal[d] < perDay) {
+        var topUp = [];
+        Object.keys(dayPlan).forEach(function (id) {
+          var m = _mealById(id);
+          var served = Number((dayPlan[id] || [])[d]) || 0;
+          var k = m ? (Number(m.kcal) || 0) : 0;
+          if (served > 0 && k > 0) topUp.push({ id: id, kcal: k });
+        });
+        // Heaviest first, so the scan below finds the biggest serving that still
+        // fits under the remaining deficit.
+        topUp.sort(function (a, b) { return b.kcal - a.kcal; });
+        var guard = 0;
+        while (topUp.length && dayKcal[d] < perDay && guard++ < 60) {
+          var deficit = perDay - dayKcal[d];
+          var cand = null;
+          for (var ti = 0; ti < topUp.length; ti++) {
+            if (topUp[ti].kcal <= deficit) { cand = topUp[ti]; break; }
+          }
+          // Nothing fits under the deficit: the LIGHTEST serving (last in the
+          // heaviest-first list) is the smallest overshoot there is.
+          if (!cand) cand = topUp[topUp.length - 1];
+          var had = Number((dayPlan[cand.id] || [])[d]) || 0;
+          M.setDayServings(tripKey, cand.id, d, had + 1, days);
+          if (!dayPlan[cand.id]) dayPlan[cand.id] = [];
+          dayPlan[cand.id][d] = had + 1;
+          dayKcal[d] += cand.kcal;
+          added++;
+        }
       }
     }
     return added;
