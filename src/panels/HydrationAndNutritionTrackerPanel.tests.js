@@ -5837,5 +5837,69 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and it never touches another group');
   });
 
+  // ── A remount replaces the wiring, it does not stack it ──────────────────
+  tester.group('a remount replaces the panel’s wiring instead of stacking it', (t) => {
+    // `refresh` IS `mount`, and the shell calls it on a live slot. A second bind
+    // left TWO delegated click handlers on the node, so every press ran twice:
+    // a packed row's 🎒 removed the row and immediately re-added it, the button
+    // read "In pack" before and after, and the action looked dead (user report:
+    // "when in packed it seems I cannot click again and undo that action").
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
+    ];
+    const toggles = [];
+    const consumeStore = {
+      getConsumption() { return {}; },
+      getConsumptionState() { return {}; },
+      getConsumptionCount() { return { consumed: 0, total: 0 }; },
+      toggleConsumption(dateISO, name) { toggles.push(name); return true; },
+    };
+    const slot = (function () {
+      const s = {
+        _html: '',
+        _listeners: {},
+        addEventListener(type, fn) { (s._listeners[type] = s._listeners[type] || []).push(fn); },
+        removeEventListener(type, fn) {
+          const list = s._listeners[type] || [];
+          const at = list.indexOf(fn);
+          if (at !== -1) list.splice(at, 1);
+        },
+        set innerHTML(v) { s._html = String(v); },
+        get innerHTML() { return s._html; },
+        querySelector(sel) { return sel === '[data-hnp]' ? { innerHTML: '' } : null; },
+        querySelectorAll() { return []; },
+        contains() { return false; },
+        closest() { return null; },
+      };
+      return s;
+    })();
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), {
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        hnpConsumptionStore: consumeStore,
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    api.mount(slot);
+    api.mount(slot);
+    api.mount(slot);
+    t.assert((slot._listeners.click || []).length === 1,
+      'three mounts leave exactly ONE click listener (got ' + (slot._listeners.click || []).length + ')');
+    t.assert(/data-hnp-consume="item:Water Carry 2\.8L"/.test(slot._html),
+      'and the consumption rows rendered');
+    // One press, delivered to every listener still on the node — which is what
+    // the browser does, and what made the double bind invisible in the DOM.
+    const press = { target: { closest: (s) => (s === '[data-hnp-consume]'
+      ? { getAttribute: (k) => (k === 'data-hnp-consume' ? 'item:Water Carry 2.8L' : null) } : null) } };
+    (slot._listeners.click || []).slice().forEach((fn) => fn(press));
+    t.assert(toggles.length === 1,
+      'one press toggles the item once, not once per mount (got ' + toggles.length + ')');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
