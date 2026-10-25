@@ -430,6 +430,38 @@ async function runTests() {
     t.assert(slot.__tipsInterval === null, 'unmount after re-mount clears cleanly');
   });
 
+  // The dashboard mounts its widget grid more than once while the first screen
+  // settles, and every mount used to reshuffle the pool — so the visible tip
+  // changed on each pass and the card raced through tips on load (user report:
+  // "when loading the first time this widget gets updated many times"). A
+  // re-mount must resume the tip that is on screen; only the 8s rotation moves
+  // it on.
+  await tester.group('re-mount RESUMES the tip on screen (no flicker through the pool)', (t) => {
+    const i18n = tipsI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const titleOf = function () {
+      const el = slot.querySelector('[data-bind="tp-title"]');
+      return el ? String(el.textContent) : '';
+    };
+    sb.sandbox.window.mountTipsWidget(slot);
+    const first = titleOf();
+    t.assert(first.length > 0, 'precondition: the first mount shows a tip');
+    const seen = [first];
+    for (let i = 0; i < 3; i++) {
+      sb.sandbox.window.mountTipsWidget(slot);
+      seen.push(titleOf());
+    }
+    t.assert(seen.every(function (title) { return title === first; }),
+      'three re-mounts keep the SAME tip on screen (got ' + JSON.stringify(seen) + ')');
+    // A pool of one would make the assertion above vacuous — the harness pool
+    // is contextual and multi-entry, and the widget resolved an index into it.
+    const pool = sb.sandbox.window._tipsFilterPool(sb.sandbox.window._tipsResolveContext());
+    t.assert(pool.length > 1, 'precondition: the pool holds several tips (got ' + pool.length + ')');
+    sb.sandbox.window.unmountTipsWidget(slot);
+  });
+
   // Audit D14 (PR-SEP-10) — the writer that never existed.
   //
   // This is deliberately BEHAVIOURAL rather than a source scan. The obvious

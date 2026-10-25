@@ -82,3 +82,25 @@ Two `HydrationScenario.tests.js` assertions still fail ("designer high intensity
 maps to hard", "a run is graded hard from its activity even when the mirror is
 blank (got moderate)") — **pre-existing**, present at `40a169b6` before the
 veryHard change and unrelated to this repair.
+## Addendum 2026-10-25 — the Dashboard hero adopts the same invariant
+
+The dashboard hero (`.dashboard-hero-card`) carried the same reveal in an older,
+layout-changing shape: the teaser hint swapped with `display` and the chip rows
+collapsed with `max-height: 0`, so the strip emptied for the length of the
+transition and the banner's bottom edge moved under the cursor (user request:
+"improve the animation when we show the hint or the real pills when hovering").
+
+It now uses the ADR's contract, in the form a wrapped chip row needs:
+
+- `.dashboard-hero-meta` is a **one-cell grid**; the hint and the chip rows sit
+  in the same `grid-area`, so they exchange **in place** whatever the scenario
+  leaves un-hidden.
+- The hint and both chip rows animate `opacity` + a 3–4px `transform` only —
+  never `display`, never `max-height`. Each keeps its line in both states, so the
+  banner height is identical at rest and under the pointer (measured in
+  `e2e/dashboard-hero-chips.spec.mjs`: banner and meta heights unchanged, hint
+  `1 → 0`, chips `0 → 1`, `pointer-events` `none → auto`).
+- `pointer-events` follows the fade, so an invisible chip cannot answer a hover
+  with its tooltip.
+- Touch (`hover: none`) shows the chips and hides the teaser; reduced motion
+  keeps the crossfade and drops the travel, in both states.
