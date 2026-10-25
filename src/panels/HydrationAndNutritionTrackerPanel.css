@@ -147,6 +147,12 @@
 .hnp-idea-pick{grid-column:1;grid-row:1 / span 2;align-self:stretch;display:grid;place-items:center;flex:0 0 auto;width:30px;height:100%;min-height:34px;margin:0;cursor:pointer}
 .hnp-idea-pick input[type="checkbox"]{width:18px;height:18px;margin:0;cursor:pointer;accent-color:var(--accent,#06b6d4)}
 .hnp-idea-pick input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:3px}
+/* Meal icon + pantry cart badge sit between the checkbox and the name, as one
+   left-aligned group. Same vertical centre as the row. */
+.hnp-idea-ico{grid-column:2;grid-row:1;font-size:15px;line-height:1;flex-shrink:0}
+.hnp-idea-cart{grid-column:3;grid-row:1;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b)}
+.hnp-idea-cart.is-ready{opacity:1;color:#34d399}
+.hnp-idea-main{grid-column:4;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:20px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 
 /* Two sibling buttons, never nested: the row SELECTS the meal into the details
    pane, the ＋ quick-adds it to this trip. */
@@ -185,7 +191,7 @@ a 30px-wide label, so every control is still reachable — this is the documente
 exception to the 44px §5.2 floor, on a dense list row (the step buttons on
 `.hnp-row` are 28px for the same reason, and go to 44px at the narrow breakpoint
 below). */
-.hnp-idea-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 6px 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 6px 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
 .hnp-idea-main{grid-column:2;grid-row:1;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:20px;align-self:center;padding:0;text-align:left;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:700 12px/1.25 Inter,system-ui,sans-serif;cursor:pointer;margin:0}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -197,17 +203,16 @@ below). */
    recommendation was a tag in the slot head with no line back to its row. */
 .hnp-idea.is-best .hnp-idea-row{border-color:rgba(245,158,11,.6);background:rgba(245,158,11,.09);box-shadow:0 0 0 1px rgba(245,158,11,.25) inset}
 .hnp-idea.is-best:not(.is-selected) .hnp-idea-row:hover{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.75)}
-.hnp-idea-add{grid-column:4;grid-row:1 / span 2;align-self:center;width:40px;height:22px;min-height:22px;flex-shrink:0;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
+.hnp-idea-add{grid-column:5;grid-row:1 / span 2;align-self:center;width:40px;height:22px;min-height:22px;flex-shrink:0;display:grid;place-items:center;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#bae6fd;font:700 12px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0;padding:0;transition:background .15s ease,border-color .15s ease}
 .hnp-idea-add:hover{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.55)}
 .hnp-idea-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea-star{margin-right:4px;color:#fbbf24;font-size:10px}
-.hnp-idea-ico{font-size:15px;line-height:1;flex-shrink:0}
 /* TWO lines inside the row: what it is, then what it costs and whether you
    already have it. One flex line could not hold a name, an origin tag, a fit
    verdict, a weight and a shopping answer without each one truncating the next. */
 .hnp-idea-copy{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
 .hnp-idea-name{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hnp-idea-meta{grid-column:2 / -1;grid-row:2;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:9.5px;line-height:1.15;font-weight:700;color:var(--text-tertiary,#64748b)}
+.hnp-idea-meta{grid-column:4 / -1;grid-row:2;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;white-space:nowrap;font-size:9.5px;line-height:1.15;font-weight:700;color:var(--text-tertiary,#64748b)}
 .hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
 /* The fit badge is a COLUMN of the row, spanning both of its lines, so `center`
    means the row's centre. It used to live inside the select button, whose box is
@@ -216,7 +221,7 @@ below). */
    could be vertically centered in the row"). It is a sibling of the button for
    the same reason the pantry chip is: a label inside the select would make its
    text part of the control's name. */
-.hnp-fit{grid-column:3;grid-row:1 / span 2;justify-self:end;font-size:8.5px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 6px;border-radius:999px;flex-shrink:0;border:1px solid transparent;align-self:center;display:inline-flex;align-items:center;line-height:1}
+.hnp-fit{grid-column:7;grid-row:1 / span 2;justify-self:end;font-size:8.5px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;padding:3px 6px;border-radius:999px;flex-shrink:0;border:1px solid transparent;align-self:center;display:inline-flex;align-items:center;line-height:1}
 .hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
 .hnp-fit--close{color:#fbbf24;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .hnp-fit--stretch{color:var(--text-tertiary,#64748b);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
@@ -268,7 +273,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    narrower: the row is name + meta + fit + two 40px controls, and at 320px every
    pixel of the name is worth having. */
 .hnp-idea-more .hnp-more-toggle{min-width:30px;height:22px;min-height:22px;padding:0}
-.hnp-idea-more{grid-column:5;grid-row:1 / span 2;align-self:stretch;align-items:center;height:100%;min-height:34px}
+.hnp-idea-more{grid-column:6;grid-row:1 / span 2;align-self:stretch;align-items:center;height:100%;min-height:34px}
 /* Rows open their menu DOWNWARD: the row menu has the whole card below it,
    while the details pane's footer menu (which this shares) has nothing. */
 .hnp-idea .hnp-more-list{top:calc(100% + 6px);bottom:auto;min-width:180px}
