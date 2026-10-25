@@ -2127,6 +2127,25 @@
     var prevLabel = _t('panel.hydrationNutrition.consumePrevDay', 'Previous day');
     var nextLabel = _t('panel.hydrationNutrition.consumeNextDay', 'Next day');
     var exportLabel = _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF');
+    // The day's OWN shortcut, beside the export: mark every remaining item in
+    // one press, or clear the day once it is complete (the same two-state
+    // behaviour the per-group ✓ has, with the same ↺ glyph). It is the one
+    // control that spans the categories, so the reader who finished a day does
+    // not have to press four group boxes.
+    var allDoneDay = total > 0 && done === total;
+    var allLabel = allDoneDay
+      ? _t('panel.hydrationNutrition.consumeClearAll', 'Clear all')
+      : _t('panel.hydrationNutrition.consumeMarkAll', 'Mark all');
+    var allAria = allDoneDay
+      ? _t('panel.hydrationNutrition.consumeMarkAllClearAria', 'Clear every item logged today')
+      : _t('panel.hydrationNutrition.consumeMarkAllAria', 'Mark all {n} items for this day as consumed')
+          .replace('{n}', String(total));
+    var markAllBtn = total > 0
+      ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-markall' + (allDoneDay ? ' is-all' : '') + '"' +
+          ' data-hnp-consume-all-day="1" aria-label="' + _esc(allAria) + '" title="' + _esc(allAria) + '">' +
+          '<span class="hnp-menu-ico" aria-hidden="true">' + (allDoneDay ? '\u21BA' : '✓') + '</span>' +
+          _esc(allLabel) + '</button>'
+      : '';
     return _cardHtml('consumption', _t('panel.hydrationNutrition.consumeCardTitle', 'Today\'s consumption'),
       '<span class="hnp-card-meta" data-bind="hnp-consumption-date">' + _esc(_consumeDateLabel(dateISO)) + '</span>',
       '<div class="hnp-consume-daybar">' +
@@ -2146,12 +2165,18 @@
           '<strong class="hnp-consume-count" data-bind="hnp-consumption-count">' + _esc(totalsLabel) + '</strong>' +
           '<span class="hnp-consume-hero-note">' + _esc(heroNote) + '</span>' +
         '</div>' +
+        // The day's actions ride the hero (user request: "move the export pdf to
+        // the class hnp-consume-hero"): they are about the WHOLE day the hero
+        // describes, not about the last category above them, and a footer strip
+        // under four sections read as belonging to the fourth.
+        '<div class="hnp-consume-hero-actions">' +
+          markAllBtn +
+          '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1"' +
+            ' aria-label="' + _esc(exportLabel) + '" title="' + _esc(exportLabel) + '">' +
+            '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>' +
+        '</div>' +
       '</div>' +
-      groupsHtml +
-      '<div class="hnp-consume-foot">' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1">' +
-        '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>' +
-      '</div>');
+      groupsHtml);
   }
 
   /** Print a per-day consumption report (consumed vs not consumed, grouped by
@@ -6743,6 +6768,69 @@ function _packOpenHtml() {
           return;
         }
       }
+      // ── Consumption: the WHOLE DAY in one tap ────────────────────────────
+      // The hero's Mark all / Clear all (user request: "we need a mark them
+      // all"). Spans every category, so the four group boxes are a shortcut
+      // for one category and this is the shortcut for the day. One write, one
+      // announcement: the day map is composed and handed to the store's
+      // `setConsumptionState`, so a 30-item day is a single persist rather than
+      // thirty (each `toggleConsumption` writes + dispatches on its own).
+      var dayAllBtn = target.closest('[data-hnp-consume-all-day]');
+      if (dayAllBtn) {
+        var dayAllDate = _consumeDateIso();
+        var dayAllStore = _consumeStore();
+        if (dayAllStore) {
+          var dayAllGrouped = _consumeGroupedItems(dayAllDate);
+          var dayNames = [];
+          for (var dg in dayAllGrouped) {
+            if (!Object.prototype.hasOwnProperty.call(dayAllGrouped, dg)) continue;
+            var dgItems = dayAllGrouped[dg] || [];
+            for (var dgi = 0; dgi < dgItems.length; dgi++) dayNames.push(dgItems[dgi].name);
+          }
+          var dayAllState = dayAllStore.getConsumption(dayAllDate) || {};
+          var dayAllDone = dayNames.length > 0;
+          for (var dgn = 0; dgn < dayNames.length; dgn++) {
+            if (dayAllState[dayNames[dgn]] !== true) dayAllDone = false;
+          }
+          var dayWant = !dayAllDone;
+          var wroteDay = false;
+          if (typeof dayAllStore.getConsumptionState === 'function'
+            && typeof dayAllStore.setConsumptionState === 'function') {
+            try {
+              var nextDoc = dayAllStore.getConsumptionState() || {};
+              var nextDay = {};
+              for (var dk in (nextDoc[dayAllDate] || {})) {
+                if (Object.prototype.hasOwnProperty.call(nextDoc[dayAllDate], dk)) nextDay[dk] = nextDoc[dayAllDate][dk] === true;
+              }
+              for (var dwn = 0; dwn < dayNames.length; dwn++) nextDay[dayNames[dwn]] = dayWant;
+              nextDoc[dayAllDate] = nextDay;
+              dayAllStore.setConsumptionState(nextDoc);
+              wroteDay = true;
+            } catch (_) { wroteDay = false; }
+          }
+          if (!wroteDay) {
+            // Older/partial stores (the panel's own localStorage fallback) only
+            // have the per-item toggle — the same end state, N writes.
+            for (var dwi = 0; dwi < dayNames.length; dwi++) {
+              if ((dayAllState[dayNames[dwi]] === true) !== dayWant) {
+                dayAllStore.toggleConsumption(dayAllDate, dayNames[dwi]);
+              }
+            }
+          }
+          // A tap that cannot be persisted must SAY so: a control that silently
+          // does nothing is indistinguishable from a broken one.
+          var dayAfter = dayAllStore.getConsumption(dayAllDate) || {};
+          var dayLanded = dayNames.length > 0;
+          for (var dcl = 0; dcl < dayNames.length; dcl++) {
+            if ((dayAfter[dayNames[dcl]] === true) !== dayWant) dayLanded = false;
+          }
+          if (!dayLanded && typeof window.globalShowToast === 'function') {
+            try { window.globalShowToast(_t('panel.hydrationNutrition.consumeSaveFailed', 'Could not save the log — storage is unavailable in this browser.'), 'warning'); } catch (_) {}
+          }
+          refresh();
+        }
+        return;
+      }
       // ── Consumption: a whole category in one tap ─────────────────────────
       // The ✓/↺ in a group's header marks every row in that group, or clears
       // them once the group is complete. It toggles only the rows that still
@@ -6781,7 +6869,18 @@ function _packOpenHtml() {
           var itemName = attr.slice('item:'.length);
           var dateISO = _consumeDateIso();
           var store = _consumeStore();
-          if (store) store.toggleConsumption(dateISO, itemName);
+          if (store) {
+            var wasOn = (store.getConsumption(dateISO) || {})[itemName] === true;
+            store.toggleConsumption(dateISO, itemName);
+            // Read back what actually landed: a blocked storage backend makes
+            // `toggleConsumption` a no-op, and a checkbox that silently ignores
+            // the tap is exactly what "the checkboxes aren't working" looks
+            // like. The store is the truth; the tick is only its picture.
+            var nowOn = (store.getConsumption(dateISO) || {})[itemName] === true;
+            if (nowOn === wasOn && typeof window.globalShowToast === 'function') {
+              try { window.globalShowToast(_t('panel.hydrationNutrition.consumeSaveFailed', 'Could not save the log — storage is unavailable in this browser.'), 'warning'); } catch (_) {}
+            }
+          }
           refresh();
         }
         return;
