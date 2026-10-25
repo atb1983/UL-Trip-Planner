@@ -2723,6 +2723,49 @@ async function runTests() {
       'a GATED pack never offers a bulk write over a list the engine has not answered');
 
 
+    // ── The MEALS step (user request) ───────────────────────────────────────
+    // The pack's food rows come from the Hydration & Nutrition planner, and the
+    // card said nothing when that planner held no picks — an unplanned trip read
+    // exactly like a dialed one. It now names the gap and opens the owner.
+    const noMeals = render({ mode: 'recommended', progress: { packed: 2, total: 5 },
+      meals: { planned: false, servings: 0 }, delta: null, canUndo: false, starters: [] });
+    t.assert(noMeals.indexOf('No meals planned yet') !== -1
+      && noMeals.indexOf('data-gpa-plan-meals') !== -1,
+      'an empty meal plan is named, with the door to the planner');
+    // The copy is escaped at this boundary like every other string, hence the
+    // `&amp;` form of the label.
+    t.assert(noMeals.indexOf('Plan meals &amp; water') !== -1,
+      'and the control says what it opens');
+    t.assert(render({ mode: 'recommended', progress: { packed: 2, total: 5 },
+      meals: { planned: true, servings: 3 }, delta: null, canUndo: false, starters: [] })
+      .indexOf('data-gpa-plan-meals') === -1,
+      'a planned trip is not nagged about meals');
+    t.assert(render({ mode: 'recommended', progress: { packed: 2, total: 5 },
+      meals: null, delta: null, canUndo: false, starters: [] })
+      .indexOf('data-gpa-plan-meals') === -1,
+      'an UNKNOWN plan (plugin off, bridges not loaded) says nothing rather than guessing empty');
+    t.assert(render({ mode: 'manual', progress: { packed: 2, total: 5 },
+      meals: { planned: false }, delta: null, canUndo: false, starters: [] })
+      .indexOf('data-gpa-plan-meals') !== -1,
+      'the meals step is not a mode: a manual pack is told about it too');
+
+    // The door opens the FULL planner (the surface that owns meals, batches and
+    // targets) through the canonical route, and the press does not fall through
+    // to the card's own surface.
+    t.assert(/function _openMealsPlanner\(\)[\s\S]{0,400}?globalOpenWidgetFullPanel\('HydrationTracker'\)/.test(adviceSrc),
+      'the shortcut opens the Hydration & Nutrition full modal first');
+    t.assert(/function _openMealsPlanner\(\)[\s\S]{0,900}?globalShowPanel\('hydration-and-nutrition'\)/.test(adviceSrc),
+      'with the panel opener as the pre-load fallback');
+    const mealsWire = (adviceSrc.match(/\[data-gpa-plan-meals\][\s\S]{0,400}?\n  \}/) || [''])[0];
+    t.assert(mealsWire.indexOf('stopPropagation') !== -1 && mealsWire.indexOf('_openMealsPlanner()') !== -1,
+      'the press is wired once, stops the click, and calls the opener');
+    // The MODEL half: the catalogue id, and "planned" covering both ways the
+    // planner can have been used (picks, or rows it already wrote).
+    t.assert(/_isPluginEnabled\('hydrationNutrition'\)/.test(adviceSrc),
+      'the plugin gate asks the catalogue id (a legacy nutrition/hydration pair is not a plugin)');
+    t.assert(/planned: !!brief\.hasPicks \|\| planRows > 0/.test(adviceSrc),
+      'picks OR rows the planner already wrote both count as planned');
+
     // ── The Ultralight SHORTCUT (user request) ──────────────────────────────
     // It replaces the "set it with the chip" punt, and only exists when the host
     // handed over the ONE writer for the mode — the same pair the chip writes
