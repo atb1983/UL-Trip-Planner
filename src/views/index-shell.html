@@ -1913,7 +1913,12 @@
         // under a stable id so `globalShowPanel('hydration-and-nutrition')`
         // resolves here rather than through the WidgetRegistry FullWidget
         // bridge (which would mount the tracker, not the planner).
-        if (window.HydrationAndNutritionTrackerPanel) window.globalRightInspector.registerPanel('hydration-and-nutrition', window.HydrationAndNutritionTrackerPanel);
+        // `collapseTo`: the planner EXPANDS from the dashboard rail's condensed
+        // card, so leaving fullscreen mounts that card again instead of leaving
+        // the full workspace in the 480px drawer. The shell reads the field, so
+        // every doorway into the planner collapses the same way.
+        if (window.HydrationAndNutritionTrackerPanel) window.globalRightInspector.registerPanel('hydration-and-nutrition',
+          Object.assign({ collapseTo: 'hydration-and-nutrition-card' }, window.HydrationAndNutritionTrackerPanel));
         // The DASHBOARD rail's card (user request: the sidebar used to open the
         // full planner in the right column, where it is a workspace squeezed
         // into 380px; the Gear Closet's condensed card is the shape the rail

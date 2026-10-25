@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "383f2a758041e3bc",
+      "dest": "55d3cec20b6b1aa6",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -168,7 +168,7 @@
         "src/services/gearNameKey.mjs": "849e5f6b43b772b5",
         "src/shared/EventImageHelper.mjs": "b1431c0fe6db6fab",
         "src/shell/AppEventBus.mjs": "81d5b2718527c5f0",
-        "src/shell/InspectorSlot.mjs": "71f39a912dc7f2e5",
+        "src/shell/InspectorSlot.mjs": "fe2077c9b8b2acba",
         "src/shell/TripDialedBridge.mjs": "ba1e46f69f996dbd",
         "src/shell/chrome/ChromeMounts.mjs": "0ebec7ba024b83b0",
         "src/shell/chrome/CommandPalette.mjs": "8c7a2be1ccbc703a",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "5522560c7d47a653",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "ed27a27cbf04344c",
+        "src/utils/ver.html": "ece7ed18309880b0",
         "src/views/ActiveTripView.html": "656b84354960b250",
         "src/views/ActiveTripView.mjs": "4e8f403a93b063a1",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -247,7 +247,7 @@
         "src/views/TripDesignerView.html": "94d6fcb11ca08bcb",
         "src/views/active-trip/calculations.mjs": "6629bd1ee81332f8",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
-        "src/views/index-shell.html": "ddedbf5350886017",
+        "src/views/index-shell.html": "dea4fea5645d64bd",
         "src/views/savedLocationView.js": "99f69039052d0176",
         "src/widgets/ids.mjs": "02cc215f096ad02a",
         "src/widgets/widget-catalogue.mjs": "d19171396cfd3ace",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "c41da44b4843bb1c",
+      "dest": "686df2bc4a06857b",
       "inputs": {
         "src/views/Landing.html": "8127dc36b314798f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "7fa03d316bfc73dc",
+      "dest": "343d20503c491bac",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
