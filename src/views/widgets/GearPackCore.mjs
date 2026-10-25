@@ -6375,6 +6375,31 @@ function _scanTripTemps(dayArr, draft) {
       // one: an unpacked plan row has no ghost, and this is the only durable
       // record that the plan — not the user — put it on the checklist.
       if (opts.src === 'plan') _rememberPlanRow(name, opts.icon);
+      // THE ROW'S FILING IS RE-STATED BY ITS PLAN, not only when the placeholder
+      // is created. `cat`/`sub` are written by `_ghostPayload` on CREATION alone,
+      // so a ghost stored with the old meal default ('Cook & Hydration > Food')
+      // kept that filing for ever — a pet row and a water row were both captioned
+      // "(Food)" beside the wrong category in the Packed Items Summary (user
+      // report: Pet Food under Cook & Hydration). The planner re-adds each of its
+      // rows on every refresh, so that same write is the repair — no migration,
+      // and a row the user owns is never touched (only ghosts reach here).
+      if (opts.src === 'plan' && opts.category) {
+        var addGhostKey = _checklistKeyFor(ghosts, name);
+        var addGhost = addGhostKey ? ghosts[addGhostKey] : null;
+        if (addGhost && typeof addGhost === 'object') {
+          var statedCat = _catOfItem({ name: name, category: String(opts.category) });
+          var statedSub = (opts.sub && _ghostSubOwnedBy(statedCat, opts.sub)) ? String(opts.sub) : '';
+          if (statedCat && addGhost.cat !== statedCat) {
+            addGhost.cat = statedCat;
+            result.changed = true;
+          }
+          if ((addGhost.sub || '') !== statedSub) {
+            if (statedSub) addGhost.sub = statedSub;
+            else delete addGhost.sub;
+            result.changed = true;
+          }
+        }
+      }
       if (opts.unpacked) {
         if (state[key] === undefined) setEntry(false);
       } else {

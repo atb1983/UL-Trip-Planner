@@ -8086,10 +8086,18 @@ function _gpRunPackAll(names, opts) {
         // Category/sub follow the row the caller is naming when it states them
         // (a plan's Water Carry and Electrolyte Tabs are not "Food"), and fall
         // back to the meal row's own filing when it does not.
+        //
+        // The fallback is CATEGORY-AWARE on purpose: a sub that belongs to
+        // another category re-files the row (the taxonomy resolves a
+        // cross-category sub in the sub's favour), so 'Food' alongside a
+        // Companion row is not a harmless default — it is the reason a Pet Food
+        // placeholder was listed under Cook & Hydration (user report).
+        var wantCat = String(o.category || 'Cook & Hydration');
+        var wantSub = String(o.sub || (wantCat === 'Cook & Hydration' ? 'Food' : ''));
         var res = gearPackChecklistMutation('add', {
           name: name,
-          category: String(o.category || 'Cook & Hydration'),
-          sub: String(o.sub || 'Food'),
+          category: wantCat,
+          sub: wantSub,
           weight: grams,
           unpacked: true,
           ghost: true,
