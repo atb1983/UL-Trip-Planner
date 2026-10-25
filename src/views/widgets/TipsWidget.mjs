@@ -103,6 +103,21 @@
     return a;
   }
 
+  // ONE rotation per page session, not one per mount.
+  //
+  // The dashboard mounts its widget grid several times while the first screen
+  // settles (profile swap, reconcile passes, hero hydration), and each mount
+  // rebuilt the card from a fresh shuffle — so the visible tip changed on every
+  // pass and the card appeared to race through the pool on load (user report:
+  // "when loading the first time this widget gets updated many times, so I see
+  // tips changing very fast"). A re-mount now RESUMES the tip that is on screen
+  // (its key survives a reshuffle, and the rotation interval is the only thing
+  // that advances it). A page revisited much later is a new reading of "today's
+  // tips", so the pool is reshuffled once that window has passed.
+  var TIPS_RESUME_MS = 30000;
+  var _rotation = null; // { key: tipKey, ts: mountTime }
+
+
   function mountTipsWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -119,8 +134,17 @@
     var ctx = resolveTipsContext();
     var tips = getRelevantTips(ctx);
     tips = _shuffle(tips);
+    // Resume the tip already on screen when this is a re-mount of the same
+    // screen (see _rotation): the card must not change its mind about which tip
+    // is showing just because the grid re-rendered underneath it.
+    var resumeIdx = 0;
+    if (_rotation && _rotation.key && (Date.now() - _rotation.ts) < TIPS_RESUME_MS) {
+      for (var ri = 0; ri < tips.length; ri++) {
+        if (tips[ri] && tips[ri].key === _rotation.key) { resumeIdx = ri; break; }
+      }
+    }
 
-    var currentIdx = 0;
+    var currentIdx = resumeIdx;
     var intervalId = null;
     var paused = false;
 
@@ -135,6 +159,13 @@
       idx = ((idx % tips.length) + tips.length) % tips.length;
       currentIdx = idx;
       var tip = tips[idx];
+      // Remembered for the next mount (stamped only when the tip CHANGES, so
+      // the resume window measures how long this tip has been on screen: a
+      // screen re-rendered a second later resumes it, a page revisited minutes
+      // later starts from a fresh shuffle).
+      if (tip && tip.key && (!_rotation || _rotation.key !== tip.key)) {
+        _rotation = { key: tip.key, ts: Date.now() };
+      }
       var txt = tipText(tip, locale, dict);
       if (emojiEl) emojiEl.textContent = tip.emoji;
       if (titleEl) titleEl.textContent = txt.title;
@@ -147,7 +178,7 @@
       if (!paused) showTip(currentIdx + 1);
     }
 
-    showTip(0);
+    showTip(currentIdx);
     intervalId = setInterval(nextTip, 8000);
 
     if (cardEl) {
