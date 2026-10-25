@@ -831,6 +831,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.needsKcal': 'Total kcal',
     'panel.hydrationNutrition.needsTabs': 'Electrolyte tabs',
     'panel.hydrationNutrition.needsFood': 'Food to pack',
+    // The four hero pills state TRIP totals (all people + pets combined), not
+    // per-person amounts — a companion caption makes that explicit so nobody
+    // reads "8.8 L" as "8.8 L each".
+    'panel.hydrationNutrition.totalsCaption': 'Trip totals · all people + pets',
+    'panel.hydrationNutrition.petWater': 'Pet water',
+    'panel.hydrationNutrition.petFood': 'Pet food',
     // The no-trip footer: the panel has nothing to plan, so it hands the user
     // to the Trip Designer instead of widening an empty sheet.
     // Meal library + details + the add/edit dialog (the panel's CRUD surface).
@@ -8924,6 +8930,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.needsKcal': 'Kcal totales',
     'panel.hydrationNutrition.needsTabs': 'Pastillas de electrolitos',
     'panel.hydrationNutrition.needsFood': 'Comida para llevar',
+    'panel.hydrationNutrition.totalsCaption': 'Totales del viaje · todas las personas + mascotas',
+    'panel.hydrationNutrition.petWater': 'Agua de la mascota',
+    'panel.hydrationNutrition.petFood': 'Comida de la mascota',
     'panel.hydrationNutrition.title': 'Hidratación y nutrición',
     'panel.hydrationNutrition.subtitle': 'Planificador de Hidratación & Nutrición',
     'panel.hydrationNutrition.addMeal': 'Añadir comida',
