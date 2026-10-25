@@ -2,51 +2,6 @@
 STATUS LEGEND: ✅ DONE = shipped and verified · ⚠️ PARTLY DONE = the named part shipped, the rest is open · ⬜ OPEN = not started.
 Each bullet keeps the original request text (including the pasted markup the report quoted).
 
-- <span class="td-env-wx-main">
-          <span class="td-env-wx-temp" data-bind="env-temp-now" data-grad="temp" style="--gx: #ffffff;">15–22°C</span>
-          <span class="td-env-wx-feel" data-bind="env-feel">feels like 13°C</span>
-          <!-- Wind + rain, revealed under the temperature on card hover. NOT
-               inline on the right: the pair competed with the reading. -->
-          <span class="td-env-wx-metrics">
-            <span class="td-env-wx-tile">
-              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h9a3 3 0 1 0-3-3"></path><path d="M3 12h13a3 3 0 1 1-3 3"></path><path d="M3 16h6"></path></svg></span>
-              <span class="td-env-wx-tile-body">
-                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
-                <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind" data-wind-deg="90" style="--wind-deg: 90deg; --gx: #6ee7b7;" title="8 km/h · 90°" data-grad="wind">8 km/h</span>
-              </span>
-            </span>
-            <span class="td-env-wx-tile">
-              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path><path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg></span>
-              <span class="td-env-wx-tile-body">
-                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
-                <span class="td-env-wx-tile-val" data-bind="env-rain" data-grad="rain" style="--gx: #93c5fd;">0%</span>
-              </span>
-            </span>
-          </span>
-        </span> we heed to show the gusts as well.
 
-- <div class="gp-item gp-item-missing" data-gp-item="Food Rations 0.38kg" style="--gp-layer-color:#f472b6"><span class="gp-layer-strip" data-gp-layer="food"></span><span class="gp-thumb">🍫</span><div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb="" aria-label="Pack Food Rations 0.38kg"></div><div class="gp-info"><span class="gp-name"><span class="gp-name-txt">Food Rations 0.38kg</span> <span class="gp-badge gp-badge-missing" title="Packed as a placeholder. Add it to the closet to make it real."><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span></span><span class="gp-sub">Food</span></div><span class="gp-worn-toggle gp-worn-toggle--cons" data-gp-worn="Food Rations 0.38kg" title="Counts As: Consumable — click to change">🍵 Consumable</span><span class="gp-weight" data-gp-wt-name="Food Rations 0.38kg" data-gp-wt="380">380 g</span><div class="gp-detail-pop detail-hover gid-pop" hidden=""><div class="dh-head"><div class="dt">Food Rations 0.38kg</div><button type="button" class="dh-close gp-dp-close" data-gp-detail-close="" aria-label="Close details">✕</button></div><div class="dh-photo" aria-hidden="true">🍫</div><div class="dh-badges"><span class="gp-badge gp-badge-missing" title="Packed as a placeholder. Add it to the closet to make it real."><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span></div><div class="dh-temp"><span class="dh-temp-bar" style="background:linear-gradient(90deg,#fca5a5,#d8b4fe,#c4b5fd,#a5b4fc,#67e8f9,#5eead4,#fcd34d,#fb923c);" aria-hidden="true"></span><span class="dh-temp-lbl">🌡️ Any temp</span></div><div class="dh-meta dm gp-dp-meta"><div class="gid-tax"><span class="gid-badge gid-badge-cat" style="color:#f472b6;background:rgba(244,114,182,0.12);border-color:rgba(244,114,182,0.35);">🍳 Cook &amp; Hydration</span><span class="gid-badge gid-badge-sub" style="color:#f472b6;background:rgba(244,114,182,0.1);border-color:rgba(244,114,182,0.3);">🥣 Food</span><span class="gid-badge gid-badge-counts-as gp-worn-toggle--cons" title="Counts As: Consumable">🍵 Consumable</span></div><div class="gid-meta-row"><span class="gid-meta-left"></span><span class="gid-wt">380 g</span></div></div><button type="button" class="dh-detail-btn" data-gp-detail-full="Food Rations 0.38kg">📋 Full Details</button><div class="dla gp-dp-actions"><button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="Food Rations 0.38kg">🔄 Swap</button><button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">+ Add to Closet</button><button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="Food Rations 0.38kg">✕ Remove</button></div></div></div> remove this. it is not need it
-- <div class="pref-tile-desc">preferences.plugins.desc.hydrationNutrition</div> translate this
-- <div class="pref-tile-top">
-          <div class="pref-tile-icon"><img class="pref-plugin-icon-img" src="assets/svg/plugins/travel%20tips.svg" alt="" aria-hidden="true" draggable="false"></div>
-          <div class="pref-tile-body">
-            <div class="pref-tile-title">
-              <span class="pref-tile-name">Travel Helper</span>
-              <span class="pref-tile-badge pref-tile-badge--basic">BASIC</span>
-            </div>
-            <div class="pref-tile-desc">Rotating tips for the dashboard, plus condition-aware trail advice and in-trip emergency guidance.</div>
-            <div class="pref-dep-chips"><span class="pref-dep-chip" title="2 widgets"><span class="pref-dep-chip-ico">🧩</span><span class="pref-dep-chip-n">2</span></span><span class="pref-dep-chip" title="1 sidebar"><span class="pref-dep-chip-ico">📌</span><span class="pref-dep-chip-n">1</span></span></div>
-          </div>
-          <button type="button" role="switch" data-plugin-id="travelHelper" data-plugin-tier="basic" aria-checked="true" class="pref-switch pref-tile-switch"></button>
-          <span class="pref-chevron pref-chevron--inline" aria-hidden="true"></span>
-        </div>. the icon should be the SOS icon 
-- <div class="pref-tile-desc">preferences.plugins.desc.calendar</div> translate this
-- remove <div class="htfp-pack-sync"><div class="htfp-pack-ico" aria-hidden="true">🎒</div><div class="htfp-pack-main"><div class="htfp-pack-title">Gear Pack sync</div><div class="htfp-pack-rows">Water Carry 0.7L · Food Rations 0.19kg · Electrolyte Tabs x2 · Pet Water 0.1L · Pet Food 0.03kg</div><button type="button" class="htfp-pack-action" data-htfp-open-gear="" aria-label="Open the Gear Pack" title="Open the Gear Pack">🎒 Already added · 5 of 5 packed</button></div><button type="button" class="htfp-pack-chip ok" data-htfp-pack-mode="" aria-pressed="true" title="Gear Pack sync mode — click to switch between AUTO (keeps the checklist in sync) and MANUAL (add it yourself)" aria-label="Gear Pack sync mode — click to switch between AUTO (keeps the checklist in sync) and MANUAL (add it yourself)">AUTO</button></div> it is not needed. remove this too: <div class="htfp-packmath" role="region" aria-label="Packing math"><div class="htfp-section-label"><span>🧺 Packing math</span><strong>estimates</strong></div><div class="htfp-packmath-rows"><div class="htfp-pm-cell"><div class="htfp-pm-val">700 g</div><div class="htfp-pm-lbl">Food (packed)</div></div><div class="htfp-pm-cell"><div class="htfp-pm-val">8 g</div><div class="htfp-pm-lbl">Fuel</div></div><div class="htfp-pm-cell"><div class="htfp-pm-val">100 g</div><div class="htfp-pm-lbl">Canister to buy</div></div></div><div class="htfp-packmath-note">Estimates from packed-food density and fuel per boil — your meals and stove will differ.</div></div>
+
 - 
-
-
-
-
-
-
-
