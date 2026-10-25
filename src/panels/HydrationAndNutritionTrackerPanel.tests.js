@@ -5927,10 +5927,21 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const at = (needle) => card.indexOf(needle);
     t.assert(at('hnp-consume-daybar') !== -1 && at('hnp-consume-donut') !== -1,
       'it opens with the day and the day’s progress, before anything else');
+    // The export moved INTO the hero (user request): it is the day's action,
+    // not a footer under the fourth category. Order is still day → hero →
+    // categories, with the export and Mark all inside the hero.
     t.assert(at('hnp-consume-daybar') < at('hnp-consume-hero') &&
-      at('hnp-consume-hero') < at('data-hnp-consume-group="meals"') &&
-      at('data-hnp-consume-group="meals"') < at('data-hnp-export-consumption-pdf'),
-      'the order is day → progress → categories → export');
+      at('hnp-consume-hero') < at('data-hnp-consume-group="meals"'),
+      'the order is day → progress → categories');
+    const heroAt = at('hnp-consume-hero');
+    const heroEnd = at('data-hnp-consume-group="meals"') === -1 ? card.length : at('data-hnp-consume-group="meals"');
+    const hero = card.slice(heroAt, heroEnd);
+    t.assert(hero.indexOf('data-hnp-export-consumption-pdf') !== -1,
+      'the export button lives inside .hnp-consume-hero');
+    t.assert(hero.indexOf('data-hnp-consume-all-day') !== -1,
+      'and so does the day’s Mark all control');
+    t.assert(card.indexOf('hnp-consume-foot') === -1,
+      'the footer strip under the categories is gone — nothing repeats the day’s actions below them');
     // Three days in the draft, so the chip must say which of them this is.
     t.assert(card.indexOf('Day 1 of 3') !== -1,
       'the day chip states the trip’s own day, not a placeholder');
@@ -6056,6 +6067,126 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     (slot._listeners.click || []).slice().forEach((fn) => fn(press));
     t.assert(toggles.length === 1,
       'one press toggles the item once, not once per mount (got ' + toggles.length + ')');
+  });
+
+  // ── Mark the whole day in one press ─────────────────────────────────────
+  tester.group('the day’s Mark all logs every category at once, and turns into Clear all', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
+      { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, _hydKey: 'petWater', weightType: 'consumable' },
+      { name: 'Food Rations 0.59kg', item: 'Food Rations', weight: 590, _hydKey: 'food', weightType: 'consumable' },
+      { name: 'Electrolyte Tabs x4', item: 'Electrolyte Tabs', weight: 40, _hydKey: 'electrolytes', weightType: 'consumable' },
+    ];
+    const todayISO = (() => {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    })();
+    const draftStorage = {
+      [DRAFT_KEY]: JSON.stringify({ startDate: todayISO + 'T06:00', durationDays: 1, originName: 'Boulder', activity: 'hike' }),
+    };
+
+    // An in-memory store with the REAL contract: get / getState / setState /
+    // toggle. `writes` counts persists so the test can prove the day is ONE
+    // write, not one per row.
+    function mkStore(seed) {
+      const doc = seed ? JSON.parse(JSON.stringify(seed)) : {};
+      const writes = { setState: 0, toggle: 0 };
+      return {
+        writes,
+        doc,
+        getConsumption(dateISO) { return (doc[dateISO] && typeof doc[dateISO] === 'object') ? Object.assign({}, doc[dateISO]) : {}; },
+        getConsumptionState() { return JSON.parse(JSON.stringify(doc)); },
+        setConsumptionState(next) { writes.setState++; Object.keys(doc).forEach((k) => delete doc[k]); Object.assign(doc, next || {}); return doc; },
+        toggleConsumption(dateISO, name) { writes.toggle++; doc[dateISO] = doc[dateISO] || {}; doc[dateISO][name] = doc[dateISO][name] !== true; return doc[dateISO][name]; },
+        getConsumptionCount(dateISO) { return { consumed: 0, total: 0 }; },
+      };
+    }
+
+    function mountWith(store) {
+      const slot = mkRenderSlot();
+      const panel = loadPanel({
+        storage: Object.assign({}, draftStorage),
+        bridges: {
+          MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; } }),
+          MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), {
+            deriveHydrationRows() { return ROWS.slice(); },
+          }),
+          hnpConsumptionStore: store,
+          globalIsPluginEnabled() { return true; },
+        },
+      });
+      panel.api.mount(slot);
+      return { api: panel.api, win: panel.win, slot: slot };
+    }
+
+    // 1. Empty day: the hero carries Mark all, named for the day it acts on.
+    const store = mkStore();
+    const run1 = mountWith(store);
+    const card1 = (() => {
+      const html = run1.api.getContent();
+      const at = html.indexOf('hnp-card--consumption');
+      return at === -1 ? '' : html.slice(at);
+    })();
+    t.assert(/data-hnp-consume-all-day="1"/.test(card1),
+      'the consumption hero carries the day’s Mark all control');
+    t.assert(card1.indexOf('aria-label="Mark all 5 items for this day as consumed"') !== -1,
+      'its accessible name states the day and the count (got: ' +
+        ((card1.match(/data-hnp-consume-all-day="1"[^>]*/) || [''])[0]) + ')');
+    t.assert(/data-hnp-consume-all-day="1"[\s\S]{0,200}Mark all</.test(card1),
+      'and the visible label says Mark all');
+
+    // 2. One press logs every item in every category, in ONE persist.
+    clickAttr(run1.slot, '[data-hnp-consume-all-day]', 'data-hnp-consume-all-day', '1');
+    const day = store.doc[todayISO] || {};
+    const names = ['Water Carry 2.8L', 'Pet Water 0.6L', 'Food Rations 0.59kg', 'Electrolyte Tabs x4', 'Oats & nuts'];
+    t.assert(names.every((n) => day[n] === true),
+      'every row of the day is consumed (got ' + JSON.stringify(day) + ')');
+    t.assert(store.writes.setState === 1 && store.writes.toggle === 0,
+      'written once through the batch seam, not once per row (setState ' + store.writes.setState +
+        ', toggle ' + store.writes.toggle + ')');
+
+    // 3. A complete day flips the control into Clear all (↺ + its own name).
+    const card2 = (() => {
+      const html = run1.api.getContent();
+      const at = html.indexOf('hnp-card--consumption');
+      return at === -1 ? '' : html.slice(at);
+    })();
+    t.assert(/hnp-consume-markall is-all/.test(card2) && card2.indexOf('↺') !== -1,
+      'the button turns into the undo (↺) once the day is complete');
+    t.assert(/data-hnp-consume-all-day="1" aria-label="Clear every item logged today"/.test(card2),
+      'and announces Clear, the action the next press takes');
+
+    // 4. Pressing it again clears the day.
+    clickAttr(run1.slot, '[data-hnp-consume-all-day]', 'data-hnp-consume-all-day', '1');
+    const cleared = store.doc[todayISO] || {};
+    t.assert(names.every((n) => cleared[n] === false),
+      'a complete day clears in the same one press (got ' + JSON.stringify(cleared) + ')');
+
+    // 5. A store whose write does not land still tells the user, instead of the
+    //    control silently doing nothing (the shape a broken checkbox takes).
+    const deadStore = mkStore();
+    deadStore.setConsumptionState = function () { return {}; };
+    deadStore.toggleConsumption = function () { return undefined; };
+    const toasts = [];
+    const run2Slot = mkRenderSlot();
+    const run2 = loadPanel({
+      storage: Object.assign({}, draftStorage),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), {
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        hnpConsumptionStore: deadStore,
+        globalIsPluginEnabled() { return true; },
+        globalShowToast(msg) { toasts.push(msg); },
+      },
+    });
+    run2.api.mount(run2Slot);
+    clickAttr(run2Slot, '[data-hnp-consume-all-day]', 'data-hnp-consume-all-day', '1');
+    t.assert(toasts.some((m) => /Could not save the log/.test(String(m))),
+      'a tap the store cannot persist says so (got ' + JSON.stringify(toasts) + ')');
   });
 
   process.exit(tester.report() ? 0 : 1);

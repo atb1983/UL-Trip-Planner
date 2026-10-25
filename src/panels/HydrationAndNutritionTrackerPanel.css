@@ -1050,9 +1050,19 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-consume-donut::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,.72))}
 .hnp-consume-donut-val{position:relative;z-index:1;font:800 12px/1 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-.01em}
 .hnp-consume-donut-val i{font-style:normal;font-size:8px;opacity:.7;margin-left:1px}
-.hnp-consume-hero-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hnp-consume-hero-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
 .hnp-consume-count{font:800 11.5px/1.35 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-consume-hero-note{font:600 10px/1.4 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b)}
+/* The day's two actions live in the hero (user request): Mark all + Export.
+   They belong to the whole day the hero states, and they wrap under the copy
+   when the card is narrow instead of pushing the donut and the count aside. */
+.hnp-consume-hero-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.hnp-consume-markall.is-all{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
+@media (max-width:520px){
+  .hnp-consume-hero{flex-wrap:wrap}
+  .hnp-consume-hero-actions{flex:1 1 100%;margin-left:0;justify-content:flex-start}
+  .hnp-consume-hero-actions .hnp-btn{flex:1 1 auto;justify-content:center}
+}
 
 .hnp-consumption-group{margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.16)}
 .hnp-consume-hero+.hnp-consumption-group{margin-top:0;padding-top:0;border-top:0}
@@ -1093,15 +1103,13 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-consume-emoji:hover{filter:drop-shadow(0 0 2px rgba(56,189,248,.5))}
 .hnp-consume-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
 .hnp-consume-state{flex:0 0 auto;padding:2px 6px;border-radius:99px;background:rgba(52,211,153,.16);color:#a7f3d0;font:800 8.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.03em;white-space:nowrap}
-.hnp-consume-foot{display:flex;justify-content:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.16)}
 /* A wide sheet gets TWO lanes of categories: four lists stretched across
    1240px are four bands of empty space, with each group's count and ✓ parked a
-   screen away from the rows they belong to. The day, the ring and the export
-   keep the full width above and below them. */
+   screen away from the rows they belong to. The day bar and the hero (ring,
+   count, Mark all, Export) keep the full width above them. */
 @container hnp (min-width:820px){
   .hnp-card--consumption .hnp-card-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 22px;align-items:start}
-  .hnp-consume-daybar,.hnp-consume-hero,.hnp-consume-foot{grid-column:1 / -1}
+  .hnp-consume-daybar,.hnp-consume-hero{grid-column:1 / -1}
   .hnp-consumption-group{margin-top:0;padding-top:0;border-top:0}
-  .hnp-consume-foot{margin-top:0}
 }
 
