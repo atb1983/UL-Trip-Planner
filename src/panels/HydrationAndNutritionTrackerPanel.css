@@ -54,6 +54,9 @@
    so the group says so once instead of each pill repeating it. Quiet enough to
    stay a caption (tertiary, small, tracked) — the numbers are still the content. */
 .hnp .hnp-hero .hnp-hero-stats-label{margin-top:6px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
+/* One line under "Recommendation": states that the four pills are TRIP totals
+   (all people + pets combined), not per-person amounts. */
+.hnp .hnp-hero .hnp-hero-totals-caption{margin-top:1px;color:var(--text-secondary,#94a3b8);font-size:10px;line-height:1.3}
 .hnp .hnp-hero .hnp-hero-stats{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:1px;font-size:11px;color:var(--text-secondary,#94a3b8)}
 .hnp .hnp-hero .hnp-hero-stat{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);line-height:normal;white-space:nowrap}
 .hnp .hnp-hero .hnp-hero-stat strong{font-family:Sora,Inter,sans-serif;font-weight:850;color:var(--panel-hero-tint,#38bdf8)}

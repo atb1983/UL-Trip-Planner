@@ -1776,6 +1776,9 @@
     var kcal = scen ? Math.round(Number(scen.totalCalories || 0)).toLocaleString() : '—';
     var tabs = scen ? String(scen.electrolytes || 0) : '—';
     var food = scen ? Number(scen.foodKg || 0).toFixed(2) + ' kg' : '—';
+    var petWater = scen && scen.petWater ? Number(scen.petWater).toFixed(1) + ' L' : null;
+    var petFood = scen && scen.petCalories ? Math.round(Number(scen.petCalories)) + ' kcal' : null;
+    var hasPets = scen && Array.isArray(scen.pets) && scen.pets.length > 0;
     var h = '<div class="hnp-hero panel-hero-tinted panel-hero-tint--cyan">' +
       '<div class="hnp-hero-ico" aria-hidden="true">' +
         '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
@@ -1789,13 +1792,18 @@
         // out when the engine has no scenario to recommend from — a label over
         // four dashes would claim a recommendation nobody computed.
         (scen
-          ? '<div class="hnp-hero-stats-label">' + _esc(_t('panel.hydrationNutrition.recommendation', 'Recommendation')) + '</div>'
+          ? '<div class="hnp-hero-stats-label">' + _esc(_t('panel.hydrationNutrition.recommendation', 'Recommendation')) + '</div>' +
+            '<div class="hnp-hero-totals-caption">' + _esc(_t('panel.hydrationNutrition.totalsCaption', 'Trip totals · all people + pets')) + '</div>'
           : '') +
         '<div class="hnp-hero-stats">' +
           _heroStat('💧', water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
           _heroStat('🔥', kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
           _heroStat('⚡️', tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
           _heroStat('🥣', food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
+          // Pet companion pills — only when the trip has pets, so the numbers
+          // don't read as "extra baggage" on a human-only trip.
+          (hasPets && petWater ? _heroStat('🐕', petWater, _t('panel.hydrationNutrition.petWater', 'Pet water')) : '') +
+          (hasPets && petFood ? _heroStat('🦴', petFood, _t('panel.hydrationNutrition.petFood', 'Pet food')) : '') +
         '</div>' +
       '</div>' +
       // The two surfaces this panel shares its subject with: the library it
