@@ -5724,5 +5724,118 @@ tester.group('meals export as JSON or CSV, and CSV imports back', (t) => {
       'and it carries the whole reference: cold soak, hot cooking and the fire rule');
   });
 
+  // ── The consumption card ─────────────────────────────────────────────────
+  tester.group('the consumption card reads as a day, not as two copies of one list', (t) => {
+    // User request: "improve this. you can improve the order and everything you
+    // need. make it very visual as well". What the card used to do: list the
+    // groups, then list the same four categories AGAIN as four progress bars,
+    // then a totals line that counted the store's keys (including keys left by
+    // an older plan) instead of the day's items, then a date nav, then the
+    // export — and it printed a hardcoded "Day 1 of 1" on every trip, however
+    // many days that trip had.
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+      '-' + String(d.getDate()).padStart(2, '0');
+    const todayISO = iso(new Date());
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
+      { name: 'Electrolyte Tabs x3', item: 'Electrolyte Tabs', weight: 15, _hydKey: 'electrolytes', weightType: 'consumable' },
+      { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, _hydKey: 'petWater', weightType: 'consumable' },
+      { name: 'Food Rations 0.59kg', item: 'Food Rations', weight: 590, _hydKey: 'food', weightType: 'consumable' },
+    ];
+    const storage = {};
+    storage[DRAFT_KEY] = JSON.stringify({
+      startDate: todayISO + 'T06:00', durationDays: 3, originName: 'Boulder', activity: 'hike',
+    });
+    // One water row is already logged for today, so the card has a done row and
+    // an open one to render differently.
+    storage['td_hnp_consumption_state'] = JSON.stringify({ [todayISO]: { 'Water Carry 2.8L': true } });
+    const scenario = Object.assign(scenarioBridge(), {
+      deriveHydrationRows() { return ROWS.slice(); },
+    });
+    const { api, win } = loadPanel({
+      storage,
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    const slot = mkRenderSlot();
+    api.mount(slot);
+    const cardAt = slot._html.indexOf('hnp-card--consumption');
+    const card = cardAt === -1 ? '' : slot._html.slice(cardAt);
+
+    t.assert(card !== '', 'the trip renders a consumption card');
+    const at = (needle) => card.indexOf(needle);
+    t.assert(at('hnp-consume-daybar') !== -1 && at('hnp-consume-donut') !== -1,
+      'it opens with the day and the day’s progress, before anything else');
+    t.assert(at('hnp-consume-daybar') < at('hnp-consume-hero') &&
+      at('hnp-consume-hero') < at('data-hnp-consume-group="meals"') &&
+      at('data-hnp-consume-group="meals"') < at('data-hnp-export-consumption-pdf'),
+      'the order is day → progress → categories → export');
+    // Three days in the draft, so the chip must say which of them this is.
+    t.assert(card.indexOf('Day 1 of 3') !== -1,
+      'the day chip states the trip’s own day, not a placeholder');
+    t.assert(card.indexOf('Day 1 of 1') === -1,
+      'and never the hardcoded “Day 1 of 1” a four-day walk used to read');
+    // 1 logged of 5 items (4 pack rows + 1 picked meal) = 20%.
+    t.assert(card.indexOf('--hnp-done:20') !== -1 && card.indexOf('>20<i>%</i>') !== -1,
+      'the ring is set from the day’s real share');
+    t.assert(card.indexOf('1 of 5 items consumed today') !== -1,
+      'and the sentence beside it counts the day’s items, not the store’s keys');
+
+    // ONE section per category: the bars used to repeat all four below the list.
+    t.assert((card.match(/data-hnp-consume-group=/g) || []).length === 4,
+      'each category appears exactly once');
+    t.assert(card.indexOf('hnp-consume-bar') === -1,
+      'the duplicate bars block is gone');
+
+    const waterAt = at('data-hnp-consume-group="water"');
+    const foodAt = at('data-hnp-consume-group="food"');
+    const elecAt = at('data-hnp-consume-group="electrolytes"');
+    const water = card.slice(waterAt, foodAt === -1 ? elecAt : foodAt);
+    t.assert(water.indexOf('<b>1</b>/2') !== -1,
+      'a group states its own count in its header (water 1/2)');
+    t.assert(water.indexOf('Water Carry 2.8L') !== -1 && water.indexOf('Pet Water 0.6L') !== -1,
+      'and the pet row is grouped with the trip’s water');
+    t.assert(water.indexOf('hnp-consume-track-fill') !== -1,
+      'each group carries its own progress rule');
+
+    // Rows: a drawn check, an emoji fallback, and the state only when logged.
+    t.assert(card.indexOf('hnp-consume-check') !== -1 && card.indexOf('☐') === -1,
+      'the tick is drawn, not a ☐ glyph');
+    t.assert(card.indexOf('<span class="hnp-consume-emoji" aria-hidden="true">💧</span>') !== -1,
+      'a pack row without an icon falls back to its category’s emoji');
+    t.assert((card.match(/hnp-consume-state/g) || []).length === 1,
+      'only the logged row wears a state chip — no four “Not … today” lines');
+    t.assert(/class="hnp-consumption-item is-done" data-hnp-consume-item="Water Carry 2.8L"/.test(card),
+      'and that row is marked done');
+    t.assert(card.indexOf('aria-label="Mark Water Carry 2.8L as not consumed today"') !== -1,
+      'the logged row announces the action it takes (un-log it)');
+    t.assert(card.indexOf('aria-label="Mark Food Rations 0.59kg consumed today"') !== -1,
+      'an open row announces its own action');
+    // The meal keeps its own emoji and is never misfiled by its name.
+    t.assert(/data-hnp-consume-group="meals"[\s\S]*?Oats &amp; nuts/.test(card),
+      'a picked meal sits in Meals, whatever its name says');
+
+    // The group shortcut writes through the ONE store. The repaint goes to the
+    // panel's root (`refresh` re-renders `[data-hnp]`), so the state is read
+    // from the store the panel wrote to, not from mount-time markup.
+    const dayState = () => JSON.parse(win.localStorage.getItem('td_hnp_consumption_state'))[todayISO];
+    clickAttr(slot, '[data-hnp-consume-all]', 'data-hnp-consume-all', 'water');
+    const afterAll = dayState();
+    t.assert(afterAll['Water Carry 2.8L'] === true && afterAll['Pet Water 0.6L'] === true,
+      'the group’s ✓ logs every row in it');
+    t.assert(/data-hnp-consume-group="water"[\s\S]*?hnp-consume-all is-all/.test(api.getContent()),
+      'and the button turns into the undo (↺) once the group is complete');
+    clickAttr(slot, '[data-hnp-consume-all]', 'data-hnp-consume-all', 'water');
+    const afterUndo = dayState();
+    t.assert(afterUndo['Water Carry 2.8L'] !== true && afterUndo['Pet Water 0.6L'] !== true,
+      'a second press clears the group instead of leaving it half-done');
+    t.assert(afterUndo['Food Rations 0.59kg'] !== true,
+      'and it never touches another group');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

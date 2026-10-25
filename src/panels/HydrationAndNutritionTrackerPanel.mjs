@@ -1871,8 +1871,13 @@
 
   /** The consumable item names for the current trip/day — derived pack rows
    *  (water, food, electrolytes, pet water, pet food) plus the picked meals.
-   *  This is the single list the checkboxes render from; the store holds the
-   *  boolean per item per day. Returns {name, icon, isMeal} objects. */
+   *  This is the single list the card renders from; the store holds the boolean
+   *  per item per day. Returns {name, icon, isMeal} objects.
+   *
+   *  The list is NOT sorted here: which category a row belongs to is
+   *  `_consumeCategoryOf`, and the card renders one section per category in its
+   *  own order. A second ordering pass in this function only decided the order
+   *  of rows inside a section that no longer exists. */
   function _consumeItems(dateISO) {
     var items = [];
     var seen = {};
@@ -1893,121 +1898,210 @@
       var mn = String(_mealDisplayName(meal));
       if (!seen[mn]) { seen[mn] = true; items.push({ name: mn, icon: meal.icon || '', isMeal: true }); }
     }
-    // Category order: meals first (plan meals), then water/food/electrolytes,
-    // then pet rows — matching the mockup's group order.
-    var ordered = [];
-    var rest = [];
-    for (var k = 0; k < items.length; k++) {
-      var item = items[k];
-      var name = item.name;
-      var lower = name.toLowerCase();
-      if (lower.indexOf('water') !== -1 || lower.indexOf('food') !== -1 ||
-          lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1 ||
-          lower.indexOf('pet') !== -1) rest.push(item);
-      else ordered.push(item);
-    }
-    return ordered.concat(rest);
+    return items;
   }
 
-  /** One category's consumption list HTML: the category header, then one
-   *  toggle per item with aria-pressed reflecting the stored boolean.
-   *  Meal items carry an emoji icon and a data-hnp-select for tap-to-detail. */
-  function _consumeCategoryHtml(cat, dateISO) {
-    var items = _consumeItems(dateISO);
-    // Filter items to this category by keyword match on the name.
-    var catItems = items.filter(function (item) {
-      var name = item.name;
-      var lower = name.toLowerCase();
-      if (cat.key === 'meals') return lower.indexOf('water') === -1 &&
-        lower.indexOf('food') === -1 && lower.indexOf('electrolyte') === -1 &&
-        lower.indexOf('tab') === -1 && lower.indexOf('pet') === -1;
-      if (cat.key === 'water') return lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1;
-      if (cat.key === 'food') return lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1;
-      if (cat.key === 'electrolytes') return lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1;
-      return false;
-    });
-    if (!catItems.length) return '';
-    var store = _consumeStore();
-    var state = store ? store.getConsumption(dateISO) : {};
+  /** The emoji a category wears, and the one its rows fall back to. A meal
+   *  brings its own icon; a pack row has only its name, so without this a
+   *  water or ration row is a bare checkbox with nothing to recognise it by. */
+  var _CONSUME_ICON = { meals: '🍱', water: '💧', food: '🥫', electrolytes: '⚡' };
+
+  /** Which category a consumable belongs to — ONE classifier for the groups,
+   *  the progress rules and the printed log. It used to be a keyword test
+   *  copied into all three, so a picked meal whose name mentioned "food" was
+   *  listed as a ration by one copy and as a meal by another. A planned meal is
+   *  a meal whatever its name says; a pack row is classified by what it is
+   *  called (electrolytes before water/food: "Electrolyte Tabs" is neither). */
+  function _consumeCategoryOf(item) {
+    if (item && item.isMeal) return 'meals';
+    var lower = String((item && item.name) || '').toLowerCase();
+    if (lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1) return 'electrolytes';
+    if (lower.indexOf('water') !== -1) return 'water';
+    if (lower.indexOf('food') !== -1) return 'food';
+    return 'meals';
+  }
+
+  /** The trip's calendar window, for the day chip.
+   *
+   *  The card used to print a hardcoded "Day 1 of 1" on every trip, so a
+   *  four-day walk never told the reader which day they were logging. The
+   *  window comes from the draft's own dates: `durationDays` is the designer's
+   *  field and wins when there is no `endDate`. Null when the draft has no
+   *  start date — the card then names the date instead of inventing a day
+   *  number. */
+  function _consumeTripWindow() {
+    var d = _draft() || {};
+    var startISO = String(d.startDate || d.endDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startISO)) return null;
+    var days = Math.round(Number(d.durationDays) || 0);
+    var endISO = String(d.endDate || '').slice(0, 10);
+    if (!(days > 0) && /^\d{4}-\d{2}-\d{2}$/.test(endISO)) {
+      days = Math.round((Date.parse(endISO + 'T00:00:00') - Date.parse(startISO + 'T00:00:00')) / 86400000) + 1;
+    }
+    if (!(days > 0)) days = 1;
+    return { startISO: startISO, days: days };
+  }
+
+  /** Which day of the trip `dateISO` is, or 0 when the date lies outside the
+   *  trip's window (the reader has stepped past either end). */
+  function _consumeDayNumber(dateISO, win) {
+    if (!win) return 0;
+    var n = Math.round((Date.parse(dateISO + 'T00:00:00') - Date.parse(win.startISO + 'T00:00:00')) / 86400000) + 1;
+    return (n >= 1 && n <= win.days) ? n : 0;
+  }
+
+  /** The day's items bucketed by category, in the card's own category order. */
+  function _consumeGroupedItems(dateISO) {
+    var items = _consumeItems(dateISO) || [];
+    var out = {};
+    for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) out[_CONSUME_CATEGORIES[c].key] = [];
+    for (var i = 0; i < items.length; i++) {
+      var key = _consumeCategoryOf(items[i]);
+      if (!out[key]) out[key] = [];
+      out[key].push(items[i]);
+    }
+    return out;
+  }
+
+  /** One category's rows. Each row is a single toggle: a drawn check (not a
+   *  ☐/☑ glyph, which renders at a different weight on every platform), the
+   *  item's emoji, its name, and — only once it is logged — the state chip.
+   *  The negative sentence stays out of the row: four "Not … today" lines say
+   *  nothing a drawn empty box does not, and `aria-pressed` still carries the
+   *  state for a screen reader. The button's label flips with the state, so the
+   *  action it announces is the one the tap will take. */
+  function _consumeRowsHtml(cat, items, state) {
     var lis = '';
-    for (var i = 0; i < catItems.length; i++) {
-      var item = catItems[i];
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
       var name = item.name;
       var pressed = state[name] === true;
-      var stateKey = pressed ? cat.stateTrueKey : cat.stateFalseKey;
-      var stateLabel = _t(stateKey, pressed ? (cat.key === 'water' ? 'Drank today' : 'Taken today') : (cat.key === 'water' ? 'Not drunk today' : 'Not taken today'));
-      var iconHtml = item.icon ? '<span class="hnp-consume-emoji" data-hnp-consume-meal="' + _esc(name) + '" aria-hidden="true">' + _esc(item.icon) + '</span>' : '';
-      lis += '<li class="hnp-consumption-item" data-hnp-consume-item="' + _esc(name) + '">' +
-        iconHtml +
+      var ico = item.icon || _CONSUME_ICON[cat.key] || '•';
+      var doneLabel = _t(cat.stateTrueKey, 'Eaten today');
+      var aria = pressed
+        ? _t('panel.hydrationNutrition.consumeUnmarkAria', 'Mark {item} as not consumed today').replace('{item}', name)
+        : _t('panel.hydrationNutrition.consumeAria', 'Mark {item} consumed today').replace('{item}', name);
+      lis += '<li class="hnp-consumption-item' + (pressed ? ' is-done' : '') + '" data-hnp-consume-item="' + _esc(name) + '">' +
         '<button type="button" class="hnp-consumption-toggle" ' +
         'data-hnp-consume="item:' + _esc(name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '"' +
-        ' aria-label="' + _esc(_t('panel.hydrationNutrition.consumeAria', 'Mark {item} consumed today').replace('{item}', name)) + '">' +
-        '<span class="hnp-consume-ico" aria-hidden="true">' + (pressed ? '☑' : '☐') + '</span>' +
+        ' aria-label="' + _esc(aria) + '">' +
+        '<span class="hnp-consume-check" aria-hidden="true"></span>' +
+        '<span class="hnp-consume-emoji"' + (item.isMeal ? ' data-hnp-consume-meal="' + _esc(name) + '"' : '') +
+          ' aria-hidden="true">' + _esc(ico) + '</span>' +
         '<span class="hnp-consume-label">' + _esc(name) + '</span>' +
-        '<span class="hnp-consume-state">' + _esc(stateLabel) + '</span>' +
+        (pressed ? '<span class="hnp-consume-state">' + _esc(doneLabel) + '</span>' : '') +
         '</button>' +
         '</li>';
     }
-    return '<div class="hnp-consumption-group">' +
-      '<span class="hnp-consumption-category">' + _t(cat.labelKey, cat.key.charAt(0).toUpperCase() + cat.key.slice(1)) + '</span>' +
-      '<ul class="hnp-consumption-list">' + lis + '</ul>' +
-      '</div>';
+    return lis;
   }
 
-  /** The "Today's consumption" card: one group per category, a totals chip,
-   *  per-category progress bars, and prev/next date nav for multi-day trips.
-   *  Hidden when there is no trip (the consumption log is per-trip, keyed by
-   *  date). */
+  /** One category: emoji + name + count in the header, the group's own progress
+   *  rule, then its rows. The bars used to be a second block BELOW every group,
+   *  which listed the same four categories twice and put the number a reader
+   *  wants (this group, 1 of 2) a screenful from the rows it describes.
+   *
+   *  The ✓ in the header is a per-group "the whole group is done" shortcut — the
+   *  one tap a hiker still makes at the end of a day ("all the water", "all the
+   *  rations"); once the group is complete it turns into ↺ and undoes it. */
+  function _consumeGroupHtml(cat, items, state) {
+    if (!items.length) return '';
+    var done = 0;
+    for (var i = 0; i < items.length; i++) if (state[items[i].name] === true) done++;
+    var total = items.length;
+    var pct = Math.round((done / total) * 100);
+    var allDone = done === total;
+    var label = _t(cat.labelKey, cat.key.charAt(0).toUpperCase() + cat.key.slice(1));
+    var allAria = allDone
+      ? _t('panel.hydrationNutrition.consumeGroupNone', 'Mark every {category} item as not consumed today').replace('{category}', label)
+      : _t('panel.hydrationNutrition.consumeGroupAll', 'Mark every {category} item as consumed today').replace('{category}', label);
+    return '<section class="hnp-consumption-group is-' + cat.key + '" data-hnp-consume-group="' + cat.key + '">' +
+      '<div class="hnp-consume-group-head">' +
+        '<span class="hnp-consume-group-ico" aria-hidden="true">' + _esc(_CONSUME_ICON[cat.key] || '•') + '</span>' +
+        '<span class="hnp-consumption-category">' + _esc(label) + '</span>' +
+        '<span class="hnp-consume-group-count"><b>' + done + '</b>/' + total + '</span>' +
+        '<button type="button" class="hnp-consume-all' + (allDone ? ' is-all' : '') + '"' +
+        ' data-hnp-consume-all="' + cat.key + '" aria-label="' + _esc(allAria) + '" title="' + _esc(allAria) + '">' +
+        '<span aria-hidden="true">' + (allDone ? '↺' : '✓') + '</span></button>' +
+      '</div>' +
+      '<div class="hnp-consume-track">' +
+        '<span class="hnp-consume-track-fill" style="width:' + pct + '%"></span>' +
+      '</div>' +
+      '<ul class="hnp-consumption-list">' + _consumeRowsHtml(cat, items, state) + '</ul>' +
+      '</section>';
+  }
+
+  /** The "Today's consumption" card: which day, how the day is going, then one
+   *  section per category with its own count and progress rule, then the
+   *  export. The order is the reading order the card is used in — pick the day,
+   *  see how far along it is, work down the categories — and it keeps the
+   *  export at the end, where a done-with-the-day action belongs.
+   *
+   *  Hidden when there is no trip: the log is per-trip, keyed by date. */
   function _consumptionCardHtml() {
     var hasTrip = _hasTrip();
     if (!hasTrip) return '';
     var dateISO = _consumeDateIso();
     var store = _consumeStore();
     var state = store ? store.getConsumption(dateISO) : {};
-    var count = store ? store.getConsumptionCount(dateISO) : { consumed: 0, total: 0 };
-    var groups = '';
-    var bars = '';
+    var grouped = _consumeGroupedItems(dateISO);
+    var done = 0;
+    var total = 0;
+    var groupsHtml = '';
     for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
-      groups += _consumeCategoryHtml(_CONSUME_CATEGORIES[c], dateISO);
-      var catItems = _consumeItems(dateISO).filter(function (item) {
-        var lower = item.name.toLowerCase();
-        var key = _CONSUME_CATEGORIES[c].key;
-        if (key === 'meals') return lower.indexOf('water') === -1 && lower.indexOf('food') === -1 && lower.indexOf('electrolyte') === -1 && lower.indexOf('tab') === -1 && lower.indexOf('pet') === -1;
-        if (key === 'water') return lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1;
-        if (key === 'food') return lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1;
-        if (key === 'electrolytes') return lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1;
-        return false;
-      });
-      var catTotal = catItems.length;
-      var catConsumed = 0;
-      for (var ci = 0; ci < catItems.length; ci++) {
-        if (state[catItems[ci].name] === true) catConsumed++;
-      }
-      var pct = catTotal > 0 ? Math.round((catConsumed / catTotal) * 100) : 0;
-      bars += '<div class="hnp-consume-bar"><span class="hnp-consume-bar-label">' + _t(_CONSUME_CATEGORIES[c].labelKey, _CONSUME_CATEGORIES[c].key) + '</span>' +
-        '<span class="hnp-consume-bar-val">' + catConsumed + ' / ' + catTotal + '</span>' +
-        '<div class="hnp-consume-bar-track"><div class="hnp-consume-bar-fill" style="width:' + pct + '%"></div></div></div>';
+      var cat = _CONSUME_CATEGORIES[c];
+      var items = grouped[cat.key] || [];
+      total += items.length;
+      for (var i = 0; i < items.length; i++) if (state[items[i].name] === true) done++;
+      groupsHtml += _consumeGroupHtml(cat, items, state);
     }
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    var remaining = Math.max(0, total - done);
+    // The counts are the DAY's items, not the store's keys: a key left behind by
+    // an older plan must not inflate the total the reader is judged against.
     var totalsLabel = _t('panel.hydrationNutrition.consumeTotals', '{x} of {y} items consumed today')
-      .replace('{x}', String(count.consumed)).replace('{y}', String(count.total));
-    var dayLabel = _t('panel.hydrationNutrition.consumeDateLabel', 'Day {n} of {m}')
-      .replace('{n}', String(1)).replace('{m}', String(1));
+      .replace('{x}', String(done)).replace('{y}', String(total));
+    var heroNote = total === 0
+      ? _t('panel.hydrationNutrition.consumeEmptyNote', 'Nothing to log yet — pick meals or add gear and the day fills in.')
+      : (remaining === 0
+          ? _t('panel.hydrationNutrition.consumeAllDone', 'Everything for this day is logged.')
+          : _t('panel.hydrationNutrition.consumeRemaining', '{n} still to log').replace('{n}', String(remaining)));
+    var win = _consumeTripWindow();
+    var dayNo = _consumeDayNumber(dateISO, win);
+    var dayLabel = dayNo
+      ? _t('panel.hydrationNutrition.consumeDateLabel', 'Day {n} of {m}')
+          .replace('{n}', String(dayNo)).replace('{m}', String(win.days))
+      : (dateISO === _consumeToday()
+          ? _t('panel.hydrationNutrition.consumeTodayChip', 'Today')
+          : _consumeDateLabel(dateISO));
+    var prevLabel = _t('panel.hydrationNutrition.consumePrevDay', 'Previous day');
+    var nextLabel = _t('panel.hydrationNutrition.consumeNextDay', 'Next day');
     var exportLabel = _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF');
     return _cardHtml('consumption', _t('panel.hydrationNutrition.consumeCardTitle', 'Today\'s consumption'),
       '<span class="hnp-card-meta" data-bind="hnp-consumption-date">' + _esc(_consumeDateLabel(dateISO)) + '</span>',
-      groups +
-      bars +
-      '<div class="hnp-consumption-totals">' +
-      '<span class="hnp-consume-ico" aria-hidden="true">📊</span>' +
-      '<span class="hnp-consume-count" data-bind="hnp-consumption-count">' + _esc(totalsLabel) + '</span>' +
+      '<div class="hnp-consume-daybar">' +
+        '<button type="button" class="hnp-consume-arrow" data-hnp-consume-date="prev"' +
+        ' aria-label="' + _esc(prevLabel) + '" title="' + _esc(prevLabel) + '">' +
+        '<span aria-hidden="true">‹</span></button>' +
+        '<span class="hnp-consume-daychip" data-bind="hnp-consumption-date-label">' + _esc(dayLabel) + '</span>' +
+        '<button type="button" class="hnp-consume-arrow" data-hnp-consume-date="next"' +
+        ' aria-label="' + _esc(nextLabel) + '" title="' + _esc(nextLabel) + '">' +
+        '<span aria-hidden="true">›</span></button>' +
       '</div>' +
-      '<div class="hnp-consumption-date-nav">' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-consume-date="prev" aria-label="Previous day">‹</button>' +
-      '<span class="hnp-consume-date-label" data-bind="hnp-consumption-date-label">' + _esc(dayLabel) + '</span>' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-consume-date="next" aria-label="Next day">›</button>' +
+      '<div class="hnp-consume-hero">' +
+        '<div class="hnp-consume-donut" style="--hnp-done:' + pct + '" aria-hidden="true">' +
+          '<span class="hnp-consume-donut-val">' + pct + '<i>%</i></span>' +
+        '</div>' +
+        '<div class="hnp-consume-hero-copy">' +
+          '<strong class="hnp-consume-count" data-bind="hnp-consumption-count">' + _esc(totalsLabel) + '</strong>' +
+          '<span class="hnp-consume-hero-note">' + _esc(heroNote) + '</span>' +
+        '</div>' +
       '</div>' +
-      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1">' +
-      '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>');
+      groupsHtml +
+      '<div class="hnp-consume-foot">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1">' +
+        '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>' +
+      '</div>');
   }
 
   /** Print a per-day consumption report (consumed vs not consumed, grouped by
@@ -2036,22 +2130,15 @@
       }
       totalItems += allItems.length;
       totalConsumed += consumed;
+      // The SAME classifier the card uses: the printed day and the on-screen
+      // day must never disagree about which section a row belongs to.
+      var grouped = _consumeGroupedItems(dateISO);
       var catRows = {};
-      for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) catRows[_CONSUME_CATEGORIES[c].key] = [];
-      for (var n = 0; n < allItems.length; n++) {
-        var item = allItems[n];
-        var name = item.name;
-        var placed = false;
-        for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
-          var cat = _CONSUME_CATEGORIES[c];
-          var lower = name.toLowerCase();
-          var matches = cat.key === 'meals' ? (lower.indexOf('water') === -1 && lower.indexOf('food') === -1 && lower.indexOf('electrolyte') === -1 && lower.indexOf('tab') === -1 && lower.indexOf('pet') === -1)
-            : cat.key === 'water' ? (lower.indexOf('water') !== -1 || lower.indexOf('pet water') !== -1)
-            : cat.key === 'food' ? (lower.indexOf('food') !== -1 || lower.indexOf('pet food') !== -1)
-            : cat.key === 'electrolytes' ? (lower.indexOf('electrolyte') !== -1 || lower.indexOf('tab') !== -1) : false;
-          if (matches) { catRows[cat.key].push({ name: name, consumed: day[name] === true, icon: item.icon }); placed = true; break; }
-        }
-        if (!placed) catRows.meals.push({ name: name, consumed: day[name] === true, icon: item.icon });
+      for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
+        var catKey = _CONSUME_CATEGORIES[c].key;
+        catRows[catKey] = (grouped[catKey] || []).map(function (it) {
+          return { name: it.name, consumed: day[it.name] === true, icon: it.icon };
+        });
       }
       var dayItems = '';
       for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
@@ -2066,8 +2153,14 @@
         }
         dayItems += '<h2>' + _t(cat.labelKey, cat.key) + '</h2><ul>' + itemsHtml + '</ul>';
       }
+      // The day number is the TRIP's, not this document's row index: a log that
+      // starts on the trip's second day must not call that day "Day 1".
+      var winP = _consumeTripWindow();
+      var dayNoP = _consumeDayNumber(dateISO, winP);
       daysHtml += '<div class="hnp-print-day">' +
-        '<h1>' + _esc(_consumeDateLabel(dateISO)) + ' (' + _t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(d + 1)) + ')</h1>' +
+        '<h1>' + _esc(_consumeDateLabel(dateISO)) +
+        (dayNoP ? ' (' + _t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(dayNoP)) + ')' : '') +
+        '</h1>' +
         '<p class="meta">' + _t('panel.hydrationNutrition.consumeTotals', '{x} of {y} items consumed today').replace('{x}', String(consumed)).replace('{y}', String(allItems.length)) + '</p>' +
         dayItems + '</div>';
     }
@@ -5207,13 +5300,19 @@ function _packOpenHtml() {
       var items = _shopItems(chosen);
       shopLeft = _countToBuy(items, pantry).toBuy;
     }
-    // Consumption badge: how many items are marked consumed for today.
+    // Consumption badge: how many of TODAY'S items are logged. Counted over the
+    // day's own list, like the card, so a key left behind by an older plan
+    // cannot make the tab claim a number the card then contradicts.
     var consumeCount = 0;
     try {
       var store = _consumeStore();
+      var consumeDay = _consumeDateIso();
       if (store) {
-        var c = store.getConsumptionCount(_consumeDateIso());
-        consumeCount = Number(c && c.consumed) || 0;
+        var consumeState = store.getConsumption(consumeDay) || {};
+        var consumeItems = _consumeItems(consumeDay) || [];
+        for (var cn = 0; cn < consumeItems.length; cn++) {
+          if (consumeState[consumeItems[cn].name] === true) consumeCount++;
+        }
       }
     } catch (_) { consumeCount = 0; }
     var tab = function (name, label, badge) {
@@ -6501,6 +6600,33 @@ function _packOpenHtml() {
           _openMealDetailByName(mealName);
           return;
         }
+      }
+      // ── Consumption: a whole category in one tap ─────────────────────────
+      // The ✓/↺ in a group's header marks every row in that group, or clears
+      // them once the group is complete. It toggles only the rows that still
+      // disagree with the target state, so a half-logged group gains its
+      // missing rows rather than flipping the logged ones back off.
+      var groupBtn = target.closest('[data-hnp-consume-all]');
+      if (groupBtn) {
+        var groupKey = groupBtn.getAttribute('data-hnp-consume-all');
+        var groupDate = _consumeDateIso();
+        var groupStore = _consumeStore();
+        if (groupKey && groupStore) {
+          var groupItems = _consumeGroupedItems(groupDate)[groupKey] || [];
+          var groupState = groupStore.getConsumption(groupDate) || {};
+          var groupDone = groupItems.length > 0;
+          for (var gi = 0; gi < groupItems.length; gi++) {
+            if (groupState[groupItems[gi].name] !== true) groupDone = false;
+          }
+          var want = !groupDone;
+          for (var gj = 0; gj < groupItems.length; gj++) {
+            if ((groupState[groupItems[gj].name] === true) !== want) {
+              groupStore.toggleConsumption(groupDate, groupItems[gj].name);
+            }
+          }
+          refresh();
+        }
+        return;
       }
       // ── Consumption toggles (on-trip phase) ──────────────────────────────
       // Each toggle writes the item's consumed boolean for the current day
