@@ -5684,6 +5684,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.journal.day': 'Day',
     'print.pack.journal': 'Journal',
     'print.pack.gear': 'Gear Pack',
+    // The water, food and meal-plan page the composed pack was missing (user
+    // report 2026-10: the Active Trip's Export PDF "does not include the
+    // hydration and nutrition").
+    'print.pack.hydration': 'Hydration & Nutrition',
     'print.pack.pitch': 'Campsite Pitch Guide',
     // The Pack Load Map's own PDF page (user request 2026-10). `title` is the
     // page's heading AND the composed pack's section heading; `badge`/`sub` are
@@ -13464,6 +13468,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.journal.day': 'Día',
     'print.pack.journal': 'Diario',
     'print.pack.gear': 'Equipamiento',
+    'print.pack.hydration': 'Hidratación y nutrición',
     'print.pack.pitch': 'Guía de zonas de acampada',
     // Página PDF del mapa de carga (petición del usuario 2026-10).
     'print.loadmap.title': 'Mapa de carga',

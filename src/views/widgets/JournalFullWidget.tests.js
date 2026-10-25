@@ -241,8 +241,29 @@ async function runTests() {
     // page the trip left out would answer for a list the document does not
     // contain. `true` resolves the payload from the map's own module.
     t.assert(mjsSrc.indexOf('window.PrintExport.openTripPackPdf') !== -1
-      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload })') !== -1,
-      'composed export passes gated journal + gear + pitch to the shared pack renderer');
+      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload })') !== -1,
+      'composed export passes gated journal + gear + pitch + hydration to the shared pack renderer');
+    // The Hydration & Nutrition page (user report 2026-10: the export "does not
+    // include the hydration and nutrition"). Its data is the planner's, so the
+    // payload is built from the scenario bridge and the meal store — never a
+    // second estimate — and it is gated on the plugin that owns the answer.
+    t.assert(/var hydrationPayload = _enabled\('hydrationNutrition'\) \? _jfHydrationPayload\(trip\) : null;/.test(mjsSrc),
+      'the hydration page is gated on the hydrationNutrition plugin');
+    t.assert(/function _jfHydrationPayload\(trip\)/.test(mjsSrc)
+      && mjsSrc.indexOf('calc.calculate(calc.tripDraftScenario(trip || {}))') !== -1,
+      'and its numbers come from the planner\'s own calculateScenario call');
+    t.assert(/if \(!scen \|\| scen\.warning\) return null;/.test(mjsSrc),
+      'a scenario that measured nothing (engine warning) prints no page');
+    t.assert(mjsSrc.indexOf('M.surfaceTripKey') !== -1 && mjsSrc.indexOf('M.getSelection(key)') !== -1,
+      'the meal rows are the trip\'s own picks, under the store\'s surfaceTripKey');
+    // The summary page's Timeline and Route sections are rendered from fields
+    // this projection used to drop.
+    t.assert(/confirmedAt: \(trip && trip\.confirmedAt\) \|\| mp\.confirmedAt \|\| ''/.test(mjsSrc)
+      && /deployedAt: \(trip && trip\.deployedAt\) \|\| mp\.deployedAt \|\| ''/.test(mjsSrc)
+      && /completedAt: \(trip && trip\.completedAt\) \|\| mp\.completedAt \|\| ''/.test(mjsSrc),
+      'the composed mission carries the confirm/deploy/complete stamps the Timeline prints');
+    t.assert(/waypoints: \(trip && Array\.isArray\(trip\.waypoints\) && trip\.waypoints\.length\)/.test(mjsSrc),
+      'and the route waypoints its Route section prints');
     t.assert(mjsSrc.indexOf('var loadMapPayload = gearPayload ? true : null;') !== -1,
       'and the load-map page is gated on the gear page it belongs to');
     t.assert(mjsSrc.indexOf('_jfExportJournalPdf(state, trip)') !== -1 && mjsSrc.indexOf('openJournalPdf') !== -1,

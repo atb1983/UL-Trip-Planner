@@ -441,6 +441,86 @@ group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) =>
     'no plugin sections when no plugin data is provided');
 });
 
+// ── The Hydration & Nutrition page (2026-10) ─────────────────────────────────
+// User report: "active trip's export PDF … it seems not to include the hydration
+// and nutrition." The page carries the planner's OWN numbers (the payload is
+// built by JournalFullWidget from `calculateScenario` + the meal picks), so this
+// suite owns the DOCUMENT side: that the totals, the per-day targets, the
+// resupply shortfall and the picked meals are printed, that user-typed meal
+// names are escaped, and that a payload which measured nothing prints no page.
+group('openTripPackPdf: the Hydration & Nutrition page', (t) => {
+  const hydration = {
+    scenario: {
+      tripDays: 7,
+      totalWater: 22.5, waterPerDay: 3.21,
+      totalCalories: 21000, foodKg: 5.25, foodPerDay: 0.75,
+      protein: 790, electrolytes: 34,
+      resupply: {
+        waterCarryCapacityL: 4, foodCarryCapacityKg: 1.5,
+        legsNeedingResupply: [
+          { leg: 2, days: 3, waterShortfallL: 5.6, foodShortfallKg: 0.75, nextStopLabel: 'Muir Pass' },
+        ],
+      },
+    },
+    meals: [
+      { name: 'Oats & Almonds', servings: 7, kcal: 420, grams: 120 },
+      { name: 'Thai Peanut Noodles', servings: 3, kcal: 610, grams: 165 },
+    ],
+  };
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  PEW.openTripPackPdf(liveMission, { hydration });
+
+  assert(t, written.indexOf('>Hydration &amp; Nutrition<') > -1, 'the page carries its own heading');
+  assert(t, written.indexOf('22.5 L') > -1, 'the trip\'s water total is printed');
+  assert(t, written.indexOf('3.21 L') > -1, 'and the water target per day');
+  assert(t, /3,000 kcal/.test(written), 'the energy target is stated per day, not as a trip total');
+  assert(t, written.indexOf('5.25 kg') > -1, 'the food weight for the trip is printed');
+  assert(t, written.indexOf('113 g') > -1, 'and the protein target per day');
+  assert(t, written.indexOf('34') > -1 && written.indexOf('Electrolyte tabs') > -1, 'electrolyte tabs ride along');
+  assert(t, written.indexOf('7 days') > -1, 'the trip length is stated, so a per-day figure has a basis');
+
+  // Resupply: the cap AND the shortfall, from the engine's own legs.
+  assert(t, written.indexOf('carry limit 4 L water') > -1, 'the carry caps are printed');
+  assert(t, written.indexOf('5.6 L of water') > -1 && written.indexOf('0.75 kg of food') > -1,
+    'and what has to be gathered between stops');
+  assert(t, written.indexOf('before Muir Pass') > -1, 'each leg names the stop that ends it');
+
+  // Meals: the trip's picks, per serving, plus how much of the day they cover.
+  assert(t, written.indexOf('Oats &amp; Almonds') > -1 && written.indexOf('Thai Peanut Noodles') > -1,
+    'the picked meals are printed');
+  assert(t, written.indexOf('7 servings') > -1 && written.indexOf('3 servings') > -1,
+    'each row states its serving count');
+  assert(t, written.indexOf('23% of the day') > -1,
+    'the page says how much of the day\'s energy the picks cover');
+  assert(t, written.indexOf('1.34 kg carried') > -1, 'and the weight they add to the pack');
+
+  // A meal name is the user's own text: escaped, never parsed.
+  let hostile = '';
+  const { open: open2, fakeWin: fw2 } = makeOpenStub();
+  fw2.document.write = (s) => { hostile = s; };
+  loadPrintExport({ units: UnitsMetric, open: open2 }).openTripPackPdf(liveMission, {
+    hydration: {
+      scenario: hydration.scenario,
+      meals: [{ name: '<script>alert(1)</script>', servings: 1, kcal: 400, grams: 100 }],
+    },
+  });
+  assert(t, hostile.indexOf('<script>alert(1)</script>') === -1 && hostile.indexOf('&lt;script&gt;alert(1)') > -1,
+    'a meal name is escaped at the output boundary');
+
+  // An engine that measured nothing (warning + zeros) is not a requirement.
+  let empty = '';
+  const { open: open3, fakeWin: fw3 } = makeOpenStub();
+  fw3.document.write = (s) => { empty = s; };
+  loadPrintExport({ units: UnitsMetric, open: open3 }).openTripPackPdf(liveMission, {
+    hydration: { scenario: { warning: 'Nutrition configuration is unavailable.', totalWater: 0, totalCalories: 0 }, meals: [] },
+  });
+  assert(t, empty.indexOf('Hydration &amp; Nutrition') === -1, 'a zero/warning scenario prints no page');
+  assert(t, empty.indexOf('Hydration &amp; Nutrition') === -1, 'and neither does a missing payload');
+});
+
 // ── The Pack Load Map page: one payload, three documents (2026-10) ────────
 group('buildLoadMapPageHtml / openLoadMapPdf: the map as a shareable page', (t) => {
   /* The PAYLOAD is the map module's own (`GearLoadMapWidget.loadMapPrintPayload`
