@@ -19,6 +19,10 @@
    instead of stacking a narrow column down the middle. The rail keeps the
    single-column reading order. */
 .hnp-body{display:flex;flex-direction:column;gap:10px}
+/* The right-hand column (picks + resupply) is a stack at EVERY width, so the
+   resupply card always follows the picks card by the same gap. On the wide
+   sheet it is a grid cell; on a narrow one it is just the next block. */
+.hnp-col{display:flex;flex-direction:column;gap:10px;min-width:0}
 /* The inactive tabpanel carries the `hidden` attribute — this rule must beat
    the `.hnp-body{display:flex}` above, which would otherwise show both panels. */
 .hnp-body[hidden]{display:none}
@@ -932,21 +936,24 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
   .hnp-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:start}
   /* The Meals panel is plan | picks, both top-aligned: the plan carries the
      user's own meals as a section, so the right column holds the trip's picks
-     only. */
+     and the resupply card they imply. */
   .hnp-card--plan{grid-column:1;grid-row:1}
-  .hnp-card--chosen{grid-column:2;grid-row:1}
+  /* The picks column is a STACK, not two grid rows: the plan beside it is far
+     taller, so grid rows pushed the resupply card to the plan's own bottom edge
+     with a wall of empty space between it and the card it belongs to. */
+  .hnp-col{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:10px;min-width:0}
   /* The no-trip body is a different arrangement: the simulator is a control
      STRIP across the top, and below it the read-only preview pairs with the
      mock picks card — the same plan | picks pair, one row down. */
   .hnp-body--sim>.hnp-card--sim{grid-column:1 / -1;grid-row:1}
   .hnp-body--sim>.hnp-card--plan{grid-column:1;grid-row:2}
-  .hnp-body--sim>.hnp-card--chosen{grid-column:2;grid-row:2}
+  .hnp-body--sim>.hnp-col{grid-column:2;grid-row:2}
   /* The shopping panel is ONE card now (to buy | I have it are views of the
      same rows), so it takes the full width — the only-child rule below is what
      spans it. */
   /* A panel with a single card (the no-picks hint, the shopping list) still
      spans both columns. */
-  .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child{grid-column:1 / -1}
+  .hnp-body>.hnp-card:only-child,.hnp-body>.hnp-empty:only-child,.hnp-body>.hnp-col:only-child{grid-column:1 / -1}
 }
 /* A genuinely wide sheet gives the plan a little more room; the right column
    stays the trip cards, so a 1440 desktop does not stretch two boxes across
