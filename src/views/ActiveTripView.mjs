@@ -1478,6 +1478,19 @@ var AT_HERO_TEMPLATE = `
        <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
          <span aria-hidden="true">🚩</span> <span class="warn-btn-label">Review Warnings</span>
       </button>
+       <!-- Hydration & nutrition caution (user request): BETWEEN the weather
+            and gear pills, because that is the order the row's subjects run in
+            — conditions, then food + water, then the pack. Shown while the
+            hydrationNutrition plugin is on, the trip is pre-deploy, and the
+            trip's meal plan holds NO meals yet (atMealPlanPickedCount > 0
+            stands it down); tapping opens the hydration-and-nutrition panel,
+            where the meals are picked. Same amber chrome family as its two
+            siblings, and it stands down for an unacknowledged hazard for the
+            same reason they do (one instruction per row). Shown/hidden by
+            atHydrateDeployBtn, wired by atWireFooterHydrationBtn. -->
+       <button type="button" class="hint-warn-btn hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review hydration &amp; nutrition (optional)" data-i18n-aria-label="at.footer.hydrationAria">
+         <span aria-hidden="true">🍽️</span> <span class="hydration-btn-label">Review hydration &amp; nutrition (optional)</span>
+      </button>
        <!-- Gear-pack caution (user request): shown while the gearManager
             plugin is on, the trip is pre-deploy, and the pack has not been
             confirmed (packedComplete unset). Amber pill — same chrome
@@ -8194,15 +8207,16 @@ function atDeployWarningReasons() {
 
 // Production CTA hydration for the three-phase flow. Gear readiness is
 // deliberately surfaced by the existing Gear widget, but never gates Start.
-// True while the hero footer still owes a Review Warnings / Review gear pack
-// action (the same predicates those two buttons use). The current-location
-// band stands down for either — user request: do not show where-am-I while
-// there is still a review to perform.
+// True while the hero footer still owes a Review Warnings / Review gear pack /
+// Review hydration action (the same predicates those three buttons use). The
+// current-location band stands down for any of them — user request: do not show
+// where-am-I while there is still a review to perform.
 function atFooterReviewPending(state, cs) {
   state = state || atDeriveTripState();
   cs = cs || tdTripConfirmState || atLoadConfirmState();
   if (state !== 'pre-deploy') return false;
   if (atGearPackPending(cs)) return true;
+  if (atMealPlanPending(cs)) return true;
   var wxConfirmed = !!(cs && cs.weatherConfirmed);
   var redPending = atHazardsNeedAcknowledgement(cs);
   // Optional MED-only advisories → the Review Warnings button.
@@ -8211,6 +8225,76 @@ function atFooterReviewPending(state, cs) {
     if (counts.high === 0 && counts.med > 0) return true;
   }
   return false;
+}
+
+// How many servings this trip's meal plan holds — 0 when the surface has no
+// meal store at all.
+//
+// The count is the STORE's answer, not a second reading of the draft: the same
+// `surfaceTripKey` + `getSelection` pair the rail badge and the planner itself
+// use, so the footer cannot claim a plan is empty while the panel lists meals
+// (and vice versa). Servings, not distinct meals, because "2 of the oats" is a
+// planned breakfast — a meal every day is not zero work.
+function atMealPlanPickedCount() {
+  try {
+    if (typeof window === 'undefined') return 0;
+    var M = window.MealLibrary;
+    if (!M || typeof M.getSelection !== 'function') return 0;
+    var draft = null;
+    try {
+      if (typeof window.tdReadCreatedDraft === 'function') draft = window.tdReadCreatedDraft();
+    } catch (_) { draft = null; }
+    var key = null;
+    try {
+      key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(draft || {}) : null;
+    } catch (_) { key = null; }
+    if (!key) return 0;
+    var sel = M.getSelection(key);
+    if (!sel || typeof sel !== 'object') return 0;
+    var total = 0;
+    for (var id in sel) {
+      if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+      var n = Number(sel[id]);
+      if (n > 0) total += n;
+    }
+    return total;
+  } catch (_) { return 0; }
+}
+
+// Is the hydration & nutrition pill OWED: plugin on, pre-deploy, and the trip
+// has planned nothing to eat or drink yet.
+//
+// No meal store on the surface answers NO. That is not a fallback, it is the
+// contract: the pill is a comment about a plan, and a surface that does not
+// carry the plan cannot make one (the tests' sandboxes, a stripped shell). The
+// alternative — assuming an empty plan — would nudge every such surface with a
+// claim it has no data for.
+function atMealPlanPending(cs) {
+  cs = cs || tdTripConfirmState || atLoadConfirmState();
+  try {
+    if (!cs || cs.tripState !== 'pre-deploy') return false;
+    if (!atIsPluginEnabled('hydrationNutrition')) return false;
+    if (typeof window === 'undefined' || !window.MealLibrary
+      || typeof window.MealLibrary.getSelection !== 'function') return false;
+    return atMealPlanPickedCount() === 0;
+  } catch (_) { return false; }
+}
+
+// ONE predicate for "the footer Review hydration & nutrition pill is on
+// screen", for the same reason as its gear sibling below: the current-location
+// band and the hint row must ask the SAME question, so a second copy of this
+// rule cannot drift from the button it describes. The hazard exclusion is
+// shared for the row's own reason — an unacknowledged hazard owns this row, and
+// a red REVIEW HAZARDS CTA beside an amber "Review hydration" pill is a second,
+// competing instruction for something that is not what blocks.
+function atFooterMealPlanPillShown(state, cs) {
+  try {
+    if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
+    if (!atMealPlanPending(cs)) return false;
+    cs = cs || tdTripConfirmState || atLoadConfirmState();
+    if (atHazardsNeedAcknowledgement(cs)) return false;
+    return true;
+  } catch (_) { return false; }
 }
 
 // ONE predicate for "the footer Review gear pack pill is on screen".
@@ -8550,6 +8634,33 @@ function atHydrateDeployBtn(canvas) {
       }
     } else if (typeof gearBtn.setAttribute === 'function') {
       gearBtn.setAttribute('hidden', '');
+    }
+  }
+  // Hydration & nutrition review button (user request): the third optional
+  // pill, between the weather and gear nudges. Same chrome family, same
+  // stand-down rule (see atFooterMealPlanPillShown) — it is a nudge, not a
+  // gate: the green START stays up and nothing waits on the plan.
+  var mealBtn = canvas.querySelector('#at-footer-hydration-btn');
+  var showMealBtn = atFooterMealPlanPillShown(state, cs);
+  if (mealBtn) {
+    if (mealBtn.style) mealBtn.style.display = showMealBtn ? '' : 'none';
+    if (showMealBtn) {
+      if (typeof mealBtn.removeAttribute === 'function') mealBtn.removeAttribute('hidden');
+      var mealLabel = (typeof mealBtn.querySelector === 'function' ? mealBtn.querySelector('.hydration-btn-label') : null) || mealBtn;
+      if (typeof mealLabel.textContent !== 'undefined') {
+        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review hydration & nutrition (optional)');
+      }
+      if (typeof mealBtn.setAttribute === 'function') {
+        // The visible label is the short one; the accessible name says what
+        // the press DOES and why the pill is here — the same shape the gear
+        // pill's aria uses.
+        var mealAria = _atT('at.footer.hydrationDetail', 'Open hydration & nutrition. No meals planned yet') +
+          _atT('at.gearCaution.optionalSuffix', ' — optional');
+        mealBtn.setAttribute('aria-label', mealAria);
+        mealBtn.setAttribute('title', mealAria);
+      }
+    } else if (typeof mealBtn.setAttribute === 'function') {
+      mealBtn.setAttribute('hidden', '');
     }
   }
 }
@@ -10155,6 +10266,35 @@ function atWireFooterGearBtn(canvas) {
   });
 }
 
+// Footer Review hydration & nutrition button (user request): the pill's action
+// — opens the hydration-and-nutrition panel, the surface that picks the meals
+// and states the water/food targets. Same route as the rail tab
+// (`globalShowPanel`), with the inspector mount as the pre-load fallback, so
+// the pill works before the shell's registry answers.
+// Native <button> = Enter/Space for free.
+function atWireFooterHydrationBtn(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#at-footer-hydration-btn');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-footer-hydration') !== null) return;
+  btn.setAttribute('data-wired-footer-hydration', '');
+  function goMeals() {
+    try {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('hydration-and-nutrition');
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('hydration-and-nutrition'); } catch (_) {}
+      }
+    } catch (_) { /* best-effort */ }
+  }
+  btn.addEventListener('click', goMeals);
+  btn.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      goMeals();
+    }
+  });
+}
+
 // User request: clicking the hero mission-score ring (#at-ov-score) scrolls
 // to the Trip Score widget in the Focus grid and flashes it. Mirrors the
 // header-weather block pattern (role=button + tabindex + Enter/Space). The
@@ -10455,6 +10595,9 @@ function globalActiveTripOnModeChange(mode) {
   // Footer gear-pack caution (user request): Review gear pack button → the
   // gear-checklist full panel (confirm the pack → green state).
   atWireFooterGearBtn(canvas);
+  // Footer hydration & nutrition caution (user request): the pill between the
+  // weather and gear nudge → the hydration-and-nutrition panel (pick meals).
+  atWireFooterHydrationBtn(canvas);
   // Mission stepper: populate + wire.
   atHydrateStepper(canvas);
   atWireStepper(canvas);
@@ -13935,6 +14078,23 @@ function atReviewHazards() {
   } catch (_) { /* score unavailable — the hazards still list */ }
   var baseMsg = _atT('at.score.dialog.baseMsg', 'These conditions may affect your route. Review and acknowledge them before continuing.');
   items = [];
+  // ORDER (user request): food + water is reviewed BEFORE the pack. With the
+  // hydrationNutrition plugin on and nothing planned, the meal row leads the
+  // list, then the gear row, then the conditions — the same order the hero
+  // footer's own pills use, so the dialog and the row it was opened from cannot
+  // disagree about what comes first.
+  var _hasMealRow = false;
+  try {
+    if (atMealPlanPending(cs)) {
+      _hasMealRow = true;
+      items.push({
+        name: 'Hydration & nutrition not planned',
+        title: _atT('at.dialog.mealsTitle', 'Hydration & nutrition not planned'),
+        sub: _atT('at.dialog.mealsSub', 'No meals or water planned yet \u2014 optional'),
+        emoji: '\uD83C\uDF7D\uFE0F',
+      });
+    }
+  } catch (_) { /* no meal store on this surface — nothing to state */ }
   // The accept label names the NEXT step: with the pack still unconfirmed
   // the dialog's own gear row makes "Review Gear" the action after
   // acknowledge; without it the generic "Continue" stays.
@@ -14031,9 +14191,14 @@ function atReviewHazards() {
     message: baseMsg,
     messageHtml: baseMsg + scoreHtml,
     items: items,
-    confirmLabel: _hasGearRow
-      ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
-      : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'),
+    // The meals row wins the label when it is present, because it is the row
+    // the user reviews FIRST (see the order note above). The gear pill in the
+    // footer is still one press away for the pack after the plan is set.
+    confirmLabel: _hasMealRow
+      ? _atT('at.score.dialog.confirmMeals', 'Acknowledge & Review Meals')
+      : (_hasGearRow
+        ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
+        : _atT('at.score.dialog.confirm', 'Acknowledge & Continue')),
     type: _hasHigh ? 'danger' : 'warning',
     // The accept label names the NEXT step: with the gear row in the list
     // it reads "Acknowledge & Review Gear", so confirming must acknowledge
@@ -14042,12 +14207,17 @@ function atReviewHazards() {
     // the generic "Acknowledge & Continue" keeps the plain acknowledge.
     onConfirm: function () {
       finishReview();
-      if (!_hasGearRow) return;
+      if (!_hasMealRow && !_hasGearRow) return;
+      // MEALS FIRST, then the pack — the label's own promise. Only ONE panel is
+      // opened (two panels in a row would be a tour, not a review): the meal
+      // planner is the surface the label names, and the pack keeps its footer
+      // pill / hero chip for the next press.
+      var _nextPanel = _hasMealRow ? 'hydration-and-nutrition' : 'gear-checklist';
       try {
         if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('gear-checklist');
+          window.globalShowPanel(_nextPanel);
         } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('gear-checklist');
+          window.globalRightInspector.mountPanel(_nextPanel);
         }
       } catch (_) { /* best-effort — the acknowledgement already landed */ }
     }
@@ -16218,6 +16388,7 @@ if (typeof window !== 'undefined') {
   window.atWireDeployBtn = atWireDeployBtn;
   window.atWireScoreRing = atWireScoreRing;
   window.atWireFooterWarnBtn = atWireFooterWarnBtn;
+  window.atWireFooterHydrationBtn = atWireFooterHydrationBtn;
   window.atHydrateWrapHub = atHydrateWrapHub;
   window.atWireWrapHub = atWireWrapHub;
   // Finished-trip "Trip Details" opener (user request): the wrap-up View

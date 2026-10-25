@@ -6760,6 +6760,19 @@
     outline: 2px solid #f59e0b;
     outline-offset: 2px;
   }
+  /* The hydration pill's label is longer than its siblings' ("Review hydration
+     & nutrition (optional)" vs "Review gear pack (optional)"), and at a 375px
+     canvas the row is ~273px wide: measured, the pill was 297px and pushed the
+     footer's own scroll width 24px past its box. The row is a wrap container
+     and each pill is a line, so the label is allowed to BREAK inside the pill
+     rather than clip — no third style, just the same chrome with its text
+     wrapping. `flex-shrink` is left at 0 like its siblings so the row wraps
+     instead of squeezing anything. */
+  .hf-hint .hint-hydration-btn {
+    white-space: normal;
+    text-align: left;
+    max-width: 100%;
+  }
   .hf-hint .hint-warn-btn:hover {
     background: rgba(239, 68, 68, 0.24);
     border-color: #ef4444;
