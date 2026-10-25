@@ -56,7 +56,7 @@
   // Nutrition panel shows the same blocks: the panel is a classic include, so
   // it reaches them through this widget's bridge, but the MARKUP and its
   // arithmetic have exactly one home.
-  import { resupplyPlanHtml, adventureCrewHtml, crewSelectionFrom } from '/js/widgets/HydrationScenarioBlocks.mjs';
+  import { resupplyPlanHtml, carryLimitsHtml, adventureCrewHtml, crewSelectionFrom } from '/js/widgets/HydrationScenarioBlocks.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -716,6 +716,11 @@
       '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedNutrition', 'Estimated nutrition load')) + '"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + ' <span class="htfp-fuel-unit">' + _esc(_t('widget.hydration.kcalUnit', 'kcal')) + '</span></div></div>' +
       _memberBreakdownHtml(result) +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
+      // The caps as proportions, then the shortfall that broke them. The bars are
+      // always drawn; the plan block renders only when a leg actually overflows
+      // (user request: "only show this when we go over the limit. use the
+      // progress bars to indicate the limits as well").
+      carryLimitsHtml(result, _t, _esc) +
       resupplyPlanHtml(result, _t, _esc) +
       _mealsCtaHtml(result) +
       _packingMathHtml(result) +
@@ -1395,15 +1400,16 @@
       writeDashboardScenario: writeDashboardScenario,
       subscribeDashboardScenario: subscribeDashboardScenario,
       // ── The scenario's consequence BLOCKS (Part C) ──────────────────────
-      // The resupply plan and the Adventure Crew editor are rendered by
-      // `HydrationScenarioBlocks.mjs` and shown by two surfaces (the panel is
-      // the second). Publishing the renderers — imported above, never reached
-      // for as a bare global — is what lets the classic include draw the same
-      // markup instead of a copy that drifts. `readCrewMembers` comes from the
-      // scenario service: the panel needs the roster to draw the rows, and a
+      // The carry bars, the resupply plan and the Adventure Crew editor are
+      // rendered by `HydrationScenarioBlocks.mjs` and shown by two surfaces (the
+      // panel is the second). Publishing the renderers — imported above, never
+      // reached for as a bare global — is what lets the classic include draw the
+      // same markup instead of a copy that drifts. `readCrewMembers` comes from
+      // the scenario service: the panel needs the roster to draw the rows, and a
       // second reader of the crew stores is exactly the duplication this
       // module removes.
       resupplyPlanHtml: resupplyPlanHtml,
+      carryLimitsHtml: carryLimitsHtml,
       adventureCrewHtml: adventureCrewHtml,
       crewSelectionFrom: crewSelectionFrom,
       readCrewMembers: readCrewMembers,

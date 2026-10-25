@@ -10688,6 +10688,14 @@ tester.group('Group 33-D — only the step\u2019s Focus widgets open expanded; t
   tester.assert(slotState('slot-insights-at') !== 'mini', 'briefing step: the Insights card opens expanded');
   tester.assert(secIds().indexOf('slot-trip-route-at') !== -1, 'briefing step: Trip Route is in Everything Else');
   tester.assert(slotState('slot-trip-route-at') === 'mini', 'briefing step: the Trip Route card is a one-line summary');
+  // User request (2026-10): briefing mode keeps the hourly Timeline under
+  // Everything Else — not beside the weather window it elaborates.
+  tester.assert(focusIds().indexOf('slot-weather-timeline-at') === -1,
+    'briefing step: the Timeline card is NOT in the Focus grid');
+  tester.assert(secIds().indexOf('slot-weather-timeline-at') !== -1,
+    'briefing step: the Timeline card is an Everything-Else card');
+  tester.assert(slotState('slot-weather-timeline-at') === 'mini',
+    'briefing step: and it is a one-line summary there');
 
   layout('ontrail');
   tester.assert(secIds().indexOf('slot-insights-at') !== -1, 'on-trail: the Insights card is demoted');
@@ -10762,6 +10770,15 @@ tester.group('Group 33-E — every Focus slot of a step stays in the Focus grid'
     FOCUS['ontrail'].indexOf('slot-gearpack-at') === -1 &&
     SECONDARY['ontrail'].indexOf('slot-gearpack-at') !== -1,
     'the live steps keep the Gear Pack card under Everything Else');
+
+  // User request (2026-10): in briefing mode — a trip that has not started yet —
+  // the hourly Timeline card is Everything Else, not Focus. The weather window
+  // decides whether to go; the hour-by-hour is detail. Pinned as a table fact
+  // here and as the resulting layout in Group 33-D.
+  tester.assert(FOCUS['weather'].indexOf('slot-weather-timeline-at') === -1,
+    'the Brief (pre-trip) step does NOT keep the Timeline card in Focus');
+  tester.assert((SECONDARY['weather'] || []).indexOf('slot-weather-timeline-at') !== -1,
+    'the Brief step lists the Timeline card under Everything Else');
 
   // 1. DATA INVARIANT — one owner per judgement. A step cannot both keep a
   //    slot in Focus and demote it to Everything Else; which table won was

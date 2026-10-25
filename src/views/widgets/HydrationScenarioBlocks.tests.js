@@ -42,7 +42,7 @@ const CREW_WEIGHT_MAX = 300;
 const CREW_WEIGHT_STEP = 0.5;
 const mod = new Function(
   'CREW_WEIGHT_MIN', 'CREW_WEIGHT_MAX', 'CREW_WEIGHT_STEP',
-  body + '\nreturn { resupplyPlanHtml, adventureCrewHtml, crewSelectionFrom, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP };'
+  body + '\nreturn { resupplyPlanHtml, carryLimitsHtml, adventureCrewHtml, crewSelectionFrom, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP };'
 )(CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP);
 
 const t = (key, fallback) => (fallback || key);
@@ -55,6 +55,12 @@ function result(over) {
       totalResupplyPoints: 2,
       waterCarryCapacityL: 3,
       foodCarryCapacityKg: 1.5,
+      // The engine's whole leg split (`legs`), so the carry bars can measure the
+      // HEAVIEST leg against the cap without re-deriving the boundary rule.
+      legs: [
+        { leg: 1, days: 2, waterNeededL: 5.4, foodNeededKg: 1.1, overCap: true },
+        { leg: 2, days: 1, waterNeededL: 2.7, foodNeededKg: 1.9, overCap: true },
+      ],
       legsNeedingResupply: [
         { leg: 1, days: 2, waterShortfallL: 2.4, foodShortfallKg: 0, nextStopLabel: 'Pine hut' },
         { leg: 2, days: 1, waterShortfallL: 0, foodShortfallKg: 0.8, nextStopLabel: '' },
@@ -69,8 +75,11 @@ function result(over) {
   {
     const html = mod.resupplyPlanHtml(result(), t, esc);
     assert.ok(html.startsWith('<div class="htfp-resupply"'), 'the block has one wrapper class');
-    assert.ok(html.indexOf('carry limit 3L · 1.5kg') !== -1,
-      'the CARRY LIMIT is stated first — the number the leg exceeded');
+    // The CAP is the carry bars' statement now (user request: "use the progress
+    // bars to indicate the limits as well"), so the plan does not repeat it as a
+    // sentence — one fact, one home.
+    assert.ok(html.indexOf('carry limit') === -1,
+      'the plan states the SHORTFALL, not the cap the bars already draw');
     assert.ok(html.indexOf('gather 2.4 L of water') !== -1, 'the water shortfall is summed');
     assert.ok(html.indexOf('gather 0.80 kg of food') !== -1, 'the food shortfall is summed');
     assert.ok(html.indexOf('before Pine hut') !== -1, 'a tagged stop gives the shortfall an address');
@@ -112,6 +121,64 @@ function result(over) {
     const out = mod.resupplyPlanHtml(hostile, t, esc);
     assert.ok(out.indexOf('<img') === -1 && out.indexOf('<b>') === -1,
       'a stop label is text, never markup — the block escapes it');
+  }
+
+  // ── 1b. The CARRY LIMITS ────────────────────────────────────────────────
+  {
+    const html = mod.carryLimitsHtml(result(), t, esc);
+    assert.ok(html.startsWith('<div class="htfp-limits"'), 'the bars have one wrapper');
+    assert.ok(html.indexOf('data-htfp-limit="water"') !== -1 && html.indexOf('data-htfp-limit="food"') !== -1,
+      'one bar per cap the scenario states');
+    // The HEAVIEST leg is what a per-leg cap constrains: 5.4 L of water on leg 1
+    // against a 3 L cap, and 1.9 kg of food on leg 2 against 1.5 kg.
+    assert.ok(html.indexOf('5.4 / 3 L') !== -1, 'the water bar states the heaviest leg against the cap');
+    assert.ok(html.indexOf('1.90 / 1.5 kg') !== -1, 'and so does the food bar');
+    assert.strictEqual((html.match(/is-over/g) || []).length, 2, 'both caps are over → both bars warn');
+    assert.ok(html.indexOf('--htfp-limit-pct:100%') !== -1,
+      'an over-cap bar fills the track instead of overflowing it');
+    assert.ok(/aria-label="5\.4 of 3 L of the water carry limit \(180%\)"/.test(html),
+      'the bar states its proportion in words too — colour is not the only signal');
+    assert.ok(html.indexOf('180%') !== -1 && html.indexOf('127%') !== -1,
+      'the real percentages survive the pixels');
+  }
+  {
+    // A plan that FITS still draws the caps (user request: the bars indicate the
+    // limits), but never the warning tone.
+    const fits = result();
+    fits.resupply.legs = [{ leg: 1, days: 1, waterNeededL: 1.2, foodNeededKg: 0.6, overCap: false }];
+    fits.resupply.legsNeedingResupply = [];
+    fits.resupply.totalResupplyPoints = 0;
+    const html = mod.carryLimitsHtml(fits, t, esc);
+    assert.ok(html.indexOf('htfp-limits') !== -1, 'the bars render when nothing overflows');
+    assert.ok(html.indexOf('1.2 / 3 L') !== -1, 'and state what the leg carries against the cap');
+    assert.ok(html.indexOf('is-over') === -1 && html.indexOf('is-near') === -1,
+      'with no warning tone — a plan that fits is not an alarm');
+    assert.strictEqual(mod.resupplyPlanHtml(fits, t, esc), '',
+      'and the resupply plan itself renders NOTHING (user: only show it over the limit)');
+    assert.ok(/--htfp-limit-pct:40%/.test(html), 'the fill is the proportion, not the raw amount');
+  }
+  {
+    // An older payload carries only the overflowing legs: their need is the cap
+    // plus the shortfall, which is the same number the bar would have measured.
+    const legacy = result();
+    delete legacy.resupply.legs;
+    const html = mod.carryLimitsHtml(legacy, t, esc);
+    assert.ok(html.indexOf('5.4 / 3 L') !== -1,
+      'a payload without `legs` still measures the overflow (3 + 2.4)');
+    assert.ok(html.indexOf('2.30 / 1.5 kg') !== -1,
+      'and the food side (1.5 + 0.8)');
+  }
+  {
+    assert.strictEqual(mod.carryLimitsHtml(null, t, esc), '', 'no result → no bars');
+    assert.strictEqual(mod.carryLimitsHtml({}, t, esc), '', 'no resupply → no bars');
+    assert.strictEqual(mod.carryLimitsHtml(result({
+      resupply: { waterCarryCapacityL: 0, foodCarryCapacityKg: 0, legs: [], legsNeedingResupply: [], stops: [] },
+    }), t, esc), '', 'no cap stated → no bars');
+    assert.strictEqual(mod.carryLimitsHtml(result({
+      resupply: { waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5, legs: [], legsNeedingResupply: [], stops: [] },
+    }), t, esc), '', 'no leg to measure → no bars');
+    const hostile = mod.carryLimitsHtml(result(), (key, fallback) => '<b>' + fallback + '</b>', esc);
+    assert.ok(hostile.indexOf('<b>') === -1, 'a translated label is text — the bars escape it');
   }
 
   // ── 2. The Adventure Crew editor ────────────────────────────────────────

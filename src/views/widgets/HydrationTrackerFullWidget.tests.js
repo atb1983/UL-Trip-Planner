@@ -100,10 +100,10 @@ const source = widgetSource
     + '\nreturn { deriveShoppingItems: deriveShoppingItems, countToBuy: countToBuy, aisleOf: aisleOf, AISLE_ICON: AISLE_ICON };\n})();\n'
     + 'var deriveShoppingItems = __mealShopping.deriveShoppingItems;\nvar countToBuy = __mealShopping.countToBuy;\n'
     + 'var aisleOf = __mealShopping.aisleOf;\nvar AISLE_ICON = __mealShopping.AISLE_ICON;\n')
-  // The two consequence blocks, inlined the same way (no imports of their own).
+  // The consequence blocks, inlined the same way (no imports of their own).
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/HydrationScenarioBlocks\.mjs'\s*;?\s*/m,
-    'var __scenarioBlocks = (function () {\n' + scenarioBlocksSource + '\nreturn { resupplyPlanHtml: resupplyPlanHtml, adventureCrewHtml: adventureCrewHtml, crewSelectionFrom: crewSelectionFrom };\n})();\n'
-    + 'var resupplyPlanHtml = __scenarioBlocks.resupplyPlanHtml;\nvar adventureCrewHtml = __scenarioBlocks.adventureCrewHtml;\nvar crewSelectionFrom = __scenarioBlocks.crewSelectionFrom;\n')
+    'var __scenarioBlocks = (function () {\n' + scenarioBlocksSource + '\nreturn { resupplyPlanHtml: resupplyPlanHtml, carryLimitsHtml: carryLimitsHtml, adventureCrewHtml: adventureCrewHtml, crewSelectionFrom: crewSelectionFrom };\n})();\n'
+    + 'var resupplyPlanHtml = __scenarioBlocks.resupplyPlanHtml;\nvar carryLimitsHtml = __scenarioBlocks.carryLimitsHtml;\nvar adventureCrewHtml = __scenarioBlocks.adventureCrewHtml;\nvar crewSelectionFrom = __scenarioBlocks.crewSelectionFrom;\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
   localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -1301,8 +1301,17 @@ function assert(condition, message) {
   });
   assert(tagged.indexOf('htfp-resupply') !== -1,
     'a trip whose leg exceeds the carry limit renders the resupply block');
-  assert(tagged.indexOf('carry limit 3L \u00b7 1.5kg') !== -1,
-    'and it states the LIMIT the leg exceeded, not only the shortfall');
+  // The caps are BARS (user request: "use the progress bars to indicate the
+  // limits as well"), so the block states the shortfall and the bar states the
+  // 3 L / 1.5 kg they are measured against — one fact, one home.
+  assert(tagged.indexOf('htfp-limits') !== -1,
+    'the carry limits are drawn as bars on every plan');
+  assert(/data-htfp-limit="water"/.test(tagged) && /data-htfp-limit="food"/.test(tagged),
+    'one bar per cap');
+  assert(tagged.indexOf('/ 3 L') !== -1 && tagged.indexOf('/ 1.5 kg') !== -1,
+    'each bar states the heaviest leg against its cap');
+  assert(tagged.indexOf('carry limit 3L') === -1,
+    'and the block no longer repeats the cap as a sentence');
   const legLine = (tagged.match(/Leg 1[^<]*/) || [''])[0];
   assert(/Leg 1 \(2d\) \u2014 gather [\d.]+L water(?: \u00b7 [\d.]+kg food)? before Fuente de los Navarros/.test(legLine),
     'the leg that ends at the tagged stop NAMES it (got "' + legLine + '")');

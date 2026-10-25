@@ -6113,8 +6113,15 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // orders the demoted ones, so a slot in both tables used to be decided by code
 // order rather than by either table — the Gear Pack card was Focus here and
 // Everything Else there on four steps, silently. Group 33-E pins the rule.
+// User request (2026-10): the hourly Timeline card is DETAIL, not the briefing
+// decision — the weather window is what says whether to go, and the timeline is
+// what you consult when you want the hour-by-hour. On the Brief (pre-trip) step
+// it therefore belongs in Everything Else with the other detail cards; the live
+// steps keep it in Everything Else too (they list it in
+// AT_STEP_SECONDARY_SLOTS), so no step promotes it to Focus any more. Its
+// template home is the secondary grid, which is where it now stays.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
+  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
   'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
@@ -6179,7 +6186,11 @@ function atSlotRequiredByStep(step, slotId) {
 // roadmap step, so its canonical Focus layout belongs to the gear step the user
 // opens from the gear chip), while its template home is the Focus grid.
 var AT_STEP_SECONDARY_SLOTS = {
+  // User request (2026-10): the Timeline card is Everything Else on the Brief
+  // step too (see AT_STEP_FOCUS_SLOTS). It leads this list because
+  // AT_SECONDARY_TEMPLATE_ORDER puts it first in the secondary grid.
   'weather': [
+    'slot-weather-timeline-at',
     'slot-gearpack-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at',
     'slot-trip-route-at', 'slot-briefing-notes-at'

@@ -1,18 +1,24 @@
 /**
- * HydrationScenarioBlocks.mjs — the two blocks that describe a scenario's
- * PRACTICAL consequences, rendered once for every surface that shows them.
+ * HydrationScenarioBlocks.mjs — the blocks that describe a scenario's PRACTICAL
+ * consequences, rendered once for every surface that shows them.
  * ============================================================================
  *
- * Both blocks used to live inside `HydrationTrackerFullWidget.mjs`, which meant
+ * The blocks used to live inside `HydrationTrackerFullWidget.mjs`, which meant
  * only one surface could ever show them. The plan requires the Hydration &
- * Nutrition panel to show the same two blocks — and "the same" has to mean the
- * same RENDERER over the same data, not a second copy that drifts the first time
- * a rate or a sentence changes.
+ * Nutrition panel to show the same blocks — and "the same" has to mean the same
+ * RENDERER over the same data, not a second copy that drifts the first time a
+ * rate or a sentence changes.
  *
  * TWO CONSUMERS, counted after Part E:
- *   · the resupply plan — the full widget's Active Trip body AND the panel;
+ *   · the carry bars and the resupply plan — the full widget's Active Trip body
+ *     AND the panel;
  *   · the Adventure Crew editor — the panel only (the widget's dashboard crew
  *     editor was deleted with the second scenario surface).
+ *
+ * The limits and the shortfall are deliberately TWO renderers: `carryLimitsHtml`
+ * states the cap as a proportion and is always drawn, while `resupplyPlanHtml`
+ * exists only when a leg actually exceeds it (user request: "only show this when
+ * we go over the limit").
  *
  * Everything here is a pure function of its arguments. `t` and `esc` are
  * injected, exactly like `MealPlanDoorway.mjs`: the two surfaces own their i18n
@@ -43,7 +49,9 @@ function _num(value, min, max, fallback) {
  *
  * Renders NOTHING when the engine found no resupply point or no shortfall — the
  * block exists to state a shortfall, and the carry limit alone is already on the
- * controls that own it.
+ * controls that own it. Those controls are the CARRY BARS (`carryLimitsHtml`),
+ * so the block no longer repeats the cap as a line of text: a limit is a
+ * proportion of a load, and a bar states it better than a translated sentence.
  *
  * @param {?Object} result — `calculateScenario` output (reads `result.resupply`)
  * @param {function(string, string=): string} t
@@ -68,15 +76,9 @@ function resupplyPlanHtml(result, t, esc, opts) {
     foodShort += legs[i].foodShortfallKg || 0;
   }
   // Nothing to gather is still "no block": the section exists to state a
-  // shortfall, and the cap alone is already on the sliders that own it.
+  // shortfall, and the cap alone is already on the carry bars that own it.
   if (waterShort <= 0 && foodShort <= 0) return '';
-  // The LIMIT first (user request): a plan that says "gather 2 L" while
-  // silently shrinking the load is only honest if it states the cap the leg
-  // exceeded — the controls in the hosting card own that number, so the block
-  // reports what they are set to rather than describing a limit of its own.
-  var lines = [tr('widget.hydration.resupplyLimit', 'carry limit {water}L \u00b7 {food}kg')
-    .replace('{water}', String(rs.waterCarryCapacityL))
-    .replace('{food}', String(rs.foodCarryCapacityKg))];
+  var lines = [];
   if (waterShort > 0) lines.push(tr('widget.hydration.resupplyWaterPlan', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', waterShort.toFixed(1)));
   if (foodShort > 0) lines.push(tr('widget.hydration.resupplyFoodPlan', 'You\u2019ll need to gather {n} kg of food between resupply stops').replace('{n}', foodShort.toFixed(2)));
   // WHERE, leg by leg: a leg that ends at a TAGGED stop names it, so the
@@ -112,6 +114,89 @@ function resupplyPlanHtml(result, t, esc, opts) {
     '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + escFn(l) + '</div>'; }).join('') + '</div>' +
     '<div class="htfp-resupply-note">' + escFn(note) + '</div>' +
   '</div>';
+}
+
+/**
+ * The CARRY LIMITS as progress bars: how close the heaviest leg comes to the cap
+ * the resupply plan measures against.
+ *
+ * The two caps used to be a sentence ("carry limit 3L · 1.5kg") printed beside
+ * every plan — including plans that fit, where it said nothing about the user's
+ * situation and read as a warning that never fired (user request: "only show
+ * this when we go over the limit. use the progress bars to indicate the limits
+ * as well"). A limit is a proportion of a load, so it is drawn as one: the bars
+ * are always there, and only an actual overflow earns the warning beside them.
+ *
+ * The measurement is the HEAVIEST leg, because the cap is a per-leg limit: a
+ * seven-day trip whose days are light is not "over the limit" merely because the
+ * trip total is large. `resupply.legs` is the engine's own split (never re-derived
+ * here); older payloads without it fall back to the overflowing legs, which are
+ * the only legs whose need they state.
+ *
+ * @param {?Object} result — `calculateScenario` output (reads `result.resupply`)
+ * @param {function(string, string=): string} t
+ * @param {function(*): string} esc
+ * @returns {string} markup, or '' when the scenario states no cap
+ */
+function carryLimitsHtml(result, t, esc) {
+  var tr = typeof t === 'function' ? t : function (key, fallback) { return fallback; };
+  var escFn = typeof esc === 'function' ? esc : function (v) { return String(v == null ? '' : v); };
+  var rs = result && result.resupply;
+  if (!rs) return '';
+  var capWater = Number(rs.waterCarryCapacityL);
+  var capFood = Number(rs.foodCarryCapacityKg);
+  if (!(capWater > 0) && !(capFood > 0)) return '';
+  var legs = Array.isArray(rs.legs)
+    ? rs.legs
+    : (Array.isArray(rs.legsNeedingResupply) ? rs.legsNeedingResupply : []);
+  if (!legs.length) return '';
+  var maxWater = 0, maxFood = 0;
+  for (var i = 0; i < legs.length; i++) {
+    var w = Number(legs[i] && legs[i].waterNeededL);
+    var f = Number(legs[i] && legs[i].foodNeededKg);
+    // A payload from before `legs` existed only carries the OVERFLOWING legs,
+    // whose need is the cap plus what they fall short by. That is exactly what
+    // the bar would have measured, so the fallback is the same number, not a
+    // guess.
+    if (!isFinite(w)) w = capWater > 0 ? capWater + (Number(legs[i] && legs[i].waterShortfallL) || 0) : 0;
+    if (!isFinite(f)) f = capFood > 0 ? capFood + (Number(legs[i] && legs[i].foodShortfallKg) || 0) : 0;
+    if (isFinite(w) && w > maxWater) maxWater = w;
+    if (isFinite(f) && f > maxFood) maxFood = f;
+  }
+  function bar(kind, icon, name, used, cap, unit, decimals) {
+    var pct = cap > 0 ? Math.round((used / cap) * 100) : 0;
+    var fill = Math.max(0, Math.min(100, pct));
+    // Over the cap is a WARNING; approaching it is a caution. The fill colour
+    // carries it, and the aria label states it in words so colour is never the
+    // only signal.
+    var tone = pct > 100 ? ' is-over' : (pct >= 85 ? ' is-near' : '');
+    var usedTxt = used > 0 ? used.toFixed(decimals) : '0';
+    var capTxt = String(cap);
+    var ariaKey = kind === 'water'
+      ? 'widget.hydration.carryWaterAria'
+      : 'widget.hydration.carryFoodAria';
+    var ariaFallback = kind === 'water'
+      ? '{used} of {cap} L of the water carry limit ({pct}%)'
+      : '{used} of {cap} kg of the food carry limit ({pct}%)';
+    var aria = tr(ariaKey, ariaFallback)
+      .replace('{used}', usedTxt)
+      .replace('{cap}', capTxt)
+      .replace('{pct}', String(pct));
+    return '<div class="htfp-limit' + tone + '" data-htfp-limit="' + kind + '">'
+      + '<span class="htfp-limit-name"><span class="htfp-limit-ico" aria-hidden="true">' + icon + '</span>' + escFn(name) + '</span>'
+      + '<span class="htfp-limit-val">' + escFn(usedTxt + ' / ' + capTxt + ' ' + unit) + '</span>'
+      + '<div class="htfp-limit-track" role="img" aria-label="' + escFn(aria) + '">'
+        + '<span class="htfp-limit-fill" style="--htfp-limit-pct:' + fill + '%"></span>'
+      + '</div>'
+    + '</div>';
+  }
+  var rows = [];
+  if (capWater > 0) rows.push(bar('water', '\u{1F4A7}', tr('widget.hydration.carryWater', 'Water carry'), maxWater, capWater, 'L', 1));
+  if (capFood > 0) rows.push(bar('food', '\u{1F374}', tr('widget.hydration.carryFood', 'Food carry'), maxFood, capFood, 'kg', 2));
+  if (!rows.length) return '';
+  return '<div class="htfp-limits" role="group" aria-label="' + escFn(tr('widget.hydration.carryLimitsAria', 'Carry limits \u00b7 heaviest leg')) + '">'
+    + rows.join('')
+  + '</div>';
 }
 
 /**
@@ -186,6 +271,7 @@ export {
   CREW_WEIGHT_MAX,
   CREW_WEIGHT_STEP,
   resupplyPlanHtml,
+  carryLimitsHtml,
   adventureCrewHtml,
   crewSelectionFrom,
 };
