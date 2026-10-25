@@ -235,14 +235,15 @@
 /* Origin, on EVERY row: "Mine" or "Recommended". Both are quiet — the meal
    name is the subject and this is a qualifier, not a status light. */
 .hnp-idea-own,.hnp-idea-suggested{flex:0 0 auto;padding:1px 5px;border-radius:999px;border:1px solid rgba(52,211,153,.32);background:rgba(52,211,153,.12);color:#a7f3d0;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase}
-/* AMBER, shared with the picked count below: the two amber pills on a row are
-   the same tone, declared once. "Recommended" carries the planner's advice; the
-   row around it stays neutral (the amber frame went away — one signal, not
-   two). */
-.hnp-idea-suggested,.hnp-idea-picked{border:1px solid rgba(251,191,36,.34);background:rgba(251,191,36,.12);color:#fde68a}
-/* The count already on this trip. Amber, because it is the user's own state —
-   the same tone the slot target uses for "how much this slot needs". */
-.hnp-idea-picked{flex:0 0 auto;padding:1px 5px;border-radius:999px;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
+/* AMBER is "Recommended" alone: it carries the planner's advice and it is the
+   tone this panel already spends on advisories. The picked COUNT used to share
+   it, which made the user's own tally read as a warning — two amber pills on
+   one row, one of them not a warning at all (user request: "don't tint amber as
+   it is already used for other important badge"). */
+.hnp-idea-suggested{border:1px solid rgba(251,191,36,.34);background:rgba(251,191,36,.12);color:#fde68a}
+/* The count already on this trip is a plain fact about the list, so it takes
+   the NEUTRAL chip the row's other qualifiers use — never a status colour. */
+.hnp-idea-picked{flex:0 0 auto;padding:1px 5px;border-radius:999px;border:1px solid rgba(148,163,184,.3);background:rgba(148,163,184,.12);color:#cbd5e1;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
 /* Pantry readiness: the one thing the plan could not say before. Green = cook it
    now; neutral = a shopping line. Never colour alone (the words say it too). */
 .hnp-idea-pantry{flex:0 0 auto;padding:1px 5px;border-radius:999px;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
