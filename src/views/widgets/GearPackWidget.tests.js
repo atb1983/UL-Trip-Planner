@@ -2646,12 +2646,40 @@ async function runTests() {
     // same "Nothing worth swapping" box a MANUAL pack gets — a different fact
     // rendered as the same sentence, so the one screen where the next move is
     // obvious read as a dead end.
+    // Two different completions, and the card used to print one: nothing left to
+    // ADD (the list is covered, rows may still be unticked) and nothing left to
+    // PACK (every row ticked). It said "Nothing left to add" AND offered "Pack
+    // them all" in the second state — a button with no row to change (user
+    // report: "if packed all elements here shouldn't see the pack them all
+    // button").
     const complete = render({ mode: 'recommended', progress: { packed: 5, total: 5 },
       delta: null, canUndo: false, starters: [] });
-    t.assert(complete.indexOf('Nothing left to add') !== -1 &&
-      complete.indexOf('data-gpa-pack-all') !== -1 &&
-      complete.indexOf('Pack them all') !== -1,
-      'an auto mode with an empty list says so and offers the one move left: pack them');
+    t.assert(complete.indexOf('Nothing left to pack') !== -1 &&
+      complete.indexOf('Every item this trip asks for is on your checklist and ticked off.') !== -1,
+      'all rows packed: the card states the completion');
+    t.assert(complete.indexOf('data-gpa-pack-all') === -1
+      && complete.indexOf('Pack them all') === -1,
+      '…and offers NO bulk write — there is not one row left for it to change');
+    t.assert(complete.indexOf('Nothing left to add') === -1,
+      'the add-completion wording is not borrowed for the pack-completion state');
+    // Nothing to ADD with rows still UNTICKED is the state where the write is
+    // real advice: the list is covered, two rows still need ticking.
+    const stillToPack = render({ mode: 'recommended', progress: { packed: 3, total: 5 },
+      delta: null, canUndo: false, starters: [] });
+    t.assert(stillToPack.indexOf('Nothing left to add') !== -1
+      && stillToPack.indexOf('data-gpa-pack-all') !== -1,
+      'nothing to add with rows left to tick keeps the bulk write');
+    // The bulk write's OWN count decides, not the pack's wider universe: the
+    // bridge says nothing is left, so the press would be a no-op even though the
+    // progress numbers disagree.
+    t.assert(render({ mode: 'recommended', progress: { packed: 2, total: 5 },
+      packable: { total: 2, remaining: 0 }, delta: null, canUndo: false, starters: [] })
+      .indexOf('data-gpa-pack-all') === -1,
+      'packable.remaining === 0 hides the write whatever progress says');
+    t.assert(render({ mode: 'recommended', progress: { packed: 5, total: 5 },
+      packable: { total: 5, remaining: 1 }, delta: null, canUndo: false, starters: [] })
+      .indexOf('data-gpa-pack-all') !== -1,
+      'and a row the bridge still counts keeps it, whatever progress says');
     // Mode-NEUTRAL on purpose: this block renders while the pack is Recommended
     // AND Ultralight, so naming either mode's list here would state the other
     // one — the exact class `audit:pack-mode-copy` measures. The slice is the
@@ -2659,11 +2687,11 @@ async function runTests() {
     // caption above it and the delta below it are not part of the claim.
     const doneStart = complete.indexOf('class="gpa-block gpa-done"');
     const doneCut = complete.slice(doneStart,
-      complete.indexOf('</button></div></div>', doneStart));
+      complete.indexOf('</p></div>', doneStart));
     t.assert(doneStart !== -1 && doneCut.indexOf('Recommendation') === -1 &&
       doneCut.indexOf('Ultralight') === -1 && doneCut.indexOf('Your pack') === -1,
-      'the complete-list block itself names no mode, because it answers two of them');
-    t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-pack-all/.test(complete),
+      'the completion block itself names no mode, because it answers two of them');
+    t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-pack-all/.test(stillToPack),
       'the complete-list write wears the primary treatment while it is the card\'s only write');
     t.assert(render({ mode: 'manual', progress: { packed: 5, total: 5 }, delta: null,
       canUndo: false, starters: [] }).indexOf('data-gpa-pack-all') === -1,
@@ -2682,7 +2710,7 @@ async function runTests() {
     t.assert(render({ mode: 'manual', progress: { packed: 0, total: 0 }, delta: null,
       canUndo: false, starters: [] }).indexOf('data-gpa-pack-all') === -1,
       'and a checklist holding no items at all still offers no bulk write');
-    const doneWithTrade = render({ mode: 'ultralight', progress: { packed: 5, total: 5 },
+    const doneWithTrade = render({ mode: 'ultralight', progress: { packed: 3, total: 5 },
       delta: plan, canUndo: false, starters: [] });
     t.assert(doneWithTrade.indexOf('data-gpa-pack-all') !== -1 &&
       doneWithTrade.indexOf('data-gpa-apply') !== -1,
