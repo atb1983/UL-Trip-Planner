@@ -559,6 +559,56 @@
     return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
   }
 
+  /**
+   * Meals → CSV, in exactly the columns `_mealsFromCsv` reads.
+   *
+   * ONE export format (user request: "always export to csv"): a spreadsheet is
+   * what a meal list is FOR outside the app — it opens in a sheet, sorts, and
+   * can be handed to someone else — and the importer already reads this shape,
+   * so the file the panel writes is the file the panel takes back. That round
+   * trip is the reason the columns cover the WHOLE record (both languages' name
+   * and description, the slot/kind/size, the traits and the recipe): a CSV that
+   * quietly dropped half a meal would be a worse export than the JSON document
+   * it replaces.
+   *
+   * Cells are quoted only when they must be (comma, quote or newline) and quotes
+   * are doubled — the rules `_parseCsv` reads. Lists ride the ` | ` separator
+   * `_csvLines` splits, so an ingredient list stays one cell.
+   */
+  function _mealsCsv(meals) {
+    var cols = ['name', 'name_es', 'slot', 'kind', 'kcal', 'grams', 'portions', 'icon',
+      'desc', 'desc_es', 'temps', 'tags', 'ingredients', 'steps'];
+    var cell = function (v) {
+      var s = String(v == null ? '' : v);
+      return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    var lines = [cols.join(',')];
+    var list = Array.isArray(meals) ? meals : [];
+    for (var i = 0; i < list.length && i < 500; i++) {
+      var m = list[i] || {};
+      var en = (m.en && typeof m.en === 'object') ? m.en : {};
+      var es = (m.es && typeof m.es === 'object') ? m.es : {};
+      var strs = function (v) { return Array.isArray(v) ? v.join(' | ') : ''; };
+      lines.push([
+        en.name || m.name || '',
+        es.name || '',
+        m.slot || '',
+        m.kind || 'cold',
+        m.kcal || '',
+        m.grams || '',
+        m.portions || 1,
+        m.icon || '',
+        en.desc || '',
+        es.desc || '',
+        strs(m.temps),
+        strs(m.tags),
+        strs(en.ingredients),
+        strs(en.steps),
+      ].map(cell).join(','));
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
+
   /** Split a CSV list cell ("Rolled oats | Almonds") into lines. */
   function _csvLines(value) {
     if (Array.isArray(value)) return value.slice();
@@ -2219,8 +2269,8 @@
    *
    * The import/export pair reuses the handlers the other two menus already
    * have (one implementation each, three doors), and "this trip’s meals" is
-   * the picks in the SAME `{ version, meals: [...] }` shape the library export
-   * writes, so one importer reads both files.
+   * the picks in the SAME CSV columns the library export writes, so one
+   * importer reads both files.
    *
    * ONE SUBJECT PER MENU (user: "the two menus were not otherwise simplified or
    * merged … improve this and simplify"). This menu no longer carries the
@@ -2249,14 +2299,20 @@
           .replace('{n}', String(hiddenCount))) +
         '<div class="hnp-menu-sep" role="separator"></div>';
     }
-    h += item('data-hnp-import-meals="1"', '⬆', _t('panel.hydrationNutrition.importMealsMenu', 'Import meals')) +
+    // ICONS (user request: "improve icons"): the menu used two bare arrows for
+    // import/export — one of them printed twice, on two different exports — and
+    // a 🖨️ font glyph for the print. They are the kit's inline SVGs now, so the
+    // rows are distinguishable at 11px and no font can answer with a box: an
+    // inbox tray for the import, the outbox tray for the library export, a BOX
+    // (the packed subset) for the trip's picks, and the printer for the sheet.
+    h += item('data-hnp-import-meals="1"', _svgIcon('svgImport', '⬆'), _t('panel.hydrationNutrition.importMealsMenu', 'Import meals')) +
       '<div class="hnp-menu-sep" role="separator"></div>' +
-      item('data-hnp-export-meals="1"', '⬇', _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
-      item('data-hnp-export-trip-meals="1"', '⬇', _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
+      item('data-hnp-export-meals="1"', _svgIcon('svgExport', '⬇'), _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
+      item('data-hnp-export-trip-meals="1"', _svgIcon('svgBox', '🍱'), _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
       // The TRIP's list, not the shopping list: it is the one print that covers
       // both halves of the trip (the meals/consumables it carries AND what is
       // still to buy). The buy list's own print lives on the list's ⋯.
-      item('data-hnp-export-trip-list-pdf="1"', '🖨️', _t('panel.hydrationNutrition.exportTripListPdf', 'Print this trip’s list (carried + to buy)'), off);
+      item('data-hnp-export-trip-list-pdf="1"', _svgIcon('svgPrint', '🖨️'), _t('panel.hydrationNutrition.exportTripListPdf', 'Print this trip’s list (carried + to buy)'), off);
     // NO "delete all my meals" (user request: "remove teh delete my meals . it
     // is not needed"). A library-wide wipe is not a meal-planner action: the ⋯
     // menu is about the list in front of the user (import, export, print), and a
@@ -2409,8 +2465,9 @@
     // The importer's file input is NOT here: it lives at the panel's own root
     // (`_fileInputsHtml`), outside both tabpanels, so the hero's ⋯ can open it
     // from a card that is not this one. Both formats, because the FILE chooses
-    // the format: Export writes JSON (lossless — both languages, the icon,
-    // the metadata) and the importer reads JSON or CSV either way.
+    // the format: Export ALWAYS writes CSV (both languages, the recipe, the
+    // traits — see `_mealsCsv`), and the importer still reads the JSON files an
+    // earlier version wrote, plus that CSV.
     return h;
   }
 
@@ -4717,10 +4774,12 @@ function _packOpenHtml() {
           menuAction('data-hnp-copy-list', '📋', _t('panel.hydrationNutrition.copyList', 'Copy list')) +
           // The list's OWN doors — the hero ⋯ no longer carries a second copy
           // (one subject per menu). Both files are CSV, so neither label says
-          // so: the format is a fact about the file, not the action.
-          menuAction('data-hnp-export-list', '⬇', _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list')) +
-          menuAction('data-hnp-export-list-pdf', '🖨️', _t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) +
-          menuAction('data-hnp-shop-import', '⬆', _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
+          // so: the format is a fact about the file, not the action. The icons
+          // are the meals menu's (tray out / tray in / printer), so the same
+          // verb draws the same mark on both surfaces.
+          menuAction('data-hnp-export-list', _svgIcon('svgExport', '⬇'), _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list')) +
+          menuAction('data-hnp-export-list-pdf', _svgIcon('svgPrint', '🖨️'), _t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) +
+          menuAction('data-hnp-shop-import', _svgIcon('svgImport', '⬆'), _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
           (buy.length
             ? '<div class="hnp-menu-sep" role="separator"></div>' +
               menuAction('data-hnp-buy-all', '✓', _t('panel.hydrationNutrition.buyAll', 'Mark all bought'))
@@ -5595,6 +5654,13 @@ function _packOpenHtml() {
     }
     var iName = col('name', 'nombre', 'meal', 'comida');
     var iNameEs = col('name_es', 'nombre_es');
+    // The description and the traits ride along because the EXPORT writes them:
+    // an exported meal that came back without its description, its tags or its
+    // storage temperatures would be a lossy round trip nobody asked for.
+    var iDesc = col('desc', 'description', 'descripcion', 'descripción');
+    var iDescEs = col('desc_es', 'descripcion_es', 'descripción_es');
+    var iTemps = col('temps', 'temperatures', 'temperaturas');
+    var iTags = col('tags', 'etiquetas');
     var iSlot = col('slot', 'when', 'momento');
     var iKind = col('kind', 'type', 'tipo');
     var iKcal = col('kcal', 'calories', 'calorias');
@@ -5618,14 +5684,18 @@ function _packOpenHtml() {
         grams: iGrams === -1 ? NaN : Number(r[iGrams]),
         portions: iPortions === -1 ? 1 : Number(r[iPortions]),
         icon: iIcon === -1 ? '' : String(r[iIcon] || '').trim(),
+        temps: iTemps === -1 ? [] : _csvLines(r[iTemps]),
+        tags: iTags === -1 ? [] : _csvLines(r[iTags]),
         en: {
           name: name,
+          desc: iDesc === -1 ? '' : String(r[iDesc] || '').trim(),
           ingredients: iIng === -1 ? [] : _csvLines(r[iIng]),
           steps: iSteps === -1 ? [] : _csvLines(r[iSteps]),
         },
       };
       var nameEs = iNameEs === -1 ? '' : String(r[iNameEs] || '').trim();
-      if (nameEs) payload.es = { name: nameEs };
+      var descEs = iDescEs === -1 ? '' : String(r[iDescEs] || '').trim();
+      if (nameEs || descEs) payload.es = { name: nameEs, desc: descEs };
       out.push(payload);
     }
     return out;
@@ -5715,10 +5785,11 @@ function _packOpenHtml() {
     reader.readAsText(file);
   }
 
-  /** Import meals from a file: JSON (`{ version, meals: [...] }` or an array)
-   *  or the CSV the export button writes. Every entry still goes through the
-   *  store's own validator, so a malformed file adds nothing rather than
-   *  poisoning the library. */
+  /** Import meals from a file: the CSV the export button writes, or the JSON
+   *  (`{ version, meals: [...] }` / an array) earlier versions exported — an
+   *  existing backup keeps working. Every entry still goes through the store's
+   *  own validator, so a malformed file adds nothing rather than poisoning the
+   *  library. */
   function _importMeals(input, refresh) {
     var file = input && input.files && input.files[0];
     if (!file) return;
@@ -6600,12 +6671,20 @@ function _packOpenHtml() {
         refresh();
         return;
       }
-      // Library import / export (the JSON shape the store writes).
+      // Library export — CSV, always (user request: "always export to csv"). The
+      // store keeps the record; this writes the spreadsheet columns the importer
+      // reads back, so an export is a backup the panel can actually restore.
       if (target.closest('[data-hnp-export-meals]')) {
         _closeMoreMenus();
         var libStore = _meals();
         var mine = libStore && typeof libStore.listUserMeals === 'function' ? libStore.listUserMeals() : [];
-        _downloadText('my-meals.json', JSON.stringify({ version: 1, meals: mine }, null, 2), 'application/json');
+        if (!mine.length) {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('panel.hydrationNutrition.exportMealsEmpty', 'You have no meals of your own to export yet.'), 'warning');
+          }
+          return;
+        }
+        _downloadText('my-meals.csv', _mealsCsv(mine), 'text/csv;charset=utf-8');
         return;
       }
       // THIS trip's picks in the library's own shape, so the file the panel
@@ -6627,7 +6706,7 @@ function _packOpenHtml() {
           var tripMeal = _mealById(tripIds[ti]);
           if (tripMeal) tripMeals.push(tripMeal);
         }
-        _downloadText('this-trips-meals.json', JSON.stringify({ version: 1, meals: tripMeals }, null, 2), 'application/json');
+        _downloadText('this-trips-meals.csv', _mealsCsv(tripMeals), 'text/csv;charset=utf-8');
         return;
       }
       if (target.closest('[data-hnp-import-meals]')) {
