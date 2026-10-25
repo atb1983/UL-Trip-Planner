@@ -4895,7 +4895,6 @@ function _packOpenHtml() {
   }
 
   function _simHtml() {
-    var scen = _simScenario();
     // One simulator option — the Gear Optimizer's `sim-opt-card` shape: an
     // icon and a title/description column. The `data-hnp-sim` /
     // `data-hnp-sim-value` attributes are the contract the click handler
@@ -5026,42 +5025,16 @@ function _packOpenHtml() {
       _simPeople === 1 && _simPets > 0);
     if (_simPeople === 1 && _simPets > 0) peopleValue = petOption;
 
-    // The live numbers: what ONE person eats and drinks a day, plus the food the
-    // TWO per-person, per-day numbers. Food weight is deliberately NOT repeated
-    // here: the hero above already states the party's "Food to pack" from this
-    // same scenario, and the same number twice in two labels (kg to carry /
-    // Food to pack) is not a second fact.
-    var stats = '';
-    if (scen && isFinite(Number(scen.totalCalories))) {
-      // The scenario's totals are for the WHOLE trip and party, so a "per day,
-      // per person" figure divides by both. Without the day divisor a 5-day
-      // scenario reported the same daily plate as a 2-day one — the label lied.
-      var days = Math.max(1, Math.round(_simDays));
-      // The party the builder RESOLVED (the engine returns its `people`), so a
-      // crew that grows the party divides the plate as well as the total.
-      var people = (Array.isArray(scen.people) && scen.people.length) ? scen.people.length : Math.max(1, _simPeople);
-      var perPerson = Math.round(Number(scen.totalCalories) / days / people);
-      var perPersonWater = (Number(scen.totalWater) / days / people).toFixed(1);
-      var stat = function (icon, value, label) {
-        return '<span class="hnp-sim-stat"><span aria-hidden="true">' + icon + '</span>' +
-          '<strong>' + _esc(value) + '</strong> <span>' + _esc(label) + '</span></span>';
-      };
-      stats = '<div class="hnp-sim-stats">' +
-        stat('🔥', perPerson.toLocaleString(), _t('panel.hydrationNutrition.simKcalDay', 'kcal a day, per person')) +
-        stat('💧', perPersonWater, _t('panel.hydrationNutrition.simLitresDay', 'L a day, per person')) +
-        '</div>';
-    }
-
-    // The ANSWER comes first: the live numbers sit under the hint, and the
-    // controls that change them sit below — a reader opens the card, sees what
-    // they would eat, and only then starts turning dials.
+    // NO per-person numbers here: the hero above already states the scenario's
+    // targets (and follows every dial), so a second pair of figures for the same
+    // scenario would be the same fact in two labels (user request: "remove
+    // this"). The card is the dials, nothing else.
     var body = '<div class="hnp-sim">' +
       // The fallback is the dictionary's own English line: a partial boot shows
       // this string, and a stale one here ("nothing is saved") was a claim the
       // store disagrees with — the picks travel to the real trip.
       '<p class="hnp-sim-hint">' + _esc(_t('panel.hydrationNutrition.simHint',
         'No trip yet? Change the scenario and the targets and the plan below follow it. Pick meals and they come with you when you plan the trip.')) + '</p>' +
-      stats +
       '<div class="sim-pills-row">' +
         simPill('days', '📅', _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
         simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +

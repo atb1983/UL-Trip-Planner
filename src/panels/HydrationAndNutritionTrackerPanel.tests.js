@@ -547,8 +547,11 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
     'the chosen option reports itself after the repaint');
   t.assert(/id="hnp-pill-temp-val">Hot</.test(html),
     'the pill states the current value, so the choice is legible without opening it');
-  t.assert(html.indexOf('kcal a day, per person') !== -1,
-    'the live numbers name their unit (per person), not a bare number');
+  // The hero above states the scenario's numbers (and follows every dial), so
+  // the simulator card carries the DIALS only — a second pair of figures for
+  // the same scenario was the same fact in two labels (user: "remove this").
+  t.assert(html.indexOf('hnp-sim-stats') === -1 && html.indexOf('kcal a day, per person') === -1,
+    'the simulator states no numbers of its own — the hero owns them');
 });
 
 tester.group('the simulator still states what the trip would carry', (t) => {
