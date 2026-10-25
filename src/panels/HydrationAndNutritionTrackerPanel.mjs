@@ -3781,7 +3781,7 @@
           (stock.total > 0
             ? '<span class="hnp-row-ready' + (ingredientReady ? ' is-ready' : '') + '"' +
               ' title="' + _esc(readyNote) + '" aria-hidden="true">' +
-              (ingredientReady ? '🛒✓' : '🛒') + '</span>'
+              (ingredientReady ? '🛒✅' : '🛒') + '</span>'
             : '') +
           '<span class="hnp-row-name">' + _esc(displayLabel) +
             (rowWeight ? '<span class="hnp-row-wt">' + _esc(rowWeight) + '</span>' : '') +
