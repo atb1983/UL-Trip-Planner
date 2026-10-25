@@ -1411,6 +1411,17 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'a row menu opens DOWNWARD into the card, unlike the details footer one');
   t.assert(rule('hnp-hidden-note').indexOf('display:flex') !== -1,
     'the hidden-recommendations note is one line with its Show button');
+  // User request: the picked count must not borrow AMBER — that tone is the
+  // planner's advice ("Recommended") and the panel's advisories, so a second
+  // amber pill on the same row read as a warning that was not there. "1 in
+  // trip" is a plain fact about the list and takes the neutral chip instead.
+  t.assert(/\.hnp-idea-suggested\{[^}]*251,191,36/.test(css),
+    '\u201cRecommended\u201d keeps the amber advice tone');
+  t.assert(rule('hnp-idea-picked').indexOf('251,191,36') === -1 &&
+    rule('hnp-idea-picked').indexOf('148,163,184') !== -1,
+    'the picked count is a neutral chip, not amber');
+  t.assert(css.indexOf('.hnp-idea-suggested,.hnp-idea-picked{') === -1,
+    'and the two no longer share one colour rule');
   t.assert(wide.indexOf('grid-area:shop') === -1 && wide.indexOf('grid-area:library') === -1,
     'no card is pinned to an area the plan tab does not have');
   t.assert(wide.indexOf('.hnp-body>.hnp-card:only-child') !== -1,
