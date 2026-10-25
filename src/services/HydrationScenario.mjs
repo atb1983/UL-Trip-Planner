@@ -1487,6 +1487,14 @@ function splitConsumables(result) {
  * both, so a pack that listed the aggregate AND the animals would carry the
  * animals' water and food twice. Pets file under Companion, which is where the
  * pack already keeps their gear, so "what the dog carries" is one section.
+ *
+ * Every row states BOTH halves of its filing: the rendered `subcategory`
+ * (`Category>Sub`) and the leaf `sub`. The leaf is not decoration — the
+ * surfaces that write these rows into the checklist pass it on, and a writer
+ * that received only `subcategory` fell back to its own meal default. Measured:
+ * a plan-added Pet Food was stored as `Companion` + `Food`, and the taxonomy
+ * resolves a sub that belongs to another category IN THE SUB'S FAVOUR, so the
+ * row was listed under Cook & Hydration (user report).
  */
 function deriveHydrationRows(result, t) {
   t = t || function (key, fallback) { return fallback; };
@@ -1503,6 +1511,7 @@ function deriveHydrationRows(result, t) {
       // subcategory the row fell through to the accessory caption
       // ("Accessory · Detail") and rendered flat inside the Cook group.
       subcategory: 'Cook & Hydration>Hydration',
+      sub: 'Hydration',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'water',
@@ -1519,6 +1528,7 @@ function deriveHydrationRows(result, t) {
       // Hydration sub that already exists in the taxonomy) — not the
       // legacy Nutrition label, so the row renders beside other Food items.
       subcategory: 'Cook & Hydration>Food',
+      sub: 'Food',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'food',
@@ -1536,6 +1546,7 @@ function deriveHydrationRows(result, t) {
       // Electrolytes travel with Water Carry under Hydration (same
       // water-planning family), so they file the same way.
       subcategory: 'Cook & Hydration>Hydration',
+      sub: 'Hydration',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'electrolytes',
@@ -1553,6 +1564,7 @@ function deriveHydrationRows(result, t) {
       weight: Math.round(split.petWaterL * 1000),
       category: 'Companion',
       subcategory: 'Companion>Dog Gear',
+      sub: 'Dog Gear',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'petWater',
@@ -1566,6 +1578,7 @@ function deriveHydrationRows(result, t) {
       weight: Math.round(split.petFoodKg * 1000),
       category: 'Companion',
       subcategory: 'Companion>Dog Gear',
+      sub: 'Dog Gear',
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'petFood',

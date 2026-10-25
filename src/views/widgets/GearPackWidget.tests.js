@@ -12727,6 +12727,49 @@ async function runTests() {
       'and the weight it weighs from moves with the plan (got '
         + JSON.stringify(ghosts2['Pack curry'] && ghosts2['Pack curry'].wt) + ')');
 
+    // A PLAN ROW FILES WHERE IT SAYS IT DOES. The planner states a row's
+    // category and sub; when it stated only the category (the derived rows
+    // carried `subcategory`, not `sub`) the writer's meal default supplied
+    // "Food" — and a sub that belongs to another category re-files the row, so
+    // Pet Food landed under Cook & Hydration in the Packed Items Summary (user
+    // report).
+    const petRes = bridge.addMealRow({
+      name: 'Pet Food 0.03kg', grams: 30, category: 'Companion', sub: 'Dog Gear',
+    });
+    const petRow = (petRes.planItems || []).filter((r) => (r.name || r.item) === 'Pet Food 0.03kg')[0];
+    t.assert(petRow && petRow.category === 'Companion'
+      && petRow.subcategory === 'Companion>Dog Gear',
+      'the plan\u2019s own filing is written, not the meal default (got ' + JSON.stringify(petRow) + ')');
+    // The default is CATEGORY-AWARE: a plain meal still lands under Food…
+    const mealRes = bridge.addMealRow({ name: 'Oat porridge', grams: 300 });
+    const mealRow = (mealRes.planItems || []).filter((r) => (r.name || r.item) === 'Oat porridge')[0];
+    t.assert(mealRow && mealRow.category === 'Cook & Hydration'
+      && mealRow.subcategory === 'Cook & Hydration>Food',
+      '…while a meal with no stated filing keeps Cook & Hydration > Food');
+
+    // …and a ghost stored by the OLD writer (category states Companion, sub
+    // states the meal default) is repaired by the same call, because the plan
+    // re-adds its rows on every refresh. No migration, no second writer.
+    const sbLegacy = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Pet Food 0.03kg': true }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Pet Food 0.03kg': { cat: 'Companion', sub: 'Food', wt: 30, weightType: 'consumable' },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbLegacy.sandbox);
+    sbLegacy.sandbox.window.gearPackChecklistProgress.addMealRow({
+      name: 'Pet Food 0.03kg', grams: 30, category: 'Companion', sub: 'Dog Gear',
+    });
+    const repaired = JSON.parse(sbLegacy.storage['td_gear_packed_missing'] || '{}')['Pet Food 0.03kg'];
+    t.assert(repaired && repaired.cat === 'Companion' && repaired.sub === 'Dog Gear',
+      'a stale sub is re-stated by the plan, so the row files under Companion (got '
+        + JSON.stringify(repaired) + ')');
+    t.assert(repaired && repaired.wt === 30,
+      'without losing the weight the placeholder recorded');
+
     // The plan→pack VERDICT, on the same bridge: the planner's "Gear Pack sync"
     // strip is an inlined include too, and its `window.GearPackCore` read was
     // dead for the same reason — so the mode/counts it states come from here.
