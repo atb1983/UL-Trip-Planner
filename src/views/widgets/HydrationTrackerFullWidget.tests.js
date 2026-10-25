@@ -104,11 +104,32 @@ const source = widgetSource
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/widgets\/HydrationScenarioBlocks\.mjs'\s*;?\s*/m,
     'var __scenarioBlocks = (function () {\n' + scenarioBlocksSource + '\nreturn { resupplyPlanHtml: resupplyPlanHtml, carryLimitsHtml: carryLimitsHtml, adventureCrewHtml: adventureCrewHtml, crewSelectionFrom: crewSelectionFrom };\n})();\n'
     + 'var resupplyPlanHtml = __scenarioBlocks.resupplyPlanHtml;\nvar carryLimitsHtml = __scenarioBlocks.carryLimitsHtml;\nvar adventureCrewHtml = __scenarioBlocks.adventureCrewHtml;\nvar crewSelectionFrom = __scenarioBlocks.crewSelectionFrom;\n')
-  // The HNP Consumption Store — stubbed (tests cover the store separately).
+  // The HNP Consumption Store — an in-memory stand-in with the REAL contract
+  // (tests cover the store separately). `getConsumption` is the per-DAY read
+  // the widget's rows depend on; a harness without it would make every row
+  // throw, which is how the widget's own `getConsumptionState(dateISO)` misuse
+  // stayed invisible. `window.__consumeState` is the document a test seeds.
   .replace(/import\s+\{[^}]*\}\s+from\s+'\/js\/stores\/hnpConsumptionStore\.mjs'\s*;?\s*/m,
-    'var getConsumptionCount = function () { return { consumed: 0, total: 0 }; };\n'
-    + 'var getConsumptionState = function () { return {}; };\n'
-    + 'var toggleConsumption = function () {};\n'
+    'var getConsumption = function (dateISO) {\n'
+    + '  var doc = window.__consumeState || {};\n'
+    + '  var day = doc[String(dateISO)];\n'
+    + '  return (day && typeof day === \'object\') ? day : {};\n'
+    + '};\n'
+    + 'var getConsumptionState = function () { return window.__consumeState || {}; };\n'
+    + 'var getConsumptionCount = function (dateISO) {\n'
+    + '  var day = getConsumption(dateISO);\n'
+    + '  var consumed = 0;\n'
+    + '  var total = 0;\n'
+    + '  for (var k in day) { if (Object.prototype.hasOwnProperty.call(day, k)) { total++; if (day[k] === true) consumed++; } }\n'
+    + '  return { consumed: consumed, total: total };\n'
+    + '};\n'
+    + 'var toggleConsumption = function (dateISO, name) {\n'
+    + '  window.__consumeState = window.__consumeState || {};\n'
+    + '  window.__consumeState[String(dateISO)] = window.__consumeState[String(dateISO)] || {};\n'
+    + '  var day = window.__consumeState[String(dateISO)];\n'
+    + '  day[name] = day[name] !== true;\n'
+    + '  return day[name];\n'
+    + '};\n'
     + 'var _consumeSubscribe = function () { return function () {}; };\n')
   .replace(/^\s*export\s+\{[^}]+\};?\s*$/m, '');
 const window = {
@@ -1410,6 +1431,81 @@ function assert(condition, message) {
   assert(bare.indexOf('servings ·') === -1, 'no store/planner → no progress claim');
   assert(bare.indexOf('Plan the meals this trip needs') !== -1,
     'and the doorway keeps the one action it is for');
+})();
+
+// ── On-trip consumption: day first, then the list, with emoji and a hit area ──
+// User request: put `htfp-consume-date-nav` BEFORE `htfp-consumption`, improve
+// it, give the rows the right emojis and make the list clickable. All four are
+// markup facts, so they are asserted on a real deployed-mode mount — and the
+// day label / totals are the TRIP's, not the "Day 1 of 1" placeholder the block
+// used to print whatever the trip's length.
+(function theOnTripConsumptionListIsADay() {
+  const today = new Date();
+  const todayISO = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  const meal = { id: 'u_con', slot: 'breakfast', kind: 'cold', kcal: 500, grams: 200, icon: '🥛', userOwned: true, en: { name: 'Chia pudding' }, es: {} };
+  const stored = {
+    td_shell_designer_draft: JSON.stringify({ startDate: todayISO + 'T06:00', durationDays: 3, activity: 'hike', intensity: 'mod' }),
+    td_meal_library: JSON.stringify({ version: 1, meals: [meal], favorites: {}, selection: {}, pantry: {}, shopping: {}, days: {} })
+  };
+  function mountWith(consumed) {
+    const win = Object.assign({}, window, {
+      globalShellMode: { currentMode: 'deployed' },
+      __consumeState: consumed || {},
+      localStorage: { getItem: (k) => (stored[k] != null ? stored[k] : null), setItem: () => {}, removeItem: () => {} },
+      MealLibrary: null,
+    });
+    const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array };
+    vm.createContext(sb);
+    vm.runInContext(source, sb);
+    let html = '';
+    const slot = {
+      set innerHTML(v) { html = String(v); },
+      get innerHTML() { return html; },
+      addEventListener() {}, removeEventListener() {},
+      querySelector() { return null; }, querySelectorAll() { return []; },
+    };
+    sb.window.mountHydrationTrackerFull(slot, {});
+    return { html: slot.innerHTML, win: sb.window };
+  }
+
+  const first = mountWith({});
+  const html = first.html;
+  assert(html.indexOf('htfp-consume-block') !== -1,
+    'the on-trip card renders its consumption block');
+  assert(html.indexOf('htfp-consume-date-nav') < html.indexOf('class="htfp-consumption"'),
+    'the date nav comes BEFORE the list (user request)');
+  assert(html.indexOf('Day 1 of 3') !== -1,
+    'the day chip states the trip’s own day, not a hardcoded "Day 1 of 1"');
+  assert(html.indexOf('0 of 4 items consumed today') !== -1 || /0 of \d+ items consumed today/.test(html),
+    'the totals count the day’s items (got ' + ((html.match(/\d+ of \d+ items consumed today/) || ['none'])[0]) + ')');
+  assert(/class="htfp-consume-arrow" data-htfp-consume-date="prev"/.test(html)
+    && /data-htfp-consume-date="next"/.test(html),
+    'and the nav is a prev/next pair of real buttons');
+  // Emojis: the water row wears 💧, not a ☐/☑ glyph in front of the name.
+  assert(/data-htfp-consume="item:Water Carry[^"]*"[\s\S]{0,220}?htfp-consume-ico" aria-hidden="true">💧/.test(html),
+    'a water row wears the water emoji');
+  assert(/htfp-consume-ico" aria-hidden="true">🥫/.test(html) || html.indexOf('Food Rations') === -1,
+    'a food row wears the ration emoji (or there is no ration row)');
+  assert(/htfp-consume-ico" aria-hidden="true">⚡/.test(html) || html.indexOf('Electrolyte') === -1,
+    'an electrolyte row wears the bolt');
+  assert(html.indexOf('☐') === -1 && html.indexOf('☑') === -1,
+    'the ☐/☑ stand-ins are gone — the row has a picture and a state, not a box');
+  // Clickable: every row is a button carrying the item key the delegated
+  // handler reads, and it spans the row.
+  assert(/<button type="button" class="htfp-consume-toggle" data-htfp-consume="item:/.test(html),
+    'each row is a button that spans the line');
+  assert(/\.htfp-consume-toggle\{[^}]*width:100%/.test(html),
+    'and the button is full width, so the whole row is the target');
+
+  // A logged item renders done, with its state word and a group count.
+  const rows = html.match(/data-htfp-consume="item:([^"]+)"/g) || [];
+  const firstName = rows.length ? rows[0].replace(/.*item:/, '').replace(/"$/, '') : null;
+  assert(firstName !== null, 'the block lists at least one item');
+  const second = mountWith({ [todayISO]: { [firstName]: true } });
+  assert(/class="htfp-consumption-item is-done" data-htfp-consume-item="/.test(second.html),
+    'a logged row is marked done');
+  assert(/htfp-consume-group-count"><b>1<\/b>/.test(second.html),
+    'and its category header counts it (1 of n)');
 })();
 
 console.log('HydrationTrackerFullWidget tests: ' + passed + ' passed / ' + failed + ' failed');
