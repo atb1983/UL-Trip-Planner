@@ -5513,11 +5513,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
   });
 
   // TODO open question, answered: the resupply plan used to render in trip mode
-  // only. A simulator scenario states its OWN trip length, and that length is
+  // only. A TRIP-LESS surface states its OWN trip length, and that length is
   // what splits it into legs — so the shortfall is a real fact about the
-  // scenario on screen. Only the closing sentence differs: a simulator has no
-  // trip route card to tag.
-  tester.group('a simulator scenario states its resupply plan too, without pointing at a trip route card', (t) => {
+  // scenario on screen. Only the closing sentence differs: with no trip there
+  // is no route card to tag.
+  //
+  // The DASHBOARD is the exception and is asserted in its own group below (user
+  // request: "hide [Resupply plan] … if dashboard mode"): this group mounts a
+  // surface that states no mode at all, which the panel reads as the trip.
+  tester.group('a trip-less surface states its resupply plan too, without pointing at a trip route card', (t) => {
     const blocks = blocksApi();
     const shortfall = {
       totalResupplyPoints: 1,
@@ -5551,13 +5555,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     sim.api.mount(mkSlot());
     const simHtml = sim.api.getContent();
     t.assert(simHtml.indexOf('hnp-card--resupply') !== -1,
-      'the simulator renders the resupply plan as its own card');
+      'a trip-less surface renders the resupply plan as its own card (the dashboard is excluded below)');
     t.assert(simHtml.indexOf('htfp-resupply') !== -1,
       'with the shared renderer\u2019s markup inside that card');
     t.assert(simHtml.indexOf('2.5') !== -1,
       'with the scenario\u2019s own shortfall, not a placeholder');
     t.assert(simHtml.indexOf('each restock splits the scenario into legs') !== -1,
-      'and the note points at the simulator\u2019s length control');
+      'and the note points at the length control that splits it into legs');
     t.assert(simHtml.indexOf('Tag your resupply stops') === -1,
       'it never sends a simulator user to a trip route card that does not exist');
     t.assert(simHtml.indexOf('data-hnp-resupply-route') === -1,
@@ -5593,6 +5597,65 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     clickAttr(tripSlot, '[data-hnp-resupply-route]', 'data-hnp-resupply-route', '1');
     t.assert(opened[0] === 'TripRoute',
       'Plan stops opens the route card (got ' + JSON.stringify(opened) + ')');
+  });
+
+  // User request: "hide [Resupply plan] … if dashboard mode". The card is an
+  // instruction to a hiker who already has a route and stops to tag — the
+  // dashboard is where scenarios are explored, not a view of the trip under way,
+  // which is the same reading that gives it the simulator's own meal bucket and
+  // that already stands its gear-pack section down (_packSection). So the card
+  // renders on any surface that plans a real trip and on NONE that simulates.
+  tester.group('the dashboard paints no resupply plan', (t) => {
+    const shortfall = {
+      totalResupplyPoints: 1,
+      waterCarryCapacityL: 3,
+      foodCarryCapacityKg: 1.5,
+      legsNeedingResupply: [
+        { leg: 1, days: 4, waterShortfallL: 5.8, foodShortfallKg: 1.07, nextStopLabel: '' },
+      ],
+      stops: [],
+    };
+    const bridgeFor = () => Object.assign(scenarioBridge({
+      totalWater: 9, totalCalories: 9000, electrolytes: 12, foodKg: 2.4, tripDays: 4, protein: 300,
+      resupply: shortfall,
+    }), {
+      resupplyPlanHtml: () => '<div class="htfp-resupply">STUB RESUPPLY</div>',
+      carryLimitsHtml: () => '',
+      carryLimitOverflow: () => true,
+      adventureCrewHtml: () => '',
+      readCrewMembers: () => [],
+    });
+    const htmlFor = (mode, storage) => {
+      const { api } = loadPanel({
+        storage: storage,
+        bridges: {
+          MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: bridgeFor(),
+          globalIsPluginEnabled: () => false,
+          globalShellMode: { currentMode: mode },
+        },
+      });
+      api.mount(mkSlot());
+      return api.getContent();
+    };
+
+    // The dashboard, WITH a created trip in storage — the strongest case: the
+    // trip exists, its scenario has a shortfall, and the card is still absent.
+    const dashHtml = htmlFor('dashboard', withTrip());
+    t.assert(dashHtml.indexOf('hnp-card--resupply') === -1,
+      'the dashboard paints no resupply card');
+    t.assert(dashHtml.indexOf('htfp-resupply') === -1,
+      'and no resupply markup reaches the surface at all');
+    t.assert(dashHtml.indexOf('between resupply stops') === -1,
+      'and its "gather X between stops" sentence is gone with it');
+
+    // The same trip in the Active Trip keeps it: this is a surface rule, not a
+    // removal of the feature.
+    const deployedHtml = htmlFor('deployed', withTrip());
+    t.assert(deployedHtml.indexOf('hnp-card--resupply') !== -1,
+      'the Active Trip still states the trip\u2019s resupply plan');
+    t.assert(deployedHtml.indexOf('STUB RESUPPLY') !== -1,
+      'with the shared renderer\u2019s block inside it');
   });
 
   // ── The meals card's newer controls ─────────────────────────────────
