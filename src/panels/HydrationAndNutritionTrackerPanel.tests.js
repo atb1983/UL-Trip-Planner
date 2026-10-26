@@ -6248,6 +6248,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(dash.html.indexOf('hnp-gear-foot') === -1,
       'the dashboard planner renders no gear foot (the pack is the Active Trip\u2019s decision)');
 
+    // 1b. But the TRIP is what decides, not the shell's mode string. Reading
+    //     `globalShellMode` at paint time deleted the whole footer whenever that
+    //     global was stale or absent — and a panel mounted outside the shell
+    //     states no mode at all, which is the same "keep the trip semantics"
+    //     rule every other trip question in this panel follows.
+    const noMode = mountWith({ mode: null });
+    t.assert(noMode.html.indexOf('class="hnp-gear-foot"') !== -1,
+      'a planned trip carries the foot even when the surface states no shell mode');
+
     // 2. On the Active Trip: the pack's pair, its progress and its confirm.
     const at = mountWith({});
     t.assert(at.html.indexOf('class="hnp-gear-foot"') !== -1,
