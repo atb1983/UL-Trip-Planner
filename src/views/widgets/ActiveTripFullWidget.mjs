@@ -3606,6 +3606,9 @@ function mountActiveTripFull(slotEl, props) {
     : '';
   // "Next waypoint": the first real stop after the start (waypoint[0] is
   // the trailhead); single-waypoint routes fall back to that one stop.
+  // A single waypoint means the route is a round trip: the only stop is the
+  // start, so the "next stop" is actually the return to it (user request).
+  var roundTrip = (routeWps.length === 1);
   var nextWp = null;
   if (routeWps.length > 1) nextWp = routeWps[1];
   else if (routeWps.length === 1) nextWp = routeWps[0];
@@ -3630,7 +3633,10 @@ function mountActiveTripFull(slotEl, props) {
     statusBig = '⏱ ' + (liveTxt || _t('widget.activeTrip.status.liveNow', 'Live'));
     statusSub = _t('widget.activeTrip.status.onTrail', 'On trail');
     if (nextWp) {
-      statusSubNext = _t('widget.activeTrip.status.next', 'Next') + ': ' + nextWp.name;
+      var _nextLabel = roundTrip
+        ? _t('widget.activeTrip.status.returnTo', 'Return to')
+        : _t('widget.activeTrip.status.next', 'Next');
+      statusSubNext = _nextLabel + ': ' + nextWp.name;
       if (elevDiffStr) statusSubNext += ' (' + elevDiffStr + ')';
     }
     if (stopsChip) statusChips.push(stopsChip);
@@ -3676,7 +3682,9 @@ function mountActiveTripFull(slotEl, props) {
           '<div class="atf-status-next-id">' +
             '<div class="atf-status-next-name">' +
               '<span class="atf-status-next-lbl">' +
-                _esc(_t('widget.activeTrip.status.nextStop', 'Next Stop')) + '</span>' +
+                _esc(roundTrip
+                  ? _t('widget.activeTrip.status.returnToStop', 'Return to')
+                  : _t('widget.activeTrip.status.nextStop', 'Next Stop')) + '</span>' +
               _esc(nextWp.name) + '</div>' +
             // Only when there IS a distance: the old placeholder ("Next trail
             // target") restated the row's own label.
