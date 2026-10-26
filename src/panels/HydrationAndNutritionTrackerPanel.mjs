@@ -375,7 +375,15 @@
           // The resupply plan. The widget publishes it on the scenario bridge;
           // this import is the partial-boot door, the same two-path arrangement
           // the panel already uses for its other owners.
-          if (mod) _loaded.blocks = { resupplyPlanHtml: mod.resupplyPlanHtml };
+          if (mod) {
+            _loaded.blocks = {
+              resupplyPlanHtml: mod.resupplyPlanHtml,
+              // The overflow verdict the \u26a0\ufe0f row asks before it paints (the
+              // same rule the bars use), so the partial-boot door exposes the
+              // whole block rather than one half of it.
+              carryLimitOverflow: mod.carryLimitOverflow,
+            };
+          }
           done(true);
         })
         .catch(function () { done(false); });
@@ -3817,6 +3825,26 @@
    * place to tag stops. A simulator has no route, so it gets no button (its own
    * input is the trip length).
    */
+  /**
+   * Is any leg actually OVER its carry cap?
+   *
+   * The warning is asserted by the engine's own rule (`carryLimitOverflow` in
+   * HydrationScenarioBlocks): the heaviest leg's need against the cap the bag
+   * states. Asking "is there a resupply plan" instead painted "Over the carry
+   * limit" over every long trip — a restock between legs is not an overflow
+   * (user report: "we always show the reply even when I am not adding over the
+   * limit water"). A surface that cannot measure answers "no": a warning that
+   * never fired is better than one that always does.
+   */
+  function _carryOverLimit(scen) {
+    var blocks = _blocks();
+    if (!blocks || typeof blocks.carryLimitOverflow !== 'function') return false;
+    try {
+      var over = blocks.carryLimitOverflow(scen);
+      return !!(over && over.any);
+    } catch (_) { return false; }
+  }
+
   function _resupplyBlockHtml(scen) {
     try {
       var rs = scen && scen.resupply;
@@ -3842,13 +3870,16 @@
             + _esc(_t('panel.hydrationNutrition.resupplyCta', 'Plan stops')) + '</button>'
         : '';
       // The HOW MUCH is the shared block's (the lines under this row); the row
-      // itself only has to say that the cap was crossed and offer the route.
-      return limits
-        + '<div class="hnp-resupply-warn" role="status">'
-        + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
-        + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
-        + cta
-        + '</div>' + detail;
+      // itself only has to say that the cap was crossed and offer the route —
+      // and only when a leg actually crossed it.
+      var overRow = _carryOverLimit(scen)
+        ? '<div class="hnp-resupply-warn" role="status">'
+          + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
+          + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
+          + cta
+          + '</div>'
+        : '';
+      return limits + overRow + detail;
     } catch (_) { return ''; }
   }
 
@@ -3935,11 +3966,16 @@
             + ' aria-label="' + _esc(_t('panel.hydrationNutrition.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">'
             + _esc(_t('panel.hydrationNutrition.resupplyCta', 'Plan stops')) + '</button>'
         : '';
-      var body = '<div class="hnp-resupply-warn" role="status">'
-        + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
-        + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
-        + cta
-        + '</div>' + detail;
+      // The ⚠️ row states an OVERFLOW, so it needs one: a restock plan for a
+      // long trip whose legs all fit the bag is not a warning (user report).
+      var overRow = _carryOverLimit(scen)
+        ? '<div class="hnp-resupply-warn" role="status">'
+          + '<span class="hnp-resupply-ico" aria-hidden="true">⚠️</span>'
+          + '<span class="hnp-resupply-txt">' + _esc(_t('panel.hydrationNutrition.overCarryLimit', 'Over the carry limit')) + '</span>'
+          + cta
+          + '</div>'
+        : '';
+      var body = overRow + detail;
       return _cardHtml('resupply', _t('panel.hydrationNutrition.resupplyTitle', 'Resupply plan'), '',
         body, '');
     } catch (_) { return ''; }
@@ -4188,14 +4224,41 @@
    * the pack section draws). The footer's ONE bulk action asks about both
    * halves of the card, so it needs the same subject the section has.
    */
+  /** Does the plan hold at least one picked meal (servings > 0)? */
+  function _hasPickedMeals() {
+    try {
+      var store = _meals();
+      if (!store) return false;
+      var chosen = store.getSelection(_tripKey()) || {};
+      for (var id in chosen) {
+        if (Object.prototype.hasOwnProperty.call(chosen, id) && Number(chosen[id]) > 0) return true;
+      }
+    } catch (_) { /* no store → nothing is picked */ }
+    return false;
+  }
+
+  /**
+   * The rows the card's bulk action writes — ONE subject for the button's count,
+   * its title, the section's verdict and the press itself.
+   *
+   * The aggregate Food Rations row travels only when the MEALS do not: with
+   * picks on the trip the meals ARE the food, and a rations row beside them
+   * charges the bag twice. Counting it anyway made the footer offer "Add 1 to
+   * pack" over 5 of 6 rows already there — and the 1 was a row the press never
+   * writes and the section never draws (user report: "but I have all the
+   * elements added to the pack. are you adding an additional one?").
+   */
+  function _bulkSubjectRows() {
+    var rows = _adjustedDerivedRows() || [];
+    return _hasPickedMeals() ? _carryRowsForDisplay(rows) : rows;
+  }
+
   function _carriedRowNames() {
     try {
-      var rows = _adjustedDerivedRows() || [];
-      var coverage = _mealCoverage();
+      var rows = _bulkSubjectRows();
       var names = [];
       for (var i = 0; i < rows.length; i++) {
         if (!rows[i] || !rows[i].name) continue;
-        if (coverage.covered && _adjustKeyForRow(rows[i]) === 'food') continue;
         names.push(String(rows[i].name));
       }
       return names;
@@ -7218,15 +7281,9 @@ function _packOpenHtml() {
           // with picks on the trip the meals ARE the food, and a rations row
           // beside them charges the bag twice (user: "it is not necessary to
           // have this row anymore … as we have the individual meals' rows").
-          var allRowsBase = _adjustedDerivedRows() || [];
-          var hasPicks = false;
-          try {
-            var pickSel = _meals() ? (_meals().getSelection(_tripKey()) || {}) : {};
-            for (var pk in pickSel) {
-              if (Object.prototype.hasOwnProperty.call(pickSel, pk) && Number(pickSel[pk]) > 0) { hasPicks = true; break; }
-            }
-          } catch (_) { hasPicks = false; }
-          var allRows = hasPicks ? _carryRowsForDisplay(allRowsBase) : allRowsBase;
+          // The subject is the footer's too (`_bulkSubjectRows`), so the number
+          // the button promises is the number this press writes.
+          var allRows = _bulkSubjectRows();
           try {
             allBridge.syncPlanRows(allRows.map(function (r) {
               return {
