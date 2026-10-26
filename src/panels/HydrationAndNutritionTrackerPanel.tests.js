@@ -5064,15 +5064,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const html = api.getContent();
     const lightRow = rowFor(html, 'm_light');
     const heavyRow = rowFor(html, 'm_heavy');
-    t.assert(lightRow.indexOf('data-hnp-meal-band="ultra"') !== -1 && lightRow.indexOf('Ultra light') !== -1,
-      '45 g reads as the ultra-light band, in words');
-    t.assert(heavyRow.indexOf('data-hnp-meal-band="heavy"') !== -1 && heavyRow.indexOf('Heavy') !== -1,
-      '160 g reads as heavy');
-    t.assert(lightRow.indexOf('data-hnp-meal-trait="quick-energy"') !== -1 &&
-      lightRow.indexOf('data-hnp-meal-trait="one-hand"') !== -1,
-      'the first two traits are named on the row');
-    t.assert(lightRow.indexOf('data-hnp-meal-trait="cold-soak"') === -1 && lightRow.indexOf('+1') !== -1,
-      'and the third folds into +N instead of a wall of chips');
+    // The band and the traits belong to the DETAILS pane, not the list row
+    // (user request: the row's "Standard" / "High carb" pills could go). The
+    // row keeps the facts a chooser reads at a glance — amount, cooking mode,
+    // pantry, fit — and the row stops reading as a wall of pills.
+    t.assert(lightRow.indexOf('data-hnp-meal-band') === -1 && heavyRow.indexOf('data-hnp-meal-band') === -1,
+      'no row carries the weight band any more');
+    t.assert(lightRow.indexOf('data-hnp-meal-trait') === -1 && heavyRow.indexOf('data-hnp-meal-trait') === -1,
+      'and no row carries trait chips');
+    t.assert(lightRow.indexOf('Ultra light') === -1 && lightRow.indexOf('Quick energy') === -1,
+      'in words either \u2014 the row is silent about both, not just unlabelled');
+    t.assert(lightRow.indexOf('hnp-idea-amt') !== -1 && lightRow.indexOf('hnp-idea-pantry') !== -1
+      && lightRow.indexOf('hnp-fit') !== -1,
+      'while the facts a chooser reads at a glance stay on the row');
     t.assert(html.indexOf('data-hnp-plan-tag') === -1,
       'the row chips never reuse the toolbar filter\u2019s attribute');
 
