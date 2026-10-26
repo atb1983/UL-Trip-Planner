@@ -896,9 +896,12 @@ async function runTests() {
     // ── one verdict, one owner ──
     t.assert((gearPackCoreSrc.match(/function gearPackPlanSyncState/g) || []).length === 1,
       'the pack-sync verdict has exactly one definition (GearPackCore)');
+    // The full planner's own pack-sync bar is gone (user request: "remove from
+    // the widget"), so this compact card is the ONE surface that paints the
+    // verdict — and the full planner must not grow a second reader of it.
     const fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'HydrationTrackerFullWidget.mjs'), 'utf8');
-    t.assert(/gearPackPlanSyncState\(/.test(fullSrc),
-      "the full planner's pack-sync bar reads the same verdict (no second copy)");
+    t.assert(!/gearPackPlanSyncState\(/.test(fullSrc) && !/data-htfp-pack-mode/.test(fullSrc),
+      'the full planner renders no second pack bar (this card owns the verdict line)');
     t.assert(!/\[data-widget-state="mini"\][^\n]*ht-pack-status/.test(mjsSrc),
       'no mini-state rule for the line: the collapsed card keeps its geometry');
     // The four strings ship in both locales (audit-i18n-dict-parse is the
