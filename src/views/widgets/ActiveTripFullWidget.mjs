@@ -4497,32 +4497,31 @@ function mountActiveTripFull(slotEl, props) {
 
       '</div>' +
 
-      // Footer CTA (state-aware, user request): pre-deploy → START TRIP
+            // Footer CTA (state-aware, user request): pre-deploy → START TRIP
       // (deploys); active → LOG MY TRIP (opens the Journal panel — the
       // trail step keeps the user in place after launching) or FINISH TRIP
       // when the journal plugin is off (no journal surface to open);
       // complete → hidden (the trip is over).
-      '<div class="atf-footer">' +
-        '<div style="display:flex; gap:8px;">' +
-          // Two safety actions (user request 2026-10-17): the Travel Helper
-          // card's own pair, moved here now that the card starts hidden on
-          // the canvas. "I have a problem" is the panel's triage flow
-          // (`TravelHelperPanel.runAction('triage')`), not a second
-          // questionnaire; SOS is the shared `_runSosAction` chain.
-          '<button type="button" class="atf-sub-btn" id="atf-problem-btn"' +
-            ' aria-label="' + _esc(_t('travelHelper.panel.triageStartA11y', 'I have a problem — answer two or three questions and we will show you what to do')) + '">' +
-            '<span aria-hidden="true">🩺</span>' +
-            '<span data-i18n="travelHelper.panel.triageStart">' + _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</span>' +
-          '</button>' +
-          '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button>' +
-        '</div>' +
+      (function(){
+        var travelHelperOn = typeof _pluginEnabled === 'function' ? _pluginEnabled('travelHelper') : true;
+        var safety = travelHelperOn
+          ? '<div style="display:flex; gap:8px;">' +
+              '<button type="button" class="atf-sub-btn" id="atf-problem-btn" aria-label="' + _esc(_t('travelHelper.panel.triageStartA11y', 'I have a problem — answer two or three questions and we will show you what to do')) + '">' +
+                '<span aria-hidden="true">🩺</span>' +
+                '<span data-i18n="travelHelper.panel.triageStart">' + _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</span>' +
+              '</button>' +
+              '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 Emergency SOS</button>' +
+            '</div>'
+          : '';
+        return '<div class="atf-footer">' + safety +
         '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + (state === 'active' ? ' atf-launch-btn--active' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
           '<span>' + (state === 'active' ? (journalOn ? '📓' : '🏁') : (launchReview ? '⚠️' : '🚀')) + '</span>' +
           '<span>' + (state === 'active' ? (journalOn ? 'LOG MY TRIP' : 'FINISH TRIP') : 'START TRIP · LAUNCH TIMER') + '</span>' +
         '</button>' +
-      '</div>' +
+        '</div>' +
+        '</div>';
+      })()
 
-    '</div>';
 
   slotEl.innerHTML = html;
 

@@ -309,6 +309,13 @@
     // handle line above still shows 📍 home.name read-only, and the home
     // location is managed from the location badge → set-location panel.
 
+    function _isPluginEnabled(pid) {
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+        try { return !!window.globalIsPluginEnabled(pid); } catch (_) { /* fall through */ }
+      }
+      return true;
+    }
+
     // Sections
     html += '<div class="prof-grid">';
 
@@ -323,7 +330,8 @@
       + '</div>';
 
     // ── Emergency Contact Section (SOS — shown on the active trip card) ──
-    html += '<div class="prof-section prof-section--emergency">'
+    if (_isPluginEnabled('travelHelper')) {
+      html += '<div class="prof-section prof-section--emergency">'
       + '<div class="prof-section-h">'
       + '<div class="prof-section-title"><span class="prof-section-ico" aria-hidden="true">🚨</span>' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
       + '</div>'
@@ -336,6 +344,9 @@
       + '<button class="prof-form-btn prof-form-btn--ghost" id="profile-emergency-edit-btn" type="button">✏️ ' + _t('panel.profile.emergencyEdit', 'Edit') + '</button>'
       + '</div>'
       + '</div>';
+    } else {
+      html += '';
+    }
 
     // ── Support & Feedback Section ──
     html += '<div class="prof-section prof-section--account">'

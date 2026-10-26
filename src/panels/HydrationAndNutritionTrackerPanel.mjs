@@ -5371,9 +5371,11 @@ function _packOpenHtml() {
     // Both panels are rendered and the inactive one is `hidden` (not merely
     // styled away): the markup stays one state → one DOM, so a repaint cannot
     // desynchronise the tabs, and assistive tech skips the panel it is not on.
-    var planPanel = (hasTrip ? '' : _simHtml()) + cards;
+    var planPanel = cards;
     var consumePanel = _consumptionCardHtml();
-    h += _tabsHtml(shopCards, chosen, activeTab, hasTrip) +
+    var simCardHtml = hasTrip ? '' : _simHtml();
+    h += simCardHtml +
+      _tabsHtml(shopCards, chosen, activeTab, hasTrip) +
       _tabPanelHtml(activeTab, 'plan', planPanel, hasTrip ? '' : 'hnp-body--sim') +
       (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '') +
       (hasTrip ? _tabPanelHtml(activeTab, 'consume', consumePanel, null, 'consume') : '');

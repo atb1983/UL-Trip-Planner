@@ -507,6 +507,23 @@ export class InspectorSlot {
   _toggleFullscreen(wrapper) {
     if (!wrapper || !wrapper.classList) return false;
     const wasFull = wrapper.classList.contains('fullscreen');
+    // If clicking fullscreen from the hydration condensed card, open the full meal planner panel
+    if (!wasFull) {
+      try {
+        var cur = this._activePanelId;
+        if (cur === 'hydration-and-nutrition-card') {
+          wrapper.classList.add('fullscreen');
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('hydration-and-nutrition', null, { fullscreen: true });
+            } else {
+              this.mountPanel('hydration-and-nutrition', null, { fullscreen: true });
+            }
+          } catch (_) {}
+          return true;
+        }
+      } catch (_) { /* fall through */ }
+    }
     wrapper.classList.toggle('fullscreen');
     if (!wasFull || !this._collapseTo || this._collapseTo === this._activePanelId) return true;
     const target = this._collapseTo;
