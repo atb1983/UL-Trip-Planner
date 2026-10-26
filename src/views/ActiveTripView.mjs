@@ -1180,6 +1180,10 @@ var AT_HERO_TEMPLATE = `
          to the BPW chip; the row never shares a glyph). Hidden when the
          gearManager plugin is off. Hydrated by atHydrateHeroGearPacked. -->
     <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
+    <!-- Hydration chip: meal count when the hydration plugin is enabled —
+         hydrated by atHydrateHeroHydration. Hidden when the plugin is off or
+         no meals are planned (the footer pill carries the nudge instead). -->
+    <span class="trip-chip ha-stat" data-stat="hydration" hidden><span class="trip-chip-ico" aria-hidden="true">🍽️</span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
   </div>
   </div><!-- /.ha-chips-slot -->
   </div><!-- /.ha-top-grid -->
@@ -11130,6 +11134,7 @@ function atHydrateHeaderFromDraft(canvas) {
   // Gear packed chip: packed/total from the live checklist (same read as
   // the sc-gear tool chip) — hidden when the gearManager plugin is off.
   atHydrateHeroGearPacked(canvas);
+  try { atHydrateHeroHydration(canvas); } catch (_) { /* best-effort */ }
   // Day + Time badge beside the trip name (Trip Designer hero reuse — the
   // same formatStartBadge formatter + draft.startDate the designer badge
   // uses). Hidden when the start is unset or the shared component is absent.
@@ -13058,6 +13063,18 @@ function atHydrateHeroGearPacked(canvas) {
     } catch (_) {}
   }
   atHydrateHeroStat(canvas, 'gear', text);
+}
+
+function atHydrateHeroHydration(canvas) {
+  if (!canvas) return;
+  var text = '';
+  try {
+    if (atIsPluginEnabled('hydrationNutrition')) {
+      var n = atMealPlanPickedCount();
+      if (n > 0) text = n + ' meal' + (n !== 1 ? 's' : '');
+    }
+  } catch (_) { text = ''; }
+  atHydrateHeroStat(canvas, 'hydration', text);
 }
 
 function atFormatDate(value) {
@@ -16196,6 +16213,7 @@ if (typeof window !== 'undefined') {
   window.globalScrollToCheckIn = globalScrollToCheckIn;
   window.atSyncChipPairs = atSyncChipPairs;
   window.atHydrateHeroGearPacked = atHydrateHeroGearPacked;
+  window.atHydrateHeroHydration = atHydrateHeroHydration;
   window.atHydrateHeroSos = atHydrateHeroSos;
   window.atWireHeroSosChip = atWireHeroSosChip;
   window.atWireCanvasHead = atWireCanvasHead;

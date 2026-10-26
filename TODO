@@ -6,7 +6,7 @@
 - [x] this is not expected, we got <div class="gpa-block gpa-done"><div class="gpa-headline">Your checklist is ready to pack</div><p class="gpa-note">Nothing is ticked off yet — 17 items are on your checklist. Pack them all at once, or tick them off one by one.</p><div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-pack-all="" aria-label="Pack every item on this checklist" title="Pack every item on this checklist">Pack them all</button></div></div> but if I click on pakc them all I get  not items in your checklist . which is not true, we got 17 elements in our checklist  
 - [x] <span class="hydration-btn-label">Review hydration &amp; nutrition (optional)</span> rename to Review Meals & Hidratation (optional)
 - gear checklist / gear optimizer - if detecting starting the trip or finishing when it is dark. we need to recommend a headlamp
-- we need another pill when hidratation plugin is enabled. maybe aobut the number of meals or and liters of water , <div class="ha-row2" id="at-hero-chips">
+- [x] we need another pill when hidratation plugin is enabled. maybe aobut the number of meals or and liters of water , <div class="ha-row2" id="at-hero-chips">
     <!-- User request: the hero shows FEWER pills — date + duration merge
          into one pill (data-chip-pair="when") and activity · intensity ·
          distance into another (data-chip-pair="activity-dist"), the SAME
