@@ -6459,6 +6459,37 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const noPack = mountWith({ noBridge: true });
     t.assert(noPack.html.indexOf('hnp-gear-foot') === -1,
       'a surface without the pack bridge renders no gear foot');
+
+    // 7. PINNED (user request: "this should be pinned to the bottom of the modal
+    //    panel not inside the tabs … so it is always visible"). Two halves: it
+    //    is the panel's LAST child, so nothing scrolls under a bar that never
+    //    moves, and the sheet's own scroller is what it sticks to.
+    const footAt = at.html.lastIndexOf('class="hnp-gear-foot"');
+    t.assert(footAt > at.html.lastIndexOf('class="hnp-foot"'),
+      'the gear foot closes the panel, after the widen CTA and the estimate note');
+    t.assert(footAt > at.html.lastIndexOf('data-hnp-tabpanel')
+      && footAt > at.html.lastIndexOf('class="hnp-body'),
+      'and it lives outside every tabpanel — ONE footer for all three tabs');
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    const footRule = (/\.hnp-gear-foot\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
+    t.assert(/position:sticky/.test(footRule) && /bottom:0/.test(footRule),
+      'the foot sticks to the bottom of the sheet body (got "' + footRule.slice(0, 90) + '")');
+    t.assert(/margin-top:auto/.test(footRule),
+      'and a panel shorter than its sheet still puts it on the bottom edge');
+    t.assert(/\.hnp\{[^}]*min-height:100%/.test(cssSrc),
+      'the panel fills the sheet body, which is what that auto margin resolves against');
+    // 8. ONE ROW where the width is there (user request: "try to make all the
+    //    components in 1 row").
+    const oneRow = (/@container hnp \(min-width:760px\)\{([\s\S]*?)\n\}/.exec(cssSrc) || ['', ''])[1];
+    t.assert(/\.hnp-gear-foot\{flex-direction:row/.test(oneRow),
+      'a wide sheet lays the foot out as ONE row');
+    t.assert(/\.hnp-gf-status\{flex:0 0 auto\}/.test(oneRow)
+      && /\.hnp-gf-track\{flex:1 1 90px/.test(oneRow)
+      && /\.hnp-gf-btn\{flex:0 0 auto/.test(oneRow)
+      && /\.hnp-gf-confirm\{width:auto/.test(oneRow),
+      'with the bar taking the slack and the three buttons sized to their labels');
+    t.assert(!/\.hnp-gf-top\{[^}]*flex-direction/.test(oneRow) && /\.hnp-gf-top\{display:contents\}/.test(oneRow),
+      'and the status joins that row instead of nesting a row of its own');
   });
 
   process.exit(tester.report() ? 0 : 1);

@@ -14,7 +14,7 @@
 /* `container-type` makes the panel its OWN width reference: the rail and the
    full sheet mount the same DOM, so the layout switch below keys off the
    space the panel actually has rather than a shell class. */
-.hnp{display:flex;flex-direction:column;gap:10px;padding:6px 8px 8px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;container-type:inline-size;container-name:hnp}
+.hnp{display:flex;flex-direction:column;gap:10px;padding:6px 8px 8px;min-height:100%;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif;container-type:inline-size;container-name:hnp}
 /* The cards are one body block so the full sheet can lay them out in columns
    instead of stacking a narrow column down the middle. The rail keeps the
    single-column reading order. */
@@ -948,7 +948,19 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    the SAME numbers and the SAME writes (see `_gearFootHtml`). It carries its
    own tint so it never reads as another card of the planner's own data: this
    is the pack's answer, stated next to the plan that created half its rows. */
-.hnp-gear-foot{display:flex;flex-direction:column;gap:9px;margin-top:12px;padding:11px 12px;border-radius:13px;border:1px solid rgba(56,189,248,.26);background:linear-gradient(150deg,rgba(56,189,248,.12),rgba(255,255,255,.02))}
+/* ── Gear-pack footer: pinned to the bottom of the SHEET ──────────────────
+   User request: "this should be pinned to the bottom of the modal panel not
+   inside the tabs … so it is always visible". It already renders outside the
+   tabpanels (it is an action on the whole planner, not on the Meals or the
+   Shopping view); what was missing was the PIN. Two mechanisms, both needed:
+   `.hnp` grows to at least the sheet body's height, so `margin-top:auto` sets a
+   short panel's footer on the bottom edge, and `position:sticky` keeps a long
+   panel's footer there while the cards scroll under it. `.rail-sheet-body` is
+   the scroll container (Shell.html: flex:1 + overflow-y:auto), which is the
+   surface the reader actually scrolls — so sticky resolves against it.
+   The fill is near-opaque on purpose: a translucent bar over cards passing
+   beneath it is the one thing worse than no bar at all. */
+.hnp-gear-foot{position:sticky;bottom:0;z-index:4;display:flex;flex-direction:column;gap:9px;margin-top:auto;padding:11px 12px;border-radius:13px;border:1px solid rgba(56,189,248,.26);background:linear-gradient(150deg,rgba(56,189,248,.16),rgba(9,13,22,.97));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -12px 24px rgba(0,0,0,.34)}
 .hnp-gf-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:5px;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{font-size:13px;line-height:1}
@@ -977,6 +989,26 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    the accessible name and the badge is the count, so the glyph is what goes
    (same trade the gear pack's own foot makes at 560px). */
 @media (max-width:420px){.hnp-gf-btn-ico{display:none}.hnp-gf-btn{padding:8px 6px;font-size:11px;gap:4px}}
+/* ONE ROW on a sheet with the width for it (user request: "try to make all the
+   components in 1 row"): status → the bar that measures it → Pack All →
+   Unpack All → Confirm, left to right, with the bar taking the slack. The
+   status wrapper goes `display:contents` so its one child joins THIS row
+   instead of nesting a row of its own, and the bulk buttons stop stretching
+   (`flex:0 0 auto`) now that they are not sharing a line by themselves. The
+   sub-sentence steps out: five items already fill the bar, and the confirm's
+   own label states what it does. Below this width the four rows stack, because
+   five controls cannot share 380px without breaking the 44px floor. */
+@container hnp (min-width:760px){
+  .hnp-gear-foot{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:10px;padding:9px 12px}
+  .hnp-gf-top{display:contents}
+  .hnp-gf-status{flex:0 0 auto}
+  .hnp-gf-track{flex:1 1 90px;min-width:70px}
+  .hnp-gf-actions{flex:0 0 auto;gap:6px}
+  .hnp-gf-btn{flex:0 0 auto;padding:8px 10px}
+  .hnp-gf-confirm-wrap{flex:0 0 auto}
+  .hnp-gf-confirm{width:auto;padding:9px 12px}
+  .hnp-gf-sub{display:none}
+}
 
 /* ── The layout follows the WIDTH the panel actually has, not the shell's
    fullscreen class ──────────────────────────────────────────────────────────
