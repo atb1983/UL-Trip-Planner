@@ -459,7 +459,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    primary action takes the slack, and nothing wraps. */
 .hnp-details-acts{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:2px}
 .hnp-more{position:relative;display:flex;flex:0 0 auto}
-.hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px}
+.hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px;padding-left:8px}
 .hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 /* Opens UPWARD and to the LEFT: the footer is the last element in a
    scrolling pane, so a list dropping down would be clipped by the overlay's
