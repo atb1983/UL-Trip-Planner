@@ -5500,7 +5500,10 @@ function _packOpenHtml() {
       _tabPanelHtml(activeTab, 'plan', planPanel, hasTrip ? '' : 'hnp-body--sim') +
       (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '') +
       (hasTrip ? _tabPanelHtml(activeTab, 'consume', consumePanel, null, 'consume') : '');
-    return h + _fileInputsHtml() + _footHtml(slot, chosen, hasTrip);
+    // ORDER MATTERS at the end of the panel: the gear-pack footer is pinned to
+    // the bottom of the sheet, so it is the LAST child — anything after it
+    // would scroll under a bar that never moves.
+    return h + _fileInputsHtml() + _footHtml(slot, chosen, hasTrip) + _gearFootHtml();
   }
 
   /**
@@ -5731,9 +5734,10 @@ function _packOpenHtml() {
     // lands on it, nor behind a glyph in a banner.
     var h = '';
     if (!slot || !hasTrip) return h;
-    // The pack's foot first (Active Trip only): it is an ACTION on this trip,
-    // while the CTA under it only widens the sheet.
-    h += _gearFootHtml();
+    // The pack's own footer is NOT here: it is the panel's LAST child
+    // (`_renderHtml` appends it after this), because it is pinned to the
+    // bottom of the sheet and a pinned element followed by more content would
+    // be a bar floating over the very controls it is meant to close.
     return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
       '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.hydration.openFull', 'Open full planner')) + '</button>' +
       '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
