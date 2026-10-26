@@ -815,6 +815,26 @@ function assert(condition, message) {
     'four days is four days of water (14.7L), not one day\'s — the total on the card is '
     + (/htfp-total-value">([^<]*)</.exec(solo.html) || [])[1]);
 
+  // One card, one statement per fact (user request: "simplify this, remove
+  // duplications"). The water total is the HEAD's number; the meter that drew
+  // the same 53% the carry-limit bar draws is gone, and so is the per-day
+  // consumption table that repeated the list's items with dates on top.
+  assert(solo.html.indexOf('htfp-meter') === -1 && solo.html.indexOf('htfp-water-pct') === -1,
+    'the card draws no second water bar — the carry-limit bar owns that proportion');
+  assert(solo.html.indexOf('htfp-consumption-table') === -1 &&
+    solo.html.indexOf('htfp-cell-not-consumed') === -1,
+    'and no per-day summary table under the day\'s own consumption list');
+  assert(solo.html.indexOf('data-htfp-limit="water"') !== -1,
+    'while the limit bar still states the demand against its cap');
+  // The food estimate has ONE home too. It used to be a tile ("0.48 kg — Food
+  // to pack") directly above a bar stating the same 0.48 against its cap.
+  assert(solo.html.indexOf('htfp-stat-label">Food to pack') === -1,
+    'the food kilogramme is no longer a tile — "' + (/htfp-stat-value">[\d.]+ kg</.exec(solo.html) || ['no kg tile'])[0] + '"');
+  assert(solo.html.indexOf('data-htfp-limit="food"') !== -1,
+    'because the food carry bar states it against the cap');
+  assert(solo.html.indexOf('htfp-consumption-note') === -1,
+    'and the day\'s totals carry no second sentence restating "x of y"');
+
   // A trip with a PET: the animal gets its own line, and its own pack rows —
   // while the people's water row stays the people's share.
   const withPet = mountTrip({

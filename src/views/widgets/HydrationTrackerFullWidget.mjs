@@ -59,11 +59,11 @@
   import { resupplyPlanHtml, carryLimitsHtml, adventureCrewHtml, crewSelectionFrom } from '/js/widgets/HydrationScenarioBlocks.mjs';
   // HNP Consumption Store — single owner for td_hnp_consumption_state, shared
   // with the Active Trip panel and the compact card.
-  // `getConsumption` is the PER-DAY read. Reading `getConsumptionState()` and
-  // indexing it by item name (what this widget used to do) asks the whole
-  // `{ '2026-06-15': {...} }` document for a key called "Water Carry 0.7L":
-  // every row read as unlogged and the totals counted DAYS, not items.
-  import { getConsumption, getConsumptionCount, getConsumptionState, toggleConsumption, subscribe as _consumeSubscribe } from '/js/stores/hnpConsumptionStore.mjs';
+  // `getConsumption` is the PER-DAY read: indexing the whole
+  // `{ '2026-06-15': {...} }` document by item name asks it for a key called
+  // "Water Carry 0.7L", so every row reads as unlogged and the totals count
+  // DAYS, not items. Read the day.
+  import { getConsumption, getConsumptionCount, toggleConsumption, subscribe as _consumeSubscribe } from '/js/stores/hnpConsumptionStore.mjs';
 
   var CSS = ''
     // Root padding (user request): the section blocks get an even inset so
@@ -94,14 +94,14 @@
     + '@keyframes htfpMenuIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}'
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Sora,Inter,sans-serif;transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease}.htfp-duration-value:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);transform:translateY(-1px);box-shadow:0 4px 12px rgba(56,189,248,.2)}'
     + ''
-    + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-meter{height:11px;margin:10px 0 13px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden}.htfp-meter-fill{height:100%;width:var(--htfp-water-pct);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left}.htfp-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
+    + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
     + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-fuel-unit{margin-left:2px;font:800 9px Inter,sans-serif;letter-spacing:.5px;color:#86efac;text-transform:uppercase}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-hidden{display:none!important}.htfp-packmath{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.2)}.htfp-packmath-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:7px}.htfp-pm-cell{min-width:0;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)}.htfp-pm-val{font:850 13px/1.2 Sora,Inter,sans-serif;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-pm-lbl{margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-packmath-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4}.htfp-breakdown{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16)}.htfp-pmbr-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-pmbr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:9.5px}.htfp-pmbr-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--text-primary,#f8fafc)}.htfp-pmbr-val{font-weight:750;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums}'
     // User request: scenario/stepper edits must NOT re-animate the results
     // card (the old pulse resize + bar re-fill on EVERY update was a
-    // blink/grow effect). The meter/fuel fill animation plays exactly once —
+    // blink/grow effect). The fuel fill animation plays exactly once —
     // gated behind .htfp-fill-init, which only the FIRST mount adds. All
     // later updates swap values with zero animation.
-    + '.htfp-results.htfp-fill-init .htfp-meter-fill{animation:htfp-fill .7s cubic-bezier(.22,1,.36,1) both}.htfp-results.htfp-fill-init .htfp-fuel-fill{animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}'
+    + '.htfp-results.htfp-fill-init .htfp-fuel-fill{animation:htfp-fill .8s .08s cubic-bezier(.22,1,.36,1) both}'
     + '@keyframes htfp-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}'
     // Meal planner doorway (see _mealsCtaHtml): a plain card that states the
     // one food figure this panel already owns and hands the workflow over.
@@ -156,7 +156,7 @@
     + '.htfp-dash-cta:hover{background:rgba(251,191,36,.24)}'
     + '.htfp-dash-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@media (max-width:390px){.htfp-pickers{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-picker--wide{grid-column:1/-1}.htfp-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.htfp-result-head{align-items:flex-start;flex-direction:column}.htfp-total{text-align:left}.htfp-member{grid-template-columns:auto 28px minmax(0,1fr) 58px auto}.htfp-member-weight{width:58px}}'
-    + '@media (prefers-reduced-motion:reduce){.htfp-meter-fill,.htfp-fuel-fill,.htfp-results{animation:none!important}}'
+    + '@media (prefers-reduced-motion:reduce){.htfp-fuel-fill,.htfp-results{animation:none!important}}'
     // ── HNP consumption (PR 4) ───────────────────────────────────────────
     + '.htfp-targets{display:flex;align-items:center;gap:9px;width:100%;margin-top:9px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07)}'
     + '.htfp-target-row{display:flex;align-items:center;gap:7px;min-width:0}'
@@ -199,12 +199,6 @@
     + '.htfp-consume-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 10.5px/1.25 Inter,system-ui,sans-serif}'
     + '.htfp-consumption-item.is-done .htfp-consume-label{color:#d1fae5}'
     + '.htfp-consume-state{flex:0 0 auto;font-size:8.5px;font-weight:700;color:#86efac;white-space:nowrap}'
-    + '.htfp-consumption-table{width:100%;border-collapse:separate;border-spacing:0;margin-top:8px}'
-    + '.htfp-consumption-table th{text-align:left;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);font:700 8.5px/1.3 Inter,system-ui,sans-serif;text-transform:uppercase}'
-    + '.htfp-consumption-table td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.04);font-size:9.5px}'
-    + '.htfp-cell-consumed{color:#34d399;font-weight:700}'
-    + '.htfp-cell-not-consumed{color:#94a3b8}'
-    + '.htfp-cell-total{font-weight:700;color:#e0f2fe}'
     + '.htfp-btn--quiet{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:none;border:1px solid rgba(255,255,255,0.12);color:var(--accent,#06b6d4);font:700 9px/1.3 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
     + '.htfp-btn--quiet:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
     + '.htfp-btn--quiet:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -821,14 +815,8 @@
     var consumed = 0;
     for (var i = 0; i < items.length; i++) if (state[items[i].name] === true) consumed++;
     var total = items.length;
-    var remaining = Math.max(0, total - consumed);
     var totalsLabel = _t('hnp.totals.consumedToday', '{x} of {y} items consumed today')
       .replace('{x}', String(consumed)).replace('{y}', String(total));
-    var noteLabel = total === 0
-      ? _t('panel.hydrationNutrition.consumeEmptyNote', 'Nothing to log yet — pick meals or plan a trip and the day fills in.')
-      : (remaining === 0
-        ? _t('panel.hydrationNutrition.consumeAllDone', 'Everything for this day is logged.')
-        : _t('panel.hydrationNutrition.consumeRemaining', '{n} still to log').replace('{n}', String(remaining)));
     var win = _consumeTripWindow();
     var dayNo = _consumeDayNumber(dateISO, win);
     var dayLabel = dayNo
@@ -848,52 +836,22 @@
         '<span class="htfp-consume-date-label" data-bind="htfp-consumption-date">' + _esc(dayLabel) + '</span>' +
         '<button type="button" class="htfp-consume-arrow" data-htfp-consume-date="next" aria-label="' + _esc(nextLabel) + '" title="' + _esc(nextLabel) + '"><span aria-hidden="true">›</span></button>' +
       '</div>' +
-      '<div class="htfp-consume-totals">' +
-        '<span class="htfp-consume-total-bar" role="img" aria-label="' + _esc(totalsLabel) + '"><span style="--htfp-consume-pct:' + pct + '%"></span></span>' +
-        '<span class="htfp-consume-total-txt"><b data-bind="htfp-consumption-count">' + _esc(totalsLabel) + '</b><span data-bind="htfp-consumption-note">' + _esc(noteLabel) + '</span></span>' +
-      '</div>' +
+      // The count IS the day's progress: the note that used to sit beside it
+      // ("8 still to log", "Everything for this day is logged.") restated the
+      // same arithmetic the "x of y" already carries. An empty day is the one
+      // case the count cannot speak for itself — "0 of 0 items consumed today"
+      // counts nothing — so it states why instead (user request: "simplify
+      // this, remove duplications").
+      (total === 0
+        ? '<div class="htfp-consume-totals"><span class="htfp-consume-total-txt">' +
+            _esc(_t('panel.hydrationNutrition.consumeEmptyNote', 'Nothing to log yet — pick meals or plan a trip and the day fills in.')) +
+          '</span></div>'
+        : '<div class="htfp-consume-totals">' +
+            '<span class="htfp-consume-total-bar" role="img" aria-label="' + _esc(totalsLabel) + '"><span style="--htfp-consume-pct:' + pct + '%"></span></span>' +
+            '<span class="htfp-consume-total-txt"><b data-bind="htfp-consumption-count">' + _esc(totalsLabel) + '</b></span>' +
+          '</div>') +
       '<div class="htfp-consumption">' + groups + '</div>' +
       '</div>';
-  }
-
-  // Summary: days × items table with ✓/✗ cells.
-  function _consumptionSummaryHtml() {
-    var state = {};
-    try { state = getConsumptionState() || {}; } catch (_) { /* */ }
-    var days = Object.keys(state).sort();
-    if (!days.length) return '<div style="padding:8px;color:var(--text-secondary,#94a3b8);font-size:9.5px">' + _esc(_t('hnp.debrief.noData', 'No consumption data for this day.')) + '</div>';
-    // Union of all item names across all days.
-    var allItems = [];
-    var seen = {};
-    for (var d = 0; d < days.length; d++) {
-      var day = state[days[d]];
-      if (day && typeof day === 'object') {
-        for (var n in day) {
-          if (Object.prototype.hasOwnProperty.call(day, n) && !seen[n]) { seen[n] = true; allItems.push(n); }
-        }
-      }
-    }
-    if (!allItems.length) return '<div style="padding:8px;color:var(--text-secondary,#94a3b8);font-size:9.5px">' + _esc(_t('hnp.debrief.noData', 'No consumption data for this day.')) + '</div>';
-    var head = '<tr><th>' + _t('hnp.category.meals', 'Item') + '</th>';
-    for (var d = 0; d < days.length; d++) {
-      head += '<th>' + _esc(_consumeDateLabel(days[d])) + '</th>';
-    }
-    head += '<th>' + _t('hnp.totals.consumed', 'Consumed') + '</th></tr>';
-    var rows = '';
-    for (var i = 0; i < allItems.length; i++) {
-      var name = allItems[i];
-      var row = '<tr><td>' + _esc(name) + '</td>';
-      var rowConsumed = 0;
-      for (var d = 0; d < days.length; d++) {
-        var day = state[days[d]];
-        var pressed = day && typeof day === 'object' && day[name] === true;
-        row += '<td class="' + (pressed ? 'htfp-cell-consumed' : 'htfp-cell-not-consumed') + '">' + (pressed ? '✓' : '✗') + '</td>';
-        if (pressed) rowConsumed++;
-      }
-      row += '<td class="htfp-cell-total">' + rowConsumed + ' of ' + days.length + '</td></tr>';
-      rows += row;
-    }
-    return '<table class="htfp-consumption-table"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>';
   }
 
   // Briefing: inline editable targets (water L, kcal, electrolytes tabs).
@@ -1014,14 +972,6 @@
       .replace('{x}', String(done)).replace('{y}', String(total));
     var txt = slotEl.querySelector('[data-bind="htfp-consumption-count"]');
     if (txt) txt.textContent = label;
-    var note = slotEl.querySelector('[data-bind="htfp-consumption-note"]');
-    if (note) {
-      note.textContent = total === 0
-        ? _t('panel.hydrationNutrition.consumeEmptyNote', 'Nothing to log yet — pick meals or plan a trip and the day fills in.')
-        : (done === total
-          ? _t('panel.hydrationNutrition.consumeAllDone', 'Everything for this day is logged.')
-          : _t('panel.hydrationNutrition.consumeRemaining', '{n} still to log').replace('{n}', String(total - done)));
-    }
     var bar = slotEl.querySelector('.htfp-consume-total-bar');
     if (bar) {
       bar.setAttribute('aria-label', label);
@@ -1081,7 +1031,6 @@
     var activityLabel = _t('widget.hydration.activity.' + result.scenario.activity, result.activity.label);
     var intensityLabel = _t('widget.hydration.intensity.' + result.scenario.intensity, result.intensity.label);
     var temperatureLabel = _t('widget.hydration.temperature.' + result.scenario.temperature, result.temperature.label);
-    var waterPct = clamp(Math.round((result.waterRate / 1) * 100), 20, 100);
     var fuelPct = clamp(Math.round((result.totalCalories / (result.scenario.duration * 700)) * 100), 20, 100);
     var personLabel = _t('widget.hydration.person', 'Person');
     var petLabel = _t('widget.hydration.pet', 'Pet');
@@ -1107,22 +1056,28 @@
     // This body only renders in a trip now; the dashboard states the meal plan
     // instead, so the kicker has one value (no mode ternary).
     var kicker = _t('widget.hydration.tripEstimate', 'Trip estimate');
-    // animFirst (first mount only): the meter/fuel bars play their fill
-    // animation exactly once. Later updates (scenario picks, steppers) swap
-    // values with NO animation — user request (no blink / pulse resize).
-    return '<div class="htfp-results' + (animFirst ? ' htfp-fill-init' : '') + '" style="--htfp-water-pct:' + waterPct + '%;--htfp-fuel-pct:' + fuelPct + '%" data-results="true">' +
+    // animFirst (first mount only): the fuel bar plays its fill animation
+    // exactly once. Later updates (scenario picks, steppers) swap values with NO
+    // animation — user request (no blink / pulse resize).
+    //
+    // The water meter that used to sit here is gone (user request: "simplify
+    // this, remove duplications"): its fill was the CARRY-LIMIT bar's number
+    // (1.6 / 3 L = 53%, both bars on one card reading 53%), and the head above
+    // already states the total it visualised. Ask the limits block what a bar
+    // is worth - it is the block that owns the caps.
+    return '<div class="htfp-results' + (animFirst ? ' htfp-fill-init' : '') + '" style="--htfp-fuel-pct:' + fuelPct + '%" data-results="true">' +
       '<div class="htfp-result-head"><div><div class="htfp-result-kicker">' + _esc(kicker) + '</div><div class="htfp-result-context">' + ctxPills + '</div></div><div class="htfp-total"><div class="htfp-total-value">' + result.totalWater.toFixed(1) + 'L</div><div class="htfp-total-unit">' + _esc(_t('widget.hydration.totalFluids', 'Total fluids')) + '</div></div></div>' +
-      '<div class="htfp-meter" role="progressbar" aria-valuenow="' + waterPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedDemand', 'Estimated fluid demand {litres} litres').replace('{litres}', result.totalWater.toFixed(1))) + '"><div class="htfp-meter-fill"></div></div>' +
-      // Three tiles, not four: the kcal tile was the SAME number the nutrition
-      // row prints directly underneath it (once as "3,550" in a box, once as
-      // "3,550" beside its bar), and two boxes stating one figure taught the
-      // reader to check whether they agree (user: "can we remove duplicated
-      // info?"). The nutrition row owns that number now — it is the one place
-      // that states it with its bar, its protein and its unit.
+      // Two tiles: pace and tabs. The kcal tile was the SAME number the
+      // nutrition row prints directly underneath it (once as "3,550" in a box,
+      // once as "3,550" beside its bar), and two boxes stating one figure taught
+      // the reader to check whether they agree (user: "can we remove duplicated
+      // info?") — that row owns it, with its bar, its protein and its unit. The
+      // food tile went the same way: its kilogramme is the numerator of the FOOD
+      // CARRY bar below, which states it against the cap (user: "simplify this,
+      // remove duplications").
       '<div class="htfp-stat-grid">' +
         '<div class="htfp-stat htfp-stat--blue"><div class="htfp-stat-value">' + result.perPersonWaterRate.toFixed(2) + ' L/h</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.perPersonPace', 'Per-person pace')) + '</div></div>' +
         '<div class="htfp-stat htfp-stat--orange"><div class="htfp-stat-value">' + result.electrolytes + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.electrolyteTabs', 'Electrolyte tabs')) + '</div></div>' +
-        '<div class="htfp-stat"><div class="htfp-stat-value">' + result.foodKg.toFixed(2) + ' kg</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.foodToPack', 'Food to pack')) + '</div></div>' +
       '</div>' +
       '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedNutrition', 'Estimated nutrition load')) + '"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + ' <span class="htfp-fuel-unit">' + _esc(_t('widget.hydration.kcalUnit', 'kcal')) + '</span></div></div>' +
       _memberBreakdownHtml(result) +
@@ -1148,7 +1103,6 @@
       // On Trip phase: per-item consumption list grouped by category.
       + _consumptionOnTripHtml(result, _consumeDateIso())
       // Summary phase: days × items table (renders empty when no data).
-      + _consumptionSummaryHtml()
       + '<div class="htfp-footnote">' + _esc(_t('widget.hydration.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve. Pet needs vary by species, health, and heat.')) + '</div>' +
     '</div>';
   }
