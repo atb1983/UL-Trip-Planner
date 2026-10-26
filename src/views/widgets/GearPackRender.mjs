@@ -539,6 +539,30 @@ function _tierWord(which) {
       if (typeof e.preventDefault === 'function') e.preventDefault();
       var gear = typeof opts.gear === 'function' ? opts.gear() : opts.gear;
       if (!Array.isArray(gear)) gear = [];
+      // The summary modal orders each category's rows by canonical subcategory
+      // rank (Core's `_checklistSubRank`); the PDF groups by category but used
+      // to keep the pack-walk order, so the two disagreed. Re-order here so the
+      // export matches what the summary showed (user report: PDF not in summary order).
+      try {
+        var _byCat2 = {};
+        var _catOrder2 = [];
+        for (var _gi2 = 0; _gi2 < gear.length; _gi2++) {
+          var _gIt2 = gear[_gi2];
+          if (!_gIt2) continue;
+          var _gCat2 = _catOfItem(_gIt2) || 'Other';
+          if (!_byCat2[_gCat2]) { _byCat2[_gCat2] = _catOrder2.length; _catOrder2.push(_gCat2); }
+        }
+        // Stable in-place sort: category first-appearance order, then subcategory rank.
+        gear.sort(function (a, b) {
+          if (!a || !b) return 0;
+          var ca = _catOfItem(a) || 'Other';
+          var cb = _catOfItem(b) || 'Other';
+          var ia = Object.prototype.hasOwnProperty.call(_byCat2, ca) ? _byCat2[ca] : 9999;
+          var ib = Object.prototype.hasOwnProperty.call(_byCat2, cb) ? _byCat2[cb] : 9999;
+          if (ia !== ib) return ia - ib;
+          return _checklistSubRank(a) - _checklistSubRank(b);
+        });
+      } catch (_) { /* keep original order on failure */ }
       // The DOCUMENT is PrintExport's (`buildGearPageHtml`/`openGearPdf`) — the
       // same renderer the gear pack panel's export and the composed trip pack use —
       // reached through its bridge so this module imports neither the builder nor
