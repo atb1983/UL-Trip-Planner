@@ -150,8 +150,8 @@
 .hnp-idea-pick input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:3px}
 /* Meal icon + pantry cart badge sit between the checkbox and the name, as one
    left-aligned group. Same vertical centre as the row. */
-.hnp-idea-ico{grid-column:2;grid-row:1;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
-.hnp-idea-cart{position:relative;grid-column:3;grid-row:1;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b);
+.hnp-idea-ico{grid-column:2;grid-row:1 / span 2;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
+.hnp-idea-cart{position:relative;grid-column:3;grid-row:1 / span 2;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b);
   /* Side inset so the cart is not pinned flush against the meal icon on its
      left and the meal name on its right: the row's grid gap is 1px, and the
      glyph sat directly on the column edges (user request: "add some left and
