@@ -781,8 +781,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // total + activity/context move to the sub line so the rate (L/h) is
     // always visible, even in the daily-heuristic mode where the label
     // would otherwise omit it.
+    // The headline litres are the SAME formatted amount the orb states below
+    // (`hData.vol`): the raw number printed "4.4 L" over an orb reading "4,4 L"
+    // in a comma-decimal locale, so the collapsed and open states disagreed
+    // about one figure.
     var rateTxt = (Number(hData.rate) || 0).toFixed(2) + ' L/h';
-    var miniName = hData.water + ' L · ' + rateTxt;
+    var miniName = hData.vol.amount + ' ' + hData.vol.unit + ' · ' + rateTxt;
     var labelTxt = hData.label;
     if (scen) {
       // The scenario label embeds the pace ("· 0.20 L/h"); the headline
@@ -800,8 +804,11 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // The mini also says how much FOOD the trip is adding (user request: "mention
     // also how many meals we are adding"): the servings the planner's own line
     // counts, so the collapsed card and the plan cannot disagree about the number.
-    var mealsTxt = (brief && brief.hasPicks && Number(brief.servings) > 0)
-      ? ' · 🍱 ' + Number(brief.servings) + ' ' + _t('widget.hydration.servingsShort', 'servings')
+    var miniServings = (brief && brief.hasPicks) ? Number(brief.servings) || 0 : 0;
+    var mealsTxt = miniServings > 0
+      ? ' · 🍱 ' + miniServings + ' ' + (miniServings === 1
+          ? _t('widget.hydration.servingShort', 'serving')
+          : _t('widget.hydration.servingsShort', 'servings'))
       : '';
     var miniSub = nData.cals.toLocaleString() + ' kcal'
       + lytesTxt
@@ -844,7 +851,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         + '<div class="ht-fuel">'
           + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">🍎</span><span>' + _esc(_t('widget.hydration.fuelTarget', 'Fuel target')) + '</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '</strong></div>'
           + '<div class="ht-fuel-track" aria-hidden="true"><div class="ht-fuel-fill" style="--ht-fuel-pct:' + fuelPct + '%"></div></div>'
-          + '<div class="ht-fuel-caption"><span>' + (scenTotals ? _t('widget.hydration.kcalTotal', 'kcal · total') : _t('widget.hydration.kcalPerDay', 'kcal / day')) + '</span><span>' + fuelPct + '% ' + _esc(_t('widget.hydration.energyLoad', 'energy load')) + '</span></div>'
+          // One caption, not two: "{pct}% energy load" stated a percentage of a
+          // scale the card never names (the fill is kcal against a 4,000 kcal
+          // reference), which reads as "you are at 100% of your energy". The
+          // unit is the fact; the fill is the gauge (user request: "improve
+          // this version").
+          + '<div class="ht-fuel-caption"><span>' + (scenTotals ? _t('widget.hydration.kcalTotal', 'kcal · total') : _t('widget.hydration.kcalPerDay', 'kcal / day')) + '</span></div>'
         + '</div>'
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
@@ -926,15 +938,15 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       foodShort += rs.legsNeedingResupply[i].foodShortfallKg || 0;
     }
     var parts = [];
-    if (waterShort > 0) parts.push(_t('widget.hydration.resupplyWater', 'gather {n}L water along the way').replace('{n}', waterShort.toFixed(1)));
-    if (foodShort > 0) parts.push(_t('widget.hydration.resupplyFood', 'gather {n}kg food along the way').replace('{n}', foodShort.toFixed(2)));
+    if (waterShort > 0) parts.push(_t('widget.hydration.resupplyWater', '{n} L water').replace('{n}', waterShort.toFixed(1)));
+    if (foodShort > 0) parts.push(_t('widget.hydration.resupplyFood', '{n} kg food').replace('{n}', foodShort.toFixed(2)));
     if (parts.length === 0) return '';
     // The carry LIMIT itself (user request: "we need a limit of how much liters
     // of water and kg of food the user can carry at once"). The reduction the
     // plan just made is only honest if the cap it hit is stated with it — the
     // full planner owns the sliders that set it, and this card reports what they
     // are set to.
-    var limitTxt = _t('widget.hydration.resupplyLimit', 'carry limit {water}L \u00b7 {food}kg')
+    var limitTxt = _t('widget.hydration.resupplyLimit', 'carry limit {water} L \u00b7 {food} kg')
       .replace('{water}', String(rs.waterCarryCapacityL))
       .replace('{food}', String(rs.foodCarryCapacityKg));
     // WHERE to restock: the user's own tagged stops, by NAME (the store hands
@@ -947,7 +959,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     }
     var whereTxt = stopNames.length
       ? _t('widget.hydration.resupplyStopsNamed', 'restock at {stops}').replace('{stops}', stopNames.join(' \u00b7 '))
-      : _t('widget.hydration.resupplyNoStops', 'no restock stops tagged yet \u2014 add them on the trip route');
+      // The instruction that used to trail this sentence ("— add them on the
+      // trip route") was the CTA's own label, one line away (user request:
+      // "simplify this, remove duplications"). The button states where.
+      : _t('widget.hydration.resupplyNoStops', 'no restock stops tagged yet');
     // A real BUTTON, not the span this used to be: that span looked like a link
     // and did nothing at all (user request: the card should tell the user where
     // to get more water). role=status rather than role=alert: this is a standing
