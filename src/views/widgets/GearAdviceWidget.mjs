@@ -968,6 +968,11 @@ function _emptyPackReadyHtml(m, opts) {
  * @returns {boolean} true when a surface was opened.
  */
 function _openMealsPlanner() {
+  // The gear checklist edit modal is a fixed overlay (z-index 9990); a panel
+  // opened behind it is invisible. Close it first so the meals planner (full
+  // screen) can take over (user report: plan-meals button painted behind the
+  // gear checklist modal).
+  try { if (typeof window !== 'undefined' && typeof window.closeGearPackEditModal === 'function') window.closeGearPackEditModal(); } catch (_) {}
   try {
     if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
       if (window.globalOpenWidgetFullPanel('HydrationTracker')) return true;
