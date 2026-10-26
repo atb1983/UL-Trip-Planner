@@ -6456,6 +6456,14 @@ function _packOpenHtml() {
         return;
       }
 
+      // The packing shortcut: click the "X of your packed meals still need
+      // ingredients" note to jump straight to the Shopping tab (user request).
+      var shopWarn = target.closest('.hnp-chosen-warn[data-hnp-tab]');
+      if (shopWarn && shopWarn.getAttribute('data-hnp-tab') === 'shop') {
+        applyTab('shop', slotEl.querySelector('[data-hnp-tab="shop"]'));
+        return;
+      }
+
       // Tabs (the strip is above every card and owns no card state).
       var tabBtn = target.closest('[data-hnp-tab]');
       if (tabBtn) {
