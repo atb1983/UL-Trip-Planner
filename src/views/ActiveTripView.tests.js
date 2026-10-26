@@ -7537,8 +7537,8 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   // red/high hazards), and the Review Warnings button appears (user
   // request: warning + a button that jumps to Trip Insights & Warnings).
   h = runHint('pre-deploy', { intensity: 'mod' });
-  tester.assert(h.hint === '1 caution advisories — you can start now, or review them first.',
-    'unconfirmed med advisory → hint names the caution count (got "' + h.hint + '")');
+  tester.assert(h.hint === '1 caution advisory — you can start now, or review it first.',
+    'one med advisory → the hint spells ONE caution (not "1 caution advisories") (got "' + h.hint + '")');
   tester.assert(h.ico === '👉', 'med advisory keeps the neutral icon (🚩 reserved for high hazards)');
   tester.assert(h.warnBtn._hidden === false, 'warnings → Review Warnings button visible');
 
@@ -7546,14 +7546,16 @@ tester.group('Group 24-D5 — footer hint hydrates per step (mockup .hf-hint)', 
   // window.i18nDict): the value carries `{n}`, so the call must pass vars or
   // the footer literally prints "{n} caution advisories…".
   sandbox.window.i18nDict = {
+    'at.hint.cautionOne': { en: '1 caution advisory — you can start now, or review it first.',
+      es: '1 aviso de precaución — puedes iniciar ahora o revisarlo primero.' },
     'at.hint.caution': { en: '{n} caution advisories — you can start now, or review them first.',
       es: '{n} avisos de precaución — puedes iniciar ahora o revisarlos primero.' },
     'at.hint.severe': { en: '{n} severe advisories — review required before starting.',
       es: '{n} avisos graves — revisión requerida antes de iniciar.' },
   };
   h = runHint('pre-deploy', { intensity: 'mod' });
-  tester.assert(h.hint === '1 caution advisories — you can start now, or review them first.',
-    'dict + vars → caution count interpolated, never a bare {n} (got "' + h.hint + '")');
+  tester.assert(h.hint === '1 caution advisory — you can start now, or review it first.',
+    'dict → the SINGULAR entry is read for one advisory, never a bare {n} (got "' + h.hint + '")');
   tester.assert(h.hint.indexOf('{n}') === -1,
     'dict caution string leaves no {n} placeholder (got "' + h.hint + '")');
   sandbox.window.i18nDict = null;
@@ -7700,7 +7702,7 @@ tester.group('Group 24-D5c — weather update re-hydrates the deploy footer (no 
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-08-14T06:00', intensity: 'mod' }));
   sandbox.window.atRehydrateWeatherHeroes();
-  tester.assert(inst.state.hint === '1 caution advisories — you can start now, or review them first.',
+  tester.assert(inst.state.hint === '1 caution advisory — you can start now, or review it first.',
     'weather update re-hydrates the deploy footer: advisory appears in the hint (got "' + inst.state.hint + '")');
 
   // Same re-hydration with the weather step CONFIRMED: the footer carries
@@ -7876,8 +7878,8 @@ tester.group('Group 24-D8 — Review Warnings button severity (MED-only yellow, 
 
   // Static: the amber CSS variant exists in the view source.
   const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
-  tester.assert(/\.hf-hint \.hint-warn-btn\.warn-amber \{[\s\S]*?rgba\(245, 158, 11/.test(htmlSrc),
-    'warn-amber CSS variant exists (yellow pill) in ActiveTripView.html');
+  tester.assert(/\.predep-checks-panel \.hint-warn-btn\.warn-amber \{[\s\S]*?rgba\(245, 158, 11/.test(htmlSrc),
+    'warn-amber CSS variant exists (yellow row) in ActiveTripView.html');
 });
 
 tester.group('Group 24-D7 — journal plugin off: 5-step roadmap (On Trail core, no LOG MY TRIP, renumbered pills)', function () {
@@ -20002,7 +20004,7 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(iWarn < iMeal && iMeal < iGear,
     'the hydration pill sits BETWEEN Review Warnings and Review gear pack (got ' +
       iWarn + ', ' + iMeal + ', ' + iGear + ')');
-  tester.assert(/hint-warn-btn hint-hydration-btn warn-amber/.test(src),
+  tester.assert(/hint-warn-btn[^"]*hint-hydration-btn warn-amber/.test(src),
     'and wears its siblings\u2019 chrome (hint-warn-btn + warn-amber) instead of a fourth style');
 
   // Element stub: records style/attrs/child writes so a run can be read back.
@@ -20089,7 +20091,7 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(mealBtn.style.display === '' && mealBtn._hidden === false,
     'pre-deploy with an empty plan: the hydration pill is shown (got display "' +
       mealBtn.style.display + '")');
-  tester.assert((mealBtn._subs['.hydration-btn-label'] || {}).textContent === 'Review Meals & Hidratation (optional)',
+  tester.assert((mealBtn._subs['.hydration-btn-label'] || {}).textContent === 'Review meals & hydration (optional)',
     'the label names the panel and says it is optional (got "' +
       (mealBtn._subs['.hydration-btn-label'] || {}).textContent + '")');
   tester.assert(/optional|opcional/.test(mealBtn._attrs['aria-label'] || '') &&
@@ -20320,6 +20322,207 @@ tester.group('the hero "Now" reading is re-read while a surface is on screen', f
   const hyd = (atvSrc.match(/function atHydrateHeroWeather\(canvas, draft\) \{[\s\S]*?\n\}/) || [''])[0];
   tester.assert(hyd.indexOf('getWeatherData(') !== -1,
     'and the repaint reads the payload the view already holds');
+});
+
+// ─── Pre-departure checks cluster ─────────────────────────────────────────
+// User request: the three OPTIONAL footer reviews (weather warnings, meals &
+// hydration, gear pack) were three amber pills inside .hf-hint, competing with
+// the primary CTA and with the hazard copy that is the row's elastic element.
+// They are now ONE chip — "1 open" — that expands into an inline list directly
+// under the footer row. What is asserted here is the part that can rot: the
+// chip's rule is DERIVED from the three pill rules (never a fourth rule of its
+// own), the rows are the same elements the wires already find, and the
+// expansion is remembered without the list reopening itself on a repaint.
+tester.group('pre-departure checks: one chip over the three optional reviews', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+
+  // 1. STRUCTURE — one chip, and the three buttons live in the panel below it,
+  //    not in the hint row any more (that row is what was clipping).
+  const iHint = src.indexOf('id="at-footer-hint"');
+  const iChip = src.indexOf('id="at-predep-checks-chip"');
+  const iPanel = src.indexOf('id="at-predep-checks-panel"');
+  const iWarn = src.indexOf('id="at-footer-warn-btn"');
+  const iMeal = src.indexOf('id="at-footer-hydration-btn"');
+  const iGear = src.indexOf('id="at-footer-gear-btn"');
+  tester.assert(iHint !== -1 && iChip !== -1 && iPanel !== -1,
+    'the footer carries the checks chip and its panel');
+  tester.assert(iHint < iChip,
+    'the chip follows the hint row (the hint keeps the elastic slot, the chip is rigid beside it)');
+  tester.assert(iChip < iWarn && iPanel < iWarn && iWarn < iMeal && iMeal < iGear,
+    'all three reviews live INSIDE the panel, in their original order — conditions, food + water, pack');
+  tester.assert(iHint < iPanel,
+    'and none of them is left in the hint row any more');
+  tester.assert(/id="at-predep-checks-chip"[\s\S]{0,220}aria-controls="at-predep-checks-panel"/.test(src),
+    'the chip names the panel it controls (aria-controls) so the pair is not a visual guess');
+
+  // 2. THE RULE is derived, and the hazard case needs no branch: the three pill
+  //    predicates already stand down for an unacknowledged hazard.
+  const cluster = (src.match(/var openChecks = [\s\S]*?atPredepChecksShown = showChecks;/) || [''])[0];
+  tester.assert(cluster.indexOf('showWarn ? 1 : 0') !== -1
+    && cluster.indexOf('showGearBtn ? 1 : 0') !== -1
+    && cluster.indexOf('showMealBtn ? 1 : 0') !== -1,
+    'the chip counts the three pills it stands in for (no separate notion of "a check")');
+  tester.assert(cluster.indexOf('atFooterReviewPending') === -1,
+    'and NOT atFooterReviewPending — that answers "any optional owed", which is exactly when the chip must be shown');
+  tester.assert(cluster.indexOf('showChecks = state === \'pre-deploy\' && openChecks > 0') !== -1,
+    'pre-deploy + at least one open check is the whole rule');
+
+  // 3. BEHAVIOUR — the count, the expand, and the remembered choice.
+  const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const w = sandbox.window;
+
+  function mkToggleEl(extra) {
+    const el = {
+      style: {}, _attrs: {}, _hidden: true, _subs: {}, _handlers: {},
+      setAttribute: function (k, v) { this._attrs[k] = String(v); if (k === 'hidden') this._hidden = true; },
+      removeAttribute: function (k) { delete this._attrs[k]; if (k === 'hidden') this._hidden = false; },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      addEventListener: function (ev, fn) { this._handlers[ev] = fn; },
+      classList: { toggle: function (cls, on) { this.last = cls + ':' + on; } },
+      querySelector: function (sel) { if (!this._subs[sel]) this._subs[sel] = { textContent: '' }; return this._subs[sel]; },
+    };
+    return Object.assign(el, extra || {});
+  }
+
+  function makeCanvas() {
+    const chip = mkToggleEl();
+    const panel = mkToggleEl();
+    const plain = function () {
+      return {
+        style: {}, _hidden: true, _subs: {},
+        setAttribute: function (k) { if (k === 'hidden') this._hidden = true; },
+        removeAttribute: function (k) { if (k === 'hidden') this._hidden = false; },
+        querySelector: function (sel) { if (!this._subs[sel]) this._subs[sel] = { textContent: '' }; return this._subs[sel]; },
+      };
+    };
+    const els = {
+      deploy: plain(), wx: plain(), gearCta: plain(), logCta: plain(), finishCta: plain(),
+      warn: plain(), gear: plain(), meal: plain(), hintIco: plain(),
+      chip: chip, panel: panel,
+    };
+    els.deploy.classList = { add: function () {}, remove: function () {}, contains: function () { return false; } };
+    const hint = {
+      _subs: {},
+      classList: { toggle: function () {}, remove: function () {} },
+      querySelector: function (sel) { if (!this._subs[sel]) this._subs[sel] = { textContent: '' }; return this._subs[sel]; },
+    };
+    const canvas = {
+      _els: els,
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return els.deploy;
+        if (sel === '#at-confirm-weather-cta') return els.wx;
+        if (sel === '#at-confirm-gear-cta') return els.gearCta;
+        if (sel === '#at-log-trip-cta') return els.logCta;
+        if (sel === '#at-finish-trip-cta') return els.finishCta;
+        if (sel === '#at-footer-hint') return hint;
+        if (sel === '[data-bind="at-footer-hint-ico"]') return els.hintIco;
+        if (sel === '#at-footer-warn-btn') return els.warn;
+        if (sel === '#at-footer-gear-btn') return els.gear;
+        if (sel === '#at-footer-hydration-btn') return els.meal;
+        if (sel === '#at-predep-checks-chip') return els.chip;
+        if (sel === '#at-predep-checks-panel') return els.panel;
+        return null;
+      },
+    };
+    return canvas;
+  }
+
+  // A pre-deploy trip with an unconfirmed pack and an empty meal plan: exactly
+  // two of the three reviews are owed, and no weather advisory — so the count
+  // is what the chip has to be right about.
+  function run(opts) {
+    opts = opts || {};
+    try { w.atClearActiveTripState(); } catch (_) {}
+    w.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }]));
+    w.localStorage.removeItem('td_gear_checklist');
+    w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      // 'low' + a walk produces no weather advisory, so the two checks in this
+      // scenario are exactly the pack and the plan (the weather pill's own
+      // MED-only rule stays out of the count).
+      origin: 'Sierra', activity: seedActivityFor('low'), startDate: '2026-08-14T06:00',
+      intensity: 'low', crew: 'solo', durationDays: 1, created: true, tripId: 'at-predep-checks',
+    }));
+    w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+      weatherConfirmed: !!opts.wx, packedComplete: !!opts.packed,
+      tripState: opts.tripState || 'pre-deploy',
+    }));
+    if (opts.noMealStore) { try { delete w.MealLibrary; } catch (_) { w.MealLibrary = undefined; } }
+    else {
+      w.MealLibrary = {
+        surfaceTripKey: function () { return 'trip:at-predep-checks'; },
+        getSelection: function () { return opts.picks || {}; },
+      };
+      w.tdReadCreatedDraft = function () { return { created: true, tripId: 'at-predep-checks' }; };
+    }
+    const canvas = makeCanvas();
+    if (!opts.skipWire) w.atWirePredepChecksChip(canvas);
+    w.atHydrateDeployBtn(canvas);
+    return canvas;
+  }
+
+  // 3a. Two open checks → chip shown, counting exactly those two, and the list
+  //     mounts OPEN on a first visit (no stored preference yet).
+  w.localStorage.removeItem('td_at_predep_checks');
+  const c1 = run({});
+  tester.assert(c1._els.chip.style.display === '' && c1._els.chip._hidden === false,
+    'two owed reviews → the chip is on screen (got display "' + c1._els.chip.style.display + '")');
+  tester.assert((c1._els.chip._subs['[data-bind="at-predep-checks-status"]'] || {}).textContent === '2 open',
+    'and states the count of the reviews it stands for (got "' +
+      (c1._els.chip._subs['[data-bind="at-predep-checks-status"]'] || {}).textContent + '")');
+  tester.assert(String(c1._els.chip._attrs['aria-label']).indexOf('2 optional reviews open') !== -1,
+    'the accessible name carries the count too — an icon-only chip still announces it (got "' +
+      c1._els.chip._attrs['aria-label'] + '")');
+  tester.assert(c1._els.chip._attrs['aria-expanded'] === 'true' && c1._els.panel._hidden === false,
+    'a FIRST visit mounts the list expanded (nothing stored yet)');
+
+  // 3b. The toggle writes the preference and closes the list...
+  c1._els.chip._handlers.click();
+  tester.assert(c1._els.chip._attrs['aria-expanded'] === 'false' && c1._els.panel._hidden === true,
+    'the chip closes the list it controls');
+  tester.assert(w.localStorage.getItem('td_at_predep_checks') === '{"expanded":false}',
+    'and remembers the choice (got "' + w.localStorage.getItem('td_at_predep_checks') + '")');
+
+  // 3c. ...and the NEXT mount restores it instead of reopening.
+  const c2 = run({});
+  tester.assert(c2._els.chip._attrs['aria-expanded'] === 'false' && c2._els.panel._hidden === true,
+    'a later mount restores the closed choice rather than reopening the list');
+  // A repaint of the same canvas must not undo the user's own toggle: the
+  // preference is applied on the hidden→shown transition only.
+  w.atHydrateDeployBtn(c2);
+  tester.assert(c2._els.panel._hidden === true,
+    'a repaint of a mounted canvas leaves the list as the user left it');
+
+  // 3d. Nothing owed → no chip, and the list is closed (never left hanging over
+  //     an empty footer). A live trip is the same: the reviews are pre-departure.
+  w.localStorage.setItem('td_at_predep_checks', '{"expanded":true}');
+  const c3 = run({ picks: { u_oats: 1 }, packed: true });
+  tester.assert(c3._els.chip.style.display === 'none' && c3._els.chip._hidden === true,
+    'plan picked and pack confirmed → no checks owed, so the chip stands down');
+  tester.assert(c3._els.panel._hidden === true,
+    'and the list stands down with it, whatever the stored preference says');
+  const c4 = run({ tripState: 'active' });
+  tester.assert(c4._els.chip.style.display === 'none', 'a live trip shows no pre-departure checks');
+
+  // 4. COPY — the two sentence bugs this change also fixes, and the ES side.
+  tester.assert(dictSrc.indexOf('Hidratation') === -1,
+    'the shipped "Hidratation" typo is gone from the dictionary');
+  tester.assert((dictSrc.match(/'at\.hint\.cautionOne':/g) || []).length === 2,
+    'at.hint.cautionOne exists in BOTH locales (one caution is spelt as one)');
+  tester.assert((dictSrc.match(/'at\.footer\.checks':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checksOpenOne':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checksOpen':/g) || []).length === 2,
+    'the chip\u2019s own strings exist in EN + ES');
+
+  // 5. CSS — the rows keep a 44px floor and the chip yields its caption at the
+  //    width where the tool chips already do.
+  tester.assert(/\.predep-checks-panel \.hint-warn-btn \{[\s\S]*?min-height: 44px/.test(cssSrc),
+    'every check row is a 44px touch target');
+  tester.assert(/\.predep-checks-chip \{[\s\S]*?min-height: 44px/.test(cssSrc),
+    'and so is the chip that opens them');
+  tester.assert(/@media \(max-width: 900px\) \{[\s\S]*?\.predep-checks-label \{ display: none; \}/.test(cssSrc),
+    'at \u2264900px the chip keeps its icon + count and drops its caption');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register

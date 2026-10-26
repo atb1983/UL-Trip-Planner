@@ -97,6 +97,17 @@ var AT_OV_COLLAPSE_KEY = 'td_at_ov_section_collapse';
 // {category, hydration} booleans for the Category Distribution + Hydration
 // & Nutrition Planner cards; applied + wired by atWireSideCardCollapse.
 var AT_SIDE_GEAR_COLLAPSE_KEY = 'td_at_side_gear_collapse';
+// Pre-departure checks cluster persistence (user request): {expanded} boolean
+// for the footer's optional-review list (#at-predep-checks-panel). An ABSENT
+// record means "first visit", which mounts the list EXPANDED — the checks are
+// for reading before departure, and a chip nobody has opened yet should not be
+// hiding them. Every later visit restores the user's own choice. Applied and
+// written by atPredepChecksSetOpen; owner of this key is this module alone.
+var AT_PREDEP_CHECKS_KEY = 'td_at_predep_checks';
+// Whether the cluster was on screen at the previous hydration pass, so the
+// persisted expansion is applied on the hidden→shown transition instead of on
+// every repaint (a repaint must never reopen a list the user just closed).
+var atPredepChecksShown = false;
 
 // ── AT-31/32: Confirmation state machine ─────────────────────────────
 // Persisted in localStorage under AT_CONFIRM_STATE_KEY.
@@ -1594,39 +1605,30 @@ var AT_HERO_TEMPLATE = `
       </div>
       <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
        <span class="hint-txt" data-bind="at-footer-hint">Review conditions, hazards, and the forecast before starting.</span>
-      <!-- Warning action (user request): shown only while unconfirmed weather
-           advisories exist — the hint text carries the red/yellow (HIGH/MED)
-           breakdown, and this button opens + scrolls to the Trip Insights &
-           Warnings widget, flashing it for a few seconds. Wired by
-           atWireFooterWarnBtn (click/keyboard), shown/hidden by
-           atHydrateDeployBtn. -->
-       <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
-         <span aria-hidden="true">🚩</span> <span class="warn-btn-label">Review Warnings</span>
-      </button>
-       <!-- Hydration & nutrition caution (user request): BETWEEN the weather
-            and gear pills, because that is the order the row's subjects run in
-            — conditions, then food + water, then the pack. Shown while the
-            hydrationNutrition plugin is on, the trip is pre-deploy, and the
-            trip's meal plan holds NO meals yet (atMealPlanPickedCount > 0
-            stands it down); tapping opens the hydration-and-nutrition panel,
-            where the meals are picked. Same amber chrome family as its two
-            siblings, and it stands down for an unacknowledged hazard for the
-            same reason they do (one instruction per row). Shown/hidden by
-            atHydrateDeployBtn, wired by atWireFooterHydrationBtn. -->
-       <button type="button" class="hint-warn-btn hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review Meals &amp; Hidratation (optional)" data-i18n-aria-label="at.footer.hydrationAria">
-         <span aria-hidden="true">🍽️</span> <span class="hydration-btn-label">Review Meals &amp; Hidratation (optional)</span>
-      </button>
-       <!-- Gear-pack caution (user request): shown while the gearManager
-            plugin is on, the trip is pre-deploy, and the pack has not been
-            confirmed (packedComplete unset). Amber pill — same chrome
-            family as the weather Review Warnings button; clicking opens the
-            gear-checklist full panel where the pack gets packed + confirmed
-            (Confirm Gear Packed → globalFinishPacking). Shown/hidden by
-            atHydrateDeployBtn, wired by atWireFooterGearBtn. -->
-       <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)" data-i18n-aria-label="at.footer.gearAria">
-         <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack (optional)</span>
-      </button>
     </div>
+    <!-- Pre-departure checks (user request): the three OPTIONAL reviews sat in
+         the hint row as three amber pills beside the primary CTA, competing
+         with it and with the hazard copy — the row is the only elastic thing
+         in this footer (the tool cluster and the CTA are flex-shrink: 0), so
+         every rigid pill pushed the guidance text further into its ellipsis.
+         They are now ONE chip that states how many are open and expands into
+         an inline list directly under the footer. Inline, not a popover: the
+         footer is the hero's last row, so a popover would open upward into the
+         hero (clipping + positioning + focus trap) for three rows.
+
+         The chip is shown/hidden by atHydrateDeployBtn from the SAME three
+         predicates its rows use (showWarn / atFooterMealPlanPillShown /
+         atFooterGearPillShown) — it is derived, never a fourth rule, so it can
+         never claim a check is owed that no row would list, and it stands down
+         for an unacknowledged hazard for free: all three already do. -->
+    <button type="button" class="predep-checks-chip" id="at-predep-checks-chip" hidden
+            aria-expanded="false" aria-controls="at-predep-checks-panel"
+            aria-label="Pre-departure checks" data-i18n-aria-label="at.footer.checksAria">
+      <span class="predep-checks-ico" aria-hidden="true">📋</span>
+      <span class="predep-checks-label" data-i18n="at.footer.checks">Pre-departure checks</span>
+      <span class="predep-checks-status" data-bind="at-predep-checks-status"></span>
+      <span class="predep-checks-chev" aria-hidden="true">▾</span>
+    </button>
     <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
          at the right end of the footer, LEFT of the morphing CTA with a
          vertical separator (user request — the chip row was overflowing).
@@ -1702,6 +1704,43 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="btn-step-action emerald confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip" data-i18n-aria-label="at.cta.finishTripAria" data-i18n-title="at.cta.finishTripTitle">
         <span class="cta-ico" aria-hidden="true">🏁</span>
         <span class="cta-label" data-i18n="at.cta.finishTrip">FINISH TRIP &amp; VIEW SUMMARY</span>
+      </button>
+    </div>
+    <!-- The checks list itself: the SAME three buttons, ids and data-wired-*
+         guards, moved out of the hint row into rows of their own. Keeping the
+         elements (rather than rebuilding rows and re-pointing the wires) is
+         what makes this a layout change: atWireFooterWarnBtn /
+         atWireFooterHydrationBtn / atWireFooterGearBtn keep finding their
+         button by id, and atHydrateDeployBtn keeps setting each one's
+         display from its own predicate. A row is therefore only ever present
+         when its check is actually OWED — there is no "done" row to render,
+         which is why the list carries no per-row status dot: every row in it
+         is open by definition. -->
+    <div class="predep-checks-panel" id="at-predep-checks-panel" hidden>
+      <!-- Warning action: shown only while unconfirmed weather advisories
+           exist — the hint text carries the red/yellow (HIGH/MED) breakdown,
+           and this button opens the hazards review (atReviewHazards). -->
+      <button type="button" class="hint-warn-btn predep-checks-row" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
+        <span class="predep-checks-row-ico" aria-hidden="true">🚩</span>
+        <span class="warn-btn-label">Review Warnings</span>
+      </button>
+      <!-- Hydration & nutrition: BETWEEN the weather and gear rows, because
+           that is the order the subjects run in — conditions, then food +
+           water, then the pack. Shown while the hydrationNutrition plugin is
+           on, the trip is pre-deploy, and the plan holds NO servings yet;
+           tapping opens the hydration-and-nutrition panel, where the meals
+           are picked. -->
+      <button type="button" class="hint-warn-btn predep-checks-row hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review meals &amp; hydration (optional)" data-i18n-aria-label="at.footer.hydrationAria">
+        <span class="predep-checks-row-ico" aria-hidden="true">🍽️</span>
+        <span class="hydration-btn-label">Review meals &amp; hydration (optional)</span>
+      </button>
+      <!-- Gear pack: shown while the trip is pre-deploy and the pack has not
+           been confirmed (packedComplete unset); tapping opens the
+           gear-checklist full panel (Confirm Gear Packed →
+           globalFinishPacking). -->
+      <button type="button" class="hint-warn-btn predep-checks-row hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)" data-i18n-aria-label="at.footer.gearAria">
+        <span class="predep-checks-row-ico" aria-hidden="true">🎒</span>
+        <span class="gear-btn-label">Review gear pack (optional)</span>
       </button>
     </div>
   </div>
@@ -8615,7 +8654,11 @@ function atHydrateDeployBtn(canvas) {
     var _hHigh = warnCounts.high || 0;
     var _hMed = warnCounts.med || 0;
     var _hSevereT = _atT('at.hint.severe', '{n} severe advisories \u2014 review required before starting.', { n: _hHigh });
-    var _hCautionT = _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
+    // ONE caution is spelled as one: the plural placeholder printed "1 caution
+    // advisories" on every single-MED trip (user report on the footer copy).
+    var _hCautionT = _hMed === 1
+      ? _atT('at.hint.cautionOne', '1 caution advisory \u2014 you can start now, or review it first.')
+      : _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
     var hintText = state === 'complete' ? _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.')
       : (state === 'active' ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
       : (redPending ? _atT('at.hint.redPending', 'Serious hazards require review before you can continue.')
@@ -8773,7 +8816,7 @@ function atHydrateDeployBtn(canvas) {
       if (typeof mealBtn.removeAttribute === 'function') mealBtn.removeAttribute('hidden');
       var mealLabel = (typeof mealBtn.querySelector === 'function' ? mealBtn.querySelector('.hydration-btn-label') : null) || mealBtn;
       if (typeof mealLabel.textContent !== 'undefined') {
-        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review Meals & Hidratation (optional)');
+        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review meals & hydration (optional)');
       }
       if (typeof mealBtn.setAttribute === 'function') {
         // The visible label is the short one; the accessible name says what
@@ -8787,6 +8830,45 @@ function atHydrateDeployBtn(canvas) {
     } else if (typeof mealBtn.setAttribute === 'function') {
       mealBtn.setAttribute('hidden', '');
     }
+  }
+  // Pre-departure checks cluster (user request): the chip that now stands in
+  // for those three pills. Its visibility is DERIVED from the three rules
+  // above — `showWarn`, `atFooterGearPillShown`, `atFooterMealPlanPillShown` —
+  // and deliberately not from `atFooterReviewPending`: that predicate answers
+  // "is any optional still owed", which is exactly when the chip must be ON
+  // screen, so standing down on it would hide the cluster whenever it had
+  // something to say. The hazard case needs no branch here either: all three
+  // pills already stand down for an unacknowledged hazard, so the count — and
+  // with it the chip — falls to zero on its own.
+  var openChecks = (showWarn ? 1 : 0) + (showGearBtn ? 1 : 0) + (showMealBtn ? 1 : 0);
+  var checksChip = canvas.querySelector('#at-predep-checks-chip');
+  if (checksChip) {
+    var showChecks = state === 'pre-deploy' && openChecks > 0;
+    if (checksChip.style) checksChip.style.display = showChecks ? '' : 'none';
+    if (showChecks) {
+      if (typeof checksChip.removeAttribute === 'function') checksChip.removeAttribute('hidden');
+      var checksStatus = (typeof checksChip.querySelector === 'function')
+        ? checksChip.querySelector('[data-bind="at-predep-checks-status"]')
+        : null;
+      if (checksStatus && typeof checksStatus.textContent !== 'undefined') {
+        checksStatus.textContent = openChecks === 1
+          ? _atT('at.footer.checksOpenOne', '{n} open', { n: 1 })
+          : _atT('at.footer.checksOpen', '{n} open', { n: openChecks });
+      }
+      if (typeof checksChip.setAttribute === 'function') {
+        checksChip.setAttribute('aria-label', _atT('at.footer.checksAriaOpen',
+          'Pre-departure checks \u2014 {n} optional reviews open', { n: openChecks }));
+      }
+      // First reveal of this mount: apply the persisted expansion (an absent
+      // record opens the list). Later repaints leave the user's own toggle be.
+      if (!atPredepChecksShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
+    } else {
+      if (typeof checksChip.setAttribute === 'function') checksChip.setAttribute('hidden', '');
+      // Nothing is owed: the list must not stay open over an empty footer. The
+      // preference is NOT rewritten — this is the state, not the user's choice.
+      atPredepChecksSetOpen(canvas, false, false);
+    }
+    atPredepChecksShown = showChecks;
   }
 }
 
@@ -10420,6 +10502,79 @@ function atWireFooterHydrationBtn(canvas) {
   });
 }
 
+// ── Pre-departure checks cluster ──────────────────────────────────────────
+// The persisted EXPANSION of the optional-review list. An absent record is a
+// first visit and answers `true` (the list mounts open); anything unreadable
+// answers the same, because the safe default here is "show the checks", not
+// "hide them". See AT_PREDEP_CHECKS_KEY for the shape and owner.
+function atPredepChecksPrefOpen() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    var raw = window.localStorage.getItem(AT_PREDEP_CHECKS_KEY);
+    if (!raw) return true;
+    var parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && typeof parsed.expanded === 'boolean') {
+      return parsed.expanded;
+    }
+  } catch (_) { /* unreadable → first-visit default */ }
+  return true;
+}
+
+function atPredepChecksSavePref(expanded) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(AT_PREDEP_CHECKS_KEY, JSON.stringify({ expanded: !!expanded }));
+  } catch (_) { /* storage full / private mode — the in-DOM state still holds */ }
+}
+
+// ONE writer for the list's open/closed state: aria-expanded on the chip (the
+// control), the `hidden` attribute on the panel (the list), and — when asked —
+// the persisted preference. `persist: false` is for hydration, which reflects
+// state it just read and must never rewrite.
+function atPredepChecksSetOpen(canvas, open, persist) {
+  if (!canvas) return;
+  var chip = canvas.querySelector('#at-predep-checks-chip');
+  var panel = canvas.querySelector('#at-predep-checks-panel');
+  var isOpen = !!open;
+  if (chip) {
+    if (typeof chip.setAttribute === 'function') {
+      chip.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (chip.classList && typeof chip.classList.toggle === 'function') {
+      chip.classList.toggle('open', isOpen);
+    }
+  }
+  if (panel) {
+    if (isOpen) {
+      if (typeof panel.removeAttribute === 'function') panel.removeAttribute('hidden');
+      else panel.hidden = false;
+    } else if (typeof panel.setAttribute === 'function') {
+      panel.setAttribute('hidden', '');
+    } else {
+      panel.hidden = true;
+    }
+  }
+  if (persist !== false) atPredepChecksSavePref(isOpen);
+}
+
+// The chip is the list's only control: a native <button> (Enter/Space come for
+// free), toggling the panel it names with aria-controls. Re-wiring is guarded
+// because the canvas re-mounts while the node may survive a repaint.
+function atWirePredepChecksChip(canvas) {
+  if (!canvas) return;
+  // Wiring happens once per canvas mount, so this is where a fresh canvas
+  // re-arms the "apply the persisted expansion on first reveal" flag.
+  atPredepChecksShown = false;
+  var chip = canvas.querySelector('#at-predep-checks-chip');
+  if (!chip || typeof chip.getAttribute !== 'function' || typeof chip.addEventListener !== 'function') return;
+  if (chip.getAttribute('data-wired-predep-checks') !== null) return;
+  chip.setAttribute('data-wired-predep-checks', '');
+  chip.addEventListener('click', function () {
+    var open = chip.getAttribute('aria-expanded') === 'true';
+    atPredepChecksSetOpen(canvas, !open);
+  });
+}
+
 // User request: clicking the hero mission-score ring (#at-ov-score) scrolls
 // to the Trip Score widget in the Focus grid and flashes it. Mirrors the
 // header-weather block pattern (role=button + tabindex + Enter/Space). The
@@ -10720,9 +10875,14 @@ function globalActiveTripOnModeChange(mode) {
   // Footer gear-pack caution (user request): Review gear pack button → the
   // gear-checklist full panel (confirm the pack → green state).
   atWireFooterGearBtn(canvas);
-  // Footer hydration & nutrition caution (user request): the pill between the
-  // weather and gear nudge → the hydration-and-nutrition panel (pick meals).
+  // Footer hydration & nutrition caution (user request): the row between the
+  // weather and gear check → the hydration-and-nutrition panel (pick meals).
   atWireFooterHydrationBtn(canvas);
+  // Pre-departure checks cluster (user request): ONE chip for those three
+  // optional reviews, expanding inline beneath the footer row. The wire also
+  // re-arms the persisted-expansion flag for this fresh canvas (a repaint of
+  // the same canvas must not reopen a list the user just closed).
+  atWirePredepChecksChip(canvas);
   // Mission stepper: populate + wire.
   atHydrateStepper(canvas);
   atWireStepper(canvas);
@@ -16536,6 +16696,9 @@ if (typeof window !== 'undefined') {
   window.atWireScoreRing = atWireScoreRing;
   window.atWireFooterWarnBtn = atWireFooterWarnBtn;
   window.atWireFooterHydrationBtn = atWireFooterHydrationBtn;
+  window.atWirePredepChecksChip = atWirePredepChecksChip;
+  window.atPredepChecksSetOpen = atPredepChecksSetOpen;
+  window.atPredepChecksPrefOpen = atPredepChecksPrefOpen;
   window.atHydrateWrapHub = atHydrateWrapHub;
   window.atWireWrapHub = atWireWrapHub;
   // Finished-trip "Trip Details" opener (user request): the wrap-up View

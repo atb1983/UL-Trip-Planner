@@ -7109,6 +7109,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hint.ready': 'No major concerns. Ready to start.',
     'at.hint.severe': '{n} severe advisories — review required before starting.',
     'at.hint.caution': '{n} caution advisories — you can start now, or review them first.',
+    // ONE caution is a caution, not "1 caution advisories": the placeholder
+    // plural only worked for n > 1, and a single MED advisory is the common
+    // case here (the footer reads "1 caution advisories" on screen).
+    'at.hint.cautionOne': '1 caution advisory — you can start now, or review it first.',
     'at.hint.reviewConditions': 'Review conditions, then continue.',
     'at.hint.acknowledged': 'Acknowledged {parts} advisories detected on route',
     'at.cta.confirmAndContinue': 'CONFIRM & CONTINUE',
@@ -7164,8 +7168,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.currentLoc.aria': 'Current location — open waypoint check-in',
     'at.footer.warnAria': 'Review Trip Insights & Warnings',
     'at.footer.gearAria': 'Review the gear pack (optional)',
-    'at.footer.hydrationAria': 'Review Meals & Hidratation (optional)',
+    'at.footer.hydrationAria': 'Review meals & hydration (optional)',
     'at.footer.hydrationDetail': 'Open hydration & nutrition. No meals planned yet',
+    // Pre-departure checks cluster: ONE chip for the three optional footer
+    // reviews, with its list inline beneath the footer row. `checksAriaOpen`
+    // is the name atHydrateDeployBtn writes while the chip is on screen — it
+    // names the count, so an icon-only chip (≤900px) is still announced.
+    'at.footer.checks': 'Pre-departure checks',
+    'at.footer.checksAria': 'Pre-departure checks (optional reviews)',
+    'at.footer.checksAriaOpen': 'Pre-departure checks — {n} optional reviews open',
+    'at.footer.checksOpenOne': '{n} open',
+    'at.footer.checksOpen': '{n} open',
     'at.cta.continueSetup': 'Continue trip setup',
     'at.hero.overview': 'Trip overview',
     'at.hero.more.label': 'Trip options',
@@ -7216,7 +7229,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // and already carries its own "(optional)" — the gear CTA never did, so a
     // soft reminder read as an obligation. Translated here for the same reason.
     'at.cta.reviewGearOptional': 'Review gear pack (optional)',
-    'at.cta.reviewHydrationOptional': 'Review Meals & Hidratation (optional)',
+    'at.cta.reviewHydrationOptional': 'Review meals & hydration (optional)',
     'at.cta.reviewPackProgressOptional': 'Review pack ({p}/{t}) (optional)',
     'at.gearCaution.optionalSuffix': ' — optional',
     'at.cta.reviewWarnings': 'Review {n} Warning{s} (optional)',
@@ -14630,6 +14643,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hint.ready': 'Sin problemas mayores. Listo para iniciar.',
     'at.hint.severe': '{n} avisos graves — revisión requerida antes de iniciar.',
     'at.hint.caution': '{n} avisos de precaución — puedes iniciar ahora o revisarlos primero.',
+    'at.hint.cautionOne': '1 aviso de precaución — puedes iniciar ahora o revisarlo primero.',
     'at.hint.reviewConditions': 'Revisa las condiciones, luego continúa.',
     'at.hint.acknowledged': 'Avisos {parts} reconocidos detectados en la ruta',
     'at.cta.confirmAndContinue': 'CONFIRMAR Y CONTINUAR',
@@ -14675,8 +14689,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.currentLoc.aria': 'Ubicación actual — abre el registro de waypoint',
     'at.footer.warnAria': 'Revisa Trip Insights & Warnings',
     'at.footer.gearAria': 'Revisa el equipo (opcional)',
-    'at.footer.hydrationAria': 'Revisa hidratación y nutrición (opcional)',
+    'at.footer.hydrationAria': 'Revisa comidas e hidratación (opcional)',
     'at.footer.hydrationDetail': 'Abre hidratación y nutrición. Todavía no hay comidas planificadas',
+    'at.footer.checks': 'Comprobaciones antes de salir',
+    'at.footer.checksAria': 'Comprobaciones antes de salir (revisiones opcionales)',
+    'at.footer.checksAriaOpen': 'Comprobaciones antes de salir — {n} revisiones opcionales pendientes',
+    'at.footer.checksOpenOne': '{n} pendiente',
+    'at.footer.checksOpen': '{n} pendientes',
     'at.cta.continueSetup': 'Continuar con la preparación',
     'at.hero.overview': 'Resumen del viaje',
     'at.hero.more.label': 'Opciones del viaje',
@@ -14774,7 +14793,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'hnp.export.title': 'Exportar reporte de consumo',
     'hnp.export.consumePdf': 'Exportar PDF de consumo',
     'hnp.summary.allDays': 'Consumidos {x} de {y} días según el plan',
-    'hnp.summary.vsPlan': 'vs plan',
+    // "vs plan" is English; the ES card read it verbatim next to Spanish copy.
+    'hnp.summary.vsPlan': 'frente al plan',
     'hnp.debrief.title': 'Resumen de consumo',
     'hnp.debrief.consumedVsTarget': 'Consumido vs meta',
     'hnp.debrief.noData': 'No hay datos de consumo para este día.',

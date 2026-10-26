@@ -5942,10 +5942,16 @@
      text as `title`, and the icons are `aria-hidden`, so an icon-only chip is
      still announced and still hover-explained. Nothing states the gear COUNT
      here any more — that lives in the hero chip row (`.ha-stat[data-stat=
-     "gear"]`), which is why losing the name costs no information. */
-  @media (max-width: 900px) {
-    .ha-tool-chip .ha-tool-name { display: none; }
-  }
+     "gear"]`), which is why losing the name costs no information. */   @media (max-width: 900px) {
+     .ha-tool-chip .ha-tool-name { display: none; }
+     /* The checks chip yields the same way, at the same width: the open COUNT
+        is its fact, the words "Pre-departure checks" are a caption. Its
+        accessible name is unaffected (atHydrateDeployBtn writes a full
+        aria-label naming the count), so an icon + count chip is still
+        announced — and the hint text, which is what was clipping, keeps the
+        room. */
+     .predep-checks-label { display: none; }
+   }
   /* Mockup v2 chip highlight: the activity ("What") pill gets the green
      accent like the mockup's 🥾 Ultralight Thru-Hike chip. Scoped to the
      AT hero so the shared TripSummaryChips chrome stays untouched
@@ -6718,67 +6724,114 @@
     outline: 2px solid #10b981;
     outline-offset: 2px;
   }
-  /* Footer Review Warnings action (user request): red pill next to the
-     warning hint — RED when HIGH advisories exist, YELLOW when only MED
-     (severity class set by atHydrateDeployBtn; mirrors the confirm-weather
-     CTA's warn-red/warn-amber). Shown only while unconfirmed weather
-     advisories exist; click scrolls to + flashes the Trip Insights &
-     Warnings widget. Neutralizes the global button width/margin leaks like
-     the shared .btn-step-action chrome. */
-  .hf-hint .hint-warn-btn {
-    width: auto;
-    margin: 0;
+  /* ── Pre-departure checks: the chip + its inline list ──────────────
+     User request: the three OPTIONAL reviews used to sit in .hf-hint as
+     three amber pills beside the primary CTA. The hint is the only elastic
+     child of .hero-footer (the tool cluster and the CTA are flex-shrink: 0),
+     so each rigid pill pushed the guidance text further into its ellipsis at
+     narrow widths. They are now one chip, and the rows live in an inline
+     panel beneath the footer row — inline rather than a popover because the
+     footer is the hero's LAST row: a popover would have to open upward into
+     the hero (clipping, positioning, focus trap) for three rows. */
+  .predep-checks-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    background: rgba(239, 68, 68, 0.14);
-    color: #fca5a5;
-    font-size: 10.5px;
+    gap: 7px;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 6px 11px;
+    min-height: 44px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #94a3b8);
+    font-family: inherit;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.3px;
     text-transform: uppercase;
     white-space: nowrap;
-    flex-shrink: 0;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: border-color 0.18s ease, background 0.18s ease;
   }
-  /* MED-only warnings → yellow pill (user request). */
-  .hf-hint .hint-warn-btn.warn-amber {
+  .predep-checks-chip:hover {
+    border-color: rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .predep-checks-chip:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .predep-checks-chip[hidden] { display: none; }
+  .predep-checks-ico { font-size: 13px; line-height: 1; }
+  /* The open COUNT is the chip's only fact, so it carries the amber the pills
+     used to: something is still owed, even though none of it blocks. */
+  .predep-checks-status { color: #fcd34d; }
+  .predep-checks-status:empty { display: none; }
+  .predep-checks-chev {
+    font-size: 9px;
+    opacity: 0.55;
+    transition: transform 0.18s ease;
+  }
+  .predep-checks-chip.open .predep-checks-chev { transform: rotate(180deg); }
+  .predep-checks-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    /* Its own line in the footer's wrap container, always full width. */
+    flex-basis: 100%;
+    width: 100%;
+    margin: -4px 0 0;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.22);
+  }
+  .predep-checks-panel[hidden] { display: none; }
+  /* A ROW, not a pill: full width, sentence case, 44px tall, left aligned. The
+     tri-state chrome (neutral / amber / red) is kept from the pill era so the
+     rows still say which of them is the red one. */
+  .predep-checks-panel .hint-warn-btn {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.14);
+    color: #fca5a5;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .predep-checks-row-ico { font-size: 14px; line-height: 1; flex-shrink: 0; }
+  .predep-checks-panel .hint-warn-btn.warn-amber {
     border-color: rgba(245, 158, 11, 0.45);
     background: rgba(245, 158, 11, 0.14);
     color: #fcd34d;
   }
-  .hf-hint .hint-warn-btn.warn-amber:hover {
+  .predep-checks-panel .hint-warn-btn.warn-amber:hover {
     background: rgba(245, 158, 11, 0.24);
     border-color: #f59e0b;
-    transform: translateY(-1px);
   }
-  .hf-hint .hint-warn-btn.warn-amber:focus-visible {
+  .predep-checks-panel .hint-warn-btn.warn-amber:focus-visible {
     outline: 2px solid #f59e0b;
     outline-offset: 2px;
   }
-  /* The hydration pill's label is longer than its siblings' ("Review hydration
-     & nutrition (optional)" vs "Review gear pack (optional)"), and at a 375px
-     canvas the row is ~273px wide: measured, the pill was 297px and pushed the
-     footer's own scroll width 24px past its box. The row is a wrap container
-     and each pill is a line, so the label is allowed to BREAK inside the pill
-     rather than clip — no third style, just the same chrome with its text
-     wrapping. `flex-shrink` is left at 0 like its siblings so the row wraps
-     instead of squeezing anything. */
-  .hf-hint .hint-hydration-btn {
-    white-space: normal;
-    text-align: left;
-    max-width: 100%;
-  }
-  .hf-hint .hint-warn-btn:hover {
+  .predep-checks-panel .hint-warn-btn:hover {
     background: rgba(239, 68, 68, 0.24);
     border-color: #ef4444;
-    transform: translateY(-1px);
   }
-  .hf-hint .hint-warn-btn:focus-visible {
+  .predep-checks-panel .hint-warn-btn:focus-visible {
     outline: 2px solid #ef4444;
     outline-offset: 2px;
   }
