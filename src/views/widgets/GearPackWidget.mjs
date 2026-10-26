@@ -8089,6 +8089,11 @@ function _gpRunPackAll(names, opts) {
   if (typeof window !== 'undefined') {
     window.mountGearPackWidget = mountGearPackWidget;
     window.unmountGearPackWidget = unmountGearPackWidget;
+    // Close the singleton gear-pack edit modal (if open) so another full-screen
+    // surface (e.g. the meals planner) can take over instead of painting behind it.
+    window.closeGearPackEditModal = function () {
+      try { if (_gearPackEditModalController && typeof _gearPackEditModalController.close === 'function') _gearPackEditModalController.close({ reason: 'external' }); } catch (_) {}
+    };
     // Closet-drift alert surface (Active Trip mount calls both).
     window.gearPackCheckClosetDrift = gearPackCheckClosetDrift;
     window.gearPackSurfaceDriftToasts = gearPackSurfaceDriftToasts;
