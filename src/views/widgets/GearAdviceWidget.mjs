@@ -1283,13 +1283,17 @@ function applyGearPackAdviceStarters(group) {
  */
 function packAllGearFromAdvice() {
   try { _setPackPreApply(); } catch (_) {}
+  // Pack through the SAME mutation the Edit Pack footer's bulk write uses.
+  // The bridge (`window.gearPackChecklistProgress`) is the COUNT seam, not a
+  // writer — it has no `packAll`, so delegating to it packed nothing and the
+  // toast reported "No items in your checklist yet." over a list of 17.
+  // `gearPackChecklistMutation('packAll')` with no names packs the pack's own
+  // universe (the same set the count above describes) and reports how many
+  // rows it touched.
   var n = 0;
   try {
-    var bridge = (typeof window !== 'undefined' && window.gearPackChecklistProgress) || null;
-    if (bridge && typeof bridge.packAll === 'function') {
-      var result = bridge.packAll();
-      n = (result && Number(result.count)) || 0;
-    }
+    var result = gearPackChecklistMutation('packAll');
+    n = (result && Number(result.count)) || 0;
   } catch (_) { n = 0; }
   try {
     if (window.globalShowToast) {
