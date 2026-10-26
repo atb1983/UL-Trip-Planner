@@ -4404,7 +4404,11 @@ var packBtn = (_packAvailable() && packWritable)
         var wt = _fmtRowWeight(Number(row.weight != null ? row.weight : row.wt));
         return wt ? '<span class="hnp-row-wt">' + _esc(wt) + '</span>' : '';
       })();
-      html += '<div class="hnp-row hnp-row--pack hnp-row-ready' + (auto ? ' is-auto' : '') + '"'
+      // NOT `.hnp-row-ready`: that is the pick row's ready DOT (a 14px box with
+      // its own opacity), so a row wearing the class was drawn as a 14×14 dot
+      // and the whole "Carried with the pack" block collapsed (user report:
+      // "the layout seems broken"). The row's own frame is `.hnp-row--pack`.
+      html += '<div class="hnp-row hnp-row--pack' + (auto ? ' is-auto' : '') + '"'
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
         // The wand rides INSIDE the name cell: `.hnp-row` is a three-column
@@ -5501,6 +5505,122 @@ function _packOpenHtml() {
    * estimate sentence went with it — a no-trip sheet has no estimate of its
    * own to disclaim, and the trip sheet still states it below its own CTA.
    */
+  /**
+   * Is this planner open on the ACTIVE TRIP?
+   *
+   * The gear foot below is a shortcut for a decision the Active Trip owns —
+   * "is the pack in the bag" — so it belongs to the visit the user made FROM
+   * that trip, not to the planner's own rail tab on the dashboard. The signal
+   * is the shell's own mode, the same one the ``data-hnp-open-pack`` branch
+   * reads (`globalShellMode.currentMode === 'deployed'`); a prop would be a
+   * second answer to "where am I" that every doorway would have to remember
+   * to pass.
+   */
+  function _onActiveTrip() {
+    try { return !!(window.globalShellMode && window.globalShellMode.currentMode === 'deployed'); } catch (_) { return false; }
+  }
+
+  /**
+   * The pack's published seam as a whole OBJECT (not just the meal-row write).
+   *
+   * `_packBridge()` asks "can I write a meal row", which is the one question the
+   * picks need; the gear foot asks several (progress, bulk writes, the confirm
+   * flag), so it resolves the same bridge without narrowing it to one method.
+   */
+  function _gearSeam() {
+    try {
+      var b = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      return (b && typeof b === 'function') ? b : null;
+    } catch (_) { return null; }
+  }
+
+  /**
+   * The gear pack's own foot, inside the planner, on the Active Trip only.
+   *
+   * The planner and the pack answer the same question from two ends — the plan
+   * says what food and water the trip needs, the checklist says whether it is in
+   * the bag — so a user reading the plan had to close it, find the pack, and
+   * come back to see whether anything had moved. This is that round trip
+   * removed: the SAME numbers (the pack's `packableCount` subject, so the count,
+   * the badge and what "Pack All" writes are one list), the SAME bulk writes
+   * (`packAll` / `unpackAll` — this panel's own meal rows are included because
+   * they are on the checklist), and the SAME confirmation (`globalFinishPacking`,
+   * the one action the AT hero's CTA and the pack's own Confirm call).
+   *
+   * It renders NOTHING outside the Active Trip, and nothing at all when the pack
+   * has no bridge on this page: a footer of dead controls is worse than no
+   * footer.
+   */
+  function _gearFootHtml() {
+    if (!_onActiveTrip()) return '';
+    var seam = _gearSeam();
+    if (!seam) return '';
+    // The COUNTS describe the list `packAll` would write — not the gear
+    // universe — so the sentence, the two badges and the press cannot disagree
+    // (the gear weight card learned this the hard way: "21 remaining" over a
+    // pack of 22).
+    var total = 0;
+    var remaining = 0;
+    try {
+      var packable = (typeof seam.packableCount === 'function') ? seam.packableCount() : null;
+      if (packable) {
+        total = Math.max(0, Number(packable.total) || 0);
+        remaining = Math.max(0, Number(packable.remaining) || 0);
+      } else {
+        var pair = seam();
+        if (pair) {
+          total = Math.max(0, Number(pair.total) || 0);
+          remaining = Math.max(0, total - (Number(pair.packed) || 0));
+        }
+      }
+    } catch (_) { total = 0; remaining = 0; }
+    var packed = Math.max(0, total - remaining);
+    var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
+    var confirmed = false;
+    try {
+      var cs = (typeof seam.confirmState === 'function') ? seam.confirmState() : null;
+      confirmed = !!(cs && cs.packedComplete === true);
+    } catch (_) { confirmed = false; }
+
+    var statusTxt = _t('panel.hydrationNutrition.gearFootPacked', '{packed} of {total} Packed ({pct}%)')
+      .replace('{packed}', String(packed))
+      .replace('{total}', String(total))
+      .replace('{pct}', String(pct));
+    var packAllTxt = _t('panel.hydrationNutrition.gearPackAll', 'Pack All');
+    var unpackAllTxt = _t('panel.hydrationNutrition.gearUnpackAll', 'Unpack All');
+    var packAllTitle = _t('panel.hydrationNutrition.gearPackAllTitle', 'Pack all {n} remaining').replace('{n}', String(remaining));
+    var unpackAllTitle = _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Unpack all {n} packed').replace('{n}', String(packed));
+    var emptyTitle = _t('panel.hydrationNutrition.gearEmptyTitle', 'Add gear in Edit Pack to pack a list first');
+    var confirmTxt = confirmed
+      ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
+      : _t('panel.hydrationNutrition.gearConfirm', 'Confirm gear packed ({packed}/{total})')
+          .replace('{packed}', String(packed))
+          .replace('{total}', String(total));
+    return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
+      + '<div class="hnp-gf-top">'
+        + '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">\uD83C\uDF92</span>' + _esc(statusTxt) + '</span>'
+      + '</div>'
+      + '<div class="hnp-gf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'
+        + pct + '" aria-label="' + _esc(statusTxt) + '"><div class="hnp-gf-fill'
+        + (confirmed ? ' is-done' : (total > 0 ? '' : ' warn')) + '" style="width:' + pct + '%"></div></div>'
+      + '<div class="hnp-gf-actions">'
+        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--write" data-hnp-gear-pack-all'
+          + (remaining > 0 ? ' title="' + _esc(packAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
+          + '<span class="hnp-gf-btn-ico" aria-hidden="true">\uD83D\uDCE5</span><span class="hnp-gf-btn-lbl">' + _esc(packAllTxt) + '</span>'
+          + '<span class="hnp-gf-badge" aria-hidden="true">' + remaining + '</span></button>'
+        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--reverse" data-hnp-gear-unpack-all'
+          + (packed > 0 ? ' title="' + _esc(unpackAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
+          + '<span class="hnp-gf-btn-ico" aria-hidden="true">\uD83D\uDCE4</span><span class="hnp-gf-btn-lbl">' + _esc(unpackAllTxt) + '</span>'
+          + '<span class="hnp-gf-badge" aria-hidden="true">' + packed + '</span></button>'
+      + '</div>'
+      + '<div class="hnp-gf-confirm-wrap">'
+        + '<button type="button" class="hnp-gf-confirm' + (confirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
+          + (confirmed ? 'true' : 'false') + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
+        + '<div class="hnp-gf-sub">' + _esc(_t('panel.hydrationNutrition.gearFootSub', 'Locks in your checklist and unlocks Start Trip.')) + '</div>'
+      + '</div>'
+      + '</footer>';
+  }
+
   function _footHtml(slot, chosen, hasTrip) {
     // The footer is for the ONE forward action. "Clear this trip's meals" lives
     // at the bottom of the "On this trip" card, next to the picks it empties,
@@ -5509,6 +5629,9 @@ function _packOpenHtml() {
     // lands on it, nor behind a glyph in a banner.
     var h = '';
     if (!slot || !hasTrip) return h;
+    // The pack's foot first (Active Trip only): it is an ACTION on this trip,
+    // while the CTA under it only widens the sheet.
+    h += _gearFootHtml();
     return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
       '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.hydration.openFull', 'Open full planner')) + '</button>' +
       '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
@@ -7217,6 +7340,56 @@ function _packOpenHtml() {
           }
         } catch (_) {}
         try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear'); } catch (_) {}
+        return;
+      }
+      // ── The gear foot (rendered on the Active Trip only) ────────────────
+      // Three presses, three canonical seams, no write of this panel's own: the
+      // bulk pair are the pack's `packAll` / `unpackAll` (the same writes the
+      // gear weight card and the Edit Pack footer make, so the plan's own meal
+      // rows travel with them), and the confirm is `globalFinishPacking` — the
+      // one action the AT hero's CTA and the pack's Confirm call.
+      var gearPackAllBtn = target.closest ? target.closest('[data-hnp-gear-pack-all]') : null;
+      if (gearPackAllBtn) {
+        if (gearPackAllBtn.disabled) return;
+        var gaSeam = _gearSeam();
+        var gaRes = null;
+        if (gaSeam && typeof gaSeam.packAll === 'function') {
+          try { gaRes = gaSeam.packAll(); } catch (_) { gaRes = null; }
+        }
+        var gaCount = Math.max(0, Number(gaRes && gaRes.count) || 0);
+        if (typeof window.globalShowToast === 'function') {
+          // The press reports what it CHANGED: a bulk write that announces
+          // nothing reads exactly like a dead button.
+          window.globalShowToast('🎒 ' + _t('panel.hydrationNutrition.gearPackAll', 'Pack All'),
+            gaCount
+              ? _t('panel.hydrationNutrition.gearPackAllToast', '{n} checklist item(s) packed.').replace('{n}', String(gaCount))
+              : _t('panel.hydrationNutrition.gearPackAllNone', 'No items in your checklist yet.'));
+        }
+        refresh();
+        return;
+      }
+      var gearUnpackAllBtn = target.closest ? target.closest('[data-hnp-gear-unpack-all]') : null;
+      if (gearUnpackAllBtn) {
+        if (gearUnpackAllBtn.disabled) return;
+        var guSeam = _gearSeam();
+        if (guSeam && typeof guSeam.unpackAll === 'function') {
+          try { guSeam.unpackAll(); } catch (_) { /* the pack owns the write */ }
+        }
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('🔄 ' + _t('panel.hydrationNutrition.gearUnpackAll', 'Unpack All'),
+            _t('panel.hydrationNutrition.gearUnpackToast', 'Pack cleared.'));
+        }
+        refresh();
+        return;
+      }
+      var gearConfirmBtn = target.closest ? target.closest('[data-hnp-gear-confirm]') : null;
+      if (gearConfirmBtn) {
+        // The pack is OPTIONAL: an empty one confirms exactly like a full one,
+        // which is why this asks no "is anything packed" question first.
+        if (typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) { /* the view owns the write */ }
+        }
+        refresh();
         return;
       }
       // The Gear Pack sync chip: flip AUTO ⇄ MANUAL through the pack's own

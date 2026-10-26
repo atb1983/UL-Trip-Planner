@@ -72,6 +72,27 @@ test('an EMPTY closet scores zero, not full readiness', () => {
   }
 });
 
+// The day's dark window (user request: "if detecting starting the trip or
+// finishing when it is dark, we need to recommend a headlamp"). The scenario
+// cannot see the trip's clock, so the clock is read from the ONE rule in
+// GearKit and stated beside the readiness verdict. This pins the WIRING (the
+// rule itself is covered by GearKit.tests.js) — a private sunrise parse here
+// is exactly the second answer the shared owner exists to prevent.
+test('the readiness summary states the trip\u2019s dark window through GearKit', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, PANEL), 'utf8');
+  assert.ok(/GK\.readTripDarkWindow\(\)/.test(src),
+    'the panel reads the dark window from GearKit\u2019s reader, not a private sunrise parse');
+  assert.ok(!/sunrise\s*Raw?\b/.test(src),
+    'and the panel never parses a sunrise itself');
+  assert.ok(/darkWindow\.startsDark/.test(src) && /darkWindow\.endsDark/.test(src),
+    'it distinguishes a dark departure from a dark finish (they recommend differently)');
+  const line = /darkLine \? '<span class="sim-readiness-summary-hint">'/.exec(src);
+  assert.ok(line,
+    'the note renders in the readiness summary — the panel\u2019s verdict area — not in a hidden block');
+  assert.ok(/panel\.gearOptimizer\.darkWindowNote/.test(src),
+    'and its copy is a dictionary key, so both locales state it');
+});
+
 test('owning a required layer RAISES the score (ghosts excluded, real gear counted)', () => {
   const bare = fractions(loadPanel([]).GearOptimizerPanel.getContent({}));
   const owned = fractions(loadPanel([

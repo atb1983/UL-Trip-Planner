@@ -966,6 +966,127 @@ function atClearHeroTimerInterval() {
   }
 }
 
+// ── The hero's "Now" has to keep being NOW (user request) ───────────────
+// The telemetry capsule (`.ha-telemetry-capsule` on the deployed hero, plus
+// its dashboard mirror) and the Active Trip panel's conditions card
+// (`.atf-card` / `.atf-cond-detail`) are hydrated once per mount and then on
+// draft/weather events. So a page left open aged in place: after sunset the
+// capsule still hid the moon indicator, the "Now" temperature kept the value
+// fetched at boot, and a trip resumed the next morning showed yesterday's
+// evening numbers.
+//
+// ONE timer keeps both honest, at the two cadences the two jobs need:
+//   • every AT_NOW_TICK_MS it RE-PAINTS from the payload we already hold. No
+//     network, nothing outside the capsules touched — the moonlight window,
+//     the hi/lo grading, the chips and the demo badge all move because a
+//     clock moved, not because a provider answered.
+//   • every AT_NOW_FETCH_MS it asks for a REAL reading through the canonical
+//     forced-forecast seam (`window.tdFetchRealForecast` — the exact call the
+//     Conditions card's ↻ button makes). That fetch emits `weather:updated`,
+//     which is what repaints the AT panel's conditions card in place, so the
+//     two surfaces the user named are ONE refresh, not two.
+// The refresh is NOT per-tick: the server caches weather for an hour, so a
+// 30-minute ask cannot become a per-second API call, and a hidden tab is not
+// a reader — the tick is skipped while `document.hidden` so a backgrounded
+// app neither paints nor spends quota.
+var AT_NOW_TICK_MS = 60 * 1000;
+var AT_NOW_FETCH_MS = 30 * 60 * 1000;
+var atNowRefreshInterval = null;
+var atNowLastFetchMs = 0;
+
+// The surfaces this timer exists for: the hero capsule (AT canvas or its
+// dashboard mirror) and the AT panel's conditions card. Their presence is
+// what makes a refresh worth a provider call.
+function atNowLiveSurfaces() {
+  try {
+    if (typeof document === 'undefined' || !document.getElementById) return 0;
+    var canvas = document.getElementById('shell-canvas');
+    if (!canvas || typeof canvas.querySelectorAll !== 'function') return 0;
+    var n = 0;
+    var caps = canvas.querySelectorAll('.ha-telemetry-capsule');
+    for (var i = 0; i < caps.length; i++) n++;
+    var conds = canvas.querySelectorAll('.atf-card[data-atf-card="conditions"]');
+    for (var c = 0; c < conds.length; c++) n++;
+    return n;
+  } catch (_) { return 0; }
+}
+
+// Re-paint the capsules from the payload already held (see the block above).
+function atRefreshNowCapsules() {
+  try {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    var canvas = document.getElementById('shell-canvas');
+    if (!canvas) return;
+    var draft = null;
+    try { draft = atReadRawTripDraft(); } catch (_) { draft = null; }
+    if (!draft) return;
+    // `atHydrateHeroWeather` scopes every lookup through its first argument,
+    // so the capsule node itself is the right scope — the same call the
+    // dashboard mirror already makes (see atRehydrateWeatherHeroes).
+    var caps = canvas.querySelectorAll('.ha-telemetry-capsule');
+    for (var i = 0; i < caps.length; i++) {
+      var cap = caps[i];
+      if (!cap || typeof cap.querySelector !== 'function') continue;
+      if (!cap.querySelector('#at-hero-weather')) continue;
+      try { atHydrateHeroWeather(cap, draft); } catch (_) { /* one capsule must not cost the other */ }
+    }
+  } catch (_) { /* best-effort — a clock tick never breaks a view */ }
+}
+
+// Ask for a REAL current reading, through the designer's own forced fetch.
+// Guarded three ways so a fresh dashboard with no trip, a weather plugin that
+// is off, or a host without the seam all end in silence rather than an error.
+function atForceNowFetch() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof atIsPluginEnabled === 'function' && !atIsPluginEnabled('weather')) return false;
+    if (typeof window.tdFetchRealForecast !== 'function') return false;
+    var st = null;
+    try { if (typeof window.tdGetState === 'function') st = window.tdGetState(); } catch (_) { st = null; }
+    if (!st) {
+      try {
+        var key = (typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey()
+          : ((window.AT_DRAFT_KEY) || 'td_shell_designer_draft');
+        var raw = window.localStorage ? window.localStorage.getItem(key) : null;
+        st = raw ? JSON.parse(raw) : null;
+      } catch (_) { st = null; }
+    }
+    if (!st || !st.origin) return false;
+    window.tdFetchRealForecast(null, st, true);
+    return true;
+  } catch (_) { return false; }
+}
+
+function atClearNowRefreshInterval() {
+  if (atNowRefreshInterval) {
+    try { clearInterval(atNowRefreshInterval); } catch (_) {}
+    atNowRefreshInterval = null;
+  }
+}
+
+function atStartNowRefreshInterval() {
+  // Idempotent: the sync that calls this runs on mount AND on every confirm
+  // state change, and a second timer would double the paint cadence.
+  if (atNowRefreshInterval) return;
+  if (typeof setInterval !== 'function') return;
+  atNowLastFetchMs = Date.now();
+  atNowRefreshInterval = setInterval(function () {
+    try {
+      // A hidden tab is not a reader: no paint, no quota.
+      if (typeof document !== 'undefined' && document.hidden) return;
+      var live = atNowLiveSurfaces();
+      if (!live) { atClearNowRefreshInterval(); return; }
+      var now = Date.now();
+      if (now - atNowLastFetchMs >= AT_NOW_FETCH_MS) {
+        atNowLastFetchMs = now;
+        atForceNowFetch();
+      }
+      atRefreshNowCapsules();
+    } catch (_) { /* best-effort — never throw out of a timer */ }
+  }, AT_NOW_TICK_MS);
+}
+
 // Ask the shell's i18n bridge to re-walk the document. The bridge's boot walk
 // (index-shell: DOMContentLoaded → globalReapplyI18n) runs BEFORE this view
 // injects its template, so without a re-walk the canvas's own [data-i18n] text
@@ -13216,6 +13337,9 @@ function globalQuickAddNote(text, mood) {
 // the inspector, and unmounts WidgetRegistry slots so no
 // orphaned DOM nodes or event handlers persist.
 function globalUnmountActiveTripView() {
+  // Stop the "Now" capsule timer: it exists for a mounted hero, and a view
+  // switch must not leave it painting into a canvas that is gone.
+  atClearNowRefreshInterval();
   // Remove the document click listener for the more-menu leak fix.
   if (_atMoreDocHandler) {
     document.removeEventListener('click', _atMoreDocHandler);
@@ -15357,6 +15481,11 @@ function globalUpdateTripUI(canvas) {
   // Also refresh the stale-trip banner so it appears dynamically for
   // deprecated pre-deploy and overdue active trips while the view is open.
   atClearHeroTimerInterval();
+  // The "Now" capsules keep reading NOW for as long as the view is up —
+  // pre-deploy, active AND complete (a finished trip still shows the
+  // conditions it finished in, and the recap card must not freeze on a
+  // reading from the moment it opened). Cleared on unmount.
+  atStartNowRefreshInterval();
   if (state === 'pre-deploy' || state === 'active') {
     if (typeof setInterval === 'function') {
       atHeroTimerInterval = setInterval(function () {

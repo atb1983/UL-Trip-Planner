@@ -162,7 +162,7 @@
    "🛒✅" was two emoji and their own spacing: the tick floated beside the cart
    at the emoji's baseline instead of marking it, and its size could not be
    controlled. The badge is drawn here, pinned to the cart's bottom-right. */
-.hnp-idea-cart.is-ready::after,.hnp-row-ready.is-ready::after{content:'✓';position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:#34d399;color:#04231a;font:850 7px/1 Inter,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(5,10,20,.6)}
+.hnp-idea-cart.is-ready::after,span.hnp-row-ready.is-ready::after{content:'✓';position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:#34d399;color:#04231a;font:850 7px/1 Inter,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(5,10,20,.6)}
 /* The cart carries 5px of side padding, so its tick's `right` is measured from
    the padded box: 0 keeps the badge on the GLYPH's corner exactly where the
    unpadded box put it at -4px. (.hnp-row-ready has no padding and keeps -4px.) */
@@ -748,8 +748,14 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    request). State, not a control: the row's aria-label states it in words, so
    the dot is decoration for AT. A meal with no ingredient lines carries no dot
    at all — greying it would claim something the library does not know. */
-.hnp-row-ready{position:relative;flex:0 0 auto;width:14px;height:14px;opacity:.45;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
-.hnp-row-ready.is-ready{opacity:1;color:#34d399}
+/* SCOPED TO THE SPAN, and that qualifier is the whole point: this is a 14×14
+   DOT inside a row's name cell, not a row modifier. Applied to `.hnp-row` —
+   which it was, on the "Carried with the pack" rows — the row itself became a
+   14px box at 45% opacity and the block collapsed (user report: "the layout
+   seems broken"). An element qualifier makes that mistake impossible to ship
+   again: only the dot element can match. */
+span.hnp-row-ready{position:relative;flex:0 0 auto;width:14px;height:14px;opacity:.45;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
+span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
 /* A row's own weight, inside its name cell: a quiet chip so "360 g" reads as a
    measurement beside the meal rather than as part of its name. A very long name
@@ -935,6 +941,43 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* The "I own this" line inside the shopping card: one step of separation from
    the last row, so a footnote never reads as another row of the list. */
 .hnp-footnote--inset{display:block;margin-top:11px}
+/* ── The gear foot (ACTIVE TRIP ONLY) ────────────────────────────────────────
+   The plan says what the trip eats and drinks; the pack says whether it is in
+   the bag. Reading one meant closing it, finding the other and coming back, so
+   the pack's own progress and its three bulk actions sit here instead — with
+   the SAME numbers and the SAME writes (see `_gearFootHtml`). It carries its
+   own tint so it never reads as another card of the planner's own data: this
+   is the pack's answer, stated next to the plan that created half its rows. */
+.hnp-gear-foot{display:flex;flex-direction:column;gap:9px;margin-top:12px;padding:11px 12px;border-radius:13px;border:1px solid rgba(56,189,248,.26);background:linear-gradient(150deg,rgba(56,189,248,.12),rgba(255,255,255,.02))}
+.hnp-gf-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hnp-gf-status{display:inline-flex;align-items:center;gap:5px;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
+.hnp-gf-ico{font-size:13px;line-height:1}
+.hnp-gf-track{height:7px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+.hnp-gf-fill{height:100%;border-radius:inherit;background:var(--accent,#06b6d4);transition:width .2s ease}
+.hnp-gf-fill.warn{background:var(--warning,#f59e0b)}
+.hnp-gf-fill.is-done{background:var(--success,#34d399)}
+@media (prefers-reduced-motion:reduce){.hnp-gf-fill{transition:none}}
+/* Two controls share ONE row and both keep a 44px target (AGENTS.md §5.2).
+   The count badges are tabular so a changing number never re-centres its
+   label under the user's finger. */
+.hnp-gf-actions{display:flex;gap:8px}
+.hnp-gf-btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;margin:0;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-primary,#f8fafc);font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-gf-btn:hover:not(:disabled){border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.12)}
+.hnp-gf-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-gf-btn:disabled{cursor:not-allowed;opacity:.5}
+.hnp-gf-btn--write{border-color:rgba(56,189,248,.4);background:rgba(56,189,248,.14)}
+.hnp-gf-badge{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:16px;padding:0 5px;border-radius:999px;background:rgba(0,0,0,.32);color:inherit;font:800 9.5px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.hnp-gf-confirm-wrap{display:flex;flex-direction:column;gap:5px}
+.hnp-gf-confirm{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin:0;padding:9px 12px;border-radius:10px;border:1px solid rgba(52,211,153,.45);background:rgba(52,211,153,.16);color:#d1fae5;font:800 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-gf-confirm:hover{border-color:rgba(52,211,153,.7);background:rgba(52,211,153,.24)}
+.hnp-gf-confirm:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-gf-confirm.is-done{background:rgba(52,211,153,.26);border-color:rgba(52,211,153,.75)}
+.hnp-gf-sub{color:var(--text-tertiary,#64748b);font-size:10px;line-height:1.45}
+/* Below a phone's width the two glyphs stop paying for themselves: the label is
+   the accessible name and the badge is the count, so the glyph is what goes
+   (same trade the gear pack's own foot makes at 560px). */
+@media (max-width:420px){.hnp-gf-btn-ico{display:none}.hnp-gf-btn{padding:8px 6px;font-size:11px;gap:4px}}
+
 /* ── The layout follows the WIDTH the panel actually has, not the shell's
    fullscreen class ──────────────────────────────────────────────────────────
    The panel opens on the full sheet (mount() asks for it), and the first pass

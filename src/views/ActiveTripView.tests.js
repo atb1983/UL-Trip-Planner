@@ -20266,6 +20266,62 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
     'and the label stays on the pack');
 });
 
+// The two "Now" surfaces the user named — the hero telemetry capsule
+// (`.ha-telemetry-capsule`) and the AT panel's conditions card
+// (`.atf-card` / `.atf-cond-detail`) — used to be hydrated once and then left
+// to age. This group pins the contract that keeps them current: one timer,
+// two cadences (a clock-only repaint, and a real read through the canonical
+// forced-forecast seam), skipped while the tab is hidden, and cleared with
+// the view.
+tester.group('the hero "Now" reading is re-read while a surface is on screen', function () {
+  const atvSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+
+  tester.assert(/var AT_NOW_TICK_MS = 60 \* 1000;/.test(atvSrc)
+    && /var AT_NOW_FETCH_MS = 30 \* 60 \* 1000;/.test(atvSrc),
+    'the repaint and the real fetch run on different clocks (a per-tick fetch would be an API call a minute)');
+
+  const startBody = (atvSrc.match(/function atStartNowRefreshInterval\(\) \{[\s\S]*?\n\}/) || [''])[0];
+  tester.assert(startBody.indexOf('if (atNowRefreshInterval) return;') !== -1,
+    'starting twice never stacks two timers (the sync runs on every confirm-state change)');
+  tester.assert(startBody.indexOf('document.hidden') !== -1,
+    'a hidden tab neither paints nor spends quota');
+  tester.assert(startBody.indexOf('atClearNowRefreshInterval()') !== -1,
+    'and the timer stands itself down once no capsule or conditions card is left');
+
+  const fetchBody = (atvSrc.match(/function atForceNowFetch\(\) \{[\s\S]*?\n\}/) || [''])[0];
+  tester.assert(fetchBody.indexOf("tdFetchRealForecast(null, st, true)") !== -1,
+    'the real read goes through the SAME forced fetch the Conditions card\u2019s \u21bb button makes');
+  tester.assert(fetchBody.indexOf("atIsPluginEnabled('weather')") !== -1,
+    'and a weather plugin that is off is never asked for a forecast');
+
+  const syncAt = atvSrc.indexOf('atStartNowRefreshInterval();');
+  tester.assert(syncAt !== -1
+    && atvSrc.indexOf('atClearHeroTimerInterval();') < syncAt
+    && atvSrc.indexOf('function atStartNowRefreshInterval') < syncAt,
+    'the view\u2019s own hydrate sync arms it (the one place the hero is (re)built)');
+
+  const unmountBody = (atvSrc.match(/function globalUnmountActiveTripView\(\) \{[\s\S]*?\n\}/) || [''])[0];
+  tester.assert(unmountBody.indexOf('atClearNowRefreshInterval()') !== -1,
+    'unmount clears it \u2014 a view switch must not leave it painting into a removed canvas');
+
+  // The repaint must touch ONLY the capsules: it goes through the capsule
+  // hydrator, not the whole-hero rehydrate (which also rebuilds the briefing
+  // cards, the deploy row and the stepper every minute).
+  const paintBody = (atvSrc.match(/function atRefreshNowCapsules\(\) \{[\s\S]*?\n\}/) || [''])[0];
+  // The absence check is on the CALL, not on the identifier: the body explains
+  // in prose why the whole-hero rehydrate is the wrong seam, and naming the
+  // function it must not use is the reason the rule survives review.
+  tester.assert(paintBody.indexOf('atHydrateHeroWeather(cap, draft)') !== -1
+    && !/atRehydrateWeatherHeroes\s*\(/.test(paintBody),
+    'a minute tick repaints the capsules only, never the rest of the hero');
+
+  // ...and the fuel it runs on is the payload already held: the hydrator reads
+  // the service, which answers from its slot without a round trip.
+  const hyd = (atvSrc.match(/function atHydrateHeroWeather\(canvas, draft\) \{[\s\S]*?\n\}/) || [''])[0];
+  tester.assert(hyd.indexOf('getWeatherData(') !== -1,
+    'and the repaint reads the payload the view already holds');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

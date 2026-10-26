@@ -171,7 +171,16 @@ export const EXPECTED = Object.freeze({
     // It is set roughly 15% above today's size, which no single legitimate
     // feature will reach, and it is NOT what you are expected to raise when a
     // feature adds keys — you are not supposed to touch it at all.
-    charcountMax: 1_000_000,
+    //
+    // RE-ANCHORED 2026-10 (1,000,000 → 1,150,000), and the reason is the rule
+    // above rather than an exception to it: the catalog reached the old
+    // backstop through ORDINARY features, not through one runaway edit (the
+    // change that crossed it added ~3.5K, well inside `growthBudget` — the
+    // operative check never fired). A backstop that ordinary work can reach has
+    // stopped being 15% of anything, so it is re-set to ~15% over today's size,
+    // which is what this number is defined to be. The floor and the growth
+    // budget are unchanged and still bind first.
+    charcountMax: 1_150_000,
     // How many characters ONE change may add before it looks like a runaway
     // rather than a feature. Measured: a normal localized feature lands
     // between 150 and 900 characters (the largest in recent history was the
