@@ -7142,7 +7142,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.currentLoc.aria': 'Current location — open waypoint check-in',
     'at.footer.warnAria': 'Review Trip Insights & Warnings',
     'at.footer.gearAria': 'Review the gear pack (optional)',
-    'at.footer.hydrationAria': 'Review hydration & nutrition (optional)',
+    'at.footer.hydrationAria': 'Review Meals & Hidratation (optional)',
     'at.footer.hydrationDetail': 'Open hydration & nutrition. No meals planned yet',
     'at.cta.continueSetup': 'Continue trip setup',
     'at.hero.overview': 'Trip overview',
@@ -7194,7 +7194,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // and already carries its own "(optional)" — the gear CTA never did, so a
     // soft reminder read as an obligation. Translated here for the same reason.
     'at.cta.reviewGearOptional': 'Review gear pack (optional)',
-    'at.cta.reviewHydrationOptional': 'Review hydration & nutrition (optional)',
+    'at.cta.reviewHydrationOptional': 'Review Meals & Hidratation (optional)',
     'at.cta.reviewPackProgressOptional': 'Review pack ({p}/{t}) (optional)',
     'at.gearCaution.optionalSuffix': ' — optional',
     'at.cta.reviewWarnings': 'Review {n} Warning{s} (optional)',
