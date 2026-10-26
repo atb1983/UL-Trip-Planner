@@ -1346,32 +1346,27 @@
   }
 
   /**
-   * The row's chips: the band first, then up to two traits, then "+N".
+   * The DETAILS pane's chips: the derived weight band, then every trait.
    *
-   * The band is what a packer sorts by, so it leads; the traits are facts the
-   * other fields do not carry. Both are plain text (a chip is never the only
-   * way to read a fact), and neither reuses `data-hnp-plan-tag` — that
-   * attribute belongs to the toolbar filter the e2e asserts is GONE.
+   * The pane is the one surface that lists them (user request: the LIST row's
+   * "Standard" / "High carb" pills could go). They are plain text — a chip is
+   * never the only way to read a fact — and none of them reuses
+   * `data-hnp-plan-tag`, the attribute of the toolbar filter the e2e asserts is
+   * GONE.
    */
-  // `all` is the DETAILS pane's ask: the list row has room for two tags and a
-  // "+n", while the pane is the surface that lists every trait (the same split
-  // `_mealTraitLine` used to draw as one grey sentence).
-  function _mealTraitChips(meal, all) {
+  function _mealTraitChips(meal) {
     var band = _mealBand(meal);
     var bandName = _bandLabel(band);
     var h = bandName
       ? '<span class="hnp-idea-trait hnp-idea-band" data-hnp-meal-band="' + _esc(band) + '">' + _esc(bandName) + '</span>'
       : '';
     var tags = (meal && meal.tags) || [];
-    var known = [];
     for (var i = 0; i < tags.length; i++) {
       var label = _tagLabel(tags[i]);
-      if (label) known.push({ slug: tags[i], label: label });
+      if (label) {
+        h += '<span class="hnp-idea-trait" data-hnp-meal-trait="' + _esc(tags[i]) + '">' + _esc(label) + '</span>';
+      }
     }
-    for (var j = 0; j < known.length && (all || j < 2); j++) {
-      h += '<span class="hnp-idea-trait" data-hnp-meal-trait="' + _esc(known[j].slug) + '">' + _esc(known[j].label) + '</span>';
-    }
-    if (!all && known.length > 2) h += '<span class="hnp-idea-trait is-more">+' + (known.length - 2) + '</span>';
     return h;
   }
 
@@ -1629,7 +1624,7 @@
         _cookChipHtml(meal.kind === 'hot') +
         // Every trait plus the derived weight band, as chips: the row can only
         // show two, and this is the pane with room for the whole answer.
-        _mealTraitChips(meal, true) +
+        _mealTraitChips(meal) +
         '<span class="hnp-idea-amt hnp-details-kcal" title="' +
           _esc(_t('panel.hydrationNutrition.metaKcalHint', 'Energy and weight of one serving')) + '">' +
           _esc(perKcal + ' kcal · ' + perGrams + ' g') + '</span>' +
@@ -3420,16 +3415,19 @@
               // The facts line is part of the ROW (user request: it read as a
               // detached paragraph). Every fact is ONE pill in it — the calories
               // and servings share the first pill (same basis, same number line),
-              // then the picked count, the cooking mode, band, traits, pantry and
+              // then the picked count, the cooking mode, the pantry state and the
               // fit verdict. The line WRAPS, so a narrow card moves the last pills
               // to a second row instead of cutting them off.
+              //
+              // The weight band and the traits are NOT here (user request: they
+              // could go): they are the details pane's subject, and a row with
+              // six pills had stopped reading as a choice between meals.
               '<div class="hnp-idea-meta">' +
                 '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g · ' + _esc(servingsTxt) + '</span>' +
                 (picked
                   ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
                   : '') +
                 cookChip +
-                _mealTraitChips(meal) +
                 pantryChip +
                 '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
               '</div>' +
