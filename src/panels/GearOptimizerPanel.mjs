@@ -1263,7 +1263,12 @@
       } catch (_) { inShape = true; }
       if (!inShape) {
         var cat = CATS[catKey];
-        out.push({ kind: 'category', key: catKey, label: (cat && cat.label) || catKey, ico: (cat && cat.icon) || '📦' });
+        // Hidden categories are "not planned for this style" — the same 🚫 the
+        // trimmed-role pills already carry, so a whole category dropped by the
+        // style (Sleep / Shelter on a Day Fastpack) reads as excluded rather
+        // than as its own category icon (user report: the 🚫 was missing on
+        // the shelter and sleep pills).
+        out.push({ kind: 'category', key: catKey, label: (cat && cat.label) || catKey, ico: '🚫' });
         continue;
       }
       // A category the style KEEPS can still lose roles, and those are the half
