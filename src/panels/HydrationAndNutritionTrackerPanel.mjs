@@ -4404,7 +4404,7 @@ var packBtn = (_packAvailable() && packWritable)
         var wt = _fmtRowWeight(Number(row.weight != null ? row.weight : row.wt));
         return wt ? '<span class="hnp-row-wt">' + _esc(wt) + '</span>' : '';
       })();
-      html += '<div class="hnp-row hnp-row--pack' + (auto ? ' is-auto' : '') + '"'
+      html += '<div class="hnp-row hnp-row--pack hnp-row-ready' + (auto ? ' is-auto' : '') + '"'
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
         // The wand rides INSIDE the name cell: `.hnp-row` is a three-column

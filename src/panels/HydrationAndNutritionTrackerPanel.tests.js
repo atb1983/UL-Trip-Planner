@@ -3833,7 +3833,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // short \u2014 the meals\u2019 own note says so \u2014 it just is not listed twice.
     t.assert(auto.section.indexOf('Food Rations') === -1,
       'and leaving the aggregate Food Rations row to the meals section');
-    t.assert(/class="hnp-row hnp-row--pack is-auto"/.test(auto.section) && /class="hnp-row-name">Water Carry</.test(auto.section),
+    t.assert(/class="hnp-row hnp-row--pack hnp-row-ready is-auto"/.test(auto.section) && /class="hnp-row-name">Water Carry</.test(auto.section),
       'as `.hnp-row` rows: icon, name, then the amount in the acts slot \u2014 the same anatomy as a pick');
     t.assert(/class="hnp-pack-adj-val">1\.0 L</.test(auto.section),
       'with the plan\u2019s amount stated beside the name (got ' + auto.section.slice(0, 600) + ')');
@@ -3985,13 +3985,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and each head says which rows follow it');
     // The rows themselves: same frame, same icon · name · acts order.
     const pickAt = html.indexOf('class="hnp-row hnp-row--pick');
-    const rowAt = html.indexOf('class="hnp-row hnp-row--pack"');
+    const rowAt = html.indexOf('class="hnp-row hnp-row--pack hnp-row-ready"');
     t.assert(pickAt !== -1 && rowAt > pickAt,
       'the consumable rows are `.hnp-row` rows like the picks above them');
     // The name cell carries the row's WEIGHT beside its label (user request:
     // "the What this trip carries weights"), so the anatomy is icon · name(+weight)
     // · acts and nothing else is nested differently.
-    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<span class="hnp-row-wt">[^<]+<\/span><\/span><span class="hnp-row-acts">/.test(html),
+    t.assert(/class="hnp-row hnp-row--pack hnp-row-ready" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<span class="hnp-row-wt">[^<]+<\/span><\/span><span class="hnp-row-acts">/.test(html),
       'icon, name (+ its weight), then the controls in `.hnp-row-acts` \u2014 nothing nested differently');
     // The mode chip belongs to the CARD, not to either section: it governs the
     // meals too, so it sits on the head line above both.
@@ -4287,7 +4287,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // The adjust list speaks the meal rows' language (user: the sync rows "seem
     // too different to .hnp-row-acts \u2026 make everything a bit more similar"):
     // the shared row frame, the shared acts slot and the shared .hnp-step pair.
-    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"/.test(html),
+    t.assert(/class="hnp-row hnp-row--pack hnp-row-ready" data-hnp-adj="water"/.test(html),
       'each adjustable amount is a ROW in the same frame the meals use');
     t.assert(/class="hnp-row-acts">.{0,420}class="hnp-step hnp-pack-adj-btn"[^>]*data-hnp-adj-dir="-1"/.test(html),
       'with its pack state, value and \u2212/+ pair in .hnp-row-acts, using the shared stepper');
