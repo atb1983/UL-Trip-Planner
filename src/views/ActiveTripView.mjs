@@ -1488,8 +1488,8 @@ var AT_HERO_TEMPLATE = `
             siblings, and it stands down for an unacknowledged hazard for the
             same reason they do (one instruction per row). Shown/hidden by
             atHydrateDeployBtn, wired by atWireFooterHydrationBtn. -->
-       <button type="button" class="hint-warn-btn hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review hydration &amp; nutrition (optional)" data-i18n-aria-label="at.footer.hydrationAria">
-         <span aria-hidden="true">🍽️</span> <span class="hydration-btn-label">Review hydration &amp; nutrition (optional)</span>
+       <button type="button" class="hint-warn-btn hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review Meals &amp; Hidratation (optional)" data-i18n-aria-label="at.footer.hydrationAria">
+         <span aria-hidden="true">🍽️</span> <span class="hydration-btn-label">Review Meals &amp; Hidratation (optional)</span>
       </button>
        <!-- Gear-pack caution (user request): shown while the gearManager
             plugin is on, the trip is pre-deploy, and the pack has not been
@@ -8648,7 +8648,7 @@ function atHydrateDeployBtn(canvas) {
       if (typeof mealBtn.removeAttribute === 'function') mealBtn.removeAttribute('hidden');
       var mealLabel = (typeof mealBtn.querySelector === 'function' ? mealBtn.querySelector('.hydration-btn-label') : null) || mealBtn;
       if (typeof mealLabel.textContent !== 'undefined') {
-        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review hydration & nutrition (optional)');
+        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review Meals & Hidratation (optional)');
       }
       if (typeof mealBtn.setAttribute === 'function') {
         // The visible label is the short one; the accessible name says what

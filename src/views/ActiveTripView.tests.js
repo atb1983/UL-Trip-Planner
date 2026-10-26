@@ -20089,7 +20089,7 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(mealBtn.style.display === '' && mealBtn._hidden === false,
     'pre-deploy with an empty plan: the hydration pill is shown (got display "' +
       mealBtn.style.display + '")');
-  tester.assert((mealBtn._subs['.hydration-btn-label'] || {}).textContent === 'Review hydration & nutrition (optional)',
+  tester.assert((mealBtn._subs['.hydration-btn-label'] || {}).textContent === 'Review Meals & Hidratation (optional)',
     'the label names the panel and says it is optional (got "' +
       (mealBtn._subs['.hydration-btn-label'] || {}).textContent + '")');
   tester.assert(/optional|opcional/.test(mealBtn._attrs['aria-label'] || '') &&
