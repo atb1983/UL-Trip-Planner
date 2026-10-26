@@ -5719,164 +5719,23 @@
      hidden by atSyncTripChips / atHydrateHeroStat, so the row never shows
      placeholder dashes. */
   .ha-stat[hidden] { display: none; }
-  /* Cross-phase hero tools (Gear / Journal): compact shortcuts sit at the
-     right end of the hero footer, LEFT of the morphing CTA with a vertical
-     separator (user request — the chip row was overflowing). They stay
-     outside the mandatory roadmap and are NAMED (icon + one word), so colour
-     is never the only signal; the state each shortcut reports (pack count,
-     journal progress) lives in the chip ROW and in the chip's accessible name.
-     The auto margin pushes the whole tools + CTA group to the right so the
-     hint stays left. */
-  .ha-tool-cluster {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-    min-width: 0;
-    flex-shrink: 0;
-  }
-  /* Vertical separator between the hero tools and the morphing CTA. */
-  .hf-tool-sep {
-    width: 1px;
-    align-self: stretch;
-    min-height: 34px;
-    background: rgba(255, 255, 255, 0.14);
-    flex-shrink: 0;
-  }
-  .ha-tool-chip {
-    width: auto;
-    min-height: 34px;
-    max-width: 150px;
-    margin: 0;
-    padding: 4px 8px;
-    border-style: solid;
-    cursor: pointer;
-    background: rgba(255,255,255,0.04);
-    color: var(--text-secondary, #94a3b8);
-    text-align: left;
-    font: inherit;
-    font-size: 10px;
-    line-height: 1.15;
-    /* ONE row, ONE centre (user: "keep it in 1 line, all vertically centered").
-       This chip states ONE thing — "Gear" / "Journal" — and its visible status
-       line was retired when the count moved to the hero chip row (2026-10-02),
-       so the two-row GRID it needed ("icon spanning both rows, name over
-       status") no longer had a second row to lay out. It still CREATED one:
-       `grid-row: 1 / span 2` on the icon forces an implicit row even when the
-       chip has a single text child, and the icon then centred across that
-       empty pair. Measured on the served app: the label's centre sat 3.85px
-       ABOVE the pictograph's inside a 34px chip whose 26px content box held an
-       11.5px line — one label, one line, two heights. A single flex row with
-       centred children is what the markup has always described, and the shared
-       `.trip-chip` icon box (`height: 1.2em`, glyph centred inside it) is what
-       puts the pictograph's ink on the label's own optical centre. `nowrap`
-       keeps the one line whatever the label says, and `min-width: 0` on the
-       name (below) is what lets a long one ellipsize inside `max-width` instead
-       of pushing the pill wider. */
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-    /* The hover/press transition is declared HERE, not in the hover rule: a
-       transition listed only on the state that introduces it animates the way
-       IN and snaps the way out. */
-    transition: background 0.15s ease, border-color 0.15s ease,
-                box-shadow 0.15s ease, transform 0.12s ease;
-  }
-  /* The glyph must not be what shrinks when the name ellipsizes inside
-     `max-width` — the icon is the chip's whole identity at ≤900px, where the
-     name is dropped. */
-  .ha-tool-chip .trip-chip-ico {
-    flex-shrink: 0;
-  }
-  /* SVG icon inside the hero tool chips (Journal svg, …): the emoji glyphs
-     sized via the chip font, images need explicit dimensions. */
-  .ha-tool-chip .trip-chip-ico img.ha-tool-ico-img {
-    display: block;
-    width: 15px;
-    height: 15px;
-    object-fit: contain;
-  }
-  .ha-tool-chip .ha-tool-name {
-    min-width: 0;
-  }
-  .ha-tool-chip:hover,
-  .ha-tool-chip:focus-visible {
-    /* REACTIVE (user: "the Gear button needs to be a bit reactive when we hover
-       over, so we know we can click on it (same with the journal)"). The old
-       hover was a 10% wash and a 42% border — measurable, and in practice
-       invisible next to a chip that is ALREADY tinted by its state
-       (.tool-warn amber, .tool-ready green, .tool-open cyan, and the Journal's
-       purple), which is the whole problem: on a state-coloured chip the wash
-       has almost nothing to shift. So the affordance now moves the three things
-       a state colour cannot: the BORDER (a ring in the chip's own hue at full
-       strength), a soft outer GLOW, and a 1px LIFT — plus a real press-down on
-       :active, so a click is felt as well as seen. Focus shares the rule because
-       a keyboard user needs the same "you can act here" signal. */
-    border-color: rgba(6,182,212,0.75);
-    color: var(--text-primary, #f8fafc);
-    background: rgba(6,182,212,0.16);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.28), 0 3px 10px rgba(2, 6, 23, 0.45);
-    transform: translateY(-1px);
-  }
-  .ha-tool-chip:active {
-    transform: translateY(0);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.35), inset 0 1px 3px rgba(2, 6, 23, 0.5);
-  }
-  .ha-tool-chip.tool-warn {
-    background: rgba(245,158,11,0.10);
-    border-color: rgba(245,158,11,0.45);
-    color: #fbbf24;
-  }
-  .ha-tool-chip.tool-ready {
-    background: rgba(16,185,129,0.12);
-    border-color: rgba(16,185,129,0.40);
-    color: #6ee7b7;
-  }
-  .ha-tool-chip.tool-open {
-    background: rgba(6,182,212,0.12);
-    border-color: var(--accent, #06b6d4);
-    color: #7dd3fc;
-    box-shadow: 0 0 12px rgba(6,182,212,0.16);
-  }
-  /* Journal hero tool (user request): compact purple pill that states ONE
-     thing — "Journal" (user: "just rename this to Journal. and make it be 1
-     line"), so it carries no status subtitle; the entry count lives in the
-     accessible name / tooltip. Purple background so the tool reads at a
-     glance and stays distinct from the neutral/amber Gear chip. The purple
-     rule outranks the warn/ready/open state colors below (id specificity). */
-  .ha-tool-chip#sc-journal {
-    background: rgba(139, 92, 246, 0.18);
-    border-color: rgba(139, 92, 246, 0.55);
-    color: #c4b5fd;
-  }
-  .ha-tool-chip#sc-journal:hover,
-  .ha-tool-chip#sc-journal:focus-visible {
-    /* Same affordance as its sibling, in the chip's OWN purple: the ring and
-       glow are what make the hover visible on a chip that is already tinted
-       (see the rule above). */
-    background: rgba(139, 92, 246, 0.32);
-    border-color: rgba(167, 139, 250, 0.95);
-    color: #ede9fe;
-    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 3px 10px rgba(2, 6, 23, 0.45);
-    transform: translateY(-1px);
-  }
-  .ha-tool-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ha-tool-name { font-weight: 800; }
+  /* The hero’s Gear / Journal tool chips were REMOVED (user request:
+     "we have them already in the sidebar"). Their whole cascade went with
+     them — the cluster, its vertical separator, the chip states
+     (.tool-warn/.tool-ready/.tool-open), the purple Journal override, the
+     name/glyph sizing and the three responsive rules that shrank or dropped
+     them. The sidebar rail tab (gear-checklist / journal) is the one door to
+     each surface, the gear count lives in the hero chip row
+     (.ha-stat[data-stat="gear"]) and the journal’s state in the trail
+     step. */
   /* Touch targets: the hero is a dense desktop banner, and on a coarse pointer
      the mockup-scale controls fell BELOW the 44x44 floor — measured on a 390px
      iPhone: the primary CTA 884x36, the weather reading 135x27, the ⋯ menu
-     34x34, "Review Warnings" 151x29, and the advisory bell 22x22. The two tool
-     chips already had this treatment; these are the rest of the hero's
-     controls, in ONE block so the next control added to the banner is measured
-     against the same line. min-height (not height) so a two-line label still
-     grows downward instead of clipping. */
+     34x34, "Review Warnings" 151x29, and the advisory bell 22x22. These are
+     the hero's controls, in ONE block so the next control added to the banner
+     is measured against the same line. min-height (not height) so a two-line
+     label still grows downward instead of clipping. */
   @media (pointer: coarse) {
-    .ha-tool-chip { min-height: 44px; }
     .hero-footer .btn-step-action { min-height: 44px; }
     .at-trip-more-btn { min-width: 44px; min-height: 44px; }
     .ha-telemetry-capsule .ha-wx { min-height: 44px; }
@@ -5920,31 +5779,18 @@
     .at-locked-briefing-modal .at-locked-briefing-copy { max-height: none; }
   }
   @media (max-width: 640px) {
-    .ha-tool-chip { flex: 0 0 auto; max-width: 150px; }
     /* Narrow hero (user request): the planned-start badge duplicates the
        telemetry countdown right beside it — drop the badge below 640px and
        let the timer carry the start context. */
     .at-hero-start { display: none !important; }
   }
-  /* The tool cluster yields its NAME at the width where the footer row starts
-     wrapping (measured: the row is one line down to 1100px and wraps the CTA
-     onto its own line at ≤900px, `.freebuff/at-hero-footer-geometry.cjs`).
-
-     This is the fix for an asymmetry that was measured, not designed: the
-     footer is `flex-wrap: wrap` with the cluster and the CTA rigid
-     (`flex-shrink: 0`) and the HINT as the only elastic element, so at 375px
-     the hint's text ellipsized to nothing — the hazards / location copy is
-     what disappeared — while the two shortcuts still held 219.23px. Dropping
-     the names hands the row ~74px back and leaves the icons.
-
-     The accessible name is unaffected: both chips carry a full `aria-label`
-     ("Open Gear Pack. 15/16 packed", "Open Journal. 2 moments") plus the same
-     text as `title`, and the icons are `aria-hidden`, so an icon-only chip is
-     still announced and still hover-explained. Nothing states the gear COUNT
-     here any more — that lives in the hero chip row (`.ha-stat[data-stat=
-     "gear"]`), which is why losing the name costs no information. */   @media (max-width: 900px) {
-     .ha-tool-chip .ha-tool-name { display: none; }
-     /* The checks chip yields the same way, at the same width: the open COUNT
+  /* Below this width the footer row starts wrapping (measured: the row is one
+     line down to 1100px and wraps the CTA onto its own line at ≤900px,
+     `.freebuff/at-hero-footer-geometry.cjs`). The tool chips that used to yield
+     their NAMES here are gone (user request: the sidebar already offers Gear
+     and Journal), which is what gives this row its width back. */
+  @media (max-width: 900px) {
+     /* The checks chip yields its caption at the same width: the open COUNT
         is its fact, the words "Pre-departure checks" are a caption. Its
         accessible name is unaffected (atHydrateDeployBtn writes a full
         aria-label naming the count), so an icon + count chip is still
@@ -8166,16 +8012,13 @@
     /* Narrow footer: stack the hint above the CTA, let the morphing CTA
        take the full row width (mockup footer still reads hint-left/CTA on
        desktop; on phones the CTA goes full-width for a comfortable target).
-       The hero tools wrap onto their own row between hint and CTA; the
-       vertical separator is dropped there so nothing dangles when the CTA
-       wraps below. */
+       The hint takes its own row above the CTA — the tool cluster and its
+       separator that used to sit between them were removed with the chips. */
     .hero-footer {
       flex-wrap: wrap;
       justify-content: space-between;
     }
     .hf-hint { flex: 1 1 100%; }
-    .ha-tool-cluster { margin-left: 0; }
-    .hf-tool-sep { display: none; }
     .hf-btn-group { width: 100%; }
     .hero-footer .btn-step-action {
       flex: 1 1 auto;

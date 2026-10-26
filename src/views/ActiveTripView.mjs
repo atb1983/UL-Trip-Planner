@@ -1304,13 +1304,13 @@ var AT_HERO_TEMPLATE = `
          icon-unique. Hydrated by atTripEnvelopeChipText. -->
     <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || ''}</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
-    <!-- Gear packed chip: packed/total from the live checklist — the SAME
-         read as the sc-gear tool chip, but only once there IS a count: with
-         nothing packed the status is the "Review gear first" nudge, which the
-         tool chip already carries, so this chip stays hidden rather than
-         repeating it (user request). 🧰 keeps the row icon-unique (🎒 belongs
-         to the BPW chip; the row never shares a glyph). Hidden when the
-         gearManager plugin is off. Hydrated by atHydrateHeroGearPacked. -->
+    <!-- Gear packed chip: packed/total from the live checklist — the hero's ONE
+         place for the count, and only once there IS a count: with nothing
+         packed the status is the "Review gear first" nudge the footer pill
+         carries, so this chip stays hidden rather than repeating it (user
+         request). 🧰 keeps the row icon-unique (🎒 belongs to the BPW chip; the
+         row never shares a glyph). Hidden when the gearManager plugin is off.
+         Hydrated by atHydrateHeroGearPacked. -->
     <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
     <!-- Hydration chip: meal count when the hydration plugin is enabled —
          hydrated by atHydrateHeroHydration. Hidden when the plugin is off or
@@ -1609,7 +1609,7 @@ var AT_HERO_TEMPLATE = `
     <!-- Pre-departure checks (user request): the three OPTIONAL reviews sat in
          the hint row as three amber pills beside the primary CTA, competing
          with it and with the hazard copy — the row is the only elastic thing
-         in this footer (the tool cluster and the CTA are flex-shrink: 0), so
+         in this footer (the CTA is flex-shrink: 0), so
          every rigid pill pushed the guidance text further into its ellipsis.
          They are now ONE chip that states how many are open and expands into
          an inline list directly under the footer. Inline, not a popover: the
@@ -1629,50 +1629,16 @@ var AT_HERO_TEMPLATE = `
       <span class="predep-checks-status" data-bind="at-predep-checks-status"></span>
       <span class="predep-checks-chev" aria-hidden="true">▾</span>
     </button>
-    <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
-         at the right end of the footer, LEFT of the morphing CTA with a
-         vertical separator (user request — the chip row was overflowing).
-         They stay outside the roadmap: opening a tool never advances a
-         phase. Only the two compact buttons render — the cluster never
-         needs the chip row's full width.
-
-         NEITHER chip carries a visible status line (user request, measured
-         2026-10-02). They are SHORTCUTS to surfaces the sidebar already
-         offers one click away, so the chip only has to be recognisable and
-         reachable — not to restate a count. The gear count lives in the hero
-         chip row (.ha-stat[data-stat="gear"], painted from the same
-         atGearToolStatus().text), so this footer no longer states the same
-         fact twice, and the pair finally matches: Gear and Journal are the
-         same shape.
-
-         What the status USED to cost, measured on the served app
-         (.freebuff/at-hero-footer-geometry.cjs): the chip was 137.42px and
-         the STATUS line was the width - hiding the name saved 0px, hiding the
-         status saved 74.56px. The footer is a wrapping flex row with the tools
-         and the CTA rigid (flex-shrink: 0) and the hint as the only elastic
-         element, so at 375px the hint's text was clipped to nothing while the
-         tools still held 219.23px: the hazards copy is what disappeared, not
-         the shortcuts. Hence the cluster now yields its NAME at the width
-         where the row starts wrapping (the media query further down this
-         file), and the count moves to the surface that already owns it. -->
-    <div class="ha-tool-cluster" id="at-hero-tools" aria-label="Trip tools" data-i18n-aria-label="at.hero.tools.aria">
-      <button type="button" class="trip-chip ha-tool-chip" id="sc-gear" aria-controls="at-side-gear-panel" aria-expanded="false" title="Open Gear Pack">
-        <span class="trip-chip-ico" aria-hidden="true">🎒</span>
-        <span class="ha-tool-name">Gear</span>
-      </button>
-      <button type="button" class="trip-chip ha-tool-chip" id="sc-journal" aria-controls="at-side-journal-panel" aria-expanded="false" title="Open Journal">
-        <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
-        <span class="ha-tool-name">Journal</span>
-      </button>
-      <!-- The Hydration & Nutrition chip and the at-side-hydration-panel div
-           it pointed at were REMOVED (user request). The ARIA claim was
-           already false: nothing ever revealed that div, because the click
-           opened the REGISTERED hydration-and-nutrition panel instead. The
-           meal planner keeps its rail tab (hydration-and-nutrition, also the
-           tracker widget's own suggested action) and its card inside the
-           Gear Pack panel (#at-side-gear-hydration). -->
-    </div>
-    <span class="hf-tool-sep" aria-hidden="true"></span>
+    <!-- Gear and Journal used to sit here as two compact tool chips, LEFT of
+         the morphing CTA with a vertical separator. They were SHORTCUTS to
+         surfaces the sidebar already offers one click away, and they cost the
+         only elastic element in this row its width — at 375px the hint's text
+         was clipped to nothing while the chips held 219px. REMOVED (user
+         request: "we have them already in the sidebar"): the rail tab
+         (gear-checklist / journal) is the one door to each, the gear count
+         lives in the hero chip row (.ha-stat[data-stat="gear"]) and the
+         journal's state in the trail step, and the side panels they used to
+         reveal are still routed by atRoutePanelToSideInspector. -->
     <div class="hf-btn-group">
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
         <span class="deploy-icon" aria-hidden="true">🚀</span>
@@ -10446,10 +10412,10 @@ function atWireFooterWarnBtn(canvas) {
 }
 
 // Footer Review gear-pack button (user request 2026-09): the footer hint's
-// gear-caution action — opens the gear-checklist full panel (same route as
-// the sc-gear tool chip), where the user packs + confirms the pack (Confirm
-// Gear Packed → globalFinishPacking flips packedComplete → the deploy row
-// re-hydrates green). Native <button> = Enter/Space for free.
+// gear-caution action — opens the gear-checklist full panel (the same route
+// the rail's Gear Pack tab takes), where the user packs + confirms the pack
+// (Confirm Gear Packed → globalFinishPacking flips packedComplete → the deploy
+// row re-hydrates green). Native <button> = Enter/Space for free.
 function atWireFooterGearBtn(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-footer-gear-btn');
@@ -11412,8 +11378,8 @@ function atHydrateHeaderFromDraft(canvas) {
   // atHydrateHeroBpw) — hidden when nothing is packed, green (UL) when
   // under the 4.5 kg target.
   atHydrateHeroBpw(canvas);
-  // Gear packed chip: packed/total from the live checklist (same read as
-  // the sc-gear tool chip) — hidden when the gearManager plugin is off.
+  // Gear packed chip: packed/total from the live checklist — hidden when the
+  // gearManager plugin is off.
   atHydrateHeroGearPacked(canvas);
   try { atHydrateHeroHydration(canvas); } catch (_) { /* best-effort */ }
   // Day + Time badge beside the trip name (Trip Designer hero reuse — the
@@ -12005,28 +11971,21 @@ function atGearToolStatus() {
   return { text: text, missing: missing, packed: counts.packed, total: checklistTotal || counts.packed };
 }
 
-function atHeroToolPanelOpen(id) {
-  try {
-    var el = document.getElementById(id);
-    return !!(el && (!el.style || el.style.display !== 'none'));
-  } catch (_) { return false; }
-}
-
 /**
  * Close the hero's Gear Pack panel — the ONE way that panel is dismissed.
  *
  * User request: "when confirmed gear we should close the gear checklist panel".
  * The panel has no close button of its own, so its visibility is owned by the
- * panel router (`atRoutePanelToSideInspector`) plus the state the hero chip
- * DERIVES from it (`.tool-open`, `aria-expanded`). A second raw
+ * panel router (`atRoutePanelToSideInspector`). A second raw
  * `style.display = 'none'` at a call site would therefore hide the panel while
- * the chip beside it still claimed to be open — which is the bug shape this repo
- * keeps meeting. So the dismissal lives here, next to the reader that decides
- * whether the panel is open, and it re-hydrates the hero so both agree.
+ * the rail tab that opened it still claimed to be current.
  *
  * Focus: the control that pressed is usually INSIDE the panel we just hid, so
  * focus would fall to <body> and a keyboard user loses their place. It goes to
- * the hero's gear chip — the control that re-opens what we closed.
+ * the control that re-opens what we closed — the rail's Gear Pack tab. The hero
+ * chip that used to own that job was REMOVED (user request: the sidebar already
+ * offers Gear and Journal), so the sidebar tab is the surface to return to; on
+ * a host without the rail there is nothing to focus and focus is left alone.
  */
 function atCloseGearToolPanel() {
   try {
@@ -12035,12 +11994,12 @@ function atCloseGearToolPanel() {
     if (panel.style.display === 'none') return false;
     panel.style.display = 'none';
     var canvas = document.getElementById('shell-canvas');
-    if (canvas) {
-      atHydrateHeroTools(canvas);
-      var chip = canvas.querySelector('#sc-gear');
-      if (chip && typeof chip.focus === 'function') {
-        try { chip.focus(); } catch (_) {}
-      }
+    if (canvas) atHydrateHeroTools(canvas);
+    var railTab = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+      ? document.querySelector('.rail-tab[data-tab="gear-checklist"]')
+      : null;
+    if (railTab && typeof railTab.focus === 'function') {
+      try { railTab.focus(); } catch (_) {}
     }
     return true;
   } catch (_) { return false; }
@@ -12048,140 +12007,24 @@ function atCloseGearToolPanel() {
 
 function atHydrateHeroTools(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
-  // The hero's OTHER gear surface — the `🧰 n/m packed` row chip — is hydrated
-  // HERE, not only from `atHydrateHeaderFromDraft`. Both chips state ONE fact and
-  // are painted from the same `atGearToolStatus().text` string (see
-  // atHydrateHeroGearPacked), but they had TWO owners: the tool chip was in the
-  // central UI sync and the row chip only ran on mount and on a weather
-  // re-hydrate. So packing or unpacking one item repainted one of the two and
-  // left the other stale (user: "this is not updated when the gear checklist
-  // packs or unpacks"). One owner, so a repaint cannot paint half the fact.
+  // The hero's gear surface — the `🧰 n/m packed` row chip — is hydrated HERE,
+  // not only from `atHydrateHeaderFromDraft`. Packing or unpacking one item used
+  // to repaint only one of the two surfaces that stated it and leave the other
+  // stale (user: "this is not updated when the gear checklist packs or
+  // unpacks"); one owner means a repaint cannot paint half the fact. The tool
+  // chips that used to be hydrated here were REMOVED (user request: the sidebar
+  // already offers Gear and Journal), so the row chip is the whole job.
   atHydrateHeroGearPacked(canvas);
-  var gear = canvas.querySelector('#sc-gear');
-  var journal = canvas.querySelector('#sc-journal');
-  // Plugin-gated tools (mirrors the optional sidebar sections): the Gear
-  // Pack chip only renders with the gearManager plugin, the Journal chip
-  // only with the journal plugin. Disabled → hide the chip so a tool that
-  // cannot open never teases the user.
-  var gearOn = atIsPluginEnabled('gearManager');
-  var journalOn = atIsPluginEnabled('journal');
-  // User request: while the footer "Review gear pack" pill is on screen
-  // (#at-footer-gear-btn) the hero Gear chip stands down — two identical
-  // "review your gear" nudges on one screen. The pill is pre-deploy-only, so
-  // the chip returns the moment the pack is confirmed (or the trip goes live)
-  // with no extra wiring.
-  //
-  // It reads the SAME predicate the pill is painted with (atFooterGearPillShown)
-  // rather than re-deriving "pre-deploy + unconfirmed pack" here. That matters
-  // twice over now: hydration order between the two hydrators can never make
-  // them disagree, AND when the pill stands down for an unacknowledged hazard
-  // this chip comes BACK — which is what keeps the gear review reachable
-  // instead of the pill's removal quietly deleting it from the screen.
-  //
-  // The chip stands down for the footer pill ONLY (user request 2026-10): the
-  // confirm-weather CTA no longer owns a gear review, so there is no second
-  // carrier to stand down for — the pill shows whenever the pack is pending,
-  // and the chip returns the moment it stands down.
-  var footerGearShown = atFooterGearPillShown();
-  var gearChipOn = gearOn && !footerGearShown;
-  var cluster = canvas.querySelector('#at-hero-tools');
-  var sep = canvas.querySelector('.hf-tool-sep');
-  var clusterVisible = gearChipOn || journalOn;
-  if (cluster && cluster.style) cluster.style.display = clusterVisible ? '' : 'none';
-  if (sep && sep.style) sep.style.display = clusterVisible ? '' : 'none';
-  if (gear && gear.style) gear.style.display = gearChipOn ? '' : 'none';
-  if (journal && journal.style) journal.style.display = journalOn ? '' : 'none';
-  var gearState = atGearToolStatus();
-  // The chip has NO visible status node any more (the count lives in the hero
-  // chip row), so this writes the accessible name and the tooltip ONLY. The
-  // old textContent write is kept as a guarded no-op path: a stale cached
-  // shell can still carry the node, and leaving it unpainted is correct —
-  // there is nothing to say there twice.
-  var gearText = canvas.querySelector('[data-bind="at-hero-gear-status"]');
-  if (gearText) gearText.textContent = '';
-  if (gear && gear.classList) {
-    gear.classList.toggle('tool-warn', gearState.missing > 0);
-    gear.classList.toggle('tool-ready', gearState.missing === 0 && gearState.packed > 0);
-    gear.classList.toggle('tool-open', atHeroToolPanelOpen('at-side-gear-panel'));
-    gear.setAttribute('aria-label', gearState.missing > 0
-      ? _atT('at.gearChip.aria', 'Open Gear Pack.') + ' '
-        + (gearState.missing === 1
-          ? _atT('at.gearChip.missingOne', '{n} required item missing.', { n: gearState.missing })
-          : _atT('at.gearChip.missingMany', '{n} required items missing.', { n: gearState.missing }))
-        + ' ' + gearState.text
-      : _atT('at.gearChip.aria', 'Open Gear Pack.') + ' ' + gearState.text);
-    gear.title = gear.getAttribute('aria-label');
-    gear.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-gear-panel') ? 'true' : 'false');
-  }
-  if (journal && journal.classList) {
-    // The Journal chip is deliberately purple in every state (user request)
-    // — the #sc-journal CSS rule outranks tool-warn/ready/open, so we do
-    // NOT toggle those classes here (they'd be dead). The live state is
-    // carried by aria-label / aria-expanded for screen readers only.
-    // The chip is ONE line — "Journal" and nothing else (user request), so this
-    // accessible name + tooltip are now the ONLY place the journal's state
-    // reaches the user at all: entry count · completion %, or the empty nudge.
-    // It is still derived from the same `atJournalStatusText()` the wrap-up
-    // count reads, so the two surfaces can never state different journeys.
-    journal.setAttribute('aria-label', _atT('at.journalChip.aria', 'Open Journal.') + ' ' + atJournalStatusText() + '.');
-    journal.title = journal.getAttribute('aria-label');
-    journal.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-journal-panel') ? 'true' : 'false');
-  }
   // Keep the optional Gear Pack sidebar status in sync with the same live
-  // checklist read used by the hero chip. The rail helper is absent in
-  // isolated tests/early boot, so this remains a safe no-op there.
+  // checklist read. The rail helper is absent in isolated tests/early boot, so
+  // this remains a safe no-op there.
   try {
     if (typeof window.globalRefreshSidebarBadges === 'function') window.globalRefreshSidebarBadges();
   } catch (_) {}
 }
 
-function atFocusHeroToolPanel(panelId) {
-  try {
-    // Gear and Journal open body-level edit modals, so focus their close
-    // controls rather than the hidden side-panel fallback behind them.
-    if (panelId === 'at-side-gear-panel' && typeof document.querySelector === 'function') {
-      var gearClose = document.querySelector('.gp-em-close');
-      if (gearClose && typeof gearClose.focus === 'function') { gearClose.focus(); return; }
-    }
-    if (panelId === 'at-side-journal-panel' && typeof document.querySelector === 'function') {
-      var journalClose = document.querySelector('.je-em-close');
-      if (journalClose && typeof journalClose.focus === 'function') { journalClose.focus(); return; }
-    }
-    var panel = document.getElementById(panelId);
-    if (!panel) return;
-    if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
-    if (typeof panel.focus === 'function') panel.focus();
-  } catch (_) {}
-}
-
 function atWireHeroTools(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var tools = [
-    { id: 'sc-gear', panel: 'gear-checklist', panelId: 'at-side-gear-panel' },
-    { id: 'sc-journal', panel: 'journal', panelId: 'at-side-journal-panel' }
-  ];
-  for (var i = 0; i < tools.length; i++) {
-    (function (cfg) {
-      var btn = canvas.querySelector('#' + cfg.id);
-      if (!btn || !btn.addEventListener || btn.getAttribute('data-wired-tool') !== null) return;
-      btn.setAttribute('data-wired-tool', '');
-      var open = function () {
-        try {
-          window.__atHeroToolOpener = btn;
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel(cfg.panel, { tool: true, opener: btn });
-          atFocusHeroToolPanel(cfg.panelId);
-          atHydrateHeroTools(canvas);
-        } catch (_) {}
-      };
-      btn.addEventListener('click', open);
-      btn.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          open();
-        }
-      });
-    }(tools[i]));
-  }
   if (typeof window.addEventListener === 'function' &&
       (!canvas.getAttribute || canvas.getAttribute('data-at-tools-events') === null)) {
     if (typeof canvas.setAttribute === 'function') canvas.setAttribute('data-at-tools-events', '');
@@ -13312,13 +13155,11 @@ function atHydrateHeroBpw(canvas) {
 }
 
 // Gear packed chip (🧰): packed/total from the live checklist, painted from
-// atGearToolStatus() — the SAME read the #sc-gear tool chip's accessible name
-// uses, so the two can never disagree. It is the hero's ONE visible place for
-// the count since the tool chips became plain shortcuts (2026-10-02): "x/y
-// packed" once items are in, with the missing-required suffix when a must-have
-// is still out, and hidden while nothing is packed. Gated on the gearManager
-// plugin (no gear concept without it); hidden otherwise via the ha-stat
-// empty-value rule.
+// atGearToolStatus() — the hero's ONE place for the count since the tool chips
+// were removed (user request: the sidebar already offers Gear): "x/y packed"
+// once items are in, with the missing-required suffix when a must-have is still
+// out, and hidden while nothing is packed. Gated on the gearManager plugin (no
+// gear concept without it); hidden otherwise via the ha-stat empty-value rule.
 function atHydrateHeroGearPacked(canvas) {
   if (!canvas) return;
   var text = '';
@@ -13326,14 +13167,12 @@ function atHydrateHeroGearPacked(canvas) {
     try {
       var st = atGearToolStatus();
       // ONE fact, ONE place — and the place MOVED (user request 2026-10-02).
-      // The hero's tool chips are SHORTCUTS to surfaces the sidebar already
-      // offers one click away, so neither of them states a visible count any
-      // more: the chip is icon + name and its accessible name carries the
-      // status. This row chip is therefore the hero's single place for the
-      // number, and the stand-down this used to need is gone with it — it
-      // existed only because #sc-gear printed the same string verbatim in the
-      // same banner ("🧰 3/8 packed" beside "🎒 Gear 3/8 packed · 2 required",
-      // measured live).
+      // The hero's tool chips were SHORTCUTS to surfaces the sidebar already
+      // offers one click away; they are gone now (user request), so this row
+      // chip is the hero's single place for the number. The stand-down this
+      // used to need went with them — it existed only because the gear tool
+      // chip printed the same string verbatim in the same banner ("🧰 3/8
+      // packed" beside "🎒 Gear 3/8 packed · 2 required", measured live).
       //
       // Two things this chip is still careful about. It paints on `packed > 0`
       // rather than on any English string, so a translation cannot change when
@@ -15973,7 +15812,7 @@ function atRoutePanelToSideInspector(panelName, options) {
   // Journal tool → full-screen Edit Journal modal (mirrors the Gear Pack
   // edit modal): the interactive journal editor in the main canvas, the
   // Trip Journal Companion to the right. User-initiated opens (rail tab,
-  // hero sc-journal, summary Edit) use the modal; the MOUNT-time default
+  // journal rail tab, summary Edit) use the modal; the MOUNT-time default
   // journal panel (trail-launched reload) passes { noModal: true } and
   // stays on the side companion panel — no modal on restart (same contract
   // as the gear-checklist noModal rule).
