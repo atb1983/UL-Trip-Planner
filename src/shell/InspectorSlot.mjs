@@ -441,7 +441,18 @@ export class InspectorSlot {
       return null;
     }
     let body = c.querySelector('.rail-sheet-body');
-    if (body) return body;
+    if (body) {
+      // Chrome that predates the panel-owned footer (or a fixture) still gets
+      // one: the strip is created here rather than only in the template below,
+      // so `opts.footer` works on a host whose sheet was built earlier.
+      if (!c.querySelector('.rail-sheet-foot')) {
+        const foot = document.createElement('div');
+        foot.className = 'rail-sheet-foot';
+        foot.hidden = true;
+        if (body.parentNode) body.parentNode.insertBefore(foot, body.nextSibling);
+      }
+      return body;
+    }
 
     c.innerHTML = `
       <div class="rail-sheet-wrapper">
@@ -464,6 +475,14 @@ export class InspectorSlot {
             </div>
           </div>
           <div class="rail-sheet-body"></div>
+          <!-- Panel-owned footer strip: a SIBLING below the scrollable body, so
+               the actions it carries never scroll away and never overlay the
+               cards. Created once with the chrome, filled by the panel that
+               asks for it (the registration's footer flag) and emptied by the
+               next mount. It has to be a sibling rather than content inside the
+               body: this panel repaints its whole body on every store write,
+               and a footer inside it would be discarded with it. -->
+          <div class="rail-sheet-foot" hidden></div>
           <div class="sheet-plugin-credit" data-sheet-plugin="hydrationNutrition">Hydration &amp; Nutrition plugin</div>
         </div>
       </div>
@@ -779,8 +798,36 @@ export class InspectorSlot {
       }
     }
 
+    // ── Panel-owned footer strip ──
+    // A registration may declare `footer: true` (the Hydration & Nutrition
+    // planner does). The strip is a sibling BELOW the scrollable body, so its
+    // actions are always visible and never overlay the cards — and it is handed
+    // to the panel as `props.footerEl` so the panel can repaint it on its own
+    // terms. A one-off HTML string at mount would go stale on the first store
+    // write, because this panel rebuilds its body (and any footer inside it) on
+    // every repaint.
+    let panelProps = props;
+    const footEl = c.querySelector('.rail-sheet-foot');
+    if (footEl) {
+      let wantsFoot = false;
+      try {
+        const reg = this.getPanel(panelId);
+        wantsFoot = !!(reg && reg.footer);
+      } catch (_) { wantsFoot = false; }
+      footEl.innerHTML = '';
+      if (wantsFoot) {
+        footEl.hidden = false;
+        panelProps = Object.assign({}, (props && typeof props === 'object') ? props : {});
+        panelProps.footerEl = footEl;
+      } else {
+        // A strip left over from the last panel would offer that panel's
+        // buttons over a surface that no longer exists.
+        footEl.hidden = true;
+      }
+    }
+
     const mountTarget = body || c;
-    panel.mount(mountTarget, props);
+    panel.mount(mountTarget, panelProps);
     // User request: every full-widget right panel says at the bottom which
     // plugin owns that widget (e.g. "Weather plugin" on ForecastFull). The
     // owning plugin comes from the canonical WidgetRegistry meta
@@ -1035,6 +1082,14 @@ export class InspectorSlot {
         body.innerHTML = '';
       } else {
         c.innerHTML = '';
+      }
+      // The panel-owned footer goes with the panel: its buttons are wired by the
+      // panel that wrote them, so leaving them behind would leave live-looking
+      // controls for a surface that has been torn down.
+      const foot = c.querySelector('.rail-sheet-foot');
+      if (foot) {
+        foot.innerHTML = '';
+        foot.hidden = true;
       }
     }
   }

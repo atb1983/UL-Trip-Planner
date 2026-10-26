@@ -3875,8 +3875,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(auto.html.indexOf('data-hnp-pack-mode') === -1,
       'and no mode control when the bridge cannot write it \u2014 a dead chip is worse than a label');
     t.assert(/class="hnp-pack-chip is-auto"/.test(auto.html), 'the label still states the mode');
-    t.assert(auto.section.indexOf('data-hnp-open-pack') !== -1,
-      'the section still offers the way to SEE the list it is a verdict about');
+    // The door is the SHEET's footer strip now, outside the card (user request:
+    // "almost anything related to the gear pack plugin is there in that footer"),
+    // so the panel is what answers for it.
+    t.assert(auto.html.indexOf('data-hnp-open-pack') !== -1,
+      'the panel still offers the way to SEE the list it is a verdict about');
     t.assert(seen[0] && seen[0].length === 2 && seen[0][0].name === 'Water Carry 1.0L',
       'the rows it shows reach the OWNER, never a local count');
 
@@ -4109,28 +4112,36 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       });
       const slot = mkSlot();
       api.mount(slot);
-      return packSec(slot._html);
+      // The section slice AND the panel's whole markup: the pack's own controls
+      // ("Add all to pack", "See My Gear Pack") moved to the SHEET's footer
+      // strip (user request), so the assertions about them read the panel, while
+      // the ones about the rows read the section.
+      return { section: packSec(slot._html), html: slot._html };
     };
 
     const done = mkStrip(3);
-    t.assert(done.indexOf('data-hnp-pack-sync="1"') === -1,
-      'a complete checklist offers no write (got ' + done.slice(0, 300) + ')');
-    t.assert(done.indexOf('hnp-pack-action') === -1 && done.indexOf('In your checklist') === -1,
+    t.assert(done.section.indexOf('data-hnp-pack-sync="1"') === -1,
+      'a complete checklist offers no write (got ' + done.section.slice(0, 300) + ')');
+    t.assert(done.section.indexOf('hnp-pack-action') === -1 && done.section.indexOf('In your checklist') === -1,
       'and no status pill restates the rows above it (user request: remove it)');
-    t.assert(/<div class="hnp-sec-acts"><button type="button" class="hnp-pack-open"/.test(done),
-      'the acts row holds the way into the checklist and nothing else');
+    // The door is the SHEET's now: one control in the footer strip, on every
+    // tab, instead of an acts row inside the card.
+    t.assert(/class="hnp-pack-open" data-hnp-open-pack="1"/.test(done.html),
+      'the way into the checklist is offered by the panel\u2019s footer strip');
+    t.assert(done.section.indexOf('hnp-sec-acts') === -1,
+      'and the section carries no acts row of its own any more');
     // …and the pill left no rule behind: a dead box in the cascade is the next
     // reader's puzzle.
     const css2 = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
     t.assert(css2.indexOf('hnp-pack-action') === -1,
       'the removed pill keeps no CSS rule behind it');
-    t.assert(done.indexOf('🎒') !== -1,
+    t.assert(done.html.indexOf('🎒') !== -1,
       'the way into the pack wears the backpack, not the clipboard (user request)');
-    t.assert(done.indexOf('Open checklist') === -1 && done.indexOf('🎒') !== -1 && done.indexOf('See My Gear Pack') !== -1,
+    t.assert(done.html.indexOf('Open checklist') === -1 && done.html.indexOf('🎒') !== -1 && done.html.indexOf('See My Gear Pack') !== -1,
       'and is named after where it goes — "See My Gear Pack"');
-    t.assert(done.indexOf('class="hnp-sec-note"') === -1,
+    t.assert(done.section.indexOf('class="hnp-sec-note"') === -1,
       'with no second sentence beside it — one statement, not two');
-    t.assert(done.indexOf('class="hnp-sec-cap"') === -1 && css2.indexOf('hnp-sec-cap') === -1,
+    t.assert(done.section.indexOf('class="hnp-sec-cap"') === -1 && css2.indexOf('hnp-sec-cap') === -1,
       'and the "Adjust before adding" caption is gone from both the markup and the cascade');
 
     // The write moved to the card FOOTER (user request: consolidate it with
@@ -4138,11 +4149,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // covers the picks and the plan's rows instead of two buttons over halves
     // of one checklist.
     const partial = mkStrip(1);
-    t.assert(partial.indexOf('data-hnp-pack-sync="1"') === -1,
+    t.assert(partial.section.indexOf('data-hnp-pack-sync="1"') === -1,
       'a partial checklist no longer offers its own second Add button');
-    t.assert(partial.indexOf('class="hnp-pack-action"') === -1,
+    t.assert(partial.section.indexOf('class="hnp-pack-action"') === -1,
       'so the section states only, and the footer owns the write');
-    t.assert(partial.indexOf('class="hnp-sec-note"') === -1,
+    t.assert(partial.section.indexOf('class="hnp-sec-note"') === -1,
       'and keeps no second sentence beside it \u2014 the rows state the gap');
   });
 
@@ -6358,6 +6369,60 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a tap the store cannot persist says so (got ' + JSON.stringify(toasts) + ')');
   });
 
+  tester.group('the shell\u2019s footer strip: one foot, repainted into the sheet\u2019s element', (t) => {
+    // The sheet hand-off (user request: "pinned to the bottom of the modal panel
+    // not inside the tabs") is a CONTRACT, and its failure mode is a duplicate:
+    // if a bare refresh() dropped the element, the body would draw a second
+    // foot while the strip still showed the first — two buttons per action.
+    const mkGear = () => {
+      const seam = function () { return { packed: 0, total: 4, pct: 0 }; };
+      seam.packableCount = function () { return { total: 4, remaining: 4 }; };
+      seam.packAll = function () { return { count: 4 }; };
+      seam.unpackAll = function () { return { changed: true }; };
+      seam.confirmState = function () { return { packedComplete: false }; };
+      return seam;
+    };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: mkGear(),
+      },
+    });
+    const strip = { _html: '', addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(strip, 'innerHTML', {
+      get() { return strip._html; },
+      set(v) { strip._html = String(v); },
+    });
+    const slot = mkSlot();
+    api.mount(slot, { footerEl: strip });
+    t.assert(strip._html.indexOf('hnp-gear-foot') !== -1,
+      'the panel paints the pack into the element the shell handed it');
+    t.assert(slot._html.indexOf('hnp-gear-foot') === -1,
+      'and draws no second copy at the end of its own body');
+
+    // A bare refresh (no props) must keep that element: it is the sheet's, and
+    // the panel has nothing else to paint into.
+    strip._html = '';
+    api.refresh(slot);
+    t.assert(strip._html.indexOf('hnp-gear-foot') !== -1,
+      'a refresh with no props repaints the SAME strip');
+    t.assert(slot._html.indexOf('hnp-gear-foot') === -1,
+      'instead of falling back to a foot inside the body (one action, one button)');
+
+    // Unmount empties it and forgets it: the strip outlives the panel.
+    api.unmount(slot);
+    t.assert(strip._html === '', 'unmounting empties the strip');
+    const reloaded = mkSlot();
+    api.mount(reloaded);
+    t.assert(strip._html === '', 'and a later mount without the shell hands over nothing to it');
+    t.assert(reloaded._html.indexOf('hnp-gear-foot') !== -1,
+      'the panel then keeps its foot at the end of its own body (a host with no sheet)');
+  });
+
   tester.group('the gear foot rides the planner on the Active Trip only', (t) => {
     // The pack's progress and its three bulk actions (user request), stated
     // where the plan that created half its rows already is. The bridge is the
@@ -6425,8 +6490,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'Pack All names how many rows it would write');
     t.assert(/data-hnp-gear-unpack-all disabled aria-disabled="true"/.test(at.html),
       'Unpack All stands down when nothing is packed');
-    t.assert(/data-hnp-gear-confirm aria-pressed="false">[^]*?Confirm gear packed \(0\/17\)/.test(at.html),
-      'and the confirm states the same pair the status does');
+    t.assert(/data-hnp-gear-confirm aria-pressed="false">[^]*?Confirm meals &amp; pack \(0\/17\)/.test(at.html),
+      'and on the Meals tab the confirm names the meals it also closes, with the pack\u2019s pair');
     t.assert(at.html.indexOf('role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"') !== -1,
       'the bar is a real progressbar with its value on it (no colour-only state)');
 
@@ -6454,11 +6519,20 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(done.calls.indexOf('unpackAll') !== -1,
       'Unpack All calls the pack\u2019s `unpackAll` seam (one list, both directions)');
 
-    // 6. No pack on the page → no foot at all. A row of dead controls would be
-    //    worse than the round trip this footer removes.
+    // 6. No pack PROGRESS on the page → no progress, no bulk writes, no confirm
+    //    (they all read that seam, and a row of dead controls is worse than no
+    //    row). The two actions that came here from the CARDS do read it:
+    //    "Add all to pack" writes through the pack's `addMealRow` bridge and the
+    //    door opens a panel, so they stay — this strip is their only home now,
+    //    and hiding them with the seam would delete two working actions.
     const noPack = mountWith({ noBridge: true });
-    t.assert(noPack.html.indexOf('hnp-gear-foot') === -1,
-      'a surface without the pack bridge renders no gear foot');
+    t.assert(noPack.html.indexOf('hnp-gf-track') === -1 && noPack.html.indexOf('data-hnp-gear-confirm') === -1
+      && noPack.html.indexOf('data-hnp-gear-pack-all') === -1,
+      'a surface without the pack bridge states no progress and offers no bulk write');
+    t.assert(noPack.html.indexOf('hnp-gear-foot') !== -1
+      && noPack.html.indexOf('data-hnp-pack-all="1"') !== -1
+      && noPack.html.indexOf('data-hnp-open-pack') !== -1,
+      'but still carries the meals write and the checkpoint door it moved here');
 
     // 7. PINNED (user request: "this should be pinned to the bottom of the modal
     //    panel not inside the tabs … so it is always visible"). Two halves: it
@@ -6480,9 +6554,24 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the panel fills the sheet body, which is what that auto margin resolves against');
     // 8. ONE ROW where the width is there (user request: "try to make all the
     //    components in 1 row").
+    // …on the SHEET, where the foot actually renders in production, the strip
+    // itself is the row (it is a sibling of `.hnp`, so the container query
+    // cannot reach it).
+    const stripRow = (/\.rail-sheet-foot \.hnp-gear-foot\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
+    t.assert(/display:flex/.test(stripRow) && /flex-direction:row/.test(stripRow),
+      'the sheet\u2019s footer strip lays the foot out as ONE row (got "' + stripRow.slice(0, 90) + '")');
+    t.assert(/\.rail-sheet-foot \.hnp-gf-top\{display:contents\}/.test(cssSrc)
+      && /\.rail-sheet-foot \.hnp-gf-actions\{flex:0 1 auto/.test(cssSrc)
+      && /\.rail-sheet-foot \.hnp-gf-confirm-wrap\{flex:0 0 auto/.test(cssSrc),
+      'and the status, the actions and the confirm are items of that row, not rows of their own');
+    // …while the actions may shrink and wrap INSIDE themselves on the 480px
+    // rail: seven controls do not share one line there, and a `nowrap` cluster
+    // 494px wide in a 479px strip is a sideways scrollbar.
+    t.assert(/\.rail-sheet-foot \.hnp-gf-actions\{[^}]*flex-wrap:wrap/.test(cssSrc),
+      'the action cluster wraps within itself rather than overflowing a narrow strip');
     const oneRow = (/@container hnp \(min-width:760px\)\{([\s\S]*?)\n\}/.exec(cssSrc) || ['', ''])[1];
     t.assert(/\.hnp-gear-foot\{flex-direction:row/.test(oneRow),
-      'a wide sheet lays the foot out as ONE row');
+      'a wide IN-PANEL host lays the foot out as ONE row too');
     t.assert(/\.hnp-gf-status\{flex:0 0 auto\}/.test(oneRow)
       && /\.hnp-gf-track\{flex:1 1 90px/.test(oneRow)
       && /\.hnp-gf-btn\{flex:0 0 auto/.test(oneRow)

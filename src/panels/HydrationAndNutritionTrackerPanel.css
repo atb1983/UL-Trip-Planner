@@ -985,6 +985,36 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-gf-confirm:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-gf-confirm.is-done{background:rgba(52,211,153,.26);border-color:rgba(52,211,153,.75)}
 .hnp-gf-sub{color:var(--text-tertiary,#64748b);font-size:10px;line-height:1.45}
+/* Inside the SHEET's footer strip the foot is not a card any more: the strip is
+   the frame (Shell.html: .rail-sheet-foot, its own border, background and
+   padding), so the foot drops the pinned card chrome it carries when it has to
+   live at the end of the panel body on a host without a sheet.
+
+   It is also ONE ROW here (user request: "try to make all the components in
+   1 row"): status → the bar that measures it → Pack All → Unpack All → the
+   meals write → the checklist door → Confirm, left to right. The strip is a
+   sibling of `.hnp`, so the container query below cannot reach it — these rules
+   are keyed on the strip itself. `flex-wrap` is the honest fallback for the
+   480px rail, where seven items cannot share one line without breaking the 44px
+   touch floor (AGENTS.md §5.2); the fullscreen planner is where the row fits. */
+.rail-sheet-foot .hnp-gear-foot{position:static;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:8px;margin:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.rail-sheet-foot .hnp-gf-top{display:contents}
+.rail-sheet-foot .hnp-gf-status{flex:0 0 auto;white-space:nowrap}
+.rail-sheet-foot .hnp-gf-track{flex:1 1 70px;min-width:40px}
+.rail-sheet-foot .hnp-gf-actions{flex:0 1 auto;flex-wrap:wrap;gap:6px;min-width:0}
+.rail-sheet-foot .hnp-gf-btn{flex:0 0 auto;padding:8px 10px}
+/* The two controls that moved here from the cards were 30–38px tall inside a
+   card footer; in the strip every control is a thumb target (AGENTS.md §5.2). */
+.rail-sheet-foot .hnp-gear-foot .hnp-btn,
+.rail-sheet-foot .hnp-gear-foot .hnp-pack-open{flex:0 0 auto;min-height:44px;margin:0;padding:8px 12px;white-space:nowrap}
+.rail-sheet-foot .hnp-gf-confirm-wrap{flex:0 0 auto;flex-direction:row;align-items:center}
+.rail-sheet-foot .hnp-gf-confirm{width:auto;padding:9px 12px;white-space:nowrap}
+/* The sentence under the confirm explains the gesture once, where the gesture
+   is; in the strip it would be an eighth item in a row that is full. */
+.rail-sheet-foot .hnp-gf-sub{display:none}
+/* The other tabs' fact line rides the same row, before the pack's status. */
+.hnp-gf-summary{font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);margin:0 0 6px}
+.rail-sheet-foot .hnp-gf-summary{flex:0 0 auto;margin:0;white-space:nowrap}
 /* Below a phone's width the two glyphs stop paying for themselves: the label is
    the accessible name and the badge is the count, so the glyph is what goes
    (same trade the gear pack's own foot makes at 560px). */

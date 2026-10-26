@@ -996,6 +996,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.gearUnpackAllTitle': 'Unpack all {n} packed',
     'panel.hydrationNutrition.gearEmptyTitle': 'Add gear in Edit Pack to pack a list first',
     'panel.hydrationNutrition.gearConfirm': 'Confirm gear packed ({packed}/{total})',
+    // The same action named for the Meals tab, where it closes the food as well
+    // (user request: "the green CTA confirm gear packed could be adapted to that
+    // tab. in this case Confirm meals or something like that").
+    'panel.hydrationNutrition.gearConfirmMeals': 'Confirm meals & pack ({packed}/{total})',
+    // The sheet footer's other tabs: a fact, never a second control.
+    'panel.hydrationNutrition.footShopSummary': '{toBuy} to buy · {owned} already owned',
+    'panel.hydrationNutrition.footConsumeSummary': '{logged} of {total} logged today',
     'panel.hydrationNutrition.gearConfirmed': 'Gear packed',
     'panel.hydrationNutrition.gearFootSub': 'Locks in your checklist and unlocks Start Trip.',
     'panel.hydrationNutrition.gearPackAllToast': '{n} checklist item(s) packed.',
@@ -9157,6 +9164,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.gearUnpackAllTitle': 'Desempacar los {n} empacados',
     'panel.hydrationNutrition.gearEmptyTitle': 'Añade equipo en Editar mochila para empacar una lista',
     'panel.hydrationNutrition.gearConfirm': 'Confirmar equipo empacado ({packed}/{total})',
+    'panel.hydrationNutrition.gearConfirmMeals': 'Confirmar comidas y equipo ({packed}/{total})',
+    'panel.hydrationNutrition.footShopSummary': '{toBuy} por comprar · {owned} ya en casa',
+    'panel.hydrationNutrition.footConsumeSummary': '{logged} de {total} registrados hoy',
     'panel.hydrationNutrition.gearConfirmed': 'Equipo empacado',
     'panel.hydrationNutrition.gearFootSub': 'Fija tu checklist y desbloquea Iniciar viaje.',
     'panel.hydrationNutrition.gearPackAllToast': '{n} elemento(s) de la checklist empacados.',

@@ -5724,6 +5724,52 @@ async function runTests() {
     i.mountPanel('preferences');
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
     t.assert(credit === null, 'panels without a declared plugin owner render no footer');
+
+    // ── Panel-owned footer strip ────────────────────────────────────────────
+    // User request: the planner's gear-pack actions must sit at the bottom of
+    // the OUTER panel, always visible, not inside the scrolled body or a tab.
+    // The shell owns that element (it is a sibling BELOW .rail-sheet-body) and
+    // hands it over as `props.footerEl`, so the panel can repaint it on its own
+    // terms — a string passed once at mount would go stale on the first store
+    // write, and the panel rebuilds its whole body on every one of those.
+    let handedOver = null;
+    i.registerPanel('footer-panel', {
+      footer: true,
+      mount: function (el, props) { handedOver = props && props.footerEl; },
+      unmount: function () {}
+    });
+    t.assert(i.mountPanel('footer-panel') === true, 'a panel declaring footer:true mounts');
+    const strip = inspEl.querySelector && inspEl.querySelector('.rail-sheet-foot');
+    t.assert(strip !== null, 'the sheet grows a .rail-sheet-foot for it');
+    const stripBody = inspEl.querySelector && inspEl.querySelector('.rail-sheet-body');
+    t.assert(strip && stripBody && strip.parentNode === stripBody.parentNode,
+      'the strip is a SIBLING of the scrollable body (so it never scrolls away)');
+    t.assert(strip && stripBody && strip.parentNode !== stripBody,
+      'and never lives inside it');
+    t.assert(!!handedOver && handedOver === strip, 'the panel is handed that element as props.footerEl');
+    t.assert(strip && strip.hidden === false, 'and it is shown for a panel that asked for it');
+
+    // A panel that did NOT ask must not inherit the previous one's controls: the
+    // strip is emptied and hidden, or its buttons would act on a dead surface.
+    strip.innerHTML = '<button type="button">stale</button>';
+    i.mountPanel('footer-panel'); // remount the owner: it starts from an empty strip
+    t.assert(strip.innerHTML === '', 'a remount clears the strip before the panel paints it');
+    let sawFooter = 'unset';
+    i.registerPanel('no-footer-panel', {
+      mount: function (el, props) { sawFooter = props && props.footerEl ? 'handed' : 'none'; },
+      unmount: function () {}
+    });
+    i.mountPanel('no-footer-panel');
+    t.assert(sawFooter === 'none', 'a panel without the flag is handed no strip');
+    t.assert(strip.hidden === true && strip.innerHTML === '',
+      'and the strip is hidden and empty while it is mounted');
+
+    // Closing the sheet takes the strip with the panel.
+    i.mountPanel('footer-panel');
+    strip.innerHTML = '<button type="button">live</button>';
+    i.unmountCurrent();
+    t.assert(strip.innerHTML === '' && strip.hidden === true,
+      'unmounting the panel empties and hides its strip (no live button for a gone surface)');
   });
 
   // ─── 26b. InspectorSlot: openSubPanel / closeSubPanel (nested overlay) ──

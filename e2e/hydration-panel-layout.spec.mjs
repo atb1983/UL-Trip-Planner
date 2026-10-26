@@ -742,9 +742,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(packBtn).toHaveText(/Add to pack/);
     await expect(packBtn).not.toHaveClass(/is-packed/);
 
-    // …and the picks card packs them all in one press (the details pane used to
-    // be the only way to add a meal).
-    await page.locator('.hnp-card--chosen [data-hnp-pack-all]').click();
+    // …and the SHEET's footer strip packs them all in one press (the details
+    // pane used to be the only way to add a meal; the button left the picks card
+    // for the footer — user request: "almost anything related to the gear pack
+    // plugin is there in that footer").
+    await page.locator('.rail-sheet-foot [data-hnp-pack-all]').click();
     const afterBulk = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
     expect(afterBulk[name], 'Add all to pack puts the picked meal back').toBe(false);
     await expect(packBtn).toHaveText(/In pack/);
@@ -1543,5 +1545,111 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       return el ? el.textContent.trim() : '';
     });
     expect(panelPct).toContain(cardPct + '%');
+  });
+
+  test('the gear foot is the SHEET footer: outside the scroller, on every tab, one row', async ({ page }) => {
+    // User request: "this should be pinned to the bottom of the modal panel not
+    // inside the tabs. the whole outer container (full modal panel) so it is
+    // always visible. also try to make all the components in 1 row." A unit
+    // test can only prove the markup lands somewhere; the pin and the row are
+    // geometry, so they are measured on the rendered sheet.
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanelOnTrip(page);
+
+    const foot = page.locator('.rail-sheet-foot');
+    await expect(foot, 'the sheet grows a footer strip for this panel').toBeVisible();
+    await expect(foot.locator('.hnp-gear-foot'), 'and the panel paints the pack into it').toHaveCount(1);
+    await expect(page.locator('.rail-sheet-body .hnp-gear-foot'),
+      'the foot is NOT inside the scroller (nothing scrolls under it, and no tab owns it)').toHaveCount(0);
+    await expect(page.locator('[data-hnp-tabpanel] .hnp-gear-foot'),
+      'and no tabpanel contains a copy').toHaveCount(0);
+
+    // ONE ROW: every item of the foot shares a centre line (the row is
+    // `align-items: center`, so a 7px bar and a 44px button on the same row have
+    // different tops by design — the centre is what tells the row apart from a
+    // stack). The status is a grandchild by `display: contents`, so it is read
+    // through that wrapper rather than through `children`.
+    const geometry = await page.evaluate(() => {
+      const strip = document.querySelector('.rail-sheet-foot');
+      const footEl = strip.querySelector('.hnp-gear-foot');
+      const boxes = [];
+      footEl.querySelectorAll(':scope > *, .hnp-gf-top > *').forEach((el) => {
+        const b = el.getBoundingClientRect();
+        if (b.height > 0 && b.width > 0) boxes.push(b);
+      });
+      const items = boxes.map((b) => ({
+        top: Math.round(b.top), centre: Math.round(b.top + b.height / 2), h: Math.round(b.height), w: Math.round(b.width),
+      }));
+      const panel = document.querySelector('.rail-sheet-panel');
+      return {
+        items,
+        strip: strip.getBoundingClientRect ? (() => { const b = strip.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height), w: Math.round(b.width) }; })() : null,
+        panel: panel ? (() => { const b = panel.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), w: Math.round(b.width) }; })() : null,
+        overflow: strip.scrollWidth - strip.clientWidth,
+        bodyScrolls: (() => { const b = document.querySelector('.rail-sheet-body'); return !!b && b.scrollHeight > b.clientHeight + 20; })(),
+      };
+    });
+    expect(geometry.items.length, 'the strip holds the pack\u2019s controls').toBeGreaterThanOrEqual(3);
+    const centres = geometry.items.map((i) => i.centre);
+    expect(Math.max.apply(null, centres) - Math.min.apply(null, centres),
+      'all of the foot\u2019s items sit on ONE row (centres: '
+      + JSON.stringify(geometry.items) + ')').toBeLessThanOrEqual(4);
+    const buttonFloor = await page.evaluate(() => Array.from(
+      document.querySelectorAll('.rail-sheet-foot .hnp-gear-foot button'))
+      .map((b) => Math.round(b.getBoundingClientRect().height)));
+    expect(buttonFloor.length, 'the row holds the pack\u2019s buttons').toBeGreaterThanOrEqual(4);
+    expect(Math.min.apply(null, buttonFloor), 'and every one of them keeps the 44px floor (got '
+      + JSON.stringify(buttonFloor) + ')').toBeGreaterThanOrEqual(43.5);
+    expect(geometry.overflow, 'and the row fits the strip (no sideways scroll)').toBeLessThanOrEqual(1);
+    // It is the BOTTOM of the outer panel, not of the scroll area: the strip's
+    // bottom edge is the panel's, less only the plugin credit line under it
+    // (one small line, 48px with its padding).
+    expect(geometry.panel.bottom - geometry.strip.bottom,
+      'the strip sits at the panel\u2019s bottom edge').toBeLessThanOrEqual(70);
+    expect(geometry.strip.bottom, 'and under the sheet body, not inside it').toBeGreaterThan(
+      await page.evaluate(() => Math.round(document.querySelector('.rail-sheet-body').getBoundingClientRect().bottom)));
+
+    // Always visible: scrolling the cards to the end does not move it.
+    if (geometry.bodyScrolls) {
+      const before = geometry.strip.top;
+      await page.evaluate(() => {
+        const b = document.querySelector('.rail-sheet-body');
+        b.scrollTop = b.scrollHeight;
+      });
+      await page.waitForTimeout(150);
+      const after = await page.evaluate(() => Math.round(document.querySelector('.rail-sheet-foot').getBoundingClientRect().top));
+      expect(after, 'the strip does not scroll with the body').toBe(before);
+    }
+
+    // The TAB changes its contents, never its presence or its place.
+    const shopTab = page.locator('[data-hnp-tab="shop"]').first();
+    if (await shopTab.count()) {
+      await shopTab.click();
+      await page.waitForTimeout(250);
+      await expect(foot, 'the strip is still there on Shopping').toBeVisible();
+      await expect(foot.locator('.hnp-gf-summary'), 'and states what Shopping left to buy').toHaveCount(1);
+      const shopSpread = await page.evaluate(() => {
+        const boxes = [];
+        document.querySelectorAll('.rail-sheet-foot .hnp-gear-foot > *, .rail-sheet-foot .hnp-gf-top > *').forEach((el) => {
+          const b = el.getBoundingClientRect();
+          if (b.height > 0 && b.width > 0) boxes.push(b.top + b.height / 2);
+        });
+        return Math.round(Math.max.apply(null, boxes) - Math.min.apply(null, boxes));
+      });
+      expect(shopSpread, 'Shopping\u2019s strip is still ONE row').toBeLessThanOrEqual(4);
+      await page.locator('[data-hnp-tab="plan"]').first().click();
+      await page.waitForTimeout(250);
+    }
+
+    // Closing the panel takes its strip with it: a live button for a surface
+    // that is gone is worse than no button.
+    await page.locator('.rail-sheet-close').click();
+    await page.waitForTimeout(500);
+    const left = await page.evaluate(() => {
+      const strip = document.querySelector('.rail-sheet-foot');
+      return strip ? { hidden: strip.hasAttribute('hidden'), empty: !strip.querySelector('.hnp-gear-foot') } : null;
+    });
+    expect(left && (left.hidden || left.empty), 'the strip is emptied and hidden with the panel (got '
+      + JSON.stringify(left) + ')').toBe(true);
   });
 });

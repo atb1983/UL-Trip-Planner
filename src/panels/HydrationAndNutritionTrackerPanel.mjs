@@ -87,6 +87,13 @@
   // the pane is closed.
   var _selectedMealId = null;
   var _LAST_MEAL_KEY = 'td_hnp_last_meal';
+  // The SHEET's footer strip, when the shell mounted this panel with one
+  // (`props.footerEl`, from a registration's `footer: true`). It is a sibling
+  // BELOW `.rail-sheet-body`, so its controls never scroll away and never
+  // overlay the cards (user request). Null on a host without a sheet — the panel
+  // then keeps its foot at the end of its own body, which is what the unit
+  // suites and a pre-rendered page see.
+  var _sheetFootEl = null;
   // Which tab is showing (session only, like the library toolbar): the panel is
   // two jobs — plan and shop — and the last one read is the one to reopen on.
   var _activeTab = 'plan';
@@ -3600,13 +3607,18 @@
     return out;
   }
 
-  function _chosenFootHtml(plan) {
+  /**
+   * "Add all to pack" — the meals → pack write, as ONE builder.
+   *
+   * It used to live in the picks card's footer. It now lives in the sheet's
+   * footer strip (user request: "we could move that button [to the footer] …
+   * almost anything related to the gear pack plugin is there"), because it acts
+   * on the PACK rather than on the list beside it. The card keeps "Reset",
+   * which is the one action that is about the picks themselves — and there is
+   * exactly ONE button for this write, never one in each place.
+   */
+  function _packAllButtonHtml() {
     var h = '';
-    // Always visible footer: Reset always; Add all to pack shown too — greyed
-    // out (disabled) when there are no picked meals or no pack to write to,
-    // instead of being hidden. NOT on the dashboard, where there is no pack to
-    // speak of (see `_packAvailable`): a disabled pack button there would name a
-    // checklist the sandbox does not have.
     var _packAllEnabled = (_tripMealCount() > 0 && _packAvailable());
     if (_packAllEnabled) {
         // The label STATES the state: with every picked meal already in the
@@ -3651,11 +3663,17 @@
           _esc(_t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
         '</button>';
     }
-    h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
-      '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
-    '</button>';
-    // No actions, no strip: an empty footer would still draw its top border.
-    return h ? '<div class="hnp-chosen-foot">' + h + '</div>' : '';
+    return h;
+  }
+
+  function _chosenFootHtml(plan) {
+    // The pack write left this card for the sheet's footer strip (see
+    // `_packAllButtonHtml`). What stays is the one action about the picks
+    // themselves: emptying them.
+    return '<div class="hnp-chosen-foot">'
+      + '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">'
+      + '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset'))
+      + '</button></div>';
   }
 
   /**
@@ -4716,7 +4734,9 @@ function _packOpenHtml() {
             + '<span class="hnp-sec-count">' + simRows.length + '</span>'
             + '</div>'
             + _packRowsHtml(simRows, simManual, !simManual, simManual)
-            + '<div class="hnp-sec-acts">' + _packOpenHtml() + '</div>'
+            // The "See My Gear Pack" door moved to the sheet's footer strip
+            // (user request): the strip is on screen on every tab, so the card
+            // does not need to repeat it.
             + '</div>',
           auto: _packMode() !== 'MANUAL',
           canFlip: !!(simBridge && typeof simBridge.setPlanMode === 'function'),
@@ -4774,7 +4794,9 @@ function _packOpenHtml() {
       // not after the press ("open checklist"): the section head already says
       // "Carried with the pack", so the backpack icon and two words are the
       // whole vocabulary this strip needs (user request).
-      var openHtml = _packOpenHtml();
+      // The "See My Gear Pack" door lives in the sheet's footer strip now —
+      // `openHtml` stays empty so the card below renders no second door.
+      var openHtml = '';
       // ONE card, two sections: the meals, then the consumables the pack
       // carries alongside them (user: "let's consolidate the gear pack sync and
       // the on this trip … we just need a section so we separate them from the
@@ -5503,7 +5525,10 @@ function _packOpenHtml() {
     // ORDER MATTERS at the end of the panel: the gear-pack footer is pinned to
     // the bottom of the sheet, so it is the LAST child — anything after it
     // would scroll under a bar that never moves.
-    return h + _fileInputsHtml() + _footHtml(slot, chosen, hasTrip) + _gearFootHtml();
+    // When the shell handed us a footer strip (`props.footerEl`, the mount path
+    // the sheet uses), the strip IS that foot: painting a second copy at the end
+    // of the body would give every one of its controls a twin.
+    return h + _fileInputsHtml() + _footHtml(slot, chosen, hasTrip) + (_sheetFootEl ? '' : _gearFootHtml());
   }
 
   /**
@@ -5655,11 +5680,33 @@ function _packOpenHtml() {
     // `_hasTrip()` is the panel's own answer to the question the foot depends
     // on, and it already excludes the dashboard's sandbox (`_dashboardSurface`),
     // which is exactly the surface the foot must not appear on.
-    if (!_hasTrip()) return '';
-    // A pack is only people-facing when the page carries its seam; without it
-    // the same footer would be a row of dead controls.
+    // NO TRIP: the pack still has a DOOR (the checklist exists whether or not a
+    // trip does), so the strip states exactly that and nothing else — no
+    // progress it cannot measure and no confirm to give. The dashboard is the
+    // one exception: it is the simulator, where "the pack" means nothing.
+    if (!_hasTrip()) {
+      if (_dashboardSurface() || !_packAvailable()) return '';
+      var doorOnly = _packOpenHtml();
+      if (!doorOnly) return '';
+      return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
+        + '<div class="hnp-gf-actions">' + doorOnly + '</div>'
+        + '</footer>';
+    }
+    // The PROGRESS, the two bulk writes and the confirm all read the pack's own
+    // seam, so without it there is no state to state. The two controls that came
+    // here from the cards — the meals → pack write and the door into the
+    // checklist — do NOT read it (`_packAllButtonHtml` writes through
+    // `_packBridge().addMealRow`, the door opens a panel), and this strip is
+    // their only home now: dropping them with the seam would delete actions
+    // that still work.
     var seam = _gearSeam();
-    if (!seam) return '';
+    if (!seam) {
+      var noSeamActions = _packAllButtonHtml() + (_packAvailable() ? _packOpenHtml() : '');
+      if (!noSeamActions) return '';
+      return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
+        + '<div class="hnp-gf-actions">' + noSeamActions + '</div>'
+        + '</footer>';
+    }
     // The COUNTS describe the list `packAll` would write — not the gear
     // universe — so the sentence, the two badges and the press cannot disagree
     // (the gear weight card learned this the hard way: "21 remaining" over a
@@ -5696,12 +5743,51 @@ function _packOpenHtml() {
     var packAllTitle = _t('panel.hydrationNutrition.gearPackAllTitle', 'Pack all {n} remaining').replace('{n}', String(remaining));
     var unpackAllTitle = _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Unpack all {n} packed').replace('{n}', String(packed));
     var emptyTitle = _t('panel.hydrationNutrition.gearEmptyTitle', 'Add gear in Edit Pack to pack a list first');
+    // The CTA follows the TAB (user request: "the green CTA confirm gear packed
+    // could be adapted to that tab. in this case Confirm meals or something like
+    // that"). It is the SAME action either way — it sets `packedComplete` and
+    // unlocks Start Trip — so the Meals tab names both jobs it closes rather
+    // than claiming to be a meals-only confirmation.
+    var tab = _activeTab || 'plan';
     var confirmTxt = confirmed
       ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
-      : _t('panel.hydrationNutrition.gearConfirm', 'Confirm gear packed ({packed}/{total})')
+      : (tab === 'plan'
+          ? _t('panel.hydrationNutrition.gearConfirmMeals', 'Confirm meals & pack ({packed}/{total})')
+          : _t('panel.hydrationNutrition.gearConfirm', 'Confirm gear packed ({packed}/{total})'))
           .replace('{packed}', String(packed))
           .replace('{total}', String(total));
+    // The OTHER tab's subject, said in the same strip (user request: the panel
+    // "has a visible footer regardless of the tab selected"). Shopping states
+    // what is left to buy and what the shelf already covers; the Consumption tab
+    // states the day's progress. Both are FACTS pulled from the card's own
+    // helpers — no second calculation, and no second control for an action the
+    // card already owns.
+    var summary = '';
+    if (tab === 'shop') {
+      try {
+        var items = _shopItems(_meals() ? _meals().getSelection(_tripKey()) : {});
+        var ownedBag = _meals() ? _meals().getPantry(_tripKey()) : {};
+        var toBuy = _countToBuy(items, ownedBag).toBuy;
+        var ownedN = Math.max(0, (items || []).length - toBuy);
+        summary = _t('panel.hydrationNutrition.footShopSummary', '{toBuy} to buy · {owned} already owned')
+          .replace('{toBuy}', String(toBuy))
+          .replace('{owned}', String(ownedN));
+      } catch (_) { summary = ''; }
+    } else if (tab === 'consume') {
+      try {
+        var cStore = _consumeStore();
+        var cDay = _consumeDateIso();
+        var cItems = _consumeItems(cDay) || [];
+        var cState = cStore ? (cStore.getConsumption(cDay) || {}) : {};
+        var logged = 0;
+        for (var ci = 0; ci < cItems.length; ci++) if (cState[cItems[ci].name] === true) logged++;
+        summary = _t('panel.hydrationNutrition.footConsumeSummary', '{logged} of {total} logged today')
+          .replace('{logged}', String(logged))
+          .replace('{total}', String(cItems.length));
+      } catch (_) { summary = ''; }
+    }
     return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
+      + (summary ? '<div class="hnp-gf-summary">' + _esc(summary) + '</div>' : '')
       + '<div class="hnp-gf-top">'
         + '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">\uD83C\uDF92</span>' + _esc(statusTxt) + '</span>'
       + '</div>'
@@ -5717,6 +5803,12 @@ function _packOpenHtml() {
           + (packed > 0 ? ' title="' + _esc(unpackAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
           + '<span class="hnp-gf-btn-ico" aria-hidden="true">\uD83D\uDCE4</span><span class="hnp-gf-btn-lbl">' + _esc(unpackAllTxt) + '</span>'
           + '<span class="hnp-gf-badge" aria-hidden="true">' + packed + '</span></button>'
+        // The two controls that were on the CARDS until now: the meals → pack
+        // write and the door into the checklist. They belong beside the pack's
+        // own state, which is what this strip is, and they leave their old
+        // homes (never both — one action, one button).
+        + _packAllButtonHtml()
+        + _packOpenHtml()
       + '</div>'
       + '<div class="hnp-gf-confirm-wrap">'
         + '<button type="button" class="hnp-gf-confirm' + (confirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
@@ -5724,6 +5816,20 @@ function _packOpenHtml() {
         + '<div class="hnp-gf-sub">' + _esc(_t('panel.hydrationNutrition.gearFootSub', 'Locks in your checklist and unlocks Start Trip.')) + '</div>'
       + '</div>'
       + '</footer>';
+  }
+
+  /**
+   * Paint the sheet's footer strip for the CURRENT tab.
+   *
+   * The strip is a sibling of the scrollable body, so it outlives every body
+   * repaint — which is exactly why the panel writes its markup INTO it rather
+   * than handing a string over at mount. Called after the first paint, after
+   * every `refresh()` and on every tab change, so the three surfaces (Meals,
+   * Shopping, Consumption) can never show another tab's actions.
+   */
+  function _paintSheetFoot() {
+    if (!_sheetFootEl) return;
+    try { _sheetFootEl.innerHTML = _gearFootHtml(); } catch (_) { /* chrome is best-effort */ }
   }
 
   function _footHtml(slot, chosen, hasTrip) {
@@ -6397,6 +6503,15 @@ function _packOpenHtml() {
 
   function mount(slotEl, props) {
     if (!slotEl) return false;
+    // The strip is the shell's, so it survives this panel's body repaints; we
+    // hold the element and repaint INTO it (never a string handed over once).
+    // An EXPLICIT props object decides — `null` in it means "no strip on this
+    // host". A bare `refresh()` (InspectorSlot.refreshActive with no props)
+    // keeps the element it already has: dropping it would repaint a SECOND foot
+    // at the end of the body while the strip still showed the first.
+    if (props && typeof props === 'object') {
+      _sheetFootEl = (props.footerEl && typeof props.footerEl === 'object') ? props.footerEl : null;
+    }
     // A mount on a node that is ALREADY wired must not stack a second set of
     // listeners: `refresh` below is this same function, and the shell calls it
     // on a live slot. Two delegated click handlers run every press twice — a
@@ -6422,6 +6537,9 @@ function _packOpenHtml() {
     }
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
+    // …and the sheet's strip, which is NOT in that markup (it is a sibling of
+    // the scrollable body, so the shell owns the element and we own its content).
+    _paintSheetFoot();
     // Which surface this opens on is the CALLER'S decision, not the panel's
     // (AGENTS.md §4.4 — the shell owns chrome). The dashboard rail mounts it in
     // the right column, exactly like the Gear Closet (user request: "if we are
@@ -6510,6 +6628,9 @@ function _packOpenHtml() {
       for (var j = 0; j < panels.length; j++) {
         panels[j].hidden = panels[j].getAttribute('data-hnp-tabpanel') !== _activeTab;
       }
+      // The footer follows the TAB, not the panel: Meals states the pack's
+      // actions, Shopping its own totals, Consumption the day's progress.
+      _paintSheetFoot();
       if (focusBtn && typeof focusBtn.focus === 'function') focusBtn.focus();
     };
 
@@ -6530,6 +6651,9 @@ function _packOpenHtml() {
         }
       }
       root.innerHTML = _bodyHtml(slotEl);
+      // The strip is outside this body, so it is painted separately — a repaint
+      // that skipped it would leave the previous tab's actions over this one.
+      _paintSheetFoot();
       // The plan's search + source mode are re-applied by `_bodyHtml` itself
       // (`_slotsHtml` reads both), so a repaint keeps the list filtered under
       // the box that still shows the query — no second pass needed.
@@ -7782,6 +7906,12 @@ function _packOpenHtml() {
       applyTab(order[i], next);
     };
     slotEl.addEventListener('click', onClick);
+    // The sheet's footer strip is OUTSIDE this slot, so the same delegated
+    // handler is bound to it: one implementation of every press (pack All,
+    // unpack All, add-to-pack, open-pack, confirm), two hosts.
+    if (_sheetFootEl && typeof _sheetFootEl.addEventListener === 'function') {
+      _sheetFootEl.addEventListener('click', onClick);
+    }
     slotEl.addEventListener('change', onChange);
     slotEl.addEventListener('input', onInput);
     slotEl.addEventListener('keydown', onKey);
@@ -7828,6 +7958,9 @@ function _packOpenHtml() {
 
     slotEl.__hnpCleanup = function () {
       slotEl.removeEventListener('click', onClick);
+      if (_sheetFootEl && typeof _sheetFootEl.removeEventListener === 'function') {
+        _sheetFootEl.removeEventListener('click', onClick);
+      }
       slotEl.removeEventListener('change', onChange);
       slotEl.removeEventListener('input', onInput);
       slotEl.removeEventListener('keydown', onKey);
@@ -7865,6 +7998,13 @@ function _packOpenHtml() {
         insp.closeSubPanel();
       }
     } catch (_) { /* the shell may already have removed the overlay */ }
+    // The strip belongs to the sheet, so it is emptied here as well: the shell
+    // also clears it on the next mount, and neither pass can leave a live
+    // button wired to a panel that is gone.
+    if (_sheetFootEl && typeof _sheetFootEl === 'object') {
+      try { _sheetFootEl.innerHTML = ''; } catch (_) { /* the shell may own it */ }
+    }
+    _sheetFootEl = null;
     if (!slotEl) return;
     if (typeof slotEl.__hnpCleanup === 'function') slotEl.__hnpCleanup();
     slotEl.innerHTML = '';
