@@ -950,6 +950,17 @@ tester.group('a picked row states whether its ingredients are already on the she
     'and the tick is drawn OVER the cart, not pasted beside it as a second emoji');
   t.assert(full.indexOf('All in your cupboard') !== -1,
     'and the row states the same words the idea chip uses');
+  // The dot is a 14×14 BOX, so its rule must never reach a row. When it did,
+  // the "Carried with the pack" rows wore `hnp-row-ready` as a modifier and
+  // the whole block collapsed to 14px tall (user report: "the layout seems
+  // broken"). Scoping every `.hnp-row-ready` rule to `span` is what makes that
+  // mistake unshippable, so the selector itself is asserted — not just today's
+  // markup.
+  const bareReadyRules = readyCss.match(/(^|[,{}])\s*\.hnp-row-ready/g) || [];
+  t.assert(bareReadyRules.length === 0,
+    'every `.hnp-row-ready` rule is scoped to the dot element (`span.`), so a row can never inherit its 14px box (found ' + bareReadyRules.length + ' unscoped)');
+  t.assert(/span\.hnp-row-ready\{/.test(readyCss),
+    'and the dot\u2019s own geometry is declared on `span.hnp-row-ready`');
 
   const short = pickRows({ 'rolled oats': true });
   t.assert(/class="hnp-row-ready"/.test(short) && short.indexOf('hnp-row-ready is-ready') === -1,
@@ -3833,7 +3844,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // short \u2014 the meals\u2019 own note says so \u2014 it just is not listed twice.
     t.assert(auto.section.indexOf('Food Rations') === -1,
       'and leaving the aggregate Food Rations row to the meals section');
-    t.assert(/class="hnp-row hnp-row--pack hnp-row-ready is-auto"/.test(auto.section) && /class="hnp-row-name">Water Carry</.test(auto.section),
+    t.assert(/class="hnp-row hnp-row--pack is-auto"/.test(auto.section) && /class="hnp-row-name">Water Carry</.test(auto.section),
       'as `.hnp-row` rows: icon, name, then the amount in the acts slot \u2014 the same anatomy as a pick');
     t.assert(/class="hnp-pack-adj-val">1\.0 L</.test(auto.section),
       'with the plan\u2019s amount stated beside the name (got ' + auto.section.slice(0, 600) + ')');
@@ -3985,13 +3996,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and each head says which rows follow it');
     // The rows themselves: same frame, same icon · name · acts order.
     const pickAt = html.indexOf('class="hnp-row hnp-row--pick');
-    const rowAt = html.indexOf('class="hnp-row hnp-row--pack hnp-row-ready"');
+    const rowAt = html.indexOf('class="hnp-row hnp-row--pack"');
     t.assert(pickAt !== -1 && rowAt > pickAt,
       'the consumable rows are `.hnp-row` rows like the picks above them');
     // The name cell carries the row's WEIGHT beside its label (user request:
     // "the What this trip carries weights"), so the anatomy is icon · name(+weight)
     // · acts and nothing else is nested differently.
-    t.assert(/class="hnp-row hnp-row--pack hnp-row-ready" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<span class="hnp-row-wt">[^<]+<\/span><\/span><span class="hnp-row-acts">/.test(html),
+    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"><span class="hnp-row-ico"[^>]*>💧<\/span><span class="hnp-row-name">Water Carry<span class="hnp-row-wt">[^<]+<\/span><\/span><span class="hnp-row-acts">/.test(html),
       'icon, name (+ its weight), then the controls in `.hnp-row-acts` \u2014 nothing nested differently');
     // The mode chip belongs to the CARD, not to either section: it governs the
     // meals too, so it sits on the head line above both.
@@ -4287,7 +4298,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // The adjust list speaks the meal rows' language (user: the sync rows "seem
     // too different to .hnp-row-acts \u2026 make everything a bit more similar"):
     // the shared row frame, the shared acts slot and the shared .hnp-step pair.
-    t.assert(/class="hnp-row hnp-row--pack hnp-row-ready" data-hnp-adj="water"/.test(html),
+    t.assert(/class="hnp-row hnp-row--pack" data-hnp-adj="water"/.test(html),
       'each adjustable amount is a ROW in the same frame the meals use');
     t.assert(/class="hnp-row-acts">.{0,420}class="hnp-step hnp-pack-adj-btn"[^>]*data-hnp-adj-dir="-1"/.test(html),
       'with its pack state, value and \u2212/+ pair in .hnp-row-acts, using the shared stepper');
@@ -6188,6 +6199,100 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     clickAttr(run2Slot, '[data-hnp-consume-all-day]', 'data-hnp-consume-all-day', '1');
     t.assert(toasts.some((m) => /Could not save the log/.test(String(m))),
       'a tap the store cannot persist says so (got ' + JSON.stringify(toasts) + ')');
+  });
+
+  tester.group('the gear foot rides the planner on the Active Trip only', (t) => {
+    // The pack's progress and its three bulk actions (user request), stated
+    // where the plan that created half its rows already is. The bridge is the
+    // pack's OWN seam (`window.gearPackChecklistProgress`), so this group pins
+    // what the panel ASKS it — never a private checklist write.
+    function mkGear(opts) {
+      opts = opts || {};
+      const calls = [];
+      const seam = function () {
+        return { packed: opts.packed || 0, total: opts.total == null ? 17 : opts.total, pct: 0 };
+      };
+      seam.packableCount = function () {
+        return { total: opts.total == null ? 17 : opts.total, remaining: opts.remaining == null ? 17 : opts.remaining };
+      };
+      seam.packAll = function () { calls.push('packAll'); return { count: 17 }; };
+      seam.unpackAll = function () { calls.push('unpackAll'); return { changed: true }; };
+      seam.confirmState = function () { return { packedComplete: opts.confirmed === true }; };
+      return { seam, calls };
+    }
+
+    function mountWith(opts) {
+      opts = opts || {};
+      const gear = mkGear(opts.gear);
+      const calls = gear.calls;
+      const toasts = [];
+      const bridges = {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalShowToast(msg, sub) { toasts.push([msg, sub]); },
+        globalFinishPacking() { calls.push('confirm'); },
+      };
+      if (opts.mode !== null) bridges.globalShellMode = { currentMode: opts.mode || 'deployed' };
+      if (opts.noBridge !== true) bridges.gearPackChecklistProgress = gear.seam;
+      const run = loadPanel({ storage: withTrip(), bridges: bridges });
+      const slot = mkSlot();
+      run.api.mount(slot);
+      return { slot, calls, toasts, html: String(slot.innerHTML) };
+    }
+
+    // 1. Dashboard (and any surface that is not the Active Trip): no foot. The
+    //    planner's own rail tab is not the trip's pack.
+    const dash = mountWith({ mode: 'dashboard' });
+    t.assert(dash.html.indexOf('hnp-gear-foot') === -1,
+      'the dashboard planner renders no gear foot (the pack is the Active Trip\u2019s decision)');
+
+    // 2. On the Active Trip: the pack's pair, its progress and its confirm.
+    const at = mountWith({});
+    t.assert(at.html.indexOf('class="hnp-gear-foot"') !== -1,
+      'the Active Trip planner carries the gear foot');
+    t.assert(at.html.indexOf('0 of 17 Packed (0%)') !== -1,
+      'the status states the packable pair, not the gear universe (got '
+        + (at.html.match(/hnp-gf-status[^>]*>[\s\S]{0,90}/) || [''])[0] + ')');
+    t.assert(/data-hnp-gear-pack-all title="Pack all 17 remaining"/.test(at.html),
+      'Pack All names how many rows it would write');
+    t.assert(/data-hnp-gear-unpack-all disabled aria-disabled="true"/.test(at.html),
+      'Unpack All stands down when nothing is packed');
+    t.assert(/data-hnp-gear-confirm aria-pressed="false">[^]*?Confirm gear packed \(0\/17\)/.test(at.html),
+      'and the confirm states the same pair the status does');
+    t.assert(at.html.indexOf('role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"') !== -1,
+      'the bar is a real progressbar with its value on it (no colour-only state)');
+
+    // 3. Pack All → the pack's own bulk write, and the press reports the count.
+    clickAttr(at.slot, '[data-hnp-gear-pack-all]', 'data-hnp-gear-pack-all', '');
+    t.assert(at.calls.indexOf('packAll') !== -1, 'Pack All calls the pack\u2019s `packAll` seam');
+    t.assert(at.toasts.some((x) => /17 checklist item/.test(String(x[1]))),
+      'and says how many rows it packed (got ' + JSON.stringify(at.toasts) + ')');
+
+    // 4. Confirming is the AT's one gesture, not a second flag of this panel's.
+    clickAttr(at.slot, '[data-hnp-gear-confirm]', 'data-hnp-gear-confirm', '');
+    t.assert(at.calls.indexOf('confirm') !== -1,
+      'Confirm gear packed routes through globalFinishPacking');
+
+    // 5. A packed pack can be unpacked, and a confirmed one says so.
+    const done = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true } });
+    t.assert(/data-hnp-gear-unpack-all title="Unpack all 17 packed"/.test(done.html),
+      'a packed list offers Unpack All with its count');
+    t.assert(/data-hnp-gear-pack-all disabled/.test(done.html),
+      'and Pack All stands down because there is nothing left');
+    t.assert(/class="hnp-gf-confirm is-done" data-hnp-gear-confirm aria-pressed="true"/.test(done.html)
+      && done.html.indexOf('17 of 17 Packed (100%)') !== -1,
+      'the confirmed pack states itself once, in both the button and the bar');
+    clickAttr(done.slot, '[data-hnp-gear-unpack-all]', 'data-hnp-gear-unpack-all', '');
+    t.assert(done.calls.indexOf('unpackAll') !== -1,
+      'Unpack All calls the pack\u2019s `unpackAll` seam (one list, both directions)');
+
+    // 6. No pack on the page → no foot at all. A row of dead controls would be
+    //    worse than the round trip this footer removes.
+    const noPack = mountWith({ noBridge: true });
+    t.assert(noPack.html.indexOf('hnp-gear-foot') === -1,
+      'a surface without the pack bridge renders no gear foot');
   });
 
   process.exit(tester.report() ? 0 : 1);

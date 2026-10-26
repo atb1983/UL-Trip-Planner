@@ -8482,6 +8482,21 @@ function _gpRunPackAll(names, opts) {
         return _gpRunPackAll(target.names, { derivedNames: target.derived, planNames: _planMealNames });
       } catch (_) { return null; }
     };
+    // The OTHER direction of the same bulk write, for the same reason as
+    // `packAll`: a caller outside this module can only reach the CHECKLIST,
+    // while the list a user sees is the checklist ∪ the plan's derived rows —
+    // so a checklist-scoped unpack left the Water Carry / Food Rations /
+    // Electrolyte Tabs the planner added sitting in the pack. This is the
+    // pack's own `unpackAll` mutation (the one the Edit Pack footer and the
+    // gear weight card call), so both directions describe one list and empty
+    // one pack.
+    //
+    // A property on the existing bridge, not a new `window.*`: the name is
+    // already allowlisted, so the namespace gate is unchanged, and
+    // `gearPackChecklistMutation` is still the only writer of the checklist.
+    window.gearPackChecklistProgress.unpackAll = function () {
+      try { return gearPackChecklistMutation('unpackAll'); } catch (_) { return null; }
+    };
     // The COUNT half of that write, for the card that promises it. The advice
     // card stated the pack's UNIVERSE total ("22 items are on your checklist")
     // while the press packs the checklist ∪ the plan-derived rows ("21

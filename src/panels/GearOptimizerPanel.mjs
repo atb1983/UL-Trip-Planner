@@ -4187,6 +4187,27 @@
     var readinessMessage = scoreVal >= 90
       ? _t('panel.gearOptimizer.simReadinessCovered', 'All required layers covered')
       : _t('panel.gearOptimizer.simReadinessReview', 'Review the missing layers below');
+    // The day's DARK WINDOW (user request): a trip that sets off before first
+    // light or finishes after last light needs a lamp, and the simulator's own
+    // scenario cannot see the trip's clock — it has a temperature, a weather and
+    // a length, but no hour. So the clock is stated BESIDE the readiness verdict
+    // (read from the ONE rule in GearKit, the same one the gear checklist's
+    // advice card states) rather than folded into the simulated requirement set:
+    // the scenario is hypothetical, the trip's departure time is not.
+    var darkWindow = null;
+    try { darkWindow = (GK && typeof GK.readTripDarkWindow === 'function') ? GK.readTripDarkWindow() : null; } catch (_) { darkWindow = null; }
+    var darkLine = '';
+    if (darkWindow && darkWindow.dark === true) {
+      var darkBits = [];
+      if (darkWindow.startsDark) {
+        darkBits.push(_t('panel.gearOptimizer.darkStarts', 'starts {time}').replace('{time}', GK.minutesToHhmm(darkWindow.startMin)));
+      }
+      if (darkWindow.endsDark) {
+        darkBits.push(_t('panel.gearOptimizer.darkEnds', 'finishes {time}').replace('{time}', GK.minutesToHhmm(darkWindow.endMin)));
+      }
+      darkLine = '🔦 ' + _t('panel.gearOptimizer.darkWindowNote', '{when} \u2014 after dark. A headlamp is required.')
+        .replace('{when}', darkBits.join(' \u00b7 '));
+    }
 
     // WHY the scenario asks for more than the temperature does. The score and
     // the "All required layers covered" line answer "is the kit complete?" — a
@@ -4548,6 +4569,7 @@
                 + ' title="' + _escAttr(_t('panel.gearOptimizer.extraSummaryHint', 'See what the weather and trip style add')) + '">' + _esc(readinessMessage) + '</button>'
               : '<span class="sim-readiness-summary-text">' + _esc(readinessMessage) + '</span>') +
             '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.simReadinessHint', 'Change the scenario above to explore other conditions.') + '</span>' +
+            (darkLine ? '<span class="sim-readiness-summary-hint">' + _esc(darkLine) + '</span>' : '') +
             extraWhyHtml + hideHtml +
           '</div>' +
         '</div>' +
