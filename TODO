@@ -48,7 +48,7 @@
     <span class="trip-chip ha-stat" data-stat="gear"><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed">21/21 packed</span></span>
   </div>
   - [x] <div class="atf-head"><div class="atf-title"><span class="emoji">🚩</span> Ciudad Real, ES</div><span class="atf-badge"><span class="dot" aria-hidden="true"></span> Active Trail</span></div> the A icon makes no sense
-  - if only 1 start location, it means the route is just a round trip. so intead of <div class="atf-status-next" id="atf-status-next"><div class="atf-status-next-row"><div class="atf-status-next-id"><div class="atf-status-next-name"><span class="atf-status-next-lbl">Next Stop</span>Ciudad Real, ES</div></div></div></div> we could say return to ´location´ in this case return to Ciudad Real
+  - [x] if only 1 start location, it means the route is just a round trip. so intead of <div class="atf-status-next" id="atf-status-next"><div class="atf-status-next-row"><div class="atf-status-next-id"><div class="atf-status-next-name"><span class="atf-status-next-lbl">Next Stop</span>Ciudad Real, ES</div></div></div></div> we could say return to ´location´ in this case return to Ciudad Real
   - every now and then we need to refresh the  class="ha-telemetry-capsule" class="atf-card atf-cond-detail-collapsed" so the Now always reflects the NOW conditions
   - packed items symmary <button type="button" class="gop-mcp-btn" data-gp-summary-pdf="" style="max-width:140px;" aria-label="Export this pack list as a PDF">📄 Export PDF</button> it is not exporting the items in the order showin in the summary
   - night mode works, but the greens are to o bright. . almost the same with the blue (but the blues are better).
