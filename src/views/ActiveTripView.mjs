@@ -14339,12 +14339,31 @@ function atReviewHazards() {
       : (_hasGearRow
         ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
         : _atT('at.score.dialog.confirm', 'Acknowledge & Continue')),
+    // Third action (user request): the review is a gate, not a trap. A user who
+    // has read the hazards and decided to go can leave through this button
+    // instead of being walked into the meal planner first. It acknowledges on
+    // the way out (finishReview, the same write the accept action makes) and
+    // then runs the ONE start transition — `globalDeployMission` — so this path
+    // inherits every other gate it must (trip already active → nothing
+    // happens; pack still unconfirmed → the soft gear caution still asks).
+    // Hidden once the trip is no longer pre-deploy: a started trip has nothing
+    // to start, and the button must never be a dead press.
+    extraLabel: (String(cs.tripState || 'pre-deploy') === 'pre-deploy')
+      ? _atT('at.score.dialog.startAnyway', 'Start trip anyway')
+      : null,
+    onExtra: function () {
+      finishReview();
+      try {
+        if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
+      } catch (_) { /* best-effort — the acknowledgement already landed */ }
+    },
     type: _hasHigh ? 'danger' : 'warning',
     // The accept label names the NEXT step: with the gear row in the list
     // it reads "Acknowledge & Review Gear", so confirming must acknowledge
     // AND take the user to the gear checklist (the same route the footer
     // Review gear pill and the hero Gear chip use). Without the gear row
-    // the generic "Acknowledge & Continue" keeps the plain acknowledge.
+    // the generic "Acknowledge & Continue" keeps the plain acknowledge. The
+    // third action above is the other exit: acknowledge and START.
     onConfirm: function () {
       finishReview();
       if (!_hasMealRow && !_hasGearRow) return;
