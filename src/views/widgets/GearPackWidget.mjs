@@ -4352,15 +4352,15 @@ function _gpRunPackAll(names, opts) {
     // state is the USER's choice like every other row — nothing auto-packs.
     //
     // The planner's pack-sync mode decides whether they are part of this list
-    // at all (user request: "if htfp-pack-sync is manual, do not add
+    // at all (user request: "if the pack sync is manual, do not add
     // automatically the nutrition or hydration to the gear pack"):
     //   AUTO   — the plan owns the rows; they render here as before.
     //   MANUAL — the user owns the list, so a derived row renders only once it
-    //            is IN the checklist — which is exactly what the planner's
-    //            "Add to gear checklist" writes (the same `_recommendedNames`
-    //            keys the planner derives). Presence, not packed: the planner
-    //            writes added rows as unpacked, so `!== undefined` is the one
-    //            test that separates "added" from "not added yet".
+    //            is IN the checklist — which is exactly what the planner's own
+    //            add actions write (the same `_recommendedNames` keys it
+    //            derives). Presence, not packed: the planner writes added rows
+    //            as unpacked, so `!== undefined` is the one test that separates
+    //            "added" from "not added yet".
     _derivedHydrationNames = {};
     // Derived AUTO hydration rows are rows of the same list, so they join the
     // gap-fill rows already published above. A list of 30 under a "27 of 27
