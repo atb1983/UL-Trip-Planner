@@ -112,6 +112,41 @@ async function openPanel(page) {
   }
 }
 
+/**
+ * The same planner, opened on the ACTIVE TRIP.
+ *
+ * The dashboard is the planning sandbox and paints no pack at all (user request:
+ * "hide anything to do with the gear manager if we are in the dashboard mode"):
+ * its section, its AUTO/MANUAL chip, its row toggles and its bulk write belong
+ * to a real trip, so the pack tests below open the surface that has one.
+ */
+async function openPanelOnTrip(page) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => !!(window._sharedPanel && window.globalShellMode),
+    null,
+    { timeout: 20_000 },
+  );
+  await dismissOverlays(page);
+  await page.evaluate(() => {
+    localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+      tripState: 'active', isLive: true, weatherConfirmed: true, packedComplete: true,
+    }));
+    window.globalShellMode.set('deployed');
+  });
+  await page.locator('.rail-tab[data-tab="hydration-and-nutrition"]').first().click();
+  await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+  await page.waitForTimeout(600);
+  const wrapperClass = await page.evaluate(() => {
+    const wrapper = document.querySelector('.rail-sheet-wrapper');
+    return wrapper ? String(wrapper.className) : '';
+  });
+  if (wrapperClass.indexOf('fullscreen') === -1) {
+    await page.locator('[data-sheet-fullscreen]').click();
+    await page.waitForTimeout(400);
+  }
+}
+
 test.describe('Hydration & Nutrition: panel layout', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -199,7 +234,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(await overlay.locator('.hnp-details').getAttribute('aria-live')).toBeNull();
     expect(pane.ingredients.length).toBeGreaterThan(0);
     expect(pane.steps.length).toBeGreaterThan(0);
-    expect(pane.pack, 'the pane can carry the meal into the pack').toBe(true);
+    // No pack action here: this pane is on the DASHBOARD, and the pack is a
+    // trip's surface (user request: "hide anything to do with the gear manager
+    // if we are in the dashboard mode"). The rest of the pane is unchanged.
+    expect(pane.pack, 'the dashboard pane offers no pack action').toBe(false);
 
     // The pane is styled for the OVERLAY, not for the panel root: these classes
     // live outside `.hnp`, so a missing rule would silently fall back to the
@@ -556,9 +594,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await plan.locator('.hnp-idea-add').first().click();
     await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the Meals tab counts the pick').toHaveText('1');
     await expect(page.locator('#hnp-tab-plan .hnp-servings').first()).toHaveValue('1');
-    // The pack action is not a trip's: a scenario pick can be packed too.
-    await expect(page.locator('.hnp-card--chosen [data-hnp-pack]').first(),
-      'Add to pack works without a trip').toBeVisible();
+    // …and no pack, in this state or any other on this surface: the dashboard
+    // paints what the scenario needs, not the checklist it would land in.
+    await expect(page.locator('.hnp-card--chosen [data-hnp-pack]'),
+      'the dashboard\u2019s picks carry no pack action').toHaveCount(0);
     await page.locator('#hnp-tabbtn-shop').click();
     await expect(page.locator('#hnp-tab-shop .hnp-card--shop'), 'a real shopping list').toBeVisible();
     await expect(page.locator('#hnp-tab-shop .hnp-shop-main').first()).toBeVisible();
@@ -647,7 +686,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
   test('Add to pack writes the pack\u2019s own checklist, unpacked, through the published bridge', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanel(page);
+    await openPanelOnTrip(page);
 
     // The panel is a CLASSIC include and cannot import GearPackCore, so this
     // bridge is its ONLY way into the pack. It used to read
@@ -664,8 +703,16 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(bridge.canAsk, 'and the presence read the label needs').toBe(true);
     expect(bridge.phantomCore, 'no phantom Core global is involved').toBe('undefined');
 
+    // AUTO owns the rows (its press is the plan's own), so the write the USER
+    // makes is the MANUAL one: the chip is the switch between the two.
+    const chip = page.locator('.hnp-card--chosen [data-hnp-pack-mode]');
+    await chip.click();
+    await expect(chip, 'the card is in MANUAL, so its rows are the user’s').toHaveText('MANUAL');
+
     const row = page.locator('.hnp-card--chosen .hnp-row--pick').first();
-    const name = (await row.locator('.hnp-row-name').textContent()).trim();
+    // The pack key is the meal's own text: the row's name CONTAINS its weight
+    // (`Overnight oats with almonds480 g`), so the label to read is the title.
+    const name = (await row.locator('.hnp-row-main').getAttribute('title')).trim();
     await row.locator('[data-hnp-pack]').click();
 
     // The write reached the pack's ONE key, as an UNTICKED row: a meal nobody
@@ -705,7 +752,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
   test('the pack verdict for the plan’s derived rows paints, and its chip flips the mode', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanel(page);
+    await openPanelOnTrip(page);
 
     // The second SECTION of the picks card states the pack's verdict for Water
     // Carry / Food Rations / Electrolyte Tabs — one card, two sections (user:
@@ -718,13 +765,16 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(strip, 'the verdict is on the picks card').toBeVisible();
     await expect(strip).toContainText('Carried with the pack');
     await expect(strip.locator('.hnp-row--pack').first()).toContainText('Water Carry');
-    // The chip is on the CARD HEAD, not in the section: AUTO governs the meals
-    // above as well (a pick made in AUTO lands in the pack too).
-    const chip = page.locator('.hnp-card--chosen > .hnp-card-head [data-hnp-pack-mode]');
+    // The chip is on the card's plan bar, not in the section: AUTO governs the
+    // meals above as well (a pick made in AUTO lands in the pack too).
+    const chip = page.locator('.hnp-card--chosen [data-hnp-pack-mode]');
     await expect(chip, 'the mode sits on the card head, above both sections').toHaveText('AUTO');
     await expect(strip.locator('.hnp-pack-chip'), 'with no second copy in the section').toHaveCount(0);
-    await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'))
-      .toContainText(/Already added · \d of 3 packed/);
+    // Each row states its own place in the pack (the pack's answer per row),
+    // and AUTO keeps their amounts the plan's — no steppers, nothing to correct.
+    await expect(strip.locator('.hnp-row--pack [data-hnp-pack-row]').first(),
+      'every carried row states whether it is in the pack').toHaveCount(1);
+    await expect(strip.locator('[data-hnp-adj]'), 'AUTO does not hand the rows over').toHaveCount(0);
 
     // It is a CONTROL (user request: it was a label that could not switch
     // anything). It flips the mode through the pack's own seam and persists the
@@ -735,8 +785,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(chip).toHaveAttribute('aria-pressed', 'false');
     expect(await page.evaluate(() => localStorage.getItem('htfp_pack_mode')),
       'the choice is persisted on GearPackCore\u2019s own key').toBe('MANUAL');
-    await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'), 'the verdict follows the mode')
-      .toContainText(/In your checklist/);
+    // …and the rows follow it: MANUAL is the user's own list, so they gain the
+    // −/+ the plan's amounts do not need.
+    await expect(strip.locator('[data-hnp-adj]').first(), 'MANUAL hands the rows their steppers').toBeVisible();
 
     // …and AUTO covers the MEALS too (user: "if AUTO we add them to the gear
     // pack automatically as well"): switching it back on writes the picks.

@@ -4461,11 +4461,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       setPlanMode(next) { return next; },
       syncPlanRows() { return { changed: true }; },
     });
-    const mount = (mode, surface) => {
+    const mount = (mode, surface, picks) => {
       const { api } = loadPanel({
         storage: withTrip(),
         bridges: {
-          MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+          MealLibrary: packStore(picks || {}), MealPlanner: mkMealPlanner(),
           HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
           globalIsPluginEnabled() { return true; },
           globalShellMode: { currentMode: surface || 'deployed' },
@@ -4484,24 +4484,40 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       },
     });
 
-    // DASHBOARD: the rows were here and the switch was not (user request: "we
-    // still need this in the dashboard → meal planner panel"). The mode is the
-    // gear pack's own setting, so the surface states it and offers the flip.
+    // DASHBOARD: NO PACK AT ALL (user request: "hide anything to do with the
+    // gear manager if we are in the dashboard mode. (the packing, including the
+    // auto and manual mode etc."). The sandbox plans meals and nutrition; the
+    // pack — its rows, its switch, its toggles — is what a real trip carries, so
+    // none of it is on this surface, in either mode.
     const dash = mount('MANUAL', 'dashboard');
-    t.assert(/class="hnp-plan-bar-mode"/.test(dash.html) && dash.html.indexOf('data-hnp-pack-mode="AUTO"') !== -1,
-      'the dashboard offers the pack sync switch (got '
-        + (dash.html.match(/<div class="hnp-plan-bar">[^]*?<\/div>/) || ['none'])[0].slice(0, 300) + ')');
-    t.assert(/class="hnp-plan-bar-label"><span class="hnp-plan-bar-ico" aria-hidden="true">🎒<\/span>Pack sync/.test(dash.html),
-      'and its label wears the backpack, so "Pack sync" names what it syncs');
-    // MANUAL is the user's own list, so the two controls that WRITE it are
-    // offered on the dashboard too (user request: "if manual mode I should be
-    // able to see the in pack button and the - and + buttons") — they write the
-    // SIMULATOR's checklist, which the gear store keeps apart from the trip's.
-    t.assert(dash.html.indexOf('data-hnp-pack-row=') !== -1 && dash.html.indexOf('data-hnp-adj=') !== -1,
-      'and MANUAL offers the row\u2019s pack toggle and the amount steppers');
+    t.assert(dash.html.indexOf('data-hnp-sec="pack"') === -1 && dash.html.indexOf('Carried with the pack') === -1
+      && dash.html.indexOf('What this trip carries') === -1,
+      'the dashboard paints no carried section (got '
+        + (dash.html.match(/data-hnp-sec="pack"/) || ['none'])[0] + ')');
+    t.assert(/class="hnp-plan-bar-mode"/.test(dash.html) === false && dash.html.indexOf('data-hnp-pack-mode') === -1,
+      'and no pack-sync switch beside the plan bar');
+    t.assert(dash.html.indexOf('data-hnp-pack-row=') === -1 && dash.html.indexOf('data-hnp-adj=') === -1,
+      'and none of the rows\u2019 pack toggles or amount steppers');
+    t.assert(dash.html.indexOf('See My Gear Pack') === -1 && dash.html.indexOf('data-hnp-open-pack') === -1,
+      'and no way into the gear pack');
+    t.assert(dash.html.indexOf('data-hnp-pack-all') === -1, 'and no bulk pack write');
+    // …not even on a PICKED row, which is where the pack toggle used to sit.
+    const dashPicked = mount('MANUAL', 'dashboard', { oat: 1 });
+    t.assert(dashPicked.html.indexOf('data-hnp-sel-key="chosen:oat"') !== -1,
+      'precondition: the dashboard has a picked row to look at');
+    t.assert(dashPicked.html.indexOf('data-hnp-pack="oat"') === -1,
+      'the dashboard\u2019s picked row offers no pack toggle');
+    t.assert(dashPicked.html.indexOf('data-hnp-inc="oat"') !== -1,
+      'while its servings steppers stay (they are the plan\u2019s, not the pack\u2019s)');
     const dashAuto = mount('AUTO', 'dashboard');
-    t.assert(dashAuto.html.indexOf('data-hnp-pack-row') === -1 && dashAuto.html.indexOf('data-hnp-adj=') === -1,
-      'while AUTO owns those rows and offers neither');
+    t.assert(dashAuto.html.indexOf('data-hnp-sec="pack"') === -1 && dashAuto.html.indexOf('data-hnp-pack-mode') === -1,
+      'AUTO states no pack either: the mode is the pack\u2019s, and the pack is not here');
+
+    // The TRIP still has all of it: the section, the switch, the rows\u2019
+    // controls. Hiding is a surface rule, not a removal.
+    const tripMode = mount('MANUAL', 'deployed');
+    t.assert(tripMode.html.indexOf('data-hnp-sec="pack"') !== -1 && tripMode.html.indexOf('data-hnp-pack-mode') !== -1,
+      'the trip keeps the section and its switch');
 
     // A carry that still matches the plan is not a warning.
     const trip = mount('MANUAL');
