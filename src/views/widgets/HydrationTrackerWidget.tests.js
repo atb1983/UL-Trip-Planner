@@ -417,11 +417,16 @@ async function runTests() {
     // caller), so the card the user asked to warn about resupply showed nothing.
     t.assert(html.indexOf('ht-resupply-warn') !== -1,
       'the card renders the carry-limit advisory at all');
-    t.assert(html.indexOf('carry limit 3L \u00b7 1.5kg') !== -1,
+    t.assert(html.indexOf('carry limit 3 L \u00b7 1.5 kg') !== -1,
       'it states the LIMIT the leg exceeded, not only the shortfall');
-    t.assert(html.indexOf('gather 8.8L water along the way') !== -1
-      && html.indexOf('gather 1.38kg food along the way') !== -1,
+    // Two figures, stated once each and in one unit style: the parts used to
+    // read "gather 8.8L water along the way · gather 1.38kg food along the way"
+    // — a repeated verb and a repeated place, with the unit jammed onto the
+    // number (user request: "simplify this, remove duplications").
+    t.assert(html.indexOf('8.8 L water') !== -1 && html.indexOf('1.38 kg food') !== -1,
       'and what has to be gathered across the 4-day plan\u2019s legs');
+    t.assert(html.indexOf('along the way') === -1,
+      'with no second copy of "along the way" per figure');
     t.assert(html.indexOf('Resupply needed') !== -1, 'with the advisory lead-in');
     // WHERE: the derived split names no stop and says so rather than inventing a
     // place; the route card is named as the surface that owns the tagging.
@@ -633,6 +638,38 @@ async function runTests() {
     const high = renderFuelPct({ intensity: 'high' });
     t.assert(low > 0 && low < mod, `low fuel load (${low}%) < mod (${mod}%)`);
     t.assert(mod < high, `mod fuel load (${mod}%) < high (${high}%)`);
+    // The fill is the gauge; the caption states the UNIT, not a percentage of a
+    // scale the card never names ("{pct}% energy load" read as "you are at
+    // 100% of your energy").
+    const fuelHtml = (() => {
+      const s = buildSandbox({});
+      loadWidget(s.sandbox);
+      const sl = buildMockSlot();
+      s.sandbox.window.mountHydrationTrackerWidget(sl, { draft: { intensity: 'mod' } });
+      return sl._innerHTML;
+    })();
+    t.assert(fuelHtml.indexOf('energy load') === -1,
+      'no unbacked "N% energy load" claim under the fuel bar');
+    t.assert(/class="ht-fuel-caption"><span>kcal \/ day<\/span><\/div>/.test(fuelHtml),
+      'one caption, naming the unit the number is in');
+  });
+
+  await tester.group('one water figure: the mini headline and the orb agree', (t) => {
+    // The collapsed line printed the RAW litres (`4.4 L`) over an orb that
+    // printed the formatted amount (`4,4` in a comma-decimal locale) — one
+    // card, one figure, two spellings. Both now read the same formatted pair.
+    const sb = buildSandbox({});
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { intensity: 'high', activity: 'Hiking' } });
+    const html = slot._innerHTML;
+    const orb = /data-bind="ht-amt">([^<]*)</.exec(html);
+    const mini = /class="ht-mini-label">([^<]*)</.exec(html);
+    t.assert(orb && orb[1] && mini && mini[1],
+      'both the orb and the mini headline state a water amount (got '
+        + JSON.stringify([orb && orb[1], mini && mini[1]]) + ')');
+    t.assert(mini[1].indexOf(orb[1] + ' L') === 0,
+      'and the mini reuses the orb\u2019s own figure (mini "' + mini[1] + '" vs orb "' + orb[1] + '")');
   });
 
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
@@ -779,6 +816,28 @@ async function runTests() {
     t.assert(/class="ht-mini-sub">[^<]*🍱 3 servings/.test(slot._innerHTML),
       'the mini sub line states the servings the trip is adding (got '
         + (slot._innerHTML.match(/<span class="ht-mini-sub">[^]*?<\/span>/) || ['none'])[0] + ')');
+
+    // ONE serving is not "1 servings" (user request: "improve this version"):
+    // the count and its noun agree in the line, in the spoken label and in the
+    // collapsed card's sub line.
+    sb.sandbox.window.MealPlanner.deriveMealPlan = () => (
+      { days: 1, kcalPerDay: 2000, chosen: { count: 1, kcalPerDay: 500, coverage: 0.05 } }
+    );
+    const oneSlot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(oneSlot, { draft: { activity: 'hike', durationDays: 1 } });
+    t.assert(/class="ht-meals-txt">1 serving · \d+% of the day</.test(oneSlot._innerHTML),
+      'a single serving is singular in the line (got '
+        + ((oneSlot._innerHTML.match(/class="ht-meals-txt">([^<]*)</) || [])[1] || 'none') + ')');
+    t.assert(oneSlot._innerHTML.indexOf('1 servings') === -1,
+      'and nowhere on the card does "1 servings" appear');
+    t.assert(/aria-label="Open the meal planner — 1 serving picked, \d+% of the day covered"/.test(oneSlot._innerHTML),
+      'the accessible name agrees with the visible line');
+    t.assert(/class="ht-mini-sub">[^<]*🍱 1 serving(?!s)/.test(oneSlot._innerHTML),
+      'and so does the mini sub line (got '
+        + ((oneSlot._innerHTML.match(/class="ht-mini-sub">([^<]*)</) || [])[1] || 'none') + ')');
+    sb.sandbox.window.MealPlanner.deriveMealPlan = () => (
+      { days: 1, kcalPerDay: 2000, chosen: { count: 3, kcalPerDay: 1000, coverage: 0.5 } }
+    );
 
     // No picks is a different message — not "0% of the day", which reads as a
     // measured shortfall rather than a step the user has not taken yet.

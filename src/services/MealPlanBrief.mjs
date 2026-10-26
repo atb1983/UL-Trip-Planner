@@ -57,7 +57,12 @@ export function mealPlanSummaryText(brief, t) {
   if (!brief) return '';
   var tr = typeof t === 'function' ? t : function (key, fallback) { return fallback; };
   if (!brief.hasPicks) return String(tr('widget.hydration.mealsNone', 'No meals picked yet'));
-  return String(tr('widget.hydration.mealsLine', '{n} servings · {pct}% of the day'))
+  // ONE serving is not "1 servings": the count and its noun agree, the same way
+  // every row that states a number does. Two keys rather than a suffix rule,
+  // because Spanish does not pluralise the same way (`ración` / `raciones`).
+  var one = Number(brief.servings) === 1;
+  return String(tr(one ? 'widget.hydration.mealsLineOne' : 'widget.hydration.mealsLine',
+    one ? '{n} serving · {pct}% of the day' : '{n} servings · {pct}% of the day'))
     .replace('{n}', String(brief.servings))
     .replace('{pct}', String(brief.coveragePct));
 }
