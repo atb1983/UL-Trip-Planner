@@ -1526,8 +1526,20 @@
     try { return (M && typeof M.getSelection === 'function') ? (M.getSelection(_tripKey()) || {}) : {}; } catch (_) { return {}; }
   }
 
-  /** Is the pack's plugin available on this surface? */
+  /**
+   * Is the gear pack part of THIS surface?
+   *
+   * Two questions in one place: the plugin has to be on, and the surface must not
+   * be the dashboard. The dashboard is the planning sandbox — meals, picks, the
+   * shopping list — while the pack is what a real TRIP carries: its section, its
+   * AUTO/MANUAL chip, its row toggles, its "Add to pack" and its gear foot are
+   * the Gear Manager's business (user request: "hide anything to do with the
+   * gear manager if we are in the dashboard mode. the packing, including the auto
+   * and manual mode etc."). Every pack control is gated on this predicate, so
+   * the rule has one home rather than eight guards that can drift.
+   */
   function _packAvailable() {
+    if (_dashboardSurface()) return false;
     try {
       return (typeof window.globalIsPluginEnabled === 'function')
         ? !!window.globalIsPluginEnabled('gearManager')
@@ -1603,7 +1615,7 @@
       picked = detStore ? Number(detStore.getSelection(_tripKey())[meal.id] || 0) : 0;
     } catch (_) { picked = 0; }
     var inPack = false;
-    try { inPack = _packHasMeal(name); } catch (_) { inPack = false; }
+    try { inPack = _packAvailable() && _packHasMeal(name); } catch (_) { inPack = false; }
     var packAvailable = _packAvailable();
     // NOT an `aria-live` region: the pane is a document, and the panel repaints
     // it after every store write (a stepper elsewhere, a pin, a pack toggle), so
@@ -1754,15 +1766,18 @@
         : '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
           '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
     }
-    // Available in BOTH states, exactly as the picked row is: the pack is a
+    // Available in BOTH trip states, exactly as the picked row is: the pack is a
     // device-level checklist, not a trip's, so a meal picked for a scenario can
-    // be packaged without creating a trip first.
+    // be packaged without creating a trip first. NOT on the dashboard, which is
+    // no trip state at all but the sandbox (see `_packAvailable`) — there the
+    // item is absent rather than explained: a "Gear pack is off" line would
+    // blame a plugin for a surface that has no pack.
     if (packAvailable) {
       menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-pack="' + _esc(meal.id) + '"' +
         (inPack ? ' disabled' : '') + '>' +
         '🎒 ' +
         _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) + '</button>';
-    } else {
+    } else if (!_dashboardSurface()) {
       // Not available is a FACT the reader needs: the pack action was here a
       // moment ago and the plugin is off. A silently missing item reads as a
       // bug; a disabled one that says why is an instruction.
@@ -2336,11 +2351,15 @@
     h += item('data-hnp-import-meals="1"', _svgIcon('svgImport', '⬆'), _t('panel.hydrationNutrition.importMealsMenu', 'Import meals')) +
       '<div class="hnp-menu-sep" role="separator"></div>' +
       item('data-hnp-export-meals="1"', _svgIcon('svgExport', '⬇'), _t('panel.hydrationNutrition.exportMealsMenu', 'Export my meals')) +
-      item('data-hnp-export-trip-meals="1"', _svgIcon('svgBox', '🍱'), _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off) +
-      // The TRIP's list, not the shopping list: it is the one print that covers
-      // both halves of the trip (the meals/consumables it carries AND what is
-      // still to buy). The buy list's own print lives on the list's ⋯.
-      item('data-hnp-export-trip-list-pdf="1"', _svgIcon('svgPrint', '🖨️'), _t('panel.hydrationNutrition.exportTripListPdf', 'Print this trip’s list (carried + to buy)'), off);
+      item('data-hnp-export-trip-meals="1"', _svgIcon('svgBox', '🍱'), _t('panel.hydrationNutrition.exportTripMeals', 'Export this trip’s meals'), off);
+    // The TRIP's list, not the shopping list: it is the one print that covers
+    // both halves of the trip (the meals/consumables it carries AND what is
+    // still to buy). The buy list's own print lives on the list's ⋯. Its packed
+    // ticks are the pack's, so it is a trip surface — the dashboard's menu stops
+    // at the exports above (see `_packAvailable`).
+    if (_packAvailable()) {
+      h += item('data-hnp-export-trip-list-pdf="1"', _svgIcon('svgPrint', '🖨️'), _t('panel.hydrationNutrition.exportTripListPdf', 'Print this trip’s list (carried + to buy)'), off);
+    }
     // NO "delete all my meals" (user request: "remove teh delete my meals . it
     // is not needed"). A library-wide wipe is not a meal-planner action: the ⋯
     // menu is about the list in front of the user (import, export, print), and a
@@ -3575,9 +3594,11 @@
 
   function _chosenFootHtml(plan) {
     var h = '';
-    // Always visible footer: Reset always; Add all to pack always shown too —
-    // greyed out (disabled) when there are no picked meals or no pack to
-    // write to, instead of being hidden.
+    // Always visible footer: Reset always; Add all to pack shown too — greyed
+    // out (disabled) when there are no picked meals or no pack to write to,
+    // instead of being hidden. NOT on the dashboard, where there is no pack to
+    // speak of (see `_packAvailable`): a disabled pack button there would name a
+    // checklist the sandbox does not have.
     var _packAllEnabled = (_tripMealCount() > 0 && _packAvailable());
     if (_packAllEnabled) {
         // The label STATES the state: with every picked meal already in the
@@ -3614,7 +3635,7 @@
           '<span aria-hidden="true">' + (allPacked ? '✓' : '🎒') + '</span> ' +
           _esc(allPacked ? allLabel : addLabel) +
         '</button>';
-    } else {
+    } else if (!_dashboardSurface()) {
         h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1" disabled aria-disabled="true"' +
           ' title="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '"' +
           ' aria-label="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '">' +
@@ -4109,7 +4130,7 @@
     // cover the day, so the pack does not add Food Rations" — explained an
     // ABSENCE, restating the progress bar directly above it, and it was the one
     // note a complete plan carried (user: "I think this note could go").
-    if (hasPlan && !plan.chosen.coversDay) {
+    if (hasPlan && !plan.chosen.coversDay && _packAvailable()) {
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
     }
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
@@ -4602,6 +4623,14 @@ function _packOpenHtml() {
   }
 
   function _packSection() {
+    // THE DASHBOARD PAINTS NO PACK AT ALL (user request: "hide anything to do
+    // with the gear manager if we are in the dashboard mode. the packing,
+    // including the auto and manual mode etc."). The sandbox plans meals and
+    // nutrition; the pack is what a real trip carries — its rows, its mode chip,
+    // its toggles and its "See My Gear Pack" door are the Gear Manager's. This
+    // check comes FIRST: the no-plugin branch below would otherwise paint the
+    // trip's rows read-only on the dashboard.
+    if (_dashboardSurface()) return null;
     // NO GEAR MANAGER: no checklist to write — but the ROWS are the trip's, not
     // the plugin's, so they stay (user request: "if no gear manager, we still
     // need to display the hidratation, electrolites, food for the pet companion
@@ -4638,13 +4667,14 @@ function _packOpenHtml() {
       // "present" against a row nobody is being shown.
       var rows = _adjustedDerivedRows(planRows);
       if (!rows) return null;
-      // DASHBOARD / SIMULATOR: there is no created trip — but the scenario still
-      // needs to SAY what it would carry (user request: "dashboard mode with
-      // simulator. we still need to show the water, electrolites, pet water and
-      // food if applicable"). The rows are read-only: no pack toggle, no
-      // steppers. What they describe is the SIMULATOR's pack (the gear store
-      // resolves every pack key per surface), so the card's footer action lands
-      // in the sandbox and the trip never inherits it.
+      // NO TRIP YET: a deployed surface that has not created one (the dashboard
+      // returned above — it is the sandbox, not a trip-less trip). There is no
+      // created trip, but the scenario still needs to SAY what it would carry
+      // (user request: "we still need to show the water, electrolites, pet water
+      // and food if applicable"). The rows are read-only: no pack toggle, no
+      // steppers. What they describe is the scenario's pack (the gear store
+      // resolves every pack key per surface), so the card's action is a doorway
+      // and the trip never inherits the rows.
       if (!_hasTrip()) {
         var simRows = _carryRowsForDisplay(rows);
         if (!simRows.length) return null;
