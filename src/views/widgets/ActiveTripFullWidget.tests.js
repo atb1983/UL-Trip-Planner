@@ -2316,7 +2316,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // Active trips draw the live progress + timeline branch (the itinerary
     // rows belong to the pre-deploy/complete branch), so the chain is asserted
     // where an active trip actually states it: the timeline's stop markers.
-    t.assert(pane.indexOf('🅰️') !== -1 && pane.indexOf('🏁') !== -1,
+    t.assert(pane.indexOf('🚩') !== -1 && pane.indexOf('🏁') !== -1,
       'the route pane renders the chain with real start / destination markers');
     t.assert(pane.indexOf('Malagon') !== -1 && pane.indexOf('Camp') !== -1 && pane.indexOf('Madrid') !== -1,
       'the chain is listed in order (start → stop → destination)');
@@ -3577,7 +3577,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the panel never draws route geometry — the Briefing card is the one route preview');
     t.assert(html.indexOf('💧') === -1,
       'no position-cycled water icons — only role markers (start/mid/end)');
-    t.assert(html.indexOf('🅰️') !== -1 && html.indexOf('🏁') !== -1,
+    t.assert(html.indexOf('🚩') !== -1 && html.indexOf('🏁') !== -1,
       'waypoint rows mark the real start + end roles');
     t.assert(/📍 \d+ stops/.test(html) && !/📍 [\d.]+ (km|mi)\b/.test(html),
       'the stop chip counts stops and never repeats the route distance');

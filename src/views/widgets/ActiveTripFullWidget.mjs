@@ -3317,7 +3317,7 @@ function mountActiveTripFull(slotEl, props) {
   // destination, or an intermediate stop. Derived from which draft field won
   // the tripName priority chain.
   var _wpRole = 'start';
-  var _wpRoleIco = '🅰️';
+  var _wpRoleIco = '🚩';
   if (draft && draft.destination && !draft.name && !draft.title) {
     _wpRole = 'destination';
     _wpRoleIco = '🏁';
@@ -4069,7 +4069,7 @@ function mountActiveTripFull(slotEl, props) {
       // position-cycle that pretends a waypoint is 💧/⛺ when the route
       // carries no type metadata.
       var isLastWp = wpi === routeWps.length - 1;
-      var ic = wpi === 0 ? '🅰️' : (isLastWp ? '🏁' : '📍');
+      var ic = wpi === 0 ? '🚩' : (isLastWp ? '🏁' : '📍');
       var cl = wpi === 0 ? '#10b981' : (isLastWp ? '#a855f7' : '#94a3b8');
       var wpBaseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
       var dElev = (rw.elev != null && wpBaseElev != null && wpi > 0) ? Math.round(rw.elev - wpBaseElev) : null;
@@ -4414,7 +4414,7 @@ function mountActiveTripFull(slotEl, props) {
               var _nwpElevDiff = (_nwp.elev != null && _prevElev != null) ? Math.round(_nwp.elev - _prevElev) : null;
               var _isLast = _currentWpIdx === _totalWps - 1;
               var _typeLabel = _currentWpIdx === 0 ? 'Start' : (_isLast ? 'Destination' : 'Stop');
-              var _typeIco = _currentWpIdx === 0 ? '🅰️' : (_isLast ? '🏁' : '📍');
+              var _typeIco = _currentWpIdx === 0 ? '🚩' : (_isLast ? '🏁' : '📍');
               return '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
                 '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
                   '<span style="font-size:13px;">' + _typeIco + '</span>' +
@@ -4448,7 +4448,7 @@ function mountActiveTripFull(slotEl, props) {
                   var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti];
                   var _dotColor = _isDone ? '#10b981' : (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.15)');
                   var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
-                  var _ico = _isFirst ? '🅰️' : (_isLastT ? '🏁' : '📍');
+                  var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
                   var _dist = _legDistances[_ti] != null && _legDistances[_ti - 1] != null
                     ? _fmtKm(_legDistances[_ti] - _legDistances[_ti - 1])
                     : (_legDistances[_ti] != null && _ti === 0 ? _fmtKm(0) : '');
