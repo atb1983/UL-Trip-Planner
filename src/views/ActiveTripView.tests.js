@@ -20033,6 +20033,99 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
     'and the label stays on the pack');
 });
 
+// The review dialog is a GATE, not a trap (user request): a user who has read
+// the hazards and decided to go gets a third button that acknowledges on the
+// way out and starts the trip, instead of being walked into the meal planner
+// first. It must run the ONE start transition (`globalDeployMission`) so it
+// inherits every other gate — a started trip does nothing, an unconfirmed
+// pack still asks — and it must be absent once there is nothing to start.
+tester.group('the hazards dialog offers "Start trip anyway" as a third action', function () {
+  const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const w = sandbox.window;
+  tester.assert(typeof w.atReviewHazards === 'function', 'atReviewHazards exposed on window');
+
+  let shown = null;
+  w.globalShowConfirmDialogV2 = function (opts) { shown = opts; };
+
+  function open(state) {
+    try { w.atClearActiveTripState(); } catch (_) {}
+    w.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]));
+    w.localStorage.removeItem('td_gear_checklist');
+    w.localStorage.removeItem('plugin_hydrationNutrition');
+    w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low',
+      crew: 'solo', durationDays: 1, created: true, tripId: 'at-dialog-anyway',
+    }));
+    w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(Object.assign({
+      weatherConfirmed: true, packedComplete: true, hazardsAcknowledged: false,
+      hazardFingerprint: '', tripState: 'pre-deploy',
+    }, state || {})));
+    w.MealLibrary = {
+      surfaceTripKey: function () { return 'trip:at-dialog-anyway'; },
+      getSelection: function () { return {}; },
+    };
+    w.tdReadCreatedDraft = function () { return { created: true, tripId: 'at-dialog-anyway' }; };
+    shown = null;
+    w.atReviewHazards();
+    return shown || {};
+  }
+
+  // 1. Pre-deploy → the third action is drawn, beside the review CTA.
+  const d1 = open({});
+  tester.assertEq(d1.extraLabel, 'Start trip anyway',
+    'the dialog offers a start-anyway exit (got "' + d1.extraLabel + '")');
+  tester.assert(typeof d1.onExtra === 'function', 'and it carries its own handler (never onConfirm)');
+  tester.assert(/^Acknowledge & Review/.test(String(d1.confirmLabel)),
+    'the review CTA stays the accept action (got "' + d1.confirmLabel + '")');
+  tester.assert(d1.extraTone == null,
+    'start-anyway keeps the default (risk) tone — it is not the safe path');
+
+  // 2. Nothing to start → no third button. A started trip has no start action,
+  //    so the press would be dead.
+  const d2 = open({ tripState: 'active' });
+  tester.assert(!d2.extraLabel,
+    'a trip that is no longer pre-deploy offers no start-anyway button (got "' + d2.extraLabel + '")');
+
+  // 3. The press acknowledges AND starts. Pack confirmed → no gear caution, so
+  //    one press reaches the active trip.
+  const d3 = open({});
+  d3.onExtra();
+  tester.assert(sandbox.tdTripConfirmState.tripState === 'active',
+    'Start trip anyway starts the trip (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
+  tester.assert(sandbox.tdTripConfirmState.hazardsAcknowledged === true
+    && sandbox.tdTripConfirmState.weatherConfirmed === true,
+    '…and it acknowledges the hazards + confirms the brief on the way out');
+  const persisted = JSON.parse(w.localStorage.getItem('td_active_trip_confirm_state') || 'null');
+  tester.assert(persisted && persisted.hazardsAcknowledged === true && persisted.tripState === 'active',
+    'the acknowledgement and the start are both persisted (got ' + JSON.stringify(persisted) + ')');
+
+  // 4. It is NOT a bypass of the other gates: an unconfirmed pack still asks
+  //    through the same start dialog it always does, and the trip stays
+  //    pre-deploy until that question is answered.
+  const d4 = open({ packedComplete: false });
+  d4.onExtra();
+  tester.assert(shown && /unconfirmed gear pack/i.test(String(shown.title || '')),
+    'an unconfirmed pack still asks before starting (got ' + JSON.stringify(shown && shown.title) + ')');
+  tester.assert(sandbox.tdTripConfirmState.tripState === 'pre-deploy',
+    'and the trip does not start behind that question');
+
+  // 5. Source pin: the third action routes through the ONE start seam rather
+  //    than re-implementing the transition. (`atShowConfirmDialog` is defined
+  //    ABOVE this function, so slicing on it would run to EOF — the onExtra
+  //    handler is read directly, and the transition itself must stay single.)
+  const atvSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const reviewBlock = atvSrc.split('function atReviewHazards()')[1];
+  const onExtraBody = (reviewBlock.match(/onExtra: function \(\) \{[\s\S]*?\n    \},/) || [''])[0];
+  tester.assert(/extraLabel:[\s\S]*?at\.score\.dialog\.startAnyway/.test(reviewBlock),
+    'the label is a translated key (the button is user-facing copy)');
+  tester.assert(onExtraBody.indexOf('window.globalDeployMission()') !== -1,
+    'the start-anyway press calls globalDeployMission — the single start transition');
+  tester.assert(onExtraBody.indexOf("tripState = 'active'") === -1,
+    '…and never flips tripState itself (one owner for the transition)');
+  tester.assert(atvSrc.split("tdTripConfirmState.tripState = 'active'").length === 2,
+    'that owner is still the only writer of the active transition');
+});
+
 // The two "Now" surfaces the user named — the hero telemetry capsule
 // (`.ha-telemetry-capsule`) and the AT panel's conditions card
 // (`.atf-card` / `.atf-cond-detail`) — used to be hydrated once and then left
