@@ -92,7 +92,7 @@ const BLOCKS_SRC = fs.readFileSync(
 function blocksApi() {
   return new Function(
     'CREW_WEIGHT_MIN', 'CREW_WEIGHT_MAX', 'CREW_WEIGHT_STEP',
-    BLOCKS_SRC + '\nreturn { resupplyPlanHtml, carryLimitsHtml, adventureCrewHtml, crewSelectionFrom, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP };'
+    BLOCKS_SRC + '\nreturn { resupplyPlanHtml, carryLimitsHtml, carryLimitOverflow, adventureCrewHtml, crewSelectionFrom, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP };'
   )(1, 300, 0.5);
 }
 
@@ -4526,6 +4526,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _derivedHydration: true, _hydKey: 'water' },
     ];
+    // The rows the engine hands this fixture; the phantom-row case below adds the
+    // aggregate Food Rations row to them.
+    let derivedRows = ROWS;
     let carriedPresent = 1;
     const removed = [];
     // What each write was asked for — the single-row rule is about WHICH rows a
@@ -4545,9 +4548,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         removeMealRow(name) { removed.push(String(name)); return { changed: true }; },
       };
     };
+    // Whether the picks cover the day, mutable for the phantom-row case below:
+    // an UNCOVERED day is the state in which the old count still added the
+    // aggregate Food Rations row to the subject (the user's own case — 5% of
+    // the day after one porridge).
+    let coversDay = true;
     const plan = () => ({
       days: 1, kcalPerDay: 2000,
-      chosen: { kcalPerDay: 2100, coversDay: true, grams: 420 },
+      chosen: { kcalPerDay: 2100, coversDay: coversDay, grams: 420 },
       slots: [{ key: 'breakfast', kcalTarget: 600, ideas: [{ meal, fit: 'spot', servings: 1, kcalTotal: 520, needsFuel: false }] }],
     });
     const build = (opts) => {
@@ -4560,7 +4568,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
             listUserMeals() { return []; },
           }),
           MealPlanner: mkMealPlanner(plan),
-          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return derivedRows; } }),
           globalIsPluginEnabled() { return true; },
           globalShowConfirmDialogV2(dialogOpts) { if (dialogOpts && typeof dialogOpts.onConfirm === 'function') dialogOpts.onConfirm(); },
           gearPackChecklistProgress: mkBridge(opts),
@@ -4590,6 +4598,25 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const full = build();
     t.assert(full.html.indexOf('All in your pack') !== -1,
       'and states the whole card is packed once the carried rows are on the list too');
+
+    // THE PHANTOM ROW (user report: "but I have all the elements added to the
+    // pack. are you adding an additional one?"). With picks on the trip the
+    // aggregate Food Rations row is not one of the card's rows: the press skips
+    // it and the section never draws it. Counting it made the footer offer "Add 1
+    // to pack" over a card whose every visible row was already there.
+    carriedPresent = 1;
+    coversDay = false;
+    derivedRows = ROWS.concat([
+      { name: 'Food Rations', item: 'Food Rations', weight: 1200, _derivedHydration: true, _hydKey: 'food' },
+    ]);
+    const withFood = build();
+    t.assert(withFood.html.indexOf('All in your pack') !== -1,
+      'a picked trip whose drawn rows are all packed says so, without a phantom row');
+    t.assert(withFood.html.indexOf('Add 1 to pack') === -1,
+      'and never counts the Food Rations row the press would not write (got '
+        + (withFood.html.match(/hnp-pack-all"[^>]*>[^]*?<\/button>/) || ['none'])[0].slice(0, 240) + ')');
+    derivedRows = ROWS;
+    coversDay = true;
 
     removed.length = 0;
     full.slot.clickHandler({
@@ -5332,6 +5359,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       ],
       adventureCrewHtml: blocks.adventureCrewHtml,
       resupplyPlanHtml: blocks.resupplyPlanHtml,
+      carryLimitOverflow: blocks.carryLimitOverflow,
       crewSelectionFrom: blocks.crewSelectionFrom,
       crewWeightMin: 1, crewWeightMax: 300, crewWeightStep: 0.5,
     });
@@ -5356,7 +5384,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const limitCalls = [];
     const bridge = Object.assign(scenarioBridge({
       totalWater: 9, totalCalories: 9000, electrolytes: 12, foodKg: 2.4, tripDays: 3, protein: 300,
-      resupply: { totalResupplyPoints: 1, waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5, legsNeedingResupply: [], stops: [] },
+      // ONE overflowing leg is what the ⚠️ row is ABOUT: a restock point alone
+      // is not an overflow, so the fixture states the shortfall the warning
+      // must be able to see.
+      resupply: { totalResupplyPoints: 1, waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5,
+        legsNeedingResupply: [{ leg: 1, days: 3, waterShortfallL: 2, foodShortfallKg: 0.2, nextStopLabel: '' }], stops: [] },
     }), {
       carryLimitsHtml: (result) => {
         limitCalls.push(result);
@@ -5366,6 +5398,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         calls.push(result);
         return result && result.resupply ? '<div class="htfp-resupply">STUB RESUPPLY</div>' : '';
       },
+      // The real overflow rule, not a stub: whether the ⚠️ row fires is exactly
+      // what this group is about.
+      carryLimitOverflow: blocksApi().carryLimitOverflow,
       adventureCrewHtml: () => '',
       readCrewMembers: () => [],
     });
@@ -5416,6 +5451,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         }), {
           carryLimitsHtml: () => '<div class="htfp-limits">STUB LIMITS</div>',
           resupplyPlanHtml: () => '',
+          carryLimitOverflow: blocksApi().carryLimitOverflow,
           adventureCrewHtml: () => '',
           readCrewMembers: () => [],
         }),
@@ -5429,6 +5465,35 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and nothing warns about a limit the trip did not cross');
     t.assert(fitsHtml.indexOf('hnp-card--resupply') === -1,
       'and no resupply card when there is nothing to resupply');
+
+    // A LONG trip needs a restock between its legs while every leg fits the
+    // bag: that is a plan, not an overflow (user report: "we always show the
+    // reply even when I am not adding over the limit water").
+    const withinCap = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge({
+          totalWater: 9, totalCalories: 9000, electrolytes: 12, foodKg: 2.4, tripDays: 4, protein: 300,
+          resupply: { totalResupplyPoints: 1, waterCarryCapacityL: 6, foodCarryCapacityKg: 1.5,
+            legsNeedingResupply: [{ leg: 1, days: 2, waterNeededL: 5.8, foodNeededKg: 1.2, nextStopLabel: '' }], stops: [] },
+        }), {
+          resupplyPlanHtml: () => '<div class="htfp-resupply">STUB RESUPPLY</div>',
+          carryLimitOverflow: blocksApi().carryLimitOverflow,
+          adventureCrewHtml: () => '',
+          readCrewMembers: () => [],
+        }),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    withinCap.api.mount(mkSlot());
+    const withinHtml = withinCap.api.getContent();
+    t.assert(withinHtml.indexOf('STUB RESUPPLY') !== -1,
+      'a restock plan whose legs fit the bag still says where to gather');
+    t.assert(withinHtml.indexOf('hnp-resupply-warn') === -1,
+      'and never claims the carry limit was crossed');
+    t.assert(/over the carry limit/i.test(withinHtml) === false,
+      'the words are absent too, not just the row');
   });
 
   // TODO open question, answered: the resupply plan used to render in trip mode
@@ -5453,6 +5518,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     }), {
       resupplyPlanHtml: blocks.resupplyPlanHtml,
       carryLimitsHtml: blocks.carryLimitsHtml,
+      carryLimitOverflow: blocks.carryLimitOverflow,
       adventureCrewHtml: () => '',
       readCrewMembers: () => [],
     });

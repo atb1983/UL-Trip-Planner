@@ -138,18 +138,27 @@ function resupplyPlanHtml(result, t, esc, opts) {
  * @param {function(*): string} esc
  * @returns {string} markup, or '' when the scenario states no cap
  */
-function carryLimitsHtml(result, t, esc) {
-  var tr = typeof t === 'function' ? t : function (key, fallback) { return fallback; };
-  var escFn = typeof esc === 'function' ? esc : function (v) { return String(v == null ? '' : v); };
+/**
+ * The heaviest leg's need on each axis, beside the cap it is measured against.
+ *
+ * ONE scan, read by both the bars and the overflow verdict below, so a bar can
+ * never be painted "over" while the warning beside it stays silent (or the
+ * reverse). Returns null when the scenario states no cap at all — "we cannot
+ * measure this" is not "it fits".
+ *
+ * @param {?Object} result — `calculateScenario` output (reads `result.resupply`)
+ * @returns {?{capWater:number, capFood:number, maxWater:number, maxFood:number}}
+ */
+function _carryLimitMaxes(result) {
   var rs = result && result.resupply;
-  if (!rs) return '';
+  if (!rs) return null;
   var capWater = Number(rs.waterCarryCapacityL);
   var capFood = Number(rs.foodCarryCapacityKg);
-  if (!(capWater > 0) && !(capFood > 0)) return '';
+  if (!(capWater > 0) && !(capFood > 0)) return null;
   var legs = Array.isArray(rs.legs)
     ? rs.legs
     : (Array.isArray(rs.legsNeedingResupply) ? rs.legsNeedingResupply : []);
-  if (!legs.length) return '';
+  if (!legs.length) return null;
   var maxWater = 0, maxFood = 0;
   for (var i = 0; i < legs.length; i++) {
     var w = Number(legs[i] && legs[i].waterNeededL);
@@ -163,13 +172,50 @@ function carryLimitsHtml(result, t, esc) {
     if (isFinite(w) && w > maxWater) maxWater = w;
     if (isFinite(f) && f > maxFood) maxFood = f;
   }
+  return { capWater: capWater, capFood: capFood, maxWater: maxWater, maxFood: maxFood };
+}
+
+/**
+ * Is any leg actually OVER its carry cap?
+ *
+ * The caller that prints "over the carry limit" must ask this, not "is there a
+ * resupply plan" — a long trip needs a restock between legs while every leg
+ * fits the bag, and that plan is not an overflow (user report: "we always show
+ * the reply even when I am not adding over the limit water").
+ *
+ * @param {?Object} result — `calculateScenario` output
+ * @returns {{water:boolean, food:boolean, any:boolean}}
+ */
+function carryLimitOverflow(result) {
+  var maxes = _carryLimitMaxes(result);
+  var out = { water: false, food: false, any: false };
+  if (!maxes) return out;
+  out.water = maxes.capWater > 0 && maxes.maxWater > maxes.capWater;
+  out.food = maxes.capFood > 0 && maxes.maxFood > maxes.capFood;
+  out.any = out.water || out.food;
+  return out;
+}
+
+function carryLimitsHtml(result, t, esc) {
+  var tr = typeof t === 'function' ? t : function (key, fallback) { return fallback; };
+  var escFn = typeof esc === 'function' ? esc : function (v) { return String(v == null ? '' : v); };
+  var rs = result && result.resupply;
+  if (!rs) return '';
+  var maxes = _carryLimitMaxes(result);
+  if (!maxes) return '';
+  var capWater = maxes.capWater;
+  var capFood = maxes.capFood;
+  var maxWater = maxes.maxWater;
+  var maxFood = maxes.maxFood;
+  var over = carryLimitOverflow(result);
   function bar(kind, icon, name, used, cap, unit, decimals) {
     var pct = cap > 0 ? Math.round((used / cap) * 100) : 0;
     var fill = Math.max(0, Math.min(100, pct));
     // Over the cap is a WARNING; approaching it is a caution. The fill colour
     // carries it, and the aria label states it in words so colour is never the
-    // only signal.
-    var tone = pct > 100 ? ' is-over' : (pct >= 85 ? ' is-near' : '');
+    // only signal. The verdict is the shared predicate's, so the bar and the
+    // "over the carry limit" row above it cannot disagree.
+    var tone = over[kind] ? ' is-over' : (pct >= 85 ? ' is-near' : '');
     var usedTxt = used > 0 ? used.toFixed(decimals) : '0';
     var capTxt = String(cap);
     var ariaKey = kind === 'water'
@@ -272,6 +318,7 @@ export {
   CREW_WEIGHT_STEP,
   resupplyPlanHtml,
   carryLimitsHtml,
+  carryLimitOverflow,
   adventureCrewHtml,
   crewSelectionFrom,
 };
