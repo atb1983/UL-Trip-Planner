@@ -3569,9 +3569,11 @@
 
   function _chosenFootHtml(plan) {
     var h = '';
-    // Always visible footer: Reset always; Add all to pack only when there are
-    // picked meals and a pack to write to.
-    if (_tripMealCount() > 0 && _packAvailable()) {
+    // Always visible footer: Reset always; Add all to pack always shown too —
+    // greyed out (disabled) when there are no picked meals or no pack to
+    // write to, instead of being hidden.
+    var _packAllEnabled = (_tripMealCount() > 0 && _packAvailable());
+    if (_packAllEnabled) {
         // The label STATES the state: with every picked meal already in the
         // pack the button read "Add all to pack" and its press toasted "every
         // picked meal is already there" — an action performed over nothing (user
@@ -3605,6 +3607,13 @@
           ' aria-label="' + _esc(allPacked ? allTitle : addTitle) + '">' +
           '<span aria-hidden="true">' + (allPacked ? '✓' : '🎒') + '</span> ' +
           _esc(allPacked ? allLabel : addLabel) +
+        '</button>';
+    } else {
+        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1" disabled aria-disabled="true"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '">' +
+          '<span aria-hidden="true">🎒</span> ' +
+          _esc(_t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
         '</button>';
     }
     h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +

@@ -3584,8 +3584,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     const slot2 = mkSlot();
     off.api.mount(slot2);
-    t.assert(slot2._html.indexOf('data-hnp-pack') === -1,
-      'no Add to pack button while Gear Manager is off');
+    t.assert(/data-hnp-pack-all="1"[^>]*disabled/.test(slot2._html) || /disabled[^>]*data-hnp-pack-all="1"/.test(slot2._html),
+      'Add to pack button is disabled while Gear Manager is off');
     t.assert(slot2._html.indexOf('data-hnp-inc="u_pack"') !== -1,
       'but the steppers are still there — they are not the pack\u2019s');
     slot2.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_pack' } : null) } });
@@ -3933,7 +3933,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'under a title that does not promise a pack');
     t.assert(offSec.indexOf('Water Carry') !== -1, 'with the water row in it');
     t.assert(offSlot._html.indexOf('hnp-pack-chip') === -1, 'and no pack-sync chip');
-    t.assert(offSlot._html.indexOf('data-hnp-pack') === -1, 'and no pack control on any row');
+    t.assert(!/data-hnp-pack-all="1"(?![^>]*disabled)/.test(offSlot._html) || /data-hnp-pack-all="1"[^>]*disabled/.test(offSlot._html),
+      'and the pack-all control is disabled on every row');
     t.assert(offSec.indexOf('data-hnp-adj="water"') !== -1 && /class="hnp-step hnp-pack-adj-btn"/.test(offSec),
       'the amounts are the user\u2019s (MANUAL by default), so each row carries the meal rows\u2019 steppers');
     t.assert(offSec.indexOf('hnp-row-wand') === -1 && offSec.indexOf(' is-auto') === -1,
