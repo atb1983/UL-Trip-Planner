@@ -3357,18 +3357,26 @@
               : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing));
             pantryNote = pantryTxt;
             ingredientReady = stock.missing === 0;
-            var pantryClass = 'hnp-idea-pantry ' + (stock.missing === 0 ? 'is-ready' : 'is-short');
-            // A SHORTCUT, when there is a list to jump to: the chip states what
-            // is still to buy, and tapping it is the shortest way to go and buy
-            // it. It is a SIBLING of the row's button (a button inside a button
-            // is invalid HTML and fires both actions), so it lives on the row's
-            // own meta line. With no list rendered there is no destination, and
-            // the same fact stays a plain span.
-            pantryChip = shopJump
-              ? '<button type="button" class="' + pantryClass + '" data-hnp-shop-jump="1"' +
-                  ' aria-label="' + _esc(_t('panel.hydrationNutrition.pantryJumpAria', 'Open the shopping list — {state}')
-                    .replace('{state}', pantryTxt)) + '">' + _esc(pantryTxt) + '</button>'
-              : '<span class="' + pantryClass + '">' + _esc(pantryTxt) + '</span>';
+            // NO "ALL IN YOUR CUPBOARD" CHIP (user request: "remove [it] — we
+            // already have the shopping card icon"). A ready row already says
+            // so twice: the 🛒 badge above it paints its tile for exactly this
+            // state, and the row's own accessible name carries the words. The
+            // chip only earns its place when it states something the icon
+            // cannot — HOW MANY items are still to buy.
+            if (stock.missing > 0) {
+              // A SHORTCUT, when there is a list to jump to: the chip states what
+              // is still to buy, and tapping it is the shortest way to go and buy
+              // it. It is a SIBLING of the row's button (a button inside a button
+              // is invalid HTML and fires both actions), so it lives on the row's
+              // own meta line. With no list rendered there is no destination, and
+              // the same fact stays a plain span.
+              var pantryClass = 'hnp-idea-pantry is-short';
+              pantryChip = shopJump
+                ? '<button type="button" class="' + pantryClass + '" data-hnp-shop-jump="1"' +
+                    ' aria-label="' + _esc(_t('panel.hydrationNutrition.pantryJumpAria', 'Open the shopping list — {state}')
+                      .replace('{state}', pantryTxt)) + '">' + _esc(pantryTxt) + '</button>'
+                : '<span class="' + pantryClass + '">' + _esc(pantryTxt) + '</span>';
+            }
           }
           // HOT or COLD, on every row and never by colour alone: the word says
           // which way it is cooked, and the glyph reads first. This is the fact

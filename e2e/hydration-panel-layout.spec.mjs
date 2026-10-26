@@ -1223,20 +1223,6 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('#hnp-tabbtn-plan').click();
     await expect(chip).toHaveText('1 to buy');
 
-    // Owning the last line turns the row green and says so in words.
-    await page.locator('#hnp-tabbtn-shop').click();
-    const almonds = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Almonds' }).first();
-    await almonds.locator('.hnp-row-acts [data-hnp-own]').click();
-    await page.locator('#hnp-tabbtn-plan').click();
-    await expect(chip).toHaveText('All in your cupboard');
-    await expect(chip).toHaveClass(/is-ready/);
-
-    // The state is the trip's, so it survives a repaint of the list (search).
-    await page.locator('.hnp-plan-search').fill('overnight');
-    await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-pantry'))
-      .toHaveText('All in your cupboard');
-    await page.locator('.hnp-plan-search').fill('');
-
     // A-6: the chip is a SHORTCUT, not a label. It states what is still to buy
     // and tapping it goes to the list that counts it — the row's own select
     // action must not win the tap.
@@ -1248,6 +1234,26 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // …and the meal detail did NOT open behind it (the row's action lost).
     await expect(page.locator('.insp-subpanel')).toHaveCount(0);
     await page.locator('#hnp-tabbtn-plan').click();
+
+    // Owning the last line RETIRES the chip (user request: "remove [All in your
+    // cupboard] — we already have the shopping card icon"). A ready row has
+    // nothing left to buy, so the chip stops counting — readiness is the row's
+    // own 🛒 badge, and the words survive in the row's accessible name.
+    await page.locator('#hnp-tabbtn-shop').click();
+    const almonds = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Almonds' }).first();
+    await almonds.locator('.hnp-row-acts [data-hnp-own]').click();
+    await page.locator('#hnp-tabbtn-plan').click();
+    await expect(chip, 'no chip once nothing is left to buy').toHaveCount(0);
+    await expect(row.locator('.hnp-idea-cart')).toHaveClass(/is-ready/);
+    await expect(row.locator('[data-hnp-select]')).toHaveAttribute('aria-label', /All in your cupboard/);
+
+    // The state is the trip's, so it survives a repaint of the list (search).
+    await page.locator('.hnp-plan-search').fill('overnight');
+    await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-pantry'))
+      .toHaveCount(0);
+    await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-cart'))
+      .toHaveClass(/is-ready/);
+    await page.locator('.hnp-plan-search').fill('');
   });
 
   test('the hero ⋯ is the way back from a hidden meal, and the door to the files', async ({ page }) => {

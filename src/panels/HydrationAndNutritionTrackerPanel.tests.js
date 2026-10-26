@@ -1899,8 +1899,16 @@ tester.group('every row says where it came from, what it stocks and what is pick
   t.assert(oat.indexOf('hnp-idea-own') === -1, 'and the two labels never share a row');
 
   // PANTRY — the same arithmetic the Shopping tab uses, so they cannot disagree.
-  t.assert(/class="hnp-idea-pantry is-ready"[^>]*>All in your cupboard</.test(oat),
-    'a meal whose ingredients are all on the shelf says so');
+  // The READY chip is gone (user request: "remove [All in your cupboard] — we
+  // already have the shopping card icon"): the row's 🛒 badge paints its tile
+  // for that state, and the row's accessible name still says the words, so a
+  // second chip on every meal you can already cook was the same fact twice.
+  t.assert(oat.indexOf('hnp-idea-pantry') === -1,
+    'a meal whose ingredients are all on the shelf carries no pantry chip (got the row: ' + oat.slice(0, 120) + ')');
+  t.assert(/class="hnp-idea-cart is-ready"/.test(oat),
+    'the shopping badge states it instead — that is the icon the chip duplicated');
+  t.assert(oat.indexOf('All in your cupboard') !== -1,
+    'and the words survive in the row\u2019s accessible name, so AT loses nothing');
   t.assert(own.indexOf('is-short') === -1, 'and does not also claim a shopping line');
 
   // PICKED — the count of the servings already on this trip.
