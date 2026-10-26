@@ -1918,8 +1918,14 @@
         // card, so leaving fullscreen mounts that card again instead of leaving
         // the full workspace in the 480px drawer. The shell reads the field, so
         // every doorway into the planner collapses the same way.
+        // `footer: true`: this panel's actions (its gear-pack cluster and the
+        // per-tab summary) live in the SHEET's footer strip — a sibling below
+        // the scrollable body — so they are always visible and never overlay
+        // the cards. The shell hands that element over as `props.footerEl`; the
+        // panel repaints it on every paint, because its own body is rebuilt on
+        // each store write.
         if (window.HydrationAndNutritionTrackerPanel) window.globalRightInspector.registerPanel('hydration-and-nutrition',
-          Object.assign({ collapseTo: 'hydration-and-nutrition-card' }, window.HydrationAndNutritionTrackerPanel));
+          Object.assign({ collapseTo: 'hydration-and-nutrition-card', footer: true }, window.HydrationAndNutritionTrackerPanel));
         // The DASHBOARD rail's card (user request: the sidebar used to open the
         // full planner in the right column, where it is a workspace squeezed
         // into 380px; the Gear Closet's condensed card is the shape the rail
