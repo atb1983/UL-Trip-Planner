@@ -15,7 +15,7 @@
 3. **Do not weaken security to make tests pass.** Fix the contract, fixture, or implementation deliberately and document why.
 4. **No broad destructive changes.** Never reset, stash-force, overwrite, stage, commit, rename, or delete changes you did not create.
 5. **Inspect Git state before consequential work** — the checkout is shared.
-6. **Do not commit or push unless explicitly requested.** Implementation ≠ commit. (§10 has autonomous-commit allowance.)
+6. **Build, then commit, by default.** Run the build/sync that serves your change (`npm run build`, plus `npm run sync:esm` / `npm run sync:styles` for the pairs Vite does not rebuild) — an unbuilt fix is invisible to the browser and reads as a broken feature — then commit the verified change without waiting to be asked (§10). **Push only when explicitly requested.** Never commit a change whose owning tests you broke, and never stage pre-existing edits you did not make.
 7. **Keep changes scoped** — no unrelated cleanup mixed into a feature or security fix.
 8. **Run relevant validation before declaring success** and report failures honestly (§6).
 9. **Preserve the legacy boundary** — new code must not increase dependence on undocumented globals or legacy template behavior.
@@ -280,6 +280,12 @@ trees. Blocking today: 0 errors; warnings are reported, not fatal. ESLint
 additionally **bans bare `console.log/debug/info` in `src/**/*.mjs`** (§4.5),
 so a console call there is an error while the same call in `js/` is a warning.
 
+**Building is how a change reaches the app.** The browser is served `public/`,
+never `src/`, so a fix that has not been built is not a fix — it is a report
+waiting to happen. Run the build (and the narrower syncs above) as the last
+step of the work, then commit; both are the default, not a favour to request
+(§0.6, §10).
+
 ### 6.4 Test baseline rule
 Do not declare done with newly introduced failing test. If branch starts with pre-existing failure: identify explicitly; don't attribute without evidence; run focused test before/after; report baseline; create/ref follow-up when it blocks confidence.
 
@@ -374,6 +380,27 @@ Before saying "done":
 
 ---
 
-## 10. Autonomous commits
+## 10. Build and commit — the default ending
 
-After completing a task and verifying the change (tests, lint, build as applicable), the agent may commit the changes directly without waiting for explicit confirmation. Match the repo's concise commit-message style and describe the change accurately.
+Building and committing are part of a change, not a separate step to ask about.
+
+- **Build, always.** The app serves `public/`, so any change under `src/`, `js/`
+or the fixture/config pipeline is invisible until built; a stale build is
+indistinguishable from a broken feature. Run `npm run build` before saying
+done, plus `npm run sync:esm` / `npm run sync:styles` when you edited a pair
+Vite does not rebuild. `npm run check:public-freshness` is the proof.
+- **Commit once verified.** When the focused tests, `npm run lint` and the
+owning audits pass — and any remaining failure is shown to be pre-existing
+(§6.4) — `git commit` your own files directly, with no confirmation prompt.
+Match the repo's concise, imperative style (`Add`, `Fix`, `Rebuild`, …) and
+say what changed and why.
+- **Stage only your own work.** This checkout is shared (§0.4, §0.5): leave a
+peer's modified or untracked files out of your commit, and never include
+`TODO`-style scratch edits you did not make. `public/` is gitignored build
+output and is never staged; if the build changed
+`scripts/public-freshness-manifest.json`, `proposal/styles/theme.css` or
+`src/styles/Styles.html`, that diff is real and belongs in the commit.
+- **Do not commit** a change whose owning test or gate you broke, a change you
+have not built, or anything at all when the user has said not to.
+- **Push is separate.** Never `git push` (or deploy) unless explicitly asked —
+committing is local, publishing is not.
