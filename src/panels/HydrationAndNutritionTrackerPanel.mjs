@@ -5506,21 +5506,6 @@ function _packOpenHtml() {
    * own to disclaim, and the trip sheet still states it below its own CTA.
    */
   /**
-   * Is this planner open on the ACTIVE TRIP?
-   *
-   * The gear foot below is a shortcut for a decision the Active Trip owns —
-   * "is the pack in the bag" — so it belongs to the visit the user made FROM
-   * that trip, not to the planner's own rail tab on the dashboard. The signal
-   * is the shell's own mode, the same one the ``data-hnp-open-pack`` branch
-   * reads (`globalShellMode.currentMode === 'deployed'`); a prop would be a
-   * second answer to "where am I" that every doorway would have to remember
-   * to pass.
-   */
-  function _onActiveTrip() {
-    try { return !!(window.globalShellMode && window.globalShellMode.currentMode === 'deployed'); } catch (_) { return false; }
-  }
-
-  /**
    * The pack's published seam as a whole OBJECT (not just the meal-row write).
    *
    * `_packBridge()` asks "can I write a meal row", which is the one question the
@@ -5552,7 +5537,16 @@ function _packOpenHtml() {
    * footer.
    */
   function _gearFootHtml() {
-    if (!_onActiveTrip()) return '';
+    // A real trip decides this, NOT the shell's mode string: the mode global is
+    // written by whoever entered the trip, so a stale or missing value read at
+    // paint time silently deleted the whole footer (user report: "the meal
+    // planner also needs a similar footer", over a foot that rendered nowhere).
+    // `_hasTrip()` is the panel's own answer to the question the foot depends
+    // on, and it already excludes the dashboard's sandbox (`_dashboardSurface`),
+    // which is exactly the surface the foot must not appear on.
+    if (!_hasTrip()) return '';
+    // A pack is only people-facing when the page carries its seam; without it
+    // the same footer would be a row of dead controls.
     var seam = _gearSeam();
     if (!seam) return '';
     // The COUNTS describe the list `packAll` would write — not the gear
