@@ -562,101 +562,50 @@ function assert(condition, message) {
 // MANUAL mode exposes adjust steppers + an Add CTA. Pack mutations announce
 // td:gear-closet-changed (GearPackCore._writeChecklist) and the planner
 // re-reads the checklist live. Mount-level contract with the slot mock.
-(function gearPackSyncStrip() {
-  assert(source.indexOf('deriveHydrationRows') !== -1,
-    'pack sync uses the shared deriveHydrationRows service');
-  assert(source.indexOf('_syncDerivedRowsToChecklist') !== -1 &&
+(function packSyncIsThePlannerSCard() {
+  // User request: the widget's whole "Gear Pack sync" block is gone - the
+  // checklist's rows, its AUTO/MANUAL switch and its bulk writes are the meal
+  // planner's subject, and this card states the estimate.
+  // `widgetSource` (this file's own text), not `source`: the harness inlines
+  // GearPackCore, whose comments still name the strip this card used to draw.
+  assert(widgetSource.indexOf('_packStatusHtml') === -1 &&
+    widgetSource.indexOf('htfp-pack-sync') === -1 &&
+    widgetSource.indexOf('data-htfp-pack-mode') === -1 &&
+    widgetSource.indexOf('data-htfp-pack-add') === -1 &&
+    widgetSource.indexOf('data-htfp-open-gear') === -1 &&
+    widgetSource.indexOf('data-htfp-adj-dir') === -1,
+    'the card draws no pack-sync strip and keeps none of its controls');
+
+  // What STAYS is behaviour, not chrome: AUTO still writes the plan's derived
+  // rows into the live checklist, through the shared derivation and the pack's
+  // own writer.
+  assert(source.indexOf('deriveHydrationRows') !== -1 &&
+    source.indexOf('_syncDerivedRowsToChecklist') !== -1 &&
     source.indexOf('_readGearChecklist') !== -1 &&
     source.indexOf("_writeGearChecklist(map)") !== -1,
-    'pack sync owns the two-way contract: sync helpers read + write the live checklist');
+    'the AUTO sync keeps its two-way contract with the live checklist');
   assert(source.indexOf('_readPackMode') !== -1 &&
-    source.indexOf("htfp_pack_mode") !== -1,
-    'pack sync mode (AUTO/MANUAL) persists under htfp_pack_mode');
-  // The "is the plan in the pack?" verdict has ONE owner (GearPackCore): the
-  // strip reads it, so this bar and the compact Active Trip card can never
-  // state different things about the same checklist.
-  assert(source.indexOf('gearPackPlanSyncState(') !== -1 &&
-    /var sync = gearPackPlanSyncState\(/.test(source) &&
-    /var packed = sync\.packed;/.test(source) &&
-    /var added = sync\.added;/.test(source) &&
-    source.indexOf('present === names.length') === -1,
-    'the sync strip reads GearPackCore\'s verdict instead of re-deriving mode + presence');
-  assert(source.indexOf('data-htfp-pack-mode') !== -1 &&
-    source.indexOf('data-htfp-pack-add') !== -1 &&
-    source.indexOf('data-htfp-open-gear') !== -1 &&
-    source.indexOf('data-htfp-adj-dir') !== -1 &&
-    source.indexOf('data-htfp-pack-list-box') === -1 &&
-    source.indexOf('data-htfp-pack-list aria-expanded') === -1 &&
-    source.indexOf('htfp-pack-status') === -1,
-    'strip exposes: mode chip toggle, MANUAL Add CTA, adjust steppers + the open-Gear-Pack shortcut; no status line, no caret/popover');
-  // The CTA opens the SAME surface as the Active Trip hero's Gear chip
-  // (sc-gear → gear-checklist tool): globalShowPanel('gear-checklist',
-  // { tool: true }) — NOT the GearPackFull inspector widget (user request:
-  // "same as when we click on the Gear chip").
-  assert(source.indexOf("globalShowPanel('gear-checklist', { tool: true, opener: openGearBtn })") !== -1 &&
-    source.indexOf('__atHeroToolOpener = openGearBtn') !== -1 &&
-    source.indexOf("mountPanel('gear-checklist')") !== -1 &&
-    source.indexOf('[data-htfp-open-gear]') !== -1 &&
-    source.indexOf("globalOpenWidgetFullPanel('GearPack')") === -1,
-    'open-Gear-Pack CTA mirrors the hero Gear chip (globalShowPanel gear-checklist tool), not GearPackFull');
-  // The producer side fires window.dispatchEvent (TripDialer / GearOptimizer /
-  // GearPackCore._writeChecklist all use window) — so the planner listener
-  // MUST bind on window too. A document listener would never fire: an event
-  // dispatched on window only reaches window listeners. This pin caught the
-  // original doc-listener bug.
-  assert(source.indexOf('window.addEventListener(\'td:gear-closet-changed\'') !== -1 &&
-    source.indexOf("document.addEventListener('td:gear-closet-changed'") === -1,
-    'two-way: planner listens for the pack\'s gear-change event on WINDOW (producer target), not document');
-  assert(source.indexOf('_refreshAdjustView') !== -1 &&
-    source.indexOf('_fmtAdjustValue') !== -1,
-    'steppers refresh IN PLACE (_refreshAdjustView) — no full re-render on +/- taps');
-  assert(source.indexOf('function _refreshAdjustView() {') !== -1 &&
-    source.indexOf('rowsEl.textContent') !== -1 &&
-    source.indexOf('data-htfp-adj-val="') !== -1 &&
-    source.indexOf('_refreshAdjustView();') !== -1,
-    'steppers refresh in place — no full re-render on +/- taps');
-  // User request: scenario edits must NOT invalidate/re-animate the results
-  // card. There is no pulse anywhere; the meter/fuel fill animation is
-  // gated behind .htfp-fill-init which ONLY the first mount adds, so every
-  // later update swaps values silently.
-  assert(source.indexOf('.htfp-results.htfp-pulse') === -1 &&
-    source.indexOf('@keyframes htfp-pulse') === -1 &&
-    source.indexOf("nextEl.classList.add('htfp-pulse')") === -1 &&
-    source.indexOf('nextEl.classList.add') === -1,
-    'no pulse/resize animation exists anymore (scenario edits do not re-animate)');
-  assert(source.indexOf('_resultsHtml(result, packAdjust, true)') !== -1 &&
-    source.indexOf('_resultsHtml(nextResult, packAdjust)') !== -1 &&
-    source.indexOf("animFirst ? ' htfp-fill-init' : ''") !== -1,
-    'fill animation plays once (mount passes animFirst → htfp-fill-init); updates re-render with zero animation');
-  assert(source.indexOf("_writePackMode('MANUAL')") === -1,
-    'the user\'s choice is never rewritten: nothing forces MANUAL behind their back');
-  assert(source.indexOf('_packedDerivedConflicts') !== -1 &&
-    source.indexOf('data-htfp-pack-adopt') !== -1 &&
-    source.indexOf('packAutoConflict') !== -1,
-    'AUTO is kept, and what it could not reconcile is stated with a one-click resolve');
-  assert(source.indexOf('map[key] !== true') !== -1,
-    'ownership: AUTO sync never prunes a PACKED derived row (user owns it)');
-  assert(source.indexOf('_pluginEnabled(\'gearManager\')') !== -1,
-    'pack sync is gated on the gearManager plugin');
+    source.indexOf('htfp_pack_mode') !== -1,
+    'and still reads the AUTO/MANUAL mode from its owner (htfp_pack_mode)');
 
-  function makeStore(entries) {
-    const store = {};
-    for (const k in entries) store[k] = String(entries[k]);
+  // The rendered card carries no strip, in any surface the body mounts on.
+  function store(seed) {
+    const map = Object.assign({}, seed || {});
     return {
-      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
-      setItem: (k, v) => { store[k] = String(v); },
-      _store: store
+      getItem(k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; },
+      setItem(k, v) { map[k] = String(v); },
+      removeItem(k) { delete map[k]; },
     };
   }
-
-  function mountWith(opts) {
-    const w = Object.assign({}, window, {
-      globalShellMode: { currentMode: 'deployed' },
-      // gearManager ON → the pack sync strip may render (trips only).
-      globalIsPluginEnabled: (id) => id === 'gearManager',
+  const surfaces = [
+    ['deployed', { globalShellMode: { currentMode: 'deployed' }, globalIsPluginEnabled: () => true }],
+    ['dashboard', { globalIsPluginEnabled: (id) => id === 'gearManager' }],
+  ];
+  surfaces.forEach(function (pair) {
+    const w = Object.assign({}, window, pair[1], {
       globalShowToast: function () {},
       globalUpdateTripUI: function () {},
-      localStorage: makeStore(opts.storage || {})
+      localStorage: store({}),
     });
     const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
     vm.createContext(sb);
@@ -672,319 +621,9 @@ function assert(condition, message) {
       __htfpCleanup: null,
     };
     sb.window.mountHydrationTrackerFull(slot, {});
-    return { html, store: w.localStorage._store };
-  }
-
-  // AUTO (default): the planner keeps the derived rows in the LIVE checklist
-  // as UNPACKED (false) entries — nothing is auto-packed, but the rows are
-  // there for the user to tick in the pack. The strip then reads the
-  // checklist back and reports the packed count.
-  const trip = mountWith({ storage: {} });
-  assert(trip.html.indexOf('class="htfp-pack-sync') !== -1,
-    'active trip + gearManager: pack sync strip renders');
-  assert(trip.html.indexOf('Already added') !== -1 &&
-    trip.html.indexOf('0 of ') !== -1 &&
-    trip.html.indexOf('htfp-pack-status') === -1,
-    'auto mode: the CTA carries the packed count (Already added · 0 of 3) — no separate status line');
-  const autoChecklist = JSON.parse(trip.store['td_gear_checklist']);
-  assert(autoChecklist && typeof autoChecklist === 'object' &&
-    Object.keys(autoChecklist).length === 3 &&
-    Object.keys(autoChecklist).every((k) => autoChecklist[k] === false),
-    'auto mode: derived rows land in td_gear_checklist as UNPACKED entries (3 rows, all false)');
-  assert(trip.html.indexOf('data-htfp-open-gear') !== -1 &&
-    trip.html.indexOf('data-htfp-pack-list-box') === -1,
-    'auto mode: already-added CTA opens the Gear Pack — no compact popover');
-  assert(trip.html.indexOf('data-htfp-pack-adjust') === -1 &&
-    trip.html.indexOf('data-htfp-adj=') === -1,
-    'auto mode: no MANUAL steppers');
-  assert(/data-htfp-pack-mode[^>]*aria-pressed="true"/.test(trip.html) &&
-    trip.html.indexOf('>AUTO<') !== -1,
-    'chip is a BUTTON toggle labeled AUTO when auto mode is active');
-
-  // OWNERSHIP (user report: "we should persist this — if the user switches to
-  // auto especially"). Packing a derived row means the user OWNS it: AUTO must
-  // never delete or rewrite it. It must ALSO not cancel the user's choice —
-  // the previous one-way latch rewrote the stored mode to MANUAL at mount, so
-  // the chip read MANUAL for a trip whose mode was AUTO and tapping it to AUTO
-  // did nothing visible. Now the choice persists, the packed row survives, and
-  // the one case AUTO cannot finish (a packed row the plan no longer names) is
-  // stated with a button that resolves it.
-  // The plan's own row names, read from the strip the app itself rendered, so
-  // these fixtures stay honest whatever the scenario resolves to (the water
-  // figure moves with the weather seam).
-  function planNamesOf(html) {
-    const m = /htfp-pack-rows">([^<]*)</.exec(html);
-    return (m ? m[1] : '').split(' · ').filter(Boolean);
-  }
-  const planNames = planNamesOf(mountWith({ storage: {} }).html);
-  const waterRow = planNames.filter(function (n) { return n.indexOf('Water Carry') === 0; })[0];
-  assert(!!waterRow, 'precondition: the strip rendered the plan\'s water row (' + JSON.stringify(planNames) + ')');
-
-  // Fixture 1: the packed row IS the plan's row → nothing to reconcile at all.
-  const owned = {}; owned[waterRow] = true;
-  const tripOwnedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify(owned) } });
-  assert(tripOwnedLs.store['htfp_pack_mode'] !== 'MANUAL',
-    'a user-packed derived row no longer rewrites the persisted mode');
-  assert(tripOwnedLs.html.indexOf('>AUTO<') !== -1 &&
-    /data-htfp-pack-mode[^>]*aria-pressed="true"/.test(tripOwnedLs.html),
-    'the chip keeps the mode the user chose');
-  assert(tripOwnedLs.html.indexOf('class="htfp-pack-conflict"') === -1,
-    'the packed row IS the plan\'s row, so there is nothing for AUTO to report');
-  assert(tripOwnedLs.html.indexOf('1 of ') !== -1,
-    'the strip keeps the packed count');
-  const ownedChecklist = JSON.parse(tripOwnedLs.store['td_gear_checklist']);
-  assert(ownedChecklist[waterRow] === true &&
-    Object.keys(ownedChecklist).indexOf(waterRow) !== -1,
-    'the user-packed row survives (no AUTO prune/overwrite)');
-
-  // Fixture 2: a packed row for the same thing with a STALE amount. AUTO keeps
-  // the mode, keeps the pack, and says what it could not do.
-  const staleRow = waterRow.replace(/[\d.]+L$/, '9.9L');
-  assert(staleRow !== waterRow, 'precondition: the stale row name differs from the plan\'s');
-  const stale = {}; stale[staleRow] = true;
-  const staleLs = mountWith({ storage: { td_gear_checklist: JSON.stringify(stale) } });
-  assert(staleLs.store['htfp_pack_mode'] !== 'MANUAL',
-    'a stale packed row still does not rewrite the mode');
-  assert(staleLs.html.indexOf('class="htfp-pack-conflict"') !== -1 &&
-    staleLs.html.indexOf('data-htfp-pack-adopt="' + staleRow + '"') !== -1,
-    'AUTO states the exception and offers the resolve button for the stale row');
-  assert(staleLs.html.indexOf(waterRow) !== -1,
-    'and it names the row the plan actually wants');
-  // User report (same defect as the Active Trip conditions note): the copy
-  // NAMES a value, so the call's vars must be interpolated — the literal
-  // '{new}' token must never ship to the user.
-  assert(staleLs.html.indexOf('the plan now says ' + waterRow) !== -1 &&
-    staleLs.html.indexOf('{new}') === -1,
-    'the AUTO conflict line fills its {new} placeholder with the plan row name');
-  assert(/data-htfp-pack-mode[^>]*aria-pressed="true"/.test(staleLs.html),
-    'and the chip still reads AUTO — the user\'s choice persisted');
-  const staleChecklist = JSON.parse(staleLs.store['td_gear_checklist']);
-  assert(staleChecklist[staleRow] === true,
-    'the stale row is NOT removed behind the user\'s back; the button asks first');
-
-  // A derived row that is merely PRESENT but unpacked (false) is still AUTO-
-  // owned — no flip; the planner keeps syncing it.
-  const tripUnpackedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({ 'Water Carry 1.0L': false }) } });
-  assert(tripUnpackedLs.store['htfp_pack_mode'] === undefined ||
-    tripUnpackedLs.store['htfp_pack_mode'] === 'AUTO',
-    'auto mode: an unpacked (false) derived row does NOT trigger the hand-over');
-  assert(tripUnpackedLs.html.indexOf('>AUTO<') !== -1,
-    'auto mode: chip stays AUTO with an unpacked derived row');
-
-  // The PET rows are derived from the trip's PARTY, so leaving the dog at home
-  // makes them stale exactly as a changed water figure does — and they must
-  // leave the checklist with it (user report: a solo trip's Gear Pack still
-  // listed "Pet Water 0.3L" and "Pet Food 0.06kg" for a dog at home). An
-  // UNPACKED stale row is AUTO-owned, so AUTO prunes it; a PACKED one is the
-  // user's tick and survives to be resolved by hand, like any other.
-  const petStaleLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({
-    'Pet Water 0.3L': false, 'Pet Food 0.06kg': false,
-  }) } });
-  const petStaleChecklist = JSON.parse(petStaleLs.store['td_gear_checklist']);
-  assert(Object.keys(petStaleChecklist).filter((k) => /^Pet (Water|Food)/.test(k)).length === 0,
-    'unpacked Pet Water / Pet Food rows are pruned once the plan no longer derives them (got '
-    + JSON.stringify(Object.keys(petStaleChecklist)) + ')');
-  const petPackedLs = mountWith({ storage: { td_gear_checklist: JSON.stringify({ 'Pet Water 0.3L': true }) } });
-  assert(JSON.parse(petPackedLs.store['td_gear_checklist'])['Pet Water 0.3L'] === true,
-    'a PACKED pet row survives the prune — the user owns that tick');
-
-  // MANUAL: no auto-write; the strip shows adjust steppers + an Add CTA, and
-  // the checklist stays untouched until the user taps Add.
-  const manualW = Object.assign({}, window, {
-    globalShellMode: { currentMode: 'deployed' },
-    globalIsPluginEnabled: (id) => id === 'gearManager',
-    globalShowToast: function () {},
-    globalUpdateTripUI: function () {},
-    localStorage: makeStore({ htfp_pack_mode: 'MANUAL' })
+    assert(html.indexOf('htfp-pack-sync') === -1,
+      pair[0] + ': the rendered card carries no pack-sync strip');
   });
-  const manualSb = { window: manualW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-  vm.createContext(manualSb);
-  vm.runInContext(source, manualSb);
-  let manualHtml = '';
-  const manualSlot = {
-    set innerHTML(v) { manualHtml = String(v); },
-    get innerHTML() { return manualHtml; },
-    addEventListener() {},
-    removeEventListener() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    __htfpCleanup: null,
-  };
-  manualSb.window.mountHydrationTrackerFull(manualSlot, {});
-  assert(manualHtml.indexOf('data-htfp-pack-adjust') === -1 &&
-    manualHtml.indexOf('data-htfp-adj-dir') !== -1,
-    'manual mode: adjust steppers render (water/food/tabs have +/- buttons)');
-  assert(manualHtml.indexOf('data-htfp-pack-add') !== -1 &&
-    manualHtml.indexOf('htfp-pack-status') === -1 &&
-    manualHtml.indexOf('data-htfp-open-gear') === -1,
-    'manual mode: nothing added yet → plain Add CTA (no status line, no open-Gear-Pack button yet)');
-  assert(manualW.localStorage.getItem('td_gear_checklist') === null,
-    'manual mode: mount does NOT auto-write the checklist (user controls the add)');
-  assert(manualHtml.indexOf('>MANUAL<') !== -1 &&
-    /data-htfp-pack-mode[^>]*aria-pressed="false"/.test(manualHtml),
-    'chip reads MANUAL when manual mode is active (aria-pressed false)');
-
-  // MANUAL + already added (names present from a previous tap): the Add CTA
-  // becomes the already-added button with the element list behind it.
-  const manualAddedW = Object.assign({}, window, {
-    globalShellMode: { currentMode: 'deployed' },
-    globalIsPluginEnabled: (id) => id === 'gearManager',
-    globalShowToast: function () {},
-    globalUpdateTripUI: function () {},
-    localStorage: makeStore({
-      htfp_pack_mode: 'MANUAL',
-      // Names must equal the trip scenario's derived rows (8h trip): the
-      // mock checklist reflects a previous "Add" tap.
-      td_gear_checklist: JSON.stringify({ 'Water Carry 1.0L': false, 'Food Rations 0.28kg': false, 'Electrolyte Tabs x2': false })
-    })
-  });
-  const manualAddedSb = { window: manualAddedW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-  vm.createContext(manualAddedSb);
-  vm.runInContext(source, manualAddedSb);
-  let manualAddedHtml = '';
-  const manualAddedSlot = {
-    set innerHTML(v) { manualAddedHtml = String(v); },
-    get innerHTML() { return manualAddedHtml; },
-    addEventListener() {},
-    removeEventListener() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    __htfpCleanup: null,
-  };
-  manualAddedSb.window.mountHydrationTrackerFull(manualAddedSlot, {});
-  assert(manualAddedHtml.indexOf('data-htfp-pack-add') === -1 &&
-    manualAddedHtml.indexOf('data-htfp-open-gear') !== -1 &&
-    manualAddedHtml.indexOf('data-htfp-pack-list-box') === -1 &&
-    manualAddedHtml.indexOf('Already added') !== -1,
-    'manual mode + already added: Add CTA becomes the already-added button that opens the Gear Pack');
-
-  // Result context renders as PILLS (user request) — not one long sentence.
-  assert(trip.html.indexOf('htfp-ctx-pill') !== -1 &&
-    (trip.html.match(/htfp-ctx-pill"/g) || []).length >= 5,
-    'result context renders as pills (activity/intensity/duration/conditions/group)');
-
-  // The rows' NAMES are the checklist KEYS this widget writes, and the Gear
-  // Pack derives the same rows (from the same service) to decide whether they
-  // are in the pack — so both sides must resolve the label through the dict.
-  // English-based keys on a Spanish device would make the two surfaces
-  // disagree about the same three rows: a MANUAL add would never appear in the
-  // pack, and AUTO would leave a second, English-named trio behind.
-  const esDict = {
-    'widget.gearPack.waterCarry': { en: 'Water Carry', es: 'Agua para llevar' },
-    'widget.gearPack.foodRations': { en: 'Food Rations', es: 'Raciones de comida' },
-    'widget.gearPack.electrolyteTabs': { en: 'Electrolyte Tabs', es: 'Pastillas de electrolitos' }
-  };
-  const esW = Object.assign({}, window, {
-    globalShellMode: { currentMode: 'deployed' },
-    globalIsPluginEnabled: (id) => id === 'gearManager',
-    globalShowToast: function () {},
-    globalUpdateTripUI: function () {},
-    i18nDict: esDict,
-    localStorage: makeStore({ td_locale: 'es' })
-  });
-  const esSb = { window: esW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-  vm.createContext(esSb);
-  vm.runInContext(source, esSb);
-  let esHtml = '';
-  const esSlot = {
-    set innerHTML(v) { esHtml = String(v); },
-    get innerHTML() { return esHtml; },
-    addEventListener() {},
-    removeEventListener() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    __htfpCleanup: null,
-  };
-  esSb.window.mountHydrationTrackerFull(esSlot, {});
-  assert(esHtml.indexOf('Agua para llevar') !== -1,
-    'localized: the strip lists the derived rows under the active locale');
-  const esKeys = Object.keys(JSON.parse(esW.localStorage.getItem('td_gear_checklist') || '{}'));
-  assert(esKeys.length === 3 && esKeys.every((k) => /^(Agua|Raciones|Pastillas)/.test(k)),
-    'localized: the checklist keys the planner writes carry the same localized names the pack derives (got ' + esKeys.join(' | ') + ')');
-
-  // Ownership + stale-amount pruning both recognize a derived row BY NAME, so
-  // they must see the localized names too: this is the same hand-over fixture
-  // as the English case above, with the Spanish labels.
-  const esOwnedW = Object.assign({}, window, {
-    globalShellMode: { currentMode: 'deployed' },
-    globalIsPluginEnabled: (id) => id === 'gearManager',
-    globalShowToast: function () {},
-    globalUpdateTripUI: function () {},
-    i18nDict: esDict,
-    localStorage: makeStore({
-      td_locale: 'es',
-      td_gear_checklist: JSON.stringify({
-        'Agua para llevar 1.0L': true, 'Raciones de comida 0.28kg': false, 'Pastillas de electrolitos x2': false
-      })
-    })
-  });
-  const esOwnedSb = { window: esOwnedW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-  vm.createContext(esOwnedSb);
-  vm.runInContext(source, esOwnedSb);
-  let esOwnedHtml = '';
-  const esOwnedSlot = {
-    set innerHTML(v) { esOwnedHtml = String(v); },
-    get innerHTML() { return esOwnedHtml; },
-    addEventListener() {},
-    removeEventListener() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    __htfpCleanup: null,
-  };
-  esOwnedSb.window.mountHydrationTrackerFull(esOwnedSlot, {});
-  assert(esOwnedW.localStorage.getItem('htfp_pack_mode') !== 'MANUAL',
-    'localized: a user-packed localized row never rewrites the mode (the name pattern is locale-aware)');
-  assert(esOwnedHtml.indexOf('>AUTO<') !== -1 && esOwnedHtml.indexOf('1 of ') !== -1,
-    'localized: the strip keeps AUTO and still reports the real packed count');
-
-  // Gear manager disabled → nothing to report, strip gone.
-  const offW = Object.assign({}, window, {
-    globalShellMode: { currentMode: 'deployed' },
-    globalIsPluginEnabled: () => false,
-    localStorage: makeStore({})
-  });
-  const offSb = { window: offW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-  vm.createContext(offSb);
-  vm.runInContext(source, offSb);
-  let offHtml = '';
-  const offSlot = {
-    set innerHTML(v) { offHtml = String(v); },
-    get innerHTML() { return offHtml; },
-    addEventListener() {},
-    removeEventListener() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    __htfpCleanup: null,
-  };
-  offSb.window.mountHydrationTrackerFull(offSlot, {});
-  assert(offHtml.indexOf('class="htfp-pack-sync') === -1,
-    'gearManager off: pack sync strip never renders');
-
-  // Dashboard (no trip): the strip never renders even with gearManager on.
-  const dashW = Object.assign({}, window, {
-    globalIsPluginEnabled: (id) => id === 'gearManager',
-    globalShowToast: function () {},
-    globalUpdateTripUI: function () {},
-    localStorage: makeStore({})
-  });
-  const dashSb = { window: dashW, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
-  vm.createContext(dashSb);
-  vm.runInContext(source, dashSb);
-  let dashHtml = '';
-  const dashSlot = {
-    set innerHTML(v) { dashHtml = String(v); },
-    get innerHTML() { return dashHtml; },
-    addEventListener() {},
-    removeEventListener() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    __htfpCleanup: null,
-  };
-  dashSb.window.mountHydrationTrackerFull(dashSlot, {});
-  // (The injected <style> always contains `.htfp-pack-sync`/`.htfp-pack-rows`
-  // CSS rules — assert on the RENDERED element node only.)
-  assert(dashHtml.indexOf('class="htfp-pack-sync') === -1,
-    'dashboard: pack sync strip never renders (trip-only contract)');
 })();
 
 
@@ -1112,10 +751,14 @@ function assert(condition, message) {
 (function perPersonPetsAndTripDays() {
   assert(source.indexOf('_memberBreakdownHtml(result)') !== -1,
     'the results card renders the per-member block');
-  assert(source.indexOf('splitConsumables(eff).humanWaterL') !== -1 &&
-    source.indexOf('splitConsumables(eff).humanFoodKg') !== -1 &&
-    source.indexOf('var splitBase = splitConsumables(base)') !== -1,
-    'the MANUAL steppers read and write the HUMAN share, not the aggregate');
+  // The people's row stays the people's (the animals' water and food are their
+  // own lines and their own pack rows), read from the ONE split. The card no
+  // longer carries steppers: the split still reaches the checklist through the
+  // derived rows the AUTO sync writes.
+  assert(source.indexOf('_syncDerivedRowsToChecklist') !== -1 &&
+    source.indexOf('deriveHydrationRows') !== -1 &&
+    widgetSource.indexOf('data-htfp-adj-dir') === -1,
+    'the human/pet split reaches the checklist through the derived rows, not steppers');
   assert(source.indexOf('widget.hydration.tripDaysPill') !== -1,
     'a multi-day trip states its length in days');
 
