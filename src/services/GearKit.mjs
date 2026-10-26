@@ -2818,7 +2818,7 @@ var SUGGEST = {
     { name: 'UL Storm Boots',       icon: '👟', layer: 'shoes',  wt: '300 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
     // shell — softshell deep cold, rain shell mild/wet (foot activities);
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
-    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '320 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
+    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '450 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
     // The two entries above are the ORDINARY answers, and the two fixtures
     // rules that name a storm-grade one (`rain.critical.shell`,
     // `wind.advisory.shell`'s critical pickNameBy) are implemented by this
@@ -2829,13 +2829,14 @@ var SUGGEST = {
     // weather-blind lookup — scoping it to wind deleted it from the
     // optimizer's clear-weather rail projection. `weather` means "only in
     // this weather"; `preferWind` means "this is the answer in wind".
-    { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], preferWind: true },
+    { name: 'Cycling Windbreaker',  icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], preferWind: true, recommended: true },
+    { name: 'Insulated Running Jacket', icon: '🧥', layer: 'shell', wt: '230 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['running'], weather: ['wind'], recommended: true },
     // Cycling's RAIN answer, and the one hole the cycling set had: its
     // windbreaker is a wind layer and its softshell is a cold one, so a wet
     // 10 °C ride had a required `shell` (rain forces it at every band) that no
     // cycling row could fill. `preferWind` because in a gale this IS the
     // wind-preferred answer — the same rule the foot rows' windbreaker obeys.
-    { name: 'Cycling Rain Shell',   icon: '🧥', layer: 'shell',  wt: '280 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], preferWind: true, replaceOnSevere: true },
+    { name: 'Cycling Rain Shell',   icon: '🧥', layer: 'shell',  wt: '400 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['cycling'], preferWind: true, replaceOnSevere: true },
     { name: 'Cycling Softshell',    icon: '🧥', layer: 'shell',  wt: '300 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'], recommended: true },
     // The HOT-CONDITION windbreaker, and the user's "even in hot conditions I
     // think we should suggest a windbreaker just in case". Above 15 °C the only
@@ -2864,7 +2865,7 @@ var SUGGEST = {
     // is a real garment at 30 °C; it is simply not the same object as the
     // packable windbreaker, which is why this is a row rather than a widened
     // band list on `Rain Shell`.
-    { name: 'Light Rain Shell',    icon: '🧥', layer: 'shell',  wt: '200 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },
+    { name: 'Light Rain Shell',    icon: '🧥', layer: 'shell',  wt: '150 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },
     // static — down parka deep cold, fleece mild (activity-agnostic). The
     // mild/warm bands have NO static entry of their own: a day hike needs
     // none, and a column the ladder never asked for should stay empty. The
