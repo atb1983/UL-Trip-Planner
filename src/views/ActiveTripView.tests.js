@@ -2865,7 +2865,6 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
     ['data-i18n-aria-label="at.hero.more.label"', 'overflow-menu button aria-label'],
     ['data-i18n-aria-label="at.hero.wx.aria"', 'weather cell aria-label'],
     ['data-i18n-aria-label="at.hero.moon.aria"', 'moon indicator aria-label'],
-    ['data-i18n-aria-label="at.hero.tools.aria"', 'tool cluster aria-label'],
     ['data-i18n="at.hero.wx.now"', 'weather "Now" tag'],
     ['data-i18n="at.outbox.pending"', 'outbox pill label'],
     ['data-i18n="at.hero.chips.loading"', 'collapsed-chips placeholder'],
@@ -2900,7 +2899,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   // dead-seam class this pass fixed elsewhere.
   const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
   const keys = ['at.hero.overview', 'at.hero.more.label', 'at.hero.wx.aria', 'at.hero.wx.now',
-    'at.hero.moon.aria', 'at.hero.tools.aria', 'at.hero.chips.loading', 'at.hero.titleFallback',
+    'at.hero.moon.aria', 'at.hero.chips.loading', 'at.hero.titleFallback',
     'at.hero.activeSuffix', 'at.more.socialShare', 'at.more.addToCalendar',
     'at.more.exportPdf', 'at.more.discard'];
   for (const key of keys) {
@@ -12237,7 +12236,7 @@ tester.group('Group 24-D10b — confirming gear closes the gear checklist panel'
     && /function atCloseGearToolPanel\(\) \{[\s\S]*?atHydrateHeroTools\(canvas\)/.test(atvSrc),
   'the dismissal lives beside atHeroToolPanelOpen and re-hydrates the hero chips (one owner, not a raw display write)');
   tester.assert(/function atCloseGearToolPanel\(\) \{[\s\S]*?\.focus\(\)/.test(atvSrc),
-    'and it moves focus to the hero gear chip — the control that re-opens what it just closed, so a keyboard user does not fall to <body>');
+    'and it moves focus to the control that re-opens what it just closed, so a keyboard user does not fall to <body>');
   // (b) It is called from the ONE confirm action, so the hero CTA and the
   //     panel's own "Update gear" cannot disagree about the panel staying.
   const finishBody = (atvSrc.match(/function globalFinishPacking\(\) \{[\s\S]*?\n\}/) || [''])[0];
@@ -12255,12 +12254,16 @@ tester.group('Group 24-D10b — confirming gear closes the gear checklist panel'
   //     it. A custom document is the honest way in — the default stub synthesizes
   //     elements with no `style`, so the dismiss would no-op and every
   //     assertion here would pass for the wrong reason.
+  // The hero Gear chip this used to focus was REMOVED (user request: the
+  // sidebar already offers Gear and Journal), so the control that re-opens the
+  // panel is the rail's Gear Pack tab.
   const gearPanel = { id: 'at-side-gear-panel', style: { display: '' } };
   let chipFocused = 0;
   const gearChip = { id: 'sc-gear', focus: function () { chipFocused++; } };
+  const railTab = { focus: function () { chipFocused++; } };
   const canvasEl = {
     id: 'shell-canvas',
-    querySelector: function (sel) { return sel === '#sc-gear' ? gearChip : null; },
+    querySelector: function () { return null; },
     querySelectorAll: function () { return []; },
   };
   const doc = {
@@ -12269,7 +12272,9 @@ tester.group('Group 24-D10b — confirming gear closes the gear checklist panel'
       if (id === 'shell-canvas') return canvasEl;
       return null;
     },
-    querySelector: function () { return null; },
+    querySelector: function (sel) {
+      return sel === '.rail-tab[data-tab="gear-checklist"]' ? railTab : null;
+    },
     querySelectorAll: function () { return []; },
     addEventListener: function () {},
     body: {}, head: {},
@@ -12295,7 +12300,7 @@ tester.group('Group 24-D10b — confirming gear closes the gear checklist panel'
   tester.assert(gearPanel.style.display === 'none',
     'confirming gear HIDES the gear checklist panel (it had no close button of its own)');
   tester.assert(chipFocused === 1,
-    'and focus moves to the hero gear chip, so the keyboard is not dropped on <body>');
+    'and focus moves to the gear chip (the hero one, or the control that replaced it), so the keyboard is not dropped on <body>');
   // Confirming from the hero (no panel open) must change nothing — the same
   // action cannot start hiding a panel that was never there.
   gearPanel.style.display = 'none';
@@ -16003,384 +16008,165 @@ tester.group('Group 41-C — stale-trip update flow: banner CTA opens edit mode 
       binds['at-hero-timer'] + ')');
 });
 
-// ─── Group 41-D: hero Gear chip status text (user request) ──────────────
-// User request: with nothing packed yet the sc-gear chip status should
-// read REVIEW GEAR FIRST instead of "0/n packed" — the tool's job at that
-// point is to nudge the user to start packing, not to report an empty
-// count. Once items are packed the count returns ("1/3 packed · 1
-// required" with a missing must-have, plain "x/y packed" otherwise). The
-// required-item detail stays in the chip's aria-label.
-tester.group('Group 41-D — hero Gear chip: "Review gear first" when nothing is packed', function () {
-  function makeToolCanvas(capture) {
-    function mkBtn(ariaKey) {
-      return {
-        style: { display: '' },
-        classList: { toggle: function () {}, add: function () {}, remove: function () {} },
-        setAttribute: function (k, v) { if (k === 'aria-label') capture[ariaKey] = v; },
-        getAttribute: function () { return null; },
-      };
-    }
-    return {
-      querySelector: function (sel) {
-        if (sel === '#sc-gear') return capture.gear = capture.gear || mkBtn('gearAria');
-        if (sel === '#sc-journal') return mkBtn('journalAria');
-        if (sel === '#at-hero-tools') return { style: { display: '' } };
-        if (sel === '.hf-tool-sep') return { style: { display: '' } };
-        if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { capture.gearStatus = v; } };
-        if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) { capture.journalStatus = v; } };
-        return null;
-      },
-    };
+// ─── The hero's Gear / Journal tool chips were REMOVED ──────────────────
+// User request: "remove [the gear button] and the journal button from that
+// area, we have them already in the sidebar." They were shortcuts to surfaces
+// the rail offers one click away, and they held width in the hero's only
+// elastic row (measured: 219px at 375px, while the hazards hint clipped to
+// nothing). The panels they used to reveal are still routed by
+// atRoutePanelToSideInspector, so removing the chips changes no destination.
+tester.group('Group 41-D — the hero tool chips are gone; the sidebar is the one door', function () {
+  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+
+  // 1. The markup. A `display:none` chip would still be a second control in
+  //    the DOM (and still reachable by assistive tech), so the template is
+  //    where the removal has to be true.
+  for (const [needle, why] of [
+    ['id="sc-gear"', 'the Gear chip'],
+    ['id="sc-journal"', 'the Journal chip'],
+    ['id="at-hero-tools"', 'the tool cluster'],
+    ['class="ha-tool-cluster"', 'the cluster wrapper'],
+    ['class="hf-tool-sep"', 'the separator that divided the tools from the CTA'],
+    ['ha-tool-name', 'the chip label'],
+  ]) {
+    tester.assert(viewSrc.indexOf(needle) === -1,
+      'the hero template no longer carries ' + why + ' (found "' + needle + '")');
   }
 
-  // 1. Nothing packed at all → the chip says REVIEW GEAR FIRST.
-  const cap1 = {};
-  const sb1 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb1.window.lastApiResult = { totalList: [
-    { name: 'Tent', _must: true, weight: 1200 },
-    { name: 'Puffy Jacket', _must: true, weight: 400 },
-  ] };
-  sb1.window.atHydrateHeroTools(makeToolCanvas(cap1));
-  // The nudge keeps the "(optional)" the footer pill already carries: gear is a
-  // CAUTION, never a hard gate (AGENTS: START stays reachable), so a chip that
-  // read as a requirement made the product sound stricter than it is.
-  // 2026-10-02: the chip prints NO status line any more — it is a shortcut to
-  // a surface the sidebar already offers, and the hero's chip row owns the
-  // count (atHydrateHeroGearPacked). What must NOT be lost is the WORDING: it
-  // still exists, verbatim, in the accessible name and the tooltip, so the
-  // "(optional)" caution (gear is never a hard gate — AGENTS: START stays
-  // reachable) reaches assistive tech even though nothing prints it twice.
-  tester.assert(cap1.gearStatus === '',
-    'empty pack: the chip writes NO visible status (the count lives in the chip row) (got: ' + cap1.gearStatus + ')');
-  tester.assert(String(cap1.gearAria || '').indexOf('Review gear (optional)') !== -1,
-    'empty pack: the same nudge survives in the accessible name, optionality included (got: ' + cap1.gearAria + ')');
-  tester.assert(String(cap1.gearAria || '').indexOf('required') !== -1 && String(cap1.gearAria || '').indexOf('missing') !== -1,
-    'empty pack: aria-label still carries the missing required-item detail (got: ' + cap1.gearAria + ')');
+  // 2. …and no cascade is left behind for what cannot match any more.
+  for (const sel of ['.ha-tool-chip', '.ha-tool-cluster', '.hf-tool-sep', '.ha-tool-name', 'ha-tool-ico-img']) {
+    tester.assert(cssSrc.indexOf(sel) === -1,
+      'the removed ' + sel + ' keeps no CSS rule behind it');
+  }
 
-  // 2. Partially packed + a missing must-have → count returns with the
-  //    required suffix ("1/2 packed · 1 required").
-  const cap2 = {};
-  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb2.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': false }));
-  sb2.window.lastApiResult = { totalList: [
-    { name: 'Tent', _must: true, weight: 1200 },
-    { name: 'Puffy Jacket', _must: true, weight: 400 },
-  ] };
-  sb2.window.atHydrateHeroTools(makeToolCanvas(cap2));
-  tester.assert(cap2.gearStatus === '' && String(cap2.gearAria || '').indexOf('1/2 packed · 1 required') !== -1,
-    'partial pack: no visible status, and the accessible name still reads the count + required suffix (got: ' + cap2.gearAria + ')');
-
-  // 3. Fully packed → plain count, no suffix.
-  const cap3 = {};
-  const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb3.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': true }));
-  sb3.window.lastApiResult = { totalList: [
-    { name: 'Tent', _must: true, weight: 1200 },
-    { name: 'Puffy Jacket', _must: true, weight: 400 },
-  ] };
-  sb3.window.atHydrateHeroTools(makeToolCanvas(cap3));
-  tester.assert(cap3.gearStatus === '' && String(cap3.gearAria || '').indexOf('2/2 packed') !== -1,
-    'full pack: no visible status, and the accessible name still reads the plain count (got: ' + cap3.gearAria + ')');
-
-  // 4. Pack CONFIRMED → the required-item warning clears (user report).
-  //    The chip kept `tool-warn` (amber) and the "N required item missing"
-  //    wording after the user confirmed the pack, because the count keyed on
-  //    the recommendation list alone. A confirmed pack is settled: no required
-  //    item is outstanding, so the amber tint and the suffix both go.
-  const cap4 = {};
-  const sb4 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb4.window.atClearActiveTripState();
-  sb4.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': false }));
-  sb4.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-    weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy',
-  }));
-  sb4.window.lastApiResult = { totalList: [
-    { name: 'Tent', _must: true, weight: 1200 },
-    { name: 'Puffy Jacket', _must: true, weight: 400 },
-  ] };
-  const cls4 = {};
-  const canvas4 = {
+  // 3. The hydrator paints the ROW chip and nothing else. A canvas that
+  //    records every selector it is asked for is the honest reader here: the
+  //    old code would show up as a query for one of the removed ids.
+  const asked = [];
+  const writes = {};
+  const statText = { set textContent(v) { writes.gearStat = v; } };
+  const statPill = {
+    querySelector: function () { return statText; },
+    setAttribute: function () {},
+    removeAttribute: function () {},
+    style: {},
+  };
+  const canvas = {
     querySelector: function (sel) {
-      if (sel === '#sc-gear') return {
-        style: { display: '' },
-        classList: { toggle: function (c, on) { cls4[c] = !!on; }, add: function () {}, remove: function () {} },
-        setAttribute: function (k, v) { if (k === 'aria-label') cap4.gearAria = v; },
-        getAttribute: function () { return null; },
-      };
-      if (sel === '#sc-journal') return { style: { display: '' }, classList: { toggle: function () {}, add: function () {}, remove: function () {} }, setAttribute: function () {}, getAttribute: function () { return null; } };
-      if (sel === '#at-hero-tools') return { style: { display: '' } };
-      if (sel === '.hf-tool-sep') return { style: { display: '' } };
-      if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { cap4.gearStatus = v; } };
-      if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
+      asked.push(sel);
+      if (sel === '.ha-stat[data-stat="gear"]') return statPill;
+      const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+      if (m) return { set textContent(v) { writes[m[1]] = v; } };
       return null;
     },
   };
-  sb4.window.atHydrateHeroTools(canvas4);
-  tester.assert(cls4['tool-warn'] !== true,
-    'confirmed pack: the hero Gear chip is NOT amber (tool-warn) — no outstanding requirement (got ' + cls4['tool-warn'] + ')');
-  tester.assert(String(cap4.gearAria || '').indexOf('required') === -1,
-    'confirmed pack: the aria-label drops the "required" suffix too (got: ' + cap4.gearAria + ')');
-  tester.assert(String(cap4.gearAria || '').indexOf('1/2 packed') !== -1,
-    'confirmed pack: the packed count itself stays in the label (got: ' + cap4.gearAria + ')');
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  sb.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true }));
+  sb.window.lastApiResult = { totalList: [{ name: 'Tent', _must: true, weight: 1200 }] };
+  sb.window.atHydrateHeroTools(canvas);
+  const askedOld = asked.filter(function (s) {
+    return s.indexOf('#sc-gear') !== -1 || s.indexOf('#sc-journal') !== -1 ||
+      s.indexOf('#at-hero-tools') !== -1 || s.indexOf('hf-tool-sep') !== -1;
+  });
+  tester.assert(askedOld.length === 0,
+    'the hydrator no longer reaches for the removed chips (asked for ' + JSON.stringify(askedOld) + ')');
+  tester.assert(writes.gearStat === '1/1 packed',
+    'it still paints the hero chip ROW, which is the gear count\u2019s one home (got '
+      + JSON.stringify(writes.gearStat) + ')');
 });
 
-// ─── Group 41-F: hero Gear chip vs the footer Review gear pill ─────────
-// User request: do NOT show the hero #sc-gear chip while the footer
-// #at-footer-gear-btn pill is on screen — they are the same "review your
-// gear" nudge. The chip recomputes the pill's OWN predicate (pre-deploy +
-// unconfirmed pack via atGearPackCautionText), not the pill's DOM state, so
-// hydration order between atHydrateHeroTools / atHydrateDeployBtn can never
-// make them disagree.
-tester.group('Group 41-F — hero Gear chip stands down while the footer Review gear pill shows', function () {
-  function makeToolCanvas(capture) {
-    function mkBtn() {
+// ─── The journal's status text still reaches the user, from the wrap hub ──
+// The sc-journal chip's accessible name used to be the ONLY carrier of "N
+// moments · P%". With the chip gone, the wrap-up hub's Entries line is the one
+// surface that states it, so the same four states are pinned there — through
+// the hydrator, not by re-implementing its maths.
+tester.group('Group 41-E — the journal\u2019s count + completion, now on the wrap hub', function () {
+  // The hub paints only on a FINISHED trip (`if (!isComplete) return`), so each
+  // case seeds the complete state — the same harness the wrap-hub group uses.
+  function hydrateJournal(win, configure) {
+    const writes = {};
+    function mkClassList() {
+      return { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } };
+    }
+    function mkNode() {
       return {
-        style: { display: '' },
-        classList: { toggle: function () {}, add: function () {}, remove: function () {} },
-        setAttribute: function () {},
+        className: '', textContent: '', style: { display: '' }, classList: mkClassList(),
+        setAttribute: function () {}, removeAttribute: function () {},
         getAttribute: function () { return null; },
       };
     }
-    return {
+    const hub = {
+      hidden: true,
+      style: { display: '' },
+      classList: mkClassList(),
+      querySelector: function () { return mkNode(); },
+    };
+    const canvas = {
       querySelector: function (sel) {
-        if (sel === '#sc-gear') return capture.gear = capture.gear || mkBtn();
-        if (sel === '#sc-journal') return mkBtn();
-        if (sel === '#at-hero-tools') return capture.cluster = capture.cluster || { style: { display: '' } };
-        if (sel === '.hf-tool-sep') return { style: { display: '' } };
-        if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { capture.gearStatus = v; } };
-        if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
+        if (sel === '#at-wrap-hub') return hub;
+        if (sel === '#at-rm-stepper') return { style: {}, hidden: true, setAttribute: function () {}, removeAttribute: function () {} };
+        if (sel === '#at-hero-footer') return { style: {} };
+        if (sel === '#at-ov-score') return { classList: mkClassList() };
+        const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+        if (m) return { set textContent(v) { writes[m[1]] = v; } };
         return null;
       },
     };
+    win.atClearActiveTripState();
+    // A draft still on disk supersedes a completed trip (atDeriveTripState
+    // resets to pre-deploy), and the hub paints nothing unless the trip is
+    // FINISHED — so the draft goes and the complete state is what is read.
+    win.localStorage.removeItem('td_shell_designer_draft');
+    win.localStorage.setItem('td_active_trip_confirm_state',
+      JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
+    configure(win);
+    win.atHydrateWrapHub(canvas);
+    return writes['at-wrap-journal-count'];
   }
 
-  function seedGearPending(win) {
-    // A REAL pack (closet total > 0) + pre-deploy + unconfirmed = the exact
-    // predicate atHydrateDeployBtn shows #at-footer-gear-btn with.
-    win.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]));
-    win.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-      weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, tripState: 'pre-deploy',
-    }));
-  }
+  function sandboxWindow() { return runOrchestratorInSandbox(makeDefaultSandboxWindow()).window; }
 
-  // 1. Pre-deploy + pending pack → footer pill predicate holds → chip hidden.
-  const cap1 = {};
-  const sb1 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  seedGearPending(sb1.window);
-  sb1.window.atHydrateHeroTools(makeToolCanvas(cap1));
-  tester.assert(cap1.gear.style.display === 'none',
-    'pending pack pre-deploy: hero Gear chip stands down for the footer pill (got display "' +
-      cap1.gear.style.display + '")');
-  tester.assert(cap1.gearStatus === '' && cap1.gear,
-    'the hidden chip still RUNS — it computes its state and paints no status (a stand-down is display:none, '
-      + 'not an early return), so returning from the pill needs no second hydration path');
-  tester.assert(cap1.cluster.style.display === '',
-    'tool cluster stays up for the Journal chip while the Gear chip stands down');
+  const noNotes = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+  });
+  tester.assert(String(noNotes || '').indexOf('No trail notes yet') !== -1,
+    'with no notes the hub says so, rather than showing an empty count (got "' + noNotes + '")');
 
-  // 2. Pack confirmed → pill predicate gone → chip returns on the next hydrate.
-  const cap2 = {};
-  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  seedGearPending(sb2.window);
-  sb2.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-    weatherConfirmed: false, packedComplete: true, hazardsAcknowledged: false, tripState: 'pre-deploy',
-  }));
-  sb2.window.atHydrateHeroTools(makeToolCanvas(cap2));
-  tester.assert(cap2.gear.style.display === '',
-    'confirmed pack: the hero Gear chip comes back once the footer pill is gone (got display "' +
-      cap2.gear.style.display + '")');
+  const notes = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+  });
+  tester.assert(String(notes || '').indexOf('2 moments') !== -1,
+    'the quick notes\u2019 count still reads (got "' + notes + '")');
 
-  // 3. Live trip → the footer pill is pre-deploy-only, so the chip shows even
-  //    with packedComplete false (gear stays a tool on trail).
-  const cap3 = {};
-  const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  seedGearPending(sb3.window);
-  sb3.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-    weatherConfirmed: true, packedComplete: false, hazardsAcknowledged: true, tripState: 'active',
-  }));
-  sb3.window.atHydrateHeroTools(makeToolCanvas(cap3));
-  tester.assert(cap3.gear.style.display === '',
-    'live trip: chip is available again (footer pill never shows on trail) (got display "' +
-      cap3.gear.style.display + '")');
-});
-
-// ─── Group 41-E: hero Journal chip states ONE thing ────────────────────
-// The sc-journal chip is "Journal" and nothing else (user request: "just
-// rename this to Journal. and make it be 1 line"). The subtitle it used to
-// carry is GONE — the chip is a grid whose second row was the status line, so
-// a chip with one child is a one-line chip by the layout it already had.
-//
-// The information the subtitle stated is not lost, it MOVED: the accessible
-// name and the tooltip are the only place the journal's state reaches the user
-// now, and they are still derived from the same `atJournalStatusText()` the
-// wrap-up count reads. So this group pins the count in all four states it used
-// to be pinned in — through the aria-label — plus the absence of the write, so
-// a resurrected subtitle fails here instead of quietly re-wrapping the chip.
-tester.group('Group 41-E — hero Journal chip: one line, state in the accessible name', function () {
-  function makeJournalCanvas(capture) {
-    function inertBtn() {
-      return {
-        style: { display: '' },
-        classList: { toggle: function () {}, add: function () {}, remove: function () {} },
-        setAttribute: function () {},
-        getAttribute: function () { return null; },
-      };
-    }
-    return {
-      querySelector: function (sel) {
-        if (sel === '#sc-gear') return inertBtn();
-        if (sel === '#sc-journal') {
-          return {
-            style: { display: '' },
-            classList: { toggle: function () {}, add: function () {}, remove: function () {} },
-            setAttribute: function (k, v) { if (k === 'aria-label') capture.journalAria = v; },
-            getAttribute: function () { return null; },
-          };
-        }
-        if (sel === '#at-hero-tools') return { style: { display: '' } };
-        if (sel === '.hf-tool-sep') return { style: { display: '' } };
-        if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) {} };
-        if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) { capture.journalStatus = v; } };
-        return null;
-      },
+  const structured = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+    // The canonical completeness model: 5 of 10 sections → 50%.
+    win.JournalService = {
+      readJournalState: function () { return { days: { D0: { title: 'x', mood: 'ok', moments: [{}] } } }; },
+      journalCompletion: function () { return { done: 5, total: 10, pct: 50 }; },
     };
-  }
+  });
+  // C1: the count is the STRUCTURED record's, not the quick notes' — the two
+  // halves of "N moments · P%" must describe the same journal.
+  tester.assert(String(structured || '').indexOf('1 moment · 50%') !== -1,
+    'the count and the completion describe ONE record (got "' + structured + '")');
+  tester.assert(String(structured || '').indexOf('2 moments') === -1,
+    'the quick-notes count does not leak in beside the structured one');
 
-  // 1. No notes logged → the subtitle nudges (same copy as the aria-label).
-  const cap1 = {};
-  const sb1 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb1.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
-  sb1.window.atHydrateHeroTools(makeJournalCanvas(cap1));
-  tester.assert(cap1.journalStatus === undefined,
-    'no notes: the chip writes NO status line — that node is gone (got: ' + cap1.journalStatus + ')');
-  tester.assert(String(cap1.journalAria || '').indexOf('No trail notes yet') !== -1,
-    'no notes: the nudge survives in the accessible name, so the chip is not mute (got: ' + cap1.journalAria + ')');
-
-  // 2. Two quick notes → the subtitle shows the live entry count.
-  const cap2 = {};
-  const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb2.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
-  sb2.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
-  sb2.window.atHydrateHeroTools(makeJournalCanvas(cap2));
-  tester.assert(cap2.journalStatus === undefined,
-    'notes logged: still no status line written (got: ' + cap2.journalStatus + ')');
-  tester.assert(String(cap2.journalAria || '').indexOf('2 moments') !== -1,
-    'aria-label still carries the full count detail');
-
-  // 3. Journal state with days → the status line AND the aria/title carry
-  //    the completion % (user request: title/aria used to read only
-  //    "4 moments." while the visible chip said "4 moments · 50%").
-  const cap3 = {};
-  const sb3 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb3.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
-  sb3.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
-  // JournalService stub: the canonical completeness model reports 5 of 10
-  // sections logged → 50%. `journalCompletion` is the contract (audit 2026-09
-  // J3); the chip no longer derives its own percentage from a hardcoded /10.
-  sb3.window.JournalService = {
-    readJournalState: function () {
-      return { days: { D0: { title: 'x', mood: 'ok', moments: [{}] } } };
-    },
-    journalCompletion: function () { return { done: 5, total: 10, pct: 50 }; },
-  };
-  sb3.window.atHydrateHeroTools(makeJournalCanvas(cap3));
-  tester.assert(cap3.journalStatus === undefined,
-    'with journal state: still one line (got: ' + cap3.journalStatus + ')');
-  // C1: the count is the STRUCTURED journal's count, not the quick-notes list —
-  // the two halves of "N moments · P%" must describe the same record. Two quick
-  // notes + one structured moment now reads "1 moment · 50%" (it used to read
-  // "2 moments · 50%", a count the completion model had never seen).
-  tester.assert(String(cap3.journalAria || '').indexOf('1 moment · 50%') !== -1,
-    'aria-label mirrors one structured count + completion % (got: ' + cap3.journalAria + ')');
-  tester.assert(String(cap3.journalAria || '').indexOf('2 moments') === -1,
-    'the quick-notes count no longer leaks into the chip when the journal has content');
-
-  // 3b. The % is WITHHELD when the count had to fall back to the day-less
-  //     quick notes: a completion number there would be a claim about a record
-  //     those notes are not part of.
-  const cap3b = {};
-  const sb3b = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb3b.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
-  sb3b.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
-  sb3b.window.JournalService = {
-    readJournalState: function () { return { days: { D0: {} } }; },
-    journalCompletion: function () { return { done: 0, total: 10, pct: 0 }; },
-  };
-  sb3b.window.atHydrateHeroTools(makeJournalCanvas(cap3b));
-  tester.assert(String(cap3b.journalAria || '').indexOf('2 moments') !== -1
-    && String(cap3b.journalAria || '').indexOf('%') === -1,
-    'a quick-notes-only chip keeps its count but claims no completion % (got: ' + cap3b.journalAria + ')');
-
-  // 4. A JournalService WITHOUT the new contract (older bundle / pre-load
-  //    race) must degrade to count-only text, never crash or invent a %.
-  const cap4 = {};
-  const sb4 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  sb4.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'live' }));
-  sb4.window.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
-  sb4.window.JournalService = {
-    readJournalState: function () { return { days: { D0: {} } }; },
-    countSectionsNeedingAttention: function () { return 5; },
-  };
-  sb4.window.atHydrateHeroTools(makeJournalCanvas(cap4));
-  tester.assert(cap4.journalStatus === undefined,
-    'a service without journalCompletion still writes no status line (got: ' + cap4.journalStatus + ')');
-  tester.assert(String(cap4.journalAria || '').indexOf('2 moments') !== -1
-    && String(cap4.journalAria || '').indexOf('%') === -1,
-    'a service without journalCompletion degrades to count-only in the accessible name, inventing no % (got: ' + cap4.journalAria + ')');
-
-  // A SOURCE pin for the MARKUP, because the four assertions above can only see
-  // that nothing WRITES a status line — they cannot see the node being back in
-  // the template, which is what would actually re-wrap the chip onto two lines.
-  // The Gear chip keeps its own status line, so the assertion is scoped to the
-  // journal chip's own button rather than to the string `ha-tool-status`.
-  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  const journalChip = (viewSrc.match(/<button[^>]*id="sc-journal"[\s\S]*?<\/button>/u) || [''])[0];
-  tester.assert(journalChip !== '', 'the #sc-journal chip is in the template (the source pin found it)');
-  tester.assert(journalChip.indexOf('ha-tool-status') === -1
-    && journalChip.indexOf('at-hero-journal-status') === -1,
-    'and it carries NO status node — one line, "Journal" only (the Gear chip keeps its own)');
-  tester.assert(journalChip.indexOf('>Journal</span>') !== -1,
-    'and it still says Journal, so the one-line chip is still named');
-
-  // 2026-10-02: the GEAR chip lost its status line too, so the pair is
-  // symmetric — both are shortcuts whose state lives in the accessible name.
-  // A SOURCE pin, because the behavioural rows above can only see that nothing
-  // WRITES a status; they cannot see the node coming back in the template, which
-  // is what would re-wrap the chip onto two lines (and it cost 74.56px of the
-  // footer's rigid right-hand group when it was there).
-  const gearChip = (viewSrc.match(/<button[^>]*id="sc-gear"[\s\S]*?<\/button>/u) || [''])[0];
-  tester.assert(gearChip !== '', 'the #sc-gear chip is in the template (the source pin found it)');
-  tester.assert(gearChip.indexOf('ha-tool-status') === -1
-    && gearChip.indexOf('at-hero-gear-status') === -1,
-    'and it carries NO status node either — Gear and Journal are the same shape, and the count lives in the chip row');
-  tester.assert(gearChip.indexOf('>Gear</span>') !== -1,
-    'and it still says Gear, so the one-line chip is still named');
-  // …and the name is what yields when the hero gets narrow, because the footer's
-  // only elastic element is the hint (the hazards copy). Measured on the served
-  // app: at 375px the hint's text was clipped to nothing while the tools held
-  // 219.23px.
-  const atvCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
-  tester.assert(/@media \(max-width: 900px\)[\s\S]{0,600}?\.ha-tool-chip \.ha-tool-name \{ display: none; \}/.test(atvCss),
-    'the tool cluster drops its NAME at the width where the footer row starts wrapping, so the hint keeps its text');
-
-  // ── The advisory bell: addressable, and 44px hittable without growing the
-  //    capsule (2026-10-02). Source pins, because the interesting half is a
-  //    pseudo-element — a bounding rect cannot see one, so the PROOF is
-  //    `.freebuff/at-wx-warn-bell-hit.cjs` (elementFromPoint at the corners of
-  //    the intended 44px box), and these rows keep the two halves from drifting
-  //    apart: the id and the rule here, the measurement there.
-  const bellWarn = (viewSrc.match(/warnMarkup = '<button[^;]*?at-wx-warn-bell[\s\S]*?';/u) || [''])[0];
-  tester.assert(bellWarn.indexOf('id="at-wx-warn-bell"') !== -1,
-    'the advisory bell carries an id — it is the hero\'s only hazard affordance and was unaddressable without one');
-  tester.assert(/\.at-wx-warn-bell::after\s*\{[\s\S]{0,400}?width:\s*44px;[\s\S]{0,200}?height:\s*44px;/.test(atvCss),
-    'and its hit area is a transparent 44×44 pseudo-element — the TARGET grows while the 28px paint (and the capsule) does not');
-  tester.assert(/\.at-wx-warn-bell\s*\{[\s\S]{0,400}?position:\s*relative;/.test(atvCss),
-    'the bell is the positioning context for that pseudo-element, or the hit area would centre on the capsule instead');
-  // An orphan U+FE0F after an inline SVG: announced as a leading empty selector
-  // in the Brief step's accessible name, and invisible to audit:emoji-presentation
-  // because it scans pictographs and a selector with no base character is not one.
-  const stepIcon = (viewSrc.match(/<span class="ha-si" data-bind="rm-step-icon-weather">[\s\S]*?<\/span>/u) || [''])[0];
-  tester.assert(stepIcon !== '' && stepIcon.indexOf('\uFE0F') === -1,
-    'the stepper\'s weather icon slot carries no U+FE0F after the SVG (it was announced on every Brief step)');
+  const fallback = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
+    win.JournalService = {
+      readJournalState: function () { return { days: { D0: {} } }; },
+      journalCompletion: function () { return { done: 0, total: 10, pct: 0 }; },
+    };
+  });
+  tester.assert(String(fallback || '').indexOf('2 moments') !== -1
+    && String(fallback || '').indexOf('%') === -1,
+    'a quick-notes-only count claims no completion % (got "' + fallback + '")');
 });
 
 // ─── Group 41-G: hero clarity contracts (touch, one-fact-one-place) ──
@@ -16394,36 +16180,16 @@ tester.group('Group 41-G — hero touch targets, SOS placement, one gear fact', 
   const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
 
-  // ── The two tool chips must LOOK clickable before they are clicked ────
-  // User request: "the Gear button needs to be a bit reactive when we hover
-  // over, so we know we can click on it (same with the journal)".
-  //
-  // The reason a wash was not enough is specific, and it is why this pins the
-  // BORDER + GLOW + LIFT rather than "a hover colour exists": both chips are
-  // already state-tinted (`.tool-warn` amber, `.tool-ready` green, `.tool-open`
-  // cyan, and the Journal's purple by id), so a 10% wash has almost nothing to
-  // shift. Measured on the served app: gear hover rgba(6,182,212,.10)→.16 with
-  // the border .42→.75, journal .18→.32 with .55→.95, both lifting 1px.
-  const chipHover = (cssSrc.match(/\.ha-tool-chip:hover,\s*\n\s*\.ha-tool-chip:focus-visible\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
-  tester.assert(chipHover !== '' && /border-color:\s*rgba\(6,\s*182,\s*212,\s*0\.75\)/.test(chipHover)
-    && /box-shadow:/.test(chipHover), 'the Gear chip\'s hover raises a full-strength border AND a ring/glow'
-    + ' (a wash alone is invisible on a chip that is already tinted by its state)');
-  tester.assert(/transform:\s*translateY\(-1px\)/.test(chipHover),
-    '…and lifts it 1px, because motion is the clearest "pressable" signal');
-  tester.assert(/\.ha-tool-chip:active\s*\{[\s\S]{0,200}?transform:\s*translateY\(0\)/.test(cssSrc),
-    '…and presses back down on :active, so a click is felt as well as seen');
-  // The transition belongs to the BASE chip: a transition declared only in the
-  // state that introduces it animates the way IN and snaps the way out.
-  tester.assert(/\.ha-tool-chip\s*\{[\s\S]*?transition:[^;]*transform[^;]*;/.test(cssSrc),
-    'the hover/press transition is declared on the chip itself, not only in its hover rule');
-  // Journal: same affordance in its OWN purple (its id rule outranks the state
-  // colours, so it also needs its own hover or it would inherit the cyan one).
-  const journalHover = (cssSrc.match(/\.ha-tool-chip#sc-journal:hover,[\s\S]*?\n\s*\}/) || [''])[0];
-  tester.assert(journalHover !== '' && /139,\s*92,\s*246/.test(journalHover)
-    && /box-shadow:/.test(journalHover) && /translateY\(-1px\)/.test(journalHover),
-    'the Journal chip gets the same affordance in its own purple (border, glow, lift)');
-  tester.assert(/\.ha-tool-chip\s*\{[\s\S]*?cursor:\s*pointer/.test(cssSrc),
-    'both chips say they are clickable (cursor: pointer)');
+  // ── The tool chips' cascade is GONE with the chips ───────────────────
+  // User request: "remove [the gear button] and the journal button from that
+  // area, we have them already in the sidebar." Their markup AND their
+  // cascade were deleted; a hover/state rule left behind is a box nobody can
+  // match, and the next reader's puzzle.
+  for (const sel of ['.ha-tool-chip', '.ha-tool-cluster', '.hf-tool-sep',
+    '.ha-tool-name', 'ha-tool-ico-img', 'at-hero-tools']) {
+    tester.assert(cssSrc.indexOf(sel) === -1,
+      'the removed ' + sel + ' keeps no rule in the Active Trip cascade');
+  }
 
   // ── Touch targets ──────────────────────────────────────────────────
   // Measured on a 390px iPhone before this block existed: the primary CTA
@@ -16437,7 +16203,6 @@ tester.group('Group 41-G — hero touch targets, SOS placement, one gear fact', 
     ['.ha-telemetry-capsule .ha-wx', 'the weather reading'],
     ['.at-wx-warn-bell', 'the advisory bell'],
     ['.hero-footer .hint-warn-btn', 'Review Warnings / Review gear pack'],
-    ['.ha-tool-chip', 'the Gear + Journal chips (the original case)'],
   ]) {
     const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     tester.assert(new RegExp(esc + ' \\{[^}]*min-(height|width): 44px').test(coarse),

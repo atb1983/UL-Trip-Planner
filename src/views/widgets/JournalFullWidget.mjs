@@ -3233,7 +3233,7 @@ function unmountJournalFull(slotEl) {
 }
 
 // ── Full-screen "Edit Journal" modal (mirrors the Gear Pack edit modal) ──
-// Tapping the Journal tool (hero sc-journal chip / rail tab / summary Edit)
+// Tapping the Journal tool (rail tab / summary Edit)
 // opens a viewport modal mounted on <body>: the full interactive journal
 // editor in the main canvas and the Trip Journal Companion to the right —
 // the same split the Gear Pack edit modal gives the checklist + companions.
