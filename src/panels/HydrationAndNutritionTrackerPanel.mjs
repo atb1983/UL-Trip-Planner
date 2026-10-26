@@ -1359,9 +1359,9 @@
   function _mealTraitChips(meal, all) {
     var band = _mealBand(meal);
     var bandName = _bandLabel(band);
-    // The weight-band pill (Light / Ultralight / …) is no longer shown — the
-    // trait chips carry the same information without the extra badge.
-    var h = '';
+    var h = bandName
+      ? '<span class="hnp-idea-trait hnp-idea-band" data-hnp-meal-band="' + _esc(band) + '">' + _esc(bandName) + '</span>'
+      : '';
     var tags = (meal && meal.tags) || [];
     var known = [];
     for (var i = 0; i < tags.length; i++) {
