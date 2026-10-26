@@ -5053,11 +5053,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const html = api.getContent();
     const lightRow = rowFor(html, 'm_light');
     const heavyRow = rowFor(html, 'm_heavy');
-    // The weight-band pill is no longer rendered on the row (user request).
-    t.assert(lightRow.indexOf('data-hnp-meal-band="ultra"') === -1,
-      'the weight-band pill is gone');
-    t.assert(heavyRow.indexOf('data-hnp-meal-band="heavy"') === -1,
-      'the weight-band pill is gone (heavy)');
+    t.assert(lightRow.indexOf('data-hnp-meal-band="ultra"') !== -1 && lightRow.indexOf('Ultra light') !== -1,
+      '45 g reads as the ultra-light band, in words');
+    t.assert(heavyRow.indexOf('data-hnp-meal-band="heavy"') !== -1 && heavyRow.indexOf('Heavy') !== -1,
+      '160 g reads as heavy');
     t.assert(lightRow.indexOf('data-hnp-meal-trait="quick-energy"') !== -1 &&
       lightRow.indexOf('data-hnp-meal-trait="one-hand"') !== -1,
       'the first two traits are named on the row');
@@ -5096,7 +5095,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // shape everywhere: the count that used to be a "+n" here is spelled out.
     t.assert(detail.indexOf('hnp-details-chips') !== -1, 'the detail pane carries the meta chips');
     t.assert(detail.indexOf('is-more') === -1, 'and no "+n" — the pane has room for all of them');
-    ['Quick energy', 'One hand', 'Cold soak'].forEach((label) => {
+    ['Ultra light', 'Quick energy', 'One hand', 'Cold soak'].forEach((label) => {
       t.assert(detail.indexOf(label) !== -1, 'the pane lists ' + label);
     });
   });
