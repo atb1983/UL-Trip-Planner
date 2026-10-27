@@ -5705,11 +5705,7 @@ async function runTests() {
     i.registerPanel('hydration-and-nutrition', { mount: function (el) { el.innerHTML = 'hnp'; }, unmount: function () {} });
     t.assert(i.mountPanel('hydration-and-nutrition') === true, 'the planner sheet mounts');
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'hydrationNutrition',
-      'the planner sheet credits its OWN plugin, not weather (got '
-        + (credit && credit.getAttribute('data-sheet-plugin')) + ')');
-    t.assert(credit && credit.textContent === 'Hydration & Nutrition plugin',
-      'and renders the label the gallery uses (got "' + (credit && credit.textContent) + '")');
+    t.assert(credit === null, 'the planner sheet renders no plugin credit for hydration & nutrition');
 
     // The credit label and suffix use the shell i18n bridge too.
     localeState.es = true;

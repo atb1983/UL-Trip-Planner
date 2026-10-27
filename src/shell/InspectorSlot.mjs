@@ -866,6 +866,9 @@ export class InspectorSlot {
     if (!wr || typeof wr.getMeta !== 'function') return;
     const meta = _panelWidgetMeta(wr, panelId);
     const pluginId = (meta && meta.pluginId) || _PANEL_PLUGIN_IDS[panelId] || null;
+    // The Hydration & Nutrition sheet owns its own attribution; do not render
+    // a separate sheet-plugin-credit footer for it (user request).
+    if (pluginId === 'hydrationNutrition') return;
     if (!pluginId) return;
     const labels = window.__WIDGET_PLUGIN_LABELS || {};
     const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
