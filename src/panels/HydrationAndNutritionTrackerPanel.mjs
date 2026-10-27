@@ -1898,7 +1898,30 @@
    * the meal plan. One banner now states the scenario's numbers — the trip's
    * when there is one, the simulator's otherwise.
    */
-  function _heroHtml(sub, scen, chosen) {
+  /** Hero banner — context-aware to the active tab.
+   *
+   *  plan:   recommendation stats (water / kcal / tabs / food / pets) + add meal
+   *  shop:   shopping list summary (to buy / owned) + export list + mark all bought
+   *  consume: today's consumption donut + count + mark all / clear all + export PDF
+   *
+   *  All three are rendered; the inactive ones carry `hidden`, exactly like the
+   *  tab panels below. `applyTab` flips which one shows.
+   */
+  function _heroHtml(tab, sub, scen, chosen) {
+    return (
+      _heroWithVisibility(_planHeroHtml(sub, scen, chosen), 'plan', tab) +
+      _heroWithVisibility(_shopHeroHtml(chosen), 'shop', tab) +
+      _heroWithVisibility(_consumeHeroHtml(sub), 'consume', tab)
+    );
+  }
+
+  function _heroWithVisibility(html, heroTab, activeTab) {
+    var hidden = heroTab !== activeTab ? ' hidden' : '';
+    return html.replace('panel-hero-tint--cyan"', 'panel-hero-tint--cyan"' + hidden + ' data-hnp-hero-tab="' + heroTab + '"');
+  }
+
+  /** Plan tab hero: recommendation targets and pack actions. */
+  function _planHeroHtml(sub, scen, chosen) {
     var water = scen ? Number(scen.totalWater || 0).toFixed(1) + ' L' : '—';
     var kcal = scen ? Math.round(Number(scen.totalCalories || 0)).toLocaleString() : '—';
     var tabs = scen ? String(scen.electrolytes || 0) : '—';
@@ -1961,6 +1984,127 @@
       // because every card became a flex child of the banner.
       '</div>';
     return h;
+  }
+
+  /** Shopping tab hero: list summary + export + mark-all-bought. */
+  function _shopHeroHtml(chosen) {
+    var items = _shopItems(chosen);
+    var buy = [];
+    var have = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it && pantryForHero(it.key)) have.push(it);
+      else buy.push(it);
+    }
+    var total = items.length;
+    var toBuy = buy.length;
+    var ownedCount = have.length;
+    var pct = total > 0 ? Math.round((ownedCount / total) * 100) : 0;
+    var subTxt = total > 0
+        ? _t('panel.hydrationNutrition.shopHeroSub', '{toBuy} to buy · {owned} already owned')
+            .replace('{toBuy}', String(toBuy)).replace('{owned}', String(ownedCount))
+        : _t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals and their ingredients show up here.');
+    var h = '<div class="hnp-hero panel-hero-tinted panel-hero-tint--cyan">' +
+      '<div class="hnp-hero-ico" aria-hidden="true">' +
+        '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
+      '</div>' +
+      '<div class="hnp-hero-body">' +
+        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.shopTitle', 'Shopping list')) + '</div>' +
+        (subTxt ? '<div class="hnp-hero-sub">' + _esc(subTxt) + '</div>' : '') +
+        '<div class="hnp-hero-stats-label">' + _esc(_t('panel.hydrationNutrition.shopProgress', 'Shopping list progress')) + '</div>' +
+        '<div class="hnp-hero-stats">' +
+          '<span class="hnp-hero-stat"><span class="hnp-hero-stat-ico" aria-hidden="true">🛒</span>' +
+          '<strong class="hnp-hero-stat-val">' + String(toBuy) + '</strong> ' + _esc(_t('panel.hydrationNutrition.shopViewToBuy', 'To buy')) + '</span>' +
+          '<span class="hnp-hero-stat"><span class="hnp-hero-stat-ico" aria-hidden="true">✓</span>' +
+          '<strong class="hnp-hero-stat-val">' + String(ownedCount) + '</strong> ' + _esc(_t('panel.hydrationNutrition.shopViewHave', 'I have it')) + '</span>' +
+        '</div>' +
+        '<div class="hnp-hero-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="' + _esc(String(pct) + '% owned') + '">' +
+          '<div class="hnp-hero-fill" style="width:' + pct + '%"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="hnp-hero-actions">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-list="1"' +
+          ' title="' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '"' +
+          ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '">' +
+          '<span aria-hidden="true">🖨️</span> ' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '</button>' +
+        (toBuy > 0
+          ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-buy-all="1"' +
+              ' title="' + _esc(_t('panel.hydrationNutrition.shopOwnAllHint', 'Move every item still to buy into “I have it”')) + '"' +
+              ' aria-label="' + _esc(_t('panel.hydrationNutrition.shopOwnAllAria', 'Mark all {n} items as bought').replace('{n}', String(toBuy))) + '">' +
+              '<span aria-hidden="true">✓</span> ' + _esc(_t('panel.hydrationNutrition.shopOwnAll', 'Mark all bought')) + '</button>'
+          : '') +
+      '</div>' +
+      '</div>';
+    return h;
+  }
+
+  /** Consumption tab hero: today's donut + count + mark all / clear all + export PDF. */
+  function _consumeHeroHtml(sub) {
+    var dateISO = _consumeDateIso();
+    var store = _consumeStore();
+    var state = store ? store.getConsumption(dateISO) : {};
+    var grouped = _consumeGroupedItems(dateISO);
+    var done = 0;
+    var total = 0;
+    for (var c = 0; c < _CONSUME_CATEGORIES.length; c++) {
+      var cat = _CONSUME_CATEGORIES[c];
+      var items = grouped[cat.key] || [];
+      total += items.length;
+      for (var i = 0; i < items.length; i++) if (state[items[i].name] === true) done++;
+    }
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    var remaining = Math.max(0, total - done);
+    var totalsLabel = _t('panel.hydrationNutrition.consumeTotals', '{x} of {y} items consumed today')
+      .replace('{x}', String(done)).replace('{y}', String(total));
+    var heroNote = total === 0
+      ? _t('panel.hydrationNutrition.consumeEmptyNote', 'Nothing to log yet — pick meals or add gear and the day fills in.')
+      : (remaining === 0
+          ? _t('panel.hydrationNutrition.consumeAllDone', 'Everything for this day is logged.')
+          : _t('panel.hydrationNutrition.consumeRemaining', '{n} still to log').replace('{n}', String(remaining)));
+    var exportLabel = _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF');
+    var allDoneDay = total > 0 && done === total;
+    var allLabel = allDoneDay
+      ? _t('panel.hydrationNutrition.consumeClearAll', 'Clear all')
+      : _t('panel.hydrationNutrition.consumeMarkAll', 'Mark all');
+    var allAria = allDoneDay
+      ? _t('panel.hydrationNutrition.consumeMarkAllClearAria', 'Clear every item logged today')
+      : _t('panel.hydrationNutrition.consumeMarkAllAria', 'Mark all {n} items for this day as consumed')
+          .replace('{n}', String(total));
+    var markAllBtn = total > 0
+      ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-markall' + (allDoneDay ? ' is-all' : '') + '"' +
+          ' data-hnp-consume-all-day="1" aria-label="' + _esc(allAria) + '" title="' + _esc(allAria) + '">' +
+          '<span class="hnp-menu-ico" aria-hidden="true">' + (allDoneDay ? '\u21BA' : '✓') + '</span>' +
+          _esc(allLabel) + '</button>'
+      : '';
+    var h = '<div class="hnp-hero panel-hero-tinted panel-hero-tint--cyan">' +
+      '<div class="hnp-hero-ico" aria-hidden="true">' +
+        '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
+      '</div>' +
+      '<div class="hnp-hero-body">' +
+        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.consumeTab', 'Consumption')) + '</div>' +
+        '<div class="hnp-hero-donut" style="--hnp-done:' + pct + '" aria-hidden="true">' +
+          '<span class="hnp-hero-donut-val">' + pct + '<i>%</i></span>' +
+        '</div>' +
+        '<div class="hnp-hero-copy">' +
+          '<strong class="hnp-hero-count" data-bind="hnp-consumption-count">' + _esc(totalsLabel) + '</strong>' +
+          '<span class="hnp-hero-note">' + _esc(heroNote) + '</span>' +
+        '</div>' +
+        '<div class="hnp-hero-actions">' +
+          markAllBtn +
+          '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1"' +
+            ' aria-label="' + _esc(exportLabel) + '" title="' + _esc(exportLabel) + '">' +
+            '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>' +
+        '</div>' +
+      '</div>' +
+      '</div>';
+    return h;
+  }
+
+  /** Pantry lookup for the shop hero: true when the item key is on the shelf. */
+  function pantryForHero(key) {
+    var M = _meals();
+    var pantry = M ? M.getPantry(_tripKey()) : {};
+    return !!pantry[key];
   }
 
   /** Today's date as an ISO string (YYYY-MM-DD), in the device's timezone. */
@@ -2232,25 +2376,6 @@
         '<button type="button" class="hnp-consume-arrow" data-hnp-consume-date="next"' +
         ' aria-label="' + _esc(nextLabel) + '" title="' + _esc(nextLabel) + '">' +
         '<span aria-hidden="true">›</span></button>' +
-      '</div>' +
-      '<div class="hnp-consume-hero">' +
-        '<div class="hnp-consume-donut" style="--hnp-done:' + pct + '" aria-hidden="true">' +
-          '<span class="hnp-consume-donut-val">' + pct + '<i>%</i></span>' +
-        '</div>' +
-        '<div class="hnp-consume-hero-copy">' +
-          '<strong class="hnp-consume-count" data-bind="hnp-consumption-count">' + _esc(totalsLabel) + '</strong>' +
-          '<span class="hnp-consume-hero-note">' + _esc(heroNote) + '</span>' +
-        '</div>' +
-        // The day's actions ride the hero (user request: "move the export pdf to
-        // the class hnp-consume-hero"): they are about the WHOLE day the hero
-        // describes, not about the last category above them, and a footer strip
-        // under four sections read as belonging to the fourth.
-        '<div class="hnp-consume-hero-actions">' +
-          markAllBtn +
-          '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1"' +
-            ' aria-label="' + _esc(exportLabel) + '" title="' + _esc(exportLabel) + '">' +
-            '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>' +
-        '</div>' +
       '</div>' +
       groupsHtml);
   }
@@ -5491,7 +5616,11 @@ function _packOpenHtml() {
     // Hero banner (Gear Closet shape) with the four targets as pills. In BOTH
     // states they come from the scenario the plan below is built on: this
     // trip's, or the simulator's when there is no trip.
-    var h = _heroHtml(sub, scen, chosen);
+    var shopItems = _shopItems(chosen);
+    // The active tab decides what the hero shows at the top: plan stats when
+    // planning, list progress when shopping, today's consumption when logging.
+    var activeTab = (_activeTab === 'shop' && shopItems.length === 0) ? 'plan' : _activeTab;
+    var h = _heroHtml(activeTab, sub, scen, chosen);
 
     // ── ONE body for both states ───────────────────────────────────────────
     // The no-trip state is not a different panel: it is the same panel with a
@@ -5504,7 +5633,6 @@ function _packOpenHtml() {
     // What actually differs is stated by the state itself: the simulator card
     // (only without a trip, because it IS the no-trip input), the plan card's
     // title and meta, and the failure sentence.
-    var shopItems = _shopItems(chosen);
     var cards = '';
     var planTitle = hasTrip
       ? _t('panel.hydrationNutrition.planTitle', 'Meal plan')
@@ -5552,7 +5680,6 @@ function _packOpenHtml() {
     picks += _resupplyCardHtml(scen);
     cards += picks ? '<div class="hnp-col">' + picks + '</div>' : '';
     var showShop = !!(plan || shopItems.length);
-    var activeTab = (_activeTab === 'shop' && !showShop) ? 'plan' : _activeTab;
     var shopCards = showShop ? _shopHtml(shopItems, pantry) : '';
     // Both panels are rendered and the inactive one is `hidden` (not merely
     // styled away): the markup stays one state → one DOM, so a repaint cannot
@@ -6670,6 +6797,11 @@ function _packOpenHtml() {
       }
       for (var j = 0; j < panels.length; j++) {
         panels[j].hidden = panels[j].getAttribute('data-hnp-tabpanel') !== _activeTab;
+      }
+      // The hero follows the TAB too: only the hero for the active tab shows.
+      var heroes = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-hero-tab]') : [];
+      for (var h = 0; h < heroes.length; h++) {
+        heroes[h].hidden = heroes[h].getAttribute('data-hnp-hero-tab') !== _activeTab;
       }
       // The footer follows the TAB, not the panel: Meals states the pack's
       // actions, Shopping its own totals, Consumption the day's progress.

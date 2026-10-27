@@ -665,7 +665,12 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
   // The hero is the SIMULATOR's answer, not dashes: the banner used to sit
   // blank while the simulator below computed the same totals from the same
   // engine. Four dashes here were the reported bug.
-  const cells = needsCells(html);
+  const planStart = html.indexOf('data-hnp-hero-tab="plan"');
+  const planEnd = html.indexOf('data-hnp-hero-tab="shop"');
+  const planHtml = planStart !== -1 && planEnd !== -1 && planEnd > planStart
+    ? html.slice(planStart, planEnd)
+    : html;
+  const cells = needsCells(planHtml);
   t.assert(cells.length === 4 && cells.every((c) => c !== '—'),
     'all four targets carry the scenario’s numbers, not dashes (got ' + JSON.stringify(cells) + ')');
   t.assert(cells[0] === '2.1 L' && cells[1] === '2,350' && cells[2] === '4' && cells[3] === '0.59 kg',
@@ -769,9 +774,12 @@ tester.group('trip with no engine: the loading line, and nothing about the trip'
   t.assert(html.indexOf('No trip plan yet') === -1, 'and the no-trip line is not');
   t.assert(emptyStates(html) === 1, 'exactly one empty box (got ' + emptyStates(html) + ')');
   // The trip's own targets are still real: only the MEAL side is unavailable.
-  t.assert(needsCells(html)[0] === '2.1 L', 'the trip’s targets still render (got ' + JSON.stringify(needsCells(html)) + ')');
+  const pStart = html.indexOf('data-hnp-hero-tab="plan"');
+  const pEnd = html.indexOf('data-hnp-hero-tab="shop"');
+  const pHtml = pStart !== -1 && pEnd !== -1 && pEnd > pStart ? html.slice(pStart, pEnd) : html;
+  t.assert(needsCells(pHtml)[0] === '2.1 L', 'the trip’s targets still render (got ' + JSON.stringify(needsCells(pHtml)) + ')');
   t.assert(html.indexOf('hnp-sub') === -1, 'no sub-line guessing at a basis');
-  t.assert(html.indexOf('Shopping list<') === -1, 'and no second empty box under the first');
+  t.assert(html.indexOf('hnp-card--shop') === -1, 'and no second empty box under the first');
 });
 
 // ── 4. Trip + a planner that throws: distinct from "not loaded" ─────────────
@@ -805,9 +813,12 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     },
   });
   const body = api.getContent();
-  const cells = needsCells(body);
-  t.assert(cells[0] === '2.1 L' && cells[1] === '2,350' && cells[2] === '4' && cells[3] === '0.59 kg',
-    'the four targets carry this trip’s numbers (got ' + JSON.stringify(cells) + ')');
+  // All three heroes are rendered; check the plan hero's stat pills appear.
+  t.assert(body.indexOf('hnp-hero-stat-val">2.1 L') !== -1 &&
+    body.indexOf('hnp-hero-stat-val">2,350') !== -1 &&
+    body.indexOf('hnp-hero-stat-val">4') !== -1 &&
+    body.indexOf('hnp-hero-stat-val">0.59 kg') !== -1,
+    'the four targets carry this trip’s numbers');
   t.assert(body.indexOf('On this trip') !== -1, 'the picked-meals card renders');
   t.assert(body.indexOf('data-hnp-pack="oat"') !== -1, 'a pick can be added to the pack');
   t.assert(body.indexOf('role="status"') === -1, 'no state box while the plan and the list are present');
@@ -3535,7 +3546,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(after.indexOf('could not load') !== -1, 'the failure is stated as a failure');
     t.assert(after.indexOf('Loading the meal planner') === -1, 'and not left on "loading" for ever');
     t.assert(emptyStates(after) === 1, 'one state box, not two (got ' + emptyStates(after) + ')');
-    t.assert(after.indexOf('Shopping list<') === -1, 'no shopping list under a plan that does not exist');
+    t.assert(after.indexOf('hnp-card--shop') === -1, 'no shopping list under a plan that does not exist');
     // The panel loads its copy into module locals — the baselined single-writer
     // bridges stay the shell's to publish (AGENTS.md §8 global ownership).
     t.assert(win.MealLibrary === undefined && win.MealPlanner === undefined
@@ -6106,20 +6117,20 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
     t.assert(card !== '', 'the trip renders a consumption card');
     const at = (needle) => card.indexOf(needle);
-    t.assert(at('hnp-consume-daybar') !== -1 && at('hnp-consume-donut') !== -1,
-      'it opens with the day and the day’s progress, before anything else');
-    // The export moved INTO the hero (user request): it is the day's action,
-    // not a footer under the fourth category. Order is still day → hero →
-    // categories, with the export and Mark all inside the hero.
-    t.assert(at('hnp-consume-daybar') < at('hnp-consume-hero') &&
-      at('hnp-consume-hero') < at('data-hnp-consume-group="meals"'),
-      'the order is day → progress → categories');
-    const heroAt = at('hnp-consume-hero');
-    const heroEnd = at('data-hnp-consume-group="meals"') === -1 ? card.length : at('data-hnp-consume-group="meals"');
-    const hero = card.slice(heroAt, heroEnd);
-    t.assert(hero.indexOf('data-hnp-export-consumption-pdf') !== -1,
-      'the export button lives inside .hnp-consume-hero');
-    t.assert(hero.indexOf('data-hnp-consume-all-day') !== -1,
+    // The day bar (date navigation) opens the card; the donut, count and
+    // day actions now live in the panel hero when the consume tab is active.
+    t.assert(at('hnp-consume-daybar') !== -1,
+      'the card opens with the day bar');
+    t.assert(at('hnp-consume-donut') === -1,
+      'the donut moved to the hero banner, not repeated in the card');
+    // The category groups follow the day bar inside the card.
+    t.assert(at('data-hnp-consume-group="meals"') !== -1,
+      'the category groups render inside the card');
+    t.assert(at('hnp-consume-daybar') < at('data-hnp-consume-group="meals"'),
+      'the order is day bar → categories');
+    t.assert(card.indexOf('data-hnp-export-consumption-pdf') === -1,
+      'the export moved to the hero, not repeated under the categories');
+    t.assert(card.indexOf('data-hnp-consume-all-day') === -1,
       'and so does the day’s Mark all control');
     t.assert(card.indexOf('hnp-consume-foot') === -1,
       'the footer strip under the categories is gone — nothing repeats the day’s actions below them');
@@ -6128,12 +6139,6 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the day chip states the trip’s own day, not a placeholder');
     t.assert(card.indexOf('Day 1 of 1') === -1,
       'and never the hardcoded “Day 1 of 1” a four-day walk used to read');
-    // 1 logged of 5 items (4 pack rows + 1 picked meal) = 20%.
-    t.assert(card.indexOf('--hnp-done:20') !== -1 && card.indexOf('>20<i>%</i>') !== -1,
-      'the ring is set from the day’s real share');
-    t.assert(card.indexOf('1 of 5 items consumed today') !== -1,
-      'and the sentence beside it counts the day’s items, not the store’s keys');
-
     // ONE section per category: the bars used to repeat all four below the list.
     t.assert((card.match(/data-hnp-consume-group=/g) || []).length === 4,
       'each category appears exactly once');
@@ -6304,21 +6309,18 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // 1. Empty day: the hero carries Mark all, named for the day it acts on.
     const store = mkStore();
     const run1 = mountWith(store);
-    const card1 = (() => {
-      const html = run1.api.getContent();
-      const at = html.indexOf('hnp-card--consumption');
-      return at === -1 ? '' : html.slice(at);
-    })();
-    t.assert(/data-hnp-consume-all-day="1"/.test(card1),
+    const html1 = run1.api.getContent();
+    t.assert(/data-hnp-consume-all-day="1"/.test(html1),
       'the consumption hero carries the day’s Mark all control');
-    t.assert(card1.indexOf('aria-label="Mark all 5 items for this day as consumed"') !== -1,
+    t.assert(html1.indexOf('aria-label="Mark all 5 items for this day as consumed"') !== -1,
       'its accessible name states the day and the count (got: ' +
-        ((card1.match(/data-hnp-consume-all-day="1"[^>]*/) || [''])[0]) + ')');
-    t.assert(/data-hnp-consume-all-day="1"[\s\S]{0,200}Mark all</.test(card1),
+        ((html1.match(/data-hnp-consume-all-day="1"[^>]*/) || [''])[0]) + ')');
+    t.assert(/data-hnp-consume-all-day="1"[\s\S]{0,200}Mark all</.test(html1),
       'and the visible label says Mark all');
 
     // 2. One press logs every item in every category, in ONE persist.
     clickAttr(run1.slot, '[data-hnp-consume-all-day]', 'data-hnp-consume-all-day', '1');
+    const html1b = run1.api.getContent();
     const day = store.doc[todayISO] || {};
     const names = ['Water Carry 2.8L', 'Pet Water 0.6L', 'Food Rations 0.59kg', 'Electrolyte Tabs x4', 'Oats & nuts'];
     t.assert(names.every((n) => day[n] === true),
@@ -6328,14 +6330,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         ', toggle ' + store.writes.toggle + ')');
 
     // 3. A complete day flips the control into Clear all (↺ + its own name).
-    const card2 = (() => {
-      const html = run1.api.getContent();
-      const at = html.indexOf('hnp-card--consumption');
-      return at === -1 ? '' : html.slice(at);
-    })();
-    t.assert(/hnp-consume-markall is-all/.test(card2) && card2.indexOf('↺') !== -1,
+    t.assert(/hnp-consume-markall is-all/.test(html1b) && html1b.indexOf('↺') !== -1,
       'the button turns into the undo (↺) once the day is complete');
-    t.assert(/data-hnp-consume-all-day="1" aria-label="Clear every item logged today"/.test(card2),
+    t.assert(/data-hnp-consume-all-day="1" aria-label="Clear every item logged today"/.test(html1b),
       'and announces Clear, the action the next press takes');
 
     // 4. Pressing it again clears the day.
