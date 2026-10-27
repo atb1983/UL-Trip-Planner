@@ -703,13 +703,13 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
     'and the toolbar repaints only the list, not the whole panel');
   t.assert(html.indexOf('data-hnp-groupby') === -1,
     'no "Day" switch in the simulator \u2014 its days carry no stored assignment');
-  // PARITY: the strip is the same two tabs, and the shopping list is real —
+  // PARITY: the same rail is the navigation, and the shopping list is real —
   // built from the picks the scenario plan just offered, under the same
   // "no trip yet" key. The state used to hide both, so a user without a trip
   // could not see what the feature even does.
-  t.assert(html.indexOf('role="tablist"') !== -1 && html.indexOf('data-hnp-tab="plan"') !== -1 &&
-    html.indexOf('data-hnp-tab="shop"') !== -1,
-    'the no-trip state has the same Meals | Shopping strip');
+  t.assert(html.indexOf('<nav class="hnp-journey"') !== -1 &&
+    html.indexOf('data-hnp-tab="plan"') !== -1 && html.indexOf('data-hnp-tab="shop"') !== -1,
+    'the no-trip state navigates with the same Meals | Shop rail');
   t.assert(html.indexOf('data-hnp-tabpanel="plan"') !== -1 && html.indexOf('data-hnp-tabpanel="shop"') !== -1,
     'and both panels render (one hidden), like a planned trip');
   t.assert(html.indexOf('hnp-card--shop') !== -1, 'with a real shopping list, not a promise of one');
@@ -1481,7 +1481,7 @@ const USER_MEAL = {
   en: { name: 'My curry', ingredients: ['Rice', 'Curry paste'], steps: ['Boil rice'] },
 };
 
-tester.group('the Meals tab holds the plan, the picks and the library; Shopping is the other tab', (t) => {
+tester.group('the journey holds the plan, the picks and the library; Shopping is its other stage', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -1494,22 +1494,28 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     },
   });
   const html = api.getContent();
-  t.assert(/role="tablist"/.test(html), 'the strip is a real tablist');
-  t.assert(/role="tab" id="hnp-tabbtn-plan"[^>]*aria-selected="true"/.test(html),
-    'the Meals tab starts selected');
-  t.assert(/>Hydration (&|&amp;) Nutrition<span class="hnp-tab-count">/.test(html),
-    'and it is named for the whole panel, not for one of the three cards it holds');
-  t.assert(html.indexOf('id="hnp-tabbtn-library"') === -1 && html.indexOf('>My meals<span') === -1,
-    'there is no separate My meals tab');
-  t.assert(/role="tab" id="hnp-tabbtn-shop"[^>]*aria-selected="false"/.test(html),
-    'the shopping tab is not selected');
-  // Both tabs carry a count: the servings this trip carries, and — for the shop
-  // — what is LEFT to buy (oat contributes two ingredients), not the total.
-  t.assert(/hnp-tab-count">1</.test(html), 'the Meals tab counts the picked servings');
-  t.assert(/hnp-tab-count">2</.test(html), 'the shopping tab carries the outstanding-item count');
-  t.assert(html.indexOf('id="hnp-tab-plan" role="tabpanel" data-hnp-tabpanel="plan" aria-labelledby="hnp-tabbtn-plan">') !== -1,
-    'the Meals panel is rendered and visible');
-  t.assert(html.indexOf('id="hnp-tab-shop" role="tabpanel" data-hnp-tabpanel="shop" aria-labelledby="hnp-tabbtn-shop" hidden>') !== -1,
+  // ONE navigation: the journey rail replaced the tab strip, which listed the
+  // same three destinations (user request: "it feels redundant"). The stage IS
+  // the switch, so it carries the panel hooks the tab wire used (`data-hnp-tab`
+  // and the button ids) and marks where the reader is with `aria-current`.
+  t.assert(/<nav class="hnp-journey"/.test(html) && html.indexOf('hnp-tabs') === -1,
+    'the journey rail is the only navigation \u2014 no tab strip beside it');
+  t.assert(/data-hnp-tab="plan" id="hnp-tabbtn-plan"[^>]*aria-current="step"/.test(html),
+    'the stage the reader is on is the one marked current, on the stage itself');
+  t.assert((html.match(/aria-current="step"/g) || []).length === 1,
+    'and exactly one stage claims it');
+  t.assert(html.indexOf('id="hnp-tabbtn-library"') === -1 && html.indexOf('>My meals<') === -1,
+    'there is no separate My meals stage');
+  // Each stage states the number that makes it worth opening: the servings this
+  // trip carries, and — for Shop — what is LEFT to buy (oat contributes two
+  // ingredients), not the total on the list.
+  t.assert(/hnp-jstep-meta">1 serving\(s\) picked</.test(html),
+    'the Meals stage counts the picked servings');
+  t.assert(/hnp-jstep-meta">2 to buy</.test(html),
+    'and the Shop stage carries the outstanding-item count');
+  t.assert(/id="hnp-tab-plan" role="region" aria-label="Meals" data-hnp-tabpanel="plan">/.test(html),
+    'the Meals panel is rendered and visible, named by its own stage');
+  t.assert(/id="hnp-tab-shop" role="region" aria-label="Shop" data-hnp-tabpanel="shop" hidden>/.test(html),
     'the shopping panel is rendered but hidden (one DOM, not two views to sync)');
   // The library is a SECTION of the plan card, inside the Meals panel: adding,
   // editing and picking a meal are one job, so they share one card.
@@ -1559,8 +1565,8 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
     && planPanel.indexOf('hnp-plan-search-wrap') < planPanel.indexOf('hnp-plan-sort-wrap'),
     'the toolbar reads scope → constraint → search → sort');
 
-  // Switching is IN PLACE: the strip moves aria-selected + tabindex and the
-  // panels swap `hidden`, so the reader keeps their scroll position.
+  // Switching is IN PLACE: the marker moves to the stage that was pressed and
+  // the panels swap `hidden`, so the reader keeps their scroll position.
   const mk = (name) => ({
     attrs: { 'data-hnp-tab': name },
     classList: { toggle() {} },
@@ -1579,37 +1585,23 @@ tester.group('the Meals tab holds the plan, the picks and the library; Shopping 
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-tab]'
     ? { getAttribute: () => 'shop' } : null) } });
-  t.assert(tabs[1].attrs['aria-selected'] === 'true' && tabs[0].attrs['aria-selected'] === 'false',
-    'the shopping tab becomes selected');
-  t.assert(tabs[1].attrs.tabindex === '0' && tabs[0].attrs.tabindex === '-1',
-    'the roving tabindex follows the selection');
+  t.assert(tabs[1].attrs['aria-current'] === 'step' && tabs[1].attrs['aria-selected'] === undefined,
+    'the Shop stage becomes current, and nothing writes tab state any more');
   t.assert(panels[1].hidden === false && panels[0].hidden === true,
     'the shopping panel is shown and the Meals panel hidden');
 
-  // Arrow keys belong to the strip (and to nothing else). With two tabs the
-  // walk wraps, so Left from Shopping lands on Meals and Left again returns.
-  slot.handlers.keydown({
-    key: 'ArrowLeft', preventDefault() {},
-    target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
-  });
-  t.assert(panels[0].hidden === false && panels[1].hidden === true,
-    'ArrowLeft moves to Meals');
+  // A stage is a real button, so Enter/Space activation is the browser's job and
+  // the panel needs no roving-selection contract of its own: Tab reaches every
+  // stage in order, and no keypress moves a selection behind the reader.
+  t.assert(/<button type="button" class="hnp-jstep-btn" data-hnp-tab="plan"/.test(html) &&
+    /<button type="button" class="hnp-jstep-btn" data-hnp-tab="shop"/.test(html),
+    'each stage is a real button (Enter/Space comes from the browser)');
   slot.handlers.keydown({
     key: 'ArrowLeft', preventDefault() {},
     target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
   });
   t.assert(panels[1].hidden === false && panels[0].hidden === true,
-    'and wraps back to the other tab');
-  slot.handlers.keydown({
-    key: 'ArrowLeft', preventDefault() {},
-    target: { closest: (sel) => (sel === '[data-hnp-tab]' ? {} : null) },
-  });
-  t.assert(panels[0].hidden === false, 'one more Left is Meals again');
-  slot.handlers.keydown({
-    key: 'ArrowLeft', preventDefault() {},
-    target: { closest: () => null },
-  });
-  t.assert(panels[0].hidden === false, 'a keypress outside the strip does not switch tabs');
+    'and arrow keys switch nothing: the rail is a nav, not a tablist');
 });
 
 tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic', (t) => {
@@ -2004,8 +1996,8 @@ tester.group('the pantry chip is a shortcut into the Shopping tab', (t) => {
   clickAttr(slot, '[data-hnp-shop-jump]', 'data-hnp-shop-jump', '1');
   t.assert(panels[1].hidden === false && panels[0].hidden === true,
     'the chip opens the Shopping tab');
-  t.assert(tabs[1].attrs['aria-selected'] === 'true' && tabs[1].focused === true,
-    'and it lands focus on that tab, so a keyboard user is not dropped on <body>');
+  t.assert(tabs[1].attrs['aria-current'] === 'step' && tabs[1].focused === true,
+    'and it lands focus on that stage, so a keyboard user is not dropped on <body>');
 });
 
 tester.group('with no list to open, the pantry chip stays a plain fact', (t) => {
@@ -5389,8 +5381,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       typeof calls[0].mealName === 'function' &&
       typeof calls[0].normalizeItemKey === 'function',
       'the panel supplies the meal resolvers and the store’s OWN normaliser');
-    t.assert(html.indexOf('hnp-tab-count">1<') !== -1,
-      'the Shopping tab’s outstanding count comes from the service’s countToBuy');
+    t.assert(html.indexOf('hnp-jstep-meta">1 to buy<') !== -1,
+      'the Shop stage’s outstanding count comes from the service’s countToBuy');
 
     // And the source has no second copy of the arithmetic left.
     t.assert(!/function _parseIngredient|var _UNITS =/.test(MJS_SRC),
@@ -6734,7 +6726,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const html = panelWith(mkGear()).api.getContent();
     const at = (s) => html.indexOf(s);
     t.assert(at('hnp-journey') !== -1, 'a planned trip states the flow');
-    t.assert(at('hnp-journey') < at('role="tablist"'), 'and states it ABOVE the tab strip');
+    t.assert(at('hnp-journey') < at('data-hnp-tabpanel="plan"'),
+      'and states it ABOVE the panels it switches');
     const iMeals = at('Meals</span>');
     const iShop = at('Shop</span>');
     const iPack = at('Pack</span>');
@@ -6765,12 +6758,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         HydrationScenarioCalculator: scenarioBridge(), globalIsPluginEnabled() { return true; },
       },
     }).api.getContent();
-    t.assert(noTrip.indexOf('hnp-journey') === -1,
-      'the no-trip simulator states no flow — its order ends at the list');
+    // The simulator keeps the rail as its navigation, with only the stages it
+    // actually has: nothing to pack without a checklist, nothing to log without
+    // a trail day. Its flow is two stages, and the numbers say two.
+    t.assert(noTrip.indexOf('hnp-journey') !== -1 &&
+      noTrip.indexOf('hnp-journey') < noTrip.indexOf('data-hnp-tabpanel'),
+      'the no-trip simulator gets the same rail, above its panels');
+    t.assert(noTrip.indexOf('>Meals<') !== -1 && noTrip.indexOf('>Shop<') !== -1 &&
+      noTrip.indexOf('>Pack<') === -1 && noTrip.indexOf('>Log<') === -1,
+      'with the two stages it has \u2014 nothing to pack, nothing to log');
   });
 
   // ══ A journey step moves the strip, and the strip measures the TAB ════════
-  tester.group('a journey step switches tab, and the gear strip follows the tab', (t) => {
+  tester.group('a journey stage switches the panel, and the gear strip follows it', (t) => {
     const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
       '-' + String(d.getDate()).padStart(2, '0');
     const todayISO = iso(new Date());
@@ -6806,14 +6806,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(strip._html.includes('0 of 17 packed'),
       'on Meals the strip measures the pack (got ' + strip._html.slice(0, 160) + ')');
     // A step is a shortcut to the same tab, focus going to the strip's button.
-    clickAttr(slot, '[data-hnp-tab-go]', 'data-hnp-tab-go', 'shop');
-    t.assert(slot.buttons[1].getAttribute('aria-selected') === 'true',
-      'clicking the Shop step switches the strip to Shopping');
+    clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'shop');
+    t.assert(slot.buttons[1].getAttribute('aria-current') === 'step',
+      'clicking the Shop stage switches the panel to Shopping');
     t.assert(strip._html.includes('in the basket'),
       'and the gear strip states the TAB’s own measure (got ' + strip._html.slice(0, 200) + ')');
     t.assert(strip._html.includes('hnp-gf-summary">') && strip._html.includes('already owned'),
       'with what is left to buy beside it');
-    clickAttr(slot, '[data-hnp-tab-go]', 'data-hnp-tab-go', 'consume');
+    clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'consume');
     // The day is the scenario's two consumable rows PLUS the picked meal.
     t.assert(strip._html.includes('1 of 3 logged today'),
       'on Consumption it counts the day instead (got ' + strip._html.slice(0, 200) + ')');

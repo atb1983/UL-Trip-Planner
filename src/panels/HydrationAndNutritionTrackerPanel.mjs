@@ -5900,12 +5900,14 @@ function _packOpenHtml() {
     var consumePanel = _consumptionCardHtml();
     var simCardHtml = hasTrip ? '' : _simHtml();
     h += simCardHtml +
-      // The journey rides ABOVE the strip: it states the trip's stage order
-      // (plan → shop → pack → log), which the tabs cannot — a tab is "which
-      // list", a step is "how far along the trip". Only a real trip has that
-      // order; the simulator has no pack and no log to reach.
-      (hasTrip ? _journeyHtml(chosen) : '') +
-      _tabsHtml(shopCards, chosen, activeTab, hasTrip) +
+      // The journey IS the navigation now: the tab strip beside it listed the
+      // same destinations, so it was removed (user request: "it feels
+      // redundant"). A stage states WHICH panel is open and HOW FAR the trip
+      // is at once — the tick stays on Shop while the reader is on Meals, which
+      // a tab could not say. Stages whose panel is not on screen are not
+      // rendered, so the flow never offers a door that opens nothing: Shop
+      // steps aside with an empty list, Log needs a trip, Pack the checklist.
+      _journeyHtml(chosen, { hasTrip: hasTrip, showShop: showShop }) +
       _tabPanelHtml(activeTab, 'plan', planPanel, hasTrip ? '' : 'hnp-body--sim') +
       (showShop ? _tabPanelHtml(activeTab, 'shop', shopCards) : '') +
       (hasTrip ? _tabPanelHtml(activeTab, 'consume', consumePanel, null, 'consume') : '');
@@ -5938,38 +5940,49 @@ function _packOpenHtml() {
   }
 
   /**
-   * One tabpanel wrapper. The `hidden` attribute — not a CSS class — is what
-   * keeps the off-screen panel out of the accessibility tree, and it is what
+   * One panel wrapper. The `hidden` attribute — not a CSS class — is what keeps
+   * the off-screen panel out of the accessibility tree, and it is what
    * `applyTab` toggles in place.
+   *
+   * `role="region"` named after its OWN stage, not `role="tabpanel"`: the
+   * journey rail is a stages navigation rather than a tablist — one of its steps
+   * (Pack) opens another surface — so nothing here may claim to be its panel.
+   * The name is the stage's own word (Meals / Shop / Log), so landmark
+   * navigation and the rail agree on what each place is called.
    */
   function _tabPanelHtml(active, name, inner, extraClass, secName) {
+    var label = (name === 'shop')
+      ? _t('panel.hydrationNutrition.journeyShop', 'Shop')
+      : ((name === 'consume')
+        ? _t('panel.hydrationNutrition.journeyLog', 'Log')
+        : _t('panel.hydrationNutrition.journeyPlan', 'Meals'));
     return '<div class="hnp-body' + (extraClass ? ' ' + extraClass : '') + '" id="hnp-tab-' + name + '"' +
-      ' role="tabpanel" data-hnp-tabpanel="' + name + '"' +
+      ' role="region" aria-label="' + _esc(label) + '" data-hnp-tabpanel="' + name + '"' +
       (secName ? ' data-hnp-sec="' + secName + '"' : '') +
-      ' aria-labelledby="hnp-tabbtn-' + name + '"' + (active === name ? '' : ' hidden') + '>' + inner + '</div>';
+      (active === name ? '' : ' hidden') + '>' + inner + '</div>';
   }
 
   /**
-   * The TRIP JOURNEY — the order the panel is used in, stated once.
+   * The TRIP JOURNEY — the panel's ONLY navigation, and the order it is used in.
    *
-   * The tabs answer "which list am I reading"; they do not say what the trip's
-   * stages are, so a first-time reader had to infer that meals come before the
-   * shopping list, that the list comes before the pack, and that logging only
-   * starts on the trail (user request: "we have the tabs but usually the user
-   * would need to do them in order … so the user knows what the flow is"). This
-   * rail states those four stages with each one's live count and jumps to it:
+   * It answers both questions a reader has at once, which is why the tab strip
+   * it replaced was redundant (user request: the tabs "feel redundant" beside
+   * it). WHICH panel is open — every panel stage switches to it in place — and
+   * HOW FAR the trip has got, because a stage can be finished while its panel
+   * is closed (`Shop` stays ticked on Meals), with the live count under each
+   * label as the evidence:
    *  1 Meals → plan, write and pick what the trip eats
    *  2 Shop  → buy what the plan cannot make from the cupboard
    *  3 Pack  → the gear checklist's own door (the strip at the bottom)
    *  4 Log   → mark what was actually eaten/drunk on the trip
    *
-   * It is a SECOND, different question from the tabs, not a second copy of
-   * them: a step can be done while its tab is not open (`Shop` stays ticked
-   * when the reader is on Meals), which is exactly what a stage indicator is
-   * for. Pack is the one step that is not a tab — its surface is the pinned
-   * gear foot — so it opens that checklist instead of switching panel.
+   * Pack is the one stage that opens a DIFFERENT surface (the pinned gear foot),
+   * so it is an action, not a panel switch, and the rail is therefore a steps
+   * navigation rather than a tablist. A stage with no panel to switch to is not
+   * rendered at all — see the guards below.
    */
-  function _journeyHtml(chosen) {
+  function _journeyHtml(chosen, opts) {
+    opts = opts || {};
     var picked = 0;
     var ids = Object.keys(chosen || {});
     for (var i = 0; i < ids.length; i++) picked += Number(chosen[ids[i]]) || 0;
@@ -6010,22 +6023,31 @@ function _packOpenHtml() {
     } catch (_) { logged = 0; logTotal = 0; }
 
     var active = _activeTab || 'plan';
-    var step = function (no, target, icon, label, meta, opts) {
-      opts = opts || {};
-      var current = active === target;
+    // The stage numbers are assigned AS RENDERED, so they are the order on
+    // screen: a flow of two stages must not read "1 → 4" just because Shop and
+    // Log have nothing to show on this trip yet.
+    var seq = 0;
+    var step = function (target, icon, label, meta, o) {
+      o = o || {};
+      seq += 1;
+      var current = !!target && active === target;
       var cls = 'hnp-jstep' + (current ? ' is-current' : '')
-        + (opts.done ? ' is-done' : '') + (opts.static ? ' is-static' : '');
+        + (o.done ? ' is-done' : '') + (o.static ? ' is-static' : '');
       var inner = '<span class="hnp-jstep-no" aria-hidden="true">' +
-          (opts.done && !current ? '✓' : String(no)) + '</span>' +
+          (o.done && !current ? '✓' : String(seq)) + '</span>' +
         '<span class="hnp-jstep-copy">' +
           '<span class="hnp-jstep-lbl"><span class="hnp-jstep-ico" aria-hidden="true">' + icon + '</span>' + _esc(label) + '</span>' +
           (meta ? '<span class="hnp-jstep-meta">' + _esc(meta) + '</span>' : '') +
         '</span>';
-      if (opts.static) {
+      if (o.static) {
         return '<li class="' + cls + '"><span class="hnp-jstep-btn">' + inner + '</span></li>';
       }
-      return '<li class="' + cls + '"><button type="button" class="hnp-jstep-btn"' +
-        (opts.attr || (' data-hnp-tab-go="' + target + '"')) +
+      // A panel stage wears the panel's own hook — `data-hnp-tab` and the id the
+      // old tab strip used — because it IS the switch now: `applyTab` reads
+      // those, and it repaints this stage's marker in place. Pack carries its
+      // own action attribute instead, and claims no panel.
+      var attrs = o.attr || (' data-hnp-tab="' + target + '" id="hnp-tabbtn-' + target + '"');
+      return '<li class="' + cls + '"><button type="button" class="hnp-jstep-btn"' + attrs +
         (current ? ' aria-current="step"' : '') + '>' + inner + '</button></li>';
     };
 
@@ -6039,105 +6061,44 @@ function _packOpenHtml() {
         .replace('{packed}', String(Math.max(0, packTotal - packRemaining)))
         .replace('{total}', String(packTotal));
     }
-    return '<nav class="hnp-journey" aria-label="' + _esc(_t('panel.hydrationNutrition.journeyAria', 'Trip flow')) + '">' +
-      '<ol class="hnp-journey-list">' +
-        step(1, 'plan', '🍽️',
-          _t('panel.hydrationNutrition.journeyPlan', 'Meals'),
-          picked
-            ? _t('panel.hydrationNutrition.journeyPicked', '{n} serving(s) picked').replace('{n}', String(picked))
-            : _t('panel.hydrationNutrition.journeyNoPicks', 'Pick your meals'),
-          { done: picked > 0 }) +
-        step(2, 'shop', '🛒',
-          _t('panel.hydrationNutrition.journeyShop', 'Shop'),
-          shopTotal
-            ? (toBuy
-                ? _t('panel.hydrationNutrition.journeyToBuy', '{n} to buy').replace('{n}', String(toBuy))
-                : _t('panel.hydrationNutrition.journeyBought', 'All bought'))
-            : _t('panel.hydrationNutrition.journeyShopEmpty', 'List is empty'),
-          { done: shopTotal > 0 && toBuy === 0 }) +
-        step(3, '', '🎒',
-          _t('panel.hydrationNutrition.journeyPack', 'Pack'),
-          packMeta,
-          packReady && !_dashboardSurface()
-            ? { attr: ' data-hnp-open-pack="1"', done: packTotal > 0 && packRemaining === 0 }
-            : { static: true }) +
-        step(4, 'consume', '✅',
-          _t('panel.hydrationNutrition.journeyLog', 'Log'),
-          logTotal
-            ? _t('panel.hydrationNutrition.journeyLogged', '{n} of {m} today')
-                .replace('{n}', String(logged)).replace('{m}', String(logTotal))
-            : _t('panel.hydrationNutrition.journeyLogEmpty', 'Nothing to log yet'),
-          { done: false }) +
-      '</ol>' +
-      '</nav>';
-  }
-
-  /**
-   * The tab strip. Real tab semantics (roving tabindex + arrow keys, wired in
-   * `mount`) rather than toggle buttons: a screen reader announces "tab 1 of
-   * 2", and each panel below is its `aria-labelledby` tabpanel.
-   *
-   * Two tabs: Meals (plan, this trip's picks, the user's library — one job) and
-   * Shopping (the list only exists when it has something on it). Each carries
-   * the number that makes it worth opening: the servings this trip carries, and
-   * how many ingredients are still to buy — the OUTSTANDING number, not the
-   * total on the list.
-   */
-  function _tabsHtml(shopCards, chosen, active, hasTrip) {
-    var served = 0;
-    var ids = Object.keys(chosen || {});
-    for (var i = 0; i < ids.length; i++) served += Number(chosen[ids[i]]) || 0;
-    var M = _meals();
-    // The shop badge is computed where the list is: a zero would be a lie only
-    // if the tab had nothing to open, and the tab is not rendered then at all.
-    var shopLeft = 0;
-    if (shopCards) {
-      var tripKey = _tripKey();
-      var pantry = M ? M.getPantry(tripKey) : {};
-      var items = _shopItems(chosen);
-      shopLeft = _countToBuy(items, pantry).toBuy;
+    var body = step('plan', '🍽️',
+      _t('panel.hydrationNutrition.journeyPlan', 'Meals'),
+      picked
+        ? _t('panel.hydrationNutrition.journeyPicked', '{n} serving(s) picked').replace('{n}', String(picked))
+        : _t('panel.hydrationNutrition.journeyNoPicks', 'Pick your meals'),
+      { done: picked > 0 });
+    // The Shop stage only exists when the Shop panel does (the list steps aside
+    // when it is empty), so the rail never points at a panel that is not there.
+    if (opts.showShop) {
+      body += step('shop', '🛒',
+        _t('panel.hydrationNutrition.journeyShop', 'Shop'),
+        shopTotal
+          ? (toBuy
+              ? _t('panel.hydrationNutrition.journeyToBuy', '{n} to buy').replace('{n}', String(toBuy))
+              : _t('panel.hydrationNutrition.journeyBought', 'All bought'))
+          : _t('panel.hydrationNutrition.journeyShopEmpty', 'List is empty'),
+        { done: shopTotal > 0 && toBuy === 0 });
     }
-    // Consumption badge: how many of TODAY'S items are logged. Counted over the
-    // day's own list, like the card, so a key left behind by an older plan
-    // cannot make the tab claim a number the card then contradicts.
-    var consumeCount = 0;
-    try {
-      var store = _consumeStore();
-      var consumeDay = _consumeDateIso();
-      if (store) {
-        var consumeState = store.getConsumption(consumeDay) || {};
-        var consumeItems = _consumeItems(consumeDay) || [];
-        for (var cn = 0; cn < consumeItems.length; cn++) {
-          if (consumeState[consumeItems[cn].name] === true) consumeCount++;
-        }
-      }
-    } catch (_) { consumeCount = 0; }
-    var tab = function (name, label, badge) {
-      var on = (active || 'plan') === name;
-      return '<button type="button" class="hnp-tab' + (on ? ' is-active' : '') + '"' +
-        ' role="tab" id="hnp-tabbtn-' + name + '" data-hnp-tab="' + name + '"' +
-        ' aria-selected="' + (on ? 'true' : 'false') + '"' +
-        ' aria-controls="hnp-tab-' + name + '"' +
-        ' tabindex="' + (on ? '0' : '-1') + '">' +
-        _esc(label) +
-        (badge ? '<span class="hnp-tab-count">' + _esc(badge) + '</span>' : '') +
-        '</button>';
-    };
-    return '<div class="hnp-tabs" role="tablist" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' +
-      // "Meals", not "Meal plan": the tab holds the plan, this trip's picks AND
-      // the user's own library, so naming it after one of the three would send
-      // them looking for a tab that no longer exists.
-      tab('plan', _t('panel.hydrationNutrition.mealsTab', 'Hydration & Nutrition'), served ? String(served) : '') +
-      // The tab is BOTH cards it opens (the buy list and the shelf): a purchase
-      // lands on the shelf, so naming the tab after the list alone hid where the
-      // thing the shopper just ticked had gone.
-      (shopCards ? tab('shop', _t('panel.hydrationNutrition.shopTab', 'Shopping list / Pantry'), shopLeft ? String(shopLeft) : '') : '') +
-      // Consumption: per-day checkboxes for what was consumed today.
-      // Only shown with an active trip — dashboard/simulator mode has no
-      // trip-scoped consumption day to track against.
-      (hasTrip ? tab('consume', _t('panel.hydrationNutrition.consumeTab', 'Consumption'), consumeCount ? String(consumeCount) : '') : '') +
-      '</div>';
+    // Pack and Log are trip stages: the simulator has no checklist to pack and
+    // no trail day to log against, and its two stages are the honest flow there.
+    if (opts.hasTrip) {
+      body += step('', '🎒',
+        _t('panel.hydrationNutrition.journeyPack', 'Pack'),
+        packMeta,
+        packReady && !_dashboardSurface()
+          ? { attr: ' data-hnp-open-pack="1"', done: packTotal > 0 && packRemaining === 0 }
+          : { static: true });
+      body += step('consume', '✅',
+        _t('panel.hydrationNutrition.journeyLog', 'Log'),
+        logTotal
+          ? _t('panel.hydrationNutrition.journeyLogged', '{n} of {m} today')
+              .replace('{n}', String(logged)).replace('{m}', String(logTotal))
+          : _t('panel.hydrationNutrition.journeyLogEmpty', 'Nothing to log yet'),
+        { done: false });
+    }
+    return '<nav class="hnp-journey" aria-label="' + _esc(_t('panel.hydrationNutrition.journeyAria', 'Trip flow')) + '">' +
+      '<ol class="hnp-journey-list">' + body + '</ol>' +
+      '</nav>';
   }
 
   /**
@@ -7143,15 +7104,16 @@ function _packOpenHtml() {
     }
 
     /**
-     * Show one tab IN PLACE: no repaint, so the reader keeps their scroll
-     * position in the panel they are leaving, and the strip does not flash.
-     * Roving tabindex moves with the selection, which is what makes arrow keys
-     * work and keeps the tab order inside the strip.
+     * Show one panel IN PLACE: no repaint, so the reader keeps their scroll
+     * position in the panel they are leaving, and the journey does not flash.
+     * The stage marker is written HERE rather than left to the next repaint: the
+     * rail is the navigation now, so a click that switched the panel but left
+     * the old stage marked current would be a lie on screen.
      */
     var applyTab = function (name, focusBtn) {
-      // A panel that is not in the DOM is not a destination: the shop tab steps
-      // aside when it has nothing to list, and switching to a missing tab would
-      // hide every panel and leave the reader on a blank sheet.
+      // A panel that is not in the DOM is not a destination: the Shop stage
+      // steps aside when it has nothing to list, and switching to a missing
+      // stage would hide every panel and leave the reader on a blank sheet.
       var buttons = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tab]') : [];
       var panels = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tabpanel]') : [];
       var wanted = (name === 'shop') ? 'shop' : (name === 'consume') ? 'consume' : 'plan';
@@ -7163,9 +7125,15 @@ function _packOpenHtml() {
       for (var i = 0; i < buttons.length; i++) {
         var btn = buttons[i];
         var on = btn.getAttribute('data-hnp-tab') === _activeTab;
-        btn.setAttribute('aria-selected', on ? 'true' : 'false');
-        btn.setAttribute('tabindex', on ? '0' : '-1');
-        if (btn.classList) btn.classList.toggle('is-active', on);
+        // `aria-current="step"` ON the current stage and nothing on the others
+        // (the attribute is removed, not set to "false", which is what the
+        // value is for). The marker itself lives on the step's `<li>`, because
+        // that is the element the rail tints.
+        if (on) btn.setAttribute('aria-current', 'step');
+        else if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-current');
+        var li = null;
+        try { li = (btn.closest ? btn.closest('.hnp-jstep') : null) || btn.parentNode || null; } catch (_) { li = null; }
+        if (li && li.classList) li.classList.toggle('is-current', on);
       }
       for (var j = 0; j < panels.length; j++) {
         panels[j].hidden = panels[j].getAttribute('data-hnp-tabpanel') !== _activeTab;
@@ -7373,19 +7341,12 @@ function _packOpenHtml() {
         return;
       }
 
-      // Tabs (the strip is above every card and owns no card state).
+      // A stage of the journey (the rail is above every card and owns no card
+      // state). The button that was pressed is the one that takes focus back,
+      // which is what keeps the reader on the rail they were using.
       var tabBtn = target.closest('[data-hnp-tab]');
       if (tabBtn) {
         applyTab(tabBtn.getAttribute('data-hnp-tab'), tabBtn);
-        return;
-      }
-      // The journey's steps are shortcuts to the same tabs; the step itself is
-      // not a tab, so focus goes to the strip button it stands for (a second
-      // roving group would need its own arrow-key contract).
-      var stepBtn = target.closest('[data-hnp-tab-go]');
-      if (stepBtn) {
-        var goTab = stepBtn.getAttribute('data-hnp-tab-go');
-        applyTab(goTab, slotEl.querySelector('[data-hnp-tab="' + goTab + '"]'));
         return;
       }
 
@@ -8447,34 +8408,16 @@ function _packOpenHtml() {
       var planModeSelect = target.closest('[data-hnp-plan-mode]');
       if (planModeSelect) _setMode(planModeSelect.value, slotEl);
     };
-    // WAI-ARIA tabs: Left/Right wrap between the two, Home/End jump. The keys
-    // are handled on the strip itself, so they never swallow arrows typed into
-    // the library search box.
+    // The journey's stages are buttons, so nothing here has to move a selection
+    // for them: Tab reaches each one in order and Enter/Space activates it. Only
+    // the simulator's picker, which IS a dialog, is handled as a key contract.
     var onKey = function (event) {
       var target = event && event.target;
       if (!target || typeof target.closest !== 'function') return;
-      // The simulator's picker is a dialog: Escape dismisses it.
       if (event && event.key === 'Escape' && target.closest('[data-hnp-pill], .sim-popover-picker')) {
         _closeSimPickers(slotEl);
         return;
       }
-      if (!target.closest('[data-hnp-tab]')) return;
-      // The strip's own order, read from the DOM: the shopping tab is absent
-      // when there is nothing to buy, and a hard-coded list would walk the
-      // arrow keys onto a tab that is not rendered.
-      var order = [];
-      var stripBtns = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-hnp-tab]') : [];
-      for (var b = 0; b < stripBtns.length; b++) order.push(stripBtns[b].getAttribute('data-hnp-tab'));
-      if (!order.length) return;
-      var i = Math.max(0, order.indexOf(_activeTab));
-      if (event.key === 'ArrowRight') i = (i + 1) % order.length;
-      else if (event.key === 'ArrowLeft') i = (i - 1 + order.length) % order.length;
-      else if (event.key === 'Home') i = 0;
-      else if (event.key === 'End') i = order.length - 1;
-      else return;
-      if (event.preventDefault) event.preventDefault();
-      var next = slotEl.querySelector('[data-hnp-tab="' + order[i] + '"]');
-      applyTab(order[i], next);
     };
     slotEl.addEventListener('click', onClick);
     // The sheet's footer strip is OUTSIDE this slot, so the same delegated
