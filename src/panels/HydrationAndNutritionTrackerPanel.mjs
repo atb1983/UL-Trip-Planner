@@ -94,10 +94,27 @@
   // `td_hnp_last_meal`. Absent means "the meal's own kind" (`_cookOn`), so the
   // map only ever stores an OVERRIDE and a new bundled meal needs no entry.
   var _cookMode = {}; // mealId -> boolean
-  var _cookStepDone = {}; // mealId -> {idx: bool}
-  var _cookPrepDone = {}; // mealId -> {key: bool}
   var _LAST_MEAL_KEY = 'td_hnp_last_meal';
   var _COOK_MODE_KEY = 'td_hnp_cook_mode';
+  // Which of the two readings of a meal the pane is showing: its recipe, or the
+  // guided walkthrough that cooks it. Session only, like the library toolbar —
+  // it is how the reader is looking at THIS meal now, not a preference to
+  // reopen later.
+  var _detailView = 'view'; // view | cook
+  // The guide's progress per meal — which step is showing, which steps are done,
+  // and which ingredients are already out on the table. Stored in
+  // `td_hnp_cook_progress`, JSON
+  // `{ [mealId]: { at: <index>, done: { <index>: true }, gather: { <key>: true } } }`,
+  // the same one-key-one-map shape and the same owner as `td_hnp_cook_mode`. A
+  // step index that no longer exists (the recipe was edited, the locale changed)
+  // is clamped on read, so a stale document cannot say "step 5 of 3".
+  var _cookProgress = null; // lazy: read once, kept in memory
+  var _COOK_PROGRESS_KEY = 'td_hnp_cook_progress';
+  // The running countdown. ONE per panel, because a guide with two clocks would
+  // be two things to forget; its ticks touch only the clock's own DOM (see
+  // `_cookTimerTick`), so a second ticking while the reader reads the recipe
+  // cannot repaint the pane under them.
+  var _cookTimer = null; // { mealId, at, total, left, high, running, handle }
   // The SHEET's footer strip, when the shell mounted this panel with one
   // (`props.footerEl`, from a registration's `footer: true`). It is a sibling
   // BELOW `.rail-sheet-body`, so its controls never scroll away and never
@@ -1221,6 +1238,39 @@
   }
 
   /**
+   * One meal's method steps, in the active locale.
+   *
+   * ONE reader for the method, the way `_mealIngredients` is for the list: the
+   * recipe view prints it as a numbered list and the cook-along guide walks
+   * through it one step at a time, and two extractors would eventually let the
+   * guide count steps the recipe does not show.
+   */
+  function _mealMethod(meal) {
+    var P = _planner();
+    try { return (P ? P.mealText(meal, _locale(), 'steps') : null) || []; } catch (_) { return []; }
+  }
+
+  /** The guide's steps for the meal whose pane is open, and where it is at. */
+  function _cookGuideState(meal) {
+    var steps = _cookStepsFor(_mealIngredients(meal), _mealMethod(meal));
+    if (!steps.length) return null;
+    var state = _cookProgressFor(meal.id, steps.length);
+    return { steps: steps, state: state, current: steps[state.at] };
+  }
+
+  function _cookCurrentStep() {
+    var meal = _selectedMealId ? _mealById(_selectedMealId) : null;
+    if (!meal) return null;
+    var guide = _cookGuideState(meal);
+    return guide ? guide.current : null;
+  }
+
+  function _cookCurrentIndex(meal) {
+    var guide = meal ? _cookGuideState(meal) : null;
+    return guide ? guide.state.at : 0;
+  }
+
+  /**
    * How much of this meal the user already has: `{ total, missing }`.
    *
    * `missing` counts the meal's ingredient LINES that are not on the trip's
@@ -1658,17 +1708,483 @@
     return hint;
   }
 
+  // ── The cook-along guide ────────────────────────────────────────────────
+
+  /** One of this panel's own JSON maps from browser storage (never throws). */
+  function _ownMap(key) {
+    try {
+      var raw = (typeof window !== 'undefined' && window.TripDialedStorage)
+        ? window.TripDialedStorage.get(key) : null;
+      var map = raw ? JSON.parse(raw) : null;
+      return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+    } catch (_) { return {}; }
+  }
+
+  function _ownMapWrite(key, map) {
+    try {
+      if (typeof window !== 'undefined' && window.TripDialedStorage) {
+        window.TripDialedStorage.set(key, map || {}, { migrate: true });
+      }
+    } catch (_) { /* storage unavailable → the guide still works this visit */ }
+  }
+
+  /**
+   * The guide's progress for one meal, CLAMPED to the steps that exist now.
+   *
+   * The recipe can change under a stored index (edited ingredients, a different
+   * locale with different step counts), so `at` is narrowed to the list in front
+   * of the reader instead of trusting the document.
+   */
+  function _cookProgressFor(mealId, count) {
+    if (!_cookProgress) _cookProgress = _ownMap(_COOK_PROGRESS_KEY);
+    var raw = (mealId && _cookProgress[mealId]) || null;
+    var at = raw ? Math.round(Number(raw.at) || 0) : 0;
+    var done = {};
+    var gather = {};
+    if (raw && raw.done && typeof raw.done === 'object') {
+      Object.keys(raw.done).forEach(function (k) {
+        var i = Math.round(Number(k));
+        if (raw.done[k] === true && i >= 0 && i < count) done[i] = true;
+      });
+    }
+    if (raw && raw.gather && typeof raw.gather === 'object') {
+      Object.keys(raw.gather).forEach(function (k) {
+        if (raw.gather[k] === true) gather[String(k)] = true;
+      });
+    }
+    return { at: Math.max(0, Math.min(count - 1, at)), done: done, gather: gather };
+  }
+
+  function _cookProgressSave(mealId, state) {
+    if (!mealId) return;
+    if (!_cookProgress) _cookProgress = _ownMap(_COOK_PROGRESS_KEY);
+    _cookProgress[mealId] = { at: state.at, done: state.done, gather: state.gather };
+    _ownMapWrite(_COOK_PROGRESS_KEY, _cookProgress);
+  }
+
+  /** Units a recipe writes a duration in, in both locales. */
+  var _STEP_MINUTES = { min: 1, mins: 1, minute: 1, minutes: 1, minuto: 1, minutos: 1 };
+  var _STEP_HOURS = { h: 60, hr: 60, hrs: 60, hour: 60, hours: 60, hora: 60, horas: 60 };
+
+  function _stepNumber(v) {
+    var n = parseFloat(String(v).replace(',', '.'));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  /**
+   * The duration a method step asks for, read out of its own sentence.
+   *
+   * "Simmer 8-10 minutes, stirring" is the one number a cook actually needs a
+   * clock for, and the recipe states it in prose. Both locales are matched
+   * (the method text is per-locale), a range keeps BOTH ends — the countdown
+   * runs to the lower bound so the reader checks early, and the upper bound is
+   * what the "time is up" line promises — and a step with no duration returns
+   * null rather than a guessed timer.
+   */
+  function _stepTimer(text) {
+    var s = String(text || '');
+    if (!s) return null;
+    var unit = '(min|mins|minute|minutes|minuto|minutos|h|hr|hrs|hour|hours|hora|horas)';
+    var range = new RegExp('(\\d+(?:[.,]\\d+)?)\\s*(?:-|–|—|to|a)\\s*(\\d+(?:[.,]\\d+)?)\\s*' + unit, 'i');
+    var single = new RegExp('(\\d+(?:[.,]\\d+)?)\\s*' + unit, 'i');
+    var m = range.exec(s);
+    var low;
+    var high;
+    if (m) {
+      var mult = (_STEP_MINUTES[m[3].toLowerCase()] || _STEP_HOURS[m[3].toLowerCase()] || 1) * 60;
+      low = Math.round(_stepNumber(m[1]) * mult);
+      high = Math.round(_stepNumber(m[2]) * mult);
+    } else {
+      m = single.exec(s);
+      if (!m) return null;
+      var mult2 = (_STEP_MINUTES[m[2].toLowerCase()] || _STEP_HOURS[m[2].toLowerCase()] || 1) * 60;
+      low = high = Math.round(_stepNumber(m[1]) * mult2);
+    }
+    if (!(low > 0)) return null;
+    if (high < low) high = low;
+    return { low: low, high: high, text: String(m[0]).trim() };
+  }
+
+  /** A step that asks for a WAIT rather than a timed watch ("the night before"). */
+  function _stepWait(text) {
+    return /overnight|night before|all night|toda la noche|noche anterior/i.test(String(text || ''));
+  }
+
+  /** Seconds as a clock: `8:00`, or `4:30:00` once a step runs past an hour. */
+  function _fmtClock(sec) {
+    var total = Math.max(0, Math.round(Number(sec) || 0));
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    return h > 0 ? (h + ':' + pad(m) + ':' + pad(s)) : (m + ':' + pad(s));
+  }
+
+  /**
+   * The guide's steps: getting the ingredients out, then the method.
+   *
+   * The method IS the preparation — the meal document has no separate prep field
+   * (user request: "we do have the preps … see the How section") — so the
+   * walkthrough is built from it, with the ingredients as its FIRST step:
+   * "what do I need on the table" is the question a recipe never answers and the
+   * one a cook standing up asks first.
+   */
+  function _cookStepsFor(ingredients, method) {
+    var list = [];
+    if (ingredients.length) list.push({ kind: 'gather', key: 'gather', lines: ingredients });
+    for (var i = 0; i < method.length; i++) {
+      var text = String(method[i] || '').trim();
+      if (!text) continue;
+      list.push({ kind: 'step', key: 'step:' + i, text: text, timer: _stepTimer(text), wait: _stepWait(text) });
+    }
+    return list;
+  }
+
+  /** One ingredient line's identity — the store's OWN normaliser, as everywhere. */
+  function _gatherKey(line) {
+    var M = _meals();
+    try {
+      return (M && typeof M.normalizeItemKey === 'function')
+        ? M.normalizeItemKey(line) : String(line || '').toLowerCase();
+    } catch (_) { return String(line || '').toLowerCase(); }
+  }
+
+  /** What a step's dot announces: its number, then what it is. */
+  function _cookStepLabel(step, index, total) {
+    var what = step && step.kind === 'gather'
+      ? _t('panel.hydrationNutrition.cookGatherShort', 'gather the ingredients')
+      : String((step && step.text) || '').slice(0, 70);
+    return _t('panel.hydrationNutrition.cookGoStep', 'Step {n} of {m}: {what}')
+      .replace('{n}', String(index + 1)).replace('{m}', String(total)).replace('{what}', what);
+  }
+
+  /** Is this consumable logged for the day the consumption card is showing? */
+  function _consumeItemLogged(name) {
+    try {
+      var store = _consumeStore();
+      if (!store || !name) return false;
+      return (store.getConsumption(_consumeDateIso()) || {})[String(name)] === true;
+    } catch (_) { return false; }
+  }
+
+  /**
+   * Log one consumable for the day, through the store that owns the boolean.
+   *
+   * ONE writer: the consumption card's row toggle and the guide's "finished"
+   * button both come through here, so "eaten today" cannot mean two different
+   * things depending on where the reader tapped. The value is read back because
+   * a blocked storage backend makes the write a no-op, and a control that
+   * silently ignores the tap is exactly what "the checkboxes don't work" looks
+   * like.
+   */
+  function _consumeToggleItem(name) {
+    var store = _consumeStore();
+    if (!store || !name) return null;
+    var dateISO = _consumeDateIso();
+    var wasOn = (store.getConsumption(dateISO) || {})[name] === true;
+    store.toggleConsumption(dateISO, name);
+    var nowOn = (store.getConsumption(dateISO) || {})[name] === true;
+    if (nowOn === wasOn && typeof window.globalShowToast === 'function') {
+      try {
+        window.globalShowToast(_t('panel.hydrationNutrition.consumeSaveFailed', 'Could not save the log — storage is unavailable in this browser.'), 'warning');
+      } catch (_) { /* no toast on this surface */ }
+    }
+    return nowOn;
+  }
+
+  /**
+   * The pane's own two readings of a meal, as one segmented control.
+   *
+   * The recipe is what the meal IS; the walkthrough is how it gets made. Both
+   * live in the same pane because they answer the same question at two moments
+   * ("what is this?" while planning, "what do I do now?" standing up). The guide
+   * is only offered for a meal that has something to guide: a walkthrough of an
+   * empty recipe would be worse than the recipe's own "add ingredients" hint.
+   */
+  function _detailViewSegHtml(view, hasGuide) {
+    var btn = function (value, label, icon) {
+      var on = view === value;
+      return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
+        ' data-hnp-detail-view="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span aria-hidden="true">' + icon + '</span> ' + _esc(label) + '</button>';
+    };
+    return '<div class="hnp-seg hnp-cook-seg" role="group" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.detailViewAria', 'How to read this meal')) + '">' +
+      btn('view', _t('panel.hydrationNutrition.detailViewRecipe', 'Recipe'), '📖') +
+      (hasGuide ? btn('cook', _t('panel.hydrationNutrition.detailViewCook', 'Step by step'), '👣') : '') +
+      '</div>';
+  }
+
+  /**
+   * The countdown for the step on screen — a new step is a new clock.
+   *
+   * The clock belongs to the step the reader is LOOKING at: leaving the step
+   * discards it (the tick's own identity check makes the old one inert, so no
+   * timer keeps running off-screen) and coming back starts at the recipe's lower
+   * bound again rather than resuming a countdown nobody watched.
+   */
+  function _cookTimerFor(mealId, at, spec) {
+    var t = _cookTimer;
+    if (!t || t.mealId !== mealId || t.at !== at) {
+      t = _cookTimer = {
+        mealId: mealId, at: at, total: spec.low, left: spec.low, high: spec.high,
+        running: false, handle: null,
+      };
+    }
+    return t;
+  }
+
+  /** The step's clock: a ring, the digits, and start/pause, +2 min, reset. */
+  function _cookTimerHtml(meal, at, step) {
+    var t = _cookTimerFor(meal.id, at, step.timer);
+    var pct = t.total > 0 ? Math.round((t.left / t.total) * 100) : 0;
+    var up = t.left === 0;
+    var startLabel = t.running
+      ? _t('panel.hydrationNutrition.cookPause', 'Pause')
+      : (up ? _t('panel.hydrationNutrition.cookAgain', 'Start again') : _t('panel.hydrationNutrition.cookStart', 'Start'));
+    var moreAria = _t('panel.hydrationNutrition.cookMoreAria', 'Add two minutes to this step');
+    var resetAria = _t('panel.hydrationNutrition.cookTimerResetAria', 'Reset this step’s timer');
+    return '<div class="hnp-cook-timer' + (up ? ' is-up' : '') + (t.running ? ' is-running' : '') + '"' +
+        ' data-hnp-cook-t-fg="1" style="--hnp-cook-t:' + pct + '">' +
+      '<svg class="hnp-cook-t-ring" viewBox="0 0 64 64" aria-hidden="true">' +
+        '<circle class="hnp-cook-t-bg" cx="32" cy="32" r="26"></circle>' +
+        '<circle class="hnp-cook-t-fill" cx="32" cy="32" r="26"></circle>' +
+      '</svg>' +
+      '<div class="hnp-cook-t-copy">' +
+        '<strong class="hnp-cook-clock" data-hnp-cook-clock>' + _esc(_fmtClock(t.left)) + '</strong>' +
+        '<span class="hnp-cook-t-note">' +
+          _esc(_t('panel.hydrationNutrition.cookTimerNote', 'Recipe says {t}.').replace('{t}', step.timer.text)) +
+        '</span>' +
+      '</div>' +
+      '<div class="hnp-cook-t-acts">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-t-btn" data-hnp-cook-timer="toggle"' +
+          ' aria-pressed="' + (t.running ? 'true' : 'false') + '">' +
+          '<span aria-hidden="true">' + (t.running ? '⏸' : '▶') + '</span> ' + _esc(startLabel) + '</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-t-btn" data-hnp-cook-timer="more"' +
+          ' aria-label="' + _esc(moreAria) + '" title="' + _esc(moreAria) + '">+2 min</button>' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-t-btn" data-hnp-cook-timer="reset"' +
+          ' aria-label="' + _esc(resetAria) + '" title="' + _esc(resetAria) + '">' +
+          '<span aria-hidden="true">↺</span></button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /** Every step done: the tick, and whether the day already has it. */
+  function _cookDoneHtml(logged) {
+    return '<div class="hnp-cook-done' + (logged ? ' is-logged' : '') + '">' +
+      '<svg class="hnp-cook-tick" viewBox="0 0 48 48" aria-hidden="true">' +
+        '<circle class="hnp-cook-tick-ring" cx="24" cy="24" r="21"></circle>' +
+        '<path class="hnp-cook-tick-mark" d="M15 25 l6 6 l12 -13"></path>' +
+      '</svg>' +
+      '<div class="hnp-cook-done-copy">' +
+        '<strong>' + _esc(logged
+          ? _t('panel.hydrationNutrition.cookLogged', 'Logged as eaten today')
+          : _t('panel.hydrationNutrition.cookAllSteps', 'Every step done')) + '</strong>' +
+        '<span>' + _esc(logged
+          ? _t('panel.hydrationNutrition.cookLoggedNote', 'It is ticked on the day’s consumption list.')
+          : _t('panel.hydrationNutrition.cookDoneNote', 'Log it eaten to add it to today’s consumption.')) + '</span>' +
+      '</div></div>';
+  }
+
+  /**
+   * The guided walkthrough: one step on screen, its clock, and the finish.
+   *
+   * "Next" is what marks a step done — a guide is used by DOING, so the reader
+   * should not also have to tick a box — and the last step's forward action is
+   * the one that logs the meal for today, which is what closes the loop between
+   * cooking it and the consumption list counting it.
+   */
+  function _cookGuideHtml(meal, ingredients, method, cookOn) {
+    var steps = _cookStepsFor(ingredients, method);
+    if (!steps.length) return '';
+    var state = _cookProgressFor(meal.id, steps.length);
+    var at = state.at;
+    var total = steps.length;
+    var current = steps[at];
+    var done = 0;
+    for (var i = 0; i < total; i++) if (state.done[i]) done++;
+    var name = _mealDisplayName(meal);
+    var logged = _consumeItemLogged(name);
+    var ringPct = Math.round((done / total) * 100);
+    var h = '<div class="hnp-cook' + (cookOn ? ' is-cook' : ' is-soak') + '" data-hnp-cook="1">';
+    h += '<div class="hnp-cook-head">' +
+      '<svg class="hnp-cook-ring" viewBox="0 0 48 48" role="img" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.cookRingAria', '{done} of {n} steps done')
+          .replace('{done}', String(done)).replace('{n}', String(total))) + '">' +
+        '<circle class="hnp-cook-ring-bg" cx="24" cy="24" r="20"></circle>' +
+        '<circle class="hnp-cook-ring-fill" cx="24" cy="24" r="20"' +
+          ' style="--hnp-cook-pct:' + ringPct + '"></circle>' +
+        '<text class="hnp-cook-ring-txt" x="24" y="28" text-anchor="middle">' + _esc(String(done)) + '</text>' +
+      '</svg>' +
+      '<div class="hnp-cook-head-copy">' +
+        '<strong class="hnp-cook-head-title">' +
+          _esc(_t('panel.hydrationNutrition.cookStepOf', 'Step {n} of {m}')
+            .replace('{n}', String(at + 1)).replace('{m}', String(total))) + '</strong>' +
+        '<span class="hnp-cook-head-note">' + _esc(cookOn
+          ? _t('panel.hydrationNutrition.cookOn', 'Cooking')
+          : _t('panel.hydrationNutrition.cookOff', 'Cold soak')) + '</span>' +
+      '</div>' +
+      '<button type="button" class="hnp-cook-reset" data-hnp-cook-reset="1"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.cookResetAria', 'Start this guide again from the first step')) + '"' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.cookResetAria', 'Start this guide again from the first step')) + '">' +
+        '<span aria-hidden="true">↺</span></button>' +
+    '</div>';
+    h += '<ol class="hnp-cook-dots">';
+    for (var d = 0; d < total; d++) {
+      var isAt = d === at;
+      var isDone = !!state.done[d];
+      h += '<li class="hnp-cook-dot' + (isAt ? ' is-at' : '') + (isDone ? ' is-done' : '') + '">' +
+        '<button type="button" class="hnp-cook-dot-btn" data-hnp-cook-step="' + d + '"' +
+          (isAt ? ' aria-current="step"' : '') +
+          ' aria-label="' + _esc(_cookStepLabel(steps[d], d, total)) + '">' +
+          '<span aria-hidden="true">' + (isDone && !isAt ? '✓' : String(d + 1)) + '</span>' +
+        '</button></li>';
+    }
+    h += '</ol>';
+    if (current.kind === 'gather') {
+      var shelf = _pantryNow();
+      var rows = '';
+      var got = 0;
+      for (var gi = 0; gi < current.lines.length; gi++) {
+        var line = current.lines[gi];
+        var key = _gatherKey(line);
+        var on = !!state.gather[key];
+        if (on) got++;
+        rows += '<li class="hnp-cook-grow' + (on ? ' is-on' : '') + '">' +
+          '<button type="button" class="hnp-cook-gk" data-hnp-cook-gather="' + _esc(key) + '"' +
+            ' aria-pressed="' + (on ? 'true' : 'false') + '">' +
+            '<span class="hnp-cook-ck" aria-hidden="true"></span>' +
+            '<span class="hnp-cook-line">' + _esc(line) + '</span>' +
+            (shelf[key]
+              ? '<span class="hnp-cook-have">' + _esc(_t('panel.hydrationNutrition.haveIt', 'in your cupboard')) + '</span>'
+              : '') +
+          '</button></li>';
+      }
+      h += '<div class="hnp-cook-body">' +
+        '<div class="hnp-cook-body-label">' + _esc(_t('panel.hydrationNutrition.cookGather', 'Get these out')) + '</div>' +
+        '<ul class="hnp-cook-gather">' + rows + '</ul>' +
+        '<div class="hnp-cook-count">' + _esc(_t('panel.hydrationNutrition.cookGathered', '{done} of {n} on the table')
+          .replace('{done}', String(got)).replace('{n}', String(current.lines.length))) + '</div>' +
+      '</div>';
+    } else {
+      h += '<div class="hnp-cook-body">' +
+        '<div class="hnp-cook-body-label">' + _esc(_t('panel.hydrationNutrition.cookDoNow', 'Now')) + '</div>' +
+        '<p class="hnp-cook-text">' + _esc(current.text) + '</p>' +
+        (current.timer ? _cookTimerHtml(meal, at, current) : '') +
+        ((!current.timer && current.wait)
+          ? '<div class="hnp-cook-wait">' +
+              '<span aria-hidden="true">🌙</span> ' +
+              _esc(_t('panel.hydrationNutrition.cookWait', 'No clock for this one — it is a wait, not a watch.')) +
+            '</div>'
+          : '') +
+      '</div>';
+    }
+    if (done === total) h += _cookDoneHtml(logged);
+    h += '<div class="hnp-cook-nav">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-back" data-hnp-cook-nav="prev"' +
+        (at === 0 ? ' disabled' : '') + '>' +
+        '<span aria-hidden="true">‹</span> ' + _esc(_t('panel.hydrationNutrition.cookBack', 'Back')) + '</button>' +
+      ((at === total - 1)
+        ? '<button type="button" class="hnp-btn hnp-btn--primary hnp-cook-finish" data-hnp-cook-finish="' + _esc(meal.id) + '">' +
+            '<span aria-hidden="true">✓</span> ' + _esc(logged
+              ? _t('panel.hydrationNutrition.cookUndoLog', 'Logged — undo')
+              : _t('panel.hydrationNutrition.cookFinish', 'Done & log as eaten')) + '</button>'
+        : '<button type="button" class="hnp-btn hnp-btn--primary hnp-cook-next" data-hnp-cook-nav="next">' +
+            _esc(_t('panel.hydrationNutrition.cookNext', 'Next step')) + ' <span aria-hidden="true">›</span></button>') +
+    '</div>';
+    h += '<p class="hnp-cook-status" data-hnp-cook-status role="status" aria-live="polite"></p>';
+    return h + '</div>';
+  }
+
+  // The open pane's own repaint, published by `mount` — the countdown's ticks
+  // touch only the clock, but the moment it RUNS OUT the pane has to be repainted
+  // (the button becomes "start again", the ring reports zero), and a countdown
+  // must not be the one thing in this panel that reaches into the shell.
+  var _repaintDetail = null;
+
+  /** The open detail pane's body element, when the shell has one. */
+  function _detailBodyEl() {
+    try {
+      var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      var host = (insp && insp.container) ? insp.container : null;
+      if (!host || typeof host.querySelector !== 'function') return null;
+      var overlay = host.querySelector('[data-subpanel="hnp-detail"]');
+      if (!overlay || typeof overlay.querySelector !== 'function') return null;
+      return overlay.querySelector('.insp-subpanel-body') || null;
+    } catch (_) { return null; }
+  }
+
+  function _cookClockEl() {
+    var body = _detailBodyEl();
+    if (!body || typeof body.querySelector !== 'function') return null;
+    try { return body.querySelector('[data-hnp-cook-clock]'); } catch (_) { return null; }
+  }
+
+  /** Paint the clock IN PLACE — a tick must not repaint the pane under the reader. */
+  function _paintCookClock(timer) {
+    if (!timer) return;
+    var digits = _cookClockEl();
+    if (digits && typeof digits.textContent !== 'undefined') digits.textContent = _fmtClock(timer.left);
+    var wrap = null;
+    var body = _detailBodyEl();
+    try { wrap = (body && typeof body.querySelector === 'function') ? body.querySelector('[data-hnp-cook-t-fg]') : null; } catch (_) { wrap = null; }
+    if (wrap && wrap.style && typeof wrap.style.setProperty === 'function') {
+      wrap.style.setProperty('--hnp-cook-t', String(timer.total > 0 ? Math.round((timer.left / timer.total) * 100) : 0));
+    }
+    if (wrap && wrap.classList && typeof wrap.classList.toggle === 'function') {
+      wrap.classList.toggle('is-up', timer.left === 0);
+    }
+  }
+
+  /** Say one thing in the pane's own status line (never once per second). */
+  function _announceCook(msg) {
+    var body = _detailBodyEl();
+    var line = null;
+    try { line = (body && typeof body.querySelector === 'function') ? body.querySelector('[data-hnp-cook-status]') : null; } catch (_) { line = null; }
+    if (line && typeof line.textContent !== 'undefined') line.textContent = String(msg == null ? '' : msg);
+  }
+
+  function _cookTimerStop() {
+    if (_cookTimer) { _cookTimer.running = false; _cookTimer.handle = null; }
+  }
+
+  function _cookTimerSchedule(timer) {
+    if (!timer || !timer.running || typeof setTimeout !== 'function') return;
+    timer.handle = setTimeout(function () { _cookTimerTick(timer); }, 1000);
+  }
+
+  /**
+   * One second of the countdown.
+   *
+   * The tick identifies its OWN timer object rather than trusting a flag: moving
+   * to another step REPLACES that object, so a tick scheduled by the old one
+   * finds itself superseded and ends without rescheduling. The countdown is
+   * therefore self-terminating — nothing has to remember to cancel it, which is
+   * what keeps a closed pane from leaving a clock running for the session.
+   */
+  function _cookTimerTick(timer) {
+    if (!timer || _cookTimer !== timer || !timer.running) return;
+    if (!_cookClockEl()) { _cookTimerStop(); return; }
+    timer.left = Math.max(0, timer.left - 1);
+    timer.running = timer.left > 0;
+    if (timer.running) { _paintCookClock(timer); _cookTimerSchedule(timer); return; }
+    _paintCookClock(timer);
+    if (typeof _repaintDetail === 'function') { try { _repaintDetail(); } catch (_) { /* nothing to repaint */ } }
+    _announceCook(timer.high > timer.total
+      ? _t('panel.hydrationNutrition.cookTimerUpRange', 'Time is up — the recipe allows up to {t}.').replace('{t}', _fmtClock(timer.high))
+      : _t('panel.hydrationNutrition.cookTimerUp', 'Time is up for this step.'));
+  }
+
   function _detailHtml() {
     var meal = _selectedMealId ? _mealById(_selectedMealId) : null;
     if (!meal) {
       return '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.detailsEmpty', 'Pick a meal to see its ingredients, method and actions.')) + '</div>';
     }
     var name = _mealDisplayName(meal);
-    var P = _planner();
-    var ingredients = [];
-    var steps = [];
-    try { ingredients = (P ? P.mealText(meal, _locale(), 'ingredients') : null) || []; } catch (_) { ingredients = []; }
-    try { steps = (P ? P.mealText(meal, _locale(), 'steps') : null) || []; } catch (_) { steps = []; }
+    // ONE reader per list: the recipe prints them and the cook-along guide walks
+    // them, so both surfaces can never disagree about how many steps there are.
+    var ingredients = _mealIngredients(meal);
+    var steps = _mealMethod(meal);
     var perKcal = Math.round(Number(meal.kcal) || 0);
     var perGrams = Math.round(Number(meal.grams) || 0);
     var picked = 0;
@@ -1724,6 +2240,13 @@
             : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(detailStock.missing))) +
         '</span>'
       : '';
+    // TWO readings of one meal, switched above everything else: the recipe (what
+    // it is) and the walkthrough (how it gets made). The walkthrough is only a
+    // destination for a meal that has one — with no ingredients AND no method the
+    // control is not rendered at all, so the recipe's own "add them" hint stays
+    // the only thing to do.
+    var hasGuide = (ingredients.length > 0 || steps.length > 0);
+    var view = (_detailView === 'cook' && hasGuide) ? 'cook' : 'view';
     var body = '<div class="hnp-details">' +
       // The sub-panel head already names the meal and carries its icon; this
       // line is the taxonomy the head has no room for.
@@ -1738,11 +2261,13 @@
           _esc(perKcal + ' kcal · ' + perGrams + ' g') + '</span>' +
         detailPantry +
       '</div>' +
+      _detailViewSegHtml(view, hasGuide) +
+      (view === 'cook' ? _cookGuideHtml(meal, ingredients, steps, cookOn) : '') +
       // One basis per group, stated ONCE. The old grid had two tiles labelled
       // "per serving" and two labelled "this trip" in the same row, so a
       // 620 kcal row read "per serving" beside a number that was not — the
       // same mixed-basis defect the list rows had.
-      '<div class="hnp-details-block">' +
+      (view === 'view' ? '<div class="hnp-details-block">' +
         '<div class="hnp-details-label">' +
           _esc(_t('panel.hydrationNutrition.perServing', 'per serving')) + '</div>' +
         '<div class="hnp-details-stats">' +
@@ -1761,8 +2286,8 @@
               _detailStat((picked * perKcal).toLocaleString() + ' kcal', _t('panel.hydrationNutrition.total', 'total')) +
             '</div>' +
           '</div>'
-        : '');
-    if (ingredients.length) {
+        : '') : '');
+    if (view === 'view' && ingredients.length) {
       // Each line says whether the trip's shelf already covers it. This is the
       // pane where the decision is made, so "can I cook this tonight?" belongs
       // beside the recipe and not only as a count on the row behind it.
@@ -1795,7 +2320,7 @@
             '</button></li>';
         }).join('') + '</ul></div>';
     }
-    if (steps.length) {
+    if (view === 'view' && steps.length) {
       body += '<div class="hnp-details-block"><div class="hnp-details-label">' +
         _esc(_t('panel.hydrationNutrition.steps', 'How')) + '</div><ol>' +
         steps.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ol></div>';
@@ -1814,7 +2339,6 @@
     var guidanceLabel = cookOn
       ? _t('panel.hydrationNutrition.prepCook', 'Cooking · prep')
       : _t('panel.hydrationNutrition.cleanCold', 'Cold soak · clean-up');
-    var guidance = cookOn ? prepText : cleanupText;
     // What the mode asks of ANY meal is the part a recipe never states — a stove
     // and fuel for cooking, a jar and four hours for a soak — so a meal with no
     // notes of its own gets the mode's own guidance rather than an apology. The
@@ -1829,7 +2353,7 @@
       '<div class="hnp-details-label">' + _esc(guidanceLabel) + '</div>' +
       '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') + '">' +
         _esc(guidance).replace(/\n/g, '<br>') + '</div></div>';
-    if (!ingredients.length && !steps.length) {
+    if (view === 'view' && !ingredients.length && !steps.length) {
       // A dead end reads as a fact. The way OUT differs by who owns the meal:
       // your own can be edited in place, a bundled suggestion has to be saved
       // before it can be — and it is the ingredients that make the pantry chip
@@ -7087,21 +7611,49 @@ function _packOpenHtml() {
       }
       var body = overlay.querySelector('.insp-subpanel-body');
       // The overlay lives in `#shell-inspector`, outside the slot `refresh()`
-      // restores focus in — so a keyboard user toggling ingredient lines would
-      // lose their place on every repaint. Carry the key across the swap.
+      // restores focus in — so a keyboard user toggling ingredient lines, or
+      // stepping through the guide, would lose their place on every repaint.
+      // Carry the pressed control's own key across the swap.
+      var focusAttr = null;
       var focusKey = null;
       try {
         var active = (typeof document !== 'undefined' && document) ? document.activeElement : null;
-        if (active && active.getAttribute) focusKey = active.getAttribute('data-hnp-ing-key');
-      } catch (_) { focusKey = null; }
+        var keys = ['data-hnp-ing-key', 'data-hnp-cook-step', 'data-hnp-cook-gather', 'data-hnp-detail-view',
+          'data-hnp-cook-nav', 'data-hnp-cook-timer', 'data-hnp-cook-finish'];
+        for (var fi = 0; active && active.getAttribute && fi < keys.length; fi++) {
+          var fv = active.getAttribute(keys[fi]);
+          if (fv !== null && fv !== undefined) { focusAttr = keys[fi]; focusKey = String(fv); break; }
+        }
+      } catch (_) { focusAttr = null; focusKey = null; }
       if (body) body.innerHTML = _detailHtml();
-      if (focusKey && body && typeof body.querySelector === 'function') {
-        var again = body.querySelector('[data-hnp-ing-key="' + focusKey + '"]');
+      if (focusAttr && body && typeof body.querySelector === 'function') {
+        var again = body.querySelector('[' + focusAttr + '="' + focusKey.replace(/"/g, '\\"') + '"]');
         if (again && typeof again.focus === 'function') { try { again.focus(); } catch (_) { /* detached */ } }
       }
       var titleEl = overlay.querySelector('.insp-subpanel-title');
       if (titleEl) titleEl.textContent = _mealDisplayName(meal);
     }
+
+    // The guide's controls repaint the PANE only (never the list behind it), and
+    // every one of them goes through here so "which step am I on" is written in
+    // exactly one place: read the current state, let the action mutate it, store
+    // it, stop any clock (a new step is a new clock) and repaint.
+    var _cookWithState = function (fn, skipPaint) {
+      var meal = _selectedMealId ? _mealById(_selectedMealId) : null;
+      if (!meal) return;
+      var count = _cookStepsFor(_mealIngredients(meal), _mealMethod(meal)).length;
+      if (!count) return;
+      var state = _cookProgressFor(meal.id, count);
+      var out = fn(state, meal) || {};
+      _cookProgressSave(out.mealId || meal.id, out.state || state);
+      _cookTimerStop();
+      if (!skipPaint) paintDetail();
+    };
+
+    // Published for the countdown, which lives outside this closure: when the
+    // clock runs out the pane has to be repainted (the button becomes "start
+    // again"), and the timer must not reach into the shell to do it.
+    _repaintDetail = paintDetail;
 
     /**
      * Show one panel IN PLACE: no repaint, so the reader keeps their scroll
@@ -7425,6 +7977,125 @@ function _packOpenHtml() {
       // Cook mode toggle — marks this meal as cook vs cold-soak; the pane
       // re-reads _cookMode[meal.id] on each paint so the prep/cleanup blocks
       // reflect it.
+      // ── The cook-along guide ──────────────────────────────────────────────
+      // All of its controls live in the pane, so every one of them repaints the
+      // PANE (never the list behind it) and reads its state back from the one
+      // progress map — the guide is one document with one position in it.
+      var viewBtn = target.closest('[data-hnp-detail-view]');
+      if (viewBtn) {
+        _detailView = viewBtn.getAttribute('data-hnp-detail-view') === 'cook' ? 'cook' : 'view';
+        paintDetail();
+        return;
+      }
+      var cookStepDigits = target.closest('[data-hnp-cook-step]');
+      if (cookStepDigits) {
+        _cookWithState(function (state, meal) {
+          state.at = Math.max(0, Math.round(Number(cookStepDigits.getAttribute('data-hnp-cook-step')) || 0));
+          return { mealId: meal.id, state: state };
+        });
+        return;
+      }
+      var cookNav = target.closest('[data-hnp-cook-nav]');
+      if (cookNav) {
+        var dir = cookNav.getAttribute('data-hnp-cook-nav');
+        _cookWithState(function (state, meal) {
+          var count = _cookStepsFor(
+            _mealIngredients(meal), _mealMethod(meal)).length;
+          if (dir === 'next') {
+            // "Next" IS how a step gets marked done: a guide is used by doing,
+            // so the reader should not also have to tick something twice.
+            state.done[state.at] = true;
+            state.at = Math.min(count - 1, state.at + 1);
+          } else {
+            state.at = Math.max(0, state.at - 1);
+          }
+          return { mealId: meal.id, state: state };
+        });
+        return;
+      }
+      var gatherBtn = target.closest('[data-hnp-cook-gather]');
+      if (gatherBtn) {
+        var gKey = gatherBtn.getAttribute('data-hnp-cook-gather');
+        _cookWithState(function (state, meal) {
+          if (state.gather[gKey]) delete state.gather[gKey];
+          else state.gather[gKey] = true;
+          return { mealId: meal.id, state: state };
+        });
+        return;
+      }
+      var cookResetBtn = target.closest('[data-hnp-cook-reset]');
+      if (cookResetBtn) {
+        _cookWithState(function (state, meal) {
+          state.at = 0;
+          state.done = {};
+          state.gather = {};
+          return { mealId: meal.id, state: state };
+        });
+        return;
+      }
+      var cookTimerBtn = target.closest('[data-hnp-cook-timer]');
+      if (cookTimerBtn) {
+        var action = cookTimerBtn.getAttribute('data-hnp-cook-timer');
+        var curMeal = _selectedMealId ? _mealById(_selectedMealId) : null;
+        var step = _cookCurrentStep();
+        var clock = (curMeal && step && step.timer)
+          ? _cookTimerFor(curMeal.id, _cookCurrentIndex(curMeal), step.timer) : null;
+        if (clock) {
+          if (action === 'toggle') {
+            clock.running = !clock.running;
+            if (clock.running) {
+              if (clock.left === 0) clock.left = clock.total;
+              _cookTimerSchedule(clock);
+              _announceCook(_t('panel.hydrationNutrition.cookTimerStarted', 'Timing this step — {t} on the clock.').replace('{t}', _fmtClock(clock.left)));
+            } else {
+              _announceCook(_t('panel.hydrationNutrition.cookTimerPaused', 'Timer paused at {t}.').replace('{t}', _fmtClock(clock.left)));
+            }
+          } else if (action === 'more') {
+            // An extension is the user's, not the recipe's: `high` stays the
+            // recipe's own upper bound so "time is up" can still quote it.
+            clock.total += 120;
+            clock.left += 120;
+            _announceCook(_t('panel.hydrationNutrition.cookTimerMore', 'Two more minutes — {t} left.').replace('{t}', _fmtClock(clock.left)));
+          } else {
+            // Reset means "the recipe's time", not "the longest time this clock
+            // has held" — an extension added a minute ago is something the "+"
+            // button can add again, and a reset that silently kept it would make
+            // the one control that promises a clean start the one that does not.
+            clock.total = Math.max(1, Math.round(Number(step.timer.low) || clock.total));
+            clock.left = clock.total;
+            clock.running = false;
+            _announceCook(_t('panel.hydrationNutrition.cookTimerReset', 'Timer back to {t}.').replace('{t}', _fmtClock(clock.left)));
+          }
+          paintDetail();
+        }
+        return;
+      }
+      var cookFinishBtn = target.closest('[data-hnp-cook-finish]');
+      if (cookFinishBtn) {
+        var finMeal = _mealById(cookFinishBtn.getAttribute('data-hnp-cook-finish'));
+        if (finMeal) {
+          var finName = _mealDisplayName(finMeal);
+          // The guide stays ON the last step rather than jumping back to the
+          // first: the button the reader just pressed becomes the way to undo
+          // it, and a pane that snapped to step 1 would take that back.
+          _cookWithState(function (state, m) {
+            state.done[state.at] = true;
+            return { mealId: m.id, state: state };
+          }, true);
+          var nowEaten = _consumeToggleItem(finName);
+          if (typeof window.globalShowToast === 'function') {
+            try {
+              window.globalShowToast(nowEaten
+                ? '✓ ' + _t('panel.hydrationNutrition.cookLoggedToast', '{name} logged as eaten today.').replace('{name}', finName)
+                : _t('panel.hydrationNutrition.cookUnloggedToast', '{name} removed from today’s log.').replace('{name}', finName), 'success');
+            } catch (_) { /* no toast on this surface */ }
+          }
+          // The list, the consumption card and its counts all read the log: this
+          // is one of the few guide actions that changes state OUTSIDE the pane.
+          refresh();
+        }
+        return;
+      }
       var cookBtn = target.closest('[data-hnp-cook-toggle]');
       if (cookBtn) {
         var cookId = cookBtn.getAttribute('data-hnp-cook-toggle');
@@ -8500,6 +9171,11 @@ function _packOpenHtml() {
     // A selection belongs to this visit; a stale id would reopen a deleted
     // meal's pane on the next mount.
     _selectedMealId = null;
+    // A countdown belongs to the pane that was showing it: the panel is going
+    // away, so its clock goes with it (and the guide reopens at the step the
+    // reader left, from the same stored map).
+    _cookTimerStop();
+    _repaintDetail = null;
     // The detail overlay lives on the shell, not in this panel's DOM, so
     // unmounting the list must take it with it: a recipe outliving the list it
     // came from would be a pane with nothing behind it.

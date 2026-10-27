@@ -6993,5 +6993,238 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the target wears the chip shape the consumption count wears');
   });
 
+  // == Cook along: the guided walkthrough ===================================
+
+  /**
+   * An inspector whose pane BODY answers the guide's own selectors, so a test
+   * can see what a countdown wrote without repainting the pane: the clock's
+   * digits, the ring's percentage variable, its finished state and the status
+   * line the reader (and a screen reader) is told.
+   */
+  function mkGuideInspector() {
+    const clock = { textContent: '' };
+    const wrap = {
+      style: { vars: {}, setProperty(k, v) { this.vars[k] = String(v); } },
+      classList: { on: {}, toggle(k, v) { this.on[k] = !!v; } },
+    };
+    const status = { textContent: '' };
+    const body = {
+      html: '',
+      querySelector(sel) {
+        if (sel === '[data-hnp-cook-clock]') return clock;
+        if (sel === '[data-hnp-cook-t-fg]') return wrap;
+        if (sel === '[data-hnp-cook-status]') return status;
+        return null;
+      },
+    };
+    Object.defineProperty(body, 'innerHTML', {
+      get() { return body.html; },
+      set(v) { body.html = String(v); },
+    });
+    let overlay = null;
+    const listeners = {};
+    const mkOverlay = () => ({
+      listeners,
+      addEventListener(type, fn) { listeners[type] = fn; },
+      querySelector(sel) {
+        if (sel === '.insp-subpanel-body') return body;
+        if (sel === '.insp-subpanel-title') return { textContent: '' };
+        return null;
+      },
+    });
+    return {
+      clock, wrap, status, body,
+      get overlay() { return overlay; },
+      container: { querySelector: (sel) => (sel === '[data-subpanel="hnp-detail"]' ? overlay : null) },
+      // The shell renders the pane's first HTML into the body from `props.html`
+      // (see `openMealDetail`), so the double does the same — otherwise the very
+      // first reading of a freshly opened pane would look empty.
+      openSubPanel(id, opts) {
+        overlay = mkOverlay();
+        const seed = opts && opts.props && opts.props.html;
+        if (typeof seed === 'string') body.html = seed;
+        return overlay;
+      },
+      closeSubPanel() { overlay = null; return true; },
+    };
+  }
+
+  /** A planner that answers with the recipe the test wants to walk. */
+  function mkRecipePlanner(recipe) {
+    return {
+      deriveMealPlan: () => mkPlan(),
+      mealText(meal, locale, kind) {
+        if (kind === 'name') return meal.name;
+        if (kind === 'ingredients') return (recipe && recipe.ingredients) || [];
+        if (kind === 'steps') return (recipe && recipe.steps) || [];
+        return [];
+      },
+    };
+  }
+
+  /**
+   * Load the panel with ONE meal the test owns, open its pane, and hand back the
+   * pane's own hooks: `html()` (what the pane shows now), `clickAttr(sel, …)`
+   * (the pane's controls go through the panel's one click handler) and `tick()`
+   * — the countdown's clock, driven by hand instead of by a real second.
+   */
+  function cookPanel(opts) {
+    const saved = Object.assign({}, (opts && opts.saved) || {});
+    const list = [];
+    const timers = [];
+    const inspector = mkGuideInspector();
+    const store = Object.assign({
+      getConsumption() { return {}; }, toggleConsumption() { return true; },
+    }, (opts && opts.consume) || {});
+    const meal = (opts && opts.meal) || {
+      id: 'u_guide', name: 'Oat porridge', slot: 'breakfast', kind: 'hot',
+      kcal: 560, grams: 120, icon: '♨️', userOwned: true,
+    };
+    const recipe = (opts && opts.recipe) || {
+      ingredients: ['70 g oats', '250 ml water', '1 tbsp honey'],
+      steps: ['Bring the water to a boil, add the oats.', 'Simmer 8-10 minutes, stirring.', 'Sweeten and top with nuts.'],
+    };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          listLibrary() { return [meal]; },
+          getSelection() { return { [meal.id]: 1 }; },
+        }),
+        MealPlanner: mkRecipePlanner(recipe),
+        HydrationScenarioCalculator: scenarioBridge(),
+        hnpConsumptionStore: store,
+        globalRightInspector: inspector,
+        TripDialedStorage: {
+          get: (k) => (Object.prototype.hasOwnProperty.call(saved, k) ? saved[k] : null),
+          set: (k, v) => { saved[k] = JSON.stringify(v); return true; },
+        },
+      },
+      globals: { setTimeout: (fn) => { timers.push(fn); return timers.length; } },
+    });
+    const slot = mkRenderSlot();
+    api.mount(slot);
+    // Open the meal's pane, the way a row tap does.
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+      ? { getAttribute: () => meal.id } : null) } });
+    return {
+      api, slot, saved, list, timers, inspector, store, meal,
+      html: () => inspector.body.innerHTML,
+      clickAttr: (sel, attr, value) => slot.clickHandler({
+        target: { closest: (s) => (s === sel ? { getAttribute: (k) => (k === attr ? value : null) } : null) },
+      }),
+      // The last scheduled second, run by hand.
+      tick: () => { const fn = timers.pop(); if (fn) fn(); return !!fn; },
+    };
+  }
+
+  tester.group('the pane offers two readings of a meal, and the guide gathers first', (t) => {
+    const p = cookPanel();
+    const first = p.html();
+    t.assert(first.includes('data-hnp-detail-view="view"') && first.includes('data-hnp-detail-view="cook"'),
+      'the pane opens with a Recipe | Step by step switch');
+    t.assert(first.includes('aria-pressed="true">') && first.includes('📖'),
+      'Recipe is the reading it starts on');
+    t.assert(first.includes('>How<') && first.includes('>What goes in<'),
+      'and the recipe is the method and the ingredients, as before');
+    p.clickAttr('[data-hnp-detail-view]', 'data-hnp-detail-view', 'cook');
+    const guide = p.html();
+    t.assert(guide.includes('data-hnp-cook="1"') && guide.includes('hnp-cook is-cook'),
+      'switching to it renders the walkthrough, in the mode\u2019s own tint');
+    t.assert(!guide.includes('>How<'), 'the walkthrough replaces the method list, step by step');
+    // The walkthrough is the meal's own recipe, opened by gathering: 3 method
+    // steps behind the gather step, so a 3-step recipe walks as 4 stages.
+    t.assert(guide.includes('Step 1 of 4') && guide.includes('Get these out'),
+      'step one is getting the ingredients out, before any cooking');
+    t.assert(guide.includes('0 of 3 on the table'), 'and it counts what is on the table');
+    t.assert(!guide.includes('data-hnp-cook-clock'),
+      'the gather step carries no clock \u2014 there is nothing to time');
+    t.assert(guide.includes('data-hnp-cook-nav="next"'), 'the gather step moves on with Next');
+    p.clickAttr('[data-hnp-cook-gather]', 'data-hnp-cook-gather', '70 g oats');
+    t.assert(p.html().includes('1 of 3 on the table'), 'ticking a line counts it on the table');
+    t.assert(p.html().includes('aria-pressed="true"'), 'and the line states that it is out');
+    t.assert(String(p.saved['td_hnp_cook_progress'] || '').includes('"70 g oats":true'),
+      'the gathered line survives a reload (its own stored map, got '
+        + p.saved['td_hnp_cook_progress'] + ')');
+  });
+
+  tester.group('next marks the step done, and the timed step arrives with its clock', (t) => {
+    const p = cookPanel();
+    p.clickAttr('[data-hnp-detail-view]', 'data-hnp-detail-view', 'cook');
+    p.clickAttr('[data-hnp-cook-nav]', 'data-hnp-cook-nav', 'next');
+    const at2 = p.html();
+    t.assert(at2.includes('Step 2 of 4'), 'Next moves to the next step');
+    t.assert(at2.includes('aria-label="1 of 4 steps done"'), 'and counts the one just done on the ring');
+    t.assert(at2.includes('hnp-cook-dot is-done'), 'the step rail ticks it');
+    t.assert(at2.includes('Bring the water to a boil, add the oats.'), 'the step itself is on screen');
+    // The second method step carries its own duration in its words.
+    p.clickAttr('[data-hnp-cook-nav]', 'data-hnp-cook-nav', 'next');
+    const at3 = p.html();
+    t.assert(at3.includes('Step 3 of 4') && at3.includes('Simmer 8-10 minutes, stirring.'),
+      'and the timed step arrives');
+    t.assert(at3.includes('>8:00<') && at3.includes('--hnp-cook-t:100'),
+      'with a clock set from the duration IN the step (8-10 minutes \u2192 8:00)');
+    t.assert(at3.includes('Recipe says 8-10 min.'), 'and the step\u2019s own words as the reason');
+    p.clickAttr('[data-hnp-cook-nav]', 'data-hnp-cook-nav', 'prev');
+    t.assert(p.html().includes('Step 2 of 4'), 'Back returns to the previous step');
+    t.assert(p.html().includes('aria-label="2 of 4 steps done"'),
+      'without un-doing what was already done');
+  });
+
+  tester.group('the clock times the step, and finishing logs the meal as eaten', (t) => {
+    const eaten = {};
+    const p = cookPanel({
+      consume: {
+        getConsumption: () => Object.assign({}, eaten),
+        toggleConsumption: (dateISO, name) => { eaten[name] = !eaten[name]; },
+      },
+    });
+    p.clickAttr('[data-hnp-detail-view]', 'data-hnp-detail-view', 'cook');
+    p.clickAttr('[data-hnp-cook-nav]', 'data-hnp-cook-nav', 'next');
+    p.clickAttr('[data-hnp-cook-nav]', 'data-hnp-cook-nav', 'next');
+    t.assert(p.html().includes('>8:00<'), 'the step\u2019s clock starts at the recipe\u2019s lower bound');
+
+    p.clickAttr('[data-hnp-cook-timer]', 'data-hnp-cook-timer', 'more');
+    t.assert(p.html().includes('>10:00<'), '\u201c+2 min\u201d extends the clock');
+    p.clickAttr('[data-hnp-cook-timer]', 'data-hnp-cook-timer', 'reset');
+    t.assert(p.html().includes('>8:00<') && !p.html().includes('>10:00<'),
+      'and reset hands back the RECIPE\u2019s time, not the extension');
+
+    p.clickAttr('[data-hnp-cook-timer]', 'data-hnp-cook-timer', 'toggle');
+    t.assert(p.inspector.status.textContent.includes('8:00'),
+      'starting says what is on the clock (\u201c' + p.inspector.status.textContent + '\u201d)');
+    t.assert(p.timers.length === 1, 'and schedules exactly one second at a time');
+    t.assert(p.html().includes('is-running') && p.html().includes('Pause'),
+      'the control states that it is timing, and offers Pause');
+
+    p.tick();
+    t.assert(p.inspector.clock.textContent === '7:59',
+      'a tick writes the new digits into the clock that is already on screen');
+    t.assert(p.html().includes('>8:00<'),
+      'and does NOT repaint the pane under the reader (the pane still says 8:00)');
+
+    let guard = 0;
+    while (p.inspector.clock.textContent !== '0:00' && guard < 700) { if (!p.tick()) break; guard++; }
+    t.assert(p.inspector.clock.textContent === '0:00', 'the clock runs down to zero');
+    t.assert(p.inspector.wrap.classList.on['is-up'] === true, 'and the ring marks the step as up');
+    t.assert(p.inspector.status.textContent.includes('Time is up'),
+      'it is announced once, not once a second');
+    t.assert(p.timers.length === 0, 'and the countdown stops rescheduling itself at zero');
+    t.assert(p.html().includes('Start again'), 'the pane offers to start it again');
+
+    p.clickAttr('[data-hnp-cook-nav]', 'data-hnp-cook-nav', 'next');
+    t.assert(p.html().includes('data-hnp-cook-finish="u_guide"'),
+      'the last step\u2019s forward action is the one that finishes');
+    p.clickAttr('[data-hnp-cook-finish]', 'data-hnp-cook-finish', 'u_guide');
+    t.assert(eaten['Oat porridge'] === true,
+      'finishing marks the meal as eaten today, through the consumption store');
+    t.assert(p.html().includes('Logged as eaten today'), 'and the pane says so');
+    t.assert(p.html().includes('Logged \u2014 undo'), 'with the same button as a way back');
+
+    p.clickAttr('[data-hnp-cook-finish]', 'data-hnp-cook-finish', 'u_guide');
+    t.assert(eaten['Oat porridge'] === false, 'pressing it again un-logs the meal');
+    t.assert(p.html().includes('Every step done'), 'and the guide goes back to just being finished');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
