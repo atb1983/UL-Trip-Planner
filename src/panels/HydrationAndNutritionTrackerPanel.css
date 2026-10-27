@@ -66,6 +66,23 @@
 .hnp .hnp-hero .hnp-hero-stat strong{font-family:Sora,Inter,sans-serif;font-weight:850;color:var(--panel-hero-tint,#38bdf8)}
 .hnp-hero-stat-ico{font-size:11px;line-height:1}
 .hnp .hnp-hero .hnp-hero-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap}
+/* The hero's VISUAL measure — a ring (consumption) or a bar (shopping) — beside
+   the sentence that says the same thing in words. The ring is one conic
+   gradient and one custom property: no SVG, no image, and the same shape the
+   consumption card's lanes and the gear foot use. */
+.hnp-hero-viz{display:flex;align-items:center;gap:11px;min-width:0;margin-top:2px}
+.hnp-hero-donut{position:relative;flex:0 0 auto;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:conic-gradient(from -90deg,var(--panel-hero-tint,#06b6d4) calc(var(--hnp-done,0) * 1%),rgba(255,255,255,.12) 0);box-shadow:0 0 16px color-mix(in srgb,var(--panel-hero-tint,#06b6d4) 26%,transparent)}
+.hnp-hero-donut::after{content:"";position:absolute;inset:5px;border-radius:50%;background:rgba(9,13,22,.82)}
+.hnp-hero-donut-val{position:relative;z-index:1;font:850 12.5px/1 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.hnp-hero-donut-val i{font-style:normal;font-size:8px;opacity:.7;margin-left:1px}
+.hnp-hero-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.hnp-hero-count{font:800 12px/1.35 Sora,Inter,sans-serif;color:var(--text-primary,#f8fafc)}
+.hnp-hero-note{font:600 10px/1.4 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}
+/* The bar the heroes share with the shopping card and the gear foot: one track,
+   one tinted fill. 7px so it reads as a measure, not as a divider. */
+.hnp-hero-track{height:7px;max-width:340px;margin-top:3px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+.hnp-hero-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--panel-hero-tint,#06b6d4) 70%,#fff 0),var(--panel-hero-tint,#06b6d4));box-shadow:0 0 10px color-mix(in srgb,var(--panel-hero-tint,#06b6d4) 40%,transparent);transition:width .25s ease}
+@media (prefers-reduced-motion:reduce){.hnp-hero-fill{transition:none}}
 /* ── The menu items (the DETAIL pane's ⋯ list) ─────────────────────────────
    A `role=menu` of menuitems, not a row of glyphs: the detail pane's
    less-frequent actions (duplicate, pack, edit, delete) sit one tap away
@@ -454,10 +471,23 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 /* ONE row: [Pin/Unpin] [Add to this trip] [⋯]. The grid put the primary
    action on a row of its own, which split a three-button footer in two and
    left the pane's forward action below the fold. The row now reads in the
-   order the buttons act — pin, the forward action, then the rest behind one
-   disclosure at the right edge. The quiet buttons keep their size, the
-   primary action takes the slack, and nothing wraps. */
-.hnp-details-acts{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin-top:2px}
+   order the buttons act — the meal's switches, then the forward action with the
+   rest behind one disclosure at the right edge.
+
+   TWO ROWS (user request: "perhaps 2 lines"): pin and cook mode are the meal's
+   own SWITCHES and they sit on a quiet line of their own; the ONE forward
+   action shares the second line with the pane's ⋯. In a single row of four the
+   primary action read as the third of four equal pills, and cook mode — the one
+   control that changes what the pane below teaches — was the least visible thing
+   in it. */
+.hnp-details-acts{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;margin-top:2px}
+.hnp-details-acts-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.hnp-details-acts-row--main .hnp-btn--primary{flex:1 1 auto;justify-content:center}
+.hnp-details-acts-row--main .hnp-more{margin-left:auto}
+/* Cook mode wears amber while the meal is cooked, so the switch and the prep
+   block under it cannot read as two different meals. */
+.hnp-cook-toggle.is-on{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.14);color:#fde68a}
+.hnp-cook-toggle.is-on:hover{background:rgba(251,191,36,.22)}
 .hnp-more{position:relative;display:flex;flex:0 0 auto}
 .hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px;padding-left:8px}
 .hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
@@ -480,6 +510,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-details-acts .hnp-btn{min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The quiet buttons keep their size; the forward action takes the slack. */
 .hnp-details-acts .hnp-btn--quiet{flex:0 0 auto;max-width:45%}
+.hnp-details-acts-row--switches .hnp-details-switch{padding:4px 10px}
 .hnp-details-acts .hnp-btn--primary{flex:1 1 auto;min-width:0}
 .hnp-details-note{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:4px 10px;border-radius:999px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.25);color:#bae6fd;font-size:10px;font-weight:750;line-height:1.3}
 .hnp-details-acts .hnp-details-note{flex:1 1 auto;min-width:0;border-radius:8px;background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.08);color:var(--text-tertiary,#64748b);font-weight:600}
@@ -1012,8 +1043,14 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 /* The sentence under the confirm explains the gesture once, where the gesture
    is; in the strip it would be an eighth item in a row that is full. */
 .rail-sheet-foot .hnp-gf-sub{display:none}
-/* The other tabs' fact line rides the same row, before the pack's status. */
-.hnp-gf-summary{font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);margin:0 0 6px}
+/* The other tabs' fact line rides the same row, beside the pack's status. */
+.hnp-gf-summary{font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);margin:0}
+/* The strip reads as two clusters — what the ACTIVE TAB measures, then what you
+   do about it. The rule between them is a hairline when the foot stacks and a
+   vertical divider when the foot is one row (the sheet strip and the wide
+   in-panel host), so the separation survives both layouts. */
+.hnp-gf-sep{flex:0 0 auto;height:1px;border-radius:1px;background:rgba(255,255,255,.1)}
+.rail-sheet-foot .hnp-gf-sep,.rail-sheet-foot .hnp-gf-actions .hnp-gf-sep{width:1px;height:22px;align-self:center;background:linear-gradient(180deg,transparent,rgba(255,255,255,.26),transparent)}
 .rail-sheet-foot .hnp-gf-summary{flex:0 0 auto;margin:0;white-space:nowrap}
 /* Below a phone's width the two glyphs stop paying for themselves: the label is
    the accessible name and the badge is the count, so the glyph is what goes
@@ -1038,6 +1075,10 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
   .hnp-gf-confirm-wrap{flex:0 0 auto}
   .hnp-gf-confirm{width:auto;padding:9px 12px}
   .hnp-gf-sub{display:none}
+  .hnp-gf-sep{width:1px;height:22px;align-self:center;background:linear-gradient(180deg,transparent,rgba(255,255,255,.26),transparent)}
+}
+@media (pointer:coarse){
+  .hnp-consume-detail{width:44px;height:40px;margin-right:2px}
 }
 
 /* ── The layout follows the WIDTH the panel actually has, not the shell's
@@ -1148,29 +1189,14 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-consume-arrow:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-consume-daychip{flex:1;min-width:0;padding:4px 9px;border-radius:99px;border:1px solid rgba(56,189,248,.26);background:linear-gradient(90deg,rgba(56,189,248,.14),rgba(167,139,250,.1));color:#e0f2fe;font:800 10px/1.35 Sora,Inter,sans-serif;letter-spacing:.02em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* The day at a glance: a conic ring (one custom property, no SVG, no image)
-   beside the two sentences that say the same thing in words. */
-.hnp-consume-hero{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,.2);background:radial-gradient(circle at 0% 0%,rgba(56,189,248,.14),transparent 62%),rgba(255,255,255,.03)}
-.hnp-consume-donut{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--success,#10b981) calc(var(--hnp-done,0) * 1%),rgba(255,255,255,.09) 0)}
-.hnp-consume-donut::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,.72))}
-.hnp-consume-donut-val{position:relative;z-index:1;font:800 12px/1 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-.01em}
-.hnp-consume-donut-val i{font-style:normal;font-size:8px;opacity:.7;margin-left:1px}
-.hnp-consume-hero-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
-.hnp-consume-count{font:800 11.5px/1.35 Sora,Inter,sans-serif;color:#e0f2fe}
-.hnp-consume-hero-note{font:600 10px/1.4 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b)}
-/* The day's two actions live in the hero (user request): Mark all + Export.
-   They belong to the whole day the hero states, and they wrap under the copy
-   when the card is narrow instead of pushing the donut and the count aside. */
-.hnp-consume-hero-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+/* The day at a glance lives in the PANEL HERO now (`.hnp-hero-viz`), not in a
+   second banner inside the card — the ring, the count and the day's actions are
+   the same three things the other two tabs open with, so they belong in the one
+   hero that follows the tab. The old in-card `.hnp-consume-hero*` block went
+   with them; its classes are not rendered anywhere. */
 .hnp-consume-markall.is-all{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
-@media (max-width:520px){
-  .hnp-consume-hero{flex-wrap:wrap}
-  .hnp-consume-hero-actions{flex:1 1 100%;margin-left:0;justify-content:flex-start}
-  .hnp-consume-hero-actions .hnp-btn{flex:1 1 auto;justify-content:center}
-}
 
 .hnp-consumption-group{margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,.16)}
-.hnp-consume-hero+.hnp-consumption-group{margin-top:0;padding-top:0;border-top:0}
 .hnp-consume-group-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .hnp-consume-group-ico{flex:0 0 auto;font-size:12px;line-height:1}
 .hnp-consumption-category{flex:1;min-width:0;margin:0;padding:0;color:var(--text-secondary,#94a3b8);font:800 9.5px/1.3 Inter,system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1196,7 +1222,11 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-consumption-item{display:flex;align-items:center;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-consumption-item:hover{background:rgba(255,255,255,.06);border-color:rgba(56,189,248,.28)}
 .hnp-consumption-item.is-done{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.09)}
-.hnp-consumption-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:6px 9px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+/* `flex:1 1 auto`, not `width:100%`: the row now carries the state chip and the
+   meal's recipe button BESIDE the toggle, and a full-width toggle would push
+   them out of the row. The toggle keeps every pixel of the leftover width, so
+   the tick target is still the whole name. */
+.hnp-consumption-toggle{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;min-height:36px;margin:0;padding:6px 9px;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .hnp-consumption-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:0}
 /* The check is DRAWN, not a ☐/☑ glyph: the glyph renders at a different weight
    and baseline on every platform, and it cannot carry a transition. */
@@ -1207,14 +1237,97 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-consume-emoji{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-consume-emoji:hover{filter:drop-shadow(0 0 2px rgba(56,189,248,.5))}
 .hnp-consume-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
-.hnp-consume-state{flex:0 0 auto;padding:2px 6px;border-radius:99px;background:rgba(52,211,153,.16);color:#a7f3d0;font:800 8.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.03em;white-space:nowrap}
+.hnp-consume-state{flex:0 0 auto;margin-right:6px;padding:2px 6px;border-radius:99px;background:rgba(52,211,153,.16);color:#a7f3d0;font:800 8.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.03em;white-space:nowrap}
+/* The meal's OWN door: the recipe pane, as a real button with its own name
+   (the emoji inside the toggle was the only way in, and no keyboard could
+   reach it). Only a meal has one — a pack row has no recipe. */
+.hnp-consume-detail{position:relative;flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;margin:0 4px 0 0;padding:0;border:0;border-radius:8px;background:none;color:var(--text-tertiary,#64748b);font:800 15px/1 Sora,Inter,sans-serif;cursor:pointer;transition:background .15s ease,color .15s ease}
+.hnp-consume-detail:hover{background:rgba(56,189,248,.14);color:#e0f2fe}
+.hnp-consume-detail:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
 /* A wide sheet gets TWO lanes of categories: four lists stretched across
    1240px are four bands of empty space, with each group's count and ✓ parked a
    screen away from the rows they belong to. The day bar and the hero (ring,
    count, Mark all, Export) keep the full width above them. */
 @container hnp (min-width:820px){
   .hnp-card--consumption .hnp-card-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 22px;align-items:start}
-  .hnp-consume-daybar,.hnp-consume-hero{grid-column:1 / -1}
+  .hnp-consume-daybar{grid-column:1 / -1}
   .hnp-consumption-group{margin-top:0;padding-top:0;border-top:0}
 }
+
+/* ══ The trip journey — plan → shop → pack → log ══════════════════════════
+   The four stages the panel is used in, on one line above the strip: the tabs
+   say which LIST you are reading, this says how far along the TRIP you are, so
+   the reader knows that meals come before the list, the list before the pack,
+   and the log last (user request: "the user would need to do them in order … so
+   the user knows what the flow is").
+   It scrolls sideways rather than squeezing on the 420px rail: four steps need
+   ~110px each to keep their label and count legible, and a wrapped rail would
+   push the tabs down a row for no benefit. */
+.hnp-journey{overflow-x:auto;scrollbar-width:none}
+.hnp-journey::-webkit-scrollbar{display:none}
+.hnp-journey-list{display:flex;align-items:stretch;gap:6px;margin:0;padding:0;list-style:none}
+.hnp-jstep{flex:1 1 0;min-width:112px;min-width:min(112px,100%)}
+.hnp-jstep-btn{position:relative;display:flex;align-items:center;gap:7px;width:100%;min-height:40px;margin:0;padding:6px 9px;border:1px solid rgba(255,255,255,.08);border-radius:11px;background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:inherit;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.34);color:#e0f2fe}
+.hnp-jstep-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* A step that is NOT a surface of its own (the pack, when its plugin is off)
+   is a fact, not a control: no pointer, no hover, no focus ring. */
+.hnp-jstep.is-static .hnp-jstep-btn{cursor:default;opacity:.72}
+.hnp-jstep-no{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font:850 10px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.hnp-jstep-copy{display:flex;flex-direction:column;gap:1px;min-width:0}
+.hnp-jstep-lbl{display:flex;align-items:center;gap:4px;font:800 11px/1.2 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);white-space:nowrap}
+.hnp-jstep-ico{font-size:11px;line-height:1}
+.hnp-jstep-meta{font:700 9.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A finished stage is GREEN and ticked — the same green the consumption rows and
+   the confirm wear, so "done" is one colour everywhere in the panel. The stage
+   you are ON is tinted with the panel's own accent. */
+.hnp-jstep.is-done .hnp-jstep-no{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.18);color:#a7f3d0}
+.hnp-jstep.is-done .hnp-jstep-meta{color:#6ee7b7}
+.hnp-jstep.is-current .hnp-jstep-btn{border-color:rgba(56,189,248,.42);background:linear-gradient(135deg,rgba(56,189,248,.16),rgba(167,139,250,.1));color:#e0f2fe}
+.hnp-jstep.is-current .hnp-jstep-no{border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.22);color:#e0f2fe}
+.hnp-jstep.is-current .hnp-jstep-meta{color:#bae6fd}
+@media (prefers-reduced-motion:reduce){.hnp-jstep-btn{transition:none}}
+@media (pointer:coarse){.hnp-jstep-btn{min-height:44px}}
+
+/* ══ ONE checkbox, one row, one bar ═══════════════════════════════════════
+   The consumption tab had the drawn check, the tinted lane bars and the state
+   chip; the plan and shopping tabs had their own version of the same three
+   ideas, so the tabs read as three different panels (user request: "can we try
+   to make all more consistent (i.e. using the same checkbox components) tints
+   etc? do an audit and improve it"). These rules make the SHAPE shared while
+   each surface keeps the classes its own tests and handlers use:
+     • one checkbox box — the drawn `.hnp-consume-check` and `.hnp-shop-box`,
+       and the plan row's real `<input type=checkbox>` (native semantics kept,
+       drawn to match, so keyboard and AT are unchanged);
+     • one row surface — radius, hairline border and hover tint;
+     • one track/fill look — the hero, the shopping card and the gear foot. */
+.hnp-consume-check,.hnp-shop-box,.hnp-idea-pick input[type="checkbox"]{
+  flex:0 0 auto;width:18px;height:18px;margin:0;border-radius:6px;
+  border:1.5px solid rgba(148,163,184,.5);background:rgba(255,255,255,.03);
+  transition:background .15s ease,border-color .15s ease;
+}
+.hnp-idea-pick input[type="checkbox"]{
+  -webkit-appearance:none;appearance:none;display:block;padding:0;cursor:pointer;
+  background-repeat:no-repeat;background-position:center;background-size:12px 12px;
+}
+.hnp-idea-pick input[type="checkbox"]:checked{
+  border-color:var(--success,#10b981);background-color:var(--success,#10b981);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M5 13l4 4 10-10' fill='none' stroke='%2304240f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+.hnp-idea-pick input[type="checkbox"]:hover{border-color:rgba(56,189,248,.6)}
+/* The drawn tick, re-anchored for the shared 18px box. */
+.hnp-consume-check::after{top:2px;left:5.5px;width:4px;height:9px}
+/* The shelf's row keeps its 🏠 for "already have it", in the same box. */
+.hnp-shop-box{display:grid;place-items:center;color:#34d399;font-size:11px;font-weight:900;line-height:1}
+.hnp-shop-box--owned{border-style:dashed;border-color:rgba(255,255,255,.16)}
+/* ONE row surface for the shopping list, the shelf and the consumption list. */
+.hnp-row,.hnp-consumption-item{border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025)}
+.hnp-row:hover,.hnp-consumption-item:hover{border-color:rgba(56,189,248,.28);background:rgba(56,189,248,.06)}
+/* ONE bar look: same track, same tint, wherever a bar is drawn (the heights
+   stay their own — a 4px lane rule inside a card is a different instrument from
+   the hero's 7px measure). */
+.hnp-hero-track,.hnp-consume-track,.hnp-gf-track,.hnp-progress{border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+.hnp-progress{background:rgba(255,255,255,.08)}
+
+/* The details pane's two rows live with the pane's own block above (`.hnp-details-acts`). */
 
