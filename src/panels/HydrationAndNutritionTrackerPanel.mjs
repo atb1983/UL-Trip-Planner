@@ -1815,14 +1815,20 @@
       ? _t('panel.hydrationNutrition.prepCook', 'Cooking · prep')
       : _t('panel.hydrationNutrition.cleanCold', 'Cold soak · clean-up');
     var guidance = cookOn ? prepText : cleanupText;
-    var guidanceEmpty = cookOn
-      ? _t('panel.hydrationNutrition.prepNone', 'No prep notes for this meal yet. Add them in Edit meal and they show here whenever it is cooked.')
-      : _t('panel.hydrationNutrition.cleanNone', 'No cold-soak notes for this meal yet. Add them in Edit meal and they show here whenever it is soaked.');
+    // What the mode asks of ANY meal is the part a recipe never states — a stove
+    // and fuel for cooking, a jar and four hours for a soak — so a meal with no
+    // notes of its own gets the mode's own guidance rather than an apology. The
+    // block used to say "No prep notes for this meal yet. Add them in Edit meal",
+    // which was wrong twice over: the meal's method IS the preparation (it is the
+    // "How" block directly above, user request: "we do have the preps"), and the
+    // meal form has no such field to add them in.
+    var guidance = cookOn
+      ? (prepText || _t('panel.hydrationNutrition.prepFallbackCook', 'Stove, fuel for every boil, and a sheltered spot out of the wind. Let the pot cool before it goes back in the pack.'))
+      : (cleanupText || _t('panel.hydrationNutrition.prepFallbackCold', 'No stove, no fuel: soak it in a leak-proof jar with drinking water 4–6 hours ahead, keep it upright in the pack, and rinse the jar before it goes back in.'));
     body += '<div class="hnp-details-block ' + (cookOn ? 'hnp-details-prep is-cook' : 'hnp-details-clean is-cold') + '">' +
       '<div class="hnp-details-label">' + _esc(guidanceLabel) + '</div>' +
-      '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') +
-        (guidance ? '' : ' hnp-details-guidance--empty') + '">' +
-        _esc(guidance || guidanceEmpty).replace(/\n/g, '<br>') + '</div></div>';
+      '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') + '">' +
+        _esc(guidance).replace(/\n/g, '<br>') + '</div></div>';
     if (!ingredients.length && !steps.length) {
       // A dead end reads as a fact. The way OUT differs by who owns the meal:
       // your own can be edited in place, a bundled suggestion has to be saved

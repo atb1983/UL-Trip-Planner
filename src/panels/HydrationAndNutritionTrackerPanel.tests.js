@@ -6871,8 +6871,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + (first.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
     t.assert(first.includes('Cold soak · clean-up') && first.includes('hnp-details-clean is-cold'),
       'and the pane teaches the cold-soak mode it is in');
-    t.assert(first.includes('No cold-soak notes'),
-      'a mode with no notes says so instead of rendering nothing (a press must be visible)');
+    t.assert(first.includes('No stove, no fuel') && first.includes('hnp-details-clean-text'),
+      'a mode with no notes of its own teaches what the MODE asks for, never "no notes here" '
+        + '(the meal method above is the preparation, and the meal form has no prep field)');
     // The press must flip the EFFECTIVE mode: a raw `!_cookMode[id]` (or the
     // markup reading the raw override) made the switch and the pane disagree.
     press(slot);
@@ -6920,8 +6921,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(cookCss.includes('.hnp-details-prep.is-cook .hnp-details-label') &&
       cookCss.includes('.hnp-details-clean.is-cold .hnp-details-label'),
       'each mode tints its own guidance heading');
-    t.assert(cookCss.includes('.hnp-details-guidance--empty{'),
-      'and a mode with no notes is styled as the placeholder it is');
+    // The guidance body had NO rule at all, so it rendered as unstyled prose
+    // between two styled lists (user report: "missing some style").
+    t.assert(cookCss.includes('.hnp-details-prep-text,.hnp-details-clean-text{') &&
+      cookCss.includes('.hnp-details-clean-text{background:'),
+      'and each mode styles its guidance body as a card, in that mode tint');
+    t.assert(!cookCss.includes('hnp-details-guidance--empty'),
+      'with no empty-placeholder style left behind for a block that is never empty');
   });
 
   // == The Meals tab measures each meal time, like the consumption lanes =====
