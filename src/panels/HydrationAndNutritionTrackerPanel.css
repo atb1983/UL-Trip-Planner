@@ -26,19 +26,12 @@
 /* The inactive tabpanel carries the `hidden` attribute — this rule must beat
    the `.hnp-body{display:flex}` above, which would otherwise show both panels. */
 .hnp-body[hidden]{display:none}
-/* ── Tabs: the panel is two jobs — meals, then shopping ────────────────────
-   Picking a meal, writing one and keeping the list are ONE job, so the plan and
-   the library share a panel; shopping is the other trip through the same data,
-   and stacking it too made one long column where the list needed at the till
-   sat under the plan. Real tab semantics: the strip is `role=tablist`, the
-   panels are `role=tabpanel`, and `applyTab` moves the roving tabindex. */
-.hnp-tabs{display:flex;gap:4px;padding:3px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
-.hnp-tab{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;margin:0;padding:6px 10px;border:1px solid transparent;border-radius:8px;background:none;color:var(--text-secondary,#94a3b8);font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,color .15s ease}
-.hnp-tab:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,.05)}
-.hnp-tab[aria-selected="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.42);color:#e0f2fe}
-.hnp-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:16px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.09);color:var(--text-secondary,#94a3b8);font:800 9.5px/1 Sora,Inter,sans-serif}
-.hnp-tab[aria-selected="true"] .hnp-tab-count{background:rgba(56,189,248,.3);color:#e0f2fe}
+/* The tab strip that used to live here is GONE (user request: it "feels
+   redundant" beside the journey rail, which lists the same destinations and
+   also says how far the trip has got). The rail is the panel's only navigation:
+   it is `.hnp-journey` below, its stages carry `data-hnp-tab` and
+   `aria-current="step"`, and `applyTab` writes the marker on the current stage
+   in place. Panels are `role="region"` — nothing is a tabpanel any more. */
 /* ── Hero banner (Gear Closet contract) ────────────────────────────────────
    Same shape as `.gc-hero`: the shared `.panel-hero-tinted` supplies the tint
    gradient, the curved 2px top strip and the stat-value color; this block only
@@ -1177,7 +1170,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    a 390px phone every .hnp-btn was 30px tall. Widths stay content-sized for the
    text buttons, so a stepper row still fits its name column. */
 @media (pointer:coarse){
-  .hnp-btn,.hnp-servings,.hnp-row-main,.hnp-tab{min-height:44px}
+  .hnp-btn,.hnp-servings,.hnp-row-main{min-height:44px}
   /* The plan toolbar is used with a thumb too: the query box, sort and source
      mode take the same floor. */
   .hnp-plan-search,.hnp-plan-sort,.hnp-plan-mode-wrap,

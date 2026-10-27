@@ -277,17 +277,25 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp]')).toBeVisible();
   });
 
-  test('the Meals tab holds the plan, the picks and the library; Shopping is the other tab', async ({ page }) => {
+  test('the journey holds the plan, the picks and the library; Shop is its other stage', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    const strip = page.locator('[data-hnp] [role="tablist"]');
-    await expect(strip).toBeVisible();
-    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-hnp-tab]'), 'two tabs: the panel is two jobs').toHaveCount(2);
+    // ONE navigation: the journey rail replaced the tab strip, which listed the
+    // same destinations (user request: it "feels redundant" beside the rail).
+    // The stage IS the switch now, and `aria-current` marks where the reader is.
+    const rail = page.locator('[data-hnp] .hnp-journey');
+    await expect(rail).toBeVisible();
+    await expect(page.locator('[data-hnp] [role="tablist"]'), 'no tab strip beside the rail')
+      .toHaveCount(0);
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tabbtn-plan')).toContainText('Meals');
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count')).toHaveText('2');
-    await expect(page.locator('#hnp-tabbtn-library'), 'no separate My meals tab').toHaveCount(0);
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta'), 'the Meals stage counts the pick')
+      .toHaveText('2 serving(s) picked');
+    await expect(page.locator('#hnp-tabbtn-shop'), 'the Shop stage is there').toHaveCount(1);
+    await expect(page.locator('#hnp-tabbtn-shop'), 'and it is not the current one')
+      .not.toHaveAttribute('aria-current', 'step');
+    await expect(page.locator('#hnp-tabbtn-library'), 'no separate My meals stage').toHaveCount(0);
 
     // ONE surface: plan, picks and the user's own library. Picking a meal and
     // writing one no longer pull the plan out from under you.
@@ -383,22 +391,22 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // The shopping list is NOT below the plan: it is a hidden sibling panel.
     await expect(page.locator('.hnp-card--shop')).toBeHidden();
     await page.locator('#hnp-tabbtn-shop').click();
-    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tab-shop')).toBeVisible();
     await expect(page.locator('#hnp-tab-plan')).toBeHidden();
-    await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
-
-    // Arrow keys walk the strip, and Enter/Space are not needed.
-    await page.locator('#hnp-tabbtn-shop').press('ArrowLeft');
-    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();    // The stages are real buttons, so Enter/Space activation is the browser's
+    // job: focus Meals, press Enter, and the panel comes back.
+    await page.locator('#hnp-tabbtn-plan').press('Enter');
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tab-plan')).toBeVisible();
 
-    // A 320px phone: two labels plus the badge must still fit the strip, or the
-    // switch itself becomes the thing that overflows.
+    // A 320px phone: the rail is the ONE thing allowed to be wider than the
+    // screen — it scrolls inside itself (112px minimum per stage) — and that is
+    // exactly what keeps the panel itself from overflowing.
     await page.setViewportSize({ width: 320, height: 720 });
     await page.waitForTimeout(300);
     const fit = await page.evaluate(() => {
-      const strip = document.querySelector('.hnp-tabs');
+      const strip = document.querySelector('.hnp-journey');
       const root = document.querySelector('[data-hnp]');
       // A meal row now carries name + meta + fit + ＋ + ⋯: the third control is
       // new, and at 320px it is the row (not the panel) that would blow out.
@@ -407,12 +415,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
         rowOverflow = Math.max(rowOverflow, row.scrollWidth - row.clientWidth);
       });
       return {
-        stripOverflow: strip.scrollWidth - strip.clientWidth,
+        railScrolls: getComputedStyle(strip).overflowX === 'auto',
         rootOverflow: root.scrollWidth - root.clientWidth,
         rowOverflow: rowOverflow,
       };
     });
-    expect(fit.stripOverflow).toBeLessThanOrEqual(1);
+    expect(fit.railScrolls, 'the stages scroll inside the rail at 320px').toBe(true);
     expect(fit.rootOverflow).toBeLessThanOrEqual(1);
     expect(fit.rowOverflow, 'a meal row fits a 320px phone').toBeLessThanOrEqual(1);
   });
@@ -577,12 +585,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(plan.locator('.hnp-idea').first()).toBeVisible();
     await expect(plan.locator('.hnp-idea-add').first(), 'the ＋ is here too').toBeVisible();
     await expect(plan.locator('[data-hnp-edit]').first(), 'and the library actions').toBeAttached();
-    await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();
-
-    // PARITY: the same two tabs and the same picks card, so the no-trip state is
-    // the panel with a different scenario — not a different panel.
-    await expect(page.locator('[data-hnp] [role="tablist"]')).toHaveCount(1);
-    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();    // PARITY: the same rail and the same picks card, so the no-trip state is the
+    // panel with a different scenario — not a different panel.
+    await expect(page.locator('[data-hnp] .hnp-journey'), 'the rail is the navigation')
+      .toBeVisible();
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tabbtn-shop'), 'the shopping list exists').toHaveCount(1);
     await expect(page.locator('#hnp-tab-plan')).toBeVisible();
     await expect(page.locator('#hnp-tab-shop')).toBeHidden();
@@ -592,7 +599,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // Adding a meal builds the list for real: the pick, the count and the
     // shopping tab all move.
     await plan.locator('.hnp-idea-add').first().click();
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the Meals tab counts the pick').toHaveText('1');
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta'), 'the Meals stage counts the pick')
+      .toHaveText('1 serving(s) picked');
     await expect(page.locator('#hnp-tab-plan .hnp-servings').first()).toHaveValue('1');
     // …and no pack, in this state or any other on this surface: the dashboard
     // paints what the scenario needs, not the checklist it would land in.
@@ -607,7 +615,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('[data-hnp-clear]').click();
     await expect(page.locator('#gconfirm-overlay')).toBeVisible();
     await page.locator('#gconfirm-confirm-btn').click();
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the pick is gone').toHaveCount(0);
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta'), 'the pick is gone')
+      .toHaveText('Pick your meals');
 
     const simCols = await page.evaluate(() => {
       const box = (sel) => {
@@ -845,8 +854,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await fill.click();
     await expect.poll(async () => picks.count(), { timeout: 5000 }).toBeGreaterThan(before);
     const after = await picks.count();
-    // Every added row is a real pick, so the Meals tab counts them.
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count')).toBeVisible();
+    // Every added row is a real pick, so the Meals stage counts them.
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta')).toBeVisible();
 
     // A second tap must not double the trip something it already has.
     await page.waitForTimeout(500);
@@ -1231,7 +1240,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(chip).toHaveAttribute('data-hnp-shop-jump', '1');
     await expect(chip).toHaveAttribute('aria-label', /Open the shopping list/);
     await chip.click();
-    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tab-shop')).toBeVisible();
     // …and the meal detail did NOT open behind it (the row's action lost).
     await expect(page.locator('.insp-subpanel')).toHaveCount(0);

@@ -924,9 +924,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // Translation pass: the strings the panel has always rendered (they were
     // English-only fallbacks), plus the library/list toolbar.
     'panel.hydrationNutrition.basis': 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.',
-    // The tab owns the plan, this trip's picks and the library, so it is named
-    // after the whole surface (user request: "rename the meals tab").
-    'panel.hydrationNutrition.mealsTab': 'Hydration & Nutrition',
     'panel.hydrationNutrition.planTitle': 'Meal plan',
     'panel.hydrationNutrition.chosenTitle': 'On this trip',
     'panel.hydrationNutrition.chosenKcal': '{chosen} / {target} kcal · day',
@@ -934,7 +931,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.chosenEmptySim': 'No meals picked yet — this list fills in once you plan a trip.',
     'panel.hydrationNutrition.chosenEmptyNoPlan': 'The meal plan could not be built, so there are no meal ideas to pick from yet.',
     'panel.hydrationNutrition.shopTitle': 'Shopping list',
-    'panel.hydrationNutrition.shopTab': 'Shopping list',
     'panel.hydrationNutrition.consumeTab': 'Consumption',
     'panel.hydrationNutrition.shopEmpty': 'Pick a few meals above and their ingredients show up here.',
     'panel.hydrationNutrition.shopHeroSub': '{toBuy} to buy · {owned} already owned',
@@ -9129,7 +9125,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.deleteMessage': '¿Quitar «{name}» de tus comidas? También se quitará de los viajes que la tengan elegida.',
     'panel.hydrationNutrition.editorUnavailable': 'La biblioteca de comidas aún se está cargando: inténtalo en un momento.',
     'panel.hydrationNutrition.basis': 'Una guía basada en las {kcal} kcal al día de este viaje. Nada de esto cambia tu estimación.',
-    'panel.hydrationNutrition.mealsTab': 'Hidratación y nutrición',
     'panel.hydrationNutrition.planTitle': 'Plan de comidas',
     'panel.hydrationNutrition.chosenTitle': 'En este viaje',
     'panel.hydrationNutrition.chosenKcal': '{chosen} / {target} kcal · día',
@@ -9137,7 +9132,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.chosenEmptySim': 'Aún no has elegido comidas: esta lista se llena cuando planifiques un viaje.',
     'panel.hydrationNutrition.chosenEmptyNoPlan': 'No se pudo crear el plan de comidas, así que todavía no hay ideas para elegir.',
     'panel.hydrationNutrition.shopTitle': 'Lista de la compra',
-    'panel.hydrationNutrition.shopTab': 'Lista de la compra',
     'panel.hydrationNutrition.consumeTab': 'Consumo',
     'panel.hydrationNutrition.shopEmpty': 'Elige algunas comidas arriba y sus ingredientes aparecerán aquí.',
     'panel.hydrationNutrition.shopHeroSub': '{toBuy} por comprar · {owned} ya en casa',
