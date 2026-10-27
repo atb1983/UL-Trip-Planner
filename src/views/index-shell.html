@@ -1940,9 +1940,15 @@
         // swap and repainted the card over whatever panel came next (measured:
         // the planner's first pick dispatched `td:meals-changed` and the sheet
         // showed the card again, reading as "Add best closes the planner").
+        // `footer: true` on the CARD too (user request): its one door — "Open
+        // the meal planner" — belonged to the end of the scrolled body, so it
+        // sat below the fold of a long shopping list. It moves into the SHEET's
+        // footer strip (handed over as `props.footerEl`), the same strip the
+        // planner fills with its gear-pack cluster.
         var _hnpCardSlot = null;
         if (window.mountHydrationTrackerFull) window.globalRightInspector.registerPanel('hydration-and-nutrition-card', {
           id: 'hydration-and-nutrition-card',
+          footer: true,
           mount: function (slotEl, props) {
             if (slotEl) _hnpCardSlot = slotEl;
             try { window.mountHydrationTrackerFull(slotEl, props); } catch (_) { /* the card is best-effort */ }

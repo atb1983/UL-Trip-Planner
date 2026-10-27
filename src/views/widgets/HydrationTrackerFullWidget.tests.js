@@ -555,6 +555,124 @@ function assert(condition, message) {
   assert(/\.htfp-dash-sec>summary::after\{content:none;display:none\}/.test(source),
     'the section suppresses the inherited summary::after chevron');
 })();
+
+// ── The card's door belongs to the SHEET when the sheet offers a strip ──────
+// The sheet's footer (`.rail-sheet-foot`) is a SIBLING below the scrollable
+// body, so a control there never scrolls away. The card's one action — "Open
+// the meal planner" — used to close the body, which put it under a long
+// shopping list (user request: move it to the footer). The strip is the
+// SHELL's, so the card writes INTO the element it is handed, on every repaint,
+// and takes the door back when it is torn down. A host without a strip (unit
+// harness, pre-rendered page) still gets the door at the end of the body.
+(function dashboardDoorLivesInTheSheetFooter() {
+  const doc = {
+    version: 1,
+    meals: [{
+      id: 'u_1', slot: 'dinner', kind: 'cold', kcal: 700, grams: 160, temps: [], tags: [],
+      en: { name: 'My noodles', desc: '', ingredients: ['120 g noodles'], steps: [] },
+    }],
+    favorites: {}, selection: {}, pantry: {}, extras: {},
+  };
+
+  function mount(opts) {
+    opts = opts || {};
+    const opened = [];
+    const winListeners = {};
+    const w = Object.assign({}, window, {
+      localStorage: {
+        getItem: (k) => (k === 'td_meal_library' ? JSON.stringify(doc) : null),
+        setItem: () => {},
+      },
+      addEventListener(type, fn) { winListeners[type] = fn; },
+      removeEventListener(type) { delete winListeners[type]; },
+      globalShowPanel(id) { opened.push(id); return true; },
+      MealPlanner: {
+        deriveMealPlan() {
+          return { days: 1, kcalPerDay: 2000, chosen: { count: 2, kcalPerDay: 1500, coverage: 0.75 } };
+        },
+      },
+    });
+    const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    vm.runInContext(source, sb);
+    sb.window.MealLibrary = sb.MealLibrary;
+    let markup = '';
+    const listeners = {};
+    const slot = {
+      set innerHTML(v) { markup = String(v); },
+      get innerHTML() { return markup; },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      removeEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      __htfpCleanup: null,
+    };
+    let footHtml = '';
+    const footListeners = {};
+    const foot = {
+      set innerHTML(v) { footHtml = String(v); },
+      get innerHTML() { return footHtml; },
+      addEventListener(type, fn) { footListeners[type] = fn; },
+      removeEventListener(type) { delete footListeners[type]; },
+    };
+    const props = opts.foot === false ? {} : { footerEl: foot };
+    sb.window.mountHydrationTrackerFull(slot, props);
+    const doorClick = (type, fn) => fn({
+      target: { closest: (sel) => (sel === '[data-htfp-meals-panel]' ? {} : null) },
+      stopPropagation() {},
+    });
+    return {
+      get html() { return markup; },
+      get footHtml() { return footHtml; },
+      get footWired() { return typeof footListeners.click === 'function'; },
+      opened,
+      clickFoot() { if (footListeners.click) doorClick('click', footListeners.click); },
+      announce() { if (winListeners['td:meals-changed']) winListeners['td:meals-changed']({}); },
+      cleanup() { if (typeof slot.__htfpCleanup === 'function') slot.__htfpCleanup(); },
+    };
+  }
+
+  const sheet = mount();
+  assert(sheet.html.indexOf('data-htfp-meals-panel') === -1,
+    'with a sheet strip the body no longer closes with the door (no twin button)');
+  assert(sheet.footHtml.indexOf('data-htfp-meals-panel') !== -1
+    && sheet.footHtml.indexOf('Open the meal planner') !== -1,
+    'the door is painted into the strip instead');
+  // The strip is a SIBLING of the body, so the class has to be styled from the
+  // style block the card ships — a selector that only matched inside the body
+  // would leave a bare button in the footer.
+  assert(/\.htfp-dash-cta\{/.test(sheet.html),
+    'the rule that paints the door still ships with the card');
+  assert(sheet.footHtml.indexOf('htfp-dash-cta') !== -1,
+    'and the strip button carries that class');
+
+  // The click contract is the SAME attribute, and the handler has to be bound to
+  // the strip: the body's delegated listener never sees a click out there.
+  assert(sheet.footWired, 'the strip is wired for the door\u2019s clicks');
+  sheet.clickFoot();
+  assert(sheet.opened[0] === 'hydration-and-nutrition',
+    'a press in the strip opens the planner (got ' + JSON.stringify(sheet.opened) + ')');
+
+  // A store write repaints BOTH halves: what is above the door changed, so a
+  // strip left alone would be describing the card as it was.
+  sheet.announce();
+  assert(sheet.html.indexOf('data-htfp-meals-panel') === -1
+    && sheet.footHtml.indexOf('data-htfp-meals-panel') !== -1,
+    'a repaint keeps the door in the strip and out of the body');
+
+  // Teardown takes the door back: a live-looking button wired to a dead card is
+  // worse than no button, and the shell reuses ONE strip for every panel.
+  sheet.cleanup();
+  assert(sheet.footHtml === '', 'teardown empties the strip it filled');
+  assert(!sheet.footWired, 'and unbinds its listener');
+
+  // No strip on the host (the unit harness, a pre-rendered page) → the door
+  // stays where it has always been.
+  const noStrip = mount({ foot: false });
+  assert(noStrip.html.indexOf('data-htfp-meals-panel') !== -1,
+    'a host without a strip still gets the door at the end of the body');
+  assert(noStrip.footHtml === '', 'and nothing is written to a strip it does not have');
+})();
 // User request: Gear Pack sync is a TWO-WAY component. The strip in the
 // ACTIVE TRIP (gearManager enabled) keeps the derived consumables (Water
 // Carry / Food Rations / Electrolyte Tabs) in the LIVE checklist: AUTO mode

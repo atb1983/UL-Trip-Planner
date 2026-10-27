@@ -483,7 +483,7 @@ export class InspectorSlot {
                body: this panel repaints its whole body on every store write,
                and a footer inside it would be discarded with it. -->
           <div class="rail-sheet-foot" hidden></div>
-          <div class="sheet-plugin-credit" data-sheet-plugin="hydrationNutrition">Hydration &amp; Nutrition plugin</div>
+
         </div>
       </div>
     `;

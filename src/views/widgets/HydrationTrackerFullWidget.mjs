@@ -404,6 +404,13 @@
   var _htfpConsumeDocWired = false;
   var _htfpSlot = null;
   var _htfpProps = null;
+  // The SHEET's footer strip, when the shell mounted this card with one
+  // (`props.footerEl`, from a registration's `footer: true`). It is a sibling
+  // BELOW `.rail-sheet-body`, so the card's one door never scrolls away under a
+  // long shopping list. Null on a host without a sheet — the door then keeps
+  // closing the card's own body, which is what the unit harnesses and a
+  // pre-rendered page see.
+  var _dashFootEl = null;
   function _wirePackLiveSync(refresh) {
     _htfpLiveRefresh = refresh;
     if (typeof window !== 'undefined' && window.addEventListener && !_htfpPackWired) {
@@ -1428,10 +1435,26 @@
       + '</div>'
       + _dashSection('mine', '\u{1F4DA}', _t('widget.hydration.dashMyMealsSection', 'My meals'), meals.mine.length, secOpen.mine !== undefined ? secOpen.mine : false, mineBody)
       + _dashSection('shop', '\u{1F9FE}', _t('widget.hydration.dashShopping', 'Shopping list'), meals.counts.toBuy, secOpen.shop !== undefined ? secOpen.shop : shopDefault, shopBody)
-      + '<button type="button" class="htfp-dash-cta" data-htfp-meals-panel="1"'
-      + ' aria-label="' + _esc(_t('widget.hydration.dashOpenAria', 'Open the meal planner — meals, picks and shopping list')) + '">'
-      + '<span aria-hidden="true">🍱</span> ' + _esc(_t('widget.hydration.dashOpen', 'Open the meal planner')) + '</button>'
+      // The door lives in the SHEET's footer strip when the host hands one
+      // over; painting a second copy at the end of the body would give it a
+      // twin. Without a strip (unit harness, pre-rendered page) it stays here,
+      // which is the only place it has ever been on those hosts.
+      + (_dashFootEl ? '' : _dashCtaHtml())
       + '</div>';
+  }
+
+  /**
+   * The card's ONE door — "Open the meal planner".
+   *
+   * One renderer for both homes: the sheet's footer strip when there is one,
+   * otherwise the end of the card's body. `data-htfp-meals-panel` is the click
+   * contract either way, so the delegated handler does not care where it
+   * landed.
+   */
+  function _dashCtaHtml() {
+    return '<button type="button" class="htfp-dash-cta" data-htfp-meals-panel="1"'
+      + ' aria-label="' + _esc(_t('widget.hydration.dashOpenAria', 'Open the meal planner — meals, picks and shopping list')) + '">'
+      + '<span aria-hidden="true">🍱</span> ' + _esc(_t('widget.hydration.dashOpen', 'Open the meal planner')) + '</button>';
   }
 
   /**
@@ -1441,6 +1464,13 @@
    */
   function _mountDashboardBody(slotEl, props) {
     props = props || {};
+    // The strip is the SHELL's, so it survives this card's body repaints; we
+    // hold the element and repaint INTO it (never a string handed over once).
+    // An explicit props object decides — no `footerEl` in it means "no strip on
+    // this host".
+    if (props && typeof props === 'object') {
+      _dashFootEl = (props.footerEl && typeof props.footerEl === 'object') ? props.footerEl : null;
+    }
     // LIVE FLAG. The rail reuses ONE body element for every panel it mounts, so
     // a store listener left behind by a previous mount does not paint into a
     // detached node — it paints into whatever panel is on screen now (measured:
@@ -1454,6 +1484,12 @@
       var meals = _dashboardMeals(_mealDraft());
       var secOpen = _htfpSecOpen();
       slotEl.innerHTML = '<style>' + CSS + '</style>' + _dashboardHtml(meals, secOpen);
+      // The door is repainted on every pass for the same reason the body is:
+      // a store write changes what is above it, and a stale strip would state
+      // a card that no longer matches the one on screen.
+      if (_dashFootEl) {
+        try { _dashFootEl.innerHTML = _dashCtaHtml(); } catch (_) { /* chrome is best-effort */ }
+      }
     };
     paint();
     var onClick = function (event) {
@@ -1466,6 +1502,13 @@
       openMealsPanel();
     };
     slotEl.addEventListener('click', onClick);
+    // The door may live in the SHEET's footer strip, which is a SIBLING of the
+    // body — the body's delegated handler never sees that click. One handler
+    // bound to both hosts, so its behaviour cannot depend on where the button
+    // was painted.
+    if (_dashFootEl && typeof _dashFootEl.addEventListener === 'function') {
+      _dashFootEl.addEventListener('click', onClick);
+    }
     // Persist <details> open/closed state across repaints. toggle fires on
     // the element itself (does not bubble), so capture at the slot root.
     var onToggle = function (event) {
@@ -1486,6 +1529,15 @@
     slotEl.__htfpCleanup = function () {
       slotEl.__htfpLive = false;
       slotEl.removeEventListener('click', onClick);
+      // The strip outlives this card, so the door it was handed is taken back:
+      // a live-looking button wired to a torn-down card is worse than none. The
+      // shell clears the strip too on the next mount — neither pass can leave a
+      // second copy behind.
+      if (_dashFootEl) {
+        try { if (typeof _dashFootEl.removeEventListener === 'function') _dashFootEl.removeEventListener('click', onClick); } catch (_) { /* already gone */ }
+        try { _dashFootEl.innerHTML = ''; } catch (_) { /* the shell may own it */ }
+      }
+      _dashFootEl = null;
       slotEl.removeEventListener('toggle', onToggle, true);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('td:meals-changed', repaint);
