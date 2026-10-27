@@ -4631,8 +4631,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
     carriedPresent = 1;
     const full = build();
-    t.assert(full.html.indexOf('All in your pack') !== -1,
-      'and states the whole card is packed once the carried rows are on the list too');
+    t.assert(full.html.indexOf('All in your pack') === -1,
+      'and renders no bulk action once the whole card is packed (got '
+        + (full.html.match(/data-hnp-pack-all[\s\S]{0,120}/) || ['none'])[0] + ')');
 
     // THE PHANTOM ROW (user report: "but I have all the elements added to the
     // pack. are you adding an additional one?"). With picks on the trip the
@@ -4645,8 +4646,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       { name: 'Food Rations', item: 'Food Rations', weight: 1200, _derivedHydration: true, _hydKey: 'food' },
     ]);
     const withFood = build();
-    t.assert(withFood.html.indexOf('All in your pack') !== -1,
-      'a picked trip whose drawn rows are all packed says so, without a phantom row');
+    t.assert(withFood.html.indexOf('All in your pack') === -1,
+      'a picked trip whose drawn rows are all packed renders no bulk action, without a phantom row');
     t.assert(withFood.html.indexOf('Add 1 to pack') === -1,
       'and never counts the Food Rations row the press would not write (got '
         + (withFood.html.match(/hnp-pack-all"[^>]*>[^]*?<\/button>/) || ['none'])[0].slice(0, 240) + ')');
@@ -4750,11 +4751,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const coversHtml = build(planCovers);
     t.assert(coversHtml.indexOf('These meals cover the day') === -1,
       'a complete plan carries no note restating its own progress bar');
-    t.assert(coversHtml.indexOf('All in your pack') !== -1 && coversHtml.indexOf('data-hnp-pack-all') !== -1,
-      'and the bulk action states that every pick is already packed (got '
+    t.assert(coversHtml.indexOf('All in your pack') === -1 && coversHtml.indexOf('data-hnp-pack-all') === -1,
+      'and renders no bulk action once every pick is packed (got '
         + (coversHtml.match(/data-hnp-pack-all[\s\S]{0,200}/) || ['none'])[0] + ')');
-    t.assert(coversHtml.indexOf('aria-label="Every picked meal and everything the pack carries for this trip is in your gear pack"') !== -1,
-      'with the same fact in its accessible name \u2014 the whole card, not only the meals');
+    t.assert(coversHtml.indexOf('aria-label="Every picked meal and everything the pack carries for this trip is in your gear pack"') === -1,
+      'and no accessible name for a removed control');
 
     rowsInPack = false;
     const shortHtml = build(() => ({

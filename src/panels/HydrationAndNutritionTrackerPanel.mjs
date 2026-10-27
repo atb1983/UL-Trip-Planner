@@ -3655,39 +3655,31 @@
     var h = '';
     var _packAllEnabled = (_tripMealCount() > 0 && _packAvailable());
     if (_packAllEnabled) {
-        // The label STATES the state: with every picked meal already in the
-        // pack the button read "Add all to pack" and its press toasted "every
-        // picked meal is already there" — an action performed over nothing (user
-        // request: "if not remaining elements to pack, we could say All in your
-        // pack"). It stays a button (the press is harmless and idempotent) but
-        // the words and the tick say what is true.
-        // …the WHOLE card, not just the meals (user request): a tick over
-        // meals alone said "All in your pack" while the water and the rations
-        // under it were still to add.
-        var allPacked = _allPickedInPack() && _allCarriedInPack();
-        // HOW MUCH is left, on the face of the control (user request): the
-        // label names the rows the press would add, and the title says how many
-        // of the card's rows are already in the pack. Nothing to add keeps the
-        // tick and the two words it already had.
-        var packCounts = _packAllCounts();
+      var allPacked = _allPickedInPack() && _allCarriedInPack();
+      // Nothing left to add → no control. The card's strip already states the
+      // fact through its status line; a tick button that performs an idle write
+      // is noise the reader does not need (user request).
+      if (allPacked) return '';
+      // HOW MUCH is left, on the face of the control (user request): the
+      // label names the rows the press would add, and the title says how many
+      // of the card's rows are already in the pack.
+      var packCounts = _packAllCounts();
         var toAdd = Math.max(0, packCounts.total - packCounts.added);
-        var allTitle = _t('panel.hydrationNutrition.packAllDoneAria', 'Every picked meal and everything the pack carries for this trip is in your gear pack');
         var addTitle = toAdd > 0 && packCounts.added > 0
           ? _t('panel.hydrationNutrition.packAllSomeAria', 'Adds {n} to your gear pack — {added} of {total} are already there')
             .replace('{n}', String(toAdd))
             .replace('{added}', String(packCounts.added))
             .replace('{total}', String(packCounts.total))
           : _t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack');
-        var allLabel = _t('panel.hydrationNutrition.packAllDone', 'All in your pack');
         var addLabel = toAdd > 0 && packCounts.added > 0
           ? _t('panel.hydrationNutrition.packAllCount', 'Add {n} to pack').replace('{n}', String(toAdd))
           : _t('panel.hydrationNutrition.packAll', 'Add all to pack');
-        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all' + (allPacked ? ' is-packed' : '') + '" data-hnp-pack-all="1"' +
+        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1"' +
           ' data-hnp-pack-all-n="' + toAdd + '"' +
-          ' title="' + _esc(allPacked ? allTitle : addTitle) + '"' +
-          ' aria-label="' + _esc(allPacked ? allTitle : addTitle) + '">' +
-          '<span aria-hidden="true">' + (allPacked ? '✓' : '🎒') + '</span> ' +
-          _esc(allPacked ? allLabel : addLabel) +
+          ' title="' + _esc(addTitle) + '"' +
+          ' aria-label="' + _esc(addTitle) + '">' +
+          '<span aria-hidden="true">🎒</span> ' +
+          _esc(addLabel) +
         '</button>';
     } else if (!_dashboardSurface()) {
         h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1" disabled aria-disabled="true"' +
