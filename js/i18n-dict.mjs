@@ -1833,7 +1833,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.resupplyLegLabel': 'Leg {n}: {w}L water · {f}kg food',
     'dashboard.widget.tripDialer.resupplyPipAria': 'resupply stop for leg {n}',
     'widget.hydration.kcalPerDay': 'kcal / day',
-    'widget.hydration.tripWaterAria': 'Trip water {water} liters total ({rate} L/h) and fuel {cals} calories',
+    'widget.hydration.tripWaterAria': 'Trip water {water} liters total ({rate}) and fuel {cals} calories',
     'widget.hydration.waterTargetAria': 'Water target {water} liters and fuel target {cals} calories',
     'widget.gearpack.camp.title': 'End-of-day camp setup',
     // Manual-mode checklist: the list is the user's own, so an empty pack
@@ -10022,7 +10022,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.resupplyLegLabel': 'Etapa {n}: {w}L de agua · {f}kg de comida',
     'dashboard.widget.tripDialer.resupplyPipAria': 'punto de reabastecimiento para la etapa {n}',
     'widget.hydration.kcalPerDay': 'kcal / día',
-    'widget.hydration.tripWaterAria': 'Agua del viaje: {water} litros en total ({rate} L/h) y combustible de {cals} calorías',
+    'widget.hydration.tripWaterAria': 'Agua del viaje: {water} litros en total ({rate}) y combustible de {cals} calorías',
     'widget.hydration.waterTargetAria': 'Objetivo de agua: {water} litros y objetivo de combustible: {cals} calorías',
     'widget.hydration.tryScenario': '🎛️ Probar un escenario',
     'widget.hydration.updatesLive': 'Actualización en directo',
