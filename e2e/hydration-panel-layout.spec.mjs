@@ -1289,8 +1289,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     // The printable list is a print window (no PDF library): grouped by aisle,
     // a box per line, and the browser's own print dialog is what turns it into
-    // a PDF.
-    await hero.locator('.hnp-more-toggle').click();
+    // a PDF. Print is the SHOPPING hero's own action — the shopping list is the
+    // file it writes, and the CSV export stayed behind the list's ⋯ — so the
+    // door is the tab that owns it. (The hero's button used to run the CSV
+    // export under the print label, which is why this only ever worked from the
+    // card's menu.)
+    await page.locator('[data-hnp-tab="shop"]').first().click();
+    await expect(page.locator('#hnp-tab-shop')).toBeVisible();
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
       page.locator('.hnp-hero-actions [data-hnp-export-list-pdf]').click(),
