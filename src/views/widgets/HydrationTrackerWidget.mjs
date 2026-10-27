@@ -67,20 +67,25 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.hydration-tracker-widget .w-h .ht-scenario-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#6ee7b7;font-size:8.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;margin-left:auto;line-height:1.5;white-space:nowrap}'
     + '.hydration-tracker-widget .w-h .ht-scenario-badge + .wam-trigger{margin-left:6px}'
     + '.ht-mini-row{display:flex;align-items:center;gap:8px}'
-    + '.ht-mini-pct{font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:18px;letter-spacing:-0.5px;color:var(--accent,#06b6d4);line-height:1;min-width:42px}'
+    // The collapsed headline is the VOLUME, in the same formatted pair the
+    // orb prints. It used to be a bare percentage (`{n}%`) fed by the orb's
+    // decorative fill level — the pace × 100, floored at 20 — so the loudest
+    // number on the collapsed card measured nothing while reading as progress
+    // against the plan (a 0.13 L/h pace showed "20%"). One real figure now,
+    // and the line beside it says the pace it came from.
+    + '.ht-mini-fig{display:inline-flex;align-items:baseline;gap:2px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:19px;letter-spacing:-0.5px;color:var(--accent,#06b6d4);line-height:1;min-width:56px}'
+    + '.ht-mini-fig-unit{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0}'
     + '.ht-mini-info{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}'
     + '.ht-mini-label{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
     + '.ht-mini-sub{font-size:9px;color:var(--text-secondary,#94a3b8);font-weight:700;margin-top:0}'
-    + '.ht-mini-bar{height:4px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden}'
-    + '.ht-mini-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent,#06b6d4),#38bdf8);transition:width 0.4s cubic-bezier(0.22,1,0.36,1);position:relative;overflow:hidden}'
-    + '.ht-mini-bar-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent);transform:translateX(-100%);transition:transform 0.8s ease;opacity:0}'
-    + '.ht-mini-bar-fill.htt-light{animation:htMiniShimmer 1.6s ease-in-out infinite;transform:translateX(100%)}'
-    + '@keyframes htMiniShimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}'
-    + '.ht-mini-pct{animation:htMiniPct 2.2s ease-in-out infinite}'
-    + '.ht-mini-pct.htt-rm{animation:none!important}'
-    + '@keyframes htMiniPct{0%,100%{transform:scale(1);color:var(--accent,#06b6d4)}50%{transform:scale(1.05);color:#38bdf8}}'
+    // The collapsed progress bar is GONE, with its shimmer: it was never on
+    // screen in any state (the mini state hid it, and the expanded card hides
+    // the whole preview), it drew the same unbacked fill the percentage above
+    // did, and the shimmer existed only for the animation pass that switched
+    // itself off on mount (`_wireMiniAnimations`).
     // Collapsed (mini) state — left-justified and only the crucial line
-    // (pct + label). The show/hide rules are SLOT-scoped ([data-widget-state],
+    // (the water figure + the pace it came from). The show/hide rules are
+    // SLOT-scoped ([data-widget-state],
     // not .widget[data-widget-state]): the AT step layout stamps the slot
     // BEFORE the widget mounts and setWidgetState short-circuits on the
     // re-run (state unchanged), so the inner .widget wrapper never receives
@@ -95,7 +100,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // collapsed, while expanded cards keep the preview hidden.
     + '[data-widget-state="mini"] .ht-mini-preview{display:flex!important}'
     + '[data-widget-state="mini"] .ht-mini-sub{display:none}'
-    + '[data-widget-state="mini"] .ht-mini-bar{display:none}'
     + '.widget-mini-preview .ht-body{display:none}'
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
     // ── Compact visual summary ──
@@ -127,30 +131,51 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-fuel:hover .ht-fuel-caption{color:var(--text-secondary,#94a3b8)}'
     + '.ht-fuel-track:hover .ht-fuel-fill{animation:htFuelFillPulse .8s ease 1;box-shadow:0 0 18px rgba(52,211,153,0.4)}'
     + '@keyframes htFuelFillPulse{0%{box-shadow:0 0 14px rgba(34,197,94,0.28)}50%{box-shadow:0 0 20px rgba(52,211,153,0.5)}100%{box-shadow:0 0 14px rgba(34,197,94,0.28)}}'
-    + '.ht-intensity{display:inline-flex;align-items:center;gap:5px;margin-top:13px;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:700;transition:background .2s ease,border-color .2s ease,transform .2s ease}'
+    // The scenario line is a CAPTION, not a control: it names the activity,
+    // duration and pace the orb and the fuel bar were computed from, so it
+    // belongs under those two numbers rather than in the stack of doorways
+    // below them. It used to be an inline pill in that stack with a hover
+    // lift and a cyan border — a shape that says "tap me" on a line that does
+    // nothing, and an element that did not stretch, so the stack's left edge
+    // was ragged. Now: full width, caption typography, no interaction.
+    + '.ht-intensity{display:flex;align-items:center;gap:7px;margin-top:9px;padding:0 2px;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.35;font-weight:700}'
     // Gear Pack sync line (ACTIVE TRIP only): states whether the plan's
     // hydration & nutrition rows sit in the pack. Lives INSIDE .ht-body, so
     // the collapsed (mini) card keeps its 84px geometry untouched — the mini
     // state hides .ht-body wholesale, this adds no rule to that path.
     // A BUTTON, not a div: the line is the card's doorway into the Gear Pack
     // (user request: "a link with the gear pack via the hydration widget").
-    // Width/typography are reset so it reads exactly like the old status line.
-    + '.ht-pack-status{display:flex;align-items:center;gap:6px;width:100%;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    // It takes its box from the shared row rule below, so it can never drift
+    // from the meals line it sits beside.
+    // ONE geometry for the card's lower stack: the two doorways and the one
+    // fact share their box, their icon slot and their 8px rhythm, so the rows
+    // line up on a grid instead of each carrying its own padding. What
+    // distinguishes them is the affordance, not the box: a doorway ends in ›,
+    // a fact does not.
+    + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:7px;width:100%;margin-top:8px;padding:7px 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{flex:0 0 16px;text-align:center;font-size:12px;line-height:1}'
+    // Doors: hover, focus ring, and a chevron that leans in — the same › the
+    // meals row uses, which the pack row was missing while being just as
+    // tappable (two identical-looking rows, one of them a doorway).
+    + '.ht-meals,.ht-pack-status{cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    + '.ht-meals-txt,.ht-pack-status-txt{min-width:0;flex:1}'
+    + '.ht-meals-chev,.ht-pack-chev{flex:0 0 auto;font-size:13px;line-height:1;opacity:.7;transition:transform .15s ease,opacity .15s ease}'
+    + '.ht-meals:hover .ht-meals-chev,.ht-pack-status:hover .ht-pack-chev{transform:translateX(2px);opacity:1}'
     + '.ht-pack-status:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
     + '.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.ht-pack-status .ht-pack-ico{font-size:12px;line-height:1;flex:0 0 auto}'
-    + '.ht-pack-status-txt{min-width:0}'
     + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.ht-pack-status.is-missing{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
-    + '.ht-intensity:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35);transform:translateY(-1px)}'
-    + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite}'
-    + '.ht-intensity:hover .ht-intensity-dot{animation:htDotPulse 1.2s ease-in-out infinite;box-shadow:0 0 14px currentColor}'
-    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:10px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
-    + '.htw-consumption-row{display:flex;align-items:center;gap:6px;width:100%;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+    + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite;flex:0 0 auto}'
+    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-txt{flex:1;min-width:0}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
+    // The consumption line stays a FACT: same box as the doors, no chevron
+    // and no hover, because there is nothing behind it to open.
+    + '.htw-consumption-row{cursor:default}'
     + '.htw-consumption-row--summary{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
-    + '.htw-consume-ico{font-size:12px;line-height:1;flex:0 0 auto}'
     + '.htw-consume-count{min-width:0;flex:1}'
-    + '.htw-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);font:700 9px/1.3 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.4px}'
+    // The briefing targets pill closes the card in that phase (there are no
+    // pack/consumption rows there), so it takes the same 8px step as those rows
+    // — inline-flex in a block flow had it sitting flush under the caption.
+    + '.htw-chip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);font:700 9px/1.3 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.4px}'
     + '.htw-chip--target{background:rgba(56,189,248,0.08);border-color:rgba(56,189,248,0.2);color:#7dd3fc}'
     + '.htw-btn--quiet{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:none;border:1px solid rgba(255,255,255,0.12);color:var(--accent,#06b6d4);font:700 9px/1.3 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
     + '.htw-btn--quiet:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
@@ -161,14 +186,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // was missing entirely — the card stated the water target and the fuel
     // target, while the meals the user had actually chosen (the panel's
     // headline) were invisible here. A BUTTON, because it is the doorway to the
-    // panel where those meals live; its shape is the pack status line's, so the
-    // two facts read as peers.
-    + '.ht-meals{display:flex;align-items:center;gap:6px;width:100%;margin-top:9px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    // panel where those meals live; its box comes from the shared row rule, so
+    // the two doorways read as peers.
     + '.ht-meals:hover{background:rgba(251,146,60,0.1);border-color:rgba(251,146,60,0.36)}'
     + '.ht-meals:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.ht-meals-ico{font-size:12px;line-height:1;flex:0 0 auto}'
-    + '.ht-meals-txt{min-width:0;flex:1}'
-    + '.ht-meals-chev{flex:0 0 auto;font-size:13px;opacity:0.7}'
     + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.ht-meals.is-empty{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
     + '@media (pointer:coarse){.ht-meals{min-height:44px}}'
@@ -177,7 +198,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
     + '@keyframes ht-fuel-fill{from{width:0}to{width:var(--ht-fuel-pct)}}'
     + '@media (max-width:360px){.ht-visual{grid-template-columns:92px minmax(0,1fr);gap:10px}.ht-water-orb{width:88px;height:88px}.ht-amt{font-size:22px}.ht-fuel-value{font-size:16px}}'
-    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before,.ht-fuel-fill{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-fuel-fill{width:var(--ht-fuel-pct)}}';
+    // Reduced motion: the water and fuel fills stop, and so does the scenario
+    // dot's endless pulse and the chevrons' lean-in (both are decoration, and
+    // the dot was the one looping animation no rule switched off).
+    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before,.ht-fuel-fill,.ht-intensity-dot{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-fuel-fill{width:var(--ht-fuel-pct)}.ht-meals-chev,.ht-pack-chev{transition:none;transform:none}}';
 
   // Canonical escape helper (matches the sibling widgets' module-scope
   // `_esc` pattern — the widget interpolates user/draft-derived strings
@@ -219,6 +243,34 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       } catch (_) { /* fall through to the historical pair */ }
     }
     return { amount: _fmtNum(Math.round(n * 10) / 10), unit: 'L' };
+  }
+
+  /**
+   * A PACE (litres per hour) as text, through the same formatter the volumes
+   * use — with the same precision rules (two decimals under a litre, one
+   * above) and the same locale decimal separator.
+   *
+   * The card printed its litres formatted and its rate raw (`toFixed(2)`), so
+   * one line read "0,50 L · 0.13 L/h" in a comma-decimal locale: two numbers,
+   * two styles, one sentence. The rate is a volume per hour, not a volume, so
+   * it is built from the formatter's parts rather than from `formatVolume`'s
+   * one-string output (which would end in "L" — a different unit).
+   */
+  function _rateText(rate) {
+    var n = Number(rate);
+    if (!isFinite(n) || n <= 0) return '--';
+    var U = (typeof window !== 'undefined') ? window.Units : null;
+    if (U && typeof U.formatVolume === 'function') {
+      try {
+        var amount = U.formatVolume(n, { inLitres: true, noUnit: true, decimals: 2 });
+        var unit = U.formatVolume(n, { inLitres: true }).replace(/^[\d.,\s]+/, '').trim() || 'L';
+        if (amount) return amount + ' ' + unit + '/h';
+      } catch (_) { /* fall through to the fixed pair */ }
+    }
+    // No formatter (partial boot, Node suites): two decimals, which is the
+    // pace's own precision. A pace is not a volume, so it must not inherit the
+    // volume fallback's rounding to a tenth (0.42 L/h became "0.4 L/h").
+    return n.toFixed(2) + ' L/h';
   }
 
   /** A volume as ONE string (for a title / aria-label). */
@@ -471,7 +523,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var actLabel = _t('widget.hydration.activity.' + scenObj.activity, act.label || 'Activity');
     var label = (act.icon ? act.icon + ' ' : '') + actLabel
       + (scenObj.duration ? ' · ' + scenObj.duration + 'h' : '')
-      + ' · ' + rate.toFixed(2) + ' L/h';
+      + ' · ' + _rateText(rate);
     return {
       water: water,
       // The same litres, through the ONE unit formatter (amount+unit for the
@@ -541,10 +593,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // Same label the full planner's pack CTA uses — one doorway, one name.
     var openLabel = _t('widget.hydration.packOpenPackAria', 'Open the Gear Pack');
     var openAria = openLabel + ' — ' + txt;
+    // The › the meals row carries: the two lines are the same kind of thing (a
+    // doorway), and only one of them used to look like it.
     return '<button type="button" class="ht-pack-status' + cls + '" data-ht-pack-link="1"'
       + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(openAria) + '">'
       + '<span class="ht-pack-ico" aria-hidden="true">🎒</span>'
       + '<span class="ht-pack-status-txt">' + _esc(txt) + '</span>'
+      + '<span class="ht-pack-chev" aria-hidden="true">›</span>'
       + '</button>';
   }
 
@@ -777,22 +832,26 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var fuelPct = Math.min(100, Math.max(0, Math.round((nData.cals / 4000) * 100)));
 
     // Collapsed (mini) headline: the two numbers a hiker scans for at a
-    // glance — total water to carry and the per-hour pace. The calorie
-    // total + activity/context move to the sub line so the rate (L/h) is
-    // always visible, even in the daily-heuristic mode where the label
-    // would otherwise omit it.
-    // The headline litres are the SAME formatted amount the orb states below
-    // (`hData.vol`): the raw number printed "4.4 L" over an orb reading "4,4 L"
-    // in a comma-decimal locale, so the collapsed and open states disagreed
-    // about one figure.
-    var rateTxt = (Number(hData.rate) || 0).toFixed(2) + ' L/h';
-    var miniName = hData.vol.amount + ' ' + hData.vol.unit + ' · ' + rateTxt;
+    // glance — total water to carry and the per-hour pace. The headline is the
+    // VOLUME (the same formatted pair the orb states, so the collapsed and open
+    // cards can never spell one figure two ways); the line beside it is the
+    // pace plus the scenario the pace came from. It used to be a bare `{n}%`
+    // fed by the orb's decorative fill, so the biggest thing on the collapsed
+    // card was a number with no scale.
+    var rateTxt = _rateText(hData.rate);
     var labelTxt = hData.label;
-    if (scen) {
-      // The scenario label embeds the pace ("· 0.20 L/h"); the headline
-      // already shows it, so drop it from the sub to avoid a duplicate.
-      labelTxt = String(labelTxt).replace(/ · \d+\.\d{2} L\/h$/, '');
+    if (scen && rateTxt) {
+      // The scenario label embeds the pace; the line beside the headline states
+      // it (formatted) already, so drop the copy the label carries — matched by
+      // BUILDING the same text rather than by a digit pattern, so a pace that
+      // renders with one decimal (1.2 L/h) dedupes exactly like one with two.
+      labelTxt = String(labelTxt).replace(' · ' + rateTxt, '');
     }
+    // The collapsed line is the pace FIRST and then the scenario or weather it
+    // was derived from — the same order the open card's caption uses, and the
+    // only place either appears while the card is collapsed (the sub line is
+    // hidden in that state).
+    var miniName = rateTxt + (labelTxt ? ' · ' + labelTxt : '');
     // Electrolyte tabs: the widget's own promise is "water target,
     // electrolytes, and calorie estimate" — the tabs were computed but
     // never rendered. Surface them in the collapsed card so the mini
@@ -813,7 +872,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var miniSub = nData.cals.toLocaleString() + ' kcal'
       + lytesTxt
       + mealsTxt
-      + ' · ' + _esc(labelTxt)
       + (scenTotals
         ? ' · ' + _t('widget.hydration.compactTotal', 'total')
         : (scen ? ' · ' + _t('widget.hydration.perDay', 'per day') : ' · est. nutrition'));
@@ -821,21 +879,21 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-row">'
         + '<span class="mp-ico" aria-hidden="true">💧</span>'
-        + '<span class="ht-mini-pct">' + waterPct + '%</span>'
+        + '<span class="ht-mini-fig">'
+          + '<span class="ht-mini-fig-num">' + _esc(hData.vol.amount) + '</span>'
+          + '<span class="ht-mini-fig-unit">' + _esc(hData.vol.unit) + '</span>'
+        + '</span>'
         + '<div class="ht-mini-info">'
-          + '<span class="ht-mini-label">' + miniName + '</span>'
+          + '<span class="ht-mini-label">' + _esc(miniName) + '</span>'
           + '<span class="ht-mini-sub">' + miniSub + '</span>'
         + '</div>'
-      + '</div>'
-      + '<div class="ht-mini-bar" aria-hidden="true">'
-        + '<div class="ht-mini-bar-fill" style="width:' + waterPct + '%"></div>'
       + '</div>'
     + '</div>';
 
     var bodyHtml = '<div class="ht-body">'
       + '<div class="ht-visual" role="img" aria-label="' + _esc(scenTotals
-          ? _t('widget.hydration.tripWaterAria', 'Trip water {water} liters total ({rate} L/h) and fuel {cals} calories')
-            .replace('{water}', hData.water).replace('{rate}', hData.rate.toFixed(2)).replace('{cals}', nData.cals)
+          ? _t('widget.hydration.tripWaterAria', 'Trip water {water} liters total ({rate}) and fuel {cals} calories')
+            .replace('{water}', hData.water).replace('{rate}', _rateText(hData.rate)).replace('{cals}', nData.cals)
           : _t('widget.hydration.waterTargetAria', 'Water target {water} liters and fuel target {cals} calories')
             .replace('{water}', hData.water).replace('{cals}', nData.cals)) + '">'
         + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
@@ -980,9 +1038,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     '</div>';
   }
 
-  // Mini bar shimmer + pct pulse: wire after the template is in the DOM
-  // so the class application is visible on first render.
-  _wireMiniAnimations(slotEl);
   }
 
   // Open the FULL hydration planner in the right inspector. Canonical route
@@ -1080,16 +1135,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('GearPack');
       } catch (_) { /* no pack surface on this screen */ }
     });
-  }
-
-  function _wireMiniAnimations(slotEl) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    try {
-      var barFill = slotEl.querySelector('.ht-mini-bar-fill');
-      if (barFill && barFill.classList) barFill.classList.add('htt-light');
-      var pctEl = slotEl.querySelector('.ht-mini-pct');
-      if (pctEl && pctEl.classList) pctEl.classList.add('htt-rm');
-    } catch (_) { /* best-effort */ }
   }
 
   function _clearTrackerFullTap(slotEl) {
