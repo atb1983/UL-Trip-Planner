@@ -1000,8 +1000,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.gearPackAllTitle': 'Pack all {n} remaining',
     'panel.hydrationNutrition.gearUnpackAllTitle': 'Unpack all {n} packed',
     'panel.hydrationNutrition.gearFootBasket': '{owned} of {total} in the basket ({pct}%)',
-    'panel.hydrationNutrition.gearFootLeft': '{n} left to pack',
-    'panel.hydrationNutrition.gearFootAllPacked': 'Everything is packed',
     'panel.hydrationNutrition.gearEmptyTitle': 'Add gear in Edit Pack to pack a list first',
     'panel.hydrationNutrition.gearConfirm': 'Confirm gear packed ({packed}/{total})',
     // The same action named for the Meals tab, where it closes the food as well
@@ -9197,8 +9195,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.gearPackAllTitle': 'Empacar lo que falta ({n})',
     'panel.hydrationNutrition.gearUnpackAllTitle': 'Desempacar {n} de la mochila',
     'panel.hydrationNutrition.gearFootBasket': '{owned} de {total} en la cesta ({pct}%)',
-    'panel.hydrationNutrition.gearFootLeft': '{n} por empacar',
-    'panel.hydrationNutrition.gearFootAllPacked': 'Todo está empacado',
     'panel.hydrationNutrition.gearEmptyTitle': 'Añade equipo en Editar mochila para empacar una lista',
     'panel.hydrationNutrition.gearConfirm': 'Confirmar equipo empacado ({packed}/{total})',
     'panel.hydrationNutrition.gearConfirmMeals': 'Confirmar comidas y equipo ({packed}/{total})',
