@@ -815,7 +815,12 @@ export class InspectorSlot {
         wantsFoot = !!(reg && reg.footer);
       } catch (_) { wantsFoot = false; }
       footEl.innerHTML = '';
-      if (wantsFoot) {
+      // The HNP meal planner owns this strip on the Active Trip sheet, but on
+      // the dashboard the sheet has no room for it — keep the strip hidden
+      // there so the dashboard's own chrome owns the bottom edge (user request).
+      const hideFoot = wantsFoot && panelId === 'hydration-and-nutrition' &&
+        !!(window.globalShellMode && window.globalShellMode.currentMode === 'dashboard');
+      if (wantsFoot && !hideFoot) {
         footEl.hidden = false;
         panelProps = Object.assign({}, (props && typeof props === 'object') ? props : {});
         panelProps.footerEl = footEl;
