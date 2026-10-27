@@ -506,7 +506,13 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    that mode has no notes yet instead of an empty block. */
 .hnp-details-prep.is-cook .hnp-details-label{color:#fcd34d}
 .hnp-details-clean.is-cold .hnp-details-label{color:#7dd3fc}
-.hnp-details-guidance--empty{color:var(--text-tertiary,#64748b);font-style:italic}
+/* The mode's guidance is a CARD, like the ingredient and method blocks above it
+   (same padding/radius as their `li`s), so the pane reads as one document
+   instead of two styled lists followed by a bare paragraph. Tinted by the mode
+   its heading names: amber while cooking, cyan while cold-soaking. Both classes
+   had NO rule at all, which is why this block rendered as unstyled prose. */
+.hnp-details-prep-text,.hnp-details-clean-text{padding:8px 10px;border-radius:8px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.22);color:var(--text-primary,#f8fafc);font-size:11.5px;line-height:1.5}
+.hnp-details-clean-text{background:rgba(56,189,248,.07);border-color:rgba(56,189,248,.22)}
 .hnp-more{position:relative;display:flex;flex:0 0 auto}
 .hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px;padding-left:8px}
 .hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
