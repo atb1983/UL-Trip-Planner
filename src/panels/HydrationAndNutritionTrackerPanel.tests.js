@@ -6924,5 +6924,68 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and a mode with no notes is styled as the placeholder it is');
   });
 
+  // == The Meals tab measures each meal time, like the consumption lanes =====
+  tester.group('each meal time measures its own target, in the consumption lanes style', (t) => {
+    // The consumption tab reads as four lanes, each with its own count and rule;
+    // the Meals tab had three uppercase lines and no measure at all. Every meal
+    // time now carries a glyph, its target as a chip and a rule for how much of
+    // that target the trip already covers (user request: "the consumption tab
+    // is much more beautiful than the other tabs ... using the same checkbox
+    // components, tints etc").
+    const BFAST = { id: 'bf1', name: 'Porridge in a cup', icon: '🥤', grams: 120, kcal: 450 };
+    const BFAST2 = { id: 'bf2', name: 'Muesli', icon: '🥣', grams: 150, kcal: 520 };
+    const TRAIL = { id: 'tr1', name: 'Trail mix', icon: '🥜', grams: 80, kcal: 400 };
+    const GEL = { id: 'sn1', name: 'Energy gel', icon: '🍬', grams: 40 };
+    const plan = {
+      days: 3,
+      kcalPerDay: 2200,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [
+        { key: 'breakfast', kcalTarget: 700, ideas: [
+          { meal: BFAST, fit: 'spot', servings: 1, kcalTotal: 450, needsFuel: false },
+          { meal: BFAST2, fit: 'close', servings: 1, kcalTotal: 520, needsFuel: false }] },
+        { key: 'trail', kcalTarget: 900, ideas: [
+          { meal: BFAST2, fit: 'close', servings: 1, kcalTotal: 520, needsFuel: false },
+          { meal: TRAIL, fit: 'spot', servings: 1, kcalTotal: 400, needsFuel: false }] },
+        { key: 'snack', kcalTarget: 300, ideas: [
+          { meal: GEL, fit: 'spot', servings: 1, kcalTotal: 100, needsFuel: false }] },
+        { key: 'dinner', kcalTarget: 0, ideas: [] },
+      ],
+    };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          listLibrary() { return [BFAST, BFAST2, TRAIL, GEL]; },
+          getSelection() { return { bf1: 1, bf2: 1 }; },
+        }),
+        MealPlanner: mkMealPlanner(() => plan),
+        HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    const html = api.getContent();
+    t.assert(html.includes('hnp-slot-ico'), 'a meal time opens with its own glyph');
+    t.assert(html.includes('970 of 700 kcal picked for Breakfast'),
+      'and states how much of its target the picks cover (one 450 + one 520 kcal serving of 700)');
+    t.assert(html.includes('class="hnp-slot-track is-full" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-label="970 of 700 kcal picked for Breakfast"'),
+      'as a real progressbar, clamped to 100 when the picks overshoot the target');
+    // One meal offered by TWO meal times is counted ONCE: the muesli pick landed
+    // in breakfast, so trail must not charge the same calories again (without the
+    // dedup this reads "520 of 900", giving the day the meal twice).
+    t.assert(html.includes('0 of 900 kcal picked for On the trail'),
+      'a pick already counted in an earlier meal time is not charged twice');
+    // No kcal figure on the meal, or no target to measure against: no bar at all
+    // rather than a number nobody can stand behind.
+    t.assert(!html.includes('kcal picked for Snack'),
+      'a meal time whose meals carry no kcal figure gets no bar');
+    t.assert(!html.includes('kcal picked for Dinner'),
+      'and neither does a meal time with no target');
+    const slotCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    t.assert(slotCss.includes('.hnp-slot-track{') && slotCss.includes('.hnp-slot-track.is-full .hnp-slot-track-fill'),
+      'the lane is the consumption rule, with its own short-of-target and reached tints');
+    t.assert(slotCss.includes('.hnp-slot-target{') && slotCss.includes('border-radius:999px'),
+      'and the target wears the chip shape the consumption count wears');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

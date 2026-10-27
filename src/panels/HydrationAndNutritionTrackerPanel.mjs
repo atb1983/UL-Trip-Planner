@@ -3534,6 +3534,15 @@
       trail: _t('panel.hydrationNutrition.slotTrail', 'On the trail'),
       dinner: _t('panel.hydrationNutrition.slotDinner', 'Dinner')
     };
+    // Each meal time wears a glyph, the way each consumption category does:
+    // "breakfast / on the trail / dinner" as three uppercase lines was the one
+    // place in the panel where a section had no picture at all.
+    var slotIcons = { breakfast: '🍳', trail: '🥜', dinner: '🍲' };
+    // Picked meals are counted ONCE, in the FIRST meal time that offers them.
+    // The planner may rank the same meal under two slots (a trail mix in 'trail'
+    // and in 'snack'), and counting it in both would print a day's calories
+    // twice — the bar has to be a measure, not a guess.
+    var countedPicks = {};
     var fitNames = {
       spot: _t('panel.hydrationNutrition.fitSpot', 'on target'),
       close: _t('panel.hydrationNutrition.fitClose', 'close'),
@@ -3622,14 +3631,46 @@
           _esc(_t('panel.hydrationNutrition.addBestShort', 'Add best')) +
           '</button>';
       }
+      // How much of this meal time's target the TRIP already covers, in the same
+      // per-serving × picked-servings basis the picks card and the rows state.
+      // Derived from the slot's own idea list (not the filtered one), so typing
+      // in the search box cannot make the bar move — it measures the plan, not
+      // the view.
+      var slotPicked = 0;
+      var slotHasKcal = false;
+      var slotIdeas = slot.ideas || [];
+      for (var si = 0; si < slotIdeas.length; si++) {
+        var slotMeal = slotIdeas[si] && slotIdeas[si].meal;
+        if (!slotMeal) continue;
+        var slotKcal = Number(slotMeal.kcal) || 0;
+        if (slotKcal > 0) slotHasKcal = true;
+        if (countedPicks[slotMeal.id]) continue;
+        var slotServings = Number((chosen || {})[slotMeal.id]) || 0;
+        if (slotServings <= 0 || slotKcal <= 0) continue;
+        countedPicks[slotMeal.id] = true;
+        slotPicked += slotKcal * slotServings;
+      }
+      var slotPct = (slot.kcalTarget > 0 && slotPicked > 0)
+        ? Math.min(100, Math.round((slotPicked / slot.kcalTarget) * 100)) : 0;
+      var slotTrack = (slot.kcalTarget > 0 && slotHasKcal)
+        ? '<div class="hnp-slot-track' + (slotPicked >= slot.kcalTarget ? ' is-full' : '') + '"' +
+            ' role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + slotPct + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.slotPickedAria', '{picked} of {target} kcal picked for {slot}')
+              .replace('{picked}', String(Math.round(slotPicked)))
+              .replace('{target}', String(slot.kcalTarget))
+              .replace('{slot}', String(slotNames[slot.key] || slot.key))) + '">' +
+            '<span class="hnp-slot-track-fill" style="width:' + slotPct + '%"></span>' +
+          '</div>'
+        : '';
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
+        '<span class="hnp-slot-ico" aria-hidden="true">' + _esc(slotIcons[slot.key] || '🍽️') + '</span>' +
         '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
         // No target to print when nothing computed one (the fallback list for a
         // planner that failed): "≈0 kcal" would be a target, and a wrong one.
         (slot.kcalTarget > 0
           ? '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span>'
           : '') +
-        addBest + '</div>';
+        addBest + '</div>' + slotTrack;
       if (!ideas.length) {
         // Name the filter that emptied the slot. "Nothing in your library for
         // this slot yet" is wrong when the library HAS meals and the source
