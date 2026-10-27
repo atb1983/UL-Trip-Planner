@@ -1859,7 +1859,7 @@
         '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
       '</div>' +
       '<div class="hnp-hero-body">' +
-        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '</div>' +
+        '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition - Meals Planner')) + '</div>' +
         (sub ? '<div class="hnp-hero-sub">' + _esc(sub) + '</div>' : '') +
         // The four numbers are the PLAN's RECOMMENDATION, not a record of what
         // is packed (user request: "we need to have some prefix saying
@@ -1867,8 +1867,7 @@
         // out when the engine has no scenario to recommend from — a label over
         // four dashes would claim a recommendation nobody computed.
         (scen
-          ? '<div class="hnp-hero-stats-label">' + _esc(_t('panel.hydrationNutrition.recommendation', 'Recommendation')) + '</div>' +
-            '<div class="hnp-hero-totals-caption">' + _esc(_t('panel.hydrationNutrition.totalsCaption', 'Trip totals · all people + pets')) + '</div>'
+          ? '<div class="hnp-hero-stats-label">' + _esc(_t('panel.hydrationNutrition.recommendation', 'Recommendation')) + ' · ' + _esc(_t('panel.hydrationNutrition.totalsCaption', 'Trip totals · all people + pets')) + '</div>'
           : '') +
         '<div class="hnp-hero-stats">' +
           _heroStat('💧', water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
