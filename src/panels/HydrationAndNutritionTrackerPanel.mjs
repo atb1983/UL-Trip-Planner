@@ -1660,11 +1660,11 @@
     } catch (_) { cleanupText = ''; }
     if (!cleanupText && meal.cleanupNotes) cleanupText = String(meal.cleanupNotes || '');
     if (!cleanupText && meal.cleanNotes) cleanupText = String(meal.cleanNotes || '');
-    if (prepText) {
-      body += '<div class="hnp-details-block hnp-details-prep"><div class="hnp-details-label">' +
-        _esc(_t('panel.hydrationNutrition.prep', 'Prep')) + '</div><div class="hnp-details-prep-text">' +
-        _esc(prepText).replace(/\n/g, '<br>') + '</div></div>';
-    }
+    // Cook mode defaults to ON for hot meals, OFF for cold-soak meals; the
+    // toggle lets the reader override it per meal. Prep shows in cook mode,
+    // cleanup in cold-soak mode — one set of guidance at a time.
+    var cookOn = _cookMode[meal.id];
+    if (cookOn === undefined) cookOn = meal.kind === 'hot';
     var detailStock = _mealPantry(meal, _pantryNow());
     var detailPantry = detailStock.total > 0
       ? '<span class="hnp-idea-pantry ' + (detailStock.missing === 0 ? 'is-ready' : 'is-short') + '">' +
@@ -1749,7 +1749,15 @@
         _esc(_t('panel.hydrationNutrition.steps', 'How')) + '</div><ol>' +
         steps.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ol></div>';
     }
-    if (cleanupText) {
+    // Cook mode: prep guidance when cooking, clean-up guidance when cold-soaking.
+    // One set of guidance at a time, so the reader isn't handed two sets of
+    // instructions for a meal they only make one way.
+    if (cookOn && prepText) {
+      body += '<div class="hnp-details-block hnp-details-prep"><div class="hnp-details-label">' +
+        _esc(_t('panel.hydrationNutrition.prep', 'Prep')) + '</div><div class="hnp-details-prep-text">' +
+        _esc(prepText).replace(/\n/g, '<br>') + '</div></div>';
+    }
+    if (!cookOn && cleanupText) {
       body += '<div class="hnp-details-block hnp-details-clean"><div class="hnp-details-label">' +
         _esc(_t('panel.hydrationNutrition.clean', 'Clean-up')) + '</div><div class="hnp-details-clean-text">' +
         _esc(cleanupText).replace(/\n/g, '<br>') + '</div></div>';
