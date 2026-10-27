@@ -135,9 +135,21 @@
 @media (prefers-reduced-motion:reduce){.hnp-card-chevron{transition:none}.hnp-card-toggle{transition:none}}
 .hnp-slot{margin-top:9px}
 .hnp-slot:first-of-type{margin-top:0}
-.hnp-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.hnp-slot-name{font-size:10px;font-weight:850;letter-spacing:.9px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}
-.hnp-slot-target{font:800 11px Sora,Inter,sans-serif;color:#fbbf24;margin-left:auto}
+.hnp-slot-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.hnp-slot-ico{flex:0 0 auto;font-size:12px;line-height:1}
+.hnp-slot-name{flex:1;min-width:0;font-size:10px;font-weight:850;letter-spacing:.9px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}
+/* The target is the meal-time lane's own figure, in the same pill the
+   consumption groups' count wears — the Meals tab had it as loose amber text,
+   which was the one section header in the panel with no chip at all. */
+.hnp-slot-target{flex:0 0 auto;padding:2px 8px;border-radius:999px;border:1px solid rgba(251,191,36,.28);background:rgba(251,191,36,.12);color:#fcd34d;font:800 10px/1.5 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Every meal time measures itself against its own target, exactly like a
+   consumption lane: same track, same fill, amber while short and green once the
+   picks reach it (the accessible name carries the two figures, so the bar is
+   never colour-only). */
+.hnp-slot-track{height:4px;margin:-2px 0 8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.hnp-slot-track-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#fbbf24,#38bdf8);transition:width .3s ease}
+.hnp-slot-track.is-full .hnp-slot-track-fill{background:linear-gradient(90deg,#34d399,#a3e635)}
+@media (prefers-reduced-motion:reduce){.hnp-slot-track-fill{transition:none}}
 /* minmax(0,1fr), not a bare grid: an `auto` track never shrinks below its
    item's MIN-content, so a long meal name sized the track (MEASURED: 390.5px
    track in a 292px card) and the row overflowed the panel. */
