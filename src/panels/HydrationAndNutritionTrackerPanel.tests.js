@@ -1237,11 +1237,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   t.assert(/min-width:0/.test(rule('hnp-idea')), 'and a long name cannot widen the row');
   t.assert(/width:100%;margin:0/.test(css.replace(/\s+/g, '')) || /\.hnp-foot>\.panel-open-full-btn\{[^}]*margin:0/.test(css),
     'the footer CTA fits its own container instead of the shared margins');
-  // The details pane's footer is ONE row: [Pin/Unpin] [⋯] [Add to this trip].
-  // The grid it used to be put the primary action on a row of its own, so a
-  // three-button footer was split in two and the forward action sat low.
-  t.assert(/display:flex/.test(rule('hnp-details-acts')) && /flex-wrap:nowrap/.test(rule('hnp-details-acts')),
-    'the details actions share a single row');
+  // The details pane's actions are TWO rows by design (user request: "perhaps 2
+  // lines"): the meal's own switches (pin, cook mode) on a quiet line, then the
+  // forward action with the pane's ⋯. One four-control row made the primary
+  // action read as the third of four equal pills.
+  t.assert(/display:flex/.test(rule('hnp-details-acts')) && /flex-direction:column/.test(rule('hnp-details-acts'))
+    && /flex-wrap:nowrap/.test(rule('hnp-details-acts')),
+    'the details actions stack as a switches row plus an action row (got ' + rule('hnp-details-acts') + ')');
+  t.assert(/\.hnp-details-acts-row\{[^}]*display:flex/.test(css)
+    && /\.hnp-details-acts-row--main \.hnp-btn--primary\{flex:1 1 auto/.test(css),
+    'and the forward action takes the room its own row has');
   t.assert(!/grid-column/.test(rule('hnp-details-acts')),
     'and the primary action is not pushed onto a row of its own');
   // The two trip actions sit in the "On this trip" card, in one footer row:
@@ -1303,14 +1308,15 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // themselves, so the card's total height is the reference — not the name line,
   // which put them above the card's own middle once the facts line existed.
   t.assert(/align-items:center/.test(rule('hnp-idea-row')), 'the row centers its grid items');
-  // CHECKBOX + MEAL EMOJI + CART are ONE left group: all on the name row, so
-  // they share its vertical centre instead of the checkbox centring on the
-  // whole card while the two glyphs centre on line 1 (user: "the first emojis
+  // CHECKBOX + MEAL EMOJI + CART are ONE left group, and they centre against
+  // the same TWO-LINE card the row's controls do (user: "the first emojis
   // (checkbox, food emoji, shopping cart) should be in the same line and
-  // vertically centered").
+  // vertically centered"). The group first shared line 1; once the facts line
+  // became the row's own second line, spanning both rows and centring is what
+  // keeps the box and the glyphs on the card's middle instead of above it.
   ['hnp-idea-pick', 'hnp-idea-ico', 'hnp-idea-cart'].forEach((sel) => {
-    t.assert(/grid-row:1(;|$)/.test(rule(sel)) && /align-self:(stretch|center)/.test(rule(sel)),
-      sel + ' sits on the name row with the rest of the left group (got ' + rule(sel) + ')');
+    t.assert(/grid-row:1 \/ span 2/.test(rule(sel)) && /align-self:(stretch|center)/.test(rule(sel)),
+      sel + ' centers against the two-line row with the rest of the left group (got ' + rule(sel) + ')');
   });
   // The cart is not pinned flush to its neighbours (user request: "add some
   // left and right padding"): the grid gap is 1px, so the glyph's own inset is
@@ -1338,10 +1344,10 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // request: "the (+) and ... button could have the same height") and match the
   // fit badge they sit beside. The ⋯ keeps its 44px wrapper as the hit area,
   // and the select strip across the copy column carries the row's reach.
-  t.assert(/height:22px/.test(rule('hnp-idea-add')),
-    'the quick-add matches the fit badge’s 22px height (got ' + rule('hnp-idea-add') + ')');
-  t.assert(/\.hnp-idea-more \.hnp-more-toggle\{[^}]*height:22px/.test(css),
-    'and the ⋯ button is the same 22px high');
+  t.assert(/height:26px/.test(rule('hnp-idea-add')),
+    'the quick-add matches the fit badge’s 26px height (got ' + rule('hnp-idea-add') + ')');
+  t.assert(/\.hnp-idea-more \.hnp-more-toggle\{[^}]*height:26px/.test(css),
+    'and the ⋯ button is the same 26px high');
   t.assert(/height:100%/.test(rule('hnp-idea-more')) && /min-height:34px/.test(rule('hnp-idea-more')),
     'while the ⋯ wrapper fills the row without dictating its height');
   t.assert(/gap:1px/.test(rule('hnp-idea-row')) && /gap:2px/.test(rule('hnp-idea-copy')),
@@ -6481,9 +6487,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const at = mountWith({});
     t.assert(at.html.indexOf('class="hnp-gear-foot"') !== -1,
       'the Active Trip planner carries the gear foot');
-    t.assert(at.html.indexOf('0 of 17 Packed (0%)') !== -1,
+    t.assert(at.html.indexOf('0 of 17 packed (0%)') !== -1,
       'the status states the packable pair, not the gear universe (got '
         + (at.html.match(/hnp-gf-status[^>]*>[\s\S]{0,90}/) || [''])[0] + ')');
+    t.assert(at.html.indexOf('hnp-gf-summary') === -1,
+      'and no second statement of the same pair — the badges and the confirm already carry it');
     t.assert(/data-hnp-gear-pack-all title="Pack all 17 remaining"/.test(at.html),
       'Pack All names how many rows it would write');
     t.assert(/data-hnp-gear-unpack-all disabled aria-disabled="true"/.test(at.html),
@@ -6511,8 +6519,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/data-hnp-gear-pack-all disabled/.test(done.html),
       'and Pack All stands down because there is nothing left');
     t.assert(/class="hnp-gf-confirm is-done" data-hnp-gear-confirm aria-pressed="true"/.test(done.html)
-      && done.html.indexOf('17 of 17 Packed (100%)') !== -1,
+      && done.html.indexOf('17 of 17 packed (100%)') !== -1,
       'the confirmed pack states itself once, in both the button and the bar');
+    t.assert(done.html.indexOf('hnp-gf-summary') === -1,
+      'and a finished pack adds no sentence either — the state row and the bar say it');
     clickAttr(done.slot, '[data-hnp-gear-unpack-all]', 'data-hnp-gear-unpack-all', '');
     t.assert(done.calls.indexOf('unpackAll') !== -1,
       'Unpack All calls the pack\u2019s `unpackAll` seam (one list, both directions)');
@@ -6577,6 +6587,290 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'with the bar taking the slack and the three buttons sized to their labels');
     t.assert(!/\.hnp-gf-top\{[^}]*flex-direction/.test(oneRow) && /\.hnp-gf-top\{display:contents\}/.test(oneRow),
       'and the status joins that row instead of nesting a row of its own');
+  });
+
+  // ══ The tab heroes: ONE frame, and the ring the Consumption tab needed ════
+  tester.group('the three tab heroes share one frame, and Consumption is styled', (t) => {
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+      '-' + String(d.getDate()).padStart(2, '0');
+    const todayISO = iso(new Date());
+    const storage = withTrip();
+    storage['td_hnp_consumption_state'] = JSON.stringify({ [todayISO]: {} });
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
+    ];
+    const scenario = Object.assign(scenarioBridge(), {
+      deriveHydrationRows() { return ROWS.slice(); },
+    });
+    const { api } = loadPanel({
+      storage,
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    const html = api.getContent();
+    const sliceOf = (tab, next) => {
+      const a = html.indexOf('data-hnp-hero-tab="' + tab + '"');
+      const b = next ? html.indexOf('data-hnp-hero-tab="' + next + '"') : html.indexOf('class="hnp-body');
+      return (a !== -1 && b > a) ? html.slice(a, b) : '';
+    };
+    const plan = sliceOf('plan', 'shop');
+    const shop = sliceOf('shop', 'consume');
+    const consume = sliceOf('consume', '');
+    t.assert(plan !== '' && shop !== '' && consume !== '', 'all three tab heroes render');
+    [['plan', plan], ['shop', shop], ['consume', consume]].forEach((pair) => {
+      t.assert(pair[1].includes('hnp-hero-ico-img') && pair[1].includes('hnp-hero-title'),
+        'the ' + pair[0] + ' hero opens with the plugin tile and a title');
+      t.assert(pair[1].includes('<div class="hnp-hero-actions">'),
+        'and closes with an actions cluster');
+    });
+    // The Consumption hero states its OWN basis — the day — never the plan's.
+    // The label is "Day N of M" inside the trip's window and the date otherwise.
+    const sub = (consume.match(/hnp-hero-sub">([^<]*)</) || ['', ''])[1];
+    t.assert(sub !== '' && sub.indexOf(' · ') !== -1,
+      'the Consumption hero names the day it is showing (got ' + JSON.stringify(sub) + ')');
+    t.assert(!consume.includes('A guide built on'), 'and not the plan’s kcal sentence');
+    t.assert(sub.indexOf('Guide') === -1, 'the two heroes state two different bases');
+    // The ring, the copy and the actions: the same three parts as the other two,
+    // and the actions are a SIBLING of the body — nested inside it they stacked
+    // under the copy and the tab read as a different component.
+    t.assert(consume.includes('hnp-hero-viz') && consume.includes('hnp-hero-donut')
+      && consume.includes('hnp-hero-donut-val'), 'the ring is the hero’s visual measure');
+    t.assert(consume.includes('hnp-hero-copy') && consume.includes('hnp-hero-count')
+      && consume.includes('hnp-hero-note'), 'with the day count and note beside it');
+    t.assert(consume.includes('</div></div></div><div class="hnp-hero-actions">'),
+      'and the actions are the hero’s own row, not the body’s last child (got '
+        + consume.slice(-140) + ')');
+    // The plan hero's caption is a label plus its basis again — one 50-character
+    // line had stopped reading as a caption.
+    t.assert(plan.includes('hnp-hero-stats-label">Recommendation</div>')
+      && plan.includes('hnp-hero-totals-caption">Trip totals'),
+      'the recommendation caption is a label with its basis under it');
+    // The shop hero's frequent action is PRINT; the CSV export stays behind ⋯.
+    t.assert(shop.includes('data-hnp-export-list-pdf="1"') && !shop.includes('data-hnp-export-list="1"'),
+      'the Shopping hero prints (it used to run the CSV export under the print label)');
+    t.assert(shop.includes('hnp-hero-track') && shop.includes('role="progressbar"'),
+      'and measures the list with the shared bar');
+    const card = shopCardOf(api);
+    t.assert(!card.includes('data-hnp-export-list-pdf'),
+      'the card’s ⋯ no longer offers a second print');
+    t.assert(card.includes('data-hnp-export-list="1"'),
+      'but keeps the CSV export as its occasional action');
+    // CSS: the classes the consumption hero needed actually exist, and the old
+    // in-card hero block is not left behind as dead rules.
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    ['hnp-hero-viz', 'hnp-hero-donut', 'hnp-hero-donut-val', 'hnp-hero-copy', 'hnp-hero-count',
+      'hnp-hero-note', 'hnp-hero-track', 'hnp-hero-fill'].forEach((cls) => {
+      t.assert(cssSrc.includes('.' + cls + '{'), cls + ' has a rule');
+    });
+    t.assert(!cssSrc.includes('.hnp-consume-hero{') && !cssSrc.includes('.hnp-consume-donut{'),
+      'and the retired in-card hero block is gone, not orphaned');
+  });
+
+  /**
+   * A slot whose tab strip and tabpanels are REAL-enough elements: `applyTab`
+   * reads them through `querySelectorAll` and writes `aria-selected` /
+   * `hidden` on them, so a test can switch tabs the way the user does.
+   */
+  function mkTabSlot(names) {
+    const list = names || ['plan'];
+    const root = { innerHTML: '' };
+    const slot = mkSlot();
+    const buttons = list.map((name) => {
+      const attrs = {
+        'data-hnp-tab': name,
+        'aria-selected': name === 'plan' ? 'true' : 'false',
+        tabindex: name === 'plan' ? '0' : '-1',
+      };
+      return {
+        attrs,
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        classList: { toggle() {}, add() {}, remove() {} },
+      };
+    });
+    const panels = list.map((name) => {
+      const attrs = { 'data-hnp-tabpanel': name };
+      return { hidden: name !== 'plan', getAttribute: (k) => attrs[k] || null };
+    });
+    slot.querySelector = function (sel) {
+      if (sel === '[data-hnp]') return root;
+      for (let i = 0; i < buttons.length; i++) {
+        if (sel === '[data-hnp-tab="' + buttons[i].getAttribute('data-hnp-tab') + '"]') return buttons[i];
+      }
+      return null;
+    };
+    slot.querySelectorAll = function (sel) {
+      if (sel === '[data-hnp-tab]') return buttons;
+      if (sel === '[data-hnp-tabpanel]') return panels;
+      return [];
+    };
+    slot.root = root;
+    slot.buttons = buttons;
+    return slot;
+  }
+
+  // ══ The trip journey: plan → shop → pack → log ═══════════════════════════
+  tester.group('the journey states the trip’s four stages, in order', (t) => {
+    const mkGear = () => {
+      const seam = function () { return { packed: 0, total: 17, pct: 0 }; };
+      seam.packableCount = function () { return { total: 17, remaining: 17 }; };
+      seam.confirmState = function () { return { packedComplete: false }; };
+      return seam;
+    };
+    const panelWith = (gear) => loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: gear,
+      },
+    });
+    const html = panelWith(mkGear()).api.getContent();
+    const at = (s) => html.indexOf(s);
+    t.assert(at('hnp-journey') !== -1, 'a planned trip states the flow');
+    t.assert(at('hnp-journey') < at('role="tablist"'), 'and states it ABOVE the tab strip');
+    const iMeals = at('Meals</span>');
+    const iShop = at('Shop</span>');
+    const iPack = at('Pack</span>');
+    const iLog = at('Log</span>');
+    t.assert(iMeals !== -1 && iShop > iMeals && iPack > iShop && iLog > iPack,
+      'the stages read Meals → Shop → Pack → Log (got ' + [iMeals, iShop, iPack, iLog] + ')');
+    // The current stage is the one the reader's tab is on — marked on the STEP
+    // (the attribute is on the button, which precedes the label spans).
+    const iCurrent = at('hnp-jstep is-current');
+    t.assert(iCurrent !== -1 && iCurrent < iMeals,
+      'and the stage the reader is ON is the one marked as current (got ' + iCurrent + ')');
+    t.assert((html.match(/aria-current="step"/g) || []).length === 1,
+      'exactly one stage claims to be the current one');
+    t.assert(html.includes('data-hnp-open-pack="1"') && html.includes('0 of 17 packed'),
+      'Pack is a door into the checklist, carrying the pack’s own pair');
+    // No bridge on the page: the stage is a FACT, not a dead control.
+    const off = panelWith(undefined).api.getContent();
+    const offPackAt = off.indexOf('is-static');
+    t.assert(offPackAt !== -1 && off.includes('Gear pack is off'),
+      'without the pack seam the Pack stage states why it cannot open');
+    t.assert(off.slice(offPackAt, offPackAt + 900).indexOf('data-hnp-open-pack') === -1,
+      'and offers no button for a surface that is not there');
+    // The simulator has no pack and no log to reach.
+    const noTrip = loadPanel({
+      storage: {},
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(), globalIsPluginEnabled() { return true; },
+      },
+    }).api.getContent();
+    t.assert(noTrip.indexOf('hnp-journey') === -1,
+      'the no-trip simulator states no flow — its order ends at the list');
+  });
+
+  // ══ A journey step moves the strip, and the strip measures the TAB ════════
+  tester.group('a journey step switches tab, and the gear strip follows the tab', (t) => {
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+      '-' + String(d.getDate()).padStart(2, '0');
+    const todayISO = iso(new Date());
+    const storage = withTrip();
+    storage['td_hnp_consumption_state'] = JSON.stringify({ [todayISO]: { 'Water Carry 2.8L': true } });
+    const ROWS = [
+      { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
+      { name: 'Food Rations 0.59kg', item: 'Food Rations', weight: 590, _hydKey: 'food', weightType: 'consumable' },
+    ];
+    const scenario = Object.assign(scenarioBridge(), {
+      deriveHydrationRows() { return ROWS.slice(); },
+    });
+    const seam = function () { return { packed: 0, total: 17, pct: 0 }; };
+    seam.packableCount = function () { return { total: 17, remaining: 17 }; };
+    seam.confirmState = function () { return { packedComplete: false }; };
+    const { api } = loadPanel({
+      storage,
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: seam,
+      },
+    });
+    const slot = mkTabSlot(['plan', 'shop', 'consume']);
+    const strip = { _html: '', addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(strip, 'innerHTML', {
+      get() { return strip._html; },
+      set(v) { strip._html = String(v); },
+    });
+    api.mount(slot, { footerEl: strip });
+    t.assert(strip._html.includes('0 of 17 packed'),
+      'on Meals the strip measures the pack (got ' + strip._html.slice(0, 160) + ')');
+    // A step is a shortcut to the same tab, focus going to the strip's button.
+    clickAttr(slot, '[data-hnp-tab-go]', 'data-hnp-tab-go', 'shop');
+    t.assert(slot.buttons[1].getAttribute('aria-selected') === 'true',
+      'clicking the Shop step switches the strip to Shopping');
+    t.assert(strip._html.includes('in the basket'),
+      'and the gear strip states the TAB’s own measure (got ' + strip._html.slice(0, 200) + ')');
+    t.assert(strip._html.includes('hnp-gf-summary">') && strip._html.includes('already owned'),
+      'with what is left to buy beside it');
+    clickAttr(slot, '[data-hnp-tab-go]', 'data-hnp-tab-go', 'consume');
+    // The day is the scenario's two consumable rows PLUS the picked meal.
+    t.assert(strip._html.includes('1 of 3 logged today'),
+      'on Consumption it counts the day instead (got ' + strip._html.slice(0, 200) + ')');
+    t.assert(strip._html.includes('2 still to log'), 'and names the work left in the day');
+    t.assert(strip._html.includes('aria-valuenow="33" aria-label="1 of 3 logged today"'),
+      'the bar carries that same sentence as its accessible name (got '
+        + strip._html.slice(0, 240) + ')');
+    t.assert(strip._html.includes('hnp-gf-sep'),
+      'and the strip separates its state from its actions with a rule');
+  });
+
+  // ══ Cook mode: the switch and the guidance agree, and a press flips ══════
+  tester.group('cook mode flips the mode the pane is actually showing', (t) => {
+    const HOT = {
+      id: 'u_hot', name: 'Miso noodles', slot: 'dinner', kind: 'hot', kcal: 600, grams: 150,
+      icon: '🍜', userOwned: true, prepNotes: 'Boil the water.', cleanupNotes: 'Rinse the pot.',
+    };
+    const inspector = mkInspector();
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          listLibrary() { return [HOT]; },
+          getSelection() { return { u_hot: 1 }; },
+        }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalRightInspector: inspector,
+      },
+    });
+    // A RENDER slot, not a bare one: `refresh()` repaints through
+    // `slotEl.querySelector('[data-hnp]')` and returns early without it, so the
+    // pane's own repaint (the thing under test) would never run.
+    const slot = mkRenderSlot();
+    api.mount(slot);
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+      ? { getAttribute: () => 'u_hot' } : null) } });
+    const first = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+    t.assert(first.includes('hnp-cook-toggle is-on') && first.includes('aria-pressed="true"'),
+      'a hot meal opens with cook mode ON, stated by the switch (got '
+        + (first.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
+    t.assert(first.includes('hnp-details-prep'), 'and the pane shows the prep guidance it goes with');
+    // The press must flip the EFFECTIVE mode: a raw `!_cookMode[id]` was
+    // `true` for a hot meal already cooking, so the first press did nothing.
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-cook-toggle]'
+      ? { getAttribute: () => 'u_hot' } : null) } });
+    const after = inspector.overlay && inspector.overlay.body ? inspector.overlay.body.innerHTML : '';
+    t.assert(after.includes('aria-pressed="false"'),
+      'one press turns cook mode off (got ' + (after.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
+    t.assert(after.includes('hnp-details-clean') && !after.includes('hnp-details-prep'),
+      'and the pane swaps to the cold-soak guidance');
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-cook-toggle]'
+      ? { getAttribute: () => 'u_hot' } : null) } });
+    const back = inspector.overlay && inspector.overlay.body ? inspector.overlay.body.innerHTML : '';
+    t.assert(back.includes('aria-pressed="true"') && back.includes('hnp-details-prep'),
+      'and a second press turns it back on, with its guidance');
   });
 
   process.exit(tester.report() ? 0 : 1);
