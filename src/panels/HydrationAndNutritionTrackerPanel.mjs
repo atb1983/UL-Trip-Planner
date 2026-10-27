@@ -1836,6 +1836,15 @@
       '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-fav="' + _esc(meal.id) + '"' +
         ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
         (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
+      // Cook mode toggle: marks this meal as cook vs cold-soak; the pane re-reads
+      // _cookMode[meal.id] on each paint so the prep/cleanup blocks reflect it.
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-toggle"' +
+        ' data-hnp-cook-toggle="' + _esc(meal.id) + '"' +
+        ' aria-pressed="' + (_cookMode[meal.id] ? 'true' : 'false') + '"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.cookToggleAria', 'Toggle cook mode for this meal')) + '"' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.cookToggleAria', 'Toggle cook mode for this meal')) + '">' +
+        '<span aria-hidden="true">' + (_cookMode[meal.id] ? '🔥' : '❄️') + '</span> ' +
+        _esc(_t('panel.hydrationNutrition.cookToggle', 'Cook mode')) + '</button>' +
       // The forward action exists in BOTH states. Without a trip the pick goes
       // to the draft bucket, which `adoptTrip` carries into the first real trip
       // — so telling the reader to "plan a trip first" was not a limitation,
@@ -6928,6 +6937,16 @@ function _packOpenHtml() {
       var favBtn = target.closest('[data-hnp-fav]');
       if (favBtn) {
         _toggleFav(favBtn.getAttribute('data-hnp-fav'));
+        refresh();
+        return;
+      }
+      // Cook mode toggle — marks this meal as cook vs cold-soak; the pane
+      // re-reads _cookMode[meal.id] on each paint so the prep/cleanup blocks
+      // reflect it.
+      var cookBtn = target.closest('[data-hnp-cook-toggle]');
+      if (cookBtn) {
+        var cookId = cookBtn.getAttribute('data-hnp-cook-toggle');
+        _cookMode[cookId] = !_cookMode[cookId];
         refresh();
         return;
       }
