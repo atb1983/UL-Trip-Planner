@@ -6611,8 +6611,24 @@
   .predep-checks-chip[hidden] { display: none; }
   .predep-checks-ico { font-size: 13px; line-height: 1; }
   /* The open COUNT is the chip's only fact, so it carries the amber the pills
-     used to: something is still owed, even though none of it blocks. */
-  .predep-checks-status { color: #fcd34d; }
+     used to: something is still owed, even though none of it blocks. It is a
+     BADGE rather than a number in the caption's type, so the count is legible
+     at a glance (and at ≤900px, where the caption is dropped, the badge IS the
+     chip's whole content beside its icon). */
+  .predep-checks-status {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fcd34d;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0;
+  }
   .predep-checks-status:empty { display: none; }
   .predep-checks-chev {
     font-size: 9px;
@@ -6627,28 +6643,43 @@
     /* Its own line in the footer's wrap container, always full width. */
     flex-basis: 100%;
     width: 100%;
-    margin: -4px 0 0;
-    padding: 8px;
-    border-radius: 10px;
+    margin: -2px 0 0;
+    padding: 9px 9px 10px;
+    border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(0, 0, 0, 0.22);
   }
   .predep-checks-panel[hidden] { display: none; }
-  /* A ROW, not a pill: full width, sentence case, 44px tall, left aligned. The
-     tri-state chrome (neutral / amber / red) is kept from the pill era so the
-     rows still say which of them is the red one. */
+  /* The list's caption (see the markup): it states the "optional, nothing
+     blocks" contract ONCE, so the three rows can spend their second line on
+     what a press does instead of repeating the disclaimer in every label. */
+  .predep-checks-note {
+    margin: 0 2px 1px;
+    font-size: 10.5px;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--text-tertiary, #64748b);
+  }
+  /* A ROW, not a pill: full width, sentence case, 44px tall, left aligned, and
+     built on a grid of its own — ICON TILE | label + what the press does | ›.
+     The tone (a red hazard review, amber for the two optional ones) lives in
+     the left BAR, the icon tile and the label; the row's SURFACE stays neutral.
+     Three full-width slabs in alert colours read as three alarms, and only one
+     of these can alarm — the other two are things the user may simply skip, so
+     the chrome must not shout them both. */
   .predep-checks-panel .hint-warn-btn {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 11px;
     width: 100%;
     margin: 0;
-    padding: 8px 10px;
+    padding: 9px 11px;
     min-height: 44px;
-    border-radius: 8px;
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    background: rgba(239, 68, 68, 0.14);
-    color: #fca5a5;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-left: 3px solid rgba(239, 68, 68, 0.8);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary, #f8fafc);
     font-family: inherit;
     font-size: 11.5px;
     font-weight: 700;
@@ -6659,27 +6690,72 @@
     cursor: pointer;
     transition: background 0.18s ease, border-color 0.18s ease;
   }
-  .predep-checks-row-ico { font-size: 14px; line-height: 1; flex-shrink: 0; }
+  .predep-checks-panel .hint-warn-btn .predep-checks-row-label { color: #fca5a5; }
+  /* The label and its second line are ONE flex item: a two-line row that
+     wrapped as two items would put the chevron between them. */
+  .predep-checks-row-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .predep-checks-panel .predep-checks-row-sub {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text-tertiary, #64748b);
+  }
+  /* Every row is a door: it ends in the same › the rest of the app uses for
+     "this opens something", and it leans in on hover so the whole row states
+     it is the target rather than only recolouring. */
+  .predep-checks-panel .predep-checks-row-go {
+    flex: 0 0 auto;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--text-tertiary, #64748b);
+    transition: transform 0.18s ease, color 0.18s ease;
+  }
+  .predep-checks-row-ico {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1;
+    background: rgba(239, 68, 68, 0.16);
+  }
   .predep-checks-panel .hint-warn-btn.warn-amber {
-    border-color: rgba(245, 158, 11, 0.45);
-    background: rgba(245, 158, 11, 0.14);
-    color: #fcd34d;
+    border-left-color: rgba(245, 158, 11, 0.85);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary, #f8fafc);
+  }
+  .predep-checks-panel .hint-warn-btn.warn-amber .predep-checks-row-label { color: #fcd34d; }
+  .predep-checks-panel .hint-warn-btn.warn-amber .predep-checks-row-ico { background: rgba(245, 158, 11, 0.16); }
+  .predep-checks-panel .hint-warn-btn:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .predep-checks-panel .hint-warn-btn:hover .predep-checks-row-go {
+    transform: translateX(2px);
+    color: var(--text-secondary, #94a3b8);
   }
   .predep-checks-panel .hint-warn-btn.warn-amber:hover {
-    background: rgba(245, 158, 11, 0.24);
-    border-color: #f59e0b;
-  }
-  .predep-checks-panel .hint-warn-btn.warn-amber:focus-visible {
-    outline: 2px solid #f59e0b;
-    outline-offset: 2px;
-  }
-  .predep-checks-panel .hint-warn-btn:hover {
-    background: rgba(239, 68, 68, 0.24);
-    border-color: #ef4444;
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.2);
   }
   .predep-checks-panel .hint-warn-btn:focus-visible {
-    outline: 2px solid #ef4444;
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+  }
+  .predep-checks-panel .hint-warn-btn.warn-amber:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .predep-checks-panel .predep-checks-row-go { transition: none; }
   }
   .hf-btn-group {
     display: flex;

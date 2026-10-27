@@ -1606,29 +1606,6 @@ var AT_HERO_TEMPLATE = `
       <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
        <span class="hint-txt" data-bind="at-footer-hint">Review conditions, hazards, and the forecast before starting.</span>
     </div>
-    <!-- Pre-departure checks (user request): the three OPTIONAL reviews sat in
-         the hint row as three amber pills beside the primary CTA, competing
-         with it and with the hazard copy — the row is the only elastic thing
-         in this footer (the CTA is flex-shrink: 0), so
-         every rigid pill pushed the guidance text further into its ellipsis.
-         They are now ONE chip that states how many are open and expands into
-         an inline list directly under the footer. Inline, not a popover: the
-         footer is the hero's last row, so a popover would open upward into the
-         hero (clipping + positioning + focus trap) for three rows.
-
-         The chip is shown/hidden by atHydrateDeployBtn from the SAME three
-         predicates its rows use (showWarn / atFooterMealPlanPillShown /
-         atFooterGearPillShown) — it is derived, never a fourth rule, so it can
-         never claim a check is owed that no row would list, and it stands down
-         for an unacknowledged hazard for free: all three already do. -->
-    <button type="button" class="predep-checks-chip" id="at-predep-checks-chip" hidden
-            aria-expanded="false" aria-controls="at-predep-checks-panel"
-            aria-label="Pre-departure checks" data-i18n-aria-label="at.footer.checksAria">
-      <span class="predep-checks-ico" aria-hidden="true">📋</span>
-      <span class="predep-checks-label" data-i18n="at.footer.checks">Pre-departure checks</span>
-      <span class="predep-checks-status" data-bind="at-predep-checks-status"></span>
-      <span class="predep-checks-chev" aria-hidden="true">▾</span>
-    </button>
     <!-- Gear and Journal used to sit here as two compact tool chips, LEFT of
          the morphing CTA with a vertical separator. They were SHORTCUTS to
          surfaces the sidebar already offers one click away, and they cost the
@@ -1639,7 +1616,33 @@ var AT_HERO_TEMPLATE = `
          lives in the hero chip row (.ha-stat[data-stat="gear"]) and the
          journal's state in the trail step, and the side panels they used to
          reveal are still routed by atRoutePanelToSideInspector. -->
+    <!-- The checks chip and the single morphing CTA are ONE cluster, in this
+         order: the chip is the state of the start (what is still optional),
+         the CTA is the action (go). It used to be a sibling of .hf-hint
+         between the hint and the CTA, which under its space-between packing
+         parked it in the middle of the row — its x position moved with the
+         length of the hint text, and the hint (the only elastic child) had to
+         be measured around a rigid middle item. Inside the cluster the chip is
+         a fixed neighbour of the CTA: the hint keeps the whole left side, and
+         the pair stays together when the row wraps.
+
+         The chip is shown/hidden by atHydrateDeployBtn from the SAME three
+         predicates its rows use (showWarn / atFooterMealPlanPillShown /
+         atFooterGearPillShown) — it is derived, never a fourth rule, so it can
+         never claim a check is owed that no row would list, and it stands down
+         for an unacknowledged hazard for free: all three already do. It
+         expands into an inline list under the footer, not a popover: the
+         footer is the hero's last row, so a popover would have to open upward
+         into the hero (clipping + positioning + focus trap) for three rows. -->
     <div class="hf-btn-group">
+      <button type="button" class="predep-checks-chip" id="at-predep-checks-chip" hidden
+              aria-expanded="false" aria-controls="at-predep-checks-panel"
+              aria-label="Pre-departure checks" data-i18n-aria-label="at.footer.checksAria">
+        <span class="predep-checks-ico" aria-hidden="true">📋</span>
+        <span class="predep-checks-label" data-i18n="at.footer.checks">Pre-departure checks</span>
+        <span class="predep-checks-status" data-bind="at-predep-checks-status"></span>
+        <span class="predep-checks-chev" aria-hidden="true">▾</span>
+      </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
         <span class="deploy-icon" aria-hidden="true">🚀</span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
@@ -1683,12 +1686,30 @@ var AT_HERO_TEMPLATE = `
          which is why the list carries no per-row status dot: every row in it
          is open by definition. -->
     <div class="predep-checks-panel" id="at-predep-checks-panel" hidden>
+      <!-- The list's own caption. The label every row must carry ("optional")
+           is a CONTRACT — the checks are optional and say so in label + aria +
+           title — but printing it three times under a chip that already reads
+           "3 open" is what made the list read as noise. Stating it ONCE here
+           gives the three rows a header, and each row can spend its second
+           line on what the press does instead of repeating the disclaimer.
+
+           The row icons stay emoji: this footer's whole vocabulary is emoji
+           (the hint glyph, the hero chips), and one inline SVG among three
+           would read as a different family. They are the icon positions the
+           emoji-presentation audit already lists for an eventual SVG swap —
+           the tile behind them is what makes them a deliberate icon slot rather
+           than a glyph floating in a sentence. -->
+      <div class="predep-checks-note" data-i18n="at.footer.checksNote">Optional reviews — they never block your start.</div>
       <!-- Warning action: shown only while unconfirmed weather advisories
            exist — the hint text carries the red/yellow (HIGH/MED) breakdown,
            and this button opens the hazards review (atReviewHazards). -->
       <button type="button" class="hint-warn-btn predep-checks-row" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
         <span class="predep-checks-row-ico" aria-hidden="true">🚩</span>
-        <span class="warn-btn-label">Review Warnings</span>
+        <span class="predep-checks-row-txt">
+          <span class="warn-btn-label predep-checks-row-label">Review Warnings</span>
+          <span class="predep-checks-row-sub" data-i18n="at.footer.checkWarnSub">See what the forecast flags on this route</span>
+        </span>
+        <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
       <!-- Hydration & nutrition: BETWEEN the weather and gear rows, because
            that is the order the subjects run in — conditions, then food +
@@ -1698,7 +1719,11 @@ var AT_HERO_TEMPLATE = `
            are picked. -->
       <button type="button" class="hint-warn-btn predep-checks-row hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review meals &amp; hydration (optional)" data-i18n-aria-label="at.footer.hydrationAria">
         <span class="predep-checks-row-ico" aria-hidden="true">🍽️</span>
-        <span class="hydration-btn-label">Review meals &amp; hydration (optional)</span>
+        <span class="predep-checks-row-txt">
+          <span class="hydration-btn-label predep-checks-row-label">Review meals &amp; hydration (optional)</span>
+          <span class="predep-checks-row-sub" data-i18n="at.footer.checkMealsSub">Nothing planned yet — pick meals and water for the route</span>
+        </span>
+        <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
       <!-- Gear pack: shown while the trip is pre-deploy and the pack has not
            been confirmed (packedComplete unset); tapping opens the
@@ -1706,7 +1731,11 @@ var AT_HERO_TEMPLATE = `
            globalFinishPacking). -->
       <button type="button" class="hint-warn-btn predep-checks-row hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)" data-i18n-aria-label="at.footer.gearAria">
         <span class="predep-checks-row-ico" aria-hidden="true">🎒</span>
-        <span class="gear-btn-label">Review gear pack (optional)</span>
+        <span class="predep-checks-row-txt">
+          <span class="gear-btn-label predep-checks-row-label">Review gear pack (optional)</span>
+          <span class="predep-checks-row-sub" data-i18n="at.footer.checkGearSub">Open the checklist to pack and confirm it</span>
+        </span>
+        <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
     </div>
   </div>

@@ -20373,6 +20373,31 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     && (dictSrc.match(/'at\.footer\.checksOpen':/g) || []).length === 2,
     'the chip\u2019s own strings exist in EN + ES');
 
+  // 4b. LAYOUT — the chip is the CTA's neighbour, not a floater in the middle
+  //     of the row, and every check row has an anatomy.
+  const iGroup = src.indexOf('<div class="hf-btn-group">');
+  tester.assert(iGroup !== -1 && iGroup < iChip && iChip < src.indexOf('id="at-deploy-btn"'),
+    'the chip sits INSIDE the CTA cluster, left of the button it belongs to (the hint keeps the whole left side)');
+  tester.assert(src.indexOf('class="predep-checks-note"') !== -1
+    && src.indexOf('class="predep-checks-note"') < src.indexOf('id="at-footer-warn-btn"'),
+    'the list carries its own caption, above the rows');
+  // Each row: icon tile + (label, what the press does) + the door chevron. The
+  // label keeps its own class (the wires set its text); the second line is new.
+  ['warn-btn-label', 'hydration-btn-label', 'gear-btn-label'].forEach(function (cls) {
+    const at = src.indexOf(cls);
+    const row = src.slice(src.lastIndexOf('<button', at), src.indexOf('</button>', at));
+    tester.assert(row.indexOf('predep-checks-row-txt') !== -1
+      && row.indexOf('predep-checks-row-sub') !== -1
+      && row.indexOf('predep-checks-row-go') !== -1
+      && row.indexOf('predep-checks-row-ico') !== -1,
+      'the ' + cls + ' row is icon + label + what the press does + a door chevron');
+  });
+  tester.assert((dictSrc.match(/'at\.footer\.checksNote':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checkWarnSub':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checkMealsSub':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checkGearSub':/g) || []).length === 2,
+    'the caption and the three second lines exist in EN + ES');
+
   // 5. CSS — the rows keep a 44px floor and the chip yields its caption at the
   //    width where the tool chips already do.
   tester.assert(/\.predep-checks-panel \.hint-warn-btn \{[\s\S]*?min-height: 44px/.test(cssSrc),
@@ -20381,6 +20406,16 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     'and so is the chip that opens them');
   tester.assert(/@media \(max-width: 900px\) \{[\s\S]*?\.predep-checks-label \{ display: none; \}/.test(cssSrc),
     'at \u2264900px the chip keeps its icon + count and drops its caption');
+  tester.assert(/\.predep-checks-panel \.hint-warn-btn \{[\s\S]*?border-left: 3px solid/.test(cssSrc),
+    'a row\u2019s tone is its left bar, not a full-width alert slab');
+  tester.assert(/\.predep-checks-row-ico \{[\s\S]*?width: 28px/.test(cssSrc),
+    'the icon is a tile, so the three rows align on one grid');
+  tester.assert(/\.predep-checks-row-txt \{[\s\S]*?flex-direction: column/.test(cssSrc),
+    'label and second line are one item, so the chevron never lands between them');
+  tester.assert(/\.predep-checks-status \{[\s\S]*?border-radius: 999px/.test(cssSrc),
+    'the open count reads as a badge, which is all the chip shows below 900px');
+  tester.assert(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.predep-checks-row-go \{ transition: none; \}/.test(cssSrc),
+    'the chevron\u2019s lean-in is off under reduced motion');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register
