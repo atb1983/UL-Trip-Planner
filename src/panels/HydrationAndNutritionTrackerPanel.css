@@ -488,6 +488,13 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    block under it cannot read as two different meals. */
 .hnp-cook-toggle.is-on{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.14);color:#fde68a}
 .hnp-cook-toggle.is-on:hover{background:rgba(251,191,36,.22)}
+/* The guidance block follows the switch, and SAYS which mode it is teaching:
+   amber label while cooking, blue while cold-soaking (colour is never the only
+   signal — the label states the mode in words), and an honest italic line when
+   that mode has no notes yet instead of an empty block. */
+.hnp-details-prep.is-cook .hnp-details-label{color:#fcd34d}
+.hnp-details-clean.is-cold .hnp-details-label{color:#7dd3fc}
+.hnp-details-guidance--empty{color:var(--text-tertiary,#64748b);font-style:italic}
 .hnp-more{position:relative;display:flex;flex:0 0 auto}
 .hnp-more-toggle{min-width:38px;justify-content:center;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:1px;padding-left:8px}
 .hnp-more-toggle[aria-expanded="true"]{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}

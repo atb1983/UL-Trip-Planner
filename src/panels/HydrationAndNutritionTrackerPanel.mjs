@@ -86,10 +86,18 @@
   // on the meal the user was last reading; cleared when the meal is deleted or
   // the pane is closed.
   var _selectedMealId = null;
+  // How the reader makes a meal: cooking or cold soak. It decides which
+  // guidance the details pane teaches (prep vs clean-up), so it is a choice
+  // about the MEAL, not about this visit — it survives a reload in
+  // `td_hnp_cook_mode` (JSON `{ [mealId]: boolean }`), the same
+  // one-key-one-map shape and the same owner (this panel) as
+  // `td_hnp_last_meal`. Absent means "the meal's own kind" (`_cookOn`), so the
+  // map only ever stores an OVERRIDE and a new bundled meal needs no entry.
   var _cookMode = {}; // mealId -> boolean
   var _cookStepDone = {}; // mealId -> {idx: bool}
   var _cookPrepDone = {}; // mealId -> {key: bool}
   var _LAST_MEAL_KEY = 'td_hnp_last_meal';
+  var _COOK_MODE_KEY = 'td_hnp_cook_mode';
   // The SHEET's footer strip, when the shell mounted this panel with one
   // (`props.footerEl`, from a registration's `footer: true`). It is a sibling
   // BELOW `.rail-sheet-body`, so its controls never scroll away and never
@@ -436,6 +444,50 @@
         window.TripDialedStorage.set(_LAST_MEAL_KEY, map, { migrate: true });
       }
     } catch (_) { /* storage unavailable */ }
+  }
+
+  /**
+   * Is COOK MODE on for this meal — ONE resolver for the pane's guidance and
+   * for the toggle's own state.
+   *
+   * The default is per meal kind (a hot meal cooks, a cold-soak meal does not),
+   * and the toggle used to read `_cookMode[id]` RAW: `undefined` rendered as
+   * `aria-pressed="false"` and the ❄️ glyph while the pane below it showed the
+   * prep steps, and the first press computed `!_cookMode[id]` = `true` — the
+   * value it was already displaying — so the press changed nothing (user report:
+   * "the cooking is an important feature that is not working").
+   */
+  function _cookOn(meal) {
+    if (!meal) return false;
+    if (meal.id && _cookMode[meal.id] !== undefined) return !!_cookMode[meal.id];
+    return meal.kind === 'hot';
+  }
+
+  /** The stored overrides, read once per session and kept in `_cookMode`. */
+  function _loadCookMode() {
+    try {
+      var raw = (typeof window !== 'undefined' && window.TripDialedStorage)
+        ? window.TripDialedStorage.get(_COOK_MODE_KEY)
+        : null;
+      var map = raw ? JSON.parse(raw) : null;
+      if (map && typeof map === 'object') {
+        Object.keys(map).forEach(function (id) {
+          if (map[id] === true || map[id] === false) _cookMode[id] = map[id];
+        });
+      }
+    } catch (_) { /* storage unavailable → the meal kinds decide */ }
+  }
+
+  function _rememberCookMode(id, on) {
+    if (!id) return;
+    try {
+      if (typeof window === 'undefined' || !window.TripDialedStorage) return;
+      var raw = window.TripDialedStorage.get(_COOK_MODE_KEY);
+      var map = raw ? JSON.parse(raw) : null;
+      if (!map || typeof map !== 'object') map = {};
+      map[id] = !!on;
+      window.TripDialedStorage.set(_COOK_MODE_KEY, map, { migrate: true });
+    } catch (_) { /* the in-memory override still applies this session */ }
   }
 
   function _isFav(id) {
@@ -1606,22 +1658,6 @@
     return hint;
   }
 
-  /**
-   * Is COOK MODE on for this meal — ONE resolver for the pane's guidance and
-   * for the toggle's own state.
-   *
-   * The default is per meal kind (a hot meal cooks, a cold-soak meal does not),
-   * and the toggle used to read `_cookMode[id]` RAW: `undefined` rendered as
-   * `aria-pressed="false"` and the ❄️ glyph while the pane below it showed the
-   * prep steps, and the first press computed `!_cookMode[id]` = `true` — the
-   * value it was already displaying — so the press changed nothing (user report:
-   * "the cooking is an important feature that is not working").
-   */
-  function _cookOn(meal) {
-    if (!meal) return false;
-    return _cookMode[meal.id] === undefined ? meal.kind === 'hot' : !!_cookMode[meal.id];
-  }
-
   function _detailHtml() {
     var meal = _selectedMealId ? _mealById(_selectedMealId) : null;
     if (!meal) {
@@ -1767,16 +1803,26 @@
     // Cook mode: prep guidance when cooking, clean-up guidance when cold-soaking.
     // One set of guidance at a time, so the reader isn't handed two sets of
     // instructions for a meal they only make one way.
-    if (cookOn && prepText) {
-      body += '<div class="hnp-details-block hnp-details-prep"><div class="hnp-details-label">' +
-        _esc(_t('panel.hydrationNutrition.prep', 'Prep')) + '</div><div class="hnp-details-prep-text">' +
-        _esc(prepText).replace(/\n/g, '<br>') + '</div></div>';
-    }
-    if (!cookOn && cleanupText) {
-      body += '<div class="hnp-details-block hnp-details-clean"><div class="hnp-details-label">' +
-        _esc(_t('panel.hydrationNutrition.clean', 'Clean-up')) + '</div><div class="hnp-details-clean-text">' +
-        _esc(cleanupText).replace(/\n/g, '<br>') + '</div></div>';
-    }
+    //
+    // The block is ALWAYS rendered for the ACTIVE mode — its heading names the
+    // mode and its tint follows the switch above it. It used to render only when
+    // the mode happened to have notes, so on a meal with neither (most bundled
+    // ones) the toggle looked like it did nothing at all: the reader pressed it,
+    // the pane came back identical, and the feature read as broken whatever the
+    // state actually was. A mode with no notes now SAYS so, which is information
+    // — and it is what makes the press visible.
+    var guidanceLabel = cookOn
+      ? _t('panel.hydrationNutrition.prepCook', 'Cooking · prep')
+      : _t('panel.hydrationNutrition.cleanCold', 'Cold soak · clean-up');
+    var guidance = cookOn ? prepText : cleanupText;
+    var guidanceEmpty = cookOn
+      ? _t('panel.hydrationNutrition.prepNone', 'No prep notes for this meal yet. Add them in Edit meal and they show here whenever it is cooked.')
+      : _t('panel.hydrationNutrition.cleanNone', 'No cold-soak notes for this meal yet. Add them in Edit meal and they show here whenever it is soaked.');
+    body += '<div class="hnp-details-block ' + (cookOn ? 'hnp-details-prep is-cook' : 'hnp-details-clean is-cold') + '">' +
+      '<div class="hnp-details-label">' + _esc(guidanceLabel) + '</div>' +
+      '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') +
+        (guidance ? '' : ' hnp-details-guidance--empty') + '">' +
+        _esc(guidance || guidanceEmpty).replace(/\n/g, '<br>') + '</div></div>';
     if (!ingredients.length && !steps.length) {
       // A dead end reads as a fact. The way OUT differs by who owns the meal:
       // your own can be edited in place, a bundled suggestion has to be saved
@@ -6981,6 +7027,9 @@ function _packOpenHtml() {
       var recalledMeal = _recallLastMeal(_tripKey());
       if (recalledMeal && _mealById(recalledMeal)) _selectedMealId = recalledMeal;
     }
+    // The per-meal cooking choices this device remembers, before the first
+    // paint: a meal switched to a cold soak must open showing that guidance.
+    _loadCookMode();
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
     // …and the sheet's strip, which is NOT in that markup (it is a sibling of
@@ -7372,8 +7421,11 @@ function _packOpenHtml() {
       if (cookBtn) {
         var cookId = cookBtn.getAttribute('data-hnp-cook-toggle');
         // Flip the EFFECTIVE mode, never the raw override: a hot meal is already
-        // cooking, so `!undefined` (true) was a press that changed nothing.
-        _cookMode[cookId] = !_cookOn(_mealById(cookId));
+        // cooking, so `!undefined` (true) was a press that changed nothing. The
+        // choice is then remembered for the meal, not for this visit.
+        var cookNext = !_cookOn(_mealById(cookId));
+        _cookMode[cookId] = cookNext;
+        _rememberCookMode(cookId, cookNext);
         refresh();
         return;
       }

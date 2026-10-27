@@ -6827,50 +6827,101 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
   // ══ Cook mode: the switch and the guidance agree, and a press flips ══════
   tester.group('cook mode flips the mode the pane is actually showing', (t) => {
-    const HOT = {
-      id: 'u_hot', name: 'Miso noodles', slot: 'dinner', kind: 'hot', kcal: 600, grams: 150,
-      icon: '🍜', userOwned: true, prepNotes: 'Boil the water.', cleanupNotes: 'Rinse the pot.',
+    // A COLD meal with notes for only ONE of the two modes. The default for a
+    // cold meal is "off" (cold soak), so a press can only be visible if it flips
+    // the EFFECTIVE mode — which is the bug the user hit — and the mode with no
+    // notes must still say something, or the pane comes back looking unchanged.
+    const COLD = {
+      id: 'u_cold', name: 'Chia pudding', slot: 'breakfast', kind: 'cold', kcal: 420, grams: 180,
+      icon: '🥤', userOwned: true, prepNotes: 'Soak overnight.',
     };
+    const saved = {};
     const inspector = mkInspector();
-    const { api } = loadPanel({
-      storage: withTrip(),
-      bridges: {
-        MealLibrary: mkMealLibrary({
-          listLibrary() { return [HOT]; },
-          getSelection() { return { u_hot: 1 }; },
-        }),
-        MealPlanner: mkMealPlanner(),
-        HydrationScenarioCalculator: scenarioBridge(),
-        globalIsPluginEnabled() { return true; },
-        globalRightInspector: inspector,
+    const bridges = () => ({
+      MealLibrary: mkMealLibrary({
+        listLibrary() { return [COLD]; },
+        getSelection() { return { u_cold: 1 }; },
+      }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled() { return true; },
+      globalRightInspector: inspector,
+      // The panel's own per-meal memory, backed by the same one-map-per-key
+      // shape the real store writes.
+      TripDialedStorage: {
+        get: (k) => (Object.prototype.hasOwnProperty.call(saved, k) ? saved[k] : null),
+        set: (k, v) => { saved[k] = JSON.stringify(v); return true; },
       },
     });
+    const { api } = loadPanel({ storage: withTrip(), bridges: bridges() });
+    const pick = (slot) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+      ? { getAttribute: () => 'u_cold' } : null) } });
+    const press = (slot) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-cook-toggle]'
+      ? { getAttribute: () => 'u_cold' } : null) } });
     // A RENDER slot, not a bare one: `refresh()` repaints through
     // `slotEl.querySelector('[data-hnp]')` and returns early without it, so the
     // pane's own repaint (the thing under test) would never run.
     const slot = mkRenderSlot();
     api.mount(slot);
-    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
-      ? { getAttribute: () => 'u_hot' } : null) } });
+    pick(slot);
+    const pane = () => (inspector.overlay && inspector.overlay.body ? inspector.overlay.body.innerHTML : '');
     const first = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
-    t.assert(first.includes('hnp-cook-toggle is-on') && first.includes('aria-pressed="true"'),
-      'a hot meal opens with cook mode ON, stated by the switch (got '
+    t.assert(!first.includes('hnp-cook-toggle is-on') && first.includes('aria-pressed="false"'),
+      'a cold meal opens with cook mode OFF, stated by the switch (got '
         + (first.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
-    t.assert(first.includes('hnp-details-prep'), 'and the pane shows the prep guidance it goes with');
-    // The press must flip the EFFECTIVE mode: a raw `!_cookMode[id]` was
-    // `true` for a hot meal already cooking, so the first press did nothing.
-    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-cook-toggle]'
-      ? { getAttribute: () => 'u_hot' } : null) } });
-    const after = inspector.overlay && inspector.overlay.body ? inspector.overlay.body.innerHTML : '';
-    t.assert(after.includes('aria-pressed="false"'),
-      'one press turns cook mode off (got ' + (after.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
-    t.assert(after.includes('hnp-details-clean') && !after.includes('hnp-details-prep'),
-      'and the pane swaps to the cold-soak guidance');
-    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-cook-toggle]'
-      ? { getAttribute: () => 'u_hot' } : null) } });
-    const back = inspector.overlay && inspector.overlay.body ? inspector.overlay.body.innerHTML : '';
-    t.assert(back.includes('aria-pressed="true"') && back.includes('hnp-details-prep'),
-      'and a second press turns it back on, with its guidance');
+    t.assert(first.includes('Cold soak · clean-up') && first.includes('hnp-details-clean is-cold'),
+      'and the pane teaches the cold-soak mode it is in');
+    t.assert(first.includes('No cold-soak notes'),
+      'a mode with no notes says so instead of rendering nothing (a press must be visible)');
+    // The press must flip the EFFECTIVE mode: a raw `!_cookMode[id]` (or the
+    // markup reading the raw override) made the switch and the pane disagree.
+    press(slot);
+    const after = pane();
+    t.assert(after.includes('aria-pressed="true"') && after.includes('hnp-cook-toggle is-on'),
+      'one press turns cook mode on (got '
+        + (after.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
+    t.assert(after.includes('hnp-details-prep is-cook') && !after.includes('hnp-details-clean'),
+      'and the pane swaps to the cooking guidance');
+    t.assert(after.includes('Soak overnight.'), 'with the note that mode actually has');
+    t.assert(after.includes('Cooking · prep'), 'and a heading that names the mode');
+    // The choice belongs to the MEAL, not to this visit: it is written to the
+    // panel's own map, so it survives the reload its writer documents.
+    t.assert(String(saved['td_hnp_cook_mode'] || '').indexOf('"u_cold":true') !== -1,
+      'and the choice is remembered for the meal (got ' + saved['td_hnp_cook_mode'] + ')');
+    api.unmount(slot);
+    const again = mkRenderSlot();
+    api.mount(again);
+    pick(again);
+    const reopened = (inspector.opened[inspector.opened.length - 1] || {}).opts;
+    const reopenedHtml = (reopened && reopened.props && reopened.props.html) || '';
+    t.assert(reopenedHtml.includes('aria-pressed="true"') && reopenedHtml.includes('hnp-details-prep is-cook'),
+      'and a remount reopens in the mode the reader chose, not the catalog default (got '
+        + (reopenedHtml.match(/hnp-cook-toggle[^>]{0,90}/) || ['none'])[0] + ')');
+    // A FRESH panel (new module instance, same storage) is the reload: only the
+    // stored map can carry the choice across it.
+    const freshInspector = mkInspector();
+    const fresh = loadPanel({
+      storage: withTrip(),
+      bridges: Object.assign(bridges(), { globalRightInspector: freshInspector }),
+    });
+    const freshSlot = mkRenderSlot();
+    fresh.api.mount(freshSlot);
+    pick(freshSlot);
+    const freshHtml = (freshInspector.opened[0] && freshInspector.opened[0].opts.props.html) || '';
+    t.assert(freshHtml.includes('aria-pressed="true"'),
+      'a reload keeps it (the meal is not back to its catalog default)');
+    press(again);
+    const off = pane();
+    t.assert(off.includes('aria-pressed="false"') && off.includes('hnp-details-clean'),
+      'a second press turns it back off, with its guidance');
+    // The block and the switch are one control surface: the label names the mode,
+    // the tint follows it, and the empty line is styled as the note it is.
+    const cookCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    t.assert(cookCss.includes('.hnp-details-prep.is-cook .hnp-details-label') &&
+      cookCss.includes('.hnp-details-clean.is-cold .hnp-details-label'),
+      'each mode tints its own guidance heading');
+    t.assert(cookCss.includes('.hnp-details-guidance--empty{'),
+      'and a mode with no notes is styled as the placeholder it is');
   });
 
   process.exit(tester.report() ? 0 : 1);
