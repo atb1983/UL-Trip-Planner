@@ -86,6 +86,9 @@
   // on the meal the user was last reading; cleared when the meal is deleted or
   // the pane is closed.
   var _selectedMealId = null;
+  var _cookMode = {}; // mealId -> boolean
+  var _cookStepDone = {}; // mealId -> {idx: bool}
+  var _cookPrepDone = {}; // mealId -> {key: bool}
   var _LAST_MEAL_KEY = 'td_hnp_last_meal';
   // The SHEET's footer strip, when the shell mounted this panel with one
   // (`props.footerEl`, from a registration's `footer: true`). It is a sibling
@@ -1635,6 +1638,33 @@
     // details "need to have the meta … we currently have the elements but are a
     // bit dull", where the lead line was one grey sentence). One vocabulary, so
     // a chip means the same thing on the row and in the pane.
+    var prepText = '';
+    try {
+      var P2 = _planner();
+      if (P2 && typeof P2.mealText === 'function') {
+        var p = P2.mealText(meal, _locale(), 'prep');
+        if (Array.isArray(p)) prepText = p.filter(Boolean).join('\n');
+        else if (typeof p === 'string') prepText = p;
+      }
+    } catch (_) { prepText = ''; }
+    if (!prepText && meal.prepNotes) prepText = String(meal.prepNotes || '');
+    if (!prepText && meal.prep) prepText = String(meal.prep || '');
+    var cleanupText = '';
+    try {
+      var P3 = _planner();
+      if (P3 && typeof P3.mealText === 'function') {
+        var c = P3.mealText(meal, _locale(), 'cleanup') || P3.mealText(meal, _locale(), 'clean');
+        if (Array.isArray(c)) cleanupText = c.filter(Boolean).join('\n');
+        else if (typeof c === 'string') cleanupText = c;
+      }
+    } catch (_) { cleanupText = ''; }
+    if (!cleanupText && meal.cleanupNotes) cleanupText = String(meal.cleanupNotes || '');
+    if (!cleanupText && meal.cleanNotes) cleanupText = String(meal.cleanNotes || '');
+    if (prepText) {
+      body += '<div class="hnp-details-block hnp-details-prep"><div class="hnp-details-label">' +
+        _esc(_t('panel.hydrationNutrition.prep', 'Prep')) + '</div><div class="hnp-details-prep-text">' +
+        _esc(prepText).replace(/\n/g, '<br>') + '</div></div>';
+    }
     var detailStock = _mealPantry(meal, _pantryNow());
     var detailPantry = detailStock.total > 0
       ? '<span class="hnp-idea-pantry ' + (detailStock.missing === 0 ? 'is-ready' : 'is-short') + '">' +
@@ -1718,6 +1748,11 @@
       body += '<div class="hnp-details-block"><div class="hnp-details-label">' +
         _esc(_t('panel.hydrationNutrition.steps', 'How')) + '</div><ol>' +
         steps.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ol></div>';
+    }
+    if (cleanupText) {
+      body += '<div class="hnp-details-block hnp-details-clean"><div class="hnp-details-label">' +
+        _esc(_t('panel.hydrationNutrition.clean', 'Clean-up')) + '</div><div class="hnp-details-clean-text">' +
+        _esc(cleanupText).replace(/\n/g, '<br>') + '</div></div>';
     }
     if (!ingredients.length && !steps.length) {
       // A dead end reads as a fact. The way OUT differs by who owns the meal:
