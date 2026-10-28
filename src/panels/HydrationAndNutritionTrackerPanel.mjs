@@ -6914,14 +6914,20 @@ function _packOpenHtml() {
   }
 
   /**
-   * Put one meal in the Gear Pack through the pack's own seam. The row lands
-   * UNPACKED (a meal not yet bought must not count as packed) and weighs the
-   * plan's servings × the meal's grams, so the planner and the pack agree about
-   * the one number they share. AUTO calls this whenever a pick moves; MANUAL
-   * calls it from the row's 🎒 and the card's "Add all to pack".
+   * Put one meal in the Gear Pack through the pack's own seam. The row weighs
+   * the plan's servings × the meal's grams, so the planner and the pack agree
+   * about the one number they share. The TICK is the caller's: AUTO (and a
+   * servings change) only lists the row — a meal nobody has bought must not
+   * count as packed — while the row's own 🎒 press says "this is in my bag"
+   * and packs it (user request).
    */
-  function _addToPack(meal, servings) {
+  function _addToPack(meal, servings, opts) {
     var label = _mealName(meal);
+    // An EXPLICIT press also ticks the row (user request: "if the user clicks
+    // here we add to the gear pack checklist and also mark it as packed"). The
+    // plan's own sync passes nothing: a row it puts on the list has not been
+    // packed by anyone.
+    var alsoPack = !!(opts && opts.packed);
     var n = Math.max(1, Math.round(Number(servings) || 1));
     var grams = Math.round(Number(meal && meal.grams) * n);
     try {
@@ -6946,7 +6952,12 @@ function _packOpenHtml() {
       // The meal's own glyph travels with the row (user: "we are missing the
       // meal´s emoji"): the gear checklist drew every planner meal with the
       // category fallback (🍳) while this card showed 🥣/🍜/🍪.
-      return !!bridge.addMealRow({ name: label, grams: grams, icon: String((meal && meal.icon) || '').trim() || undefined });
+      return !!bridge.addMealRow({
+        name: label,
+        grams: grams,
+        icon: String((meal && meal.icon) || '').trim() || undefined,
+        packed: alsoPack
+      });
     } catch (_) { return false; }
   }
 
@@ -8844,7 +8855,7 @@ function _packOpenHtml() {
           if (_removeFromPack(meal) && typeof window.globalShowToast === 'function') {
             window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.unpackToast', 'Removed from your gear checklist'), 'success');
           }
-        } else if (meal && _addToPack(meal, count)) {
+        } else if (meal && _addToPack(meal, count, { packed: true })) {
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.packToast', 'Added to your gear checklist'), 'success');
           }

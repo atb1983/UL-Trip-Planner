@@ -726,15 +726,21 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const name = (await row.locator('.hnp-row-main').getAttribute('title')).trim();
     await row.locator('[data-hnp-pack]').click();
 
-    // The write reached the pack's ONE key, as an UNTICKED row: a meal nobody
-    // has bought must not count towards "n of m packed", and a ghost entry
-    // would re-render it as packed on the next load.
+    // The write reached the pack's ONE key as a TICKED row, with the
+    // placeholder a ticked unowned row is drawn from: the explicit press is the
+    // user saying "this goes in my bag" (user request), so it must count
+    // towards "n of m packed" AND be drawable — a meal is not in the closet,
+    // so the tick registers the ghost the checklist reads its category, weight
+    // and glyph from, exactly as ticking a row by hand does.
     const pack = await page.evaluate(() => ({
       checklist: JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'),
       ghosts: JSON.parse(localStorage.getItem('td_gear_packed_missing') || '{}'),
     }));
-    expect(pack.checklist[name], 'the meal is in the checklist, unticked').toBe(false);
-    expect(pack.ghosts[name], 'and never ghost-packed').toBeUndefined();
+    expect(pack.checklist[name], 'the meal is in the checklist, packed').toBe(true);
+    expect(pack.ghosts[name], 'and carried by a placeholder, so the ticked row is drawn')
+      .toBeTruthy();
+    expect(pack.ghosts[name] && pack.ghosts[name].src,
+      'the placeholder still names the plan as its author').toBe('plan');
 
     // The row states the fact now, as a PRESSED toggle — not a dead disabled
     // button: a mis-tap must be one click back (user request), and the 🎒 names
@@ -759,7 +765,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // press is the whole journey back in.
     await packBtn.click();
     const afterReAdd = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
-    expect(afterReAdd[name], 'the row puts the picked meal back').toBe(false);
+    expect(afterReAdd[name], 'the row puts the picked meal back, packed again').toBe(true);
     await expect(packBtn).toHaveText(/In pack/);
   });
 

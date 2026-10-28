@@ -12686,8 +12686,9 @@ async function runTests() {
     // its ONLY way into the pack. It used to reach for `window.GearPackCore`,
     // which nothing publishes, so the button did nothing at all. This is the
     // seam that makes it work — and it must behave like the pack\u2019s own
-    // quick-add: the row lands in the checklist UNTICKED with the meal\u2019s
-    // servings \u00d7 grams, and is NOT written to the ghost-PACKED map.
+    // quick-add: the row lands in the checklist with the meal\u2019s servings
+    // \u00d7 grams, and the TICK is the caller\u2019s: the plan\u2019s own sync asks
+    // for none (nothing has been bought), an explicit press asks for one.
     const sb = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const bridge = sb.sandbox.window.gearPackChecklistProgress;
@@ -12712,6 +12713,38 @@ async function runTests() {
     const wornAfterAdd = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
     t.assert(wornAfterAdd['Pack curry'] === 'consumable',
       'a planner-added meal is marked Consumable (got ' + JSON.stringify(wornAfterAdd) + ')');
+
+    // The TICK follows the caller (user request: "if the user clicks here we add
+    // to the gear pack checklist and also mark it as packed"). A meal is not in
+    // the closet, so the same call must leave a row the checklist can DRAW: the
+    // ghost carries the category, the weight and the glyph the ticked row needs,
+    // and the row still Counts-As the meal (the ghost defaults to Carry).
+    const sbTick = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
+    vm.runInContext(stripEsm(mjsSrc), sbTick.sandbox);
+    const tickBridge = sbTick.sandbox.window.gearPackChecklistProgress;
+    tickBridge.addMealRow({ name: 'Pack curry', grams: 600, packed: true, icon: '\u{1F35B}' });
+    const ticked = JSON.parse(sbTick.storage['td_gear_checklist'] || '{}');
+    t.assert(ticked['Pack curry'] === true,
+      'an explicit press ticks the row it adds (got ' + JSON.stringify(ticked) + ')');
+    const tickGhost = JSON.parse(sbTick.storage['td_gear_packed_missing'] || '{}')['Pack curry'];
+    t.assert(!!tickGhost, 'and registers the placeholder a ticked row is drawn from');
+    t.assert(tickGhost && tickGhost.wt === 600,
+      'which weighs the plan\u2019s grams, not an estimate (got '
+        + JSON.stringify(tickGhost && tickGhost.wt) + ')');
+    t.assert(tickGhost && tickGhost.src === 'plan', 'and keeps saying who put the row there');
+    t.assert(tickGhost && tickGhost.icon === '\u{1F35B}', 'with the meal\u2019s own glyph');
+    t.assert(tickGhost && tickGhost.cat === 'Cook & Hydration',
+      'and the filing the planner stated, so the ticked row is not stranded in Essentials');
+    t.assert(tickBridge.isPacked('Pack curry') === true, 'the pack reads it as packed');
+    const tickWorn = JSON.parse(sbTick.storage['td_gear_worn_state'] || '{}');
+    t.assert(tickWorn['Pack curry'] === 'consumable',
+      'and it stays a Consumable \u2014 the tick does not re-type it to Carry (got '
+        + JSON.stringify(tickWorn) + ')');
+    // …and a later plan sync (which asks for no tick) leaves the tick alone: a
+    // re-add only ever means "make sure it is ticked".
+    tickBridge.addMealRow({ name: 'Pack curry', grams: 900 });
+    t.assert(JSON.parse(sbTick.storage['td_gear_checklist'] || '{}')['Pack curry'] === true,
+      'a servings change does not UNTICK a row the user packed');
 
     // …and a servings change does not re-decide what the user chose. Asked
     // BEFORE the write on purpose: "this row weighs this now" is not "reset

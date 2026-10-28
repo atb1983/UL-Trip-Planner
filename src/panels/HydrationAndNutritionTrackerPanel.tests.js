@@ -3723,13 +3723,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and says why, in the menu where the action would have been');
   });
 
-  tester.group('Add to pack goes through the pack\u2019s PUBLISHED bridge, and packs the plan\u2019s weight', (t) => {
+  tester.group('Add to pack goes through the pack\u2019s PUBLISHED bridge, packs the plan\u2019s weight, and ticks the row', (t) => {
     // The button was dead: the panel reached for `window.GearPackCore`, which
     // nothing publishes (the module is ESM). So the contract under test is not
     // "it calls some seam" but "it works with ONLY the bridge the pack
     // publishes" — `window.gearPackChecklistProgress`, the same object the rail
     // and the Active Trip read. This fake is that object's shape: presence in
-    // `rows` (the checklist), weight on the row the pack would draw.
+    // `rows` (the checklist), weight on the row the pack would draw, and the
+    // caller's `packed` flag deciding whether the row counts as in the bag.
     const rows = {};
     const weights = {};
     const calls = [];
@@ -3738,7 +3739,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       hasRow(name) { return Object.prototype.hasOwnProperty.call(rows, name); },
       addMealRow(o) {
         calls.push(o);
-        rows[o.name] = false;      // present, UNTICKED — a meal nobody bought yet
+        // The TICK follows the caller (user request: "if the user clicks here
+        // we add to the gear pack checklist and also mark it as packed"): an
+        // explicit press asks for it, the plan's own sync does not.
+        rows[o.name] = o.packed === true;
         weights[o.name] = o.grams;
         return { action: 'add', changed: true };
       },
@@ -3764,7 +3768,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(calls.length === 1, 'one click is one pack write (got ' + calls.length + ')');
     t.assert(!!calls[0] && calls[0].name === 'Pack curry', 'keyed by the planner\u2019s own meal text');
     t.assert(!!calls[0] && calls[0].grams === 600, 'and it weighs servings \u00d7 grams (2 \u00d7 300)');
-    t.assert(rows['Pack curry'] === false, 'the row is ADDED unpacked — not bought is not packed');
+    t.assert(!!calls[0] && calls[0].packed === true,
+      'and the press asks the pack to TICK it, not just list it');
+    t.assert(rows['Pack curry'] === true, 'so the checklist holds it as PACKED, not merely present');
     // The panel reads the pack back on every paint (`hasRow`), so the next
     // mount states the fact instead of offering the action again — the visible
     // half of "is it in the pack", which the toast cannot cover. (`refresh()`
@@ -3793,8 +3799,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       && slot3._html.indexOf('hnp-pack-btn is-packed') === -1,
       'the next paint offers Add to pack again');
     slot3.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack]' ? { getAttribute: () => 'u_pack' } : null) } });
-    t.assert(Object.prototype.hasOwnProperty.call(rows, 'Pack curry'),
-      'and the same toggle adds it back — one control, two directions');
+    t.assert(Object.prototype.hasOwnProperty.call(rows, 'Pack curry') && rows['Pack curry'] === true,
+      'and the same toggle adds it back PACKED — one control, two directions, both packing');
 
     // One more serving: the same pack row must carry the new weight, or the
     // plan and the pack disagree about one meal.
@@ -4189,6 +4195,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     pressInc(autoSlot);
     t.assert(added.length === 1 && added[0].name === 'Pack curry' && added[0].grams === 600,
       'a pick made in AUTO lands in the pack (got ' + JSON.stringify(added) + ')');
+    // …UNPACKED. The plan putting a row on the list is not the user saying it is
+    // in the bag: a meal nobody has bought must not count towards "n of m
+    // packed". Only the row's own 🎒 press ticks it.
+    t.assert(!!added[0] && added[0].packed !== true,
+      'and the plan\u2019s own sync never ticks the row (got ' + JSON.stringify(added[0]) + ')');
 
     added.length = 0;
     const manual = mkPanel('MANUAL');
