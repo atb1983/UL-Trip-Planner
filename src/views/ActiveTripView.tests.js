@@ -18420,10 +18420,16 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
     // Clear the module's cached confirm state so each run reads the fresh
     // localStorage below (mirrors Group 24-B2/24-C's reset pattern).
     try { w.atClearActiveTripState(); } catch (_) {}
-    // Gear context: a 3-item closet → atGearPackedRatio().total = 3.
-    w.localStorage.setItem('td_gear_closet', JSON.stringify([
-      { name: 'Pack' }, { name: 'Sleep bag' }, { name: 'Shell' },
-    ]));
+    // Gear context: a 3-item closet → atGearPackedRatio().total = 3. A case
+    // about a checklist-only pack (a MANUAL pack) passes `closet: null`.
+    if (opts.closet === null) {
+      w.localStorage.removeItem('td_gear_closet');
+      w.localStorage.removeItem('trip_dialed_master_gear_cache');
+    } else {
+      w.localStorage.setItem('td_gear_closet', JSON.stringify(opts.closet || [
+        { name: 'Pack' }, { name: 'Sleep bag' }, { name: 'Shell' },
+      ]));
+    }
     // Optional packed-checklist override (re-seeded after the clear above).
     if (opts.checklist) {
       w.localStorage.setItem('td_gear_checklist', JSON.stringify(opts.checklist));
@@ -18519,6 +18525,23 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
     && /optional|opcional/.test(s1.gearBtn._attrs['title'] || ''),
     'scenario 1: the pill states it is optional in LABEL + aria + title (got "'
       + s1.gearBtnLabel + '")');
+
+  // Scenario 1d (user report: "it is not showing the Gear pack review"): a pack
+  // whose rows live ONLY in the checklist — a MANUAL pack, or rows added by hand
+  // before the closet resolved — is still a pack, so the footer row must appear.
+  // The caution used to ask only the AUTO question (plan ∪ closet), so this pack
+  // read as "no gear context" and the review silently disappeared.
+  const manualPack = runDeployRow(w, {
+    intensity: 'low',
+    closet: null,
+    checklist: { 'Pack': false, 'Sleep bag': false },
+  });
+  tester.assert(manualPack.gearBtn.style.display === '' && !manualPack.gearBtn._hidden,
+    'scenario 1d: a checklist-only (MANUAL) pack still gets the Review gear pack pill (got display "'
+      + manualPack.gearBtn.style.display + '")');
+  const noPack = runDeployRow(w, { intensity: 'low', closet: null });
+  tester.assert(noPack.gearBtn.style.display === 'none',
+    'scenario 1d: with no closet AND no checklist there is no pack, so the pill stays down');
 
   // Scenario 1b (user report): an ACKNOWLEDGED serious advisory must not keep a
   // footer action red, and it must not hide the green start either. The weather
