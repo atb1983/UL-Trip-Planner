@@ -1179,9 +1179,12 @@ var AT_HERO_TEMPLATE = `
         </svg>
         <span class="moon-label" data-bind="at-hero-moon-label"></span>
       </div>
-      <!-- Cell 1: Weather — two lines.
-           Line 1: current temperature (big).
-           Line 2: daily hi/lo with canonical color grading. -->
+      <!-- Cell 1: Weather — ONE row: condition icon + the current temperature
+           (+ the advisory bell beside it). The daily hi/lo line was removed
+           (user request: "remove the min and max temperatures"): the hero is a
+           glance reading and the range belongs to the Forecast briefing, so
+           the cell no longer prints a second line of numbers that nothing on
+           this surface can act on. -->
       <div class="ha-tel-cell ha-tel-wx">
         <div class="ha-wx-row">
           <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria">
@@ -1201,10 +1204,6 @@ var AT_HERO_TEMPLATE = `
                forecast, the bell is the advisories review. -->
           <div class="wx-warn" id="at-hero-wx-warn"></div>
         </div><!-- /.ha-wx-row -->
-        <div class="wx-hilo">
-          <span class="wx-hi" data-bind="at-header-wx-hi">--°</span>
-          <span class="wx-lo" data-bind="at-header-wx-lo">--°</span>
-        </div>
       </div>
       <div class="ha-telemetry-sep" aria-hidden="true"></div>
       <!-- Cell 2: Timer — two lines.
@@ -14337,6 +14336,30 @@ function atReviewHazards() {
   for (var _ti = 0; _ti < items.length; _ti++) {
     if (items[_ti] && items[_ti].severity === 'high') { _hasHigh = true; break; }
   }
+  // The accept action's label — the review surface the row list points at.
+  var _acceptLabel = _hasMealRow
+    ? _atT('at.score.dialog.confirmMeals', 'Acknowledge & Review Meals')
+    : (_hasGearRow
+      ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
+      : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'));
+  // …and its destination: MEALS FIRST, then the pack — the label's own promise.
+  // Only ONE panel is opened (two in a row would be a tour, not a review): the
+  // meal planner is the surface the label names, and the pack keeps its footer
+  // pill / hero chip for the next press.
+  function _openReviewPanel() {
+    if (!_hasMealRow && !_hasGearRow) return;
+    var _nextPanel = _hasMealRow ? 'hydration-and-nutrition' : 'gear-checklist';
+    try {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel(_nextPanel);
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel(_nextPanel);
+      }
+    } catch (_) { /* best-effort — the acknowledgement already landed */ }
+  }
+  // Starting is only an ACTION while the trip is pre-deploy.
+  var _canStartNow = String(cs.tripState || 'pre-deploy') === 'pre-deploy';
+
   var shown = atShowConfirmDialog({
     // Tone follows the WORST hazard actually listed, not a hard-coded
     // 'danger' (user request: a dialog whose every row was an amber MED chip
@@ -14350,54 +14373,46 @@ function atReviewHazards() {
     message: baseMsg,
     messageHtml: baseMsg + scoreHtml,
     items: items,
-    // The meals row wins the label when it is present, because it is the row
-    // the user reviews FIRST (see the order note above). The gear pill in the
-    // footer is still one press away for the pack after the plan is set.
-    confirmLabel: _hasMealRow
-      ? _atT('at.score.dialog.confirmMeals', 'Acknowledge & Review Meals')
-      : (_hasGearRow
-        ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
-        : _atT('at.score.dialog.confirm', 'Acknowledge & Continue')),
-    // Third action (user request): the review is a gate, not a trap. A user who
-    // has read the hazards and decided to go can leave through this button
-    // instead of being walked into the meal planner first. It acknowledges on
-    // the way out (finishReview, the same write the accept action makes) and
-    // then runs the ONE start transition — `globalDeployMission` — so this path
-    // inherits every other gate it must (trip already active → nothing
-    // happens; pack still unconfirmed → the soft gear caution still asks).
-    // Hidden once the trip is no longer pre-deploy: a started trip has nothing
-    // to start, and the button must never be a dead press.
-    extraLabel: (String(cs.tripState || 'pre-deploy') === 'pre-deploy')
+    // The dialog closes from its ✕ (top-right), not from a Cancel button in the
+    // action row (user request): the row is the CHOICE, and "leave" is chrome.
+    closeOnly: true,
+    // ACTION ORDER (user request: "swap the Start trip anyway and Acknowledge &
+    // Review Meals buttons … the Start trip anyway should be green"): the
+    // right-most, primary action is now the one that STARTS, painted in the
+    // success ramp, and the review route sits beside it as the secondary.
+    // Both paths acknowledge on the way out (finishReview — the same write),
+    // so neither is a way to skip the acknowledgement.
+    //
+    // Start is only offered while the trip is pre-deploy: a started trip has
+    // nothing to start, and the button must never be a dead press. Without it,
+    // the review label is the primary action again.
+    confirmLabel: _canStartNow
       ? _atT('at.score.dialog.startAnyway', 'Start trip anyway')
-      : null,
-    onExtra: function () {
+      : _acceptLabel,
+    confirmTone: _canStartNow ? 'positive' : null,
+    // The accept label names the NEXT step: with the gear row in the list it
+    // reads "Acknowledge & Review Gear", so it must acknowledge AND take the
+    // user to the gear checklist (the same route the footer Review gear pill
+    // and the hero Gear chip use). Without the gear row the generic
+    // "Acknowledge & Continue" keeps the plain acknowledge.
+    extraLabel: _canStartNow ? _acceptLabel : null,
+    extraTone: 'neutral',
+    type: _hasHigh ? 'danger' : 'warning',
+    onConfirm: function () {
       finishReview();
+      if (!_canStartNow) { _openReviewPanel(); return; }
+      // The review is a gate, not a trap: a user who has read the hazards and
+      // decided to go leaves through the primary action, which runs the ONE
+      // start transition (`globalDeployMission`) and so inherits every other
+      // gate it must (trip already active → nothing happens; pack still
+      // unconfirmed → the soft gear caution still asks).
       try {
         if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
       } catch (_) { /* best-effort — the acknowledgement already landed */ }
     },
-    type: _hasHigh ? 'danger' : 'warning',
-    // The accept label names the NEXT step: with the gear row in the list
-    // it reads "Acknowledge & Review Gear", so confirming must acknowledge
-    // AND take the user to the gear checklist (the same route the footer
-    // Review gear pill and the hero Gear chip use). Without the gear row
-    // the generic "Acknowledge & Continue" keeps the plain acknowledge. The
-    // third action above is the other exit: acknowledge and START.
-    onConfirm: function () {
+    onExtra: function () {
       finishReview();
-      if (!_hasMealRow && !_hasGearRow) return;
-      // MEALS FIRST, then the pack — the label's own promise. Only ONE panel is
-      // opened (two panels in a row would be a tour, not a review): the meal
-      // planner is the surface the label names, and the pack keeps its footer
-      // pill / hero chip for the next press.
-      var _nextPanel = _hasMealRow ? 'hydration-and-nutrition' : 'gear-checklist';
-      try {
-        if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel(_nextPanel);
-        } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel(_nextPanel);
-        }
-      } catch (_) { /* best-effort — the acknowledgement already landed */ }
+      _openReviewPanel();
     }
   });
   if (shown) return;

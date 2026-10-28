@@ -760,14 +760,11 @@ tester.group('Group 4-G5 — no forecast fabricates NO weather advisory', functi
   const sb2 = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const canvas2 = buildHeroCanvas();
   sb2.window.atHydrateHeroWeather(canvas2.canvas, { origin: 'Sierra', activity: 'run', intensity: 'high' });
-  // The property is "not a number", not "exactly --°": this minimal canvas does
-  // not wire the node the way the weather group's builder does, so asserting the
-  // exact placeholder string would be asserting the harness.
-  const hilo = canvas2.bySel['[data-bind="at-header-wx-hi"]'];
-  const hiloText = hilo ? String(hilo.textContent || '') + String(hilo.innerHTML || '') : '';
-  tester.assert(!/\d+\s*°/.test(hiloText),
-    'the hi/lo reading is left unknown rather than completed with a fabricated number'
-      + ' (got: "' + hiloText + '")');
+  // …and there is no hi/lo line left to invent a number in: the cell states the
+  // current reading only (user request: "remove the min and max temperatures").
+  const heroTpl = sb2.window.AT_HERO_TEMPLATE;
+  tester.assert(!/at-header-wx-hi|at-header-wx-lo|wx-hilo/.test(heroTpl),
+    'the hero weather cell no longer carries a hi/lo line to fabricate a range in');
 });
 
 // The hero-weather canvas builder, lifted to file scope so more than one group
@@ -1489,7 +1486,13 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   const hero = sandbox.window.AT_HERO_TEMPLATE;
   tester.assertContains(hero, 'wx-ico', 'hero weather block has the condition icon slot');
   tester.assertContains(hero, 'wx-temp', 'hero weather block has the big temp line');
-  tester.assertContains(hero, 'data-bind="at-header-wx-lo"', 'hero weather block has the low-temp binding');
+  // ONE row, no range (user request): the cell states the current reading and
+  // nothing else. The hi/lo bindings were never hydrated on this surface, so
+  // the cell printed a permanent `--° --°` in production; the line is gone
+  // rather than half-wired.
+  tester.assert(!/at-header-wx-hi|at-header-wx-lo|wx-hilo/.test(hero),
+    'hero weather block carries no hi/lo line (it was never hydrated)');
+  tester.assertContains(hero, '.ha-wx-row', 'hero weather block keeps the reading + bell on one row');
   // The one-line summary ("Clear · feels 29°C · wind 9 km/h") was removed from
   // the hero capsule at the user's request — the icon, big temp and advisory
   // bell carry the block. Guard against it being reintroduced.
@@ -1500,13 +1503,11 @@ tester.group('Group 4-B — hero weather block hydrates live data + warning bell
   // New structure: temp is written to .wx-temp-val span via querySelector('.wx-temp-now .wx-temp-val')
   const wxTempValText = bySel['.wx-temp-now .wx-temp-val'] ? bySel['.wx-temp-now .wx-temp-val'].textContent : '';
   tester.assertContains(wxTempValText, '18', 'live high temp hydrated');
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-lo"]'] || '', '-2', 'live low temp hydrated from daily tempMin');
-  tester.assertContains(writesByBinding['[data-bind="at-header-wx-hi"]'] || '', '9', 'live high temp hydrated from daily tempMax');
-  // The regression pin: the current slot's own pair (15/17) is NOT the day's
-  // range and must never be what the capsule prints.
-  tester.assert(writesByBinding['[data-bind="at-header-wx-hi"]'] !== '17°'
-    && writesByBinding['[data-bind="at-header-wx-lo"]'] !== '15°',
-    'hero hi/lo ignores the current-conditions "at the moment" pair');
+  // No range is published to the hero — neither the day's pair (9/-2) nor the
+  // current slot's own band (15/17): the bindings do not exist any more.
+  tester.assert(!writesByBinding['[data-bind="at-header-wx-hi"]']
+    && !writesByBinding['[data-bind="at-header-wx-lo"]'],
+    'nothing is written to a hi/lo binding (the line is gone)');
   tester.assert(!writesByBinding['[data-bind="at-header-wx-desc"]'], 'nothing is written to the removed weather summary binding');
   tester.assertContains(writesByBinding['[data-bind="at-header-wx-icon"]'] || '', '⛅', 'icon derived from Clouds condition');
   tester.assertContains(writesByBinding['[data-bind="rm-step-icon-weather"]'] || '', '⛅', 'roadmap weather step mirrors the live-condition icon');
@@ -1638,47 +1639,32 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   // below, next to the other hiloRule reads.
   tester.assert(/\.ha-wx \.wx-temp \{[\s\S]*?font-size: 26px;/.test(cssSrc),
     'big temp line matches the mockup size');
-  // Rule-scoped: the old form let `[\s\S]*?` run past the closing brace into a
-  // later rule, so it passed regardless of what these rules declared.
-  const hiloRule = /\.wx-hilo \{([\s\S]*?)\}/.exec(cssSrc);
-  const loRule = /\.wx-hilo \.wx-lo \{([\s\S]*?)\}/.exec(cssSrc);
-  const hiRule = /\.wx-hilo \.wx-hi \{([\s\S]*?)\}/.exec(cssSrc);
-  tester.assert(!!hiloRule && /display: flex;/.test(hiloRule[1]) && /font-size: 11px;/.test(hiloRule[1]),
-    'hi/lo row is a flex line sized as the weather cell sub-line');
-  tester.assert(!!hiRule && /font-weight: 700;/.test(hiRule[1]) && /--text-primary/.test(hiRule[1]),
-    'high temp is the emphasized value');
-  tester.assert(!!loRule && /font-weight: 400;/.test(loRule[1]) && /--text-secondary/.test(loRule[1]),
-    'low temp is the muted, lighter-weight sub-value');
-  // The indent that aligns the two numbers under the temp is DERIVED from the
-  // icon's own size (icon + the cell's 6px gap). It was a hand-tuned 22px
-  // literal tuned to a 16px glyph — which is exactly why enlarging the icon
-  // would have slid "35° 27°" underneath it.
-  tester.assert(/padding-left: calc\(var\(--ha-wx-ico[^)]*\) \+ 6px\);/.test(hiloRule ? hiloRule[1] : ''),
-    'the hi/lo indent is derived from the icon size, never a second literal');
-  // ...and the icon is a BOX of exactly that variable. A bare font-size is not
-  // a width: an emoji's advance is wider than its font-size, so the derived
-  // indent measured a 22px box that was never 22px and the second line sat a
-  // few px left of the digits it belongs under (user report: "improve the
-  // alignments of those elements"). One number now drives both.
+  // The hi/lo LINE is gone (user request: "remove the min and max
+  // temperatures"), so its rules go with it: the cell is one row — icon,
+  // reading, bell — and a stylesheet that keeps styling a removed row is how
+  // the dead markup comes back.
+  // (the selectors, not the words: the stylesheet's own note says the markup is
+  // gone, and a prose mention must not read as a rule.)
+  tester.assert(!/\.wx-hilo\s*[,{.]/.test(cssSrc) && !/\.wx-hilo \.wx-/.test(cssSrc),
+    'no hi/lo rules survive the removed line');
+  // The icon is a BOX of exactly the shared variable. A bare font-size is not
+  // a width: an emoji's advance is wider than its font-size, which is what made
+  // hand-tuned alignment numbers drift (user report: "improve the alignments of
+  // those elements").
   const icoCapRule = /\.ha-telemetry-capsule \.ha-wx \.wx-ico \{([\s\S]*?)\}/.exec(cssSrc);
   tester.assert(/width: var\(--ha-wx-ico, 22px\);/.test(cssSrc),
-    'the condition glyph occupies a box of the SAME variable the hi/lo indent adds to');
+    'the condition glyph occupies a box of the shared icon variable');
   tester.assert(!icoCapRule || /justify-content: center;/.test(icoCapRule[1]),
-    'and a wider glyph shares its overflow symmetrically instead of pushing the pair sideways');
+    'and a wider glyph shares its overflow symmetrically instead of pushing the reading sideways');
   // The reading updates in place every few minutes; proportional digits make
   // the cell twitch by a pixel as one number becomes another.
   const tempValRule = /\.wx-temp-val \{([\s\S]*?)\}/.exec(cssSrc);
   tester.assert(/font-variant-numeric: tabular-nums;/.test(tempValRule ? tempValRule[1] : ''),
     'the reading uses tabular figures so the cell does not twitch as it updates');
-  tester.assert(/font-variant-numeric: tabular-nums;/.test(hiloRule ? hiloRule[1] : ''),
-    'and so does the hi/lo pair beneath it');
-  // Each number says WHICH it is, so the pair is not read by COLOUR alone
-  // (orange = high, white = low) and "35° 27°" is not ambiguous. They are
-  // SYMBOLS, not words: no i18n key, and they read the same in every locale —
-  // the cell's accessible name already spells out "high 35° · low 27°".
-  tester.assert(/\.wx-hilo \.wx-hi::before[^{]*\{[^}]*content: '\\2191'/.test(cssSrc)
-    && /\.wx-hilo \.wx-lo::before[^{]*\{[^}]*content: '\\2193'/.test(cssSrc),
-    'the hi/lo pair carries a direction marker on each side (not colour-only)');
+  // Nothing in this cell is hover-gated (user request): the "Now" tag and the
+  // bell show at rest, and hover only tints the capsule.
+  tester.assert(!/\.at-hero:not\(:hover\):not\(:focus-within\)[^{]*\.ha-tel-wx/.test(cssSrc),
+    'no hover rule hides part of the weather cell (the bell is always visible)');
   // The "now" dot pulses forever and had NO reduced-motion opt-out (the
   // capsule's reduced-motion block only dropped .ha-row2's transition).
   tester.assert(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.fc-hero-now-dot \{ animation: none; \}/.test(cssSrc),
@@ -1782,9 +1768,8 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
     'the advisory bell is always visible in the telemetry row');
   tester.assert(!/\.ha-wx:(hover|focus-visible)[^{]*\.wx-desc/.test(cssSrc),
     'the retired hover-reveal stays retired (no hover rule can resurrect it)');
-  tester.assert(/\.wx-hilo \{[\s\S]*?display: flex;/.test(cssSrc)
-    && /\.wx-hi \{/.test(cssSrc) && /\.wx-lo \{/.test(cssSrc),
-    'hi/lo row exists with individual color targets');
+  tester.assert(!/\.wx-hilo\s*[,{.]/.test(cssSrc),
+    'no hi/lo row remains (the cell is a single reading)');
   // Row 1 wraps on narrower canvases so the wide block never overflows.
   tester.assert(/@media \(max-width: 1080px\) \{[\s\S]*?\.ha-row1 \{ flex-wrap: wrap; \}/.test(cssSrc),
     'hero row 1 wraps at the ≤1080 breakpoint');
@@ -15465,8 +15450,8 @@ tester.group('Group 40b5 — review dialog is amber + drops "serious" when every
     'the unconfirmed-pack row is present and carries NO severity (got ' + JSON.stringify(gearRow.map(function (it) { return sevOf(it); })) + ')');
   tester.assert(!!mildGear && mildGear.type === 'warning',
     'an unconfirmed pack beside MED-only hazards still reads amber (got "' + (mildGear && mildGear.type) + '")');
-  tester.assert(!!mildGear && /Gear/i.test(mildGear.confirmLabel || ''),
-    'an unconfirmed pack still names the gear step (got "' + (mildGear && mildGear.confirmLabel) + '")');
+  tester.assert(!!mildGear && /Gear/i.test(mildGear.extraLabel || ''),
+    'an unconfirmed pack still names the gear step (got "' + (mildGear && mildGear.extraLabel) + '")');
 
   // (c) A HIGH row in the list flips BOTH the tone and the wording back —
   // the derivation is one rule, not a special case for "no high seen".
@@ -16288,10 +16273,14 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
     globalUpdateTripUI: function () {},
     globalShowPanel: function () {},
     globalShowToast: function () {},
-    // The lifecycle fixture uses high-intensity conditions. Accept the
-    // explicit RED acknowledge-and-confirm action so the rest of the test
-    // can exercise packing, journaling, and archive behavior.
-    globalShowDeleteConfirmModal: function (opts) { if (opts && opts.onConfirm) opts.onConfirm(); },
+    // The lifecycle fixture uses high-intensity conditions. Take the REVIEW
+    // route (the dialog's secondary action) so the rest of the test can
+    // exercise packing, journaling and archive behavior: the primary action
+    // now STARTS the trip, which would skip every step below.
+    globalShowDeleteConfirmModal: function (opts) {
+      if (opts && typeof opts.onExtra === 'function') opts.onExtra();
+      else if (opts && typeof opts.onConfirm === 'function') opts.onConfirm();
+    },
   };
   const sb = runOrchestratorInSandbox(sbWindow);
 
@@ -17894,14 +17883,14 @@ tester.group('AT weather: the trip\u2019s place resolves by its label OR its pla
       querySelectorAll: function () { return []; },
     };
   }
-  const hiSel = '[data-bind="at-header-wx-hi"]';
-  const loSel = '[data-bind="at-header-wx-lo"]';
   const heroWrites = {};
   bw.atHydrateHeroWeather(heroCanvas(heroWrites), TRIP);
-  tester.assert(heroWrites[hiSel] === '24°' && heroWrites[loSel] === '9°',
-    'the hero states today\u2019s real max/min (24°/9°) — got ' + heroWrites[hiSel] + ' / ' + heroWrites[loSel]);
   tester.assert('' + heroWrites['[data-bind="at-header-wx-icon"]'] === '☀️',
-    'and the icon follows the live condition');
+    'the icon follows the live condition');
+  // The max/min line is gone (user request), so no hydration path may publish a
+  // range to the hero — the day's pair lives in the Forecast briefing now.
+  tester.assert(!heroWrites['[data-bind="at-header-wx-hi"]'] && !heroWrites['[data-bind="at-header-wx-lo"]'],
+    'and no hi/lo pair is published to the capsule');
 
   // ── c) A payload for a DIFFERENT place is still refused ────────────────
   const foreignWin = makeDefaultSandboxWindow();
@@ -17922,9 +17911,8 @@ tester.group('AT weather: the trip\u2019s place resolves by its label OR its pla
   fw.WeatherDemoState = { isWeatherDemo: function () { return false; } };
   const foreignWrites = {};
   fw.atHydrateHeroWeather(heroCanvas(foreignWrites), TRIP);
-  tester.assert(foreignWrites[hiSel] === '--°' && foreignWrites[loSel] === '--°',
-    'a payload naming another city is refused, not printed as this trip\u2019s temps — got '
-      + foreignWrites[hiSel] + ' / ' + foreignWrites[loSel]);
+  tester.assert(!foreignWrites['[data-bind="at-header-wx-hi"]'] && !foreignWrites['[data-bind="at-header-wx-lo"]'],
+    'a payload naming another city publishes no range to this trip\u2019s cell');
 
   // ── d) No payload at all ⇒ unknown, never a made-up pair ───────────────
   const emptyWin = makeDefaultSandboxWindow();
@@ -17935,9 +17923,8 @@ tester.group('AT weather: the trip\u2019s place resolves by its label OR its pla
   ew.WeatherDemoState = { isWeatherDemo: function () { return false; } };
   const emptyWrites = {};
   ew.atHydrateHeroWeather(heroCanvas(emptyWrites), TRIP);
-  tester.assert(emptyWrites[hiSel] === '--°' && emptyWrites[loSel] === '--°',
-    'with no forecast the pair stays unknown — no temp+4 / temp−6 invention (got '
-      + emptyWrites[hiSel] + ' / ' + emptyWrites[loSel] + ')');
+  tester.assert(!emptyWrites['[data-bind="at-header-wx-hi"]'] && !emptyWrites['[data-bind="at-header-wx-lo"]'],
+    'with no forecast nothing invents a range (there is no range line to fill)');
   tester.assert(!!emptyWrites['.wx-temp-now .wx-temp-val'],
     'while the intensity preview still paints a current temp (the capsule is never empty)');
 
@@ -17969,9 +17956,8 @@ tester.group('AT weather: the trip\u2019s place resolves by its label OR its pla
   tester.assert(sameWrites['.wx-temp-now .wx-temp-val'] === '19°C',
     'the hero states the card\u2019s current reading, not its own slot\u2019s (got '
       + sameWrites['.wx-temp-now .wx-temp-val'] + ')');
-  tester.assert(sameWrites[hiSel] === '24°' && sameWrites[loSel] === '9°',
-    'while today\u2019s max/min still come from the fuller bridge payload (got '
-      + sameWrites[hiSel] + ' / ' + sameWrites[loSel] + ')');
+  tester.assert(!sameWrites['[data-bind="at-header-wx-hi"]'] && !sameWrites['[data-bind="at-header-wx-lo"]'],
+    'and the shared reading brings no max/min line back with it');
 
   // ── f) A DIFFERENT place never becomes the shared reading ──────────────
   const otherWin = makeDefaultSandboxWindow();
@@ -18049,8 +18035,8 @@ tester.group('Group 44-D — the hero states the whole day\u2019s max/min (daily
       querySelectorAll: function () { return []; },
     };
   }
-  const hiSel = '[data-bind="at-header-wx-hi"]';
-  const loSel = '[data-bind="at-header-wx-lo"]';
+  const HI = '[data-bind="at-header-wx-hi"]';
+  const LO = '[data-bind="at-header-wx-lo"]';
   const reads = function (w, writes) {
     writes = writes || {};
     w.atHydrateHeroWeather(heroCanvas(writes), TRIP2);
@@ -18079,9 +18065,10 @@ tester.group('Group 44-D — the hero states the whole day\u2019s max/min (daily
 
   // ── a) The pair the PAYLOAD alone can state is the collapsed one ───────
   const flatWrites = reads(bw);
-  tester.assert(flatWrites[hiSel] === '21°' && flatWrites[loSel] === '21°',
-    'before the daily source is in, the payload\u2019s own steps yield the reported collapsed pair (got '
-      + flatWrites[hiSel] + ' / ' + flatWrites[loSel] + ')');
+  // The hero has no range line any more, so the collapsed pair the payload can
+  // state is simply not published — the day's numbers live in the briefing.
+  tester.assert(!flatWrites[HI] && !flatWrites[LO],
+    'the payload\u2019s own (collapsed) pair is never published to the capsule');
 
   // The whole-day fill started for the TRIP\u2019s own coordinates, not a place
   // name the endpoint cannot use.
@@ -18134,9 +18121,8 @@ tester.group('Group 44-D — the hero states the whole day\u2019s max/min (daily
       'each entry carries the condition glyph the Conditions card\u2019s 4-day tiles read (Clear \u2192 \u2600\ufe0f, got '
         + (day1 ? day1.icon : 'none') + ')');
     const writes = reads(bw);
-    tester.assert(writes[hiSel] === '26°' && writes[loSel] === '11°',
-      'the hero now states the day\u2019s real max/min, not the collapsed pair (got '
-        + writes[hiSel] + ' / ' + writes[loSel] + ')');
+    tester.assert(!writes[HI] && !writes[LO],
+      'and the filled whole-day range still does not reach a hero line that no longer exists');
 
     // The bug this must not trade for: a list starting TOMORROW is not spliced
     // in at index 0 (that would print tomorrow\u2019s range as today\u2019s).
@@ -18144,9 +18130,8 @@ tester.group('Group 44-D — the hero states the whole day\u2019s max/min (daily
     tester.assert(!!badPayload && badPayload.wholeDays === undefined,
       'a daily list whose first entry is TOMORROW is refused \u2014 never spliced in as today');
     const badWrites = reads(badW);
-    tester.assert(badWrites[hiSel] === '21°' && badWrites[loSel] === '21°',
-      'and that payload keeps the range it already had (no next-day range printed as today, got '
-        + badWrites[hiSel] + ' / ' + badWrites[loSel] + ')');
+    tester.assert(!badWrites[HI] && !badWrites[LO],
+      'and no payload makes the hero print a range (so no next-day range can be printed as today)');
   });
 });
 
@@ -18765,15 +18750,15 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
   const gearRow = rev.dialogs[0] && rev.dialogs[0].items && rev.dialogs[0].items[0];
   tester.assert(gearRow && gearRow.emoji === '🎒' && gearRow.name.indexOf('Gear pack not confirmed') !== -1,
     'review dialog lists the unconfirmed gear pack as its first row (scenario 3)');
-  tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Review Gear',
-    'accept button names the gear review when the dialog carries the gear pack row');
+  tester.assertEq(rev.dialogs[0].extraLabel, 'Acknowledge & Review Gear',
+    'the review action names the gear review when the dialog carries the gear pack row');
 
   // Accepting must TRIGGER the gear review (user request): the button says
   // "Acknowledge & Review Gear", so it opens the gear checklist right after
   // acknowledging — same route as the footer Review gear pill.
   const gearPanelsShown = [];
   rev.win.globalShowPanel = function (panel) { gearPanelsShown.push(panel); };
-  rev.dialogs[0].onConfirm();
+  rev.dialogs[0].onExtra();
   tester.assert(gearPanelsShown.indexOf('gear-checklist') !== -1,
     'Acknowledge & Review Gear opens the gear checklist after acknowledging (got ' +
       JSON.stringify(gearPanelsShown) + ')');
@@ -20023,14 +20008,14 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
     'the pack follows it, not the other way round (got ' + JSON.stringify(titles1[1]) + ')');
   tester.assert(!/optional|opcional/i.test(titles1[0]) && /optional|opcional/i.test((d1.items || [])[0].sub || ''),
     'the row says it is optional in its caption, like its footer pill');
-  tester.assert(d1.confirmLabel === 'Acknowledge & Review Meals',
-    'the accept label names the surface it opens (got "' + d1.confirmLabel + '")');
+  tester.assert(d1.extraLabel === 'Acknowledge & Review Meals',
+    'the review label names the surface it opens (got "' + d1.extraLabel + '")');
 
   // 2. Confirming acknowledges AND opens the meal planner — the pack keeps its
   //    own footer pill, and the promise on the button is not a tour of panels.
   let opened = null;
   w.globalShowPanel = function (id) { opened = id; return true; };
-  d1.onConfirm();
+  d1.onExtra();
   tester.assert(opened === 'hydration-and-nutrition',
     'Acknowledge & Review Meals opens the hydration-and-nutrition panel (got ' + opened + ')');
 
@@ -20041,10 +20026,10 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
   tester.assert(titles2.indexOf('Hydration & nutrition not planned') === -1,
     'a planned trip is not listed as unplanned');
   tester.assert(titles2[0] === 'Gear pack not confirmed', 'the pack is the first row then');
-  tester.assert(d2.confirmLabel === 'Acknowledge & Review Gear',
-    'and the accept label is back to Review Gear (got "' + d2.confirmLabel + '")');
+  tester.assert(d2.extraLabel === 'Acknowledge & Review Gear',
+    'and the review label is back to Review Gear (got "' + d2.extraLabel + '")');
   opened = null;
-  d2.onConfirm();
+  d2.onExtra();
   tester.assert(opened === 'gear-checklist', 'which opens the gear checklist (got ' + opened + ')');
 
   // 4. Plugin off → no meal row at all, even with an empty plan.
@@ -20052,7 +20037,7 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
   const titles3 = (d3.items || []).map(function (it) { return it && it.title; });
   tester.assert(titles3.indexOf('Hydration & nutrition not planned') === -1,
     'the hydrationNutrition plugin gates the row');
-  tester.assert(d3.confirmLabel === 'Acknowledge & Review Gear',
+  tester.assert(d3.extraLabel === 'Acknowledge & Review Gear',
     'and the label stays on the pack');
 });
 
@@ -20093,26 +20078,33 @@ tester.group('the hazards dialog offers "Start trip anyway" as a third action', 
     return shown || {};
   }
 
-  // 1. Pre-deploy → the third action is drawn, beside the review CTA.
+  // 1. Pre-deploy → "Start trip anyway" is the PRIMARY action (user request:
+  //    it sits where the accept button was and is painted green), and the
+  //    review route is the neutral secondary beside it. The dialog closes from
+  //    its ✕, so it asks for no Cancel button in the row.
   const d1 = open({});
-  tester.assertEq(d1.extraLabel, 'Start trip anyway',
-    'the dialog offers a start-anyway exit (got "' + d1.extraLabel + '")');
-  tester.assert(typeof d1.onExtra === 'function', 'and it carries its own handler (never onConfirm)');
-  tester.assert(/^Acknowledge & Review/.test(String(d1.confirmLabel)),
-    'the review CTA stays the accept action (got "' + d1.confirmLabel + '")');
-  tester.assert(d1.extraTone == null,
-    'start-anyway keeps the default (risk) tone — it is not the safe path');
+  tester.assertEq(d1.confirmLabel, 'Start trip anyway',
+    'the primary action starts the trip anyway (got "' + d1.confirmLabel + '")');
+  tester.assertEq(d1.confirmTone, 'positive',
+    'and it is painted in the success ramp, not the hazard one');
+  tester.assert(typeof d1.onConfirm === 'function', 'with its own handler');
+  tester.assert(/^Acknowledge & Review/.test(String(d1.extraLabel)),
+    'the review CTA is the secondary action (got "' + d1.extraLabel + '")');
+  tester.assertEq(d1.extraTone, 'neutral',
+    'styled neutral — it is neither a discard nor a success');
+  tester.assertEq(d1.closeOnly, true,
+    'and the dialog closes from its ✕ instead of a Cancel button');
 
-  // 2. Nothing to start → no third button. A started trip has no start action,
-  //    so the press would be dead.
+  // 2. Nothing to start → the review label becomes the primary again and no
+  //    dead start button is drawn.
   const d2 = open({ tripState: 'active' });
-  tester.assert(!d2.extraLabel,
-    'a trip that is no longer pre-deploy offers no start-anyway button (got "' + d2.extraLabel + '")');
+  tester.assert(!!d2.confirmLabel && d2.confirmLabel !== 'Start trip anyway' && !d2.extraLabel,
+    'a trip that is no longer pre-deploy offers no start button (got "' + d2.confirmLabel + '" / "' + d2.extraLabel + '")');
 
   // 3. The press acknowledges AND starts. Pack confirmed → no gear caution, so
   //    one press reaches the active trip.
   const d3 = open({});
-  d3.onExtra();
+  d3.onConfirm();
   tester.assert(sandbox.tdTripConfirmState.tripState === 'active',
     'Start trip anyway starts the trip (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
   tester.assert(sandbox.tdTripConfirmState.hazardsAcknowledged === true
@@ -20126,24 +20118,24 @@ tester.group('the hazards dialog offers "Start trip anyway" as a third action', 
   //    through the same start dialog it always does, and the trip stays
   //    pre-deploy until that question is answered.
   const d4 = open({ packedComplete: false });
-  d4.onExtra();
+  d4.onConfirm();
   tester.assert(shown && /unconfirmed gear pack/i.test(String(shown.title || '')),
     'an unconfirmed pack still asks before starting (got ' + JSON.stringify(shown && shown.title) + ')');
   tester.assert(sandbox.tdTripConfirmState.tripState === 'pre-deploy',
     'and the trip does not start behind that question');
 
-  // 5. Source pin: the third action routes through the ONE start seam rather
+  // 5. Source pin: the start action routes through the ONE start seam rather
   //    than re-implementing the transition. (`atShowConfirmDialog` is defined
-  //    ABOVE this function, so slicing on it would run to EOF — the onExtra
+  //    ABOVE this function, so slicing on it would run to EOF — the onConfirm
   //    handler is read directly, and the transition itself must stay single.)
   const atvSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const reviewBlock = atvSrc.split('function atReviewHazards()')[1];
-  const onExtraBody = (reviewBlock.match(/onExtra: function \(\) \{[\s\S]*?\n    \},/) || [''])[0];
-  tester.assert(/extraLabel:[\s\S]*?at\.score\.dialog\.startAnyway/.test(reviewBlock),
+  const onConfirmBody = (reviewBlock.match(/onConfirm: function \(\) \{[\s\S]*?\n    \},/) || [''])[0];
+  tester.assert(/confirmLabel:[\s\S]*?at\.score\.dialog\.startAnyway/.test(reviewBlock),
     'the label is a translated key (the button is user-facing copy)');
-  tester.assert(onExtraBody.indexOf('window.globalDeployMission()') !== -1,
+  tester.assert(onConfirmBody.indexOf('window.globalDeployMission()') !== -1,
     'the start-anyway press calls globalDeployMission — the single start transition');
-  tester.assert(onExtraBody.indexOf("tripState = 'active'") === -1,
+  tester.assert(onConfirmBody.indexOf("tripState = 'active'") === -1,
     '…and never flips tripState itself (one owner for the transition)');
   tester.assert(atvSrc.split("tdTripConfirmState.tripState = 'active'").length === 2,
     'that owner is still the only writer of the active transition');
