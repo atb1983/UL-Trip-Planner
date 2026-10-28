@@ -247,6 +247,19 @@
    verdict and the pantry answer on a phone). The row grows in height; the
    controls beside it stay centred because they span both grid lines. */
 .hnp-idea-meta{grid-column:4;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;min-width:0;font-size:9.5px;line-height:1.15;font-weight:700;color:var(--text-tertiary,#64748b)}
+/* The facts line is ALSO a door into the meal's detail pane (user request: the
+   kcal/servings line should open the same detail view as the row's name button).
+   It is a transparent hit area layered on top of the pills, sized to clear the
+   copy column so a tap anywhere on those facts opens the meal instead of being
+   absorbed by a sub-element. It does NOT cover the pantry chip — that chip is
+   its own control and jumps to the Shopping tab — so the meta hit area stops
+   before the chip's column (the pantry chip itself is re-nested OUTSIDE the
+   meta button in the markup, never inside it). */
+.hnp-idea-cta{grid-column:4 / 5;grid-row:2;align-self:stretch;display:flex;align-items:center;gap:3px 5px;min-width:0;cursor:pointer;padding:2px 4px;border:0;background:transparent;color:inherit;font:inherit;text-align:inherit;border-radius:6px}
+.hnp-idea-cta:hover{background:rgba(56,189,248,.1)}
+.hnp-idea-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+.hnp-idea-cta *{pointer-events:none}
+.hnp-idea-pantry{position:relative;z-index:1}
 .hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
 /* The fit verdict is ONE MORE PILL in the facts row, not a grid column of its
    own: it shares the pills' rhythm, so it aligns with them and, on a narrow
