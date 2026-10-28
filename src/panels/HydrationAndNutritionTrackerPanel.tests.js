@@ -1412,8 +1412,21 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the facts wrap onto another line instead of hiding their tail');
   // ONE declaration per class, not a later block quietly overriding an earlier
   // one: the second `.hnp-idea-main` put the name in the icon's grid column.
-  t.assert((css.match(/\.hnp-idea-main\{/g) || []).length === 1,
-    'the meal button is declared once');
+  // …once, with no second BASE rule. A scoped variant (`.hnp-idea.is-day
+  // .hnp-idea-main`) is a different selector stating a different cell, not an
+  // override of the button's own rule.
+  const mainRules = (css.match(/\.hnp-idea-main\{/g) || []).length
+    - (css.match(/\.hnp-idea\.is-day \.hnp-idea-main\{/g) || []).length;
+  t.assert(mainRules === 1, 'the meal button is declared once');
+  // The facts line and the ⋯ menu must own their cells even when the row's
+  // optional left group is absent: auto-placement dropped the ⋯ into column 1
+  // on day-grouped rows, where it read as the row's first control.
+  t.assert(/\.hnp-idea\.is-day \.hnp-idea-meta,[\s\S]{0,60}grid-column:1 \/ 5/.test(css),
+    'a day row lets its facts take the columns the missing left group leaves empty');
+  t.assert(/\.hnp-idea-row \.hnp-idea-pantry\{[^}]*grid-column:7/.test(css),
+    'and the pantry chip has a column of its own instead of an implicit seventh');
+  t.assert(/grid-template-columns:auto auto auto minmax\(0,1fr\) auto auto auto/.test(rule('hnp-idea-row') || css),
+    'the row template declares all seven of its cells');
   t.assert((css.match(/\.hnp-menu-item\{/g) || []).length === 1,
     'the menu item is declared once');
   // The filter row's three controls each carry a glyph: the wrappers own the
@@ -6781,6 +6794,22 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     t.assert(!cssSrc.includes('.hnp-consume-hero{') && !cssSrc.includes('.hnp-consume-donut{'),
       'and the retired in-card hero block is gone, not orphaned');
+    // The fill must actually PAINT. Its light end was written as `#fff 0` — a
+    // plain number where color-mix wants a percentage — so the whole
+    // `background` shorthand was invalid and the bar stayed empty at every
+    // value while the count beside it moved (user report). One assertion for
+    // the rule, one generic guard so the next hand-typed mix cannot repeat it.
+    const fillRule = (cssSrc.match(/\.hnp-hero-fill\{[^}]*\}/) || [''])[0];
+    t.assert(/background:linear-gradient\(90deg,[^;]*\)/.test(fillRule),
+      'the hero fill has a paint of its own (got ' + fillRule + ')');
+    const mixes = cssSrc.match(/color-mix\([^)]*\)/g) || [];
+    // `<color> 0` inside a mix is invalid CSS (a weight is a percentage), and
+    // one invalid mix silently kills the declaration that contains it.
+    const badMix = mixes.filter(function (m) { return /#[0-9a-fA-F]{3,8}\s+\d+\s*\)/.test(m); });
+    t.assert(badMix.length === 0,
+      'every color-mix weight is a percentage, never a bare number (got ' + badMix.join(' | ') + ')');
+    t.assert(shop.indexOf('<span aria-hidden="true">✓</span>') === -1,
+      'the column head carries one mark, not a second unstyled ✓ beside its icon');
   });
 
   /**
