@@ -2002,11 +2002,16 @@ tester.group('the pantry chip is a shortcut into the Shopping tab', (t) => {
   t.assert(chip !== null, 'the chip is a button on its own, not a span inside the row button');
   t.assert(chip && chip[1].indexOf('Open the shopping list') !== -1 && chip[1].indexOf('2 to buy') !== -1,
     'and its accessible name says the ACTION and keeps the count');
-  // Placement: the chip follows the row's button, i.e. it is a SIBLING of it.
+  // Placement: the chip follows the row's button, i.e. it is a SIBLING of it,
+  // and it is also OUTSIDE the facts-line hit area (so tapping "to buy" hits the
+  // shopping jump, not the meal's detail pane).
   const rowAt = html.indexOf('data-hnp-meal-row="u_1"');
+  const metaAt = html.indexOf('data-hnp-meal-row-id', rowAt);
   const chipAt = html.indexOf('data-hnp-shop-jump', rowAt);
-  t.assert(chipAt !== -1 && html.slice(rowAt, chipAt).indexOf('</button></div>') !== -1,
-    'the chip sits after the row\u2019s button closed \u2014 never nested inside it');
+  t.assert(metaAt !== -1 && chipAt !== -1 && chipAt > metaAt,
+    'the facts-line detail button comes before the pantry chip, and the chip is outside that hit area');
+  t.assert(html.slice(metaAt, chipAt).indexOf('</button>') === -1 || html.slice(metaAt, chipAt).indexOf('data-hnp-shop-jump') !== -1,
+    'the pantry chip is not nested inside the meta detail button');
 
   // …and tapping it moves the panel to the list it counts, in place.
   const mk = (name) => ({

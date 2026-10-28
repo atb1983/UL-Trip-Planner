@@ -4468,15 +4468,33 @@
               // The weight band and the traits are NOT here (user request: they
               // could go): they are the details pane's subject, and a row with
               // six pills had stopped reading as a choice between meals.
-              '<div class="hnp-idea-meta">' +
+              // The facts line is part of the ROW (user request: it read as a
+              // detached paragraph). Every fact is ONE pill in it — the calories
+              // and servings share the first pill (same basis, same number line),
+              // then the picked count, the cooking mode, the pantry state and the
+              // fit verdict. The line WRAPS, so a narrow card moves the last pills
+              // to a second row instead of cutting them off.
+              //
+              // The whole meta line is ALSO a door into the meal's detail pane
+              // (user request: the facts line should open the same detail view as
+              // the row's name button), but it must NOT swallow the pantry chip:
+              // that chip is its own control and opens the Shopping tab. So the
+              // meta line is a transparent hit area OUTSIDE the select button, and
+              // the pantry chip is re-nested OUTSIDE that hit area too — a button
+              // inside the select button would nest two actions in one tap, and a
+              // button inside the meta button would do the same.
+              '<div class="hnp-idea-meta hnp-idea-cta"' +
+                ' data-hnp-meal-row-id="' + _esc(meal.id) + '"' +
+                ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '"' +
+                ' tabindex="0" role="button">' +
                 '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g · ' + _esc(servingsTxt) + '</span>' +
                 (picked
                   ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
                   : '') +
                 cookChip +
-                pantryChip +
                 '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
               '</div>' +
+              pantryChip +
             '</div>' +
             '</div>';
         }
@@ -7977,6 +7995,16 @@ function _packOpenHtml() {
       // a trip.
       // The pantry chip is a SHORTCUT to the Shopping tab and is tested BEFORE
       // the row's select control: it is a sibling of the row button now, and a
+      // The facts line is ALSO a door into the meal's detail pane (user
+      // request: tapping the kcal/servings pill should open the same detail
+      // view as the row's name button). It is a transparent button sitting on
+      // top of the meta pills — but it must not swallow the pantry chip, which
+      // is its own control and jumps to the Shopping tab.
+      var metaOpen = target.closest ? target.closest('[data-hnp-meal-row-id]') : null;
+      if (metaOpen && !target.closest('[data-hnp-shop-jump]')) {
+        openMealDetail(metaOpen.getAttribute('data-hnp-meal-row-id'));
+        return;
+      }
       // tap on it must go to the list it counts, not open the meal.
       if (target.closest('[data-hnp-shop-jump]')) {
         _closeMoreMenus();
