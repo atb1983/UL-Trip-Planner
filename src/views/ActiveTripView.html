@@ -5453,11 +5453,13 @@
     grid-column: 2;
     grid-row: 2;
     min-width: 0;
-    /* The lead-in is a couple of pixels, not a second gap: the top grid
-       already spaces its two rows (row-gap: 6px), so the retired 6px here was
-       ADDED to it and the chip line hung 12px under the title row (user
-       report: too much gap between .ha-title-row and #at-chips-slot). */
-    margin-top: 2px;
+    /* No lead-in at all (user report: too much gap between .ha-title-row and
+       #at-chips-slot). The top grid already spaces its two rows with its own
+       row-gap, so anything here was ADDED to it — first a 6px margin (which
+       made the chip line hang 12px under the title), then 2px. Zero is the
+       honest value: the row gap IS the gap, and the slot's own box starts where
+       the grid says it does. */
+    margin-top: 0;
   }
   /* Both readings share the slot's only cell. min-width:0 on each is what
      lets the row (and its ≤640px horizontal scroll) shrink inside the
@@ -5574,16 +5576,18 @@
   }
 
   /* ── Row 1-end / roadmap / timer chrome: hover-reveal of secondary chrome ──
-     User request: hide even more not-so-important elements while the hero is
-     at rest. Three nodes join the existing chip-row / weather-detail reveal:
+     User request: hide the not-so-important elements while the hero is at
+     rest. Two nodes join the existing chip-row / weather-detail reveal:
 
        1. The mission-score ring (.hr-ring) — the 62px KPI disc, far right.
        2. The roadmap state sub-lines (.ha-ss) — "Pending"/"Locked"/"On Trail
           ✓"/"Completed ✓". The node colour already encodes state, so the text
           is redundant chrome.
-       3. The timer sub-label (.ha-timer-sub) — "Starts in"/"Elapsed since".
-          The countdown/countup VALUE stays visible (high glance value on a
-          live trip); only the chrome label yields.
+
+     The timer sub-label ("Starts in"/"Elapsed since") deliberately does NOT
+     join them (user request): the words are what make the countdown mean
+     something, so they stay stated at rest instead of appearing under the
+     cursor.
 
      All three use `visibility`, never `display`: the ring keeps its 62px box
      in .ha-row1-end, the sub-lines keep their row inside each milestone
@@ -5599,32 +5603,27 @@
      Touch devices (no hover) always get the full reading; reduced motion
      drops only the fade. */
   .at-hero:not(:hover):not(:focus-within) .ha-row1-end .hr-ring,
-  .at-hero:not(:hover):not(:focus-within) .ha-roadmap .ha-ss,
-  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+  .at-hero:not(:hover):not(:focus-within) .ha-roadmap .ha-ss {
     visibility: hidden;
     pointer-events: none;
   }
   .at-hero:hover .ha-row1-end .hr-ring,
   .at-hero:hover .ha-roadmap .ha-ss,
-  .at-hero:hover .ha-tel-cell.ha-tel-timer .ha-timer-sub,
   .at-hero:focus-within .ha-row1-end .hr-ring,
-  .at-hero:focus-within .ha-roadmap .ha-ss,
-  .at-hero:focus-within .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+  .at-hero:focus-within .ha-roadmap .ha-ss {
     visibility: visible;
     pointer-events: auto;
   }
   @media (hover: none) {
     .ha-row1-end .hr-ring,
-    .ha-roadmap .ha-ss,
-    .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+    .ha-roadmap .ha-ss {
       visibility: visible;
       pointer-events: auto;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .ha-row1-end .hr-ring,
-    .ha-roadmap .ha-ss,
-    .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+    .ha-roadmap .ha-ss {
       transition: none;
     }
   }
@@ -8058,7 +8057,12 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      /* Column gap spaces the icon from the title; the ROW gap is the spacing
+         between the title line and the chip line that wraps under it, and 10px
+         there read as a hole (user report: too much gap between the title row
+         and the chips slot). Wrapped lines sit tighter than inline neighbours. */
+      column-gap: 10px;
+      row-gap: 6px;
     }
     .ha-icon { flex: 0 0 46px; }
     .ha-row1 { flex: 1 1 200px; min-width: 0; }

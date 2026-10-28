@@ -538,3 +538,16 @@
 - [x] Remove the duplication: the per-tab summary line ("6 to buy · 0 already owned", "n still to log") is gone — it restated the sentence in the opposite direction. The confirm no longer repeats `(packed/total)`; its tooltip still explains what the press unlocks. The status line and the two badges are the only places the numbers are written.
 - [x] Removed "Add to gear list" (user request — "we already have the mark all packed"): the tick pair is the pack-wide gesture now. Rows still reach the checklist through each meal's own 🎒 and through Pack sync AUTO, which hands the pack the plan's adjusted rows when it is switched on.
 - [x] Pack sync LEADS the footer and only exists in the Meals context (user request). On Shopping and Consumption the strip measures that tab and offers no switch.
+
+## Done — the hero's quiet chrome and the meal pane's one section (2026-10-28)
+
+- [x] The timer sub-label ("Starts in"/"Elapsed since") is never hover-revealed: it left the rest-state reveal set, so the words that make the countdown mean something are stated at rest. The score ring and the roadmap state lines still fade in on hover, and the tests now pin the sub-label as NOT a member (`Group 4-C1`).
+- [x] The gap under the hero title row: `.ha-chips-slot` carries no lead-in of its own (it was 6px, then 2px, ADDED to the grid's row-gap), and the ≤1080px wrap uses a 6px row gap with a 10px column gap, so the chip line sits tighter than an inline neighbour.
+- [x] The meal pane's cooking/cold-soak SWITCH is gone (user request: "the item already tells us if it's cold soaking or hot cooking"): the mode is the meal's own `kind`, the `td_hnp_cook_mode` override and its reader/writer are retired, and `_cookOn` is one line.
+- [x] ONE section for the walkthrough: the mode's brief ("Cooking · prep" / "Cold soak · clean-up" + its guidance) moved INSIDE `.hnp-cook`, above the first step, so the pane no longer has a block above a section that repeat the same subject.
+- [x] Step-by-step shows the guide and nothing under it: the pane returns after the guide, so no usage note and no library action row sit below the current step. The guide's status line is now visually hidden but still `aria-live` (announcements kept, 14px of prose removed).
+- [x] Shopping hero: one measure. The bar stays; the "4 / 6 in your basket" figure beside it is gone and the sub-line ("2 to buy · 4 already owned") carries the numbers, so the same pair is not stated twice in two directions. (The empty-fill bug was already fixed — the tint's `#fff 0` mix made the whole `background` invalid.)
+- [x] Recipe / Step-by-step control: already a full-width two-tab switch with a real tap floor and an amber active half for the cooking mode — verified against the CSS and the pinned pane test, nothing to change.
+- [x] Condensed side panels' plugin credit: already resolved through the canonical catalogue (`pluginList.surfaces.inspector`) with the two-panel fallback table, so Gear Closet, Pack Optimiser, Crew, Favourites, Stats and the meal planner all carry their `.sheet-plugin-credit`. Verified by the shell suite's own "condensed version" group.
+
+Still open (need a decision, not a patch): the wrap-hub's `.at-wrap-actions-grid` vs a footer-style component like the pre-departure checks list, and moving the journal's summary card into the base trip plugin's Trip Summary.

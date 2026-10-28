@@ -1814,10 +1814,12 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   const rowHoverRule = decls('.at-hero:hover .ha-row2,');
   const hintRule = decls('.ha-chips-hint {');
   const hintRestRule = decls('.at-hero:not(:hover):not(:focus-within) .ha-chips-hint {');
+  // No lead-in (user report: too much gap under the title row): the top grid's
+  // own row-gap is the only spacing between the title and the chip line.
   tester.assert(slotRule.indexOf('display: grid;') !== -1
-    && slotRule.indexOf('margin-top: 2px;') !== -1
+    && slotRule.indexOf('margin-top: 0;') !== -1
     && slotRule.indexOf('grid-template-columns: minmax(0, 1fr);') !== -1,
-    'one slot owns row 2 \u2014 a grid with one shrinkable track and a 2px lead-in');
+    'one slot owns row 2 \u2014 a grid with one shrinkable track and no lead-in of its own');
   // The lead-in stays SMALL because the top grid already owns its row gap
   // (6px): a 6px lead-in here stacked on top of it and put the chip line 12px
   // under the title row (user report).
@@ -1885,15 +1887,19 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
 });
 
 // ─── Group 4-C1: secondary hero chrome is hover-revealed, never layout-changing ──
-// User request: hide even more not-so-important elements while the hero is at
-// rest — the mission-score ring, the roadmap state sub-lines and the timer
-// sub-label. Same contract as the chip row / weather detail reveal above:
-// `visibility` (never `display`), so each node keeps its own box in flow and
-// the banner never reflows under the cursor; pointer-events follows the
-// reveal; touch devices always get the full reading; reduced motion drops
-// only the fade. The score ring stays a focusable button, so keyboard users
-// reach it directly and its own focus fires .at-hero:focus-within, which
-// reveals it.
+// User request: hide the not-so-important elements while the hero is at rest —
+// the mission-score ring and the roadmap state sub-lines. Same contract as the
+// chip row / weather detail reveal above: `visibility` (never `display`), so
+// each node keeps its own box in flow and the banner never reflows under the
+// cursor; pointer-events follows the reveal; touch devices always get the full
+// reading; reduced motion drops only the fade. The score ring stays a focusable
+// button, so keyboard users reach it directly and its own focus fires
+// .at-hero:focus-within, which reveals it.
+//
+// The timer sub-label deliberately does NOT join them (user request: "don't
+// hide/show the timer sub when hovering") — "Starts in"/"Elapsed since" is what
+// makes the countdown mean something, so it is stated at rest and is pinned
+// here as NOT being a member of the reveal set.
 tester.group('Group 4-C1 — secondary hero chrome is hover-revealed', function () {
   const cssSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   // Anchor on the new rule specifically: `.at-hero:not(:hover):not(:focus-within)`
@@ -1903,12 +1909,14 @@ tester.group('Group 4-C1 — secondary hero chrome is hover-revealed', function 
   const restRule = cssSrc.indexOf(restAnchor);
   tester.assert(restRule !== -1,
     'a rest-state selector hides secondary hero chrome (got ' + (restRule === -1 ? 'none' : restRule) + ')');
-  // The three targets are named in the rest rule.
+  // The two targets are named in the rest rule — and the timer sub-label is not.
   if (restRule !== -1) {
     const block = cssSrc.slice(restRule, cssSrc.indexOf('}', cssSrc.indexOf('visibility: hidden;', restRule)));
     tester.assert(/\.ha-row1-end \.hr-ring/.test(block) && /\.ha-roadmap \.ha-ss/.test(block)
-      && /\.ha-tel-cell\.ha-tel-timer \.ha-timer-sub/.test(block),
-      'the rest rule names all three targets: score ring, roadmap state line, timer sub-label');
+      && !/\.ha-timer-sub/.test(block),
+      'the rest rule names the score ring and the roadmap state line, and leaves the timer sub-label alone');
+    tester.assert(cssSrc.indexOf('.at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-timer .ha-timer-sub') === -1,
+      'the timer sub-label is never part of the hover-reveal set');
     tester.assert(/visibility: hidden;/.test(block) && /pointer-events: none;/.test(block),
       'at rest the secondary chrome is invisible and inert (visibility + pointer-events)');
   }
@@ -1921,14 +1929,14 @@ tester.group('Group 4-C1 — secondary hero chrome is hover-revealed', function 
     'a hover rule and a focus-within rule reveal the score ring (got hover=' + hoverIdx + ', focus=' + focusIdx + ')');
   if (hoverIdx !== -1) {
     const block = cssSrc.slice(hoverIdx, cssSrc.indexOf('}', cssSrc.indexOf('visibility: visible;', hoverIdx)));
-    tester.assert(/\.ha-roadmap \.ha-ss/.test(block) && /\.ha-tel-cell\.ha-tel-timer \.ha-timer-sub/.test(block)
+    tester.assert(/\.ha-roadmap \.ha-ss/.test(block)
       && /visibility: visible;/.test(block) && /pointer-events: auto;/.test(block),
-      'the hover rule reveals all three targets and makes them interactive');
+      'the hover rule reveals both targets and makes them interactive');
   }
   // Touch parity: no-hover devices always see the full reading.
   const touchBlock = cssSrc.match(/@media \(hover: none\) \{[\s\S]*?\}/g) || [];
   tester.assert(touchBlock.some((b) => /\.ha-row1-end \.hr-ring/.test(b)
-    && /\.ha-roadmap \.ha-ss/.test(b) && /\.ha-tel-cell\.ha-tel-timer \.ha-timer-sub/.test(b)),
+    && /\.ha-roadmap \.ha-ss/.test(b)),
     'touch devices always reveal the secondary chrome (full reading, no hover available)');
   // No display:none anywhere for these three — that is what would move the
   // banner (the same structural guard the hint already carries).
