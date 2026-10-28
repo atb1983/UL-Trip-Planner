@@ -662,6 +662,46 @@ function tipsCtx(opts) {
     t.assert(dogHumanLeak.length === 0,
       'no dog leaf points at human-only advice (bad: ' + (dogHumanLeak.join(', ') || 'none') + ')');
 
+    // CATS AND SMALL PETS (user request 2026-10: "add a matching expedition /
+    // emergency card for cats and small pets alongside the dog records"). The
+    // pet branch was a dog branch: a cat, a rabbit or a guinea pig got the dog's
+    // cards and nothing about the things that kill THEM. These five are the
+    // difference, and the contract each one has to keep is pinned here.
+    const petCards = ['advice-animal-cat-blocked', 'advice-animal-cat-not-eating',
+      'advice-animal-cat-lost', 'advice-animal-smallpet-stasis', 'advice-animal-smallpet-heat'];
+    petCards.forEach((id) => t.assert(!!byId[id], 'the catalogue carries ' + id));
+    t.assert(petCards.every((id) => (byId[id].applies || {}).dogComing === true),
+      'every cat / small-pet card is gated on the trip carrying a pet (never shown to a pet-less trip)');
+    // The app has no species field, so these cannot be hidden on a dog trip —
+    // their QUESTION names the animal instead. What they must never do is claim
+    // dog gear as their coverage: a cat card filed under `Companion>Dog Gear` is
+    // the conflation the tranche exists to end.
+    t.assert(petCards.every((id) => (byId[id].covers || []).indexOf('Companion>Dog Gear') < 0),
+      'and none of them claims to be covered by dog gear');
+    t.assert(petCards.every((id) => (byId[id].tags || []).some((tag) => tag === 'cat' || tag === 'smallpet')),
+      'each is tagged with the animal it is for, so a search for "cat" reaches it');
+    t.assert(cat.HELPER_ISSUES.some((i) => i.id === 'pet' && i.tags.indexOf('cat') >= 0),
+      'and the pet chip reaches them (a record no chip can match is invisible)');
+    ['catBlocked', 'catEating', 'catLost', 'stasis', 'smallHot'].forEach((sym) => {
+      const ids = cat.triageLeafIds('companionPet', sym);
+      t.assert(ids.length > 0 && ids.every((id) => petCards.indexOf(id) >= 0),
+        'the ' + sym + ' question answers with a cat / small-pet card (' + (ids.join(', ') || 'none') + ')');
+      t.assert(petSyms.indexOf(sym) >= 0,
+        'and it is asked in the companion-pet branch');
+    });
+    // The SAME reachability rule the dog cards keep: a card nothing can reach is
+    // a card nobody reads. `dogReachable` is built from every pet leaf, so a
+    // rename that orphans one of these fails here rather than in the UI.
+    const orphanPet = petCards.filter((id) => !dogReachable[id]);
+    t.assert(orphanPet.length === 0,
+      'every cat / small-pet card is reachable from a pet question (orphans: ' + (orphanPet.join(', ') || 'none') + ')');
+    // And the two that are genuinely emergencies lead with SOS, like the dog's.
+    t.assert(byId['advice-animal-cat-blocked'].escalate.sos === true
+      && byId['advice-animal-smallpet-stasis'].escalate.sos === true,
+      'a blocked bladder and gut stasis both escalate to SOS \u2014 they are counted in hours');
+    t.assert(cat.triageLeafIds('companionPet', 'catLost').indexOf('advice-animal-dog-separated') < 0,
+      'a lost cat is NOT answered by the dog-separation card (chasing a scared cat is the wrong technique)');
+
     // "Bitten by a dog" is about the HIKER, so it must not be gated on owning a
     // dog: the gate meant a bitten reader without a dog was never shown it.
     const dogBite = items.filter((r) => r.id === 'activity-wildlife-dog-attack')[0];
