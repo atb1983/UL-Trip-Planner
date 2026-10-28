@@ -6080,20 +6080,8 @@ function _packOpenHtml() {
     // "To buy" with nothing left is a DONE list (with the one undo it needs);
     // "I have it" with nothing in it is a hint that names the action that
     // fills it. Neither column is blank.
-    // The whole column in one press (user request: "lets have a mark all as
-    // bought"). It states how many rows it moves, sits under the column head
-    // rather than in it, and only appears when there IS more than one row to
-    // take — a list of one already has its own “I own this” button, and a
-    // second one beside it would be the same write twice.
-    var buyAllHtml = buy.length > 1
-      ? '<div class="hnp-shop-col-act"><button type="button" class="hnp-btn hnp-btn--quiet hnp-shop-own-all" data-hnp-buy-all="1"'
-          + ' title="' + _esc(_t('panel.hydrationNutrition.shopOwnAllHint', 'Move every item still to buy into “I have it”')) + '"'
-          + ' aria-label="' + _esc(_t('panel.hydrationNutrition.shopOwnAllAria', 'Mark all {n} items as bought').replace('{n}', String(buy.length))) + '">'
-          + '<span aria-hidden="true">✓</span> ' + _esc(_t('panel.hydrationNutrition.shopOwnAll', 'Mark all as bought'))
-          + '</button></div>'
-      : '';
     var buyBody = buy.length
-      ? buyAllHtml + columnItemsHtml(buy, 'need')
+      ? columnItemsHtml(buy, 'need')
       : '<div class="hnp-shop-done"><span aria-hidden="true">✓</span> ' +
           _esc(_t('panel.hydrationNutrition.shopAllDone', 'You have everything on this list.')) +
           '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-reset-shop="1">' +

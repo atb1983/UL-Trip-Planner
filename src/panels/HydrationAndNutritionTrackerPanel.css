@@ -639,7 +639,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    empty it. Auto-fill sits at the leading edge because it is the constructive
    one (and it is the only action on an empty trip); Clear stays at the trailing
    edge, next to the list it empties. */
-.hnp-chosen-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07)}
+.hnp-chosen-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07)}
 /* Auto-fill is the card's constructive action, so it wears the app's violet
    "assist" tint instead of the neutral quiet-button grey (user request). */
 /* The card's control bar, directly under its head: pack-sync mode on the left,
