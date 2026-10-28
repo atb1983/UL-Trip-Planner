@@ -1959,6 +1959,19 @@ tester.group('Group 4-C2 — current-location pill holds its content width', fun
     'the hint row the pill owns cannot shrink under the pill (min-width: auto)');
   tester.assert(!!hintRule && /flex-wrap: wrap;/.test(hintRule[1]),
     'the hint row wraps rather than squeezing its items');
+  // Footer modernization (user request): the guidance is a PILL like the
+  // checks chip and the CTA beside it — the same 9px radius and a hairline
+  // surface — instead of a bare emoji + sentence floating between two
+  // bordered controls. Its glyph sits in the same icon-tile shape the checks
+  // rows one level below use.
+  const icoRule = /\.hf-hint \.hint-ico \{([\s\S]*?)\}/.exec(cssSrc);
+  tester.assert(!!hintRule && /border-radius: 9px;/.test(hintRule[1])
+    && /border: 1px solid rgba\(255, 255, 255, 0\.07\);/.test(hintRule[1]),
+    'the hint strip carries the footer\u2019s pill chrome (radius + hairline border)');
+  tester.assert(!!icoRule && /display: grid;/.test(icoRule[1]) && /border-radius: 6px;/.test(icoRule[1]),
+    'the hint glyph sits in an icon tile, matching the pre-departure rows');
+  tester.assert(!!locHintRule && /background: none;/.test(locHintRule[1]),
+    'the current-location mode drops the strip chrome so the pill is not doubled');
   tester.assert(!!footerRule && /flex-wrap: wrap;/.test(footerRule[1]),
     'the footer wraps so the CTA drops to its own line instead of crushing the pill');
   // The exclusive mode classes stay: safety copy still hides the pill

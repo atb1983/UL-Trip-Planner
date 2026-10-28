@@ -6442,20 +6442,42 @@
   .hf-hint {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-width: 0;
-    font-size: 11.5px;
+    /* The status strip is a PILL like every other thing in this row (the
+       checks chip, the CTA): the guidance used to be a bare floating sentence
+       — an emoji then grey text — while its two neighbours were bordered
+       controls, so the row had three different anatomies at three different
+       weights. A hairline surface at the same 9-11px radius the chip uses
+       makes the footer read as one bar (user request: modernize the
+       pre-departure strip / hint layout). */
+    padding: 5px 12px 5px 6px;
+    min-height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.03);
+    font-size: 12px;
     /* The row is a wrap container: with the current-location pill holding its
        content width (see .ha-current-loc), a row that cannot fit pill + CTA /
        warn button must break a line rather than squeeze either one. */
     flex-wrap: wrap;
-    font-weight: 600;
+    font-weight: 650;
+    letter-spacing: 0.1px;
     color: var(--text-secondary, #94a3b8);
   }
+  /* The glyph keeps its own tile, matching the row icons the checks list uses
+     one level below — a bare emoji in a bordered pill floated on the surface
+     instead of sitting in the row's icon column. */
   .hf-hint .hint-ico {
-    font-size: 13px;
-    line-height: 1;
+    display: grid;
+    place-items: center;
     flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    font-size: 11px;
+    line-height: 1;
   }
   .hf-hint .hint-txt {
     min-width: 0;
@@ -6477,7 +6499,13 @@
      min-width:auto restores the flex automatic minimum, so the row cannot be
      crushed under the pill's own width. The safety-copy mode keeps
      min-width:0 (its text is the shrinking item — the measured ellipsis). */
-  .hf-hint.has-current-loc { min-width: auto; }
+  .hf-hint.has-current-loc {
+    min-width: auto;
+    /* The pill brings its own chrome; the strip must not double it. */
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
   /* ...and the reverse: while the slot carries safety copy the pill stands
      down rather than fighting the text for width. */
   .hf-hint.has-safety-copy .ha-current-loc { display: none; }
