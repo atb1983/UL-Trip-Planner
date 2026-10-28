@@ -20365,6 +20365,17 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
   tester.assert(String(c1._els.chip._attrs['aria-label']).indexOf('2 optional reviews open') !== -1,
     'the accessible name carries the count too — an icon-only chip still announces it (got "' +
       c1._els.chip._attrs['aria-label'] + '")');
+  // The chip NAMES what it stands for (user report: "the gear pack review or the
+  // meals planner review warnings are now missing"): a collapsed list leaves the
+  // rows one press away, so the chip itself has to say which reviews they are.
+  // Order is the list's own (warnings → meals → gear), and no weather advisory
+  // is owed in this scenario, so exactly the two optional ones are named.
+  const whatOf = (cs) => (cs._els.chip._subs['[data-bind="at-predep-checks-what"]'] || {}).textContent;
+  tester.assert(whatOf(c1) === 'Meals · Gear pack',
+    'the chip names the reviews it counts, in the list\u2019s order (got "' + whatOf(c1) + '")');
+  tester.assert(String(c1._els.chip._attrs['aria-label']).indexOf('Meals · Gear pack') !== -1,
+    'and the accessible name names them too, so the names are not only visual (got "' +
+      c1._els.chip._attrs['aria-label'] + '")');
   tester.assert(c1._els.chip._attrs['aria-expanded'] === 'true' && c1._els.panel._hidden === false,
     'a FIRST visit mounts the list expanded (nothing stored yet)');
 
@@ -20393,6 +20404,8 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     'plan picked and pack confirmed → no checks owed, so the chip stands down');
   tester.assert(c3._els.panel._hidden === true,
     'and the list stands down with it, whatever the stored preference says');
+  tester.assert(whatOf(c3) === '',
+    'and the chip\u2019s names are cleared, so no stale review is left named in the DOM');
   const c4 = run({ tripState: 'active' });
   tester.assert(c4._els.chip.style.display === 'none', 'a live trip shows no pre-departure checks');
 
@@ -20414,6 +20427,20 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
   tester.assert(src.indexOf('class="predep-checks-note"') !== -1
     && src.indexOf('class="predep-checks-note"') < src.indexOf('id="at-footer-warn-btn"'),
     'the list carries its own caption, above the rows');
+  // The names span sits BETWEEN the caption and the count, so the chip reads
+  // "...checks · Meals · Gear pack · 2 open" and the count keeps the far right.
+  const iWhat = src.indexOf('data-bind="at-predep-checks-what"');
+  tester.assert(iWhat !== -1
+    && iWhat > src.indexOf('class="predep-checks-label"')
+    && iWhat < src.indexOf('data-bind="at-predep-checks-status"'),
+    'the chip names the owed reviews between its caption and its count');
+  tester.assert((dictSrc.match(/'at\.footer\.checksAriaNamed':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checkWarnName':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checkMealsName':/g) || []).length === 2
+    && (dictSrc.match(/'at\.footer\.checkGearName':/g) || []).length === 2,
+    'the three short names and the named aria live exist in EN + ES');
+  tester.assert(/\.predep-checks-what:empty \{ display: none; \}/.test(cssSrc),
+    'an empty name span takes no room in the chip');
   // Each row: icon tile + (label, what the press does) + the door chevron. The
   // label keeps its own class (the wires set its text); the second line is new.
   ['warn-btn-label', 'hydration-btn-label', 'gear-btn-label'].forEach(function (cls) {
