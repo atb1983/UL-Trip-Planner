@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "458d89967b00ae35",
+      "dest": "283e94318dfd7ea4",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -122,7 +122,7 @@
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "da7869853941c053",
-        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "6361c955bf71350c",
+        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "1c2ab4976b46be2a",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
         "src/panels/InspirationConfigPanel.mjs": "4a1bfee053bb1085",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
@@ -177,7 +177,7 @@
         "src/shell/chrome/OfflineGate.mjs": "875c622b85f3d112",
         "src/shell/chrome/Rail.html": "607cfd0afa39790e",
         "src/shell/chrome/RailContextMenu.mjs": "d1c57f857bd16e54",
-        "src/shell/chrome/RailMounts.mjs": "7ff456c288d99494",
+        "src/shell/chrome/RailMounts.mjs": "26db184c69ef6ba8",
         "src/shell/chrome/Shell.html": "cd5c2ce1976defcf",
         "src/shell/chrome/SidebarState.mjs": "f25c91f231c2ab61",
         "src/shell/chrome/Topbar.html": "7643067a0cf5aae5",
@@ -235,8 +235,8 @@
         "src/utils/UiKit.html": "643cf524b6db2f1f",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "4da121ad70c5ae8d",
-        "src/views/ActiveTripView.html": "8dd59b508f6dc65a",
+        "src/utils/ver.html": "aff65fd873f5a283",
+        "src/views/ActiveTripView.html": "9673b3c1639ce8e8",
         "src/views/ActiveTripView.mjs": "77694434cfe4fea2",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "646f71e4d0cb70bb",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "2c1175014482ec97",
+      "dest": "774c1137b5f5cfba",
       "inputs": {
         "src/views/Landing.html": "8127dc36b314798f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "377f0397d9038ef2",
+      "dest": "eecd85b8c96ce68f",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
