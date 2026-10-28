@@ -8186,16 +8186,21 @@ function _gpRunPackAll(names, opts) {
     //
     // This is the pack's own quick-add seam for a name that is NOT in the
     // closet — literally the mutation its search field writes
-    // (`_addGhostItemToPack`) — so a meal lands in the checklist UNTICKED (a
-    // meal nobody has bought must not count towards "n of m packed"), keeps
-    // its NOT-IN-CLOSET identity, and carries the meal's own servings × grams
-    // instead of a generic estimate.
+    // (`_addGhostItemToPack`) — and it keeps the row's NOT-IN-CLOSET identity
+    // and carries the meal's own servings × grams instead of a generic estimate.
+    //
+    // The TICK follows the caller, because the two callers mean different
+    // things. An EXPLICIT "Add to pack" press is the user saying "this is in my
+    // bag", so it passes `packed: true` and the row is ticked (user request).
+    // The plan's own sync (AUTO, and a servings change) only puts the row on the
+    // list: nobody has packed it yet, and a meal nobody has bought must not
+    // count towards "n of m packed".
     //
     // Re-adding the SAME name is how the planner says "this row weighs this
     // now" after a servings change: `syncWeight` moves the plan row, and a row
     // the user has already ticked also has a ghost entry (`_ghostWeight` is
-    // what it weighs from), so that number moves with it. The tick itself is
-    // never touched here — it is the user's.
+    // what it weighs from), so that number moves with it. A re-add never
+    // UNTICKS anything — `packed` only ever means "make sure it is ticked".
     //
     // A property on the existing bridge, not a new `window.*`: the name is
     // already allowlisted, so the namespace gate is unchanged, and
@@ -8250,6 +8255,26 @@ function _gpRunPackAll(names, opts) {
         // user's own answer for an existing row is theirs.
         if (!existed && res && res.changed) {
           try { _setCountsAs(name, 'consumable'); } catch (_) {}
+        }
+        // …and the caller's tick, through the pack's ONE packed-state writer
+        // (the `set` action: `true` without inverting what the row already
+        // held). It carries the not-in-closet facts so the packed row gets the
+        // same ghost a row ticked by hand would: without it the checklist could
+        // not draw the meal it just packed, or weigh it.
+        if (o.packed === true) {
+          try {
+            gearPackChecklistMutation('set', {
+              name: name,
+              packed: true,
+              missing: true,
+              inCloset: false,
+              weight: grams,
+              category: wantCat,
+              sub: wantSub,
+              icon: String(o.icon || '').trim() || undefined,
+              src: 'plan'
+            });
+          } catch (_) { /* the row is on the list either way */ }
         }
         var ghosts = _getGhostPacked() || {};
         var gk = _checklistKeyFor(ghosts, name);
