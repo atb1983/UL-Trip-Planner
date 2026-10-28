@@ -1995,15 +1995,15 @@ tester.group('an empty shelf turns the pantry chip into a shopping line', (t) =>
 });
 
 /**
- * A-6: the pantry chip is a SHORTCUT, not a label.
+ * The pantry chip is a FACT, not a door (user request: "remove [the] button").
  *
- * It used to be a `<span>` inside the row's select button, so the one question
- * the row answers ("what do I still need?") had no way to act on its answer.
- * It is now a sibling control on the row's meta line — and that placement is
- * the thing to pin: a chip nested back inside `hnp-idea-main` would be invalid
- * markup AND a tap would open the meal instead of the list.
+ * It was a shortcut into the Shopping tab, sitting on the row's facts line — a
+ * control that left for another stage beside the controls that choose the meal.
+ * The count is still stated (a row must say how much of it is missing), but it
+ * is plain text at every row and in every state: no jump data attribute, no
+ * button, and no handler left behind for one.
  */
-tester.group('the pantry chip is a shortcut into the Shopping tab', (t) => {
+tester.group('the pantry chip states the count and never jumps tabs', (t) => {
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
   const { api } = loadPanel({
@@ -2011,57 +2011,25 @@ tester.group('the pantry chip is a shortcut into the Shopping tab', (t) => {
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  const chip = /<button type="button" class="hnp-idea-pantry is-short" data-hnp-shop-jump="1" aria-label="([^"]*)">2 to buy<\/button>/.exec(html);
-  t.assert(chip !== null, 'the chip is a button on its own, not a span inside the row button');
-  t.assert(chip && chip[1].indexOf('Open the shopping list') !== -1 && chip[1].indexOf('2 to buy') !== -1,
-    'and its accessible name says the ACTION and keeps the count');
-  // Placement: the chip follows the row's button, i.e. it is a SIBLING of it,
-  // and it is also OUTSIDE the facts-line hit area (so tapping "to buy" hits the
-  // shopping jump, not the meal's detail pane).
-  const rowAt = html.indexOf('data-hnp-meal-row="u_1"');
-  const metaAt = html.indexOf('data-hnp-meal-row-id', rowAt);
-  const chipAt = html.indexOf('data-hnp-shop-jump', rowAt);
-  t.assert(metaAt !== -1 && chipAt !== -1 && chipAt > metaAt,
-    'the facts-line detail button comes before the pantry chip, and the chip is outside that hit area');
-  t.assert(html.slice(metaAt, chipAt).indexOf('</button>') === -1 || html.slice(metaAt, chipAt).indexOf('data-hnp-shop-jump') !== -1,
-    'the pantry chip is not nested inside the meta detail button');
-
-  // …and tapping it moves the panel to the list it counts, in place.
-  const mk = (name) => ({
-    attrs: { 'data-hnp-tab': name },
-    classList: { toggle() {} },
-    setAttribute(k, v) { this.attrs[k] = v; },
-    getAttribute(k) { return this.attrs[k]; },
-    focus() { this.focused = true; },
-  });
-  const tabs = [mk('plan'), mk('shop')];
-  const panels = [
-    { hidden: false, getAttribute() { return 'plan'; } },
-    { hidden: true, getAttribute() { return 'shop'; } },
-  ];
-  const slot = mkSlot();
-  slot.querySelectorAll = (sel) => (sel === '[data-hnp-tab]' ? tabs
-    : (sel === '[data-hnp-tabpanel]' ? panels : []));
-  slot.querySelector = (sel) => (sel === '[data-hnp-tab="shop"]' ? tabs[1] : null);
-  api.mount(slot);
-  clickAttr(slot, '[data-hnp-shop-jump]', 'data-hnp-shop-jump', '1');
-  t.assert(panels[1].hidden === false && panels[0].hidden === true,
-    'the chip opens the Shopping tab');
-  t.assert(tabs[1].attrs['aria-current'] === 'step' && tabs[1].focused === true,
-    'and it lands focus on that stage, so a keyboard user is not dropped on <body>');
-});
-
-tester.group('with no list to open, the pantry chip stays a plain fact', (t) => {
-  // Nothing picked → no Shopping tab is rendered, so there is nowhere to go.
-  // The chip keeps saying what it says and does not pretend to be a control.
-  const { api } = loadPanel({
-    storage: withTrip(),
-    bridges: { MealLibrary: mkRichLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
-  });
-  const html = api.getContent();
-  t.assert(html.indexOf('data-hnp-shop-jump') === -1, 'no jump control over a list that does not exist');
   t.assert(/<span class="hnp-idea-pantry is-short">2 to buy<\/span>/.test(html),
-    'the count is still stated, as plain text');
+    'the row states how many lines it still needs, as plain text');
+  t.assert(html.indexOf('data-hnp-shop-jump') === -1 && html.indexOf('Open the shopping list') === -1,
+    'and offers no jump control into the Shopping tab');
+
+  // The seam is retired in the SOURCE, not only in this fixture: the chip's
+  // handler and the guard that kept the facts-line press off it are both gone,
+  // so a stale attribute cannot resurrect a jump nobody wired.
+  const src = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
+  t.assert(src.indexOf('data-hnp-shop-jump') === -1,
+    'no [data-hnp-shop-jump] handler or attribute survives in the panel');
+
+  // The retired control leaves no styling behind: `button.hnp-idea-pantry` is
+  // gone, while the span keeps the chip's own look.
+  const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+  t.assert(!/button\.hnp-idea-pantry/.test(css),
+    'no button rule survives for a chip that is not a button');
+  t.assert(/\.hnp-idea-pantry\.is-short\{/.test(css),
+    'and the plain chip keeps its own state styling');
 });
 
 tester.group('no library-wide delete: a meal is deleted from its own row', (t) => {

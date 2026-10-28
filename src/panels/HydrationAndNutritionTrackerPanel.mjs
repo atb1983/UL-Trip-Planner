@@ -4209,11 +4209,6 @@
     // is why the no-trip state has the same picks card and shopping list.
     var query = String(_planQuery || '').trim().toLowerCase();
     var filtered = !!query;
-    // Is there a Shopping tab to jump to? Read the same way the render decides
-    // whether to print one: the list exists when the picks derive items. One
-    // derivation for the whole list, not one per row.
-    var shopJump = false;
-    try { shopJump = _shopItems(chosen || {}).length > 0; } catch (_) { shopJump = false; }
     for (var i = 0; i < plan.slots.length; i++) {
       var slot = plan.slots[i];
       var ideas = (slot.ideas || []).slice();
@@ -4384,18 +4379,13 @@
             // chip only earns its place when it states something the icon
             // cannot — HOW MANY items are still to buy.
             if (stock.missing > 0) {
-              // A SHORTCUT, when there is a list to jump to: the chip states what
-              // is still to buy, and tapping it is the shortest way to go and buy
-              // it. It is a SIBLING of the row's button (a button inside a button
-              // is invalid HTML and fires both actions), so it lives on the row's
-              // own meta line. With no list rendered there is no destination, and
-              // the same fact stays a plain span.
-              var pantryClass = 'hnp-idea-pantry is-short';
-              pantryChip = shopJump
-                ? '<button type="button" class="' + pantryClass + '" data-hnp-shop-jump="1"' +
-                    ' aria-label="' + _esc(_t('panel.hydrationNutrition.pantryJumpAria', 'Open the shopping list — {state}')
-                      .replace('{state}', pantryTxt)) + '">' + _esc(pantryTxt) + '</button>'
-                : '<span class="' + pantryClass + '">' + _esc(pantryTxt) + '</span>';
+              // A FACT, not a door (user request: remove the "4 to buy"
+              // button). The chip was a shortcut into the Shopping tab, but the
+              // row is where the meal is CHOSEN — a chip that left for another
+              // tab competed with the row's own controls, and the tab is one
+              // press away in the stage strip. The count stays as plain text, so
+              // a row still says how much of it is missing.
+              pantryChip = '<span class="hnp-idea-pantry is-short">' + _esc(pantryTxt) + '</span>';
             }
           }
           // HOT or COLD, on every row and never by colour alone: the word says
@@ -7864,22 +7854,14 @@ function _packOpenHtml() {
       // same doorway a gear item uses in the Gear Closet. Works for an idea
       // row, a picked row and a row in the user's own library, with or without
       // a trip.
-      // The pantry chip is a SHORTCUT to the Shopping tab and is tested BEFORE
-      // the row's select control: it is a sibling of the row button now, and a
       // The facts line is ALSO a door into the meal's detail pane (user
       // request: tapping the kcal/servings pill should open the same detail
       // view as the row's name button). It is a transparent button sitting on
-      // top of the meta pills — but it must not swallow the pantry chip, which
-      // is its own control and jumps to the Shopping tab.
+      // top of the meta pills, and nothing in it is a second control now that
+      // the pantry chip states its count instead of jumping to the Shopping tab.
       var metaOpen = target.closest ? target.closest('[data-hnp-meal-row-id]') : null;
-      if (metaOpen && !target.closest('[data-hnp-shop-jump]')) {
+      if (metaOpen) {
         openMealDetail(metaOpen.getAttribute('data-hnp-meal-row-id'));
-        return;
-      }
-      // tap on it must go to the list it counts, not open the meal.
-      if (target.closest('[data-hnp-shop-jump]')) {
-        _closeMoreMenus();
-        applyTab('shop', slotEl.querySelector('[data-hnp-tab="shop"]'));
         return;
       }
       var selectBtn = target.closest('[data-hnp-select]');
