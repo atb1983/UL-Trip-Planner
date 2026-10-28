@@ -5312,6 +5312,23 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(lightRow.indexOf('hnp-idea-amt') !== -1 && lightRow.indexOf('hnp-idea-pantry') !== -1
       && lightRow.indexOf('hnp-fit') !== -1,
       'while the facts a chooser reads at a glance stay on the row');
+
+    // …and the kcal/servings line is actually STYLED (user report: "the kcal
+    // labels don't have style"). The facts line stacks TWO classes on one div:
+    // `.hnp-idea-meta` owns its typography, `.hnp-idea-cta` only its hit area.
+    // The hit-area rule carried `font:inherit;color:inherit` (a form-control
+    // reset) and, being later in the sheet, silently overrode the meta line's
+    // 9.5px / 700 / tertiary styling — so the pill rendered as body text. A
+    // spatial modifier must not be able to do that again.
+    const rowCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    const ctaRule = (/\.hnp-idea-cta\{([^}]*)\}/.exec(rowCss) || ['', ''])[1];
+    const metaRule = (/\.hnp-idea-meta\{([^}]*)\}/.exec(rowCss) || ['', ''])[1];
+    t.assert(/font-size:9\.5px/.test(metaRule) && /font-weight:700/.test(metaRule),
+      'the facts line declares its own size and weight');
+    t.assert(!/font\s*:\s*inherit/.test(ctaRule) && !/(?<!-)\bcolor\s*:\s*inherit/.test(ctaRule),
+      'and the hit-area modifier does not reset that typography (got ' + ctaRule.slice(0, 160) + ')');
+    t.assert(lightRow.indexOf('class="hnp-idea-meta hnp-idea-cta"') !== -1,
+      'the row still stacks both classes on one element (the hit area covers the facts)');
     t.assert(html.indexOf('data-hnp-plan-tag') === -1,
       'the row chips never reuse the toolbar filter\u2019s attribute');
 
