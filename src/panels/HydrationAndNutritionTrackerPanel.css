@@ -86,7 +86,12 @@
 /* The bar the heroes share with the shopping card and the gear foot: one track,
    one tinted fill. 7px so it reads as a measure, not as a divider. */
 .hnp-hero-track{height:7px;max-width:340px;margin-top:3px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
-.hnp-hero-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--panel-hero-tint,#06b6d4) 70%,#fff 0),var(--panel-hero-tint,#06b6d4));box-shadow:0 0 10px color-mix(in srgb,var(--panel-hero-tint,#06b6d4) 40%,transparent);transition:width .25s ease}
+/* The tint's light end is a WEIGHTED mix: `#fff 0` is not a percentage, so the
+   whole `background` declaration was invalid and the fill painted nothing at
+   any value — the hero, the gear foot and the day card all showed an empty
+   track while the count beside it moved (user report: "the progress bar seems
+   to be empty, always"). */
+.hnp-hero-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--panel-hero-tint,#06b6d4) 70%,#ffffff),var(--panel-hero-tint,#06b6d4));box-shadow:0 0 10px color-mix(in srgb,var(--panel-hero-tint,#06b6d4) 40%,transparent);transition:width .25s ease}
 @media (prefers-reduced-motion:reduce){.hnp-hero-fill{transition:none}}
 /* ── The menu items (the DETAIL pane's ⋯ list) ─────────────────────────────
    A `role=menu` of menuitems, not a row of glyphs: the detail pane's
@@ -225,7 +230,7 @@
    `.hnp-row` steppers are 28px for the same reason and go to 44px on a coarse
    pointer). The select strip is still a 24px+ target (WCAG 2.5.8) across the
    copy column, and the checkbox keeps an 18px box inside a 30px-wide label. */
-.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 6px 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 6px 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea.is-selected .hnp-idea-row{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}
@@ -260,6 +265,20 @@
 .hnp-idea-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
 .hnp-idea-cta *{pointer-events:none}
 .hnp-idea-pantry{position:relative;z-index:1}
+/* EVERY control owns a cell, and the row declares every one of them. The pantry
+   chip was AUTO-placed out of the six-column template (the ⋯ spans column 6 on
+   both lines), so it landed in an implicit seventh column that the template
+   never sized — its width came from the row's leftover space, and on a narrow
+   card it pushed past the card edge. It has a column of its own now, under the
+   ⋯, whatever else the row renders. */
+.hnp-idea-row .hnp-idea-pantry{grid-column:7;grid-row:2;align-self:center;justify-self:end}
+/* A DAY-GROUPED row renders no pick / icon / cart group, so its first three
+   columns are empty and the name started at column 4 past a hole. The modifier
+   is on the row's wrapper (`is-day`), so the name and its facts take those
+   columns and the row reads name → ＋ → ⋯. */
+.hnp-idea.is-day .hnp-idea-main{grid-column:1 / 5}
+.hnp-idea.is-day .hnp-idea-meta,
+.hnp-idea.is-day .hnp-idea-cta{grid-column:1 / 5}
 .hnp-idea-amt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The fit verdict is ONE MORE PILL in the facts row, not a grid column of its
    own: it shares the pills' rhythm, so it aligns with them and, on a narrow

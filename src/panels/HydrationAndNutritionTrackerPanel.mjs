@@ -4423,6 +4423,10 @@
               : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing))) : '');
           h += '<div class="hnp-idea' + (_selectedMealId === meal.id ? ' is-selected' : '') +
               (meal.userOwned ? ' is-own' : '') + (picked ? ' is-picked' : '') +
+              // A DAY-GROUPED row renders no pick/icon/cart group, so its
+              // columns 1-3 are empty: the name must take them (`.is-day` in
+              // the CSS) instead of starting at column 4 past a hole.
+              (dayTag === null ? '' : ' is-day') +
               '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
             // TWO lines: the row itself (select, quick-add, ⋯) and the meta
             // line under it. The meta line sits OUTSIDE the select button
@@ -6090,7 +6094,6 @@ function _packOpenHtml() {
           '<span class="hnp-shop-col-ico" aria-hidden="true">' + ico + '</span>' +
           '<span class="hnp-shop-col-name">' + _esc(label) + '</span>' +
           '<span class="hnp-shop-col-n">' + count + '</span>' +
-          '<span aria-hidden="true">✓</span>' +
         '</div>' +
         contentHtml +
       '</div>';
