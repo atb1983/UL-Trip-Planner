@@ -4652,107 +4652,12 @@
     '</div>';
   }
 
-  /**
-   * What the card's ONE bulk action would write, in numbers.
-   *
-   * The button read "Add all to pack" whatever the state was, so a reader had
-   * to press it (and read the toast) to find out how much was left (user
-   * request: "it needs to show how many will we add if clicking this button and
-   * how many are added"). The subject is the SAME one the action writes — the
-   * picked meals plus the carried rows the section draws — and "already there"
-   * is the pack's own answer per row (`_packHasMeal` / `planSyncState.present`),
-   * never a second opinion built here.
-   */
-  function _packAllCounts() {
-    var out = { total: 0, added: 0 };
-    try {
-      var store = _meals();
-      var chosen = store ? (store.getSelection(_tripKey()) || {}) : {};
-      var ids = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
-      for (var i = 0; i < ids.length; i++) {
-        var meal = _mealById(ids[i]);
-        var label = meal ? _mealName(meal) : '';
-        if (!label) continue;
-        out.total++;
-        if (_packHasMeal(label)) out.added++;
-      }
-      if (_packAvailable()) {
-        var names = _carriedRowNames();
-        out.total += names.length;
-        var bridge = _packBridge();
-        var present = 0;
-        if (names.length && bridge && typeof bridge.planSyncState === 'function') {
-          var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
-          present = sync ? (Number(sync.present) || 0) : 0;
-        }
-        out.added += Math.max(0, Math.min(present, names.length));
-      }
-    } catch (_) { /* no store / no bridge → the counts stay 0 and the copy says nothing it cannot prove */ }
-    return out;
-  }
-
-  /**
-   * "Add all to pack" — the meals → pack write, as ONE builder.
-   *
-   * It used to live in the picks card's footer. It now lives in the sheet's
-   * footer strip (user request: "we could move that button [to the footer] …
-   * almost anything related to the gear pack plugin is there"), because it acts
-   * on the PACK rather than on the list beside it. The card keeps "Reset",
-   * which is the one action that is about the picks themselves — and there is
-   * exactly ONE button for this write, never one in each place.
-   */
-  function _packAllButtonHtml() {
-    var h = '';
-    var _packAllEnabled = (_tripMealCount() > 0 && _packAvailable());
-    if (_packAllEnabled) {
-      var allPacked = _allPickedInPack() && _allCarriedInPack();
-      // HOW MUCH is left, on the face of the control (user request): the
-      // label names the rows the press would add, and the title says how many
-      // of the card's rows are already there.
-      var packCounts = _packAllCounts();
-      var toAdd = Math.max(0, packCounts.total - packCounts.added);
-      // Nothing left to add → no control, whether the verdict got there through
-      // `allPacked` or through the count. The two can disagree for a moment (a
-      // row added by hand, a subset the section draws), and the frame that lost
-      // that race offered an ENABLED button promising "Add all" over a `to-add`
-      // of 0 — the second of the two identical-looking pack buttons the user
-      // reported ("Pack all and add all to pack … redundant").
-      if (allPacked || toAdd === 0) return '';
-      var addTitle = packCounts.added > 0
-        ? _t('panel.hydrationNutrition.packAllSomeAria', 'Adds {n} to your gear list — {added} of {total} are already there')
-          .replace('{n}', String(toAdd))
-          .replace('{added}', String(packCounts.added))
-          .replace('{total}', String(packCounts.total))
-        : _t('panel.hydrationNutrition.packAllAria', 'Add every meal and consumable this plan needs to your gear list');
-      // "Add to the gear LIST", never "to pack": this press writes ROWS, it does
-      // not tick them (user request: "we are just adding or removing from the
-      // gear pack checklist"). "Pack" is the tick pair's word, and the strip
-      // states it in the row above.
-      var addLabel = packCounts.added > 0
-        ? _t('panel.hydrationNutrition.packAllCount', 'Add {n} to gear list').replace('{n}', String(toAdd))
-        : _t('panel.hydrationNutrition.packAll', 'Add to gear list');
-      h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1"' +
-        ' data-hnp-pack-all-n="' + toAdd + '"' +
-        ' title="' + _esc(addTitle) + '"' +
-        ' aria-label="' + _esc(addTitle) + '">' +
-        '<span aria-hidden="true">🎒</span> ' +
-        _esc(addLabel) +
-      '</button>';
-    } else if (!_dashboardSurface()) {
-      h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1" disabled aria-disabled="true"' +
-        ' title="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal and consumable this plan needs to your gear list')) + '"' +
-        ' aria-label="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal and consumable this plan needs to your gear list')) + '">' +
-        '<span aria-hidden="true">🎒</span> ' +
-        _esc(_t('panel.hydrationNutrition.packAll', 'Add to gear list')) +
-      '</button>';
-    }
-    return h;
-  }
 
   function _chosenFootHtml(plan) {
-    // The pack write left this card for the sheet's footer strip (see
-    // `_packAllButtonHtml`). What stays is the one action about the picks
-    // themselves: emptying them.
+    // The pack writes left this card for the sheet's footer strip, and the strip
+    // no longer offers a bulk one either (user request: the tick pair already
+    // says what a pack-wide gesture is). What stays is the one action about the
+    // picks themselves: emptying them.
     return '<div class="hnp-chosen-foot">'
       + '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">'
       + '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset'))
@@ -5330,29 +5235,6 @@
     return Number(row && row.weight) / 1000 || 0;
   }
 
-  /** True when every meal picked for this trip is already in the gear pack. */
-  function _allPickedInPack() {
-    try {
-      var store = _meals();
-      if (!store) return false;
-      var chosen = store.getSelection(_tripKey()) || {};
-      var ids = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
-      if (!ids.length) return false;
-      for (var i = 0; i < ids.length; i++) {
-        var meal = _mealById(ids[i]);
-        var label = meal ? _mealName(meal) : '';
-        if (!label || !_packHasMeal(label)) return false;
-      }
-      return true;
-    } catch (_) { return false; }
-  }
-
-  /**
-   * The names of the carried rows this card is a verdict about — the plan's
-   * derived rows, with the ones the meals already cover left out (the same set
-   * the pack section draws). The footer's ONE bulk action asks about both
-   * halves of the card, so it needs the same subject the section has.
-   */
   /** Does the plan hold at least one picked meal (servings > 0)? */
   function _hasPickedMeals() {
     try {
@@ -5394,26 +5276,6 @@
     } catch (_) { return []; }
   }
 
-  /**
-   * True when every CARRIED row is already on the checklist.
-   *
-   * "All in your pack" is one button for the whole card, so it must not say
-   * "all" while the water and the rations below it are still missing (user
-   * request: the action covers the meals AND the carried section). A surface
-   * with no pack bridge, or a plan with no rows, has nothing to be short of.
-   */
-  function _allCarriedInPack() {
-    try {
-      if (!_packAvailable()) return true;
-      var bridge = _packBridge();
-      if (!bridge || typeof bridge.planSyncState !== 'function') return true;
-      var names = _carriedRowNames();
-      if (!names.length) return true;
-      var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
-      if (!sync || !Number(sync.total)) return true;
-      return Number(sync.present) >= Number(sync.total);
-    } catch (_) { return true; }
-  }
 
   /**
    * The rows the pack will be asked for, with the user's adjustments applied.
@@ -6783,16 +6645,14 @@ function _packOpenHtml() {
       var doorOnly = _packOpenHtml();
       if (!doorOnly) return '';
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-        + '<div class="hnp-gf-actions">' + doorOnly + '</div>'
+        + '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>'
         + '</footer>';
     }
-    // The PROGRESS, the two bulk writes and the confirm all read the pack's own
-    // seam, so without it there is no state to state. The two controls that came
-    // here from the cards — the meals → pack write and the door into the
-    // checklist — do NOT read it (`_packAllButtonHtml` writes through
-    // `_packBridge().addMealRow`, the door opens a panel), and this strip is
-    // their only home now: dropping them with the seam would delete actions
-    // that still work.
+    // The PROGRESS, the two bulk ticks and the confirm all read the pack's own
+    // seam, so without it there is no state to state. The DOOR into the
+    // checklist does not (`_packOpenHtml` opens a panel), and this strip is its
+    // only home now: dropping it with the seam would delete an action that still
+    // works.
     // The seam less the PLUGIN is the same surface: a bridge left over from a
     // session whose gear manager is now off must not resurrect the pack's
     // state, its switch or its door (user request: "if gear manager plugin is
@@ -6800,10 +6660,10 @@ function _packOpenHtml() {
     // already gates every pack affordance on `_packAvailable()`.
     var seam = _packAvailable() ? _gearSeam() : null;
     if (!seam) {
-      var noSeamActions = _packAllButtonHtml() + (_packAvailable() ? _packOpenHtml() : '');
+      var noSeamActions = _packAvailable() ? _packOpenHtml() : '';
       if (!noSeamActions) return '';
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-        + '<div class="hnp-gf-actions">' + noSeamActions + '</div>'
+        + '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>'
         + '</footer>';
     }
     // The COUNTS describe the list `packAll` would write — not the gear
@@ -6837,12 +6697,13 @@ function _packOpenHtml() {
       .replace('{packed}', String(packed))
       .replace('{total}', String(total))
       .replace('{pct}', String(pct));
-    // The two bulk writes are named for the STEP each one takes: the tick pair
-    // MARK the rows as packed (the pack's own `packAll`/`unpackAll`), while the
-    // meals write ADDS rows to the list (`_packAllButtonHtml`). They used to be
-    // "Pack all" and "Add all to pack", which read as the same action twice —
-    // and the second one made the reader think adding a meal was packing it
-    // (user request).
+    // The remaining pair is named for the STEP each one takes: both MARK rows
+    // (the pack's own `packAll`/`unpackAll`), one in each direction. The meals
+    // write that used to sit beside them is gone (user request: "remove the Add
+    // to gear list button as we already have the mark all packed") — three
+    // pack-wide buttons on one row read as the same gesture with different
+    // words, and rows reach the checklist through the sync switch or each
+    // meal's own 🎒.
     var packAllTxt = _t('panel.hydrationNutrition.gearPackAll', 'Mark all packed');
     var unpackAllTxt = _t('panel.hydrationNutrition.gearUnpackAll', 'Mark all unpacked');
     var packAllTitle = _t('panel.hydrationNutrition.gearPackAllTitle', 'Mark all {n} items still to pack')
@@ -6856,37 +6717,48 @@ function _packOpenHtml() {
     // unlocks Start Trip — so the Meals tab names both jobs it closes rather
     // than claiming to be a meals-only confirmation.
     var tab = _activeTab || 'plan';
+    // NO COUNTS IN THE CTA (user request: remove the duplication). The state
+    // line above already states the pair on every tab, the two bulk buttons
+    // carry the same numbers on their own faces, and `packed/total` in a third
+    // place was the reason the strip read as the same fact four times. What the
+    // gesture DOES travels in the tooltip instead of a sentence under it.
     var confirmTxt = confirmed
       ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
       : (tab === 'plan'
-          ? _t('panel.hydrationNutrition.gearConfirmMeals', 'Confirm meals & gear ({packed}/{total})')
-          : _t('panel.hydrationNutrition.gearConfirm', 'Confirm gear packed ({packed}/{total})'))
-          .replace('{packed}', String(packed))
-          .replace('{total}', String(total));
+          ? _t('panel.hydrationNutrition.gearConfirmMealsShort', 'Confirm meals & gear')
+          : _t('panel.hydrationNutrition.gearConfirmShort', 'Confirm gear packed'));
+    var confirmTitle = _t('panel.hydrationNutrition.gearFootSub', 'Marks your gear list ready and unlocks Start Trip.');
     // The pack's sync switch, read from its owner (`htfp_pack_mode`) through the
     // bridge — never a copy here. No readable mode, no chip: this strip states
     // facts, and a chip that cannot say which mode the list is in would be a
     // badge with no question behind it.
+    //
+    // MEALS TAB ONLY (user request: "only show it in the meal's tab context").
+    // The switch decides whether the PLAN writes this trip's rows into the
+    // checklist — that is a meals question, and on Shopping or Consumption it
+    // read as a control for the list being measured there. It also leads the
+    // footer there (user request: "the pack sync … should be the first one"),
+    // because it is the one thing that changes what the rest of the strip
+    // counts.
     var syncMode = _packMode();
     var syncBridge = _packBridge();
-    var modeChip = syncMode
+    var modeChip = (tab === 'plan' && syncMode)
       ? '<span class="hnp-gf-mode">'
           + '<span class="hnp-plan-bar-label"><span class="hnp-plan-bar-ico" aria-hidden="true">🎒</span>'
             + _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>'
           + _packChipHtml(syncMode !== 'MANUAL', !!(syncBridge && typeof syncBridge.setPlanMode === 'function'))
         + '</span>'
       : '';
-    // ── The strip is CONTEXT-AWARE: its state row measures the ACTIVE TAB ───
+    // ── The strip is CONTEXT-AWARE: its state line measures the ACTIVE TAB ──
     // (user request: "shall the footer also be context aware? I think it
     // should"). One shape on all three tabs — icon, a sentence with the counts,
-    // the outstanding work beside it, and a bar that mirrors the sentence — so
-    // the strip reads as the SAME strip telling you where the trip is, not as a
-    // pack widget with an unrelated line bolted on. The pack's own pair is not
-    // lost while another tab is up: the two pack buttons carry their badges and
-    // the confirm names `packed/total`.
+    // and a bar that mirrors the sentence — so the strip reads as the SAME strip
+    // telling you where the trip is, not as a pack widget with an unrelated line
+    // bolted on. What the pack still owns on every tab is the action row: the
+    // tick pair carries `packed`/`remaining` on its own faces, which is why the
+    // state sentence is the only place those numbers are WRITTEN.
     var stateIco = '\uD83C\uDF92';
     var stateMain = statusTxt;
-    var summary = '';
     var statePct = pct;
     if (tab === 'shop') {
       try {
@@ -6899,10 +6771,11 @@ function _packOpenHtml() {
         stateIco = '\uD83D\uDED2';
         stateMain = _t('panel.hydrationNutrition.gearFootBasket', '{owned} of {total} in the basket ({pct}%)')
           .replace('{owned}', String(ownedN)).replace('{total}', String(shopTotal)).replace('{pct}', String(statePct));
-        summary = _t('panel.hydrationNutrition.footShopSummary', '{toBuy} to buy · {owned} already owned')
-          .replace('{toBuy}', String(toBuy))
-          .replace('{owned}', String(ownedN));
-      } catch (_) { summary = ''; }
+        // The "{toBuy} to buy · {owned} already owned" line is GONE (user
+        // request: remove the duplication). It restated the sentence above in
+        // the opposite direction — 0 of 6 in the basket IS 6 to buy — and the
+        // second line is what made the strip read as four unrelated facts.
+      } catch (_) { /* no store → the pack's own pair stands */ }
     } else if (tab === 'consume') {
       try {
         var cStore = _consumeStore();
@@ -6916,44 +6789,42 @@ function _packOpenHtml() {
         stateMain = _t('panel.hydrationNutrition.footConsumeSummary', '{logged} of {total} logged today')
           .replace('{logged}', String(logged))
           .replace('{total}', String(cItems.length));
-        var leftToday = Math.max(0, cItems.length - logged);
-        summary = cItems.length === 0
-          ? ''
-          : (leftToday === 0
-              ? _t('panel.hydrationNutrition.consumeAllDone', 'Everything for this day is logged.')
-              : _t('panel.hydrationNutrition.consumeRemaining', '{n} still to log').replace('{n}', String(leftToday)));
-      } catch (_) { summary = ''; }
+        // "{n} still to log" said the same thing as the sentence above (user
+        // request: remove the duplication) — the bar and the count already
+        // state the remainder.
+      } catch (_) { /* no store → the pack's own pair stands */ }
     }
-    // NO extra line on the Meals tab: the state row already states the pack's
-    // pair, the two wrote their counts on their own faces (6 / 0) and the
-    // confirm names `packed/total` again. A fourth statement of one number is
-    // what made the strip read as four unrelated facts instead of two clusters
-    // — and the sheet's strip is a single row where the width is spoken for.
-    // The two clusters are separated by a rule rather than by whitespace alone:
-    // at a glance the strip is "what is packed | what you do about it" — state,
-    // then the three writes, then the one green close-out.
-    var sep = '<span class="hnp-gf-sep" aria-hidden="true"></span>';
+    // TWO lines, each with ONE job (user request: "add separation between line
+    // if you need 2 and use the 2 lines correctly"). Line 1 answers "where is
+    // this trip": the sync switch that changes what is counted (Meals tab
+    // only), the sentence, and the bar that measures it. Line 2 answers "what
+    // do I do about it": the two bulk ticks, the door into the checklist, and
+    // the one green close-out. The divider is structural (the actions line
+    // carries the rule), so the strip reads as one statement with a control row
+    // under it instead of five equally-weighted statements stacked.
+    //
+    // The "Add to gear list" write is GONE (user request: "remove the Add to
+    // gear list button as we already have the mark all packed"): two pack-wide
+    // writes on one row read as the same action twice. The rows reach the
+    // checklist through the sync switch (AUTO) and through each meal's own 🎒,
+    // and the two buttons that remain are the tick pair they were confused
+    // with.
     return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-      + '<div class="hnp-gf-top">'
-        + '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>'
-        + (summary ? '<span class="hnp-gf-summary">' + _esc(summary) + '</span>' : '')
-        // The AUTO/MANUAL switch, moved here from the plan card's control bar
-        // (user request: "the Pack sync should be part of the gear foot … let's
-        // move it there"): `htfp_pack_mode` governs the CHECKLIST, this strip is
-        // the checklist's state on every tab, and the dashboard — which must
-        // show no pack at all — renders no strip, so nothing appears there by
-        // accident. The 🎒 names WHAT is being synced beside the bare chip
-        // (user request: "add the packgear icon so we know what it is about").
+      + '<div class="hnp-gf-line hnp-gf-line--state">'
+        // FIRST in the footer on the Meals tab (user request), and absent on the
+        // other two: it is the control that decides whether this tab's plan
+        // writes the checklist, so it belongs to the tab it governs.
         + modeChip
+        + '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>'
+        + '<div class="hnp-gf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'
+          + statePct + '" aria-label="' + _esc(stateMain) + '"><div class="hnp-gf-fill'
+          + (tab === 'plan' && confirmed ? ' is-done' : (statePct > 0 ? '' : ' warn')) + '" style="width:' + statePct + '%"></div></div>'
       + '</div>'
-      + '<div class="hnp-gf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'
-        + statePct + '" aria-label="' + _esc(stateMain) + '"><div class="hnp-gf-fill'
-        + (tab === 'plan' && confirmed ? ' is-done' : (statePct > 0 ? '' : ' warn')) + '" style="width:' + statePct + '%"></div></div>'
-      + '<div class="hnp-gf-actions">'
+      + '<div class="hnp-gf-line hnp-gf-line--acts">'
         // A ✓ for "all packed" and a ☐ for "all unpacked": the two glyphs the
         // rows themselves wear, so the bulk gesture is the drawn version of
-        // ticking one box — the import/export arrows that used to sit here
-        // promised a FILE, which is what made these read as a pack ⇄ list sync.
+        // ticking one box. Their badges are the only counts on this row — the
+        // confirm deliberately carries none.
         + '<button type="button" class="hnp-gf-btn hnp-gf-btn--write" data-hnp-gear-pack-all'
           + (remaining > 0 ? ' title="' + _esc(packAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
           + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgCheck', '\u2713') + '</span><span class="hnp-gf-btn-lbl">' + _esc(packAllTxt) + '</span>'
@@ -6962,19 +6833,9 @@ function _packOpenHtml() {
           + (packed > 0 ? ' title="' + _esc(unpackAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
           + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(unpackAllTxt) + '</span>'
           + '<span class="hnp-gf-badge" aria-hidden="true">' + packed + '</span></button>'
-        + sep
-        // The two controls that were on the CARDS until now: the meals → pack
-        // write and the door into the checklist. They belong beside the pack's
-        // own state, which is what this strip is, and they leave their old
-        // homes (never both — one action, one button).
-        + _packAllButtonHtml()
         + _packOpenHtml()
-      + '</div>'
-      + sep
-      + '<div class="hnp-gf-confirm-wrap">'
         + '<button type="button" class="hnp-gf-confirm' + (confirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
-          + (confirmed ? 'true' : 'false') + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
-        + '<div class="hnp-gf-sub">' + _esc(_t('panel.hydrationNutrition.gearFootSub', 'Marks your gear list ready and unlocks Start Trip.')) + '</div>'
+          + (confirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
       + '</div>'
       + '</footer>';
   }
@@ -8819,45 +8680,6 @@ function _packOpenHtml() {
         var decStore = _meals();
         withStore(function () { decStore.setSelectionCount(tripKey, decId, Math.max(0, Number(decStore.getSelection(tripKey)[decId] || 0) - 1)); });
         _syncPackWeight(decId);
-        refresh();
-        return;
-      }
-      // The picks card's bulk pack: one write per picked meal, skipping rows
-      // already in the pack (so a second press cannot duplicate anything).
-      if (target.closest('[data-hnp-pack-all]')) {
-        // ONE action for the whole card (user request: "consolidate [Add N to
-        // gear checklist] with [All in your pack]"): the picked meals AND the
-        // plan's carried rows, in the amounts the rows state. Each half is
-        // idempotent, so a second press changes nothing.
-        var allBridge = _packBridge();
-        if (allBridge && typeof allBridge.syncPlanRows === 'function') {
-          // The aggregate Food Rations row travels only when the MEALS do not:
-          // with picks on the trip the meals ARE the food, and a rations row
-          // beside them charges the bag twice (user: "it is not necessary to
-          // have this row anymore … as we have the individual meals' rows").
-          // The subject is the footer's too (`_bulkSubjectRows`), so the number
-          // the button promises is the number this press writes.
-          var allRows = _bulkSubjectRows();
-          try {
-            allBridge.syncPlanRows(allRows.map(function (r) {
-              return {
-                name: r && r.name,
-                item: r && r.item,
-                weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
-                category: r && r.category,
-                sub: r && r.sub,
-              };
-            }));
-          } catch (_) { /* no rows to reconcile */ }
-        }
-        var bulkAdded = _packAllPickedMeals();
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast(bulkAdded
-            ? '✓ ' + _t('panel.hydrationNutrition.packAllToast', 'Added {n} meals to your gear checklist')
-              .replace('{n}', String(bulkAdded))
-            : _t('panel.hydrationNutrition.packAllNone', 'Everything this trip needs is already in your gear pack.'),
-          bulkAdded ? 'success' : 'info');
-        }
         refresh();
         return;
       }

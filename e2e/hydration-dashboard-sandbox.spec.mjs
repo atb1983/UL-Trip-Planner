@@ -154,14 +154,22 @@ test.describe('Hydration & Nutrition: the dashboard sandbox', () => {
     expect(pickedId, 'the planner offers an add control to press').toBeTruthy();
     await page.waitForTimeout(600);
 
-    // The card's own footer action — the control the report named.
-    const pressed = await page.evaluate(() => {
-      const btn = document.querySelector('[data-hnp-pack-all]');
+    // The row's own 🎒 is the write now: the footer's bulk "Add to gear list"
+    // was removed (user request — the tick pair is the pack-wide gesture), so a
+    // meal reaches the checklist from its own details pane. Opening the picked
+    // row and pressing its pack toggle is the same write the report named, on
+    // the surface it named.
+    const pressed = await page.evaluate(async () => {
+      const row = document.querySelector('[data-hnp-sel-key]');
+      if (!row) return false;
+      row.click();
+      await new Promise((r) => setTimeout(r, 400));
+      const btn = document.querySelector('[data-hnp-pack]');
       if (!btn) return false;
       btn.click();
       return true;
     });
-    expect(pressed, 'the planner offers "Add all to pack" on the dashboard').toBe(true);
+    expect(pressed, 'the planner offers the row\u2019s pack write on the dashboard').toBe(true);
     await page.waitForTimeout(700);
 
     const sandbox = await page.evaluate(() => ({

@@ -3738,8 +3738,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     const slot2 = mkSlot();
     off.api.mount(slot2);
-    t.assert(/data-hnp-pack-all="1"[^>]*disabled/.test(slot2._html) || /disabled[^>]*data-hnp-pack-all="1"/.test(slot2._html),
-      'Add to pack button is disabled while Gear Manager is off');
+    t.assert(slot2._html.indexOf('data-hnp-pack-all') === -1,
+      'and the bulk gear-list write is gone entirely (user request — the tick pair already covers a pack-wide gesture)');
     t.assert(slot2._html.indexOf('data-hnp-inc="u_pack"') !== -1,
       'but the steppers are still there — they are not the pack\u2019s');
     slot2.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_pack' } : null) } });
@@ -3842,20 +3842,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(calls.length === before && Object.keys(rows).length === 1,
       'and meals outside the pack are left alone');
 
-    // The picks card's BULK action (user request: packing the plan one details
-    // pane at a time was the only way). One press adds every pick that is not
-    // in the pack yet; a second press adds nothing, because they all are.
+    // The picks card's BULK add is gone (user request: "remove the Add to gear
+    // list button as we already have the mark all packed"). Rows still reach the
+    // checklist: per meal through the row's own 🎒 above, and plan-wide through
+    // the AUTO sync switch whose press calls `setPlanMode` with the plan's rows.
     progress.removeMealRow('Pack curry');
     const beforeBulk = calls.length;
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack-all]' ? {} : null) } });
-    const bulkWrites = calls.slice(beforeBulk);
-    t.assert(bulkWrites.length >= 1 && bulkWrites.some((c) => c.name === 'Pack curry'),
-      'Add all to pack writes the picks that are missing (got ' + bulkWrites.length + ': '
-        + JSON.stringify(bulkWrites.map((c) => c.name)) + ')');
-    const afterBulk = calls.length;
-    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-pack-all]' ? {} : null) } });
-    t.assert(calls.length === afterBulk,
-      'and a second press adds nothing — every picked meal is already in the pack');
+    t.assert(calls.length === beforeBulk,
+      'a press on the removed bulk slot writes nothing (one writer, one button)');
   });
 
   tester.group('Add to pack says so when the pack is not there, instead of failing silently', (t) => {
@@ -4434,7 +4429,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         addMealRow() { return { changed: true }; },
         hasRow() { return false; },
         planSyncState(rows) { return { mode, total: rows.length, present: 0, packed: 0, added: false }; },
-        setPlanMode(next) { return next; },
+        // The sync switch is the footer's ONE pack-wide write now, so the rows
+        // it hands over are what this group watches.
+        setPlanMode(next, rows) { if (rows) synced.push(rows); return next; },
         syncPlanRows(rows) { synced.push(rows); return { added: rows.length, renamed: 0, removed: 0, changed: true }; },
       });
     const scenario = Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } });
@@ -4507,11 +4504,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       /class="hnp-pack-adj-val" aria-live="polite">3\.1 L</.test(stepped),
       'and the Water Carry row is the one stating the new amount (got ' + packSec(stepped).slice(0, 500) + ')');
 
-    // The card footer's ONE write hands over the ADJUSTED rows; the pack
-    // reconciles by base, so the old amount is renamed rather than joined by a
-    // second row.
-    clickAttr(manual.slot, '[data-hnp-pack-all]', 'data-hnp-pack-all', '1');
-    t.assert(synced.length === 1, 'the press asks the pack to reconcile the plan\u2019s rows once');
+    // The footer's ONE pack-wide write hands over the ADJUSTED rows: the sync
+    // switch, switched ON. The pack reconciles by base, so the old amount is
+    // renamed rather than joined by a second row.
+    clickAttr(manual.slot, '[data-hnp-pack-mode]', 'data-hnp-pack-mode', 'AUTO');
+    t.assert(synced.length === 1, 'the AUTO press asks the pack to reconcile the plan\u2019s rows once');
     const sent = synced[0] || [];
     const water = sent.find((r) => r.name && r.name.indexOf('Water Carry') === 0);
     t.assert(water && water.name === 'Water Carry 3.1L',
@@ -4527,7 +4524,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(petStep.indexOf('3.1 L') !== -1, 'the human carry stays where the user put it');
     t.assert(/hnp-row-name">Pet Water<span class="hnp-row-wt">[^<]+<\/span><\/span>[\s\S]{0,520}?<span class="hnp-pack-adj-val" aria-live="polite">0\.7 L</.test(petStep),
       'the press moves the dog\u2019s water on its own row (got ' + packSec(petStep).slice(0, 700) + ')');
-    clickAttr(manual.slot, '[data-hnp-pack-all]', 'data-hnp-pack-all', '1');
+    clickAttr(manual.slot, '[data-hnp-pack-mode]', 'data-hnp-pack-mode', 'AUTO');
     const sentPet = (synced[1] || []).find((r) => r.name && r.name.indexOf('Pet Water') === 0);
     t.assert(sentPet && sentPet.name === 'Pet Water 0.7L' && sentPet.weight === 700,
       'and the pack is handed the pet row at that amount (got ' + JSON.stringify((synced[1] || []).map((r) => r.name)) + ')');
@@ -4780,26 +4777,22 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       return { api, slot, html: slot._html };
     };
 
-    // The pick is packed but the water is not: "all" would be a claim the rows
-    // under the button contradict (user request: the action covers the meals AND
-    // the carried section).
+    // The bulk gear-list write is GONE (user request: "remove the Add to gear
+    // list button as we already have the mark all packed"), so no state of this
+    // card may grow one again — not while rows are missing, and not once
+    // everything is in the pack.
     carriedPresent = 0;
     const partial = build();
-    // …and it says HOW MUCH is left rather than "all", which the rows under it
-    // contradict (user request: "it needs to show how many will we add if
-    // clicking this button and how many are added"). One of the card's two rows
-    // is on the list, so one is left.
-    t.assert(partial.html.indexOf('Add 1 to gear list') !== -1 && partial.html.indexOf('All in your pack') === -1,
-      'the bulk action states how many rows it would add (got '
-        + (partial.html.match(/hnp-pack-all"[^>]*>[^]*?<\/button>/) || ['none'])[0].slice(0, 300) + ')');
-    t.assert(/1 of 2 are already there/.test(partial.html),
-      'and its title says how many of the card\u2019s rows are already packed');
+    t.assert(partial.html.indexOf('data-hnp-pack-all') === -1
+      && partial.html.indexOf('Add 1 to gear list') === -1
+      && partial.html.indexOf('All in your pack') === -1,
+      'the footer offers no bulk gear-list write, whatever is missing (got '
+        + (partial.html.match(/hnp-pack-all[^>]*>[^]*?<\/button>/) || ['none'])[0].slice(0, 300) + ')');
 
     carriedPresent = 1;
     const full = build();
-    t.assert(full.html.indexOf('All in your pack') === -1,
-      'and renders no bulk action once the whole card is packed (got '
-        + (full.html.match(/data-hnp-pack-all[\s\S]{0,120}/) || ['none'])[0] + ')');
+    t.assert(full.html.indexOf('data-hnp-pack-all') === -1,
+      'and none once the whole card is packed either');
 
     // THE PHANTOM ROW (user report: "but I have all the elements added to the
     // pack. are you adding an additional one?"). With picks on the trip the
@@ -4938,9 +4931,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(shortHtml.indexOf('Still short of the day') !== -1,
       'a short plan keeps the note that explains the Food Rations row');
     t.assert(shortHtml.indexOf('All in your pack') === -1
-      && shortHtml.indexOf('Add to gear list') !== -1,
-      'and the bulk action invites the write again once a pick is not packed (got '
-        + (shortHtml.match(/data-hnp-pack-all[\s\S]{0,160}/) || ['none'])[0] + ')');
+      && shortHtml.indexOf('Add to gear list') === -1
+      && shortHtml.indexOf('data-hnp-pack-all') === -1,
+      'and no bulk gear-list write comes back with it (user request: it is gone for good)');
 
     // The way to SEE what was added: the strip opens the gear checklist panel,
     // the same destination the full planner's CTA opens.
@@ -6769,9 +6762,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + 'the meals write beside it says \u201cadd to gear list\u201d \u2014 user report: the two read as one action twice)');
     t.assert(/data-hnp-gear-unpack-all disabled aria-disabled="true"/.test(at.html),
       'Unpack All stands down when nothing is packed');
-    t.assert(/data-hnp-gear-confirm aria-pressed="false">[^]*?Confirm meals &amp; gear \(0\/17\)/.test(at.html),
-      'and on the Meals tab the confirm names the meals it also closes, with the pair ('
-        + '\u201cgear\u201d, not a bare \u201cpack\u201d that reads as the writing step above it)');
+    // The CTA carries NO counts (user request: remove the duplication) — the
+    // state line above states the pair, and the two tick buttons wear the same
+    // numbers on their own faces.
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Marks your gear list ready[^"]*"[^>]*>[^]*?Confirm meals &amp; gear<\/button>/.test(at.html),
+      'and on the Meals tab the confirm names the meals it also closes, without repeating the counts (got '
+        + (at.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 260) + ')');
+    t.assert(at.html.indexOf('(0/17)') === -1,
+      'no packed/total pair survives in the CTA (the status line and the badges state it)');
     t.assert(at.html.indexOf('role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"') !== -1,
       'the bar is a real progressbar with its value on it (no colour-only state)');
 
@@ -6812,9 +6810,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       && noPack.html.indexOf('data-hnp-gear-pack-all') === -1,
       'a surface without the pack bridge states no progress and offers no bulk write');
     t.assert(noPack.html.indexOf('hnp-gear-foot') !== -1
-      && noPack.html.indexOf('data-hnp-pack-all="1"') !== -1
+      && noPack.html.indexOf('data-hnp-pack-all') === -1
       && noPack.html.indexOf('data-hnp-open-pack') !== -1,
-      'but still carries the meals write and the checkpoint door it moved here');
+      'but still carries the checkpoint door, which reads no pack state');
 
     // 7. PINNED (user request: "this should be pinned to the bottom of the modal
     //    panel not inside the tabs … so it is always visible"). Two halves: it
@@ -6834,33 +6832,49 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and a panel shorter than its sheet still puts it on the bottom edge');
     t.assert(/\.hnp\{[^}]*min-height:100%/.test(cssSrc),
       'the panel fills the sheet body, which is what that auto margin resolves against');
-    // 8. ONE ROW where the width is there (user request: "try to make all the
-    //    components in 1 row").
-    // …on the SHEET, where the foot actually renders in production, the strip
-    // itself is the row (it is a sibling of `.hnp`, so the container query
-    // cannot reach it).
+    // 8. TWO lines, each with ONE job (user request: "add separation between
+    //    line if you need 2 and use the 2 lines correctly"). Line 1 states
+    //    where the trip is, line 2 is the control row, and the divider belongs
+    //    to the second line so there is exactly one rule at every width.
+    t.assert(/class="hnp-gf-line hnp-gf-line--state"/.test(at.html)
+      && /class="hnp-gf-line hnp-gf-line--acts"/.test(at.html),
+      'the foot is two lines: the state, then the actions (got '
+        + (at.html.match(/class="hnp-gf-line[^]*?<\/footer>/) || ['none'])[0].slice(0, 260) + ')');
+    const stateLine = (at.html.match(/class="hnp-gf-line hnp-gf-line--state"[\s\S]*?<\/div>/) || [''])[0];
+    t.assert(stateLine.indexOf('hnp-gf-track') !== -1,
+      'the bar that measures the state sits ON the state line');
+    t.assert(stateLine.indexOf('hnp-gf-mode') === -1 || at.html.indexOf('hnp-gf-mode') < at.html.indexOf('hnp-gf-status'),
+      'and the sync switch LEADS the footer when it renders (user request: first)');
+    const actsLine = (at.html.match(/class="hnp-gf-line hnp-gf-line--acts"[\s\S]*?<\/div>\s*<\/footer>/) || [''])[0];
+    t.assert(actsLine.indexOf('data-hnp-gear-pack-all') !== -1
+      && actsLine.indexOf('data-hnp-gear-unpack-all') !== -1
+      && actsLine.indexOf('data-hnp-gear-confirm') !== -1
+      && actsLine.indexOf('data-hnp-open-pack') !== -1,
+      'while every control lives on the actions line');
+    t.assert(/class="hnp-gf-line hnp-gf-line--acts"[\s\S]*?<\/footer>/.test(at.html)
+      && at.html.indexOf('data-hnp-pack-all') === -1,
+      'and the removed bulk gear-list write is in neither line (user request)');
+    const actsRule = (/\.hnp-gf-line--acts\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
+    t.assert(/border-top:1px solid/.test(actsRule),
+      'the rule between the two lines belongs to the actions line (got "' + actsRule.slice(0, 110) + '")');
+    const stateRule = (/\.hnp-gf-line--state\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
+    t.assert(/flex-wrap:wrap/.test(stateRule) && /row-gap/.test(stateRule),
+      'the state line wraps (switch + sentence + bar do not share 320px) with its own row gap');
+    const trackRule = (/\.hnp-gf-track\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
+    t.assert(/flex:1 1 80px/.test(trackRule),
+      'and the bar takes the slack on the line it lands on (got "' + trackRule.slice(0, 110) + '")');
+    t.assert(/\.hnp-gf-confirm\{[^}]*margin:0 0 0 auto/.test(cssSrc),
+      'the green close-out is pushed to the far end of the action row');
+    // On the sheet, where the foot actually renders, the strip is the frame: the
+    // foot drops its own chrome and keeps the two lines and their rule.
     const stripRow = (/\.rail-sheet-foot \.hnp-gear-foot\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
-    t.assert(/display:flex/.test(stripRow) && /flex-direction:row/.test(stripRow),
-      'the sheet\u2019s footer strip lays the foot out as ONE row (got "' + stripRow.slice(0, 90) + '")');
-    t.assert(/\.rail-sheet-foot \.hnp-gf-top\{display:contents\}/.test(cssSrc)
-      && /\.rail-sheet-foot \.hnp-gf-actions\{flex:0 1 auto/.test(cssSrc)
-      && /\.rail-sheet-foot \.hnp-gf-confirm-wrap\{flex:0 0 auto/.test(cssSrc),
-      'and the status, the actions and the confirm are items of that row, not rows of their own');
-    // …while the actions may shrink and wrap INSIDE themselves on the 480px
-    // rail: seven controls do not share one line there, and a `nowrap` cluster
-    // 494px wide in a 479px strip is a sideways scrollbar.
-    t.assert(/\.rail-sheet-foot \.hnp-gf-actions\{[^}]*flex-wrap:wrap/.test(cssSrc),
-      'the action cluster wraps within itself rather than overflowing a narrow strip');
-    const oneRow = (/@container hnp \(min-width:760px\)\{([\s\S]*?)\n\}/.exec(cssSrc) || ['', ''])[1];
-    t.assert(/\.hnp-gear-foot\{flex-direction:row/.test(oneRow),
-      'a wide IN-PANEL host lays the foot out as ONE row too');
-    t.assert(/\.hnp-gf-status\{flex:0 0 auto\}/.test(oneRow)
-      && /\.hnp-gf-track\{flex:1 1 90px/.test(oneRow)
-      && /\.hnp-gf-btn\{flex:0 0 auto/.test(oneRow)
-      && /\.hnp-gf-confirm\{width:auto/.test(oneRow),
-      'with the bar taking the slack and the three buttons sized to their labels');
-    t.assert(!/\.hnp-gf-top\{[^}]*flex-direction/.test(oneRow) && /\.hnp-gf-top\{display:contents\}/.test(oneRow),
-      'and the status joins that row instead of nesting a row of its own');
+    t.assert(/border:0/.test(stripRow) && /background:none/.test(stripRow),
+      'the sheet\u2019s footer strip stays the frame (got "' + stripRow.slice(0, 90) + '")');
+    // The old ONE-ROW layout and its display:contents joins are gone: the user
+    // replaced that direction with two proper lines.
+    t.assert(!/display:contents/.test(cssSrc) && !/\.hnp-gf-top/.test(cssSrc)
+      && !/\.hnp-gf-actions/.test(cssSrc) && !/\.hnp-gf-sep/.test(cssSrc),
+      'and the stacked one-row wrappers (top / actions / sep) are gone with it');
   });
 
   // ══ The tab heroes: ONE frame, and the ring the Consumption tab needed ════
@@ -7104,6 +7118,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const seam = function () { return { packed: 0, total: 17, pct: 0 }; };
     seam.packableCount = function () { return { total: 17, remaining: 17 }; };
     seam.confirmState = function () { return { packedComplete: false }; };
+    // The sync switch reads its mode through `_packBridge()`, which is the
+    // mutation seam (addMealRow/hasRow) — without those the strip states facts
+    // only, and this group is about where that switch sits.
+    seam.addMealRow = function () { return { changed: true }; };
+    seam.hasRow = function () { return false; };
+    seam.planSyncState = function (rows) { return { mode: 'AUTO', total: (rows || []).length, present: 0, packed: 0 }; };
     const { api } = loadPanel({
       storage,
       bridges: {
@@ -7129,19 +7149,31 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'clicking the Shop stage switches the panel to Shopping');
     t.assert(strip._html.includes('in the basket'),
       'and the gear strip states the TAB’s own measure (got ' + strip._html.slice(0, 200) + ')');
-    t.assert(strip._html.includes('hnp-gf-summary">') && strip._html.includes('already owned'),
-      'with what is left to buy beside it');
+    // ONE statement per tab (user request: remove the duplication): no second
+    // line restating the count in the opposite direction.
+    t.assert(!strip._html.includes('hnp-gf-summary') && !strip._html.includes('already owned'),
+      'and no second sentence restating the basket backwards (got ' + strip._html.slice(0, 240) + ')');
+    // The sync switch belongs to the MEALS tab only (user request): on Shopping
+    // it would read as a control for the list being measured here.
+    t.assert(strip._html.indexOf('hnp-gf-mode') === -1 && strip._html.indexOf('data-hnp-pack-mode') === -1,
+      'the Shopping strip carries no pack-sync switch');
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'consume');
     // The day is the scenario's WATER row plus the picked meal — the derived
     // Food Rations row is not a day item (see _consumeItems).
     t.assert(strip._html.includes('1 of 2 logged today'),
       'on Consumption it counts the day instead (got ' + strip._html.slice(0, 200) + ')');
-    t.assert(strip._html.includes('1 still to log'), 'and names the work left in the day');
+    t.assert(!strip._html.includes('still to log'),
+      'and states the remainder once, not twice');
     t.assert(strip._html.includes('aria-valuenow="50" aria-label="1 of 2 logged today"'),
       'the bar carries that same sentence as its accessible name (got '
         + strip._html.slice(0, 240) + ')');
-    t.assert(strip._html.includes('hnp-gf-sep'),
-      'and the strip separates its state from its actions with a rule');
+    t.assert(strip._html.indexOf('hnp-gf-mode') === -1,
+      'and the Consumption strip carries no pack-sync switch either');
+    t.assert(strip._html.includes('hnp-gf-line--acts'),
+      'and the strip keeps the actions line that owns the divider');
+    clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'plan');
+    t.assert(strip._html.includes('hnp-gf-mode') && strip._html.indexOf('hnp-gf-mode') < strip._html.indexOf('hnp-gf-status'),
+      'while the Meals strip leads with the pack-sync switch (user request: first) [' + strip._html.slice(0, 300) + ']');
   });
 
   // ══ Cook mode: the switch and the guidance agree, and a press flips ══════

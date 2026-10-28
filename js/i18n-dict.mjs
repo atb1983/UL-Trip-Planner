@@ -1015,6 +1015,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // (user request: "the green CTA confirm gear packed could be adapted to that
     // tab. in this case Confirm meals or something like that").
     'panel.hydrationNutrition.gearConfirmMeals': 'Confirm meals & gear ({packed}/{total})',
+    // …and the same CTA without the counts, which the footer's state line
+    // already states (user request: remove the duplication).
+    'panel.hydrationNutrition.gearConfirmMealsShort': 'Confirm meals & gear',
+    'panel.hydrationNutrition.gearConfirmShort': 'Confirm gear packed',
     // The sheet footer's other tabs: a fact, never a second control.
     'panel.hydrationNutrition.footShopSummary': '{toBuy} to buy · {owned} already owned',
     'panel.hydrationNutrition.footConsumeSummary': '{logged} of {total} logged today',
@@ -9287,6 +9291,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.gearEmptyTitle': 'Añade equipo en Editar mochila para empacar una lista',
     'panel.hydrationNutrition.gearConfirm': 'Confirmar equipo empacado ({packed}/{total})',
     'panel.hydrationNutrition.gearConfirmMeals': 'Confirmar comidas y equipo ({packed}/{total})',
+    'panel.hydrationNutrition.gearConfirmMealsShort': 'Confirmar comidas y equipo',
+    'panel.hydrationNutrition.gearConfirmShort': 'Confirmar equipo empacado',
     'panel.hydrationNutrition.footShopSummary': '{toBuy} por comprar · {owned} ya en casa',
     'panel.hydrationNutrition.footConsumeSummary': '{logged} de {total} registrados hoy',
     'panel.hydrationNutrition.gearConfirmed': 'Equipo empacado',

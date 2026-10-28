@@ -860,9 +860,6 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
 .hnp-pack-open{display:inline-flex;align-items:center;gap:5px;width:auto;max-width:100%;margin-top:6px;margin-left:6px;padding:6px 10px;min-height:32px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:var(--text-secondary,#94a3b8);font:750 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
 .hnp-pack-open:hover{background:rgba(255,255,255,.08);border-color:rgba(148,163,184,.4);color:var(--text-primary,#f8fafc)}
 .hnp-pack-open:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-/* Every picked meal already in the pack: the button states the fact instead of
-   inviting a write over nothing. */
-.hnp-pack-all.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.12);color:#d1fae5}
 .hnp-empty{padding:11px 12px;border-radius:9px;background:rgba(255,255,255,.03);border:1px dashed rgba(255,255,255,.12);color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.45;border-top:2px solid rgba(148,163,184,.45);margin-top:10px}
 /* The state box inside a card needs a step of its own above it. MEASURED in
    the served panel: the box's top sat at 291.23px and the coverage caption
@@ -1154,97 +1151,66 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    surface the reader actually scrolls — so sticky resolves against it.
    The fill is near-opaque on purpose: a translucent bar over cards passing
    beneath it is the one thing worse than no bar at all. */
-.hnp-gear-foot{position:sticky;bottom:0;z-index:4;display:flex;flex-direction:column;gap:9px;margin-top:auto;padding:11px 12px;border-radius:13px;border:1px solid rgba(56,189,248,.26);background:linear-gradient(150deg,rgba(56,189,248,.16),rgba(9,13,22,.97));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -12px 24px rgba(0,0,0,.34)}
-.hnp-gf-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.hnp-gf-status{display:inline-flex;align-items:center;gap:5px;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
-.hnp-gf-ico{font-size:13px;line-height:1}
-.hnp-gf-track{height:7px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+/* ── The gear foot: TWO lines, each with ONE job ───────────────────────────
+   Line 1 states where the trip is — the sync switch that changes what is
+   counted (Meals tab only, and first), the sentence, and the bar that measures
+   it. Line 2 is the control row — the two bulk ticks, the door into the
+   checklist and the green close-out. The rule between them belongs to the
+   second line, so the strip reads as ONE statement with an action row under
+   it instead of five equally-weighted statements stacked.
+
+   The fill stays near-opaque: a translucent bar over cards passing beneath a
+   sticky footer is the one thing worse than no bar at all. */
+.hnp-gear-foot{position:sticky;bottom:0;z-index:4;display:flex;flex-direction:column;margin-top:auto;border-radius:14px;border:1px solid rgba(56,189,248,.24);background:linear-gradient(180deg,rgba(15,23,42,.97),rgba(9,13,22,.99));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -12px 26px rgba(0,0,0,.36);overflow:hidden}
+.hnp-gf-line{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 12px}
+/* The state line may wrap on a phone (sync switch + sentence + bar do not all
+   share 320px), and the bar takes whatever is left on the line it lands on. */
+.hnp-gf-line--state{flex-wrap:wrap;row-gap:6px}
+/* The actions line owns the separator, so there is exactly ONE divider between
+   the two halves at every width — never a floating rule in a wrapping row. */
+.hnp-gf-line--acts{flex-wrap:wrap;gap:7px;border-top:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02)}
+.hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
+.hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
+.hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
 .hnp-gf-fill{height:100%;border-radius:inherit;background:var(--accent,#06b6d4);transition:width .2s ease}
 .hnp-gf-fill.warn{background:var(--warning,#f59e0b)}
 .hnp-gf-fill.is-done{background:var(--success,#34d399)}
 @media (prefers-reduced-motion:reduce){.hnp-gf-fill{transition:none}}
-/* Two controls share ONE row and both keep a 44px target (AGENTS.md §5.2).
-   The count badges are tabular so a changing number never re-centres its
-   label under the user's finger. */
-.hnp-gf-actions{display:flex;gap:8px}
-.hnp-gf-btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;margin:0;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-primary,#f8fafc);font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+/* The sync switch LEADS the state line on the Meals tab (user request: "the
+   pack sync … should be the first one") and renders nowhere else: it decides
+   whether THIS tab's plan writes the checklist, which is a meals question.
+   One pill holds the label and the chip so they can never drift apart. */
+.hnp-gf-mode{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:2px 4px 2px 8px;border-radius:999px;border:1px solid rgba(148,163,184,.22);background:rgba(255,255,255,.04)}
+.hnp-gf-mode .hnp-plan-bar-label{display:inline-flex;align-items:center;gap:4px;font:850 8.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);white-space:nowrap}
+.hnp-gf-mode .hnp-pack-chip{padding:2px 7px}
+/* Both bulk ticks keep a 44px target (AGENTS.md §5.2) and their count badges
+   are tabular, so a changing number never re-centres the label under the
+   reader's finger. */
+.hnp-gf-btn{flex:0 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:44px;margin:0;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-primary,#f8fafc);font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
 .hnp-gf-btn:hover:not(:disabled){border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.12)}
 .hnp-gf-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-gf-btn:disabled{cursor:not-allowed;opacity:.5}
 .hnp-gf-btn--write{border-color:rgba(56,189,248,.4);background:rgba(56,189,248,.14)}
 .hnp-gf-badge{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:16px;padding:0 5px;border-radius:999px;background:rgba(0,0,0,.32);color:inherit;font:800 9.5px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums}
-.hnp-gf-confirm-wrap{display:flex;flex-direction:column;gap:5px}
-.hnp-gf-confirm{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin:0;padding:9px 12px;border-radius:10px;border:1px solid rgba(52,211,153,.45);background:rgba(52,211,153,.16);color:#d1fae5;font:800 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+/* The close-out sits at the FAR end of the action row: `margin-left:auto` keeps
+   it there however many controls precede it and whether or not the row wraps. */
+.hnp-gf-confirm{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0 0 0 auto;padding:9px 12px;border-radius:10px;border:1px solid rgba(52,211,153,.45);background:rgba(52,211,153,.16);color:#d1fae5;font:800 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
 .hnp-gf-confirm:hover{border-color:rgba(52,211,153,.7);background:rgba(52,211,153,.24)}
 .hnp-gf-confirm:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-gf-confirm.is-done{background:rgba(52,211,153,.26);border-color:rgba(52,211,153,.75)}
-.hnp-gf-sub{color:var(--text-tertiary,#64748b);font-size:10px;line-height:1.45}
-/* Inside the SHEET's footer strip the foot is not a card any more: the strip is
-   the frame (Shell.html: .rail-sheet-foot, its own border, background and
-   padding), so the foot drops the pinned card chrome it carries when it has to
-   live at the end of the panel body on a host without a sheet.
-
-   It is also ONE ROW here (user request: "try to make all the components in
-   1 row"): status → the bar that measures it → Pack All → Unpack All → the
-   meals write → the checklist door → Confirm, left to right. The strip is a
-   sibling of `.hnp`, so the container query below cannot reach it — these rules
-   are keyed on the strip itself. `flex-wrap` is the honest fallback for the
-   480px rail, where seven items cannot share one line without breaking the 44px
-   touch floor (AGENTS.md §5.2); the fullscreen planner is where the row fits. */
-.rail-sheet-foot .hnp-gear-foot{position:static;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:8px;margin:0;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.rail-sheet-foot .hnp-gf-top{display:contents}
-.rail-sheet-foot .hnp-gf-status{flex:0 0 auto;white-space:nowrap}
-.rail-sheet-foot .hnp-gf-track{flex:1 1 70px;min-width:40px}
-.rail-sheet-foot .hnp-gf-actions{flex:0 1 auto;flex-wrap:wrap;gap:6px;min-width:0}
-.rail-sheet-foot .hnp-gf-btn{flex:0 0 auto;padding:8px 10px}
-/* The two controls that moved here from the cards were 30–38px tall inside a
-   card footer; in the strip every control is a thumb target (AGENTS.md §5.2). */
-.rail-sheet-foot .hnp-gear-foot .hnp-btn,
-.rail-sheet-foot .hnp-gear-foot .hnp-pack-open{flex:0 0 auto;min-height:44px;margin:0;padding:8px 12px;white-space:nowrap}
-.rail-sheet-foot .hnp-gf-confirm-wrap{flex:0 0 auto;flex-direction:row;align-items:center}
-.rail-sheet-foot .hnp-gf-confirm{width:auto;padding:9px 12px;white-space:nowrap}
-/* The sentence under the confirm explains the gesture once, where the gesture
-   is; in the strip it would be an eighth item in a row that is full. */
-.rail-sheet-foot .hnp-gf-sub{display:none}
-/* The other tabs' fact line rides the same row, beside the pack's status. */
-.hnp-gf-summary{font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);margin:0}
-/* The sync switch, moved into this strip with the pack's state (user request):
-   `margin-left:auto` keeps it on the RIGHT edge of the status row however many
-   tabs' summaries sit beside the status, and `display:inline-flex` lets the
-   label and the chip hold one line in every layout. */
-.hnp-gf-mode{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
-/* The strip reads as two clusters — what the ACTIVE TAB measures, then what you
-   do about it. The rule between them is a hairline when the foot stacks and a
-   vertical divider when the foot is one row (the sheet strip and the wide
-   in-panel host), so the separation survives both layouts. */
-.hnp-gf-sep{flex:0 0 auto;height:1px;border-radius:1px;background:rgba(255,255,255,.1)}
-.rail-sheet-foot .hnp-gf-sep,.rail-sheet-foot .hnp-gf-actions .hnp-gf-sep{width:1px;height:22px;align-self:center;background:linear-gradient(180deg,transparent,rgba(255,255,255,.26),transparent)}
-.rail-sheet-foot .hnp-gf-summary{flex:0 0 auto;margin:0;white-space:nowrap}
+/* The door came from the cards with a card's margins; inside the row it is one
+   more item, on the same 44px floor as the ticks beside it. */
+.hnp-gear-foot .hnp-pack-open{margin:0;min-height:44px}
+/* Inside the SHEET's footer strip the strip is the frame (Shell.html:
+   .rail-sheet-foot, its own border, background and padding), so the foot drops
+   its chrome and keeps only the two lines and their divider. */
+.rail-sheet-foot .hnp-gear-foot{border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.rail-sheet-foot .hnp-gf-line{padding:0 0 8px}
+.rail-sheet-foot .hnp-gf-line--acts{padding:8px 0 0}
 /* Below a phone's width the two glyphs stop paying for themselves: the label is
    the accessible name and the badge is the count, so the glyph is what goes
    (same trade the gear pack's own foot makes at 560px). */
 @media (max-width:420px){.hnp-gf-btn-ico{display:none}.hnp-gf-btn{padding:8px 6px;font-size:11px;gap:4px}}
-/* ONE ROW on a sheet with the width for it (user request: "try to make all the
-   components in 1 row"): status → the bar that measures it → Pack All →
-   Unpack All → Confirm, left to right, with the bar taking the slack. The
-   status wrapper goes `display:contents` so its one child joins THIS row
-   instead of nesting a row of its own, and the bulk buttons stop stretching
-   (`flex:0 0 auto`) now that they are not sharing a line by themselves. The
-   sub-sentence steps out: five items already fill the bar, and the confirm's
-   own label states what it does. Below this width the four rows stack, because
-   five controls cannot share 380px without breaking the 44px floor. */
-@container hnp (min-width:760px){
-  .hnp-gear-foot{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:10px;padding:9px 12px}
-  .hnp-gf-top{display:contents}
-  .hnp-gf-status{flex:0 0 auto}
-  .hnp-gf-track{flex:1 1 90px;min-width:70px}
-  .hnp-gf-actions{flex:0 0 auto;gap:6px}
-  .hnp-gf-btn{flex:0 0 auto;padding:8px 10px}
-  .hnp-gf-confirm-wrap{flex:0 0 auto}
-  .hnp-gf-confirm{width:auto;padding:9px 12px}
-  .hnp-gf-sub{display:none}
-  .hnp-gf-sep{width:1px;height:22px;align-self:center;background:linear-gradient(180deg,transparent,rgba(255,255,255,.26),transparent)}
-}
 @media (pointer:coarse){
   .hnp-consume-detail,.hnp-consume-steps{width:44px;height:40px;margin-right:2px}
 }
