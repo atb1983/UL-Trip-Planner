@@ -1369,16 +1369,18 @@ function applyGearPackAdviceStarters(group) {
  */
 function packAllGearFromAdvice() {
   try { _setPackPreApply(); } catch (_) {}
-  // Pack through the SAME mutation the Edit Pack footer's bulk write uses.
-  // The bridge (`window.gearPackChecklistProgress`) is the COUNT seam, not a
-  // writer — it has no `packAll`, so delegating to it packed nothing and the
-  // toast reported "No items in your checklist yet." over a list of 17.
-  // `gearPackChecklistMutation('packAll')` with no names packs the pack's own
-  // universe (the same set the count above describes) and reports how many
-  // rows it touched.
+  // Pack through the pack's ONE bulk owner: `gearPackChecklistProgress.packAll`,
+  // the property the pack widget installs for exactly this caller and the write
+  // the Edit Pack footer and the planner's tick pair use. Calling the mutation
+  // directly with NO names takes its no-names branch, which packs the whole
+  // owned closet rather than the trip's list (user report: "this packs the whole
+  // gear closet! instead of the elements added to the gear checklist"). The
+  // bridge is the count seam AND this one bulk write — not a second mutation
+  // entry point.
   var n = 0;
   try {
-    var result = gearPackChecklistMutation('packAll');
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    var result = (bridge && typeof bridge.packAll === 'function') ? bridge.packAll() : null;
     n = (result && Number(result.count)) || 0;
   } catch (_) { n = 0; }
   try {

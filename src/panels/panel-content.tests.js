@@ -20060,6 +20060,12 @@ async function runTests() {
     const now = new Date();
     const curY = now.getFullYear();
     const curM = now.getMonth();
+    // The picker opens on the CURSOR, which the digest row above moved to that
+    // trip's own month — not on today. A trip six days out can be in the next
+    // month (and, on 31 December, the next year), so `now` was the wrong
+    // expectation on exactly the days the assertion should matter.
+    const viewY = ty;
+    const viewM = tm - 1;
 
     fire('[data-cp-picker]');
     t.assert((panes.body.innerHTML.match(/data-cp-pick-month=/g) || []).length === 12,
@@ -20069,9 +20075,9 @@ async function runTests() {
       'the picker is a labelled dialog and the label button reports that it is open');
 
     const box = panes.body.innerHTML.slice(panes.body.innerHTML.indexOf('data-cp-picker-box'));
-    t.assert(box.indexOf('>' + curY + '<') !== -1,
+    t.assert(box.indexOf('>' + viewY + '<') !== -1,
       'the picker opens on the year already on screen, not on a default');
-    t.assert(new RegExp('cp-pick-m is-on"[^>]*data-cp-pick-month="' + curM + '"').test(box),
+    t.assert(new RegExp('cp-pick-m is-on"[^>]*data-cp-pick-month="' + viewM + '"').test(box),
       'the month on screen is marked as current inside the picker');
 
     listeners.keydown[0].call(slotStub, { key: 'Escape', target: { closest: () => null } });
