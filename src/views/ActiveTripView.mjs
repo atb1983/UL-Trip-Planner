@@ -5528,8 +5528,40 @@ function atGearPackPending(cs) {
     if (!cs || cs.tripState !== 'pre-deploy') return false;
     if (!atIsPluginEnabled('gearManager')) return false;
     if (cs.packedComplete) return false;
-    return atGearPackedRatio().total > 0;
+    return atHasRealGearPack();
   } catch (_) { return false; }
+}
+
+/**
+ * Is there a pack to confirm at all?
+ *
+ * TWO answers, because the pack has two ways of existing:
+ *  1. a resolvable trip list — the plan's rows ∪ the owned closet
+ *     (`atGearPackedRatio`), which is what an AUTO pack draws from; and
+ *  2. rows in the checklist itself (`td_gear_checklist`), which is the WHOLE
+ *     pack in a MANUAL one (GearPackCore: “a manual pack's rows are exactly
+ *     what the checklist says”) and can also be rows added by hand to an AUTO
+ *     pack with no closet twin yet.
+ *
+ * Only the first was asked, so a pack that lived in the checklist alone — a
+ * manual pack, or one built before the closet resolved — read as “no gear
+ * context” and the footer's Review gear pack row never appeared (user report:
+ * "it is not showing the Gear pack review"). A checklist with rows is a pack
+ * whatever produced them; the caution is about confirming a pack, and the
+ * counts it prints already come from that same checklist.
+ */
+function atHasRealGearPack() {
+  try {
+    if (atGearPackedRatio().total > 0) return true;
+  } catch (_) { /* fall through to the checklist */ }
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+    if (raw === null || raw === undefined || raw === '') return false;
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.length > 0;
+    if (parsed && typeof parsed === 'object') return Object.keys(parsed).length > 0;
+  } catch (_) { /* an unreadable checklist is not a pack */ }
+  return false;
 }
 
 // Gear-pack caution copy — the SAME reads the gear widgets use (checklist
