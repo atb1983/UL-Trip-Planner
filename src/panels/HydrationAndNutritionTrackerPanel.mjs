@@ -86,16 +86,14 @@
   // on the meal the user was last reading; cleared when the meal is deleted or
   // the pane is closed.
   var _selectedMealId = null;
-  // How the reader makes a meal: cooking or cold soak. It decides which
-  // guidance the details pane teaches (prep vs clean-up), so it is a choice
-  // about the MEAL, not about this visit — it survives a reload in
-  // `td_hnp_cook_mode` (JSON `{ [mealId]: boolean }`), the same
-  // one-key-one-map shape and the same owner (this panel) as
-  // `td_hnp_last_meal`. Absent means "the meal's own kind" (`_cookOn`), so the
-  // map only ever stores an OVERRIDE and a new bundled meal needs no entry.
-  var _cookMode = {}; // mealId -> boolean
   var _LAST_MEAL_KEY = 'td_hnp_last_meal';
-  var _COOK_MODE_KEY = 'td_hnp_cook_mode';
+  // READ-ONLY legacy source: `td_hnp_cook_mode` (JSON `{ [mealId]: boolean }`)
+  // was the per-meal "cooking or cold soak" override behind the pane's mode
+  // switch. The switch is GONE (user request: the meal already says whether it
+  // is a cold soak or a hot meal, so a button restating it was chrome), and the
+  // mode now follows the meal's own `kind` (`_cookOn`). Nothing writes this key
+  // any more; leaving existing documents in place is harmless because no reader
+  // consults them — the key is named here only so its retirement is documented.
   // Which of the two readings of a meal the pane is showing: its recipe, or the
   // guided walkthrough that cooks it. Session only, like the library toolbar —
   // it is how the reader is looking at THIS meal now, not a preference to
@@ -464,47 +462,16 @@
   }
 
   /**
-   * Is COOK MODE on for this meal — ONE resolver for the pane's guidance and
-   * for the toggle's own state.
+   * Is COOK MODE on for this meal — ONE resolver for the pane's guidance.
    *
-   * The default is per meal kind (a hot meal cooks, a cold-soak meal does not),
-   * and the toggle used to read `_cookMode[id]` RAW: `undefined` rendered as
-   * `aria-pressed="false"` and the ❄️ glyph while the pane below it showed the
-   * prep steps, and the first press computed `!_cookMode[id]` = `true` — the
-   * value it was already displaying — so the press changed nothing (user report:
-   * "the cooking is an important feature that is not working").
+   * It answers from the MEAL: a hot meal cooks, a cold-soak meal soaks. The
+   * pane's switch between the two is gone (user request: "we don't need this
+   * button anymore — the item already tells us if it's cold soaking or hot
+   * cooking"), and with it the per-meal override map it wrote, so there is no
+   * second source that could disagree with the meal's own kind.
    */
   function _cookOn(meal) {
-    if (!meal) return false;
-    if (meal.id && _cookMode[meal.id] !== undefined) return !!_cookMode[meal.id];
-    return meal.kind === 'hot';
-  }
-
-  /** The stored overrides, read once per session and kept in `_cookMode`. */
-  function _loadCookMode() {
-    try {
-      var raw = (typeof window !== 'undefined' && window.TripDialedStorage)
-        ? window.TripDialedStorage.get(_COOK_MODE_KEY)
-        : null;
-      var map = raw ? JSON.parse(raw) : null;
-      if (map && typeof map === 'object') {
-        Object.keys(map).forEach(function (id) {
-          if (map[id] === true || map[id] === false) _cookMode[id] = map[id];
-        });
-      }
-    } catch (_) { /* storage unavailable → the meal kinds decide */ }
-  }
-
-  function _rememberCookMode(id, on) {
-    if (!id) return;
-    try {
-      if (typeof window === 'undefined' || !window.TripDialedStorage) return;
-      var raw = window.TripDialedStorage.get(_COOK_MODE_KEY);
-      var map = raw ? JSON.parse(raw) : null;
-      if (!map || typeof map !== 'object') map = {};
-      map[id] = !!on;
-      window.TripDialedStorage.set(_COOK_MODE_KEY, map, { migrate: true });
-    } catch (_) { /* the in-memory override still applies this session */ }
+    return !!(meal && meal.kind === 'hot');
   }
 
   function _isFav(id) {
@@ -2024,7 +1991,7 @@
    * the one that logs the meal for today, which is what closes the loop between
    * cooking it and the consumption list counting it.
    */
-  function _cookGuideHtml(meal, ingredients, method, cookOn) {
+  function _cookGuideHtml(meal, ingredients, method, cookOn, brief) {
     var steps = _cookStepsFor(ingredients, method);
     if (!steps.length) return '';
     var state = _cookProgressFor(meal.id, steps.length);
@@ -2059,6 +2026,16 @@
         ' title="' + _esc(_t('panel.hydrationNutrition.cookResetAria', 'Start this guide again from the first step')) + '">' +
         '<span aria-hidden="true">↺</span></button>' +
     '</div>';
+    // The MODE's brief, inside the guide: what this way of making the meal asks
+    // for. Its heading names the mode and its tint follows it, so the reader can
+    // tell a cold soak from a cooked meal without a second control stating it.
+    if (brief) {
+      h += '<div class="hnp-details-block ' + (cookOn ? 'hnp-details-prep is-cook' : 'hnp-details-clean is-cold') + '">' +
+        '<div class="hnp-details-label">' + _esc(brief.label) + '</div>' +
+        '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') + '">' +
+          _esc(brief.text).replace(/\n/g, '<br>') + '</div>' +
+      '</div>';
+    }
     h += '<ol class="hnp-cook-dots">';
     for (var d = 0; d < total; d++) {
       var isAt = d === at;
@@ -2287,23 +2264,11 @@
     var guidance = cookOn
       ? (prepText || _t('panel.hydrationNutrition.prepFallbackCook', 'Stove, fuel for every boil, and a sheltered spot out of the wind. Let the pot cool before it goes back in the pack.'))
       : (cleanupText || _t('panel.hydrationNutrition.prepFallbackCold', 'No stove, no fuel: soak it in a leak-proof jar with drinking water 4–6 hours ahead, keep it upright in the pack, and rinse the jar before it goes back in.'));
-    // Both the glyph and the word state the CURRENT mode, and the title says what
-    // a press does. It sits with the guidance it chooses (the guide's own head),
-    // not in the recipe's action row — a switch for a view that is not showing
-    // was the pane's oldest piece of dead chrome.
-    var cookLabel = cookOn
-      ? _t('panel.hydrationNutrition.cookOn', 'Cooking')
-      : _t('panel.hydrationNutrition.cookOff', 'Cold soak');
-    var cookAria = cookOn
-      ? _t('panel.hydrationNutrition.cookToColdAria', 'Cook mode is on. Switch this meal to a cold soak.')
-      : _t('panel.hydrationNutrition.cookToHotAria', 'This meal is a cold soak. Switch it to cooking.');
-    var cookSwitchHtml = '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-toggle' + (cookOn ? ' is-on' : '') + '"' +
-      ' data-hnp-cook-toggle="' + _esc(meal.id) + '"' +
-      ' aria-pressed="' + (cookOn ? 'true' : 'false') + '"' +
-      ' aria-label="' + _esc(cookAria) + '"' +
-      ' title="' + _esc(cookAria) + '">' +
-      '<span aria-hidden="true">' + (cookOn ? '🔥' : '❄️') + '</span> ' +
-      _esc(cookLabel) + '</button>';
+    // The mode's brief travels INTO the guide (see `_cookGuideHtml`): one
+    // section states how this meal is made and then walks through it, instead of
+    // a block above the steps plus a section of its own (user request: "we only
+    // [need] 1 section where it tells us all the steps").
+    var modeBrief = { label: guidanceLabel, text: guidance };
     var detailStock = _mealPantry(meal, _pantryNow());
     var detailPantry = detailStock.total > 0
       ? '<span class="hnp-idea-pantry ' + (detailStock.missing === 0 ? 'is-ready' : 'is-short') + '">' +
@@ -2341,22 +2306,14 @@
         detailPantry +
       '</div>' +
       _detailViewSegHtml(view, hasGuide) +
+      // ONE section for the walkthrough, and it carries the mode's own brief at
+      // its head — what this way of making the meal asks for (a stove and fuel,
+      // or a jar and four hours), then the steps it turns into. The brief used to
+      // be a separate block above it with the mode switch beside it; the switch
+      // is gone (the meal's own kind states the mode) and the brief is where the
+      // steps are, so the guide reads as one document.
       (view === 'cook'
-        // The MODE's own brief comes first, then the walkthrough: what this way
-        // of making the meal asks for (a stove and fuel, or a jar and four
-        // hours), then the steps it turns into. It used to sit in the RECIPE
-        // view as a paragraph under the method, where it said what the meal
-        // already said — and the switch that chose between the two lived in the
-        // action row of a view that could not use it (user request: "in the
-        // recipe mode we don't need the cold soak button or the cold soak
-        // clean-up parts").
-        ? '<div class="hnp-details-block ' + (cookOn ? 'hnp-details-prep is-cook' : 'hnp-details-clean is-cold') + '">' +
-            '<div class="hnp-details-label">' + _esc(guidanceLabel) + '</div>' +
-            '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') + '">' +
-              _esc(guidance).replace(/\n/g, '<br>') + '</div>' +
-            '<div class="hnp-details-mode">' + cookSwitchHtml + '</div>' +
-          '</div>' +
-          _cookGuideHtml(meal, ingredients, steps, cookOn)
+        ? _cookGuideHtml(meal, ingredients, steps, cookOn, modeBrief)
         : '') +
       // One basis per group, stated ONCE. The old grid had two tiles labelled
       // "per serving" and two labelled "this trip" in the same row, so a
@@ -2440,6 +2397,13 @@
               '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>')) +
         '</div>';
     }
+    // Step-by-step is the GUIDE and nothing under it (user request: "if step by
+    // step mode, hide the cook status and any other component below"). The
+    // reader is standing up with a pot in their hand; a usage note and a row of
+    // library actions under the current step are things to scroll past to reach
+    // the Next button. The recipe view keeps them — that is where the decision
+    // about the meal is made, and this is where it is cooked.
+    if (view === 'cook') return body + '</div>';
     var uses = 0;
     try {
       var useStore = _meals();
@@ -2790,16 +2754,15 @@
         (subTxt ? '<div class="hnp-hero-sub">' + _esc(subTxt) + '</div>' : '') +
         (total
           ? '<div class="hnp-shop-cart">' +
-              // The bar is `aria-hidden` drawing: the count beside it is the
-              // same figure in words, and the sentence it stands for is the
-              // bar's own accessible name.
+              // ONE measure (user report: "they are some repeated elements"):
+              // the bar, and the sentence above it states the numbers. The
+              // "4 / 6 in your basket" figure that used to sit beside the bar
+              // repeated the sub-line in the opposite direction, so the line
+              // now says what is LEFT TO DO (to buy) and the bar shows how far
+              // along the basket is. Its accessible name carries the ratio in
+              // words, which is what a non-visual reader needs from a bar.
               _heroTrackHtml(pct, _t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items in your basket')
                 .replace('{got}', String(ownedCount)).replace('{total}', String(total))) +
-              '<div class="hnp-shop-cart-fig">' +
-                '<span class="hnp-shop-cart-n">' + ownedCount + '</span>' +
-                '<span class="hnp-shop-cart-of">/ ' + total + '</span>' +
-                '<span class="hnp-shop-cart-lbl">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'in your basket')) + '</span>' +
-              '</div>' +
             '</div>'
           : '') +
       '</div>' +
@@ -7557,9 +7520,6 @@ function _packOpenHtml() {
       var recalledMeal = _recallLastMeal(_tripKey());
       if (recalledMeal && _mealById(recalledMeal)) _selectedMealId = recalledMeal;
     }
-    // The per-meal cooking choices this device remembers, before the first
-    // paint: a meal switched to a cold soak must open showing that guidance.
-    _loadCookMode();
     slotEl.innerHTML = '<div class="hnp" data-hnp="1" role="region" aria-label="' +
       _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition')) + '">' + _bodyHtml(slotEl) + '</div>';
     // …and the sheet's strip, which is NOT in that markup (it is a sibling of
@@ -7982,9 +7942,6 @@ function _packOpenHtml() {
         refresh();
         return;
       }
-      // Cook mode toggle — marks this meal as cook vs cold-soak; the pane
-      // re-reads _cookMode[meal.id] on each paint so the prep/cleanup blocks
-      // reflect it.
       // ── The cook-along guide ──────────────────────────────────────────────
       // All of its controls live in the pane, so every one of them repaints the
       // PANE (never the list behind it) and reads its state back from the one
@@ -8102,18 +8059,6 @@ function _packOpenHtml() {
           // is one of the few guide actions that changes state OUTSIDE the pane.
           refresh();
         }
-        return;
-      }
-      var cookBtn = target.closest('[data-hnp-cook-toggle]');
-      if (cookBtn) {
-        var cookId = cookBtn.getAttribute('data-hnp-cook-toggle');
-        // Flip the EFFECTIVE mode, never the raw override: a hot meal is already
-        // cooking, so `!undefined` (true) was a press that changed nothing. The
-        // choice is then remembered for the meal, not for this visit.
-        var cookNext = !_cookOn(_mealById(cookId));
-        _cookMode[cookId] = cookNext;
-        _rememberCookMode(cookId, cookNext);
-        refresh();
         return;
       }
       var dupBtn = target.closest('[data-hnp-dup]');

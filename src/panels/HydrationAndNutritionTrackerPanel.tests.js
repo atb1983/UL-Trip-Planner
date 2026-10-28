@@ -1247,8 +1247,8 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the progress bar and its count share one row');
   t.assert(/\.hnp-shop-cart \.hnp-hero-track\{[^}]*flex:1 1 120px/.test(css),
     'the track takes the width the count leaves (and can shrink on a phone)');
-  t.assert(/\.hnp-shop-cart-fig\{[^}]*flex:0 0 auto/.test(css),
-    'and the count never wraps away from the figure it belongs to');
+  t.assert(!/\.hnp-shop-cart-fig/.test(css) && !/\.hnp-shop-cart-n\{/.test(css),
+    'and the retired basket figure leaves no rule behind');
   t.assert(!/\.hnp-progress-row/.test(css),
     'the card\u2019s old progress row has no rule left behind');
   t.assert(/margin-top:10px/.test(rule('hnp-foot')), 'the footer block is separated from the last card');
@@ -3102,10 +3102,16 @@ tester.group('the shopping list shows progress and ticks off from the row itself
   // name is the sentence it stands for (the figure is the same number in words).
   t.assert(/class="hnp-shop-cart"/.test(hero) && hero.indexOf('aria-label="1 of 2 items in your basket"') !== -1,
     'the list states its progress as a bar with an accessible name (got ' + hero.slice(hero.indexOf('hnp-shop-cart'), hero.indexOf('hnp-shop-cart') + 160) + ')');
-  t.assert(/hnp-shop-cart-n">1<\/span><span class="hnp-shop-cart-of">\/ 2</.test(hero),
-    'the bar caption is what is in the basket of the total, not a bare percentage');
-  t.assert(/class="hnp-shop-cart">[\s\S]*?hnp-hero-track[\s\S]*?hnp-shop-cart-fig/.test(hero),
-    'the bar and its count are one row, not a bar with a paragraph under it');
+  // ONE measure (user report: "they are some repeated elements"): the bar, and
+  // the sub-line above it states the numbers. The "4 / 6 in your basket" figure
+  // that sat beside the bar restated the same pair, so it is gone.
+  t.assert(hero.indexOf('hnp-shop-cart-fig') === -1,
+    'the hero states the basket once — the bar, with no figure restating it');
+  // This fixture owns one of the two ingredients, so the sentence reads
+  // "1 to buy · 1 already owned" — the same pair the bar measures.
+  t.assert(/hnp-hero-sub">1 to buy · 1 already owned</.test(hero),
+    'the sentence above the bar is the measure in words (got '
+      + (hero.match(/hnp-hero-sub">([^<]*)/) || ['', 'none'])[1] + ')');
   t.assert(shopCardOf(api).indexOf('hnp-progress') === -1,
     'and the card states no second measure of the same list');
   t.assert(/class="hnp-shop-main" data-hnp-own="almonds" aria-pressed="false"/.test(html),
@@ -7177,11 +7183,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
   });
 
   // ══ Cook mode: the switch and the guidance agree, and a press flips ══════
-  tester.group('cook mode flips the mode the pane is actually showing', (t) => {
-    // A COLD meal with notes for only ONE of the two modes. The default for a
-    // cold meal is "off" (cold soak), so a press can only be visible if it flips
-    // the EFFECTIVE mode — which is the bug the user hit — and the mode with no
-    // notes must still say something, or the pane comes back looking unchanged.
+  tester.group('the walkthrough states the meal\u2019s own mode, with no switch', (t) => {
+    // The pane's mode is the MEAL's kind now (user request: "we don't need this
+    // button anymore — the item already tells us if it's cold soaking or hot
+    // cooking"), so a cold meal's guide teaches the cold soak and a hot meal's
+    // the prep — with no control restating either.
     const COLD = {
       id: 'u_cold', name: 'Chia pudding', slot: 'breakfast', kind: 'cold', kcal: 420, grams: 180,
       icon: '🥤', userOwned: true, prepNotes: 'Soak overnight.',
@@ -7207,10 +7213,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const { api } = loadPanel({ storage: withTrip(), bridges: bridges() });
     const pick = (slot) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
       ? { getAttribute: () => 'u_cold' } : null) } });
-    const press = (slot) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-cook-toggle]'
-      ? { getAttribute: () => 'u_cold' } : null) } });
-    // The segmented control's own press: the RECIPE view has no mode switch, so
-    // the guide is where the choice (and its brief) lives now.
+    // The segmented control's own press — the door to the walkthrough.
     const openCook = (slot) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-detail-view]'
       ? { getAttribute: () => 'cook' } : null) } });
     // A RENDER slot, not a bare one: `refresh()` repaints through
@@ -7234,63 +7237,66 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the segmented control is the door to the mode that needs it');
     t.assert(first.indexOf('hnp-details-acts-row--switches') === -1,
       'and the action row is ONE row of two controls, not a row of one');
-    // ── The guide: the mode brief, its switch, then the steps ──────────────
+    // ── The guide: ONE section that states the mode, then the steps ────────
     openCook(slot);
     const cook = pane();
-    t.assert(!cook.includes('hnp-cook-toggle is-on') && cook.includes('aria-pressed="false"'),
-      'a cold meal\u2019s guide opens with cook mode OFF, stated by the switch (got '
+    t.assert(cook.indexOf('hnp-cook-toggle') === -1 && cook.indexOf('data-hnp-cook-toggle') === -1,
+      'the walkthrough offers no cook-mode switch of its own (got '
         + (cook.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
     t.assert(cook.includes('Cold soak · clean-up') && cook.includes('hnp-details-clean is-cold'),
-      'and the guide teaches the cold-soak mode it is in');
+      'the cold meal\u2019s guide teaches the cold-soak mode its own kind states');
     t.assert(cook.includes('No stove, no fuel') && cook.includes('hnp-details-clean-text'),
       'a mode with no notes of its own teaches what the MODE asks for, never "no notes here" '
         + '(the meal method above is the preparation, and the meal form has no prep field)');
-    t.assert(cook.indexOf('hnp-details-mode') !== -1
-      && cook.indexOf('hnp-details-mode') < cook.indexOf('hnp-cook-step'),
-      'the switch sits with the brief it chooses, above the steps');
-    // The press must flip the EFFECTIVE mode: a raw `!_cookMode[id]` (or the
-    // markup reading the raw override) made the switch and the pane disagree.
-    press(slot);
-    const after = pane();
-    t.assert(after.includes('aria-pressed="true"') && after.includes('hnp-cook-toggle is-on'),
-      'one press turns cook mode on (got '
-        + (after.match(/hnp-cook-toggle[^>]{0,120}/) || ['none'])[0] + ')');
-    t.assert(after.includes('hnp-details-prep is-cook') && !after.includes('hnp-details-clean'),
-      'and the pane swaps to the cooking guidance');
-    t.assert(after.includes('Soak overnight.'), 'with the note that mode actually has');
-    t.assert(after.includes('Cooking · prep'), 'and a heading that names the mode');
-    // The choice belongs to the MEAL, not to this visit: it is written to the
-    // panel's own map, so it survives the reload its writer documents.
-    t.assert(String(saved['td_hnp_cook_mode'] || '').indexOf('"u_cold":true') !== -1,
-      'and the choice is remembered for the meal (got ' + saved['td_hnp_cook_mode'] + ')');
-    api.unmount(slot);
-    const again = mkRenderSlot();
-    api.mount(again);
-    pick(again);
-    const reopened = (inspector.opened[inspector.opened.length - 1] || {}).opts;
-    const reopenedHtml = (reopened && reopened.props && reopened.props.html) || '';
-    t.assert(reopenedHtml.includes('aria-pressed="true"') && reopenedHtml.includes('hnp-details-prep is-cook'),
-      'and a remount reopens in the mode the reader chose, not the catalog default (got '
-        + (reopenedHtml.match(/hnp-cook-toggle[^>]{0,90}/) || ['none'])[0] + ')');
-    // A FRESH panel (new module instance, same storage) is the reload: only the
-    // stored map can carry the choice across it.
-    const freshInspector = mkInspector();
-    const fresh = loadPanel({
+    // ONE section: the brief lives INSIDE `.hnp-cook`, above the first step —
+    // no separate block and no second surface restating the mode.
+    t.assert(cook.indexOf('hnp-cook is-soak') !== -1
+      && cook.indexOf('hnp-cook is-soak') < cook.indexOf('hnp-details-clean is-cold')
+      && cook.indexOf('hnp-details-clean is-cold') < cook.indexOf('data-hnp-cook-step'),
+      'the brief and the steps are one section: mode brief first, then the walkthrough');
+    // …and NOTHING under it (user request): the guide is the pane's last block,
+    // so no usage note and no library action row sit under the current step.
+    t.assert(cook.indexOf('hnp-details-acts') === -1 && cook.indexOf('hnp-details-note') === -1,
+      'step-by-step ends with the guide (no action row, no used-in-n-trips note)');
+    t.assert(cook.indexOf('hnp-cook-status') !== -1,
+      'the guide keeps its live status line for announcements');
+    // The meal's own kind is the only mode source: a HOT meal's guide teaches
+    // prep, with its tint, and no control offers to change it.
+    const HOT = {
+      id: 'u_hot', name: 'Noodles', slot: 'dinner', kind: 'hot', kcal: 700, grams: 160,
+      icon: '🍜', userOwned: true, prepNotes: 'Boil two litres.',
+    };
+    const hotInspector = mkInspector();
+    const hotPanel = loadPanel({
       storage: withTrip(),
-      bridges: Object.assign(bridges(), { globalRightInspector: freshInspector }),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          listLibrary() { return [HOT]; },
+          getSelection() { return { u_hot: 1 }; },
+        }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalRightInspector: hotInspector,
+      },
     });
-    const freshSlot = mkRenderSlot();
-    fresh.api.mount(freshSlot);
-    pick(freshSlot);
-    const freshHtml = (freshInspector.opened[0] && freshInspector.opened[0].opts.props.html) || '';
-    t.assert(freshHtml.includes('aria-pressed="true"'),
-      'a reload keeps it (the meal is not back to its catalog default)');
-    press(again);
-    const off = pane();
-    t.assert(off.includes('aria-pressed="false"') && off.includes('hnp-details-clean'),
-      'a second press turns it back off, with its guidance');
-    // The block and the switch are one control surface: the label names the mode,
-    // the tint follows it, and the empty line is styled as the note it is.
+    const hotSlot = mkRenderSlot();
+    hotPanel.api.mount(hotSlot);
+    hotSlot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+      ? { getAttribute: () => 'u_hot' } : null) } });
+    openCook(hotSlot);
+    const hotCook = (hotInspector.overlay && hotInspector.overlay.body) ? hotInspector.overlay.body.innerHTML : '';
+    t.assert(hotCook.includes('hnp-cook is-cook') && hotCook.includes('Cooking · prep')
+      && hotCook.includes('hnp-details-prep is-cook'),
+      'a hot meal\u2019s guide states the cooking mode and its prep brief');
+    t.assert(hotCook.indexOf('hnp-cook-toggle') === -1,
+      'and it offers no switch to soak, either — the meal\u2019s kind is the answer');
+    // The retired override key is the check: `td_hnp_last_meal` is a different
+    // document (which meal this trip was reading) and is expected to be written.
+    t.assert(saved['td_hnp_cook_mode'] === undefined,
+      'and no per-meal mode override is written any more (got ' + JSON.stringify(saved) + ')');
+    // The mode's styling is unchanged: the label names the mode and the tint
+    // follows it, and the body is a card in that mode's colour.
     const cookCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
     t.assert(cookCss.includes('.hnp-details-prep.is-cook .hnp-details-label') &&
       cookCss.includes('.hnp-details-clean.is-cold .hnp-details-label'),
