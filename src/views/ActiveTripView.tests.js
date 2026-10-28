@@ -1815,9 +1815,14 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   const hintRule = decls('.ha-chips-hint {');
   const hintRestRule = decls('.at-hero:not(:hover):not(:focus-within) .ha-chips-hint {');
   tester.assert(slotRule.indexOf('display: grid;') !== -1
-    && slotRule.indexOf('margin-top: 6px;') !== -1
+    && slotRule.indexOf('margin-top: 2px;') !== -1
     && slotRule.indexOf('grid-template-columns: minmax(0, 1fr);') !== -1,
-    'one slot owns row 2 \u2014 a grid with one shrinkable track and the 6px lead-in');
+    'one slot owns row 2 \u2014 a grid with one shrinkable track and a 2px lead-in');
+  // The lead-in stays SMALL because the top grid already owns its row gap
+  // (6px): a 6px lead-in here stacked on top of it and put the chip line 12px
+  // under the title row (user report).
+  tester.assert(slotRule.indexOf('margin-top: 6px;') === -1,
+    'the slot does not add a second gap on top of the top grid\u2019s row-gap');
   tester.assert(/\.ha-chips-slot > \.ha-chips-hint,[\s\S]{0,120}?\.ha-chips-slot > \.ha-row2 \{[\s\S]{0,200}?grid-area: 1 \/ 1;/.test(cssSrc),
     'the hint and the chip row share the slot\u2019s ONE cell (they cannot queue on separate lines)');
   tester.assert(rowRule.indexOf('transition: opacity 0.25s ease;') !== -1

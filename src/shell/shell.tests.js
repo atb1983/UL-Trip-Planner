@@ -3742,6 +3742,28 @@ async function runTests() {
       `rail renders exactly ${expectedDeployedIds.length} role=tab buttons (got ${tabRoleMatches.length})`);
     t.assert(renderedDeployedIds.join(',') === expectedDeployedIds.join(','),
       `deployed rail paints the journey + tools + pinned sections in order (got ${renderedDeployedIds.join(',')})`);
+    // Brand glyphs, not emoji (user request: the deployed Gear Pack wore 🎒 and
+    // the deployed Journal wore 📓 while the dashboard rail already painted the
+    // plugin SVGs the fixture ships). The deployed renderer paints the raw
+    // `tab.icon` and never asked `_railIconSvg`, so one plugin had two glyphs
+    // depending on which rail you were looking at.
+    const tabButton = (id) => {
+      const at = html.indexOf('data-tab="' + id + '"');
+      if (at === -1) return '';
+      const start = html.lastIndexOf('<li>', at);
+      return html.slice(start, html.indexOf('</button>', at));
+    };
+    const gearBtn = tabButton('gear-checklist');
+    t.assert(gearBtn.indexOf('assets/svg/plugins/gear%20closet.svg') !== -1
+      && gearBtn.indexOf('rail-tab-ico-img') !== -1,
+      'the deployed Gear Pack tab paints the gear closet SVG');
+    t.assert(gearBtn.indexOf('\u{1F392}') === -1,
+      '...and no longer falls back to the \u{1F392} emoji beside it');
+    const journalBtn = tabButton('journal');
+    t.assert(journalBtn.indexOf('assets/svg/plugins/journal.svg') !== -1,
+      'the deployed Journal tab paints the journal SVG');
+    t.assert(journalBtn.indexOf('\u{1F4D3}') === -1,
+      '...and no longer falls back to the \u{1F4D3} emoji beside it');
     // Travel Helper is PAINTED in the pinned footer block, directly above the
     // Preferences button (user request: "move it just above the preferences
     // button" + "easy to see") — it is the safety surface, so it must not be

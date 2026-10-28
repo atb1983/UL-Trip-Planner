@@ -5453,7 +5453,11 @@
     grid-column: 2;
     grid-row: 2;
     min-width: 0;
-    margin-top: 6px;
+    /* The lead-in is a couple of pixels, not a second gap: the top grid
+       already spaces its two rows (row-gap: 6px), so the retired 6px here was
+       ADDED to it and the chip line hung 12px under the title row (user
+       report: too much gap between .ha-title-row and #at-chips-slot). */
+    margin-top: 2px;
   }
   /* Both readings share the slot's only cell. min-width:0 on each is what
      lets the row (and its ≤640px horizontal scroll) shrink inside the
@@ -8050,7 +8054,9 @@
     .ha-row1 { flex: 1 1 200px; min-width: 0; }
     /* The SLOT takes the indented line (it is the flex item now), so the hint
        and the chip row can never be split across two flex lines. */
-    .ha-chips-slot { flex: 1 1 calc(100% - 56px); margin-left: 56px; }
+    /* The wrap row already spaces its items (gap: 10px), so the slot's own
+       lead-in stands down here — it would only add to that gap. */
+    .ha-chips-slot { flex: 1 1 calc(100% - 56px); margin-left: 56px; margin-top: 0; }
     .ha-row2 { gap: 4px; }
     /* Keep the compact roadmap on one row so each explicit rail remains
        centered against its milestone instead of wrapping independently. */
