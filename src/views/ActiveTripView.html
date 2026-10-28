@@ -5196,13 +5196,10 @@
   }
   .ha-telemetry-capsule .ha-wx .wx-ico {
     font-size: var(--ha-wx-ico, 22px);
-    /* The hi/lo indents itself by `--ha-wx-ico + 6px` to land under the
-       temperature. A bare font-size is not a WIDTH: an emoji's advance is
-       wider than its font-size, so the indent measured a 22px box that was
-       never 22px and the second line sat a few px left of the digits it
-       belongs under. The box is now exactly the variable, so ONE number
-       drives the glyph's slot and the indent (a glyph wider than the box
-       overflows it symmetrically, hardly visible, and the alignment holds). */
+    /* A bare font-size is not a WIDTH: an emoji's advance is wider than its
+       font-size. The box is exactly the variable, so ONE number drives the
+       glyph's slot (a glyph wider than the box overflows it symmetrically,
+       hardly visible, and the row's alignment holds). */
     width: var(--ha-wx-ico, 22px);
     display: inline-flex;
     align-items: center;
@@ -5272,48 +5269,11 @@
     .fc-hero-now-dot { animation: none; }
   }
   /* The capsule's weather cell used to carry a hover-revealed one-line
-     summary (.wx-desc). The persistent hi/lo line below replaced it, so the
-     reveal rules — and the fadeIn keyframes only they used — are gone: no
-     .wx-desc element exists anywhere in this view's markup. */
-  /* Hi/lo row — line 2 of the weather cell */
-  .wx-hilo {
-    display: flex;
-    align-items: baseline;
-    /* The two pairs are one statement ("up" high, "down" low), so the space
-       between them is wider than the space inside a pair: 8px between, 2px
-       from a marker to its own number. */
-    gap: 8px;
-    font-size: 11px;
-    line-height: 1;
-    /* Aligns under the temp, past the icon — DERIVED from the icon's own size
-       (icon + the cell's 6px gap), never a second hand-tuned number. The icon
-       box is pinned to the same variable, so the two lines share one column. */
-    padding-left: calc(var(--ha-wx-ico, 22px) + 6px);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .wx-hilo .wx-hi {
-    font-weight: 700;
-    color: var(--text-primary, #f8fafc);
-  }
-  .wx-hilo .wx-lo {
-    font-weight: 400;
-    color: var(--text-secondary, #94a3b8);
-  }
-  /* Each number says WHICH it is, so the pair is not read by COLOUR alone
-     (orange = high, white = low) and "35° 27°" stops being ambiguous. These
-     are SYMBOLS, not words, so they need no i18n key and read the same in
-     every locale — the cell's accessible name already spells out
-     "high 35° · low 27°", so this is the visual half of that same fact. */
-  .wx-hilo .wx-hi::before,
-  .wx-hilo .wx-lo::before {
-    font-size: 9px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    margin-right: 2px;
-  }
-  .wx-hilo .wx-hi::before { content: '\2191'; }  /* ↑ high */
-  .wx-hilo .wx-lo::before { content: '\2193'; }  /* ↓ low */
+     summary (.wx-desc) and then a persistent hi/lo line. BOTH are gone (user
+     request: "remove the min and max temperatures"): the cell is one row —
+     icon, current temperature, advisory bell — and the day's range belongs to
+     the Forecast briefing. No .wx-desc or .wx-hilo element exists anywhere in
+     this view's markup, so nothing here styles them. */
   /* Moon phase indicator — shown only during dark hours (sunset–sunrise) */
   .ha-tel-moon {
     display: flex;
@@ -5545,27 +5505,13 @@
 
   /* ── Compact weather capsule (user request) ────────────────────
      The telemetry capsule's weather cell is the densest thing in the hero
-     (icon + "Now" tag + temperature + warning bell + hi/lo line). By default
-     it now shows the GLANCE reading — condition icon + current temp (+ the
-     warning bell, which must never be hidden: it is the only hazard
-     affordance in the hero) — and reveals the "Now" tag and the hi/lo line
-     while the hero is hovered/focused, exactly like the chip row / hint
-     pair above.
-
-     The detail nodes are hidden with `visibility`, never `display`: they
-     stay in flow, so the cell keeps the SAME width and height in both
-     states and nothing around the capsule reflows. Touch devices (no
-     hover) always get the full reading. */
-  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-wx .wx-hilo,
-  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-wx .fc-hero-now-tag {
-    visibility: hidden;
-  }
-  @media (hover: none) {
-    .ha-tel-cell.ha-tel-wx .wx-hilo,
-    .ha-tel-cell.ha-tel-wx .fc-hero-now-tag {
-      visibility: visible;
-    }
-  }
+     (icon + "Now" tag + temperature + warning bell). It states that reading
+     ALL the time now (user request: "drop hover show/hide so advisory bell
+     always visible"): the cell used to hide the "Now" tag — and, before that,
+     the hi/lo line — until the hero was hovered, so the same banner said
+     different things to a mouse and to a finger, and a hover-revealed detail
+     beside the bell made the one safety affordance look conditional. Nothing
+     in this cell is hover-gated: hover only tints the capsule. */
   /* Compact hint shown when chips are collapsed.
      The hint and the chip row share the slot's ONE cell and the hint is
      ALWAYS in flow — its rest/hover swap is `visibility`, never `display`

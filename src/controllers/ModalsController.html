@@ -2595,6 +2595,8 @@
     '  to { opacity: 1; transform: translateY(0) scale(1); }',
     '}',
     '.gconfirm-card {',
+    // The ✕ is positioned against the card, so the card is its containing block.
+    '  position: relative;',
     '  background: linear-gradient(135deg, rgba(22, 26, 48, 0.97) 0%, rgba(13, 15, 29, 0.97) 100%);',
     '  border: 1px solid rgba(231, 76, 60, 0.45);',
     '  border-top: 5px solid var(--gconfirm-type, #e74c3c);',
@@ -2719,6 +2721,24 @@
     // `extraTone: 'positive'`.
     '.gconfirm-extra--positive { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }',
     '.gconfirm-extra--positive:hover { background: rgba(16, 185, 129, 0.24); color: #fff; }',
+    // …and a NEUTRAL third action, for a choice that is neither a discard nor
+    // a success ("Acknowledge & Review Meals" beside "Start trip anyway"): the
+    // red default would call the review route dangerous.
+    '.gconfirm-extra--neutral { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); color: #ddd; }',
+    '.gconfirm-extra--neutral:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }',
+    // The card closes from a single ✕ in its top-right corner. It is the same
+    // dismissal Cancel offered, in the place every other sheet in the app puts
+    // it — so a dialog that opts out of Cancel (`closeOnly`) still has one
+    // control that means "leave this alone", and it is not in the action row.
+    '.gconfirm-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9px; background: rgba(255, 255, 255, 0.04); color: var(--text-secondary, #94a3b8); font: 700 14px/1 Inter, system-ui, sans-serif; cursor: pointer; transition: background 160ms ease, color 160ms ease; }',
+    '.gconfirm-close:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }',
+    '.gconfirm-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }',
+    '@media (pointer: coarse) { .gconfirm-close { width: 44px; height: 44px; } }',
+    // The PRIMARY action can be a constructive one ("Start trip anyway"), and
+    // the card's own gradient is the hazard amber/red. Opt in with
+    // `confirmTone: 'positive'` to paint the same button in the success ramp.
+    '.gconfirm-confirm--positive { background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); }',
+    '.gconfirm-confirm--positive:hover { box-shadow: 0 6px 18px rgba(16, 185, 129, 0.45); }',
     '.gconfirm-confirm {',
     '  background: var(--gconfirm-grad, linear-gradient(135deg, #e74c3c 0%, #c0392b 100%));',
     '  color: #fff;',
@@ -2821,7 +2841,12 @@
           // button in the success palette for a CONSTRUCTIVE alternative (e.g.
           // "Confirm Pack & Continue"), so a safe third path is not advertised
           // in the danger colour.
-          extraLabel: null, onExtra: null, extraTone: null
+          extraLabel: null, onExtra: null, extraTone: null,
+          // Dialog CHROME (both opt-in, so every existing caller is unchanged):
+          // `closeOnly` drops the Cancel button and leaves the ✕ as the one
+          // dismissal; `confirmTone: 'positive'` paints the primary action in
+          // the success ramp instead of the card's hazard gradient.
+          closeOnly: false, confirmTone: null, closeLabel: null
         }, titleOrOpts);
       } else {
         opts = {
@@ -2833,6 +2858,24 @@
         };
       }
       const o = opts;
+      // The ✕'s accessible name — the same `common.close` key every other close
+      // control in the app reads, so one word means one thing. Resolved HERE,
+      // inside the function, because the dialog's own tests execute this
+      // function's source in a sandbox with no module scope around it.
+      const closeAria = (function () {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+            const bridged = window.globalT('common.close');
+            if (bridged) return bridged;
+          }
+          if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict['common.close']) {
+            const entry = window.i18nDict['common.close'];
+            const loc = (typeof tdGetLocale === 'function') ? tdGetLocale() : 'en';
+            return entry[loc] || entry.en || 'Close';
+          }
+        } catch (_) {}
+        return 'Close';
+      })();
       // Phase 130 PR-N2: lazy-inject the .gconfirm-* CSS once on first v2 call.
       // Idempotent guard inside ensureGconfirmStyles, so subsequent calls are no-ops.
       ensureGconfirmStyles();
@@ -2942,6 +2985,8 @@
       card.style.borderColor = theme.borderColor;
 
       card.innerHTML =
+        '<button type="button" class="gconfirm-close" id="gconfirm-close-btn" aria-label="' +
+          escStr(o.closeLabel || closeAria) + '" title="' + escStr(o.closeLabel || closeAria) + '">✕</button>' +
         '<div class="gconfirm-icon" aria-hidden="true">' + effectiveIcon + '</div>' +
         '<h3 class="gconfirm-title" id="gconfirm-title">' + escStr(o.title) + '</h3>' +
         // messageHtml is the OPT-IN rich-message path (caller-supplied trusted
@@ -2950,14 +2995,15 @@
         '<p class="gconfirm-message" id="gconfirm-msg">' + (o.messageHtml || escStr(o.message)) + '</p>' +
         itemsHtml +
         '<div class="gconfirm-actions">' +
-          '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>' +
-          (o.extraLabel ? '<button type="button" class="gconfirm-extra' + (o.extraTone === 'positive' ? ' gconfirm-extra--positive' : '') + '" id="gconfirm-extra-btn">' + escStr(o.extraLabel) + '</button>' : '') +
-          '<button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">' + escStr(o.confirmLabel) + '</button>' +
+          (o.closeOnly ? '' : '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>') +
+          (o.extraLabel ? '<button type="button" class="gconfirm-extra' + (o.extraTone === 'positive' ? ' gconfirm-extra--positive' : (o.extraTone === 'neutral' ? ' gconfirm-extra--neutral' : '')) + '" id="gconfirm-extra-btn">' + escStr(o.extraLabel) + '</button>' : '') +
+          '<button type="button" class="gconfirm-confirm' + (o.confirmTone === 'positive' ? ' gconfirm-confirm--positive' : '') + '" id="gconfirm-confirm-btn">' + escStr(o.confirmLabel) + '</button>' +
         '</div>';
       overlay.appendChild(card);
       doc.body.appendChild(overlay);
 
-      const cancelBtn = overlay.querySelector('#gconfirm-cancel-btn');
+      const cancelBtn = o.closeOnly ? null : overlay.querySelector('#gconfirm-cancel-btn');
+      const closeBtn = overlay.querySelector('#gconfirm-close-btn');
       const confirmBtn = overlay.querySelector('#gconfirm-confirm-btn');
       const extraBtn = o.extraLabel ? overlay.querySelector('#gconfirm-extra-btn') : null;
 
@@ -3001,7 +3047,8 @@
         }
       };
 
-      cancelBtn.addEventListener('click', close);
+      if (cancelBtn) cancelBtn.addEventListener('click', close);
+      if (closeBtn) closeBtn.addEventListener('click', close);
       if (extraBtn) extraBtn.addEventListener('click', fireExtra);
       confirmBtn.addEventListener('click', fireConfirm);
       overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
@@ -3020,7 +3067,9 @@
       requestAnimationFrame(function () {
         overlay.classList.remove('opening');
         overlay.classList.add('open');
-        try { cancelBtn.focus({ preventScroll: true }); } catch (_) {}
+        // Focus the CONFIRM action when there is no Cancel: the primary is the
+        // one control the dialog exists for, and ✕ is reachable by Tab.
+        try { (cancelBtn || confirmBtn).focus({ preventScroll: true }); } catch (_) {}
       });
 
       return { close: close, confirm: fireConfirm, extra: fireExtra };
