@@ -223,11 +223,37 @@ checkPresent(pluginCardRenderer, 'offlineCapabilityBadge(', 'plugin tiles paint 
       throw new Error(label + ' badge is not renderable: ' + badge);
     }
   });
+  // The chip is user-facing text, so it must follow the locale like every
+  // other Preferences string: through `window.globalT`, with the English
+  // fallback only when no translator is up.
+  const beforeGlobal = globalThis.window;
+  globalThis.window = { globalT: (key, fallback) => (key === 'preferences.plugins.offlineReady'
+    ? 'Listo sin conexión' : (key === 'preferences.plugins.offlineCapability'
+      ? 'Capacidad sin conexión' : fallback)) };
+  let esBadge = '';
+  try { esBadge = capApi.offlineCapabilityBadge('offline-ready'); }
+  finally { globalThis.window = beforeGlobal; }
+  if (!esBadge.includes('Listo sin conexión') || !esBadge.includes('Capacidad sin conexión')) {
+    throw new Error('the capability chip does not follow the locale: ' + esBadge);
+  }
   checks += 1;
 }
 checkPresent(component, 'Offline ready', 'offline-ready capability label');
 checkPresent(component, 'Cached read-only', 'cached read-only capability label');
 checkPresent(component, 'Needs connection', 'connection-required capability label');
+// …and each label has its EN + ES entries, like every other Preferences string.
+{
+  const dict = read('js/i18n-dict.mjs');
+  ['offlineReady', 'offlineCached', 'offlineQueued', 'offlineConnection', 'offlineDemo', 'offlineCapability']
+    .forEach((name) => {
+      const key = 'preferences.plugins.' + name;
+      const hits = dict.split("'" + key + "'").length - 1;
+      if (hits !== 2) {
+        throw new Error('\'' + key + '\' must have one EN and one ES entry (found ' + hits + ')');
+      }
+    });
+  checks += 1;
+}
 // Every plugin declares its capability, and the catalogue ships it: a declared
 // field the builder drops is how the panel ended up guessing in the first place.
 {

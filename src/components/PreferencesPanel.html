@@ -1292,14 +1292,41 @@
 
   /** The vocabulary an extension's offline capability can use. The catalogue
    *  builder validates the SAME list (`scripts/build-plugin-catalog.mjs`), so a
-   *  declaration and its label can never drift into a rendered "undefined". */
+   *  declaration and its label can never drift into a rendered "undefined".
+   *
+   *  Each entry carries its i18n key AND the English fallback, because these
+   *  chips are read in both locales (user-facing strings owe EN + ES in
+   *  `js/i18n-dict.mjs`) and the fallback keeps the badge renderable before the
+   *  dictionary is up (or in a Node sandbox with no `window`). */
   var OFFLINE_CAPABILITY_LABELS = {
-    'offline-ready': 'Offline ready',
-    'cached-readonly': 'Cached read-only',
-    'queued-edits': 'Queued edits',
-    'connection-required': 'Needs connection',
-    'demo': 'Demo data'
+    'offline-ready': { key: 'preferences.plugins.offlineReady', label: 'Offline ready' },
+    'cached-readonly': { key: 'preferences.plugins.offlineCached', label: 'Cached read-only' },
+    'queued-edits': { key: 'preferences.plugins.offlineQueued', label: 'Queued edits' },
+    'connection-required': { key: 'preferences.plugins.offlineConnection', label: 'Needs connection' },
+    'demo': { key: 'preferences.plugins.offlineDemo', label: 'Demo data' }
   };
+
+  /** One lookup for the badge's visible label and its tooltip, through the
+   *  app's canonical translator when the page has one. */
+  function _offlineCapabilityText(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key, fallback);
+      }
+    } catch (_) { /* translator threw — the English fallback is still readable */ }
+    return fallback;
+  }
+
+  /** A text attribute is TEXT, and the label is text too: an escape for both
+   *  contexts, so a quote in a translated label cannot end the attribute early
+   *  and a stray `<` cannot open markup. */
+  function _offlineCapabilityEscape(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
 
   /** ONE answer to "will this extension work with no signal?".
    *
@@ -1328,9 +1355,12 @@
   }
 
   function offlineCapabilityBadge(capability) {
-    var label = OFFLINE_CAPABILITY_LABELS[capability] || OFFLINE_CAPABILITY_LABELS['connection-required'];
-    return '<span class="pref-offline-capability pref-offline-capability--' + capability + '" title="Offline capability">'
-      + (capability === 'offline-ready' ? '✓ ' : '↻ ') + label + '</span>';
+    var entry = OFFLINE_CAPABILITY_LABELS[capability] || OFFLINE_CAPABILITY_LABELS['connection-required'];
+    var label = _offlineCapabilityText(entry.key, entry.label);
+    var title = _offlineCapabilityText('preferences.plugins.offlineCapability', 'Offline capability');
+    return '<span class="pref-offline-capability pref-offline-capability--' + capability
+      + '" title="' + _offlineCapabilityEscape(title) + '">'
+      + (capability === 'offline-ready' ? '✓ ' : '↻ ') + _offlineCapabilityEscape(label) + '</span>';
   }
 
   function renderPluginCard(p, tier, userApiKeys) {
