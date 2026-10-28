@@ -1386,6 +1386,36 @@
     return { total: list.length, toBuy: list.length - owned, owned: owned };
   }
 
+  /**
+   * Read the pantry jar the CURRENT render uses. The hero's basket measure, the
+   * consumption hero's done count and the column heads all read the SAME jar, so
+   * they cannot drift as the pantry changes. The built-in jar — `_pantryNow()` —
+   // is what the widget's dashboard mode counts with, so the two surfaces agree.
+   */
+  function _pantryNow() {
+    var S = _shopping();
+    if (S && typeof S.pantryNow === 'function') return S.pantryNow();
+    var store = _pantryStore();
+    return store || {};
+  }
+
+  /**
+   * Read the shop items the CURRENT render uses. The hero's basket measure counts
+   * from the SAME list the card below it renders, so "to buy" cannot disagree
+   * with the column you are looking at. Re-deriving the list here (from the
+   * meal store directly) is the bug: the meal store is the SOURCE of the
+   // list, not the list the rendered card already shows — which is why a fresh
+   // basket computed from `_shopItems` ignores the meal store and the column
+   // heads keep that stale number while the hero refreshes from the meal store
+   // alone.
+   */
+  function _shopItemsCurrent() {
+    var S = _shopping();
+    if (S && typeof S.shopItemsCurrent === 'function') return S.shopItemsCurrent();
+    var chosen = _chosenNow();
+    return _shopItems(chosen);
+  }
+
   // ═══ Markup ═══════════════════════════════════════════════════════════════
 
   /**
@@ -2739,7 +2769,7 @@
    * heads state them again where the rows are.
    */
   function _shopHeroHtml(chosen) {
-    var items = _shopItems(chosen);
+    var items = _shopItemsCurrent();
     // The SAME counter the card and the widget use (`countToBuy`), so the hero's
     // pair, the column heads and the mini widget cannot disagree.
     var counts = _countToBuy(items, _pantryNow());
@@ -6365,7 +6395,7 @@ function _packOpenHtml() {
     // Hero banner (Gear Closet shape) with the four targets as pills. In BOTH
     // states they come from the scenario the plan below is built on: this
     // trip's, or the simulator's when there is no trip.
-    var shopItems = _shopItems(chosen);
+    var shopItems = _shopItemsCurrent();
     // The active tab decides what the hero shows at the top: plan stats when
     // planning, list progress when shopping, today's consumption when logging.
     var activeTab = (_activeTab === 'shop' && shopItems.length === 0) ? 'plan' : _activeTab;
@@ -9091,7 +9121,10 @@ function _packOpenHtml() {
 
     // Another surface (the widget, the full planner) changed the library or the
     // picks. Our OWN writes announce too, so `writing` suppresses the echo.
-    var onMealsChanged = function () { if (!writing) refresh(); };
+    var onMealsChanged = function () {
+      if (writing) return;
+      refresh();
+    };
     var onGearChanged = function () { refresh(); };
     // The shared dashboard scenario changed (this panel wrote it, or another
     // surface did): re-read the patch and repaint. The panel never dispatches

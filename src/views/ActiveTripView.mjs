@@ -12289,25 +12289,12 @@ function atHydrateHeroWeather(canvas, draft) {
 
   var temp = hasLive && cur.temp != null ? Math.round(cur.temp) : atDeriveTemp(intensity);
   var icon = wxIcons[intensity] || '⛅';
-  var lo = null;
-  var hi = null;
   var chips = [];
 
   if (hasLive) {
     // Icon from the live condition, falling back to the intensity icon.
     var _condIcon = atConditionIcon(cur.condition);
     if (_condIcon) icon = _condIcon;
-
-    // Today's day range, through the ONE resolver (also used by the focus
-    // card's low) — the current slot's pair is only a last resort.
-    var _today = atTodayHiLo(wData);
-    hi = _today.hi;
-    lo = _today.lo;
-    // A side the payload does not carry stays UNKNOWN (`--°`). Completing it
-    // from the current reading (hi = temp + 4 / lo = temp − 6) put a number no
-    // forecast ever said next to a real one — the same rule that forbids a
-    // fabricated elevation profile applies to a fabricated high (user report:
-    // "it should show today's max and min temperatures").
 
     var wind = cur.wind != null ? Math.round(cur.wind) : null;
 
@@ -12363,35 +12350,21 @@ function atHydrateHeroWeather(canvas, draft) {
       chips.push({ icon: '🥵', label: 'Hot', severity: 'med', title: 'Hot day — up to ' + Math.round(_warm) + '°C · hydrate + plan around midday heat' });
     }
   } else {
-    // No live data: keep the intensity-derived preview (icon + temp) and a
-    // small intensity advisory so the block never renders empty — but the
-    // hi/lo stay unknown (`--°`). A made-up low is not a fallback, it is a
+    // No live data: keep the intensity-derived preview (icon + temp). The
+    // hi/lo line was removed from the hero weather cell at the user's request
+    // (the hero shows the glance reading; the Forecast briefing carries the
+    // day's range), so there is no slot here to fabricate a range into — and
+    // the block must not, because a fake range is not a fallback, it is a
     // different number than the one the forecast would have given.
-    // …and it pushes NO ADVISORY, which is the correction here.
     //
-    // This branch used to fabricate one: `intensity === 'high'` produced a
-    // SEVERE "High winds — gust risk on exposed ridges" chip. But `intensity` is
-    // `effortGradeOf(draft)` — the trip's EFFORT GRADE, which per AGENTS.md is
-    // derived from the ACTIVITY (walk → low, hike → mod,cycle→high, run→veryHigh). So
-    // the advisory was a claim about the WEATHER derived from the user's choice
-    // of sport: plan a run or a ride, have the forecast fail to load, and the app
-    // tells you there is a gust risk on your ridges (user: "this is showing but
-    // it is a fallback or dummy data … I'm not sure why it is showing high
-    // winds").
-    //
-    // It is not a cosmetic placeholder, because a `high` chip is not read as one.
-    // It becomes the red 🚨 bell, the stepper's "🚩 severe" badge, the
-    // Review-Warnings count and the Trip Score's hazard penalties — a fabricated
-    // safety warning that reaches the decision "are you fit to leave". The same
-    // reasoning already governs the numbers directly above it: "a made-up low is
-    // not a fallback, it is a different number than the one the forecast would
-    // have given." A made-up gale is not a fallback either; it is a hazard that
-    // was never observed.
-    //
-    // The honest state for "no forecast" is the one the block already shows: the
-    // intensity-derived preview temperature, the neutral icon, and an unknown
-    // hi/lo reading `--°`. That says what it knows. The demo badge on the
-    // Conditions card is where a demo payload declares itself.
+    // A fabricated SAFETY advisory would be worse: `intensity` is the trip's
+    // EFFORT GRADE (walk→low, hike→mod, cycle→high, run→veryHigh), not the
+    // weather, so a failed forecast turned into a "gust risk on your ridges"
+    // claim would turn the user's choice of sport into a fabricated hazard.
+    // The honest state for "no forecast" is the one the block already shows:
+    // the intensity-derived preview temperature, the neutral icon, and no hi/lo
+    // line. The demo badge on the Conditions card is where a demo payload
+    // declares itself.
   }
 
   var wxPluginOn = atIsPluginEnabled('weather');
@@ -12425,42 +12398,27 @@ function atHydrateHeroWeather(canvas, draft) {
   } else {
     atSetBind(canvas, 'at-header-wx-temp', 'Now ' + temp + '°C');
   }
-  atSetBind(canvas, 'at-header-wx-lo', lo != null ? lo + '°' : '--°');
-  atSetBind(canvas, 'at-header-wx-hi', hi != null ? hi + '°' : '--°');
 
-  // The capsule shows only icon + current temp until the hero is hovered /
-  // focused (user request — the same hover-reveal the chip row uses), so the
-  // detail line is no longer in the accessible tree by default. Carry the
-  // whole reading in the button's name instead: a screen-reader user gets
-  // MORE than the visual compact state, never less. The data-i18n-aria-label
-  // attribute is dropped once the live reading is in — otherwise the next
-  // globalReapplyI18n() pass would overwrite it with the generic "Open
-  // weather briefing" (the same clobber the chips hint had).
+  // The capsule now shows only icon + current temp — the hi/lo line was removed
+  // from the weather cell at the user's request (the hero shows the glance
+  // reading; the Forecast briefing carries the day's range). The whole reading
+  // is still carried in the button's accessible name, so a screen-reader user
+  // is not left with less than the visual state: "Open weather briefing. Now 18°C."
   if (wxEl && typeof wxEl.setAttribute === 'function') {
     var bits = [];
     if (temp != null) bits.push(_atT('at.hero.wx.now', 'Now') + ' ' + temp + '°C');
-    if (hi != null) bits.push(_atT('at.hero.wx.hi', 'high {n}°', { n: hi }));
-    if (lo != null) bits.push(_atT('at.hero.wx.lo', 'low {n}°', { n: lo }));
     var ariaBase = _atT('at.hero.wx.aria', 'Open weather briefing');
     wxEl.setAttribute('aria-label', bits.length ? ariaBase + '. ' + bits.join(' · ') : ariaBase);
     if (typeof wxEl.removeAttribute === 'function') wxEl.removeAttribute('data-i18n-aria-label');
   }
 
-  // Color-grade the hero temp + hi/lo with universal grading (GearKit).
+  // Color-grade the hero temp with universal grading (GearKit).
   try {
     var tcFn = (typeof window !== 'undefined' && window.GearKit && typeof window.GearKit.tempColorForDisplay === 'function')
       ? window.GearKit.tempColorForDisplay : null;
     if (tcFn) {
-      // Current temp color — target the value span, not the whole container
       var wxTempValEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now .wx-temp-val') : null;
       if (wxTempValEl) wxTempValEl.style.color = tcFn(temp);
-      else if (wxTempEl) wxTempEl.style.color = tcFn(temp);
-      // Hi color
-      var hiEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-hi') : null;
-      if (hiEl) hiEl.style.color = tcFn(hi);
-      // Lo color
-      var loEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-lo') : null;
-      if (loEl) loEl.style.color = tcFn(lo);
     }
   } catch (_) { /* cosmetic — never block hydration */ }
   // Roadmap weather step: mirror the live-condition icon (same source as
