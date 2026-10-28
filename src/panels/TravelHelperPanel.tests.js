@@ -2195,7 +2195,7 @@ function dictTranslator(dict, locale) {
     const dogHost = triageHost(withDog);
     dogHost.start();
     const petStep = dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
-    tester.assert((petStep.match(/data-tvh-triage-sym=/g) || []).length === 12,
+    tester.assert((petStep.match(/data-tvh-triage-sym=/g) || []).length === 17,
       'the companion-pet branch offers its WHOLE day, not the one-question placeholder it shipped as (got '
         + (petStep.match(/data-tvh-triage-sym="[a-zA-Z]+"/g) || []).join(', ') + ')');
     tester.assert(petStep.indexOf('data-tvh-triage-sym="paws"') >= 0 &&
@@ -2209,8 +2209,45 @@ function dictTranslator(dict, locale) {
       petStep.indexOf('data-tvh-triage-sym="collapse"') >= 0 &&
       petStep.indexOf('data-tvh-triage-sym="caterpillar"') >= 0,
       'the poisoning / heat-stroke / caterpillar questions are offered');
-    tester.assert((petStep.match(/tvh-triage-opt-emoji/g) || []).length === 12,
+    tester.assert((petStep.match(/tvh-triage-opt-emoji/g) || []).length === 17,
       'and every one of them carries its own glyph');
+    // Cats and small pets (user request: "add a matching expedition/emergency
+    // card for cats and small pets alongside the dog records"). The trip carries
+    // ONE pet flag and the app has no species field, so these cannot be hidden on
+    // a dog trip — they are LABELLED by animal instead, which is the honest way
+    // an ambiguous flag can be served.
+    ['catBlocked', 'catEating', 'catLost', 'stasis', 'smallHot'].forEach((id) => {
+      tester.assert(petStep.indexOf('data-tvh-triage-sym="' + id + '"') >= 0,
+        'the branch asks about ' + id + ' (the cat / small-pet half of the pet day)');
+    });
+    dogHost.press({ 'data-tvh-triage-sym': 'catBlocked' });
+    const catBlocked = dogHost.view.innerHTML;
+    tester.assert(catBlocked.indexOf('data-tvh-id="advice-animal-cat-blocked"') >= 0,
+      'the cat-straining question answers with the blocked-bladder record, not a dog record');
+    tester.assert(/Do not press the belly/.test(catBlocked),
+      'and it carries the step people get wrong (pressing the belly can rupture the bladder)');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-sym': 'stasis' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-smallpet-stasis"') >= 0,
+      'and the small-pet question answers with the gut-stasis record');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-sym': 'smallHot' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-smallpet-heat"') >= 0,
+      'and the too-hot question answers with the small-pet heat record');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
+    dogHost.press({ 'data-tvh-triage-sym': 'catLost' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-cat-lost"') >= 0,
+      'a lost cat is answered by the cat card, not by the come-back-to-a-whistle dog advice');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
+    dogHost.press({ 'data-tvh-triage-sym': 'catEating' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-cat-not-eating"') >= 0,
+      'and a cat that will not eat answers with the 24-hour record');
+    // Back to the SYMPTOM list, where the dog questions below continue from.
+    dogHost.press({ 'data-tvh-triage-back': '1' });
     dogHost.press({ 'data-tvh-triage-sym': 'poisoned' });
     const poisoned = dogHost.view.innerHTML;
     tester.assert(poisoned.indexOf('data-tvh-id="advice-animal-dog-poisoning"') >= 0,
