@@ -9336,14 +9336,27 @@ function _packOpenHtml() {
     window.hnpAutoFillApply = function hnpAutoFillApply(tripKey) {
       try {
         if (!tripKey) return 0;
+        // The PLUGIN gates the fill (user request: auto-fill a new trip only
+        // while Hydration & Nutrition is on). No seam on the page = nothing to
+        // ask, so the fill proceeds (Node suites, partial boots).
+        try {
+          if (typeof window.globalIsPluginEnabled === 'function'
+              && !window.globalIsPluginEnabled('hydrationNutrition')) return 0;
+        } catch (_) { /* seam threw → treat as enabled */ }
         var M = _meals();
         var P = _planner();
         if (!M || !P || typeof P.deriveMealPlan !== 'function') return 0;
+        // The CALLER knows the DRAFT (the designer passes its own storage key);
+        // the STORE owns "which bucket does this surface read". Writing the picks
+        // under the draft key put them in a bucket nothing reads — the fill ran, 
+        // reported meals, and the panel stayed empty (user request: applying the
+        // panel's own auto-fill on trip create). Ask the panel's ONE key reader.
+        var key = _tripKey() || tripKey;
         var scen = _scenario();
         var days = (scen && scen.tripDays) || 1;
         var calories = scen && scen.totalCalories;
         var lib = M.listLibrary();
-        var chosen = M.getSelection(tripKey);
+        var chosen = M.getSelection(key);
         var plan;
         try {
           plan = P.deriveMealPlan({
@@ -9359,7 +9372,7 @@ function _packOpenHtml() {
           if (!plan) return 0;
           plan = _withOwnMeals(plan, lib);
         } catch (_) { return 0; }
-        return _autoFill(plan, tripKey);
+        return _autoFill(plan, key);
       } catch (_) { return 0; }
     };
   }
