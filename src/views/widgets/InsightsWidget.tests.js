@@ -252,13 +252,28 @@ async function runTests() {
     // assertion was a count of 1, written to stop the pitch scorers being
     // re-copied into this file — a count cannot express "these two and no
     // others", so a third copy would have satisfied a count check too.
-    t.assert(imports.length === 2, 'exactly two imports (pitch scorers + plugin owner); found ' + imports.length);
+    // Three deliberate imports now: the pitch scorers (D18), the shared
+    // plugin-enabled owner, and GearPackCore (the one owner of "does this trip
+    // bring a pet" — the processionary advisory is gated on it, and a second
+    // copy of that rule would let the warning and the pack disagree).
+    t.assert(imports.length === 3, 'exactly three imports (pitch scorers + plugin owner + trip party); found ' + imports.length);
     const importPaths = imports.map((x) => x[2]).sort();
     t.assert(importPaths[0] === '/js/plugin-enabled.mjs'
-      && importPaths[1] === '/js/widgets/insightsPitchScoring.mjs',
-      'the imports are the two shared owners, got ' + JSON.stringify(importPaths));
+      && importPaths[1] === '/js/widgets/GearPackCore.mjs'
+      && importPaths[2] === '/js/widgets/insightsPitchScoring.mjs',
+      'the imports are the three shared owners, got ' + JSON.stringify(importPaths));
     t.assert(!/function is(?:Weather|Celestial|Pitch)PluginEnabled/.test(mjsSrc),
       'no private plugin-enabled copy survives in this file — the shared owner is the only one');
+    // Pine processionary, for a trip that brings a dog (user request). The
+    // branch is date-gated AND pet-gated, and the pet answer comes from
+    // GearPackCore — this suite strips module imports, so it pins the WIRING
+    // (which months, which gate, which severity) rather than running the branch.
+    t.assert(/if \(month >= 0 && month <= 5 && _tripBringsPet\(draft\)\)/.test(mjsSrc),
+      'the processionary advisory is gated on Feb\u2013Jun AND on the trip bringing a pet');
+    t.assert(/if \(month >= 0 && month <= 5 && _tripBringsPet\(draft\)\) \{[\s\S]{0,500}?widget\.insights\.adv\.caterpillar'[\s\S]{0,400}?severity: 'med'/.test(mjsSrc),
+      'and it lands as a MED warning (the row the hazard review counts), not an advice-only line');
+    t.assert(/typeof _hasCompanionPet === 'function' && _hasCompanionPet\(draft\) === true/.test(mjsSrc),
+      'the pet gate resolves through GearPackCore\u2019s one answer, never a private copy');
     t.assert(/window\.mountInsightsWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
       'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');

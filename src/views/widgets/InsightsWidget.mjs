@@ -24,6 +24,11 @@
 // scores for one pitch — each surface internally correct, the two disagreeing,
 // and nothing to catch it.
 import { isPluginEnabled } from '/js/plugin-enabled.mjs';
+// The ONE owner of "does this trip bring a pet" (draft flags, the companion
+// roster, the last mission result). The processionary advisory below is gated on
+// it, and a second copy of that rule would let the warning and the gear pack
+// disagree about whether a dog is on the trip at all.
+import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
 import {
   _pwSunsetMin,
   _pwMinutesOfDay,
@@ -32,6 +37,16 @@ import {
   _pitchScoreFor,
   _pitchDrivers,
 } from '/js/widgets/insightsPitchScoring.mjs';
+
+  /** Does this trip bring a pet? Resolved through GearPackCore's `_hasCompanionPet`
+   *  (draft flags, the companion roster, the last mission result) so the warning
+   *  and the gear pack can never disagree. Guarded because a host that strips
+   *  module imports (the widget suites) simply has no answer to the question. */
+  function _tripBringsPet(draft) {
+    try {
+      return typeof _hasCompanionPet === 'function' && _hasCompanionPet(draft) === true;
+    } catch (_) { return false; }
+  }
 
   var _getOppEngine = function() {
     if (typeof window !== 'undefined' && window.TripOpportunityEngine) return window.TripOpportunityEngine;
@@ -615,6 +630,23 @@ import {
     // Tick season (Mar–Oct, temp > 4°C)
     if (month >= 2 && month <= 9 && (temp == null || temp > 4)) {
       advisories.push({ icon: '🕷️', title: _t('widget.insights.adv.tickSeason', 'Tick season is active'), sub: _t('widget.insights.adv.tickSeasonSub', 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.') });
+    }
+
+    // Pine processionary caterpillar season, for a trip that BRINGS A DOG (user
+    // request: "pine processionary caterpillar season should be added to the trip
+    // insight as a warning. we have tick warnings so we need another for this kind
+    // of issues when a pet companion is coming"). The pet gate is the whole point:
+    // the tick row above applies to everyone, while this hazard is the dog's nose
+    // in a caterpillar line under a pine — February to June in Spain and the
+    // Mediterranean, months before anyone thinks of the trip as warm, which is why
+    // it is season-gated rather than temperature-gated.
+    if (month >= 0 && month <= 5 && _tripBringsPet(draft)) {
+      advisories.push({
+        icon: '🐛',
+        title: _t('widget.insights.adv.caterpillar', 'Processionary caterpillars are out'),
+        sub: _t('widget.insights.adv.caterpillarSub', 'Keep the dog out of pine lines and off the ground under the trees: the hairs blow in the wind and swell the muzzle in minutes. Rinse with water, do not rub, and get to a vet.'),
+        severity: 'med'
+      });
     }
 
     // Hunting season Spain (Oct–Feb, weekends)
