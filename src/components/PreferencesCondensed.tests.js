@@ -174,12 +174,83 @@ const pluginCardEnd = component.indexOf('\n  function renderPluginsPanel(', plug
 if (pluginCardStart < 0 || pluginCardEnd < 0) throw new Error('Could not isolate renderPluginCard()');
 const pluginCardRenderer = component.slice(pluginCardStart, pluginCardEnd);
 checkPresent(pluginCardRenderer, '<div class="pref-tile-actions">', 'plugin tile wraps status + Configure in a pinned bottom action row');
-checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');  checkPresent(pluginCardRenderer, 'pref-offline-capability', 'plugin tile exposes offline capability');
+checkPresent(pluginCardRenderer, 'pref-tile-actions', 'plugin tile actions row carries the grid-view pin class');  // The badge MARKUP lives in the shared builder both renderers call, so the
+// string is asserted on the component rather than on the tile's own slice.
+checkPresent(component, 'pref-offline-capability', 'plugin tile exposes offline capability');
 checkPresent(component, 'pref-detail-offline-status', 'plugin detail exposes offline capability');
 checkPresent(component, 'detailOfflineCapability', 'plugin detail computes offline capability locally');
-checkPresent(pluginCardRenderer, 'p.offlineCapability', 'plugin cards consume canonical offline capability metadata');
-checkPresent(pluginCardRenderer, 'Offline ready', 'offline-ready capability label');
-checkPresent(pluginCardRenderer, 'Cached read-only', 'cached read-only capability label');
+// ONE resolver for the capability badge, shared by the tile and the detail card
+// (user report: "some plugins as cached read only, others need connection and
+// others show offline ready"). It reads the DECLARED field, which the catalogue
+// builder now ships; the id allowlist that used to guess it from a hardcoded
+// list of four plugins is gone, so an extension whose data is local cannot be
+// labelled "Cached read-only" just because nobody added it to that list.
+// The slice starts at the label map: the resolver reads it, and evaluating the
+// pair together is what makes the behavioural check below meaningful.
+const capabilityResolverStart = component.indexOf('  var OFFLINE_CAPABILITY_LABELS = {');
+const capabilityResolverEnd = component.indexOf('  function renderPluginCard(', capabilityResolverStart);
+if (capabilityResolverStart < 0 || capabilityResolverEnd < 0) {
+  throw new Error('Could not isolate resolveOfflineCapability()');
+}
+const capabilityResolver = component.slice(capabilityResolverStart, capabilityResolverEnd);
+checkPresent(capabilityResolver, 'p.offlineCapability', 'the capability resolver reads the declared metadata');
+checkPresent(pluginCardRenderer, 'resolveOfflineCapability(p)', 'plugin tiles ask the one resolver');
+checkPresent(component, 'resolveOfflineCapability(p)', 'the plugin detail card asks the same resolver');
+checkAbsent(component, "p.id === 'map' || p.id === 'journal'", 'the hardcoded offline-ready id allowlist');
+checkPresent(pluginCardRenderer, 'offlineCapabilityBadge(', 'plugin tiles paint the badge through the shared builder');
+// Behaviour, not just the string: the resolver is evaluated and asked the
+// questions the badge answers. An extension that DECLARES a capability gets it
+// (which is how a local-store extension finally stops reading "Cached
+// read-only"); an undeclared one still falls back rather than rendering
+// nothing; an unknown declaration cannot leak a raw value into the badge.
+{
+  const capabilityFactory = new Function(capabilityResolver
+    + '\nreturn { resolveOfflineCapability, offlineCapabilityBadge };');
+  const capApi = capabilityFactory();
+  const cases = [
+    ['a declared local extension', { id: 'hydrationNutrition', offlineCapability: 'offline-ready', surfaces: { widget: [1] } }, 'offline-ready'],
+    ['a declared provider extension', { id: 'weather', offlineCapability: 'cached-readonly', surfaces: { widget: [1] } }, 'cached-readonly'],
+    ['a declared connection-only extension', { id: 'network', offlineCapability: 'connection-required', surfaces: {} }, 'connection-required'],
+    ['an undeclared extension with surfaces', { id: 'legacy', surfaces: { widget: [1] } }, 'cached-readonly'],
+    ['an undeclared extension with none', { id: 'legacy2', surfaces: {} }, 'connection-required'],
+    ['an unknown declaration', { id: 'odd', offlineCapability: 'nonsense', surfaces: { widget: [1] } }, 'cached-readonly']
+  ];
+  cases.forEach(([label, plugin, want]) => {
+    const got = capApi.resolveOfflineCapability(plugin);
+    if (got !== want) throw new Error(label + ' resolved to ' + got + ', expected ' + want);
+    const badge = capApi.offlineCapabilityBadge(got);
+    if (!badge.includes('pref-offline-capability--' + want) || /undefined/.test(badge)) {
+      throw new Error(label + ' badge is not renderable: ' + badge);
+    }
+  });
+  checks += 1;
+}
+checkPresent(component, 'Offline ready', 'offline-ready capability label');
+checkPresent(component, 'Cached read-only', 'cached read-only capability label');
+checkPresent(component, 'Needs connection', 'connection-required capability label');
+// Every plugin declares its capability, and the catalogue ships it: a declared
+// field the builder drops is how the panel ended up guessing in the first place.
+{
+  const fixtures = read('fixtures/plugin-surfaces.json5');
+  const catalog = read('src/components/PluginCatalog.generated.html');
+  const ids = [...fixtures.matchAll(/^    id: '([^']+)',$/gm)].map((m) => m[1]);
+  const vocabulary = ['offline-ready', 'cached-readonly', 'queued-edits', 'connection-required', 'demo'];
+  const declared = [...fixtures.matchAll(/offlineCapability: '([^']+)'/g)].map((m) => m[1]);
+  if (!ids.length) throw new Error('Could not read any plugin ids from fixtures/plugin-surfaces.json5');
+  if (declared.length !== ids.length) {
+    throw new Error('Every plugin must declare offlineCapability (' + declared.length
+      + ' declared for ' + ids.length + ' plugins)');
+  }
+  declared.forEach((cap) => {
+    if (!vocabulary.includes(cap)) throw new Error('Unknown offlineCapability "' + cap + '"');
+  });
+  const shipped = [...catalog.matchAll(/offlineCapability: "([^"]+)"/g)].map((m) => m[1]);
+  if (shipped.length !== ids.length) {
+    throw new Error('The generated catalogue must ship every declared capability (' + shipped.length
+      + ' shipped for ' + ids.length + ' plugins) — run `npm run build:plugins`');
+  }
+  checks += 1;
+}
 checkPresent(component, '.pref-tile--nav:hover .pref-chevron,', 'whole-tile chevron nav hover accent');
 checkPresent(component, '.pref-tile-top { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; flex: 1 1 auto; }', 'tile top flexes to fill so the actions row pins to the bottom');
 const keyStatusStart = component.indexOf('keyBadgeHtml = `');
