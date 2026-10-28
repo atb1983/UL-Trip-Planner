@@ -5334,16 +5334,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       heroMenu.indexOf('data-hnp-export-list-pdf="1"') === -1,
       'and the shopping list’s own actions are NOT duplicated here');
     t.assert(html.indexOf('data-hnp-export-list="1"') !== -1 &&
-      html.indexOf('data-hnp-export-list-pdf="1"') !== -1 &&
       html.indexOf('data-hnp-shop-import') === -1,
-      'the list keeps export + print on its own menu, and import is gone entirely');
-    // The list’s print button is still the list’s print button — it is NOT the
-    // trip print sheet, and it stays on the list card (the hero only carries
-    // the list’s measure, not the list’s print).
-    t.assert(html.indexOf('data-hnp-export-list-pdf="1"') !== -1,
-      'the list still carries the print-shopping-list button');
+      'the list keeps its export on its own menu, and import is gone entirely');
+    // PRINT is gone from the shopping surface (user request). It used to be the
+    // hero's face button; removing the button must not leave a face anywhere,
+    // so no surface may still render it — the trip's own print sheet is a
+    // different control and stays where it is.
+    t.assert(html.indexOf('data-hnp-export-list-pdf') === -1,
+      'no shopping surface renders the print-shopping-list control any more');
     t.assert(html.indexOf('data-hnp-print-trip') === -1,
-      'and that button is still the list print, not the trip print sheet');
+      'and the trip print sheet is not mistakable for it');
     // No "(CSV)" suffix (user request: "do not say export CSV as it is always
     // CSV"): every export here is CSV, so naming the format on one label only
     // made that row a different kind of thing.
@@ -6742,14 +6742,29 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(plan.includes('hnp-hero-stats-label">Recommendation</div>')
       && plan.includes('hnp-hero-totals-caption">Trip totals'),
       'the recommendation caption is a label with its basis under it');
-    // The shop hero's frequent action is PRINT; the CSV export stays behind its
-    // ⋯ (the card's menu moved up with the measure, so the export rides here).
+    // The shop hero's ONE door is its ⋯ — print was removed (user request) and
+    // the CSV export rides in that menu, where the card's own ⋯ went.
     const shopMenuAt = shop.indexOf('data-hnp-more-list');
-    t.assert(shop.includes('data-hnp-export-list-pdf="1"')
+    t.assert(shop.includes('data-hnp-export-list-pdf') === false
       && shopMenuAt !== -1 && shop.slice(shopMenuAt).indexOf('data-hnp-export-list="1"') !== -1
       && shop.slice(0, shopMenuAt).indexOf('data-hnp-export-list="1"') === -1,
-      'the Shopping hero prints on its face (it used to run the CSV export under the print label) '
-        + 'and keeps the CSV export behind its ⋯');
+      'the Shopping hero keeps its CSV export behind its ⋯ and offers no print button');
+    // The actions cluster must CLOSE. This chain was cut short once (a removed
+    // button left a bare `''` behind, so ASI ended the statement at the empty
+    // string): the hero came back with `hnp-hero-actions` unclosed and the
+    // journey rail plus every tab panel nested inside it, which rendered as one
+    // blank box under the hero.
+    // (the slice ends inside the NEXT hero's opening tag, so the balance is
+    // measured up to this hero's last close).
+    const trimmed = shop.slice(0, shop.lastIndexOf('</div>') + '</div>'.length);
+    t.assert(/<div class="hnp-hero-actions">[\s\S]*<\/div><\/div>$/.test(trimmed),
+      'and the hero closes its actions row instead of swallowing the panel below it (got '
+        + JSON.stringify(trimmed.slice(-80)) + ')');
+    const opens = (trimmed.match(/<div\b/g) || []).length;
+    const closes = (trimmed.match(/<\/div>/g) || []).length;
+    t.assert(closes === opens + 1,
+      'the Shopping hero is div-balanced (its own opening tag is behind the slice marker: '
+        + opens + ' open vs ' + closes + ' closed)');
     t.assert(shop.includes('hnp-hero-track') && shop.includes('role="progressbar"'),
       'and measures the list with the shared bar');
     const card = shopCardOf(api);

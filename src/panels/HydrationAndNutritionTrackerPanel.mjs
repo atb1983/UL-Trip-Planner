@@ -2740,10 +2740,10 @@
           // are the meals menu's (tray out / tray in), so the same verb draws
           // the same mark on both surfaces.
           item('', 'data-hnp-export-list', _svgIcon('svgExport', '⬇'), _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)')) +
-          // NO print here: the hero's face owns it (the sheet you take to the
-          // till is the frequent action). One print, one door.
-          // NO import here either (user request): the card's import door is the
-          // only import control on the shopping surface.
+          // NO print here: the hero carried the print door and it was removed
+          // with the rest of that row, so the list is exported as CSV and not
+          // printed. NO import here either (user request): the card's import
+          // door is the only import control on the shopping surface.
           (ownedCount
             ? item('', 'data-hnp-reset-shop', '\u21BA', _t('panel.hydrationNutrition.shopReset', 'Start the list over'))
             : '') +
@@ -2804,16 +2804,15 @@
           : '') +
       '</div>' +
       '<div class="hnp-hero-actions">' +
-        // PRINT, not export: the label said "Print shopping list" while the
-        // attribute ran the CSV export — the same two words for two different
-        // files, and the print that the label promised existed only in the
-        // card's ⋯. The hero owns the frequent action (a sheet at the till) and
-        // the ⋯ keeps the occasional one (a CSV), so no row is offered twice.
-''
         // The list's occasional actions, in the hero with the list's measure
         // (the card's ⋯ moved up here with it). The bulk “Mark all bought”
         // control was removed (user request): each row keeps its own “I own
         // this”, and the menu’s import action was removed with it.
+        //
+        // The `+` above is load-bearing: this chain was cut short once (a
+        // removed button left a bare `''` behind), and ASI ended the statement
+        // there — the hero's `hnp-hero-actions` div stayed OPEN, swallowing the
+        // journey rail and every tab panel below it.
         _shopMenuHtml(toBuy, ownedCount) +
       '</div>' +
       '</div>';
