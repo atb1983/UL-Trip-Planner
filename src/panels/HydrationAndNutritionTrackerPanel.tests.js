@@ -1277,8 +1277,8 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'and the primary action is not pushed onto a row of its own');
   // The two trip actions sit in the "On this trip" card, in one footer row:
   // Auto-fill at the leading edge, Clear at the trailing one.
-  t.assert(/display:flex/.test(rule('hnp-chosen-foot')) && /justify-content:space-between/.test(rule('hnp-chosen-foot')),
-    'the picks card\'s footer is one row with an action at each edge');
+  t.assert(/display:flex/.test(rule('hnp-chosen-foot')) && /justify-content:flex-end/.test(rule('hnp-chosen-foot')),
+    'the picks card\'s footer is one row, actions right-aligned');
   // Auto-fill moved OUT of that footer (user request): it now shares the
   // control bar under the card head with the pack-sync mode, at the trailing
   // edge, and keeps the violet assist tint.
@@ -3068,48 +3068,25 @@ tester.group('an owned item can be put back on the list', (t) => {
     'the pressed control clears the pantry flag (writes: ' + JSON.stringify(writes) + ')');
 });
 
-tester.group('“Mark all as bought” takes the whole To buy column in one press', (t) => {
-  // User request: "lets have a mark all as bought" on the To buy column head.
-  // The write is the ⋯ menu's own handler (`data-hnp-buy-all`) — one bulk
-  // action, two places it can be reached from, never two implementations.
-  const writes = [];
+tester.group('the To buy column no longer carries a “Mark all as bought” bulk button', (t) => {
+  // User request: remove the “Mark all as bought” bulk action from the shopping
+  // list card. Each row still keeps its own “I own this” control, so the column
+  // now only ever renders the rows it holds.
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
   store.getPantry = () => ({});
-  store.setPantryItem = (trip, key, on) => { writes.push([key, on]); return true; };
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
-  const slot = mkSlot();
-  api.mount(slot);
   const shop = shopCardOf(api);
-  const buyCol = shop.slice(shop.indexOf('data-hnp-shop-col="buy"'), shop.indexOf('data-hnp-shop-col="have"'));
-  t.assert(/class="hnp-shop-col-act"><button[^>]*data-hnp-buy-all="1"/.test(buyCol),
-    'the bulk action sits in the To buy column, above the rows it moves');
-  t.assert(buyCol.indexOf('Mark all as bought') !== -1,
-    'and it says what it does, in words');
-  t.assert(/aria-label="Mark all 2 items as bought"/.test(buyCol),
-    'its accessible name states how many rows it takes');
-  t.assert(shop.indexOf('data-hnp-shop-col="have"') !== -1
-    && shop.slice(shop.indexOf('data-hnp-shop-col="have"')).indexOf('data-hnp-buy-all') === -1,
-    'only the column with something to buy offers it');
-
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-buy-all]' ? {} : null) } });
-  t.assert(writes.length === 2 && writes.every((w) => w[1] === true),
-    'one press marks every missing item as owned (writes: ' + JSON.stringify(writes) + ')');
-
-  // A single row is already one press away through its own “I own this”, so
-  // the bulk control would be that same write twice.
-  const single = mkRichLibrary({});
-  single.getSelection = () => ({ u_1: 1 });
-  single.getPantry = () => ({ almonds: true });
-  const singleShop = shopCardOf(loadPanel({
-    storage: withTrip(),
-    bridges: { MealLibrary: single, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
-  }).api);
-  t.assert(singleShop.indexOf('hnp-shop-col-act') === -1,
-    'and a column of one row leaves it to that row\u2019s own button');
+  t.assert(shop.indexOf('data-hnp-buy-all') === -1,
+    'the bulk mark-all control is gone from the card');
+  t.assert(shop.indexOf('hnp-shop-col-act') === -1,
+    'and the column action wrapper it lived in is gone too');
+  // Still renders the To buy column itself, with its rows.
+  t.assert(shop.indexOf('data-hnp-shop-col="buy"') !== -1,
+    'the To buy column still exists');
 });
 
 tester.group('a long library: one search, no cap, import/export in the toolbar', (t) => {
