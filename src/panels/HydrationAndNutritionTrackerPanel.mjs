@@ -2779,7 +2779,8 @@
         // files, and the print that the label promised existed only in the
         // card's ⋯. The hero owns the frequent action (a sheet at the till) and
         // the ⋯ keeps the occasional one (a CSV), so no row is offered twice.
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-export-list-pdf="1"' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-print" data-hnp-export-list-pdf="1"' +
+          ' data-hnp-print-sheet="1"' +
           ' title="' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '"' +
           ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '">' +
           '<span aria-hidden="true">🖨️</span> ' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '</button>' +
@@ -6064,6 +6065,7 @@ function _packOpenHtml() {
           '<span class="hnp-shop-col-ico" aria-hidden="true">' + ico + '</span>' +
           '<span class="hnp-shop-col-name">' + _esc(label) + '</span>' +
           '<span class="hnp-shop-col-n">' + count + '</span>' +
+          '<span aria-hidden="true">✓</span>' +
         '</div>' +
         contentHtml +
       '</div>';

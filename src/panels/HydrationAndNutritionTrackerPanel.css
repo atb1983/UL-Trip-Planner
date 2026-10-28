@@ -260,7 +260,7 @@
 .hnp-idea-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
 .hnp-idea-cta *{pointer-events:none}
 .hnp-idea-pantry{position:relative;z-index:1}
-.hnp-idea-amt{overflow:hidden;text-overflow:ellipsis}
+.hnp-idea-amt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The fit verdict is ONE MORE PILL in the facts row, not a grid column of its
    own: it shares the pills' rhythm, so it aligns with them and, on a narrow
    card, moves to the next line with them instead of being hidden. It is a
