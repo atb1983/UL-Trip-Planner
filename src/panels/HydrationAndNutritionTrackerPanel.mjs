@@ -2229,9 +2229,51 @@
     if (!cleanupText && meal.cleanupNotes) cleanupText = String(meal.cleanupNotes || '');
     if (!cleanupText && meal.cleanNotes) cleanupText = String(meal.cleanNotes || '');
     // Cook mode defaults to ON for hot meals, OFF for cold-soak meals; the
-    // toggle lets the reader override it per meal. Prep shows in cook mode,
+    // switch lets the reader override it per meal. Prep shows in cook mode,
     // cleanup in cold-soak mode — one set of guidance at a time.
     var cookOn = _cookOn(meal);
+    // ── The mode's own brief and its switch ────────────────────────────────
+    // Cook mode: prep guidance when cooking, clean-up guidance when cold-soaking.
+    // One set of guidance at a time, so the reader isn't handed two sets of
+    // instructions for a meal they only make one way.
+    //
+    // The brief is ALWAYS rendered for the ACTIVE mode — its heading names the
+    // mode and its tint follows the switch below it. It used to render only when
+    // the mode happened to have notes, so on a meal with neither (most bundled
+    // ones) the switch looked like it did nothing at all: the reader pressed it,
+    // the pane came back identical, and the feature read as broken whatever the
+    // state actually was. A mode with no notes now SAYS so, which is information
+    // — and it is what makes the press visible.
+    var guidanceLabel = cookOn
+      ? _t('panel.hydrationNutrition.prepCook', 'Cooking · prep')
+      : _t('panel.hydrationNutrition.cleanCold', 'Cold soak · clean-up');
+    // What the mode asks of ANY meal is the part a recipe never states — a stove
+    // and fuel for cooking, a jar and four hours for a soak — so a meal with no
+    // notes of its own gets the mode's own guidance rather than an apology. The
+    // block used to say "No prep notes for this meal yet. Add them in Edit meal",
+    // which was wrong twice over: the meal's method IS the preparation (it is the
+    // "How" block above, user request: "we do have the preps"), and the meal form
+    // has no such field to add them in.
+    var guidance = cookOn
+      ? (prepText || _t('panel.hydrationNutrition.prepFallbackCook', 'Stove, fuel for every boil, and a sheltered spot out of the wind. Let the pot cool before it goes back in the pack.'))
+      : (cleanupText || _t('panel.hydrationNutrition.prepFallbackCold', 'No stove, no fuel: soak it in a leak-proof jar with drinking water 4–6 hours ahead, keep it upright in the pack, and rinse the jar before it goes back in.'));
+    // Both the glyph and the word state the CURRENT mode, and the title says what
+    // a press does. It sits with the guidance it chooses (the guide's own head),
+    // not in the recipe's action row — a switch for a view that is not showing
+    // was the pane's oldest piece of dead chrome.
+    var cookLabel = cookOn
+      ? _t('panel.hydrationNutrition.cookOn', 'Cooking')
+      : _t('panel.hydrationNutrition.cookOff', 'Cold soak');
+    var cookAria = cookOn
+      ? _t('panel.hydrationNutrition.cookToColdAria', 'Cook mode is on. Switch this meal to a cold soak.')
+      : _t('panel.hydrationNutrition.cookToHotAria', 'This meal is a cold soak. Switch it to cooking.');
+    var cookSwitchHtml = '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-toggle' + (cookOn ? ' is-on' : '') + '"' +
+      ' data-hnp-cook-toggle="' + _esc(meal.id) + '"' +
+      ' aria-pressed="' + (cookOn ? 'true' : 'false') + '"' +
+      ' aria-label="' + _esc(cookAria) + '"' +
+      ' title="' + _esc(cookAria) + '">' +
+      '<span aria-hidden="true">' + (cookOn ? '🔥' : '❄️') + '</span> ' +
+      _esc(cookLabel) + '</button>';
     var detailStock = _mealPantry(meal, _pantryNow());
     var detailPantry = detailStock.total > 0
       ? '<span class="hnp-idea-pantry ' + (detailStock.missing === 0 ? 'is-ready' : 'is-short') + '">' +
@@ -2256,13 +2298,36 @@
         // Every trait plus the derived weight band, as chips: the row can only
         // show two, and this is the pane with room for the whole answer.
         _mealTraitChips(meal) +
-        '<span class="hnp-idea-amt hnp-details-kcal" title="' +
-          _esc(_t('panel.hydrationNutrition.metaKcalHint', 'Energy and weight of one serving')) + '">' +
-          _esc(perKcal + ' kcal · ' + perGrams + ' g') + '</span>' +
+        // The energy pair is stated ONCE: in the RECIPE view the "per serving"
+        // tiles right below are those two numbers, and the chip repeated them on
+        // the line above (user request: "improve the whole layout … it is more
+        // polished"). The guide has no tiles, so there the chip is the only
+        // place the meal's size is stated at all.
+        (view === 'cook'
+          ? '<span class="hnp-idea-amt hnp-details-kcal" title="' +
+              _esc(_t('panel.hydrationNutrition.metaKcalHint', 'Energy and weight of one serving')) + '">' +
+              _esc(perKcal + ' kcal · ' + perGrams + ' g') + '</span>'
+          : '') +
         detailPantry +
       '</div>' +
       _detailViewSegHtml(view, hasGuide) +
-      (view === 'cook' ? _cookGuideHtml(meal, ingredients, steps, cookOn) : '') +
+      (view === 'cook'
+        // The MODE's own brief comes first, then the walkthrough: what this way
+        // of making the meal asks for (a stove and fuel, or a jar and four
+        // hours), then the steps it turns into. It used to sit in the RECIPE
+        // view as a paragraph under the method, where it said what the meal
+        // already said — and the switch that chose between the two lived in the
+        // action row of a view that could not use it (user request: "in the
+        // recipe mode we don't need the cold soak button or the cold soak
+        // clean-up parts").
+        ? '<div class="hnp-details-block ' + (cookOn ? 'hnp-details-prep is-cook' : 'hnp-details-clean is-cold') + '">' +
+            '<div class="hnp-details-label">' + _esc(guidanceLabel) + '</div>' +
+            '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') + '">' +
+              _esc(guidance).replace(/\n/g, '<br>') + '</div>' +
+            '<div class="hnp-details-mode">' + cookSwitchHtml + '</div>' +
+          '</div>' +
+          _cookGuideHtml(meal, ingredients, steps, cookOn)
+        : '') +
       // One basis per group, stated ONCE. The old grid had two tiles labelled
       // "per serving" and two labelled "this trip" in the same row, so a
       // 620 kcal row read "per serving" beside a number that was not — the
@@ -2325,34 +2390,6 @@
         _esc(_t('panel.hydrationNutrition.steps', 'How')) + '</div><ol>' +
         steps.map(function (line) { return '<li>' + _esc(line) + '</li>'; }).join('') + '</ol></div>';
     }
-    // Cook mode: prep guidance when cooking, clean-up guidance when cold-soaking.
-    // One set of guidance at a time, so the reader isn't handed two sets of
-    // instructions for a meal they only make one way.
-    //
-    // The block is ALWAYS rendered for the ACTIVE mode — its heading names the
-    // mode and its tint follows the switch above it. It used to render only when
-    // the mode happened to have notes, so on a meal with neither (most bundled
-    // ones) the toggle looked like it did nothing at all: the reader pressed it,
-    // the pane came back identical, and the feature read as broken whatever the
-    // state actually was. A mode with no notes now SAYS so, which is information
-    // — and it is what makes the press visible.
-    var guidanceLabel = cookOn
-      ? _t('panel.hydrationNutrition.prepCook', 'Cooking · prep')
-      : _t('panel.hydrationNutrition.cleanCold', 'Cold soak · clean-up');
-    // What the mode asks of ANY meal is the part a recipe never states — a stove
-    // and fuel for cooking, a jar and four hours for a soak — so a meal with no
-    // notes of its own gets the mode's own guidance rather than an apology. The
-    // block used to say "No prep notes for this meal yet. Add them in Edit meal",
-    // which was wrong twice over: the meal's method IS the preparation (it is the
-    // "How" block directly above, user request: "we do have the preps"), and the
-    // meal form has no such field to add them in.
-    var guidance = cookOn
-      ? (prepText || _t('panel.hydrationNutrition.prepFallbackCook', 'Stove, fuel for every boil, and a sheltered spot out of the wind. Let the pot cool before it goes back in the pack.'))
-      : (cleanupText || _t('panel.hydrationNutrition.prepFallbackCold', 'No stove, no fuel: soak it in a leak-proof jar with drinking water 4–6 hours ahead, keep it upright in the pack, and rinse the jar before it goes back in.'));
-    body += '<div class="hnp-details-block ' + (cookOn ? 'hnp-details-prep is-cook' : 'hnp-details-clean is-cold') + '">' +
-      '<div class="hnp-details-label">' + _esc(guidanceLabel) + '</div>' +
-      '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') + '">' +
-        _esc(guidance).replace(/\n/g, '<br>') + '</div></div>';
     if (view === 'view' && !ingredients.length && !steps.length) {
       // A dead end reads as a fact. The way OUT differs by who owns the meal:
       // your own can be edited in place, a bundled suggestion has to be saved
@@ -2436,29 +2473,16 @@
     // action shares the last line with the pane's ⋯. In one row the four
     // controls competed for the same edge and the primary action read as the
     // third of four equal pills.
-    var cookLabel = cookOn
-      ? _t('panel.hydrationNutrition.cookOn', 'Cooking')
-      : _t('panel.hydrationNutrition.cookOff', 'Cold soak');
-    var cookAria = cookOn
-      ? _t('panel.hydrationNutrition.cookToColdAria', 'Cook mode is on. Switch this meal to a cold soak.')
-      : _t('panel.hydrationNutrition.cookToHotAria', 'This meal is a cold soak. Switch it to cooking.');
+    // TWO controls left in the footer, one of them the ⋯ menu (user request:
+    // "in the recipe mode we don't need the cold soak button"): pin, the forward
+    // action, then the disclosure. The pin used to share a row of its own with
+    // the mode switch — a row with one button in it once the switch moved into
+    // the guide it belongs to.
     body += '<div class="hnp-details-acts">' +
-      '<div class="hnp-details-acts-row hnp-details-acts-row--switches">' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-details-switch" data-hnp-fav="' + _esc(meal.id) + '"' +
-          ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
-          (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
-        // Cook mode: which of the two guidance blocks the pane shows and which
-        // one the trip's cooking scope matches. Both the glyph and the word
-        // state the CURRENT mode, and the title says what a press does.
-        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-cook-toggle' + (cookOn ? ' is-on' : '') + '"' +
-          ' data-hnp-cook-toggle="' + _esc(meal.id) + '"' +
-          ' aria-pressed="' + (cookOn ? 'true' : 'false') + '"' +
-          ' aria-label="' + _esc(cookAria) + '"' +
-          ' title="' + _esc(cookAria) + '">' +
-          '<span aria-hidden="true">' + (cookOn ? '🔥' : '❄️') + '</span> ' +
-          _esc(cookLabel) + '</button>' +
-      '</div>' +
       '<div class="hnp-details-acts-row hnp-details-acts-row--main">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet hnp-details-switch" data-hnp-fav="' + _esc(meal.id) + '"' +
+        ' aria-pressed="' + (_isFav(meal.id) ? 'true' : 'false') + '">' +
+        (_isFav(meal.id) ? '★ ' + _esc(_t('panel.hydrationNutrition.unpin', 'Unpin')) : '☆ ' + _esc(_t('panel.hydrationNutrition.pin', 'Pin'))) + '</button>' +
       // The forward action exists in BOTH states. Without a trip the pick goes
       // to the draft bucket, which `adoptTrip` carries into the first real trip
       // — so telling the reader to "plan a trip first" was not a limitation,
@@ -2639,19 +2663,92 @@
     return h;
   }
 
-  /** Shopping tab hero: list summary + export + mark-all-bought. */
+  /**
+   * The shopping list's ⋯ — ONE door to the list's occasional actions.
+   *
+   * It used to close the card's progress line, four pixels under a hero that
+   * stated the same list; the list's actions belong where the list's measure is
+   * (user request: "improve the shopping list's hero … then reskin, redo,
+   * whatever you need"). Grouping, layout, copy, the two file doors, mark-all-
+   * bought and start-over; the FREQUENT ones (print, mark all bought) stay on
+   * the hero's face beside it.
+   */
+  function _shopMenuHtml(buyCount, ownedCount) {
+    var grouped = _shopGroupBy === 'meal' ? 'meal' : 'aisle';
+    var grid = _shopMode === 'grid';
+    var item = function (role, attr, ico, label, checked) {
+      return '<button type="button" class="hnp-menu-item" role="menuitem' + (role || '') + '"' +
+        (checked == null ? '' : ' aria-checked="' + (checked ? 'true' : 'false') + '"') +
+        ' ' + attr + '="1">' +
+        '<span class="hnp-menu-ico" aria-hidden="true">' + ico + '</span>' + _esc(label) +
+      '</button>';
+    };
+    var radio = function (attr, value, ico, label, checked) {
+      return '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
+        ' aria-checked="' + (checked ? 'true' : 'false') + '" ' + attr + '="' + value + '">' +
+        '<span class="hnp-menu-ico" aria-hidden="true">' + ico + '</span>' + _esc(label) +
+      '</button>';
+    };
+    var moreLabel = _t('panel.hydrationNutrition.shopMoreAria', 'More list actions');
+    return '<span class="hnp-more hnp-hero-more">' +
+        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
+          ' aria-haspopup="true" aria-expanded="false" aria-label="' + _esc(moreLabel) + '"' +
+          ' title="' + _esc(moreLabel) + '">⋯</button>' +
+        '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
+          '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopGroupAria', 'Group the list by')) + '</div>' +
+          radio('data-hnp-shop-groupby', 'aisle', '🧺', _t('panel.hydrationNutrition.shopGroupAisles', 'Aisles'), grouped === 'aisle') +
+          radio('data-hnp-shop-groupby', 'meal', '🍽️', _t('panel.hydrationNutrition.shopGroupMeals', 'By meal'), grouped === 'meal') +
+          '<div class="hnp-menu-sep" role="separator"></div>' +
+          '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
+          radio('data-hnp-shop-layout', 'list', '\u2630', _t('panel.hydrationNutrition.shopViewList', 'List'), !grid) +
+          radio('data-hnp-shop-layout', 'grid', '\u25A6', _t('panel.hydrationNutrition.shopViewGrid', 'Grid'), grid) +
+          '<div class="hnp-menu-sep" role="separator"></div>' +
+          item('', 'data-hnp-copy-list', '📋', _t('panel.hydrationNutrition.copyList', 'Copy list')) +
+          // The list's OWN doors — the plan hero's menu carries no second copy
+          // (one subject per menu). Both files are CSV, so neither label says
+          // so: the format is a fact about the file, not the action. The icons
+          // are the meals menu's (tray out / tray in), so the same verb draws
+          // the same mark on both surfaces.
+          item('', 'data-hnp-export-list', _svgIcon('svgExport', '⬇'), _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)')) +
+          // NO print here: the hero's face owns it (the sheet you take to the
+          // till is the frequent action). One print, one door.
+          item('', 'data-hnp-shop-import', _svgIcon('svgImport', '⬆'), _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
+          (buyCount
+            ? '<div class="hnp-menu-sep" role="separator"></div>' +
+              item('', 'data-hnp-buy-all', '✓', _t('panel.hydrationNutrition.buyAll', 'Mark all bought'))
+            : '') +
+          (ownedCount
+            ? item('', 'data-hnp-reset-shop', '\u21BA', _t('panel.hydrationNutrition.shopReset', 'Start the list over'))
+            : '') +
+        '</div>' +
+      '</span>';
+  }
+
+  /**
+   * Shopping tab hero: the list's ONE measure, its doors, and its actions.
+   *
+   * The card below used to state the same progress a second time — its own bar,
+   * its own "2 / 5 in your basket" and its own ⋯, four pixels under a hero that
+   * already carried a bar and two "To buy / I have it" pills. Two measures of one
+   * list, and the occasional actions sat in the card while the frequent ones
+   * (print, mark all bought) sat in the hero (user request: "improve the
+   * shopping list's hero … then reskin, redo, whatever you need to make it
+   * better").
+   *
+   * It is ONE line now — the bar, with the basket's count beside it — and the ⋯
+   * moved up next to print, so the tab reads top to bottom as measure, doors,
+   * then the list. The pills and the "Shopping list progress" label went with the
+   * card's copy: the two numbers are the sentence above them, and the column
+   * heads state them again where the rows are.
+   */
   function _shopHeroHtml(chosen) {
     var items = _shopItems(chosen);
-    var buy = [];
-    var have = [];
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it && pantryForHero(it.key)) have.push(it);
-      else buy.push(it);
-    }
-    var total = items.length;
-    var toBuy = buy.length;
-    var ownedCount = have.length;
+    // The SAME counter the card and the widget use (`countToBuy`), so the hero's
+    // pair, the column heads and the mini widget cannot disagree.
+    var counts = _countToBuy(items, _pantryNow());
+    var total = counts.total;
+    var ownedCount = counts.owned;
+    var toBuy = Math.max(0, total - ownedCount);
     var pct = total > 0 ? Math.round((ownedCount / total) * 100) : 0;
     var subTxt = total > 0
         ? _t('panel.hydrationNutrition.shopHeroSub', '{toBuy} to buy · {owned} already owned')
@@ -2664,14 +2761,20 @@
       '<div class="hnp-hero-body">' +
         '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.shopTitle', 'Shopping list')) + '</div>' +
         (subTxt ? '<div class="hnp-hero-sub">' + _esc(subTxt) + '</div>' : '') +
-        '<div class="hnp-hero-stats-label">' + _esc(_t('panel.hydrationNutrition.shopProgress', 'Shopping list progress')) + '</div>' +
-        '<div class="hnp-hero-stats">' +
-          '<span class="hnp-hero-stat"><span class="hnp-hero-stat-ico" aria-hidden="true">🛒</span>' +
-          '<strong class="hnp-hero-stat-val">' + String(toBuy) + '</strong> ' + _esc(_t('panel.hydrationNutrition.shopViewToBuy', 'To buy')) + '</span>' +
-          '<span class="hnp-hero-stat"><span class="hnp-hero-stat-ico" aria-hidden="true">✓</span>' +
-          '<strong class="hnp-hero-stat-val">' + String(ownedCount) + '</strong> ' + _esc(_t('panel.hydrationNutrition.shopViewHave', 'I have it')) + '</span>' +
-        '</div>' +
-        _heroTrackHtml(pct, _t('panel.hydrationNutrition.shopOwnedAria', '{pct}% of the list is in your cupboard').replace('{pct}', String(pct))) +
+        (total
+          ? '<div class="hnp-shop-cart">' +
+              // The bar is `aria-hidden` drawing: the count beside it is the
+              // same figure in words, and the sentence it stands for is the
+              // bar's own accessible name.
+              _heroTrackHtml(pct, _t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items in your basket')
+                .replace('{got}', String(ownedCount)).replace('{total}', String(total))) +
+              '<div class="hnp-shop-cart-fig">' +
+                '<span class="hnp-shop-cart-n">' + ownedCount + '</span>' +
+                '<span class="hnp-shop-cart-of">/ ' + total + '</span>' +
+                '<span class="hnp-shop-cart-lbl">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'in your basket')) + '</span>' +
+              '</div>' +
+            '</div>'
+          : '') +
       '</div>' +
       '<div class="hnp-hero-actions">' +
         // PRINT, not export: the label said "Print shopping list" while the
@@ -2689,6 +2792,9 @@
               ' aria-label="' + _esc(_t('panel.hydrationNutrition.shopOwnAllAria', 'Mark all {n} items as bought').replace('{n}', String(toBuy))) + '">' +
               '<span aria-hidden="true">✓</span> ' + _esc(_t('panel.hydrationNutrition.shopOwnAll', 'Mark all bought')) + '</button>'
           : '') +
+        // The list's occasional actions, in the hero with the list's measure
+        // (the card's ⋯ moved up here with it).
+        _shopMenuHtml(toBuy, ownedCount) +
       '</div>' +
       '</div>';
     return h;
@@ -2762,13 +2868,6 @@
       '</div>' +
       '</div>';
     return h;
-  }
-
-  /** Pantry lookup for the shop hero: true when the item key is on the shelf. */
-  function pantryForHero(key) {
-    var M = _meals();
-    var pantry = M ? M.getPantry(_tripKey()) : {};
-    return !!pantry[key];
   }
 
   /** Today's date as an ISO string (YYYY-MM-DD), in the device's timezone. */
@@ -4293,6 +4392,12 @@
           // joined as plain strings and the whole label goes through `_esc`.
           var detailAria = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name) +
             ' · ' + cookLabel +
+            // The wand that marks a suggestion is a picture, so the word it
+            // stands for lives in the accessible name: a row's origin is a
+            // fact about the row, and "no badge" must never be the only way to
+            // learn that a meal was not yours (user request: the pill became
+            // the ✨ the plan rows already use).
+            (meal.userOwned ? '' : ' · ' + _t('panel.hydrationNutrition.recommended', 'Recommended by the plan')) +
             (picked ? ' · ' + _t('panel.hydrationNutrition.inTripAria', '{n} in this trip').replace('{n}', String(picked)) : '') +
             (stock.total > 0 ? ' · ' + (stock.missing === 0
               ? _t('panel.hydrationNutrition.allInPantry', 'All in your cupboard')
@@ -4332,11 +4437,17 @@
                   '<span class="hnp-idea-name">' + (_isFav(meal.id) ? '<span class="hnp-idea-star" aria-hidden="true">★</span>' : '') + _esc(name) +
                     // EVERY row says where it came from: a suggestion used to be
                     // identified only by the ABSENCE of "Mine", which reads as
-                    // "unknown" in Blend. "Recommended" is the planner's advice,
-                    // in the amber the slot's one-tap add uses.
+                    // "unknown" in Blend; then by a "Recommended" pill, which
+                    // took as much width as a word and carried its own amber
+                    // frame into a facts line that already has one. It is the
+                    // SAME ✨ the plan's own rows wear for "the planner decided
+                    // this" (user request), so one glyph means one thing on
+                    // every row of this panel.
                     (meal.userOwned
                       ? '<span class="hnp-idea-own">' + _esc(_t('panel.hydrationNutrition.mine', 'Mine')) + '</span>'
-                      : '<span class="hnp-idea-suggested">' + _esc(_t('panel.hydrationNutrition.suggested', 'Recommended')) + '</span>') +
+                      : '<span class="hnp-row-wand" role="img" aria-label="' +
+                          _esc(_t('panel.hydrationNutrition.recommended', 'Recommended by the plan')) + '" title="' +
+                          _esc(_t('panel.hydrationNutrition.recommended', 'Recommended by the plan')) + '">\u2728</span>') +
                   '</span>' +
                 '</span>' +
               '</button>' +
@@ -4515,38 +4626,45 @@
     var _packAllEnabled = (_tripMealCount() > 0 && _packAvailable());
     if (_packAllEnabled) {
       var allPacked = _allPickedInPack() && _allCarriedInPack();
-      // Nothing left to add → no control. The card's strip already states the
-      // fact through its status line; a tick button that performs an idle write
-      // is noise the reader does not need (user request).
-      if (allPacked) return '';
       // HOW MUCH is left, on the face of the control (user request): the
       // label names the rows the press would add, and the title says how many
-      // of the card's rows are already in the pack.
+      // of the card's rows are already there.
       var packCounts = _packAllCounts();
-        var toAdd = Math.max(0, packCounts.total - packCounts.added);
-        var addTitle = toAdd > 0 && packCounts.added > 0
-          ? _t('panel.hydrationNutrition.packAllSomeAria', 'Adds {n} to your gear pack — {added} of {total} are already there')
-            .replace('{n}', String(toAdd))
-            .replace('{added}', String(packCounts.added))
-            .replace('{total}', String(packCounts.total))
-          : _t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack');
-        var addLabel = toAdd > 0 && packCounts.added > 0
-          ? _t('panel.hydrationNutrition.packAllCount', 'Add {n} to pack').replace('{n}', String(toAdd))
-          : _t('panel.hydrationNutrition.packAll', 'Add all to pack');
-        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1"' +
-          ' data-hnp-pack-all-n="' + toAdd + '"' +
-          ' title="' + _esc(addTitle) + '"' +
-          ' aria-label="' + _esc(addTitle) + '">' +
-          '<span aria-hidden="true">🎒</span> ' +
-          _esc(addLabel) +
-        '</button>';
+      var toAdd = Math.max(0, packCounts.total - packCounts.added);
+      // Nothing left to add → no control, whether the verdict got there through
+      // `allPacked` or through the count. The two can disagree for a moment (a
+      // row added by hand, a subset the section draws), and the frame that lost
+      // that race offered an ENABLED button promising "Add all" over a `to-add`
+      // of 0 — the second of the two identical-looking pack buttons the user
+      // reported ("Pack all and add all to pack … redundant").
+      if (allPacked || toAdd === 0) return '';
+      var addTitle = packCounts.added > 0
+        ? _t('panel.hydrationNutrition.packAllSomeAria', 'Adds {n} to your gear list — {added} of {total} are already there')
+          .replace('{n}', String(toAdd))
+          .replace('{added}', String(packCounts.added))
+          .replace('{total}', String(packCounts.total))
+        : _t('panel.hydrationNutrition.packAllAria', 'Add every meal and consumable this plan needs to your gear list');
+      // "Add to the gear LIST", never "to pack": this press writes ROWS, it does
+      // not tick them (user request: "we are just adding or removing from the
+      // gear pack checklist"). "Pack" is the tick pair's word, and the strip
+      // states it in the row above.
+      var addLabel = packCounts.added > 0
+        ? _t('panel.hydrationNutrition.packAllCount', 'Add {n} to gear list').replace('{n}', String(toAdd))
+        : _t('panel.hydrationNutrition.packAll', 'Add to gear list');
+      h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1"' +
+        ' data-hnp-pack-all-n="' + toAdd + '"' +
+        ' title="' + _esc(addTitle) + '"' +
+        ' aria-label="' + _esc(addTitle) + '">' +
+        '<span aria-hidden="true">🎒</span> ' +
+        _esc(addLabel) +
+      '</button>';
     } else if (!_dashboardSurface()) {
-        h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1" disabled aria-disabled="true"' +
-          ' title="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal picked for this trip to your gear pack')) + '">' +
-          '<span aria-hidden="true">🎒</span> ' +
-          _esc(_t('panel.hydrationNutrition.packAll', 'Add all to pack')) +
-        '</button>';
+      h += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-all" data-hnp-pack-all="1" disabled aria-disabled="true"' +
+        ' title="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal and consumable this plan needs to your gear list')) + '"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.packAllAria', 'Add every meal and consumable this plan needs to your gear list')) + '">' +
+        '<span aria-hidden="true">🎒</span> ' +
+        _esc(_t('panel.hydrationNutrition.packAll', 'Add to gear list')) +
+      '</button>';
     }
     return h;
   }
@@ -4562,15 +4680,15 @@
   }
 
   /**
-   * The card's control bar, directly under its head: the pack-sync mode on the
-   * LEFT and "Auto-fill the day" on the RIGHT (user request — the fill belongs
-   * under the header, and the mode is the choice that decides what it writes).
+   * The card's control bar, directly under its head: "Auto-fill the day" at the
+   * right edge (user request — the fill belongs under the header).
    *
-   * The mode carries a visible label, not only its AUTO/MANUAL chip: the glyph
-   * alone read as a badge with no question behind it (user request: "add a
-   * title or label to the auto/manual").
+   * It once shared the line with the pack-sync chip; that chip moved into the
+   * gear foot, where the state it governs is stated, so this bar is one control
+   * now and the fill reads as an action on the card's head rather than as one
+   * half of a switch pair.
    */
-  function _planBarHtml(pack, plan) {
+  function _planBarHtml(plan) {
     var canFill = !!(plan && plan.slots && plan.slots.length);
     var fillLabel = _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
     var open = '<div class="hnp-plan-bar">';
@@ -4590,22 +4708,12 @@
       ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
       '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
     '</button>';
-    // The mode belongs to the GEAR PACK (`htfp_pack_mode`), not to a trip, so
-    // every surface that states the pack's rows states the switch beside them —
-    // including the dashboard's planner, which was the one place it never
-    // appeared (user request: "we still need this in the dashboard → meal
-    // planner panel").
-    if (pack && _packAvailable()) {
-      bar += '<span class="hnp-plan-bar-mode">' +
-        '<span class="hnp-plan-bar-label">' +
-          // The backpack names WHAT is being synced: "Pack sync" beside a bare
-          // AUTO/MANUAL chip could be about the meals, the day or the planner
-          // (user request: "add the packgear icon so we know what it is about").
-          '<span class="hnp-plan-bar-ico" aria-hidden="true">🎒</span>' +
-          _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>' +
-        _packChipHtml(pack.auto, pack.canFlip) +
-      '</span>';
-    }
+    // The sync switch is NOT here (user request: "the Pack sync should be part
+    // of the gear foot … let's move it there"). It belongs to the gear pack,
+    // and the sheet's footer strip is the one place that states the pack's
+    // state on every tab — `_gearFootHtml` paints it beside that state. The
+    // dashboard is unaffected: it renders no strip at all, which is what its
+    // "no pack in the sandbox" rule already asked for.
     // CLOSED here, not left to the caller: an unclosed wrapper made the LANE
     // open — the meals section, the carried-consumables section and the footer
     // all became flex children of this bar (MEASURED in the served panel: the
@@ -4932,7 +5040,7 @@
     var hasPlan = !!(plan && plan.chosen);
     var pack = _packSection();
     var autoMode = !!(pack && pack.auto);
-    var planBar = _planBarHtml(pack, plan);
+    var planBar = _planBarHtml(plan);
     // Carry limits are a nice-to-have alert: only shown when the user has
     // carried more than the plan recommends, or when they manually adjusted a
     // row away from the recommendation. Default hidden.
@@ -5755,11 +5863,11 @@ function _packOpenHtml() {
    * same rows as tiles (`Grid`). All three live in session state, so a repaint
    * (every tick is one) cannot throw the reader back to the defaults.
    *
-   * The card carries exactly ONE control: the ⋯ at the right edge of the
-   * progress line (with the count, which is the list's summary). Copy, export,
-   * import, mark-all and start-over are occasional, and as a strip of five equal
-   * buttons above the list they were the loudest thing on the card. The column
-   * heads state their own counts.
+   * The card carries NO controls and NO measure of its own: copy, export,
+   * import, mark-all and start-over live behind the hero's ⋯, and the progress
+   * line that used to sit above the list is the hero's line now (see
+   * `_shopHeroHtml`). The column heads state their own counts, which is the one
+   * summary the list itself owns.
    */
   function _shopHtml(items, pantry) {
     var buy = [];
@@ -5776,17 +5884,10 @@ function _packOpenHtml() {
     // The counts come from the service's `countToBuy`, the same function the
     // full widget states its "To buy" number with, so the two surfaces cannot
     // count differently.
-    var counts = _countToBuy(items, pantry);
-    var total = counts.total;
-    var ownedCount = counts.owned;
     // The card head carries no count and no control: the two column heads state
-    // their own counts and the progress line owns the one ⋯.
+    // their own counts, and the list's one measure and its one ⋯ are the hero's
+    // (see `_shopHeroHtml`).
     var meta = '';
-    // Same bar as the picks card: the list's progress is a line you can read at
-    // a glance from across the aisle instead of arithmetic on "7 of 19".
-    var havePct = total > 0 ? Math.round((ownedCount / total) * 100) : 0;
-    var haveFill = Math.max(0, Math.min(100, havePct));
-    var haveTone = havePct >= 100 ? ' is-full' : (havePct >= 50 ? '' : ' is-low');
     if (!items.length) {
       // A QUIET hint, not the state box: the list is waiting for picks, which is
       // a step below "this surface has no data at all". No toolbar either —
@@ -5794,80 +5895,6 @@ function _packOpenHtml() {
       return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta,
         '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.shopEmpty', 'Pick a few meals and their ingredients show up here.')) + '</div>');
     }
-    // ── The card's controls ────────────────────────────────────────────────
-    // The switch is the card's summary as well as its filter: it carries the
-    // count of each side, so "3 to buy / 2 have" is readable without reading
-    // the list. Everything occasional sits behind the ONE ⋯.
-    function menuRadio(attr, value, ico, label, checked) {
-      return '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
-        ' aria-checked="' + (checked ? 'true' : 'false') + '" ' + attr + '="' + value + '">' +
-        '<span class="hnp-menu-ico" aria-hidden="true">' + ico + '</span>' + _esc(label) +
-      '</button>';
-    }
-    function menuAction(attr, ico, label) {
-      return '<button type="button" class="hnp-menu-item" role="menuitem" ' + attr + '="1">' +
-        '<span class="hnp-menu-ico" aria-hidden="true">' + ico + '</span>' + _esc(label) +
-      '</button>';
-    }
-    var moreLabel = _t('panel.hydrationNutrition.shopMoreAria', 'More list actions');
-    var shopMenu =
-      '<span class="hnp-more hnp-shop-more">' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
-          ' aria-haspopup="true" aria-expanded="false" aria-label="' + _esc(moreLabel) + '"' +
-          ' title="' + _esc(moreLabel) + '">⋯</button>' +
-        '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
-          '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopGroupAria', 'Group the list by')) + '</div>' +
-          menuRadio('data-hnp-shop-groupby', 'aisle', '🧺', _t('panel.hydrationNutrition.shopGroupAisles', 'Aisles'), grouped === 'aisle') +
-          menuRadio('data-hnp-shop-groupby', 'meal', '🍽️', _t('panel.hydrationNutrition.shopGroupMeals', 'By meal'), grouped === 'meal') +
-          '<div class="hnp-menu-sep" role="separator"></div>' +
-          '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
-          menuRadio('data-hnp-shop-layout', 'list', '\u2630', _t('panel.hydrationNutrition.shopViewList', 'List'), !grid) +
-          menuRadio('data-hnp-shop-layout', 'grid', '\u25A6', _t('panel.hydrationNutrition.shopViewGrid', 'Grid'), grid) +
-          '<div class="hnp-menu-sep" role="separator"></div>' +
-          menuAction('data-hnp-copy-list', '📋', _t('panel.hydrationNutrition.copyList', 'Copy list')) +
-          // The list's OWN doors — the hero ⋯ no longer carries a second copy
-          // (one subject per menu). Both files are CSV, so neither label says
-          // so: the format is a fact about the file, not the action. The icons
-          // are the meals menu's (tray out / tray in / printer), so the same
-          // verb draws the same mark on both surfaces.
-          menuAction('data-hnp-export-list', _svgIcon('svgExport', '⬇'), _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)')) +
-          // NO print here: the hero owns it (the sheet you take to the till is
-          // the frequent action). One print, one door — the row that used to sit
-          // in this menu was the SECOND print of the same list, and the hero's
-          // own button ran the CSV export under the print label, so the two
-          // surfaces disagreed about which file they wrote.
-          menuAction('data-hnp-shop-import', _svgIcon('svgImport', '⬆'), _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
-          (buy.length
-            ? '<div class="hnp-menu-sep" role="separator"></div>' +
-              menuAction('data-hnp-buy-all', '✓', _t('panel.hydrationNutrition.buyAll', 'Mark all bought'))
-            : '') +
-          (ownedCount
-            ? menuAction('data-hnp-reset-shop', '\u21BA', _t('panel.hydrationNutrition.shopReset', 'Start the list over'))
-            : '') +
-        '</div>' +
-      '</span>';
-    // The ⋯ CLOSES the progress line (user request: "move ⋯ to the right of
-    // class="hnp-progress-row""). The count is the list's summary, so the
-    // occasional actions — grouping, layout, copy/export/import, mark-all,
-    // start-over — belong at that line's right edge rather than in the card head
-    // beside the title, where they read as chrome for the whole card.
-    //
-    // The caption IS the bar's label, so the two share a line: the track takes
-    // the width the caption does not need, and the ⋯ takes the right edge.
-    var progress = total
-      ? '<div class="hnp-progress-row">' +
-          '<div class="hnp-progress' + haveTone + '" role="img" aria-label="' +
-            _esc(_t('panel.hydrationNutrition.shopProgressAria', '{got} of {total} items in your basket')
-              .replace('{got}', String(ownedCount)).replace('{total}', String(total))) + '">' +
-            '<span class="hnp-progress-fill" style="--hnp-pct:' + haveFill + '%"></span>' +
-          '</div>' +
-          '<div class="hnp-progress-meta">' +
-            '<span class="hnp-progress-pct">' + ownedCount + '<span class="hnp-progress-of"> / ' + total + '</span></span>' +
-            '<span class="hnp-progress-label">' + _esc(_t('panel.hydrationNutrition.shopProgressLabel', 'in your basket')) + '</span>' +
-          '</div>' +
-          shopMenu +
-        '</div>'
-      : '';
     /**
      * One item. On the LIST the icon + name is a TOGGLE for "I have this"
      * (tick it by tapping the item, not by aiming at a 30px pill at the far
@@ -6062,7 +6089,11 @@ function _packOpenHtml() {
           '</div>'
       : '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.pantryEmpty', 'Nothing here yet — tap an item under “To buy” and it moves here, off the list.')) + '</div>';
 
-    var body = progress +
+    // The progress line and the ⋯ are GONE from this card: both moved into the
+    // hero (user request: "improve the shopping list's hero … then reskin, redo,
+    // whatever you need"), which was already stating the same pair of counts. One
+    // measure, one door — the card is the list itself now.
+    var body =
       '<div class="hnp-shop-cols">' +
         columnHtml('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), '🛒', buy.length, buyBody) +
         columnHtml('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), '✅', have.length, haveBody) +
@@ -6694,7 +6725,12 @@ function _packOpenHtml() {
     // `_packBridge().addMealRow`, the door opens a panel), and this strip is
     // their only home now: dropping them with the seam would delete actions
     // that still work.
-    var seam = _gearSeam();
+    // The seam less the PLUGIN is the same surface: a bridge left over from a
+    // session whose gear manager is now off must not resurrect the pack's
+    // state, its switch or its door (user request: "if gear manager plugin is
+    // disable we don't show anything related to packing"). The fallback below
+    // already gates every pack affordance on `_packAvailable()`.
+    var seam = _packAvailable() ? _gearSeam() : null;
     if (!seam) {
       var noSeamActions = _packAllButtonHtml() + (_packAvailable() ? _packOpenHtml() : '');
       if (!noSeamActions) return '';
@@ -6733,10 +6769,18 @@ function _packOpenHtml() {
       .replace('{packed}', String(packed))
       .replace('{total}', String(total))
       .replace('{pct}', String(pct));
-    var packAllTxt = _t('panel.hydrationNutrition.gearPackAll', 'Pack all');
-    var unpackAllTxt = _t('panel.hydrationNutrition.gearUnpackAll', 'Unpack all');
-    var packAllTitle = _t('panel.hydrationNutrition.gearPackAllTitle', 'Pack all {n} remaining').replace('{n}', String(remaining));
-    var unpackAllTitle = _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Unpack all {n} packed').replace('{n}', String(packed));
+    // The two bulk writes are named for the STEP each one takes: the tick pair
+    // MARK the rows as packed (the pack's own `packAll`/`unpackAll`), while the
+    // meals write ADDS rows to the list (`_packAllButtonHtml`). They used to be
+    // "Pack all" and "Add all to pack", which read as the same action twice —
+    // and the second one made the reader think adding a meal was packing it
+    // (user request).
+    var packAllTxt = _t('panel.hydrationNutrition.gearPackAll', 'Mark all packed');
+    var unpackAllTxt = _t('panel.hydrationNutrition.gearUnpackAll', 'Mark all unpacked');
+    var packAllTitle = _t('panel.hydrationNutrition.gearPackAllTitle', 'Mark all {n} items still to pack')
+      .replace('{n}', String(remaining));
+    var unpackAllTitle = _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Mark all {n} packed items as unpacked')
+      .replace('{n}', String(packed));
     var emptyTitle = _t('panel.hydrationNutrition.gearEmptyTitle', 'Add gear in Edit Pack to pack a list first');
     // The CTA follows the TAB (user request: "the green CTA confirm gear packed
     // could be adapted to that tab. in this case Confirm meals or something like
@@ -6747,10 +6791,23 @@ function _packOpenHtml() {
     var confirmTxt = confirmed
       ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
       : (tab === 'plan'
-          ? _t('panel.hydrationNutrition.gearConfirmMeals', 'Confirm meals & pack ({packed}/{total})')
+          ? _t('panel.hydrationNutrition.gearConfirmMeals', 'Confirm meals & gear ({packed}/{total})')
           : _t('panel.hydrationNutrition.gearConfirm', 'Confirm gear packed ({packed}/{total})'))
           .replace('{packed}', String(packed))
           .replace('{total}', String(total));
+    // The pack's sync switch, read from its owner (`htfp_pack_mode`) through the
+    // bridge — never a copy here. No readable mode, no chip: this strip states
+    // facts, and a chip that cannot say which mode the list is in would be a
+    // badge with no question behind it.
+    var syncMode = _packMode();
+    var syncBridge = _packBridge();
+    var modeChip = syncMode
+      ? '<span class="hnp-gf-mode">'
+          + '<span class="hnp-plan-bar-label"><span class="hnp-plan-bar-ico" aria-hidden="true">🎒</span>'
+            + _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>'
+          + _packChipHtml(syncMode !== 'MANUAL', !!(syncBridge && typeof syncBridge.setPlanMode === 'function'))
+        + '</span>'
+      : '';
     // ── The strip is CONTEXT-AWARE: its state row measures the ACTIVE TAB ───
     // (user request: "shall the footer also be context aware? I think it
     // should"). One shape on all three tabs — icon, a sentence with the counts,
@@ -6812,18 +6869,30 @@ function _packOpenHtml() {
       + '<div class="hnp-gf-top">'
         + '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>'
         + (summary ? '<span class="hnp-gf-summary">' + _esc(summary) + '</span>' : '')
+        // The AUTO/MANUAL switch, moved here from the plan card's control bar
+        // (user request: "the Pack sync should be part of the gear foot … let's
+        // move it there"): `htfp_pack_mode` governs the CHECKLIST, this strip is
+        // the checklist's state on every tab, and the dashboard — which must
+        // show no pack at all — renders no strip, so nothing appears there by
+        // accident. The 🎒 names WHAT is being synced beside the bare chip
+        // (user request: "add the packgear icon so we know what it is about").
+        + modeChip
       + '</div>'
       + '<div class="hnp-gf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'
         + statePct + '" aria-label="' + _esc(stateMain) + '"><div class="hnp-gf-fill'
         + (tab === 'plan' && confirmed ? ' is-done' : (statePct > 0 ? '' : ' warn')) + '" style="width:' + statePct + '%"></div></div>'
       + '<div class="hnp-gf-actions">'
+        // A ✓ for "all packed" and a ☐ for "all unpacked": the two glyphs the
+        // rows themselves wear, so the bulk gesture is the drawn version of
+        // ticking one box — the import/export arrows that used to sit here
+        // promised a FILE, which is what made these read as a pack ⇄ list sync.
         + '<button type="button" class="hnp-gf-btn hnp-gf-btn--write" data-hnp-gear-pack-all'
           + (remaining > 0 ? ' title="' + _esc(packAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
-          + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgImport', '\u2B07') + '</span><span class="hnp-gf-btn-lbl">' + _esc(packAllTxt) + '</span>'
+          + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgCheck', '\u2713') + '</span><span class="hnp-gf-btn-lbl">' + _esc(packAllTxt) + '</span>'
           + '<span class="hnp-gf-badge" aria-hidden="true">' + remaining + '</span></button>'
         + '<button type="button" class="hnp-gf-btn hnp-gf-btn--reverse" data-hnp-gear-unpack-all'
           + (packed > 0 ? ' title="' + _esc(unpackAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
-          + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgExport', '\u2B06') + '</span><span class="hnp-gf-btn-lbl">' + _esc(unpackAllTxt) + '</span>'
+          + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(unpackAllTxt) + '</span>'
           + '<span class="hnp-gf-badge" aria-hidden="true">' + packed + '</span></button>'
         + sep
         // The two controls that were on the CARDS until now: the meals → pack
@@ -6837,7 +6906,7 @@ function _packOpenHtml() {
       + '<div class="hnp-gf-confirm-wrap">'
         + '<button type="button" class="hnp-gf-confirm' + (confirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
           + (confirmed ? 'true' : 'false') + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
-        + '<div class="hnp-gf-sub">' + _esc(_t('panel.hydrationNutrition.gearFootSub', 'Marks the pack ready and unlocks Start Trip.')) + '</div>'
+        + '<div class="hnp-gf-sub">' + _esc(_t('panel.hydrationNutrition.gearFootSub', 'Marks your gear list ready and unlocks Start Trip.')) + '</div>'
       + '</div>'
       + '</footer>';
   }

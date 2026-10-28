@@ -367,9 +367,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // about the card HEAD: no second toolbar ⋯ beside the hero's.
     await expect(page.locator('.hnp-card--plan .hnp-card-head [data-hnp-more-toggle]'),
       'the plan card HEAD carries no second ⋯').toHaveCount(0);
-    const heroMenuToggle = page.locator('.hnp-hero-more [data-hnp-more-toggle]');
+    // The PLAN hero's ⋯: the shop hero has one too now (the list's own door),
+    // so the locator names the tab it means.
+    const heroMenuToggle = page.locator('.hnp-hero[data-hnp-hero-tab="plan"] .hnp-hero-more [data-hnp-more-toggle]');
     await heroMenuToggle.click();
-    const heroMenu = page.locator('.hnp-hero-more [data-hnp-more-list]');
+    const heroMenu = page.locator('.hnp-hero[data-hnp-hero-tab="plan"] .hnp-hero-more [data-hnp-more-list]');
     await expect(heroMenu).toBeVisible();
     await expect(heroMenu.locator('[data-hnp-export-meals]')).toBeVisible();
     await expect(heroMenu.locator('[data-hnp-import-meals]')).toBeVisible();
@@ -1186,7 +1188,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // ── The shopping list: the ITEM is the tick target ────────────────────
     await page.locator('#hnp-tabbtn-shop').click();
     await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
-    await expect(page.locator('#hnp-tab-shop .hnp-progress'), 'the list states its progress').toBeVisible();
+    // The list's measure is the SHOP HERO's line now (user request: the card's
+    // progress row moved up), and the hero is a sibling of the tabpanel.
+    await expect(page.locator('.hnp [data-hnp-hero-tab="shop"] .hnp-shop-cart'),
+      'the list states its progress').toBeVisible();
 
     const shop = page.locator('#hnp-tab-shop .hnp-card--shop');
     const first = shop.locator('[data-hnp-shop-col="buy"] .hnp-shop-main').first();
@@ -1203,7 +1208,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       'the ticked item leaves the buy column').toHaveCount(0);
     await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-shop-col-n'),
       'the shelf column counts it').toHaveText('1');
-    const caption = await page.locator('#hnp-tab-shop .hnp-card--shop .hnp-progress-meta').innerText();
+    const caption = await page.locator('.hnp [data-hnp-hero-tab="shop"] .hnp-shop-cart-fig').innerText();
     expect(caption, 'the bar counts what is owned of the total').toMatch(/1\s*\/\s*2/);
     await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-row', { hasText: name }),
       'and it is on the “I have it” list').toHaveCount(1);
@@ -1270,12 +1275,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
   test('the hero ⋯ is the way back from a hidden meal, and the door to the files', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
-    const hero = page.locator('.hnp-hero-actions');
+    const hero = page.locator('.hnp-hero[data-hnp-hero-tab="plan"] .hnp-hero-actions');
 
     // Hide one RECOMMENDATION from its row menu — that is the one-way door the
     // hero's reset exists to open (an owned meal has Duplicate/Edit instead).
     const row = page.locator('#hnp-tab-plan [data-hnp-meal-row]')
-      .filter({ has: page.locator('.hnp-idea-suggested') }).first();
+      .filter({ has: page.locator('.hnp-row-wand') }).first();
     await row.locator('.hnp-more-toggle').click();
     await row.locator('[data-hnp-dismiss]').click();
     await expect(page.locator('.hnp-hidden-note')).toBeVisible();
@@ -1322,12 +1327,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    // The name element now also carries the origin tag ("Recommended" /
-    // "Mine"), so read the meal's own text and not the whole element's string.
+    // The name element also carries the row's origin marker — the ✨ wand for a
+    // suggestion, the word "Mine" for your own — so read the meal's own text and
+    // not the whole element's string.
     const en = await page.evaluate(() => ({
       title: document.querySelector('.hnp-hero-title').textContent,
       ideas: [...document.querySelectorAll('.hnp-idea-name')].map(
-        (el) => el.textContent.replace(/Recommended|Mine/g, '').trim()),
+        (el) => el.textContent.replace(/✨|Recommended|Mine/g, '').trim()),
     }));
     expect(en.title).toBe('Hydration & Nutrition');
     expect(en.ideas).toContain('Noodle soup, miso style');
@@ -1364,15 +1370,19 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const measure = async () => page.evaluate(() => {
       const panel = document.querySelector('[data-hnp-tabpanel="shop"]');
       const shop = panel.querySelector('.hnp-card--shop');
+      // The list's measure and its ⋯ are the HERO's now (user request: "move [the
+      // progress row] to the hero"), and the hero is a sibling of the tabpanel.
+      const hero = document.querySelector('[data-hnp-hero-tab="shop"]');
       const r = (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
       return {
         cards: panel.querySelectorAll('.hnp-card').length,
         pantry: !!panel.querySelector('.hnp-card--pantry'),
         shop: r(shop), panel: r(panel),
-        bar: r(shop.querySelector('.hnp-progress')),
-        cap: r(shop.querySelector('.hnp-progress-meta')),
+        bar: r(hero.querySelector('.hnp-hero-track')),
+        cap: r(hero.querySelector('.hnp-shop-cart-fig')),
+        cardBar: !!shop.querySelector('.hnp-progress'),
         cols: [...shop.querySelectorAll('.hnp-shop-col')].map(r),
-        more: r(shop.querySelector('[data-hnp-more-toggle]')),
+        more: r(hero.querySelector('[data-hnp-more-toggle]')),
         overflow: panel.scrollWidth - panel.clientWidth,
       };
     });
@@ -1386,10 +1396,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(wide.cols[0].right, 'side by side, not stacked')
       .toBeLessThanOrEqual(wide.cols[1].left);
     expect(Math.abs(wide.cols[0].top - wide.cols[1].top), 'tops aligned').toBeLessThanOrEqual(2);
-    expect(wide.more.top, 'the ⋯ sits in the card head, above the columns')
+    expect(wide.more.top, 'the ⋯ sits in the hero, above the columns')
       .toBeLessThan(wide.cols[0].top);
+    expect(wide.cardBar, 'and the card states no second measure of the same list').toBe(false);
     expect(Math.abs(wide.bar.top + wide.bar.h / 2 - (wide.cap.top + wide.cap.h / 2)),
-      'the bar and its caption share one line').toBeLessThanOrEqual(4);
+      'the bar and its count share one line').toBeLessThanOrEqual(4);
     expect(wide.overflow).toBeLessThanOrEqual(1);
 
     await page.setViewportSize({ width: 375, height: 800 });
@@ -1407,7 +1418,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
     await page.locator('[data-hnp-tab="shop"]').click();
-    const shop = page.locator('#hnp-tab-shop .hnp-card--shop');
+    // The list's one ⋯ lives in the SHOP HERO (its own sibling of the tabpanel).
+    const shop = page.locator('.hnp [data-hnp-hero-tab="shop"]');
     const toggle = shop.locator('[data-hnp-more-toggle]');
     await toggle.click();
     const menu = shop.locator('[data-hnp-more-list]');
@@ -1505,7 +1517,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     await tp.locator('#hnp-tabbtn-shop').click();
     await tp.waitForSelector('#hnp-tab-shop .hnp-card--shop');
-    for (const sel of ['#hnp-tab-shop .hnp-shop-main', '#hnp-tab-shop .hnp-card--shop [data-hnp-more-toggle]']) {
+    for (const sel of ['#hnp-tab-shop .hnp-shop-main', '.hnp [data-hnp-hero-tab="shop"] [data-hnp-more-toggle]']) {
       const h = await heightOf(sel);
       expect(h, sel + ' exists').not.toBeNull();
       expect(h, sel + ' takes the thumb floor').toBeGreaterThanOrEqual(43.5);

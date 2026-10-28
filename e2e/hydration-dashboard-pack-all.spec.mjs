@@ -93,7 +93,9 @@ test.describe('Hydration & Nutrition: the dashboard planner packs the day', () =
 
     const packAll = page.locator('[data-hnp-pack-all]');
     await expect(packAll, 'the footer offers the bulk action once there are picks').toHaveCount(1);
-    await expect(packAll).toContainText('Add all to pack');
+    // "to gear list", never "to pack": this press writes ROWS, it does not
+    // tick them (user report: the two bulk controls read as one action twice).
+    await expect(packAll).toContainText(/Add .* to gear list/);
     await packAll.click();
 
     const written = await page.evaluate(() => {
@@ -107,7 +109,9 @@ test.describe('Hydration & Nutrition: the dashboard planner packs the day', () =
     expect(written, 'and so did the plan\u2019s carried rows').toEqual(
       expect.arrayContaining([expect.stringMatching(/^Water Carry /), expect.stringMatching(/^Electrolyte Tabs|^Food Rations /)]),
     );
-    // The label states the result, so the press cannot look inert.
-    await expect(page.locator('[data-hnp-pack-all]')).toContainText('All in your pack');
+    // The press cannot look inert: with every row on the list the control retires
+    // (it used to stay behind and say "All in your pack" — a button whose only
+    // possible action is to add nothing, which is what read as redundancy).
+    await expect(page.locator('[data-hnp-pack-all]')).toHaveCount(0);
   });
 });
