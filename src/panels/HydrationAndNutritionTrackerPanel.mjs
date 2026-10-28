@@ -2960,7 +2960,9 @@
       var meal = _mealById(ids[j]);
       if (!meal) continue;
       var mn = String(_mealDisplayName(meal));
-      if (!seen[mn]) { seen[mn] = true; items.push({ name: mn, icon: meal.icon || '', isMeal: true }); }
+      // The id rides along: the row's action buttons resolve the meal (its method,
+      // its recipe) from the store, and two meals may share a display name.
+      if (!seen[mn]) { seen[mn] = true; items.push({ name: mn, icon: meal.icon || '', isMeal: true, id: String(ids[j]) }); }
     }
     return items;
   }
@@ -3053,6 +3055,35 @@
         ? _t('panel.hydrationNutrition.consumeUnmarkAria', 'Mark {item} as not consumed today').replace('{item}', name)
         : _t('panel.hydrationNutrition.consumeAria', 'Mark {item} consumed today').replace('{item}', name);
       var detailLabel = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name);
+      // Every row is a door to what the row IS (user request: "we need a way to
+      // see the item details and the cooking step by step directly. maybe add a
+      // couple of buttons in that row"). A MEAL opens its recipe, gets a second
+      // button that lands on the step-by-step view, and only when the meal HAS a
+      // method; a PACK row (water, electrolytes, the animal's) has no recipe, so
+      // its one button shows the row in the gear pack, where its amount lives.
+      var rowActs = '';
+      if (item.isMeal) {
+        var mealObj = _mealById(String(item.id || '')) || null;
+        var hasSteps = false;
+        try {
+          hasSteps = !!(mealObj && ((_mealIngredients(mealObj) || []).length
+            || (_mealMethod(mealObj) || []).length));
+        } catch (_) { hasSteps = false; }
+        var stepsLabel = _t('panel.hydrationNutrition.consumeStepsAria', 'Show the step-by-step for {name}').replace('{name}', name);
+        rowActs = '<button type="button" class="hnp-consume-detail" data-hnp-consume-meal="' + _esc(name) + '"' +
+            ' aria-label="' + _esc(detailLabel) + '" title="' + _esc(detailLabel) + '">' +
+            '<span aria-hidden="true">›</span></button>' +
+          (hasSteps
+            ? '<button type="button" class="hnp-consume-steps" data-hnp-consume-cook="' + _esc(name) + '"' +
+                ' aria-label="' + _esc(stepsLabel) + '" title="' + _esc(stepsLabel) + '">' +
+                '<span aria-hidden="true">👣</span></button>'
+            : '');
+      } else {
+        var packLabel = _t('panel.hydrationNutrition.consumePackAria', 'Show {name} in the gear pack').replace('{name}', name);
+        rowActs = '<button type="button" class="hnp-consume-detail" data-hnp-consume-pack="' + _esc(name) + '"' +
+            ' aria-label="' + _esc(packLabel) + '" title="' + _esc(packLabel) + '">' +
+            '<span aria-hidden="true">🎒</span></button>';
+      }
       lis += '<li class="hnp-consumption-item' + (pressed ? ' is-done' : '') + '" data-hnp-consume-item="' + _esc(name) + '">' +
         '<button type="button" class="hnp-consumption-toggle" ' +
         'data-hnp-consume="item:' + _esc(name) + '" aria-pressed="' + (pressed ? 'true' : 'false') + '"' +
@@ -3062,11 +3093,7 @@
         '<span class="hnp-consume-label">' + _esc(name) + '</span>' +
         '</button>' +
         (pressed ? '<span class="hnp-consume-state">' + _esc(doneLabel) + '</span>' : '') +
-        (item.isMeal
-          ? '<button type="button" class="hnp-consume-detail" data-hnp-consume-meal="' + _esc(name) + '"' +
-              ' aria-label="' + _esc(detailLabel) + '" title="' + _esc(detailLabel) + '">' +
-              '<span aria-hidden="true">›</span></button>'
-          : '') +
+        rowActs +
         '</li>';
     }
     return lis;
@@ -8454,14 +8481,43 @@ function _packOpenHtml() {
           { packed: true });
         return;
       }
-      // ── Consumption: tap a meal emoji to open its detail ───────────────────
+      // ── Consumption: a row's own doors ─────────────────────────────────────
+      // A meal row carries two: the recipe (›) and the step-by-step (👣). Each
+      // sets the view it promises BEFORE opening, so the pane never lands on the
+      // reading the user did not press (the view is remembered across meals).
+      var cookTap = target.closest('[data-hnp-consume-cook]');
+      if (cookTap) {
+        var cookMealName = cookTap.getAttribute('data-hnp-consume-cook');
+        if (cookMealName) {
+          _detailView = 'cook';
+          _openMealDetailByName(cookMealName);
+          return;
+        }
+      }
       var mealTap = target.closest('[data-hnp-consume-meal]');
       if (mealTap) {
         var mealName = mealTap.getAttribute('data-hnp-consume-meal');
         if (mealName) {
+          _detailView = 'view';
           _openMealDetailByName(mealName);
           return;
         }
+      }
+      // A pack row has no recipe: its door is the gear pack, where the amount
+      // the engine derived for this trip is the row the walker can adjust/pack.
+      var packTap = target.closest('[data-hnp-consume-pack]');
+      if (packTap) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function'
+            && window.globalShowPanel('gear-checklist', { tool: true, opener: packTap })) return;
+        } catch (_) { /* fall through to the toast */ }
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          try {
+            window.globalShowToast(_t('panel.hydrationNutrition.consumePackToast', 'Gear pack'),
+              _t('panel.hydrationNutrition.consumePackToastSub', 'Open the Gear Pack from the sidebar to see this row.'));
+          } catch (_) { /* no toast seam */ }
+        }
+        return;
       }
       // ── Consumption: the WHOLE DAY in one tap ────────────────────────────
       // The hero's Mark all / Clear all (user request: "we need a mark them

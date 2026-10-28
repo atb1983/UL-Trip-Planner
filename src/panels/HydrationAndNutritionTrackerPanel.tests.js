@@ -6382,6 +6382,74 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and it never touches another group');
   });
 
+  // ── Every consumption row is a door to what it IS ────────────────────────
+  tester.group('consumption rows open the item they name', (t) => {
+    // User request: "we need a way to see the item details and the cooking step
+    // by step directly. maybe add a couple of buttons in that row". Before this,
+    // only a MEAL had a door (the ›), and there was no way to reach the
+    // step-by-step from the day at all — the two readings of a meal live in the
+    // detail pane, one toggle deep.
+    const ROWS = [
+      { name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, _hydKey: 'water', weightType: 'consumable' },
+    ];
+    const storage = withTrip();
+    const shown = [];
+    const load = (inspector) => loadPanel({
+      storage: Object.assign({}, storage),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), {
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        globalIsPluginEnabled() { return true; },
+        globalRightInspector: inspector,
+        globalShowPanel(id) { shown.push(id); return true; },
+      },
+    });
+    const inspector = mkInspector();
+
+    const run1 = load(inspector);
+    const slot1 = mkSlot();
+    run1.api.mount(slot1);
+    const card1 = shopCardOf(run1.api) && run1.api.getContent();
+    t.assert(card1.indexOf('data-hnp-consume-meal="Oats &amp; nuts"') !== -1
+      && card1.indexOf('data-hnp-consume-cook="Oats &amp; nuts"') !== -1,
+      'a meal row carries BOTH doors: the recipe and the step-by-step');
+    t.assert(card1.indexOf('data-hnp-consume-pack="Water Carry 0.4L"') !== -1,
+      'a pack row carries its own door (there is no recipe to show for water)');
+    t.assert(card1.indexOf('data-hnp-consume-cook="Water Carry 0.4L"') === -1,
+      'and it does not offer a cooking walkthrough it cannot have');
+    t.assert(/aria-label="Show the step-by-step for Oats &amp; nuts"/.test(card1),
+      'the walkthrough door has its own accessible name');
+
+    // The pack row's door is the gear pack, where the amount the engine derived
+    // for this trip is the row the walker can adjust.
+    clickAttr(slot1, '[data-hnp-consume-pack]', 'data-hnp-consume-pack', 'Water Carry 0.4L');
+    t.assert(shown[0] === 'gear-checklist',
+      'pressing a pack row\u2019s door opens the gear pack (got ' + JSON.stringify(shown) + ')');
+
+    // A meal's walkthrough door lands on the WALKTHROUGH, not on whatever view
+    // the pane was left in (the view is remembered across meals).
+    clickAttr(slot1, '[data-hnp-consume-cook]', 'data-hnp-consume-cook', 'Oats & nuts');
+    const cookHtml = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+    t.assert(/data-hnp-detail-view="cook" aria-pressed="true"/.test(cookHtml),
+      'the walkthrough door opens the pane already in step-by-step mode');
+
+    // …and the recipe door lands on the RECIPE. Read from a fresh instance (its
+    // own inspector, so nothing is already open): the view is remembered across
+    // meals, and the door must state the reading it promises rather than inherit
+    // whichever one the last pane was left on.
+    const freshInspector = mkInspector();
+    const run2 = load(freshInspector);
+    const slot2 = mkSlot();
+    run2.api.mount(slot2);
+    clickAttr(slot2, '[data-hnp-consume-meal]', 'data-hnp-consume-meal', 'Oats & nuts');
+    const recipeHtml = (freshInspector.opened[0] && freshInspector.opened[0].opts.props.html) || '';
+    t.assert(/data-hnp-detail-view="view" aria-pressed="true"/.test(recipeHtml),
+      'the recipe door opens the pane on the recipe');
+  });
+
   // ── A remount replaces the wiring, it does not stack it ──────────────────
   tester.group('a remount replaces the panel’s wiring instead of stacking it', (t) => {
     // `refresh` IS `mount`, and the shell calls it on a live slot. A second bind
@@ -7185,6 +7253,23 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and each mode styles its guidance body as a card, in that mode tint');
     t.assert(!cookCss.includes('hnp-details-guidance--empty'),
       'with no empty-placeholder style left behind for a block that is never empty');
+    // The switch between the two readings is the way into the walkthrough — the
+    // whole cooking flow lives behind its second tab — so it is a full-width
+    // two-tab control with an equal split, a real floor, and its own tint per
+    // mode (user request: "make this more visually appealing as it is easy to
+    // miss. this is an important feature, especially the cooking mode").
+    const segRule = (cookCss.match(/\.hnp-cook-seg\{[^}]*\}/) || [''])[0];
+    const segBtnRule = (cookCss.match(/\.hnp-cook-seg \.hnp-seg-btn\{[^}]*\}/) || [''])[0];
+    const segCookRule = (cookCss.match(/\.hnp-cook-seg \.hnp-seg-btn\[data-hnp-detail-view="cook"\]\.is-active\{[^}]*\}/) || [''])[0];
+    t.assert(/align-self:stretch/.test(segRule) && /display:flex/.test(segRule),
+      'the cook switch spans the pane instead of hugging its two labels (got ' + segRule + ')');
+    t.assert(/flex:1 1 0/.test(segBtnRule) && /min-height:34px/.test(segBtnRule),
+      'its halves split the width evenly with a real tap floor (got ' + segBtnRule + ')');
+    t.assert(/min-height:44px/.test(cookCss.slice(cookCss.indexOf('@media (pointer:coarse)'))) === false
+      || /\.hnp-cook-seg \.hnp-seg-btn\{min-height:44px\}/.test(cookCss),
+      'and a finger gets the 44px floor');
+    t.assert(/linear-gradient/.test(segCookRule) && /251,191,36/.test(segCookRule),
+      'the active walkthrough tab is filled in the cook mode\u2019s amber, so the mode is never missed');
   });
 
   // == The Meals tab measures each meal time, like the consumption lanes =====
