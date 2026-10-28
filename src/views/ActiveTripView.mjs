@@ -14401,6 +14401,41 @@ function atReviewHazards() {
   }
   // Starting is only an ACTION while the trip is pre-deploy.
   var _canStartNow = String(cs.tripState || 'pre-deploy') === 'pre-deploy';
+  // ── Which action LEADS ────────────────────────────────────────────────
+  // Both paths acknowledge on the way out (finishReview — the same write), so
+  // the only question is which one is the primary: right-most, in the success
+  // ramp, with the other riding beside it in neutral.
+  //
+  //   HIGH hazard + pre-deploy → going anyway IS the bold statement the reader
+  //   came to make, so it leads (previous request: "the Start trip anyway
+  //   should be green").
+  //
+  //   Caution-only (MED) list → there is nothing to go "anyway" past: the list
+  //   is a caution and the reader's action is to read it and carry on. The
+  //   accept button leads in green and "Start trip anyway" steps aside as the
+  //   neutral extra (user request: "in this case, acknowledge and continue
+  //   should be green").
+  //
+  // A started trip has nothing to start (the button would be a dead press), so
+  // there the accept label is the only action and it keeps the amber default.
+  var _startLeads = _canStartNow && _hasHigh;
+  var _startOffered = _canStartNow;
+  var _startLabel = _atT('at.score.dialog.startAnyway', 'Start trip anyway');
+  // Acknowledge, then do what the label promised: take the reader to the
+  // surface it names (meals first, then the pack — `_openReviewPanel`).
+  function _acknowledgeAndReview() {
+    finishReview();
+    _openReviewPanel();
+  }
+  // Acknowledge, then run the ONE start transition, so every other gate still
+  // applies (trip already active → nothing happens; pack still unconfirmed →
+  // the soft gear caution still asks).
+  function _acknowledgeAndStart() {
+    finishReview();
+    try {
+      if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
+    } catch (_) { /* best-effort — the acknowledgement already landed */ }
+  }
 
   var shown = atShowConfirmDialog({
     // Tone follows the WORST hazard actually listed, not a hard-coded
@@ -14418,44 +14453,19 @@ function atReviewHazards() {
     // The dialog closes from its ✕ (top-right), not from a Cancel button in the
     // action row (user request): the row is the CHOICE, and "leave" is chrome.
     closeOnly: true,
-    // ACTION ORDER (user request: "swap the Start trip anyway and Acknowledge &
-    // Review Meals buttons … the Start trip anyway should be green"): the
-    // right-most, primary action is now the one that STARTS, painted in the
-    // success ramp, and the review route sits beside it as the secondary.
-    // Both paths acknowledge on the way out (finishReview — the same write),
-    // so neither is a way to skip the acknowledgement.
-    //
-    // Start is only offered while the trip is pre-deploy: a started trip has
-    // nothing to start, and the button must never be a dead press. Without it,
-    // the review label is the primary action again.
-    confirmLabel: _canStartNow
-      ? _atT('at.score.dialog.startAnyway', 'Start trip anyway')
-      : _acceptLabel,
+    // The leading action (`_startLeads`, see above): green, right-most. The
+    // accept label names the NEXT step — with the gear row in the list it reads
+    // "Acknowledge & Review Gear", so it must acknowledge AND take the user to
+    // the gear checklist (the route the footer Review gear pill and the hero
+    // Gear chip use); without it the generic "Acknowledge & Continue" keeps the
+    // plain acknowledge.
+    confirmLabel: _startLeads ? _startLabel : _acceptLabel,
     confirmTone: _canStartNow ? 'positive' : null,
-    // The accept label names the NEXT step: with the gear row in the list it
-    // reads "Acknowledge & Review Gear", so it must acknowledge AND take the
-    // user to the gear checklist (the same route the footer Review gear pill
-    // and the hero Gear chip use). Without the gear row the generic
-    // "Acknowledge & Continue" keeps the plain acknowledge.
-    extraLabel: _canStartNow ? _acceptLabel : null,
+    extraLabel: _startOffered ? (_startLeads ? _acceptLabel : _startLabel) : null,
     extraTone: 'neutral',
     type: _hasHigh ? 'danger' : 'warning',
-    onConfirm: function () {
-      finishReview();
-      if (!_canStartNow) { _openReviewPanel(); return; }
-      // The review is a gate, not a trap: a user who has read the hazards and
-      // decided to go leaves through the primary action, which runs the ONE
-      // start transition (`globalDeployMission`) and so inherits every other
-      // gate it must (trip already active → nothing happens; pack still
-      // unconfirmed → the soft gear caution still asks).
-      try {
-        if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
-      } catch (_) { /* best-effort — the acknowledgement already landed */ }
-    },
-    onExtra: function () {
-      finishReview();
-      _openReviewPanel();
-    }
+    onConfirm: _startLeads ? _acknowledgeAndStart : _acknowledgeAndReview,
+    onExtra: _startLeads ? _acknowledgeAndReview : _acknowledgeAndStart
   });
   if (shown) return;
   if (typeof window.globalShowToast === 'function') {
