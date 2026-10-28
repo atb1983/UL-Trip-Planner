@@ -49,6 +49,25 @@
 //                  in Preferences + how to categorize
 //     requires   — array of plugin IDs that must be effectively enabled
 //                  for this plugin's surfaces to be available
+//     offlineCapability — 'offline-ready' | 'cached-readonly' | 'queued-edits' |
+//                  'connection-required' | 'demo' — what the extension can do
+//                  with no signal, shown as the capability badge in Preferences
+//                  (validated by scripts/build-plugin-catalog.mjs and shipped on
+//                  the catalogue entry, so the panel reads this instead of
+//                  guessing from an id list). DECLARE IT FOR EVERY PLUGIN:
+//                    offline-ready      — its surfaces read on-device state
+//                                         (stores, the trip draft, the trip's
+//                                         local records, the SW tile cache)
+//                                         and its writes queue offline
+//                    cached-readonly    — its job needs a provider answer; the
+//                                         last fetched copy still renders
+//                    queued-edits       — offline you can still edit, and the
+//                                         edits upload when the link returns
+//                    connection-required— the connection IS the surface
+//                                         (diagnostics), or nothing is on device
+//                    demo               — the plugin's own demo payload
+//                  `Adventure Team` is cached-readonly on purpose: the roster is
+//                  server data even though the panel renders a cached copy.
 //     surfaces:
 //       sidebar      — array of { mode: 'dashboard'|'designing'|'deployed', tab: string, label: string }
 //       widget       — array of { slot: string, span: number, tint: string }
@@ -142,6 +161,7 @@
 
   {
     id: 'statusBar',
+    offlineCapability: 'offline-ready',
     tier: 'system',
     category: 'System',
     label: 'Status Bar',
@@ -167,6 +187,7 @@
 
   {
     id: 'ultralight',
+    offlineCapability: 'offline-ready',
     tier: 'system',
     category: 'System',
     label: 'Ultralight Loadout Toggle',
@@ -199,6 +220,7 @@
 
   {
     id: 'tripDialer',
+    offlineCapability: 'offline-ready',
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Trip Dialer',
@@ -240,6 +262,7 @@
 
   {
     id: 'calendar',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Calendar',
@@ -287,6 +310,7 @@
 
   {
     id: 'weather',
+    offlineCapability: 'cached-readonly',
     tier: 'basic',
     category: 'Meteorology',
     label: 'Detailed Forecast',
@@ -361,6 +385,7 @@
   // value, and `weather` owns the base `sky`.
   {
     id: 'hydrationNutrition',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Hydration & Nutrition',
@@ -410,6 +435,7 @@
 
   {
     id: 'pitch',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Meteorology',
     label: 'Pitch Guide',
@@ -445,6 +471,7 @@
 
   {
     id: 'celestial',
+    offlineCapability: 'cached-readonly',
     tier: 'pro',
     category: 'Astronomy',
     label: 'Celestial Outlook',
@@ -483,6 +510,7 @@
 
   {
     id: 'lunar',
+    offlineCapability: 'cached-readonly',
     tier: 'pro',
     category: 'Astronomy',
     label: 'Lunar Forecast',
@@ -512,6 +540,7 @@
 
   {
     id: 'sky',
+    offlineCapability: 'cached-readonly',
     tier: 'pro',
     category: 'Astronomy',
     label: 'Sky Map',
@@ -544,6 +573,7 @@
 
   {
     id: 'locations',
+    offlineCapability: 'cached-readonly',
     tier: 'pro',
     category: 'Location Services',
     label: 'Favourite Locations',
@@ -573,6 +603,7 @@
     // the Inspiration Card dashboard widget, and its config panel — split
     // from `locations` so each product surface is gated by one toggle.
     id: 'discovery',
+    offlineCapability: 'cached-readonly',
     tier: 'pro',
     category: 'Location Services',
     label: 'Discovery',
@@ -605,6 +636,7 @@
 
   {
     id: 'map',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Map',
     label: 'In-App Map',
@@ -679,6 +711,7 @@
     // (PR: single toggle owns all gear surfaces — closet, optimizer, checklist,
     // pack weight, and their inspector panels).
     id: 'gearManager',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Gear Manager',
@@ -718,6 +751,7 @@
 
   {
     id: 'mock',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Scenario Mocking',
@@ -748,6 +782,7 @@
 
   {
     id: 'insights',
+    offlineCapability: 'offline-ready',
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Trip Insights',
@@ -854,6 +889,7 @@
     // PANEL_ICON_SVG / WIDGET_ICON_SVG, so every Travel Helper surface falls
     // through to this icon. The Travel Tips plugin keeps the lightbulb asset.
     id: 'travelHelper',
+    offlineCapability: 'offline-ready',
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Travel Helper',
@@ -924,6 +960,7 @@
 
   {
     id: 'adventureTeam',
+    offlineCapability: 'cached-readonly',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Adventure Team',
@@ -950,6 +987,7 @@
 
   {
     id: 'activities',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Activities Customisation',
@@ -985,6 +1023,7 @@
 
   {
     id: 'lifetime',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Stats',
@@ -1027,6 +1066,7 @@
 
   {
     id: 'achievements',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Achievements',
@@ -1055,6 +1095,7 @@
 
   {
     id: 'history',
+    offlineCapability: 'offline-ready',
     tier: 'basic',
     category: 'Settings',
     label: 'Trip & Search History',
@@ -1086,6 +1127,7 @@
 
   {
     id: 'journal',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Trip Journal',
@@ -1118,6 +1160,7 @@
 
   {
     id: 'network',
+    offlineCapability: 'connection-required',
     tier: 'pro',
     category: 'Settings',
     label: 'Network Control',
@@ -1145,6 +1188,7 @@
 
   {
     id: 'notifications',
+    offlineCapability: 'offline-ready',
     tier: 'pro',
     category: 'Settings',
     label: 'Notifications',
@@ -1183,6 +1227,7 @@
 
   {
     id: 'sponsorslideshow',
+    offlineCapability: 'connection-required',
     tier: 'basic',
     category: 'Planning Utilities',
     label: 'Sponsor Slideshow',
