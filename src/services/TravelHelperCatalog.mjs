@@ -1074,6 +1074,76 @@ var HELPER_ITEMS = [
     ],
     escalate: { sos: true, note: { en: 'SOS if blood, dehydration, or >24h.', es: 'SOS si sangre, deshidratación.' } }
   },
+  // ── Poisoning, collapse and the caterpillar (user request 2026-10: "if I'm
+  //    bringing a pet companion I'm expecting to see some Pet triage as well …
+  //    food poisoning, stroke etc. pine processionary caterpillar season").
+  //    The dog branch had vomiting/diarrhoea/paw/tick, i.e. the visible-injuries
+  //    half; these three are the ones a walker cannot see coming and cannot
+  //    improvise: what the dog ate, the collapse that follows heat, and the pine
+  //    processionary — a Mediterranean spring hazard whose hairs blow in the wind
+  //    and hit a dog at nose height.
+  {
+    id: 'advice-animal-dog-poisoning',
+    category: 'animal',
+    priority: 15,
+    title: { en: 'Dog Ate Something Toxic', es: 'El perro comió algo tóxico' },
+    emoji: '☠️',
+    applies: { dogComing: true },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'poison', 'food'],
+    summary: { en: 'Chocolate, grapes, xylitol, mouldy food — minutes matter.', es: 'Chocolate, uvas, xilitol, comida mohosa: los minutos cuentan.' },
+    steps: [
+      { en: 'Work out WHAT and WHEN, and how much: chocolate, raisins or grapes, xylitol gum, antifreeze, mouldy food, mushrooms.', es: 'Averigua QUÉ y CUÁNDO, y cuánto: chocolate, uvas o pasas, chicle con xilitol, anticongelante, comida mohosa, setas.' },
+      { en: 'Do NOT make the dog vomit unless a vet tells you to — it burns on the way back up and is wrong for corrosives and sharp objects.', es: 'NO provoques el vómito salvo que lo indique un veterinario: quema al volver y está contraindicado con corrosivos y objetos afilados.' },
+      { en: 'Take the wrapper, the plant or a photo, and write down the time — the vet needs the dose, not the worry.', es: 'Lleva el envoltorio, la planta o una foto, y apunta la hora: el veterinario necesita la dosis.' },
+      { en: 'Small sips of water, keep the dog calm and warm, and walk out towards a road or a vet now — do not wait for symptoms.', es: 'Sorbos de agua, mantén al perro calmado y abrigado, y sal hacia una carretera o un veterinario ya: no esperes a los síntomas.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if seizures, collapse, pale gums, or the dog cannot stand.', es: 'SOS si convulsiones, colapso, encías pálidas o no se mantiene en pie.' } }
+  },
+  {
+    // Heat STROKE, not the heat EXHAUSTION record above: exhaustion is "panting
+    // hard, needs shade", this is "the body has lost the argument". Different
+    // steps, and the only one of the two where cooling is a countdown.
+    id: 'advice-animal-dog-heatstroke',
+    category: 'heat',
+    priority: 10,
+    title: { en: 'Dog Heat Stroke', es: 'Golpe de calor en el perro' },
+    emoji: '\uD83D\uDD25',
+    applies: { dogComing: true },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'heat', 'water'],
+    summary: { en: 'Collapsing, roaring breath, thick drool — cool and carry.', es: 'Se derrumba, respira ruidoso, babea espeso: enfría y carga.' },
+    steps: [
+      { en: 'Shade, now. Pour cool (not ice-cold) water over the belly, armpits, paws and neck; keep air moving over the dog.', es: 'Sombra, ya. Echa agua fresca (no helada) en vientre, axilas, patas y cuello; mantén aire en movimiento.' },
+      { en: 'Offer small sips only — a dog that gulps a bowl will vomit it back and lose the water it needed.', es: 'Solo sorbos pequeños: si bebe de golpe, lo devuelve y pierde el agua que necesitaba.' },
+      { en: 'Check the gums: pink is workable, brick-red or grey means the cooling is not winning.', es: 'Revisa las encías: rosas es aceptable; rojo ladrillo o grises significan que el enfriado no gana.' },
+      { en: 'Carry the dog out rather than walking it — exertion is what raised the heat in the first place.', es: 'Carga al perro en vez de caminar: el esfuerzo es lo que subió la temperatura.' },
+      { en: 'Keep cooling on the way and go to a vet even if it seems to recover: the internal damage shows up hours later.', es: 'Sigue enfriando de camino y ve al veterinario aunque parezca recuperarse: el daño interno aparece horas después.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if the dog collapses, has a seizure, or its breathing turns noisy and shallow.', es: 'SOS si se derrumba, convulsiona o la respiración se vuelve ruidosa y superficial.' } }
+  },
+  {
+    // The pine (and oak) processionary caterpillar: a spring hazard in Spain and
+    // the Mediterranean, dangerous by CONTACT — the hairs are airborne and a dog
+    // meets them nose-first. Kept ungated on temperature: the nests are out in
+    // February, before anyone thinks of the trip as warm.
+    id: 'advice-animal-caterpillar',
+    category: 'animal',
+    priority: 12,
+    title: { en: 'Processionary Caterpillar Contact', es: 'Contacto con la procesionaria' },
+    emoji: '\uD83D\uDC1B',
+    applies: { dogComing: true },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'poison', 'season', 'insects'],
+    summary: { en: 'Nose or tongue in a caterpillar line — this is an emergency.', es: 'Hocico o lengua en una procesión: es una emergencia.' },
+    steps: [
+      { en: 'Get the dog away from the line and off the ground under the pines: the hairs blow in the wind and sit at nose height.', es: 'Aleja al perro de la procesión y de la zona bajo los pinos: los pelos vuelan con el viento y quedan a la altura del hocico.' },
+      { en: 'Do not rub the muzzle and do not use bare hands — the hairs break off and keep releasing toxin.', es: 'No frotes el hocico ni uses las manos desnudas: los pelos se rompen y siguen liberando toxina.' },
+      { en: 'Rinse the mouth, nose and eyes with plenty of water (bottle or syringe, no rubbing) and stop the dog licking itself.', es: 'Aclara boca, hocico y ojos con abundante agua (botella o jeringa, sin frotar) y evita que se lama.' },
+      { en: 'Go to a vet now and say "processionary": the tongue swells within minutes and can close the airway.', es: 'Ve al veterinario ya y di «procesionaria»: la lengua se hincha en minutos y puede cerrar la vía aérea.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if the tongue or muzzle is swelling, or breathing turns noisy.', es: 'SOS si se hinchan lengua u hocico, o la respiración se vuelve ruidosa.' } }
+  },
   {
     id: 'advice-animal-dog-separated',
     category: 'animal',
@@ -5582,6 +5652,22 @@ var HELPER_TRIAGE = [
       // a human-navigation record would be an answer about the wrong animal.
       { id: 'separated', records: ['advice-animal-dog-separated'] },
       { id: 'hot', records: ['advice-animal-dog-heat'] },
+      // The three the visible-injury branch could not answer (user request
+      // 2026-10): what the dog ATE, the collapse that follows the heat, and the
+      // processionary contact. `poisoned` leads with the poisoning record and
+      // carries the caterpillar beside it — a dog that has been in a pine line
+      // has, technically, eaten something toxic.
+      // No `advice-animal-dog-vomit` in this leaf: it is on the trip's own list
+      // whenever a dog is coming, so naming it made `triageMatch` answer from the
+      // trip and short-circuit the catalogue — "my dog ate chocolate" came back
+      // with the general vomiting card. The poisoning record covers the vomiting.
+      { id: 'poisoned', records: ['advice-animal-dog-poisoning', 'advice-animal-caterpillar'] },
+      { id: 'caterpillar', records: ['advice-animal-caterpillar', 'advice-animal-dog-poisoning'] },
+      // PET records only — `advice-emergency-sos` must NOT appear here: it is on
+      // every trip's list, so naming it would make this whole location answerable
+      // on a trip with no pet (the dead-end button the branch was built to
+      // avoid). The heat-stroke record carries its own SOS escalation.
+      { id: 'collapse', records: ['advice-animal-dog-heatstroke', 'advice-animal-dog-heat'] },
       // Everything about the pet that is not an emergency: trail manners, the
       // paws on rough ground, where it sleeps and the cold night beside it.
       {
@@ -5903,6 +5989,9 @@ var HELPER_TRIAGE_SYMPTOM_EMOJI = {
   'companionPet/separated': '🔍',
   'companionPet/hot': '🥵',
   'companionPet/paws': '🐾',
+  'companionPet/poisoned': '☠️',
+  'companionPet/caterpillar': '🐛',
+  'companionPet/collapse': '🚨',
 
   'camp/leak': '💧',
   'camp/pole': '🪵',

@@ -476,6 +476,48 @@
 .tvh-card--digest .tvh-emoji { font-size: 17px; }
 .tvh-card--digest .tvh-title { margin-bottom: 0; }
 .tvh-card--digest .tvh-summary { margin-bottom: 0; }
+/* The row's own door (user request: "make this tappable so it goes directly to
+   the issue so we can treat them quickly"). It is a real BUTTON over the glyph,
+   title and summary — the kit action and the ⋯ menu stay siblings, so nothing is
+   nested inside another control — and its negative margin pads the hit area back
+   out over the card's own padding instead of shrinking the target to the text. */
+.tvh-digest-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: -6px -4px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.tvh-digest-main:hover { background: rgba(56, 189, 248, 0.08); }
+.tvh-digest-main:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
+/* The row a digest press landed on. It is the one card in a list of dozens, so it
+   states itself: a cyan edge, a wash and a ring that contracts as the smooth
+   scroll settles. Reduced motion keeps the mark and drops the pulse. */
+.tvh-card--target {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+  animation: tvh-target-in 0.9s ease 1;
+}
+.tvh-card--target:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+@keyframes tvh-target-in {
+  from { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
+  to { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvh-card--target { animation: none; }
+  .tvh-digest-main { transition: none; }
+}
 
 /* The line naming what the FULL sheet is holding. A count, not a control: the
    Open Full CTA below it is the way there (and the dashboard card uses the
