@@ -2436,9 +2436,19 @@ function _atHomeNameFor(lat, lon) {
   return '';
 }
 
+// The HARD-EFFORT bucket: the guide's middle tier 'high' (cycle) and the
+// promoted top tier 'veryHigh' (run) share every rule that asks "is this a
+// hard trip?" — the heat/cold ladders, the intensity deduction, and the
+// advisories' severity. Asking `intensity === 'high'` alone silently dropped a
+// run to the mod constants (a run was getting a hike's wind and temperature),
+// which is why every hard-effort gate below reads this one predicate.
+function atIsHardEffort(intensity) {
+  return intensity === 'high' || intensity === 'veryHigh';
+}
+
 function atDeriveTemp(intensity) {
   if (intensity === 'low') return 21;
-  if (intensity === 'high') return 10;
+  if (atIsHardEffort(intensity)) return 10;
   return 15; // mod or unset
 }
 
@@ -2459,10 +2469,10 @@ function atDeriveTemp(intensity) {
 // WeatherHazards.EFFORT_HEAT_DROP / EFFORT_COLD_RISE — deterministic
 // copies so the score never depends on bridge load order).
 function _atHeatDrop(intensity) {
-  return intensity === 'high' ? 6 : (intensity === 'mod' ? 2 : 0);
+  return atIsHardEffort(intensity) ? 6 : (intensity === 'mod' ? 2 : 0);
 }
 function _atColdRise(intensity) {
-  return intensity === 'high' ? 4 : (intensity === 'mod' ? 2 : 0);
+  return atIsHardEffort(intensity) ? 4 : (intensity === 'mod' ? 2 : 0);
 }
 
 // Shared cold-penalty ladder — the temp deduction scales with the
@@ -3652,7 +3662,7 @@ function atComputeTripScore(draft) {
     }
   }
   // Intensity adjustment (part of the widget's original math): high +10, low −5.
-  if (intensity === 'high') totalDed += 10;
+  if (atIsHardEffort(intensity)) totalDed += 10;
   else if (intensity === 'low') totalDed -= 5;
 
   // ── Trip Weather Envelope (docs/weather-providers.md) ──────────
@@ -5090,7 +5100,7 @@ function atDeriveAdvisories(draft) {
       var hasWx = !!(cur && typeof cur.temp === 'number');
 
       var targetTemp = hasWx ? Math.round(cur.temp)
-        : (intensity === 'high' ? 5 : (intensity === 'low' ? 18 : 12));
+        : (atIsHardEffort(intensity) ? 5 : (intensity === 'low' ? 18 : 12));
       var feel = targetTemp - 3;
       if (hasWx) {
         var _feelParsed = window.parseFeel(cur.feel, null);
@@ -5098,11 +5108,11 @@ function atDeriveAdvisories(draft) {
       }
       var condition = hasWx ? String(cur.condition || 'N/A') : 'N/A';
       var maxWind = hasWx && typeof cur.wind === 'number' ? Math.round(cur.wind)
-        : (intensity === 'high' ? 35 : (intensity === 'low' ? 15 : 25));
+        : (atIsHardEffort(intensity) ? 35 : (intensity === 'low' ? 15 : 25));
       // With real weather present the rain baseline comes from the data
       // (liquid precipitation only); intensity constants are the no-data
       // fallback only.
-      var maxRain = hasWx ? 0 : (intensity === 'high' ? 40 : (intensity === 'low' ? 10 : 25));
+      var maxRain = hasWx ? 0 : (atIsHardEffort(intensity) ? 40 : (intensity === 'low' ? 10 : 25));
       var filteredSlots = [];
       if (hasWx && wData && wData.days && wData.days[0] && Array.isArray(wData.days[0].hourly)) {
         var _hourly = wData.days[0].hourly;
@@ -5132,7 +5142,7 @@ function atDeriveAdvisories(draft) {
         maxWind: maxWind,
         filteredSlots: filteredSlots,
         check: { temp: targetTemp, feelsLike: feel, wind: maxWind, condition: condition },
-        isHighIntensity: intensity === 'high',
+        isHighIntensity: atIsHardEffort(intensity),
       };
       var context = {
         targetTemp: targetTemp,
@@ -5148,7 +5158,7 @@ function atDeriveAdvisories(draft) {
         // a freezing/heavy-rain/high-wind/heat advisory is a REAL red item,
         // so the demo-severe banner doesn't stack on top of it (and the
         // NEXT-button warning count reflects the actual conditions).
-        var wxSev = intensity === 'high' ? 'high' : 'med';
+        var wxSev = atIsHardEffort(intensity) ? 'high' : 'med';
         if (result.weatherTooltip && /High Wind|Heavy Rain|Freezing|High UV/.test(String(result.weatherTooltip))) {
           wxSev = 'high';
         }
@@ -5173,7 +5183,7 @@ function atDeriveAdvisories(draft) {
   // explicit per bullet so the NEXT/confirm deploy button + hero warning
   // teaser can count warnings (high/med) without re-guessing from icons.
   const out = [];
-  if (intensity === 'high') {
+  if (atIsHardEffort(intensity)) {
     out.push({ icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.', severity: 'high' });
   } else if (intensity === 'low') {
     out.push({ icon: '🌤️', title: 'Mild conditions expected', sub: 'Comfortable exertion window. Watch UV at altitude.', severity: 'low' });
