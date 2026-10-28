@@ -35,6 +35,16 @@
 // ghost entry when one is written, so it persists where the row does.
 var _planMealNames = {};
 
+// The FACTS that go with those names: grams, filing and glyph, by normalized
+// name. A plan meal is not in the closet, so the ghost a pack writes is the only
+// row the checklist can draw it from — and a BULK write only knows the name.
+// Without these, "Mark all packed" ticked the meal but stored a placeholder
+// weighing 0 g, filed under Essentials and wearing the category glyph, while
+// the row's own 🎒 stored the meal's servings × grams, its filing and its
+// emoji (user report: "same with this button"). Module-level for the same
+// reason as the names: the bridge half is attached once, outside the mount.
+var _planMealFacts = {};
+
 // The engine's two tier words, read through the core's own engine handle. The
 // widget held its own 'must' / 'auto' comparisons, which is how a vocabulary
 // rename can leave half a surface still speaking the retired words.
@@ -3193,10 +3203,17 @@ function _gpRunPackAll(names, opts) {
   // …and the plan that added a row, when the caller knows (the meal plan's
   // picks). Without it a bulk-packed meal placeholder is filed as an anonymous
   // NOT-IN-CLOSET row instead of naming the plan.
+  // …and the meal's own FACTS ride with its name. A bulk write is handed names,
+  // so without them the placeholder a plan meal was packed into weighed 0 g and
+  // was filed under Essentials — the row's own 🎒 stored grams, filing and
+  // glyph for the same meal (user report: "same with this button"). The facts
+  // are what `addMealRow` recorded for exactly this kind of row, so a caller
+  // that only knows names still stores the row the single press stores.
   var planNames = (opts && opts.planNames) || {};
   for (var pn in planNames) {
     if (!Object.prototype.hasOwnProperty.call(planNames, pn) || !planNames[pn]) continue;
-    ghostMeta[pn] = Object.assign({}, ghostMeta[pn] || {}, { src: 'plan' });
+    var pnFacts = _planMealFacts[pn] || _planMealFacts[_normGearName(pn)] || {};
+    ghostMeta[pn] = Object.assign({}, pnFacts, ghostMeta[pn] || {}, { src: 'plan' });
   }
   return gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta }) || null;
 }
@@ -3864,6 +3881,7 @@ function _gpRunPackAll(names, opts) {
     // of its origin). Module-level, because the bridge half of this file is
     // attached ONCE (outside the mount) and must see the same set.
     _planMealNames = {};
+    _planMealFacts = {};
     // Quick-add context pill: when the search opens from an empty-sub chip or
     // a group ✚, a clearable pill carries the destination category (+ sub for
     // chips). It FILTERS the results to that category (the typed term narrows
@@ -8232,6 +8250,22 @@ function _gpRunPackAll(names, opts) {
         // placeholder was listed under Cook & Hydration (user report).
         var wantCat = String(o.category || 'Cook & Hydration');
         var wantSub = String(o.sub || (wantCat === 'Cook & Hydration' ? 'Food' : ''));
+        // …and the FACTS ride along with the name, so the bulk write can store
+        // the same row this one would: a pack that only knows "Oat porridge"
+        // wrote a 0 g placeholder filed under Essentials (see _planMealFacts).
+        // Written in `ghostMeta`'s own vocabulary (`weight`, not `grams`) so the
+        // bulk write merges them without a second translation that could drift.
+        _planMealFacts[_normGearName(name)] = {
+          name: name,
+          weight: grams,
+          category: wantCat,
+          sub: wantSub,
+          icon: String(o.icon || '').trim() || undefined,
+          // A meal is eaten on the trip, so its row Counts-As Consumable — the
+          // same answer `_setCountsAs` below writes for a new row. Stated here
+          // so a bulk-packed placeholder is not guessed at from its name.
+          countsAs: 'consumable'
+        };
         var res = gearPackChecklistMutation('add', {
           name: name,
           category: wantCat,

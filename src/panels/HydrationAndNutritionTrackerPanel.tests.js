@@ -6685,6 +6685,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     function mkGear(opts) {
       opts = opts || {};
       const calls = [];
+      const meals = [];
       const seam = function () {
         return { packed: opts.packed || 0, total: opts.total == null ? 17 : opts.total, pct: 0 };
       };
@@ -6694,7 +6695,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       seam.packAll = function () { calls.push('packAll'); return { count: 17 }; };
       seam.unpackAll = function () { calls.push('unpackAll'); return { changed: true }; };
       seam.confirmState = function () { return { packedComplete: opts.confirmed === true }; };
-      return { seam, calls };
+      // The MEAL half of the same bridge: the bulk press puts the picks on the
+      // list through it, so the group can see what it was asked to write.
+      seam.hasRow = function () { return opts.hasRows === true; };
+      seam.addMealRow = function (o) { meals.push(o); return { changed: true }; };
+      return { seam, calls, meals };
     }
 
     function mountWith(opts) {
@@ -6715,7 +6720,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       const run = loadPanel({ storage: withTrip(), bridges: bridges });
       const slot = mkSlot();
       run.api.mount(slot);
-      return { slot, calls, toasts, html: String(slot.innerHTML) };
+      return { slot, calls, toasts, meals: gear.meals, html: String(slot.innerHTML) };
     }
 
     // 1. Dashboard (and any surface that is not the Active Trip): no foot. The
@@ -6763,6 +6768,24 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(at.calls.indexOf('packAll') !== -1, 'Pack All calls the pack\u2019s `packAll` seam');
     t.assert(at.toasts.some((x) => /17 checklist item/.test(String(x[1]))),
       'and says how many rows it packed (got ' + JSON.stringify(at.toasts) + ')');
+    // …and the MEALS go with it. This press is the drawn version of ticking
+    // every row, so a pick that is not on the list yet has to reach it — packed
+    // — instead of being left out while the bulk write ticks the gear around it
+    // (user request: "same with this button"). It goes through the SAME seam as
+    // the row's own 🎒, so the row it stores is the same complete row.
+    t.assert(at.meals.length === 1 && at.meals[0].name === 'Oats & nuts',
+      'the press hands the planner\u2019s pick to the pack (got ' + JSON.stringify(at.meals) + ')');
+    t.assert(at.meals[0] && at.meals[0].packed === true,
+      'asking for it PACKED, not merely listed');
+    t.assert(at.meals[0] && at.meals[0].grams === 120,
+      'with the plan\u2019s own weight, so the row it stores is not an estimate');
+    // A row already on the list is not rewritten here: the bulk write ticks it,
+    // and it already carries the facts the one-at-a-time press stored.
+    const already = mountWith({ gear: { hasRows: true } });
+    clickAttr(already.slot, '[data-hnp-gear-pack-all]', 'data-hnp-gear-pack-all', '');
+    t.assert(already.meals.length === 0,
+      'a pick already on the list is left to the bulk tick (got ' + JSON.stringify(already.meals) + ')');
+    t.assert(already.calls.indexOf('packAll') !== -1, 'which still runs');
 
     // 4. Confirming is the AT's one gesture, not a second flag of this panel's.
     clickAttr(at.slot, '[data-hnp-gear-confirm]', 'data-hnp-gear-confirm', '');

@@ -17813,6 +17813,52 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'while the water and electrolyte rows stay — nothing else carries them');
   });
 
+  await tester.group('a bulk pack stores the SAME meal row its own button stores', (t) => {
+    // User report: "same with this button" over "Mark all packed". The row's own
+    // 🎒 wrote a complete placeholder; the bulk write only knew NAMES, so it
+    // ticked the meal and stored a 0 g placeholder filed under Essentials, with
+    // no glyph. One press, two different rows — measured here.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Oat porridge': false }),
+        'td_gear_plan_rows': JSON.stringify(['Oat porridge']),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    // The plan's own sync: the row is listed, unticked, with its facts recorded.
+    bridge.addMealRow({ name: 'Oat porridge', grams: 480, icon: '\u{1F963}' });
+    bridge.packAll();
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    const mealGhost = ghosts['Oat porridge'];
+    t.assert(!!mealGhost, 'the bulk press registers the placeholder the row is drawn from');
+    t.assert(mealGhost && mealGhost.wt === 480,
+      'weighing the plan\u2019s grams, not 0 (got ' + JSON.stringify(mealGhost && mealGhost.wt) + ')');
+    t.assert(mealGhost && mealGhost.cat === 'Cook & Hydration',
+      'filed where the meal belongs, not under Essentials (got '
+        + JSON.stringify(mealGhost && mealGhost.cat) + ')');
+    t.assert(mealGhost && mealGhost.sub === 'Food',
+      'with the meal sub, so the row is not re-filed by the taxonomy');
+    t.assert(mealGhost && mealGhost.icon === '\u{1F963}',
+      'and the meal\u2019s own glyph, the one its button stores (got '
+        + JSON.stringify(mealGhost && mealGhost.icon) + ')');
+    t.assert(mealGhost && mealGhost.weightType === 'consumable',
+      'Counts-As Consumable, as a meal is (got '
+        + JSON.stringify(mealGhost && mealGhost.weightType) + ')');
+    t.assert(mealGhost && mealGhost.src === 'plan', 'and still names the plan as its author');
+    // The same facts reach a meal the bulk write is the FIRST to touch: the
+    // panel's press adds it through `addMealRow` before the bulk tick, and this
+    // is the path where those facts are the only thing standing between the
+    // ghost and a 0 g placeholder.
+    const sbNew = buildSandbox({ storage: { 'td_gear_plan_rows': JSON.stringify(['Oat porridge']) } });
+    vm.runInContext(stripEsm(mjsSrc), sbNew.sandbox);
+    const bridgeNew = sbNew.sandbox.window.gearPackChecklistProgress;
+    bridgeNew.addMealRow({ name: 'Oat porridge', grams: 360, packed: true, icon: '\u{1F963}' });
+    const direct = JSON.parse(sbNew.storage['td_gear_packed_missing'] || '{}')['Oat porridge'];
+    t.assert(direct && direct.wt === 360 && direct.icon === '\u{1F963}',
+      'and the row\u2019s own press stores the identical shape (got ' + JSON.stringify(direct) + ')');
+  });
+
   return tester.report();
 }
 

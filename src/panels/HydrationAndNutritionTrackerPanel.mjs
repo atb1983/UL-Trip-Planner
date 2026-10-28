@@ -6874,8 +6874,15 @@ function _packOpenHtml() {
    * (user: "if AUTO we add them to the gear pack automatically as well").
    * Returns how many rows it added — a row already present is never rewritten,
    * because a servings change is `_syncPackWeight`'s job.
+   *
+   * `opts.packed` hands the rows over PACKED. The bulk "Mark all packed" press
+   * passes it, because that gesture is the user saying the whole day goes in the
+   * bag — a pick that is not on the list yet must not be left behind while the
+   * press ticks the gear around it (user request: "same with this button").
+   * The automatic sync passes nothing: nobody has bought those meals yet.
    */
-  function _packAllPickedMeals() {
+  function _packAllPickedMeals(opts) {
+    var alsoPack = !!(opts && opts.packed);
     var store = _meals();
     var sel = store ? store.getSelection(_tripKey()) : {};
     var added = 0;
@@ -6886,7 +6893,7 @@ function _packOpenHtml() {
       if (!meal) return;
       var label = _mealName(meal);
       if (!label || _packHasMeal(label)) return;
-      if (_addToPack(meal, n)) added++;
+      if (_addToPack(meal, n, { packed: alsoPack })) added++;
     });
     return added;
   }
@@ -8714,12 +8721,23 @@ function _packOpenHtml() {
       var gearPackAllBtn = target.closest ? target.closest('[data-hnp-gear-pack-all]') : null;
       if (gearPackAllBtn) {
         if (gearPackAllBtn.disabled) return;
+        // The MEALS go in first, through the same seam each row's 🎒 uses. This
+        // press is the drawn version of ticking every row, so a meal the planner
+        // picked that is not on the list yet has to reach it — packed — instead
+        // of being left out while the bulk write ticks the gear around it (user
+        // request: "same with this button"). It is the USER's press, not the
+        // plan's, so MANUAL does not hold it back: MANUAL governs the automatic
+        // sync, exactly as it does for the row's own button.
+        var gaMeals = 0;
+        if (_packBridge()) {
+          try { gaMeals = _packAllPickedMeals({ packed: true }); } catch (_) { gaMeals = 0; }
+        }
         var gaSeam = _gearSeam();
         var gaRes = null;
         if (gaSeam && typeof gaSeam.packAll === 'function') {
           try { gaRes = gaSeam.packAll(); } catch (_) { gaRes = null; }
         }
-        var gaCount = Math.max(0, Number(gaRes && gaRes.count) || 0);
+        var gaCount = Math.max(0, Number(gaRes && gaRes.count) || 0) || gaMeals;
         if (typeof window.globalShowToast === 'function') {
           // The press reports what it CHANGED: a bulk write that announces
           // nothing reads exactly like a dead button.

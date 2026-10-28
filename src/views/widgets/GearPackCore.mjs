@@ -6663,6 +6663,10 @@ function _scanTripTemps(dayArr, draft) {
           layer: meta.layer,
           must: meta.must,
           rec: meta.rec,
+          // The glyph the row is drawn with. It was the ONE fact this writer
+          // never forwarded, so a meal packed in bulk lost the emoji its own 🎒
+          // stores with the row and fell back to the category glyph.
+          icon: meta.icon,
           // The plan's own rows reach a bulk pack through `ghostMeta`, so the
           // provenance rides in with the rest of the row's facts.
           src: meta.src,
