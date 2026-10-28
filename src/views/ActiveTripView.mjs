@@ -1639,6 +1639,18 @@ var AT_HERO_TEMPLATE = `
               aria-label="Pre-departure checks" data-i18n-aria-label="at.footer.checksAria">
         <span class="predep-checks-ico" aria-hidden="true">📋</span>
         <span class="predep-checks-label" data-i18n="at.footer.checks">Pre-departure checks</span>
+        <!-- WHICH reviews are owed, named on the chip itself (user report:
+             "the gear pack review or the meals planner review warnings are now
+             missing"). They were not missing — they moved into the list this
+             chip opens — but a collapsed list made them unreachable at a
+             glance: the chip said only how MANY were open, so "2 open" never
+             told you the pack and the plan were the two, and below 900px (where
+             the caption is dropped) it was an icon and a number. The names are
+             the chip's own copy, written by atHydrateDeployBtn from the SAME
+             three predicates that show the rows, in the rows' own order
+             (warnings → meals → gear). Empty when nothing is owed, which is
+             also when the chip is hidden. -->
+        <span class="predep-checks-what" data-bind="at-predep-checks-what"></span>
         <span class="predep-checks-status" data-bind="at-predep-checks-status"></span>
         <span class="predep-checks-chev" aria-hidden="true">▾</span>
       </button>
@@ -8867,10 +8879,24 @@ function atHydrateDeployBtn(canvas) {
   // pills already stand down for an unacknowledged hazard, so the count — and
   // with it the chip — falls to zero on its own.
   var openChecks = (showWarn ? 1 : 0) + (showGearBtn ? 1 : 0) + (showMealBtn ? 1 : 0);
+  // The NAMES of what is owed, in the list's own order (warnings → meals →
+  // gear). Not a fourth rule: each name is emitted by the predicate that owns
+  // its row, so the chip can never name a review the list does not hold.
+  var owedNames = [];
+  if (showWarn) owedNames.push(_atT('at.footer.checkWarnName', 'Warnings'));
+  if (showMealBtn) owedNames.push(_atT('at.footer.checkMealsName', 'Meals'));
+  if (showGearBtn) owedNames.push(_atT('at.footer.checkGearName', 'Gear pack'));
+  var owedWhat = owedNames.join(' \u00B7 ');
   var checksChip = canvas.querySelector('#at-predep-checks-chip');
   if (checksChip) {
     var showChecks = state === 'pre-deploy' && openChecks > 0;
     if (checksChip.style) checksChip.style.display = showChecks ? '' : 'none';
+    var checksWhat = (typeof checksChip.querySelector === 'function')
+      ? checksChip.querySelector('[data-bind="at-predep-checks-what"]')
+      : null;
+    if (checksWhat && typeof checksWhat.textContent !== 'undefined') {
+      checksWhat.textContent = showChecks ? owedWhat : '';
+    }
     if (showChecks) {
       if (typeof checksChip.removeAttribute === 'function') checksChip.removeAttribute('hidden');
       var checksStatus = (typeof checksChip.querySelector === 'function')
@@ -8882,8 +8908,14 @@ function atHydrateDeployBtn(canvas) {
           : _atT('at.footer.checksOpen', '{n} open', { n: openChecks });
       }
       if (typeof checksChip.setAttribute === 'function') {
-        checksChip.setAttribute('aria-label', _atT('at.footer.checksAriaOpen',
-          'Pre-departure checks \u2014 {n} optional reviews open', { n: openChecks }));
+        // The count AND the names: an icon-only chip (≤900px) still announces
+        // which reviews are open, so nothing is hidden behind the press.
+        checksChip.setAttribute('aria-label', owedWhat
+          ? _atT('at.footer.checksAriaNamed',
+              'Pre-departure checks \u2014 {n} optional reviews open: {what}',
+              { n: openChecks, what: owedWhat })
+          : _atT('at.footer.checksAriaOpen',
+              'Pre-departure checks \u2014 {n} optional reviews open', { n: openChecks }));
       }
       // First reveal of this mount: apply the persisted expansion (an absent
       // record opens the list). Later repaints leave the user's own toggle be.
