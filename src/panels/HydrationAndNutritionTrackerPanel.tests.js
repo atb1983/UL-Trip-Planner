@@ -6322,9 +6322,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the day chip states the trip’s own day, not a placeholder');
     t.assert(card.indexOf('Day 1 of 1') === -1,
       'and never the hardcoded “Day 1 of 1” a four-day walk used to read');
-    // ONE section per category: the bars used to repeat all four below the list.
-    t.assert((card.match(/data-hnp-consume-group=/g) || []).length === 4,
-      'each category appears exactly once');
+    // ONE section per category — and the FOOD section is gone (user request:
+    // "remove [Food Rations] … we have already the meals, we don't need to show
+    // this anymore"). The engine still derives the aggregate ration row for the
+    // pack, but the day's consumption list is what the walker eats, and there the
+    // meals are the food.
+    t.assert((card.match(/data-hnp-consume-group=/g) || []).length === 3,
+      'each remaining category appears exactly once (got '
+        + (card.match(/data-hnp-consume-group="[a-z]+"/g) || []).join(', ') + ')');
+    t.assert(card.indexOf('data-hnp-consume-group="food"') === -1
+      && card.indexOf('Food Rations 0.59kg') === -1,
+      'and the aggregate Food Rations row is not listed beside the meals');
     t.assert(card.indexOf('hnp-consume-bar') === -1,
       'the duplicate bars block is gone');
 
@@ -6350,7 +6358,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and that row is marked done');
     t.assert(card.indexOf('aria-label="Mark Water Carry 2.8L as not consumed today"') !== -1,
       'the logged row announces the action it takes (un-log it)');
-    t.assert(card.indexOf('aria-label="Mark Food Rations 0.59kg consumed today"') !== -1,
+    t.assert(card.indexOf('aria-label="Mark Electrolyte Tabs x3 consumed today"') !== -1,
       'an open row announces its own action');
     // The meal keeps its own emoji and is never misfiled by its name.
     t.assert(/data-hnp-consume-group="meals"[\s\S]*?Oats &amp; nuts/.test(card),
@@ -6495,7 +6503,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const html1 = run1.api.getContent();
     t.assert(/data-hnp-consume-all-day="1"/.test(html1),
       'the consumption hero carries the day’s Mark all control');
-    t.assert(html1.indexOf('aria-label="Mark all 5 items for this day as consumed"') !== -1,
+    t.assert(html1.indexOf('aria-label="Mark all 4 items for this day as consumed"') !== -1,
       'its accessible name states the day and the count (got: ' +
         ((html1.match(/data-hnp-consume-all-day="1"[^>]*/) || [''])[0]) + ')');
     t.assert(/data-hnp-consume-all-day="1"[\s\S]{0,200}Mark all</.test(html1),
@@ -6505,7 +6513,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     clickAttr(run1.slot, '[data-hnp-consume-all-day]', 'data-hnp-consume-all-day', '1');
     const html1b = run1.api.getContent();
     const day = store.doc[todayISO] || {};
-    const names = ['Water Carry 2.8L', 'Pet Water 0.6L', 'Food Rations 0.59kg', 'Electrolyte Tabs x4', 'Oats & nuts'];
+    // The ration row is not part of the day (see _consumeItems), so neither the
+    // count nor the bulk write names it.
+    const names = ['Water Carry 2.8L', 'Pet Water 0.6L', 'Electrolyte Tabs x4', 'Oats & nuts'];
     t.assert(names.every((n) => day[n] === true),
       'every row of the day is consumed (got ' + JSON.stringify(day) + ')');
     t.assert(store.writes.setState === 1 && store.writes.toggle === 0,
@@ -7037,11 +7047,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(strip._html.includes('hnp-gf-summary">') && strip._html.includes('already owned'),
       'with what is left to buy beside it');
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'consume');
-    // The day is the scenario's two consumable rows PLUS the picked meal.
-    t.assert(strip._html.includes('1 of 3 logged today'),
+    // The day is the scenario's WATER row plus the picked meal — the derived
+    // Food Rations row is not a day item (see _consumeItems).
+    t.assert(strip._html.includes('1 of 2 logged today'),
       'on Consumption it counts the day instead (got ' + strip._html.slice(0, 200) + ')');
-    t.assert(strip._html.includes('2 still to log'), 'and names the work left in the day');
-    t.assert(strip._html.includes('aria-valuenow="33" aria-label="1 of 3 logged today"'),
+    t.assert(strip._html.includes('1 still to log'), 'and names the work left in the day');
+    t.assert(strip._html.includes('aria-valuenow="50" aria-label="1 of 2 logged today"'),
       'the bar carries that same sentence as its accessible name (got '
         + strip._html.slice(0, 240) + ')');
     t.assert(strip._html.includes('hnp-gf-sep'),
