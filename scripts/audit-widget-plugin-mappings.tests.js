@@ -91,8 +91,11 @@ function tempCopy(sourcePath, mutate) {
   //    Radar / Hydration bug class: 'hydration' is not a plugin id, so
   //    _pluginUnavailable fails closed and clears the slot on every mount). ──
   const META_CATALOGUE_PATH = path.join(PROJECT_ROOT, 'src', 'views', 'widgets', 'WidgetCatalogue.mjs');
+  // The needle must be the OWNER the hydration meta actually declares
+  // (`hydrationNutrition`): it said 'weather' until 2026-10, so a needle naming
+  // weather stopped matching and the mutation silently became a no-op.
   const unknownMetaPlugin = tempCopy(META_CATALOGUE_PATH, (src) =>
-    src.replace("pluginId: 'weather', tier: 'pro', galleryFeatured: true", "pluginId: 'hydration', tier: 'pro', galleryFeatured: true"));
+    src.replace("pluginId: 'hydrationNutrition', tier: 'pro', galleryFeatured: true", "pluginId: 'hydration', tier: 'pro', galleryFeatured: true"));
   const unknownMetaResult = auditWidgetPluginMappings({ metaCataloguePath: unknownMetaPlugin });
   assert.ok(
     unknownMetaResult.errors.some((e) => e.includes('HydrationTracker') && e.includes('unknown plugin')),

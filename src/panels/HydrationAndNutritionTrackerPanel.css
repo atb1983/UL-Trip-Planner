@@ -1382,7 +1382,10 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    user can … see a shortcut to the cooking step by step"): same 30px tile as
    the recipe door beside it, in the cook mode's amber rather than the recipe's
    cyan, so the pair reads as two destinations instead of one doubled control. */
-.hnp-consume-steps{position:relative;flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;margin:0 4px 0 0;padding:0;border:0;border-radius:8px;background:none;color:var(--text-tertiary,#64748b);font-size:13px;line-height:1;cursor:pointer;transition:background .15s ease,color .15s ease}
+/* The glyph is a BUTTON's only content: `font` does not inherit into a button,
+   so the family has to be named here or the step marker renders in the platform
+   UI font beside its siblings' Sora (audit:font-contract). */
+.hnp-consume-steps{position:relative;flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;margin:0 4px 0 0;padding:0;border:0;border-radius:8px;background:none;color:var(--text-tertiary,#64748b);font:800 13px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,color .15s ease}
 .hnp-consume-steps:hover{background:rgba(251,191,36,.16);color:#fde68a}
 .hnp-consume-steps:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
 /* A wide sheet gets TWO lanes of categories: four lists stretched across
