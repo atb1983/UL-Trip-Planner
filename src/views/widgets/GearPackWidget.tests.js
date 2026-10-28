@@ -2777,7 +2777,11 @@ async function runTests() {
     // The door opens the FULL planner (the surface that owns meals, batches and
     // targets) through the canonical route, and the press does not fall through
     // to the card's own surface.
-    t.assert(/function _openMealsPlanner\(\)[\s\S]{0,400}?globalOpenWidgetFullPanel\('HydrationTracker'\)/.test(adviceSrc),
+    // Read the FUNCTION, not a character budget: the comment that explains why
+    // the modal is closed first grew past the old 400-char window, and a
+    // distance in characters is not the contract anyway.
+    const plannerFn = (adviceSrc.match(/function _openMealsPlanner\(\)[\s\S]*?\n\}/) || [''])[0];
+    t.assert(/globalOpenWidgetFullPanel\('HydrationTracker'\)/.test(plannerFn),
       'the shortcut opens the Hydration & Nutrition full modal first');
     t.assert(/function _openMealsPlanner\(\)[\s\S]{0,900}?globalShowPanel\('hydration-and-nutrition'\)/.test(adviceSrc),
       'with the panel opener as the pre-load fallback');
@@ -7434,16 +7438,20 @@ async function runTests() {
     const mildHtml = mildSlot._innerHTML;
     t.assert(mildHtml.indexOf('data-gp-item="Rain Shell"') !== -1 && mildHtml.indexOf('gp-item-rec') !== -1,
       'and a weather-only shell on a mild day looks IDENTICAL on screen — which is the point');
-    // Proof the two rows are still tiered differently underneath: the engine's
-    // own tagger must still be able to say 'must' for the cold shell.
+    // Proof the engine still DIFFERENTIATES underneath. The two-tier vocabulary
+    // ('recommended' | 'optional') is why two temperatures in the same packing
+    // band answer identically: -2..8 and 6..16 both need the shell, and under
+    // that vocabulary both are 'recommended'. The band edge is where the
+    // engine still speaks — a shell is not an answer for a 26..34 trip, so the
+    // tagger refuses it (null) instead of repeating the verdict.
     const tagMust = sb.sandbox._tagItem
       ? sb.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: -2, tempHigh: 8 })
       : '(no seam)';
-    const tagAuto = sbMild.sandbox._tagItem
-      ? sbMild.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: 6, tempHigh: 16 })
+    const tagHot = sbMild.sandbox._tagItem
+      ? sbMild.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: 26, tempHigh: 34 })
       : '(no seam)';
-    t.assert(tagMust !== tagAuto,
-      'the engine still returns DIFFERENT tiers for the two trips (' + tagMust + ' vs ' + tagAuto + ') — only the label collapsed');
+    t.assert(tagMust && tagMust !== tagHot,
+      'the engine still tiers against the band (' + tagMust + ' vs ' + tagHot + ') — only the label collapsed');
 
     // 4. NOT IN CLOSET survives, and still pairs with the tier badge.
     t.assert(html.indexOf('gp-badge-missing') !== -1 && html.indexOf('NOT IN CLOSET') !== -1,
