@@ -696,6 +696,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.demoMode.running': 'Running in Demo Mode',
     'preferences.plugins.demoMode.keyMissing': 'Key missing — falls back to Demo Mode',
     'preferences.plugins.dependencyBlocked': 'Requires Map — enable the Map extension first.',
+    // Offline capability chips (Preferences hub) — the vocabulary the catalogue
+    // builder validates; each value is declared per plugin in
+    // fixtures/plugin-surfaces.json5.
+    'preferences.plugins.offlineReady': 'Offline ready',
+    'preferences.plugins.offlineCached': 'Cached read-only',
+    'preferences.plugins.offlineQueued': 'Queued edits',
+    'preferences.plugins.offlineConnection': 'Needs connection',
+    'preferences.plugins.offlineDemo': 'Demo data',
+    'preferences.plugins.offlineCapability': 'Offline capability',
     'preferences.support.title': 'SUPPORT THE PROJECT',
     'preferences.support.buyCoffee': 'Buy Me a Coffee',
     'preferences.support.desc': 'If Trip Dialed helps you plan, consider fueling the next update.',
@@ -8988,6 +8997,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.plugins.demoMode.running': 'Ejecutándose en modo Demo',
     'preferences.plugins.demoMode.keyMissing': 'Falta clave — recurre al modo Demo',
     'preferences.plugins.dependencyBlocked': 'Requiere Map: habilita primero la extensión Map.',
+    'preferences.plugins.offlineReady': 'Listo sin conexión',
+    'preferences.plugins.offlineCached': 'Caché de solo lectura',
+    'preferences.plugins.offlineQueued': 'Cambios en cola',
+    'preferences.plugins.offlineConnection': 'Requiere conexión',
+    'preferences.plugins.offlineDemo': 'Datos de demostración',
+    'preferences.plugins.offlineCapability': 'Capacidad sin conexión',
     'preferences.support.title': 'APOYA EL PROYECTO',
     'preferences.support.buyCoffee': 'Invítame un café',
     'preferences.support.desc': 'Si Trip Dialed te ayuda a planificar, considera apoyar la próxima actualización.',
