@@ -1208,8 +1208,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       'the ticked item leaves the buy column').toHaveCount(0);
     await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-shop-col-n'),
       'the shelf column counts it').toHaveText('1');
-    const caption = await page.locator('.hnp [data-hnp-hero-tab="shop"] .hnp-shop-cart-fig').innerText();
-    expect(caption, 'the bar counts what is owned of the total').toMatch(/1\s*\/\s*2/);
+    // The hero states the basket ONCE: the bar, with the sentence above it. No
+    // "1 / 2 in your basket" figure beside the track (user request: it repeated
+    // the sub-line), so the bar's own value is what reports the ratio.
+    await expect(page.locator('.hnp [data-hnp-hero-tab="shop"] .hnp-hero-track'))
+      .toHaveAttribute('aria-valuenow', '50');
     await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-row', { hasText: name }),
       'and it is on the “I have it” list').toHaveCount(1);
   });
@@ -1239,17 +1242,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('#hnp-tabbtn-plan').click();
     await expect(chip).toHaveText('1 to buy');
 
-    // A-6: the chip is a SHORTCUT, not a label. It states what is still to buy
-    // and tapping it goes to the list that counts it — the row's own select
-    // action must not win the tap.
-    await expect(chip).toHaveAttribute('data-hnp-shop-jump', '1');
-    await expect(chip).toHaveAttribute('aria-label', /Open the shopping list/);
-    await chip.click();
-    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-current', 'step');
-    await expect(page.locator('#hnp-tab-shop')).toBeVisible();
-    // …and the meal detail did NOT open behind it (the row's action lost).
-    await expect(page.locator('.insp-subpanel')).toHaveCount(0);
-    await page.locator('#hnp-tabbtn-plan').click();
+    // The chip is a FACT, not a door (user request: remove the "4 to buy"
+    // button). It states the count as plain text and offers no jump into the
+    // Shopping tab, so a press on it does nothing but fall through to the row.
+    await expect(chip, 'the count is stated, not linked')
+      .not.toHaveAttribute('data-hnp-shop-jump', '1');
+    await expect(chip).toHaveJSProperty('tagName', 'SPAN');
 
     // Owning the last line RETIRES the chip (user request: "remove [All in your
     // cupboard] — we already have the shopping card icon"). A ready row has
@@ -1379,7 +1377,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
         pantry: !!panel.querySelector('.hnp-card--pantry'),
         shop: r(shop), panel: r(panel),
         bar: r(hero.querySelector('.hnp-hero-track')),
-        cap: r(hero.querySelector('.hnp-shop-cart-fig')),
+        sub: r(hero.querySelector('.hnp-hero-sub')),
+        figure: !!hero.querySelector('.hnp-shop-cart-fig'),
         cardBar: !!shop.querySelector('.hnp-progress'),
         cols: [...shop.querySelectorAll('.hnp-shop-col')].map(r),
         more: r(hero.querySelector('[data-hnp-more-toggle]')),
@@ -1399,8 +1398,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(wide.more.top, 'the ⋯ sits in the hero, above the columns')
       .toBeLessThan(wide.cols[0].top);
     expect(wide.cardBar, 'and the card states no second measure of the same list').toBe(false);
-    expect(Math.abs(wide.bar.top + wide.bar.h / 2 - (wide.cap.top + wide.cap.h / 2)),
-      'the bar and its count share one line').toBeLessThanOrEqual(4);
+    expect(wide.figure, 'the hero states the basket once — no figure beside the bar').toBe(false);
+    expect(wide.bar.top, 'the bar sits under the sentence that counts it')
+      .toBeGreaterThanOrEqual(wide.sub.bottom - 2);
+    expect(wide.bar.w, 'and the bar takes the hero\u2019s width instead of a caption\u2019s share')
+      .toBeGreaterThan(120);
     expect(wide.overflow).toBeLessThanOrEqual(1);
 
     await page.setViewportSize({ width: 375, height: 800 });

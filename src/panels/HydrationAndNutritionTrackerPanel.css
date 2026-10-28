@@ -318,13 +318,6 @@
 .hnp-idea-pantry{flex:0 0 auto;padding:1px 5px;border-radius:999px;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap}
 .hnp-idea-pantry.is-ready{border:1px solid rgba(52,211,153,.3);background:rgba(52,211,153,.1);color:#a7f3d0}
 .hnp-idea-pantry.is-short{border:1px solid rgba(148,163,184,.26);background:rgba(148,163,184,.1);color:#cbd5e1}
-/* The chip is a shortcut, not the only door: the Shopping tab button in the
-   strip is the 44px target. A 44px chip on every row would double the list's
-   height for a secondary action, so this keeps the row's rhythm (22px) and
-   gets a visible focus ring instead — a documented exception to §5.2. */
-button.hnp-idea-pantry{min-height:18px;height:18px;margin:0;padding:0 7px;cursor:pointer}
-button.hnp-idea-pantry:hover{background:rgba(56,189,248,.16);color:#e0f2fe;border-color:rgba(56,189,248,.45)}
-button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
 /* Hot or cold, on every row: the one fact that decides whether a stove and
    fuel go in the pack, and the fact the cooking-mode filter above filters on.
    Cold is cyan (a soak needs nothing), hot is amber (it needs fire). The glyph
