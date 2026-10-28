@@ -2763,6 +2763,79 @@ function mkRichLibrary(opts) {
   });
 }
 
+/**
+ * Auto-fill on trip create (user request: "if creating a new trip and hydration
+ * & nutrition plugin is enabled, we need to apply the [panel's] auto-fill").
+ *
+ * The designer calls `window.hnpAutoFillApply(<its draft key>)` right after a
+ * create/edit. The picks must land in the bucket the PANEL reads (the store's
+ * `surfaceTripKey`), never under the draft storage key: that key is a place the
+ * store never looks, so the fill ran, reported meals, and the planner stayed
+ * empty.
+ */
+tester.group('auto-fill on trip create writes the picks where the panel reads them', (t) => {
+  const SLOTTED = [
+    { id: 'oat', name: 'Oats', icon: '🥣', slot: 'breakfast', kind: 'cold', kcal: 600, grams: 120 },
+    { id: 'bar', name: 'Bar', icon: '🍫', slot: 'trail', kind: 'cold', kcal: 300, grams: 60 },
+    { id: 'din', name: 'Stew', icon: '🍲', slot: 'dinner', kind: 'cold', kcal: 700, grams: 300 },
+  ];
+  const slottedPlanner = function () {
+    return {
+      days: 3,
+      kcalPerDay: 2350,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: ['breakfast', 'trail', 'dinner'].map(function (key) {
+        const meal = SLOTTED.filter(function (m) { return m.slot === key; })[0];
+        return { key: key, kcalTarget: 700, ideas: [{ meal: meal, fit: 'spot', servings: 1, kcalTotal: meal.kcal, needsFuel: false }] };
+      }),
+    };
+  };
+  const calls = [];
+  const store = mkMealLibrary({
+    listLibrary() { return SLOTTED.slice(); },
+    surfaceTripKey() { return 'id:trip-42'; },
+    getSelection(k) { calls.push(['read', k]); return {}; },
+    setSelectionCount(k, id, n) { calls.push(['write', k, id, n]); },
+  });
+  const { win } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store,
+      MealPlanner: mkMealPlanner(slottedPlanner),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled() { return true; },
+    },
+  });
+  t.assert(typeof win.hnpAutoFillApply === 'function', 'the designer\u2019s auto-fill seam is published');
+  win.hnpAutoFillApply('td_shell_designer_draft');
+  t.assert(calls.length > 0, 'the fill reads and writes the meal store');
+  t.assert(calls.every(function (c) { return c[1] === 'id:trip-42'; }),
+    'every call uses the store\u2019s bucket (got ' + JSON.stringify(calls.slice(0, 3)) + ')');
+  t.assert(calls.every(function (c) { return c[1] !== 'td_shell_designer_draft'; }),
+    'and never the draft storage key, which the store does not read');
+
+  // Plugin off → the fill does not run at all (the request says "if … enabled").
+  const offCalls = [];
+  const offStore = mkMealLibrary({
+    listLibrary() { return SLOTTED.slice(); },
+    surfaceTripKey() { return 'id:trip-42'; },
+    getSelection(k) { offCalls.push(['read', k]); return {}; },
+    setSelectionCount(k, id, n) { offCalls.push(['write', k, id, n]); },
+  });
+  const off = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: offStore,
+      MealPlanner: mkMealPlanner(slottedPlanner),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled(id) { return id !== 'hydrationNutrition'; },
+    },
+  });
+  t.assert(off.win.hnpAutoFillApply('td_shell_designer_draft') === 0,
+    'with the plugin off the seam does nothing');
+  t.assert(offCalls.length === 0, 'and never touches the meal store');
+});
+
 tester.group('favourites pin to the top, and the details pane can pin/duplicate', (t) => {
   const store = mkRichLibrary({ favs: { bar: true } });
   // Both meals in ONE slot, so the pin ordering is actually observable.
