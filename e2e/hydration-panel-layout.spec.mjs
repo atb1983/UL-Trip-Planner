@@ -753,13 +753,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(packBtn).toHaveText(/Add to pack/);
     await expect(packBtn).not.toHaveClass(/is-packed/);
 
-    // …and the SHEET's footer strip packs them all in one press (the details
-    // pane used to be the only way to add a meal; the button left the picks card
-    // for the footer — user request: "almost anything related to the gear pack
-    // plugin is there in that footer").
-    await page.locator('.rail-sheet-foot [data-hnp-pack-all]').click();
-    const afterBulk = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
-    expect(afterBulk[name], 'Add all to pack puts the picked meal back').toBe(false);
+    // …and the ROW is the only way a meal reaches the checklist by hand now: the
+    // footer's bulk "Add to gear list" was removed (user request: "remove the
+    // Add to gear list button as we already have the mark all packed"), so this
+    // press is the whole journey back in.
+    await packBtn.click();
+    const afterReAdd = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
+    expect(afterReAdd[name], 'the row puts the picked meal back').toBe(false);
     await expect(packBtn).toHaveText(/In pack/);
   });
 
@@ -1590,43 +1590,60 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp-tabpanel] .hnp-gear-foot'),
       'and no tabpanel contains a copy').toHaveCount(0);
 
-    // ONE ROW: every item of the foot shares a centre line (the row is
-    // `align-items: center`, so a 7px bar and a 44px button on the same row have
-    // different tops by design — the centre is what tells the row apart from a
-    // stack). The status is a grandchild by `display: contents`, so it is read
-    // through that wrapper rather than through `children`.
+    // TWO LINES, each with one job (user request: "add separation between line
+    // if you need 2 and use the 2 lines correctly"): the state line holds the
+    // sync switch (Meals only), the sentence and the bar; the actions line holds
+    // every control. Items share a centre WITHIN their own line, the actions
+    // line sits BELOW the state line, and the rule between them is painted.
     const geometry = await page.evaluate(() => {
       const strip = document.querySelector('.rail-sheet-foot');
       const footEl = strip.querySelector('.hnp-gear-foot');
-      const boxes = [];
-      footEl.querySelectorAll(':scope > *, .hnp-gf-top > *').forEach((el) => {
-        const b = el.getBoundingClientRect();
-        if (b.height > 0 && b.width > 0) boxes.push(b);
-      });
-      const items = boxes.map((b) => ({
-        top: Math.round(b.top), centre: Math.round(b.top + b.height / 2), h: Math.round(b.height), w: Math.round(b.width),
-      }));
+      const line = (sel) => {
+        const el = footEl.querySelector(sel);
+        if (!el) return null;
+        const items = [];
+        el.querySelectorAll(':scope > *').forEach((node) => {
+          const b = node.getBoundingClientRect();
+          if (b.height > 0 && b.width > 0) {
+            items.push({ top: Math.round(b.top), centre: Math.round(b.top + b.height / 2), h: Math.round(b.height), w: Math.round(b.width) });
+          }
+        });
+        return {
+          items,
+          top: Math.round(el.getBoundingClientRect().top),
+          borderTop: parseFloat(getComputedStyle(el).borderTopWidth) || 0,
+        };
+      };
       const panel = document.querySelector('.rail-sheet-panel');
       return {
-        items,
+        state: line('.hnp-gf-line--state'),
+        acts: line('.hnp-gf-line--acts'),
         strip: strip.getBoundingClientRect ? (() => { const b = strip.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height), w: Math.round(b.width) }; })() : null,
         panel: panel ? (() => { const b = panel.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), w: Math.round(b.width) }; })() : null,
         overflow: strip.scrollWidth - strip.clientWidth,
         bodyScrolls: (() => { const b = document.querySelector('.rail-sheet-body'); return !!b && b.scrollHeight > b.clientHeight + 20; })(),
       };
     });
-    expect(geometry.items.length, 'the strip holds the pack\u2019s controls').toBeGreaterThanOrEqual(3);
-    const centres = geometry.items.map((i) => i.centre);
-    expect(Math.max.apply(null, centres) - Math.min.apply(null, centres),
-      'all of the foot\u2019s items sit on ONE row (centres: '
-      + JSON.stringify(geometry.items) + ')').toBeLessThanOrEqual(4);
+    expect(geometry.state && geometry.acts, 'the foot paints a state line and an actions line').toBeTruthy();
+    const spread = (items) => {
+      const centres = items.map((i) => i.centre);
+      return Math.max.apply(null, centres) - Math.min.apply(null, centres);
+    };
+    expect(geometry.state.items.length, 'the state line holds the switch / sentence / bar').toBeGreaterThanOrEqual(2);
+    expect(spread(geometry.state.items),
+      'and they share one centre line (' + JSON.stringify(geometry.state.items) + ')').toBeLessThanOrEqual(4);
+    expect(geometry.acts.items.length, 'the actions line holds every control').toBeGreaterThanOrEqual(3);
+    expect(spread(geometry.acts.items),
+      'and they share their own centre line (' + JSON.stringify(geometry.acts.items) + ')').toBeLessThanOrEqual(4);
+    expect(geometry.acts.top, 'the actions line sits BELOW the state line').toBeGreaterThan(geometry.state.top);
+    expect(geometry.acts.borderTop, 'and carries the rule that separates the two lines').toBeGreaterThanOrEqual(1);
     const buttonFloor = await page.evaluate(() => Array.from(
       document.querySelectorAll('.rail-sheet-foot .hnp-gear-foot button'))
       .map((b) => Math.round(b.getBoundingClientRect().height)));
-    expect(buttonFloor.length, 'the row holds the pack\u2019s buttons').toBeGreaterThanOrEqual(4);
+    expect(buttonFloor.length, 'the lines hold the pack\u2019s buttons').toBeGreaterThanOrEqual(3);
     expect(Math.min.apply(null, buttonFloor), 'and every one of them keeps the 44px floor (got '
       + JSON.stringify(buttonFloor) + ')').toBeGreaterThanOrEqual(43.5);
-    expect(geometry.overflow, 'and the row fits the strip (no sideways scroll)').toBeLessThanOrEqual(1);
+    expect(geometry.overflow, 'and the two lines fit the strip (no sideways scroll)').toBeLessThanOrEqual(1);
     // It is the BOTTOM of the outer panel, not of the scroll area: the strip's
     // bottom edge is the panel's, less only the plugin credit line under it
     // (one small line, 48px with its padding).
@@ -1653,18 +1670,14 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       await shopTab.click();
       await page.waitForTimeout(250);
       await expect(foot, 'the strip is still there on Shopping').toBeVisible();
-      await expect(foot.locator('.hnp-gf-summary'), 'and states what Shopping left to buy').toHaveCount(1);
-      const shopSpread = await page.evaluate(() => {
-        const boxes = [];
-        document.querySelectorAll('.rail-sheet-foot .hnp-gear-foot > *, .rail-sheet-foot .hnp-gf-top > *').forEach((el) => {
-          const b = el.getBoundingClientRect();
-          if (b.height > 0 && b.width > 0) boxes.push(b.top + b.height / 2);
-        });
-        return Math.round(Math.max.apply(null, boxes) - Math.min.apply(null, boxes));
-      });
-      expect(shopSpread, 'Shopping\u2019s strip is still ONE row').toBeLessThanOrEqual(4);
+      await expect(foot.locator('.hnp-gf-line--state'), 'and measures this tab').toContainText('in the basket');
+      await expect(foot.locator('.hnp-gf-summary'),
+        'with no second sentence the basket line already states').toHaveCount(0);
+      await expect(foot.locator('.hnp-gf-mode'),
+        'and the pack-sync switch is a Meals-tab control, not a Shopping one').toHaveCount(0);
       await page.locator('[data-hnp-tab="plan"]').first().click();
       await page.waitForTimeout(250);
+      await expect(foot.locator('.hnp-gf-mode'), 'back on Meals the switch returns').toHaveCount(1);
     }
 
     // Closing the panel takes its strip with it: a live button for a surface
