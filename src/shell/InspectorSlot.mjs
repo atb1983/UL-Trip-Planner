@@ -51,17 +51,45 @@ const _PANEL_WIDGET_ALIASES = {
 };
 
 // Panels that are NOT widgets still have an owning plugin. The footer asks the
-// widget registry first — a Full widget knows its own owner — and a panel with
-// no widget meta falls through to this table. Every id here is the SAME one
-// `RailMounts._deployedTabPluginId` / the rail's `_tabPluginId` gates its tab
-// on, so the footer and the plugin gate cannot name different products. The
-// Hydration & Nutrition sheet was the reported case: it read "Weather plugin"
-// (the tracker widget's old owner) while the fixture has declared its own
-// `hydrationNutrition` plugin since 2026-10.
+// widget registry first (a Full widget knows its own owner), then the CANONICAL
+// plugin catalogue for a panel the fixture DECLARES, and only then this table.
+// Every id here is the SAME one `RailMounts._deployedTabPluginId` / the rail's
+// `_tabPluginId` gates its tab on, so the footer and the plugin gate cannot name
+// different products. It is now the last resort: the catalogue already covers
+// every panel declared under `surfaces.inspector`, so a new panel gets its
+// credit (and its label) from the fixture without a second list to keep in sync.
 const _PANEL_PLUGIN_IDS = {
   'hydration-and-nutrition': 'hydrationNutrition',
   'gear-checklist': 'gearManager'
 };
+
+/**
+ * The plugin that DECLARES this inspector panel.
+ *
+ * Read from the canonical catalogue (`window.pluginList`, generated from
+ * `fixtures/plugin-surfaces.json5` → `surfaces.inspector`), so the panels the
+ * fixture already files under a plugin — Gear Closet, Pack Optimiser, Crew,
+ * Favourites, Stats, the planner — say so in their sheet footer (user report: the
+ * condensed right-hand panels of gear closet / meal planner had no credit at
+ * all, because the hand-written table only ever listed two panels).
+ *
+ * Returns null when the catalogue is absent (partial boots, Node suites) or when
+ * no plugin declares the panel; the caller then falls back to its own table.
+ */
+function _cataloguePanelPlugin(panelId) {
+  if (!panelId || typeof window === 'undefined') return null;
+  const list = window.pluginList;
+  if (!Array.isArray(list)) return null;
+  for (let i = 0; i < list.length; i++) {
+    const plugin = list[i];
+    const declared = plugin && plugin.surfaces && plugin.surfaces.inspector;
+    if (!Array.isArray(declared)) continue;
+    for (let j = 0; j < declared.length; j++) {
+      if (declared[j] && declared[j].panelId === panelId) return plugin.id || null;
+    }
+  }
+  return null;
+}
 
 function _panelWidgetMeta(registry, panelId) {
   if (!registry || typeof registry.getMeta !== 'function') return null;
@@ -849,7 +877,9 @@ export class InspectorSlot {
    * Full-widget plugin attribution (user request): append a small footer
    * under the sheet body saying which plugin owns the mounted Full widget.
    * Resolution: panelId (e.g. 'ForecastFull') → WidgetRegistry meta
-   * pluginId (Full name first, then base name) → plugin label via
+   * pluginId (Full name first, then base name) → the plugin that DECLARES the
+   * panel in the canonical catalogue (`pluginList.surfaces.inspector`) → the
+   * two-panel fallback table → plugin label via
    * window.__WIDGET_PLUGIN_LABELS (falling back to the raw pluginId).
    * Panels without a declared owner (non-Full panels, base/system widgets
    * without a pluginId) render no footer.
@@ -870,10 +900,8 @@ export class InspectorSlot {
     const wr = window.WidgetRegistry;
     if (!wr || typeof wr.getMeta !== 'function') return;
     const meta = _panelWidgetMeta(wr, panelId);
-    const pluginId = (meta && meta.pluginId) || _PANEL_PLUGIN_IDS[panelId] || null;
-    // The Hydration & Nutrition sheet owns its own attribution; do not render
-    // a separate sheet-plugin-credit footer for it (user request).
-    if (pluginId === 'hydrationNutrition') return;
+    const pluginId = (meta && meta.pluginId) || _cataloguePanelPlugin(panelId) ||
+      _PANEL_PLUGIN_IDS[panelId] || null;
     if (!pluginId) return;
     const labels = window.__WIDGET_PLUGIN_LABELS || {};
     const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);

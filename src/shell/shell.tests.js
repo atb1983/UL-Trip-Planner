@@ -5621,8 +5621,25 @@ async function runTests() {
           weather: 'Weather', insights: 'Trip Insights', system: 'System',
           pitch: 'Pitch Guide', sky: 'Sky Map', lunar: 'Lunar Forecast',
           celestial: 'Celestial', history: 'History',
-          hydrationNutrition: 'Hydration & Nutrition'
+          hydrationNutrition: 'Hydration & Nutrition',
+          gearManager: 'Gear Manager', locations: 'Favourite Locations'
         },
+        // The canonical catalogue (fixtures/plugin-surfaces.json5 →
+        // PluginCatalog.generated.html). Only the `inspector` surfaces matter
+        // to attribution; the rest of the shape is what the fixture generates.
+        pluginList: [
+          { id: 'gearManager', surfaces: { inspector: [
+            { panelId: 'gear-closet', file: 'src/panels/GearClosetPanel.mjs' },
+            { panelId: 'gear-optimizer', file: 'src/panels/GearOptimizerPanel.mjs' }
+          ] } },
+          { id: 'hydrationNutrition', surfaces: { inspector: [
+            { panelId: 'hydration-and-nutrition', file: 'src/panels/HydrationAndNutritionTrackerPanel.mjs' }
+          ] } },
+          { id: 'locations', surfaces: { inspector: [
+            { panelId: 'favourites', file: 'src/panels/FavouritesPanel.mjs' }
+          ] } },
+          { id: 'ultralight', surfaces: { inspector: [] } }
+        ],
         globalT: function (key) {
           if (!localeState.es) return key;
           const translated = {
@@ -5701,11 +5718,36 @@ async function runTests() {
     // sheet read "Weather plugin" — the tracker WIDGET's old meta, reached
     // through the registry — while the fixture has declared its own
     // `hydrationNutrition` plugin since 2026-10 (rail tab, both slots and this
-    // panel). The panel table is the fallback for exactly this shape.
+    // panel).
+    //
+    // It used to be SKIPPED on the belief that the planner painted its own
+    // attribution; it does not (no credit markup in the panel), so the sheet
+    // was the one right-hand panel with nothing at the bottom (user report: "some
+    // plugins are missing the sheet-plugin-credit in their condensed version,
+    // i.e. gear closet, meal planner"). Resolved from the catalogue now.
     i.registerPanel('hydration-and-nutrition', { mount: function (el) { el.innerHTML = 'hnp'; }, unmount: function () {} });
     t.assert(i.mountPanel('hydration-and-nutrition') === true, 'the planner sheet mounts');
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit === null, 'the planner sheet renders no plugin credit for hydration & nutrition');
+    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'hydrationNutrition',
+      'the planner sheet credits its own declared plugin');
+    t.assert(credit && credit.textContent === 'Hydration & Nutrition plugin',
+      'the planner credit reads the canonical label (got "' + (credit && credit.textContent) + '")');
+
+    // Catalogue-driven attribution: a panel the FIXTURE declares gets its
+    // credit even though no hand-written table lists it. Gear Closet and the
+    // Pack Optimiser are the reported cases — both are `gearManager` panels
+    // under `surfaces.inspector`, and both rendered no footer at all.
+    [['gear-closet', 'gearManager', 'Gear Manager plugin'],
+      ['gear-optimizer', 'gearManager', 'Gear Manager plugin'],
+      ['favourites', 'locations', 'Favourite Locations plugin']].forEach(function (entry) {
+      i.registerPanel(entry[0], { mount: function (el) { el.innerHTML = entry[0]; }, unmount: function () {} });
+      t.assert(i.mountPanel(entry[0]) === true, entry[0] + ' mounts');
+      const catCredit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+      t.assert(catCredit && catCredit.getAttribute('data-sheet-plugin') === entry[1],
+        entry[0] + ' credits the plugin that declares it in the catalogue');
+      t.assert(catCredit && catCredit.textContent === entry[2],
+        entry[0] + ' renders that plugin\u2019s canonical label');
+    });
 
     // The credit label and suffix use the shell i18n bridge too.
     localeState.es = true;
