@@ -2922,7 +2922,15 @@
   ];
 
   /** The consumable item names for the current trip/day — derived pack rows
-   *  (water, food, electrolytes, pet water, pet food) plus the picked meals.
+   *  (water, electrolytes, pet water, pet food) plus the picked meals.
+   *
+   *  The engine's aggregate "Food Rations" row is NOT one of them (user request:
+   *  "remove [Food Rations] — we have already the meals, we don't need to show
+   *  this anymore"). The row exists so the PACK carries calories on a day the
+   *  picks do not cover; the consumption card is a list of what the walker eats
+   *  today, and there the meals are the food — a rations line beside them reads
+   *  as a second, unmatching meal. The pack section still states it (and still
+   *  greys it out when the meals already answer it).
    *  This is the single list the card renders from; the store holds the boolean
    *  per item per day. Returns {name, icon, isMeal} objects.
    *
@@ -2937,6 +2945,10 @@
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!row || !row.name) continue;
+      // The aggregate ration line is the pack's business, not the day's food
+      // list (see the block comment above). Keyed on the engine's own row key,
+      // not on the label: "Pet Food" is the animal's row and stays.
+      if (row._hydKey === 'food') continue;
       var n = String(row.name);
       if (!seen[n]) { seen[n] = true; items.push({ name: n, icon: '', isMeal: false }); }
     }
