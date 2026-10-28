@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ef275ed7d664c1b7",
+      "dest": "7d59bd2db8f7d3b3",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -121,8 +121,8 @@
         "src/panels/GearOptimizerPanel.mjs": "a91da42bf7e791d3",
         "src/panels/HistoryPanel.css": "7f2647d693100ab3",
         "src/panels/HistoryPanel.mjs": "67ab5bfd47308d93",
-        "src/panels/HydrationAndNutritionTrackerPanel.css": "75f843c18bd88046",
-        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "ed0687bd46e68afa",
+        "src/panels/HydrationAndNutritionTrackerPanel.css": "138494ce1969f458",
+        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "2217080f569e4b67",
         "src/panels/InspirationConfigPanel.css": "e69f440ac19526ee",
         "src/panels/InspirationConfigPanel.mjs": "4a1bfee053bb1085",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
@@ -235,9 +235,9 @@
         "src/utils/UiKit.html": "643cf524b6db2f1f",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "b4861e10c6ae4f2a",
+        "src/utils/ver.html": "1c24a14f311aa7e8",
         "src/views/ActiveTripView.html": "dd8209a9b2885c99",
-        "src/views/ActiveTripView.mjs": "13daf6de34c9c7a7",
+        "src/views/ActiveTripView.mjs": "832a764c8db63ddb",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
         "src/views/DashboardView.html": "646f71e4d0cb70bb",
         "src/views/DashboardView.mjs": "79a359cda6b0156f",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "37c4919a27dec52e",
+      "dest": "2d0121787cd319db",
       "inputs": {
         "src/views/Landing.html": "8127dc36b314798f"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "28c5e59c834b4730",
+      "dest": "6235c7156e2207b3",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

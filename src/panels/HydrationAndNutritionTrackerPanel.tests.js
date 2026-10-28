@@ -5337,6 +5337,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       html.indexOf('data-hnp-export-list-pdf="1"') !== -1 &&
       html.indexOf('data-hnp-shop-import') === -1,
       'the list keeps export + print on its own menu, and import is gone entirely');
+    // The list’s print button is still the list’s print button — it is NOT the
+    // trip print sheet, and it stays on the list card (the hero only carries
+    // the list’s measure, not the list’s print).
+    t.assert(html.indexOf('data-hnp-export-list-pdf="1"') !== -1,
+      'the list still carries the print-shopping-list button');
+    t.assert(html.indexOf('data-hnp-print-trip') === -1,
+      'and that button is still the list print, not the trip print sheet');
     // No "(CSV)" suffix (user request: "do not say export CSV as it is always
     // CSV"): every export here is CSV, so naming the format on one label only
     // made that row a different kind of thing.

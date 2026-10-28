@@ -6,3 +6,9 @@
 - [x] Gear foot rewired to "Add to gear pack" wording, duplicate Pack all / Add all to pack collapsed, AUTO/MANUAL pack-sync chip moved into the foot
 - [x] Recommended → ✨ badge swap in the meals table
 - [ ] Active Trip hero footer: modernize the pre-departure checks strip / hint layout (left as a follow-up)
+- if creating a new trip. and hidratation & nutrition plugin is eanbled. we need to apply the <div class="hnp-plan-bar"><button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill hnp-autofill--plan" data-hnp-autofill="1" title="Add the best meal for each meal time" aria-label="Add the best meal for each meal time"><span aria-hidden="true">✨</span> Auto-fill the day</button></div> method. 
+- when I update the badge counters the progress doesn´t update <div class="hnp-hero-body"><div class="hnp-hero-title">Shopping list</div><div class="hnp-hero-sub">2 to buy · 4 already owned</div><div class="hnp-shop-cart"><div class="hnp-hero-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="67" aria-label="4 of 6 items in your basket"><div class="hnp-hero-fill" style="width:67%"></div></div><div class="hnp-shop-cart-fig"><span class="hnp-shop-cart-n">4</span><span class="hnp-shop-cart-of">/ 6</span><span class="hnp-shop-cart-lbl">in your basket</span></div></div></div>
+- Remove wx-hilo max/min temps and keep only now temp + icon; drop hover show/hide so advisory bell always visible. That reduces clutter and tab stops.
+
+ re do the ui ux so it is vertically centered
+ - 
