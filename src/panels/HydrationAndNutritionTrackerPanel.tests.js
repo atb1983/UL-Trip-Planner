@@ -2806,7 +2806,8 @@ tester.group('the shopping list groups by aisle and can bulk-act', (t) => {
     'the list is grouped (aisle headings render)');
   t.assert(html.indexOf('data-hnp-copy-list="1"') !== -1 && html.indexOf('data-hnp-export-list="1"') !== -1,
     'copy + export actions are present');
-  t.assert(html.indexOf('data-hnp-buy-all="1"') !== -1, 'mark-all-bought is present when something is still to buy');
+  t.assert(html.indexOf('data-hnp-buy-all') === -1, 'mark-all-bought is no longer on the card');
+  t.assert(html.indexOf('data-hnp-shop-import') === -1, 'import is no longer on the card either');
   ['Rolled oats', 'Almonds'].forEach(function (line) {
     t.assert(html.indexOf(line) !== -1, 'ingredient row: ' + line);
   });
@@ -2901,19 +2902,21 @@ tester.group('copy, export, import and the view controls live behind the hero\u2
   const menuEnd = menuAt === -1 ? -1 : hero.indexOf('</div></span>', menuAt);
   const menu = menuAt === -1 ? '' : hero.slice(menuAt, menuEnd);
   t.assert(menuAt !== -1 && /role="menu" hidden/.test(menu), 'the menu renders closed');
-  ['data-hnp-copy-list', 'data-hnp-export-list', 'data-hnp-shop-import'].forEach((attr) => {
+  ['data-hnp-copy-list', 'data-hnp-export-list'].forEach((attr) => {
     t.assert(menu.indexOf(attr) !== -1, 'the menu carries ' + attr);
   });
+  t.assert(menu.indexOf('data-hnp-shop-import') === -1, 'the menu no longer carries the import action');
   t.assert(/aria-checked="true" data-hnp-shop-groupby="aisle"/.test(menu), 'Aisles is the checked order');
   t.assert(/aria-checked="false" data-hnp-shop-groupby="meal"/.test(menu), 'By meal is one choice away');
   t.assert(/aria-checked="true" data-hnp-shop-layout="list"/.test(menu), 'rows are the checked layout');
   t.assert(/aria-checked="false" data-hnp-shop-layout="grid"/.test(menu), 'and tiles are the alternative');
-  t.assert(menu.indexOf('data-hnp-buy-all="1"') !== -1, 'mark-all is there while something is left to buy');
+  t.assert(menu.indexOf('data-hnp-buy-all="1"') === -1, 'mark-all is no longer in the list menu either');
   t.assert(menu.indexOf('data-hnp-reset-shop="1"') !== -1, 'start-over is there while something is owned');
   t.assert(menu.indexOf('role="menuitem"') !== -1, 'the actions are menu items, not a second toolbar');
   const panelHtml = api.getContent();
   t.assert(panelHtml.indexOf('data-hnp-shop-file="1"') !== -1 && /accept="[^"]*\.txt/.test(panelHtml),
     'the import has a real file input that accepts a plain list as well as CSV');
+  t.assert(panelHtml.indexOf('data-hnp-shop-import') === -1, 'import is still gone from the card itself');
   t.assert(/aria-label="More list actions"/.test(hero), 'the ⋯ names itself for a screen reader');
 });
 
@@ -5321,17 +5324,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       heroMenu.indexOf('data-hnp-export-trip-list-pdf="1"') !== -1,
       'the meal importer, the library export and the trip’s print are here, reusing their one handler each');
     // ONE SUBJECT PER MENU (user: "the two menus were not otherwise simplified
-    // or merged … improve this and simplify"): the shopping list’s import,
-    // export and print are the LIST’s actions and live on its own ⋯, not a
-    // second time in the hero six rows above the card they act on.
+    // or merged … improve this and simplify"): the shopping list’s export and
+    // print are the LIST’s actions and live on its own ⋯, not a second time in
+    // the hero six rows above the card they act on. Import was removed from the
+    // list card too (user request), so it no longer has a menu home on either
+    // surface.
     t.assert(heroMenu.indexOf('data-hnp-shop-import="1"') === -1 &&
       heroMenu.indexOf('data-hnp-export-list="1"') === -1 &&
       heroMenu.indexOf('data-hnp-export-list-pdf="1"') === -1,
       'and the shopping list’s own actions are NOT duplicated here');
-    t.assert(html.indexOf('data-hnp-shop-import="1"') !== -1 &&
-      html.indexOf('data-hnp-export-list="1"') !== -1 &&
-      html.indexOf('data-hnp-export-list-pdf="1"') !== -1,
-      'the list keeps them on its own menu — one door per subject');
+    t.assert(html.indexOf('data-hnp-export-list="1"') !== -1 &&
+      html.indexOf('data-hnp-export-list-pdf="1"') !== -1 &&
+      html.indexOf('data-hnp-shop-import') === -1,
+      'the list keeps export + print on its own menu, and import is gone entirely');
     // No "(CSV)" suffix (user request: "do not say export CSV as it is always
     // CSV"): every export here is CSV, so naming the format on one label only
     // made that row a different kind of thing.

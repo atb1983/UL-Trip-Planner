@@ -2712,11 +2712,8 @@
           item('', 'data-hnp-export-list', _svgIcon('svgExport', '⬇'), _t('panel.hydrationNutrition.exportListMenu', 'Export shopping list (CSV)')) +
           // NO print here: the hero's face owns it (the sheet you take to the
           // till is the frequent action). One print, one door.
-          item('', 'data-hnp-shop-import', _svgIcon('svgImport', '⬆'), _t('panel.hydrationNutrition.shopImport', 'Import shopping list')) +
-          (buyCount
-            ? '<div class="hnp-menu-sep" role="separator"></div>' +
-              item('', 'data-hnp-buy-all', '✓', _t('panel.hydrationNutrition.buyAll', 'Mark all bought'))
-            : '') +
+          // NO import here either (user request): the card's import door is the
+          // only import control on the shopping surface.
           (ownedCount
             ? item('', 'data-hnp-reset-shop', '\u21BA', _t('panel.hydrationNutrition.shopReset', 'Start the list over'))
             : '') +
@@ -2786,14 +2783,10 @@
           ' title="' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '"' +
           ' aria-label="' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '">' +
           '<span aria-hidden="true">🖨️</span> ' + _esc(_t('panel.hydrationNutrition.exportListPdf', 'Print shopping list')) + '</button>' +
-        (toBuy > 0
-          ? '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-buy-all="1"' +
-              ' title="' + _esc(_t('panel.hydrationNutrition.shopOwnAllHint', 'Move every item still to buy into “I have it”')) + '"' +
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.shopOwnAllAria', 'Mark all {n} items as bought').replace('{n}', String(toBuy))) + '">' +
-              '<span aria-hidden="true">✓</span> ' + _esc(_t('panel.hydrationNutrition.shopOwnAll', 'Mark all bought')) + '</button>'
-          : '') +
         // The list's occasional actions, in the hero with the list's measure
-        // (the card's ⋯ moved up here with it).
+        // (the card's ⋯ moved up here with it). The bulk “Mark all bought”
+        // control was removed (user request): each row keeps its own “I own
+        // this”, and the menu’s import action was removed with it.
         _shopMenuHtml(toBuy, ownedCount) +
       '</div>' +
       '</div>';
