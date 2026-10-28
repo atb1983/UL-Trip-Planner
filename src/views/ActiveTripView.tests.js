@@ -6617,7 +6617,12 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
     'dialog item name never re-appends the sub it already carries');
   tester.assert(titleItems.some(function (i) { return i.severity === 'high'; }),
     'dialog items carry the severity tier for the HIGH/MED badge');
-  tester.assertEq(modalOpts.confirmLabel, 'Acknowledge & Continue',
+  // The dialog's PRIMARY action is the one that starts (a pre-deploy trip has
+  // something to start); the plain acknowledge rides beside it as the extra,
+  // neutral action, which is the press this block exercises.
+  tester.assertEq(modalOpts.confirmLabel, 'Start trip anyway',
+    'primary action offers Start trip anyway');
+  tester.assertEq(modalOpts.extraLabel, 'Acknowledge & Continue',
     'accept button reads Acknowledge & Continue');
   // Fire the real accept action.
   modalOpts.onConfirm();
@@ -8156,8 +8161,10 @@ tester.group('Group 24-D9c — RED hazards open the warnings dialog even before 
   tester.assert(dialogOpts.length === 1, 'CTA tap shows exactly one dialog');
   tester.assert(dialogOpts[0] && /hazards/i.test(dialogOpts[0].title),
     'dialog title names the serious hazards (got "' + (dialogOpts[0] && dialogOpts[0].title) + '")');
-  tester.assert(dialogOpts[0].confirmLabel === 'Acknowledge & Continue',
-    'dialog confirm button reads Acknowledge & Continue (generic — no forecast wording)');
+  tester.assert(dialogOpts[0].extraLabel === 'Acknowledge & Continue',
+    'dialog accept button reads Acknowledge & Continue (generic — no forecast wording)');
+  tester.assert(dialogOpts[0].confirmLabel === 'Start trip anyway',
+    'dialog primary button offers Start trip anyway (the trip is pre-deploy)');
   tester.assert(dialogOpts[0].type === 'danger', 'RED hazard dialog uses the danger theme');
   tester.assert(dialogOpts[0].items && dialogOpts[0].items.length >= 1 && dialogOpts[0].items[0].name,
     'dialog lists the actual advisory titles');
@@ -17080,10 +17087,12 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assert(!cards.badges.classList.contains('at-wrap-card-hidden')
     && !cards.export.classList.contains('at-wrap-card-hidden'),
     'milestones + export cards stay visible');
-  // gear + journal off → 2 visible cards (Milestones + Export). The
-  // sandbox has no AchievementRepository, so zero milestones earned → only
-  // Export counts as done → 1 / 2 (progress maps 1:1 to ✓ badges).
-  tester.assertEq(binds['at-wrap-progress-text'], '1 / 2 tasks done',
+  // gear + journal off → 3 visible cards (Milestones, Hydration & Nutrition,
+  // Share & Export). HNP is CORE like Export, so it stays in the total when
+  // the plugin cards hide. The sandbox has no AchievementRepository (zero
+  // milestones earned) and no hnpConsumptionStore (nothing logged), so only
+  // Export counts as done → 1 / 3 (progress maps 1:1 to ✓ badges).
+  tester.assertEq(binds['at-wrap-progress-text'], '1 / 3 tasks done',
     'progress counts only DONE cards (got "' + binds['at-wrap-progress-text'] + '")');
   tester.assertEq(binds['at-wrap-badge-count'], 'No milestones yet',
     'milestones card says when nothing is earned yet (got "' + binds['at-wrap-badge-count'] + '")');
@@ -17119,9 +17128,10 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     && !achCards.journal.classList.contains('at-wrap-card-hidden')
     && !achCards.export.classList.contains('at-wrap-card-hidden'),
     'achievements off → gear, journal, export cards stay visible');
-  // 3 visible cards, of which gear (0 dead weight → audited) and export are
-  // done; journal shows "✍️ Notes" until an entry exists → 2 / 3.
-  tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 3 tasks done',
+  // 4 visible cards, of which gear (0 dead weight → audited) and export are
+  // done; journal shows "✍️ Notes" until an entry exists and the core HNP card
+  // has nothing logged in the sandbox → 2 / 4.
+  tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 4 tasks done',
     'achievements off → Milestones dropped from the total; done counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
 
   // ── The Gear & Audit card reads the DEAD WEIGHT, not a dead function ─────
@@ -17177,7 +17187,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // The progress bar counted this card as READY while dwCount was pinned at 0 —
   // which is why the defect hid behind a full-looking checklist. Only Export is
   // done here (no journal entry, no milestones earned).
-  tester.assertEq(dwBinds['at-wrap-progress-text'], '1 / 4 tasks done',
+  tester.assertEq(dwBinds['at-wrap-progress-text'], '1 / 5 tasks done',
     'an outstanding gear audit is NOT counted as ready (got "' + dwBinds['at-wrap-progress-text'] + '")');
 
   // Tapping the card IS the review (the hub's own wiring sets this flag), and
@@ -17191,7 +17201,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     'and only then takes the emerald tone');
   tester.assertEq(dwCards.gear.className, 'at-wrap-card status-done',
     'and the card is done once it has been reviewed');
-  tester.assertEq(dwBinds['at-wrap-progress-text'], '2 / 4 tasks done',
+  tester.assertEq(dwBinds['at-wrap-progress-text'], '2 / 5 tasks done',
     'reviewing the audit hands its progress slot back (got "' + dwBinds['at-wrap-progress-text'] + '")');
 
   // A genuinely clean trail still reads Audited with no review and no flags —
@@ -18565,27 +18575,10 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   tester.assert(ackGear.gearBtn.style.display === '' && !ackGear.gearBtn._hidden,
     'scenario 1b: the footer pill shows — it is the gear nudge now that the CTA no longer owns one (got "'
       + ackGear.gearBtn.style.display + '")');
-  // The hero Gear chip must stand down for the pill (Group 41-F's rule): the
-  // pill and the chip are one nudge, and the chip reads the pill's own predicate.
-  const chipCap = {};
-  const chipCanvas = {
-    querySelector: function (sel) {
-      const mk = function () {
-        return { style: { display: '' }, classList: { toggle: function () {}, add: function () {}, remove: function () {} },
-          _attrs: {}, setAttribute: function (k, v) { this._attrs[k] = v; }, getAttribute: function (k) { return this._attrs[k] || null; } };
-      };
-      if (sel === '#sc-gear') return chipCap.gear = chipCap.gear || mk();
-      if (sel === '#sc-journal') return mk();
-      if (sel === '#at-hero-tools') return chipCap.cluster = chipCap.cluster || { style: { display: '' } };
-      if (sel === '.hf-tool-sep') return { style: { display: '' } };
-      if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) {} };
-      if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
-      return null;
-    },
-  };
-  w.atHydrateHeroTools(chipCanvas);
-  tester.assert(chipCap.gear.style.display === 'none',
-    'hero Gear chip stays down while the footer pill shows (got display "' + chipCap.gear.style.display + '")');
+  // The hero Gear chip that used to mirror this predicate was REMOVED (user
+  // request: the sidebar already offers Gear and Journal), so the pill is the
+  // row's one nudge and the rail tab is the other way into the pack. Nothing
+  // is asserted against a chip that cannot render.
 
   // Scenario 2: the pack IS confirmed (packedComplete) → the gear caution
   // clears: CTA hidden, green emerald START button, hint back to neutral.
@@ -18664,52 +18657,10 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   tester.assert(hazard.hintTxt.textContent.indexOf('Serious hazards require review') !== -1,
     'the footer hint names the hazard, not the pack');
 
-  // The pill is the ONLY thing that changed. The gear review is still owed and
-  // still reachable: the hero Gear tool chip returns, because it reads the same
-  // predicate the pill is painted with.
-  const toolsCap = {};
-  const toolCanvas = {
-    querySelector: function (sel) {
-      // The double now RECORDS the attributes it is given: since 2026-10-02 the
-      // chip's accessible name is where its state lives (it prints no status),
-      // so a mock that swallows setAttribute would make that contract untestable.
-      const mk = function () {
-        return { style: { display: '' }, classList: { toggle: function () {}, add: function () {}, remove: function () {} },
-          _attrs: {},
-          setAttribute: function (k, v) { this._attrs[k] = v; }, getAttribute: function (k) { return this._attrs[k] || null; } };
-      };
-      if (sel === '#sc-gear') return toolsCap.gear = toolsCap.gear || mk();
-      if (sel === '#sc-journal') return mk();
-      if (sel === '#at-hero-tools') return toolsCap.cluster = toolsCap.cluster || { style: { display: '' } };
-      if (sel === '.hf-tool-sep') return { style: { display: '' } };
-      if (sel === '[data-bind="at-hero-gear-status"]') return { set textContent(v) { toolsCap.gearStatus = v; } };
-      if (sel === '[data-bind="at-hero-journal-status"]') return { set textContent(v) {} };
-      return null;
-    },
-  };
-  w2.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]));
-  w2.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
-    origin: 'Sierra', activity: seedActivityFor('high'), startDate: '2026-08-14T06:00', intensity: 'high',
-    crew: 'solo', durationDays: 1,
-  }));
-  w2.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-    weatherConfirmed: false, packedComplete: false, hazardsAcknowledged: false, tripState: 'pre-deploy',
-  }));
-  w2.atHydrateHeroTools(toolCanvas);
-  tester.assert(toolsCap.gear.style.display !== 'none',
-    'the hero Gear chip comes BACK for the gear review the pill stood down for (got display "'
-      + toolsCap.gear.style.display + '")');
-  // The chip that came back is a SHORTCUT again (2026-10-02): the nudge lives
-  // in its accessible name, and the amber pill + the chip-row count own the
-  // visible wording. Both must survive the return, or a hazard-blocked review
-  // would hand the user a mute chip.
-  // (the tooltip is the same string, assigned as a PROPERTY — `gear.title =
-  // gear.getAttribute('aria-label')` — so it is pinned by source in Group 41-E
-  // rather than through this double, which only records setAttribute.)
-  tester.assert(String(toolsCap.gear._attrs['aria-label'] || '').indexOf('Review gear (optional)') !== -1,
-    'and its accessible name carries the nudge it no longer prints (got aria: '
-      + toolsCap.gear._attrs['aria-label'] + ')');
-
+  // The pill is the ONLY thing that changed. The gear review stays owed and
+  // reachable: the hero tool chips were removed (user request), so the route
+  // is the sidebar rail's gear-checklist tab — routed by atHydrateHeroTools'
+  // own sibling atRoutePanelToSideInspector, pinned in the rail groups.
   // Control: the pill is NOT hidden merely because weather warnings exist. A
   // MED-only caution is the "Review Warnings" pill's business and the gear pill
   // still shows beside it (scenario 3 above) — the rule is SERIOUS hazards.
@@ -19569,10 +19520,13 @@ tester.group('hero hi/lo states TODAY (day range, never the current-conditions p
   tester.assertEq(r, { hi: 17, lo: 15 },
     'the day\'s own extremes keep the range when they disagree with the blocks');
 
-  // The hero + the focus card both consume it (one resolver, two surfaces).
+  // ONE consumer now: the hero weather cell's hi/lo line was removed at the
+  // user's request (the hero shows the glance reading; the Forecast briefing
+  // carries the day's range), so the focus card is the surface that states it —
+  // and it must still read it through this resolver rather than re-deriving.
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert((src.match(/= atTodayHiLo\(wData\)/g) || []).length === 2,
-    'the hero capsule and the focus card both read the shared today range');
+  tester.assert((src.match(/= atTodayHiLo\(wData\)/g) || []).length === 1,
+    'the focus card reads the shared today range (the hero cell no longer carries one)');
 });
 
 // ─── Group 48: weather payload verification ────────────────────────

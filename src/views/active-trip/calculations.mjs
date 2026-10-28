@@ -343,10 +343,14 @@ export function computeUvPenalty(uvi, threshold) {
 
 /**
  * Intensity adjustment for trip score deductions:
- *   high → +10, low → -5, moderate → 0.
+ *   high/veryHigh → +10, low → -5, moderate → 0.
+ *
+ * The hard bucket is BOTH tiers: 'high' is the guide's middle step (cycle) and
+ * 'veryHigh' its top one (run), and a run must not score like a hike just
+ * because it is not spelled 'high'.
  */
 export function applyIntensityAdjustment(ded, intensity) {
-  if (intensity === 'high') return ded + 10;
+  if (intensity === 'high' || intensity === 'veryHigh') return ded + 10;
   if (intensity === 'low') return ded - 5;
   return ded;
 }
