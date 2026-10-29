@@ -7283,11 +7283,30 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
   // ══ A journey step moves the strip, and the strip measures the TAB ════════
   tester.group('a journey stage switches the panel, and the gear strip follows it', (t) => {
+    // The foot's Shopping pair writes the pantry flag each row writes; this is
+    // where those writes land so the press can be observed.
+    const pantryWrites = [];
     const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
       '-' + String(d.getDate()).padStart(2, '0');
     const todayISO = iso(new Date());
     const storage = withTrip();
     storage['td_hnp_consumption_state'] = JSON.stringify({ [todayISO]: { 'Water Carry 2.8L': true } });
+    // The day's log lives in the consumption STORE here (the seam the Log rows
+    // themselves write), so a bulk press is observed where a row would land —
+    // not in the seed object the harness copies.
+    let dayLog = { [todayISO]: { 'Water Carry 2.8L': true } };
+    const consumeStore = {
+      getConsumption(iso) { return dayLog[iso] || {}; },
+      // A COPY, the way a persisted store answers: the panel composes into the
+      // document it reads and hands it back, so returning the live object would
+      // let that write clobber itself through aliasing.
+      getConsumptionState() { return JSON.parse(JSON.stringify(dayLog)); },
+      setConsumptionState(doc) { dayLog = JSON.parse(JSON.stringify(doc || {})); },
+      toggleConsumption(iso, name) {
+        dayLog[iso] = dayLog[iso] || {};
+        dayLog[iso][name] = dayLog[iso][name] !== true;
+      },
+    };
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
       { name: 'Food Rations 0.59kg', item: 'Food Rations', weight: 590, _hydKey: 'food', weightType: 'consumable' },
@@ -7307,11 +7326,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const { api } = loadPanel({
       storage,
       bridges: {
-        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealLibrary: mkMealLibrary({
+          getSelection() { return { oat: 1 }; },
+          // The foot's Shopping pair writes the SAME pantry flag each row does,
+          // so the press is observed where a row's own control would land.
+          setPantryItem(trip, key, owned) { pantryWrites.push([key, owned]); return true; },
+        }),
         MealPlanner: mkMealPlanner(),
         HydrationScenarioCalculator: scenario,
         globalIsPluginEnabled() { return true; },
         gearPackChecklistProgress: seam,
+        hnpConsumptionStore: consumeStore,
       },
     });
     const slot = mkTabSlot(['plan', 'shop', 'consume']);
@@ -7339,6 +7364,22 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // it would read as a control for the list being measured here.
     t.assert(strip._html.indexOf('hnp-gf-mode') === -1 && strip._html.indexOf('data-hnp-pack-mode') === -1,
       'the Shopping strip carries no pack-sync switch');
+    // …and its ACTIONS answer the same question (user request: "make the bottom
+    // part even more context aware, i.e if shopping list tab we could say mark
+    // all as bought etc."). Same pair of buttons, named for the list this tab
+    // measures — and no pack tick, which is not a shopping gesture.
+    t.assert(/data-hnp-gf-bulk="buy"/.test(strip._html) && strip._html.includes('Mark all bought')
+      && strip._html.includes('Put all back'),
+      'the Shopping strip offers Mark all bought / Put all back (got ' + strip._html.slice(-460) + ')');
+    t.assert(strip._html.indexOf('data-hnp-gear-pack-all') === -1
+      && strip._html.indexOf('data-hnp-gear-unpack-all') === -1,
+      'and no pack ticks beside them — the strip states the list it is looking at');
+    t.assert(/data-hnp-gf-bulk="unbuy" disabled aria-disabled="true"/.test(strip._html),
+      'with Put all back standing down while nothing is owned');
+    clickAttr(slot, '[data-hnp-gf-bulk]', 'data-hnp-gf-bulk', 'buy');
+    t.assert(pantryWrites.length > 0 && pantryWrites.every((w) => w[1] === true),
+      'one press marks the whole list bought, through the rows\u2019 own pantry flag (got '
+        + JSON.stringify(pantryWrites.slice(0, 3)) + ')');
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'consume');
     // The day is the scenario's WATER row plus the picked meal — the derived
     // Food Rations row is not a day item (see _consumeItems).
@@ -7353,9 +7394,26 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the Consumption strip carries no pack-sync switch either');
     t.assert(strip._html.includes('hnp-gf-line--acts'),
       'and the strip keeps the actions line that owns the divider');
+    // The Log tab renames the SAME pair: consumed in one press, or cleared.
+    t.assert(/data-hnp-gf-bulk="consume"/.test(strip._html)
+      && strip._html.includes('Mark all consumed') && strip._html.includes('Clear all'),
+      'on Log the pair becomes Mark all consumed / Clear all (got ' + strip._html.slice(-460) + ')');
+    t.assert(strip._html.indexOf('data-hnp-gear-pack-all') === -1,
+      'and the pack ticks are gone from it too');
+    t.assert(/data-hnp-gf-bulk="unconsume" title="Un-log all 1 items logged today"/.test(strip._html),
+      'each of the two names what it would change (got '
+        + ((strip._html.match(/data-hnp-gf-bulk="unconsume"[^>]*/) || [''])[0]) + ')');
+    clickAttr(slot, '[data-hnp-gf-bulk]', 'data-hnp-gf-bulk', 'consume');
+    const dayAfter = dayLog[todayISO] || {};
+    t.assert(dayAfter['Water Carry 2.8L'] === true && Object.keys(dayAfter).length >= 2
+      && Object.keys(dayAfter).every((k) => dayAfter[k] === true),
+      'a press logs the whole day through the consumption store (got ' + JSON.stringify(dayAfter) + ')');
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'plan');
     t.assert(strip._html.includes('hnp-gf-mode') && strip._html.indexOf('hnp-gf-mode') < strip._html.indexOf('hnp-gf-status'),
       'while the Meals strip leads with the pack-sync switch (user request: first) [' + strip._html.slice(0, 300) + ']');
+    t.assert(strip._html.includes('Mark all packed') && /data-hnp-gear-pack-all title=/.test(strip._html)
+      && strip._html.indexOf('data-hnp-gf-bulk') === -1,
+      'and back on Meals the pair is the pack\u2019s again (got ' + strip._html.slice(-460) + ')');
   });
 
   // ══ Cook mode: the switch and the guidance agree, and a press flips ══════
