@@ -872,8 +872,21 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var unpackAllBtn = slotEl.querySelector('[data-gw-unpack-all]');
       if (unpackAllBtn && unpackAllBtn.addEventListener) {
         unpackAllBtn.addEventListener('click', function () {
-          gearPackChecklistMutation('unpackAll');
+          var res = gearPackChecklistMutation('unpackAll');
           _refreshSideAndPack();
+          // The rows the plan's sync keeps (AUTO) were not unpacked, and saying
+          // "Pack cleared." over them would be a lie the user could not explain
+          // (user request: warn that (x) items could not be unpacked).
+          var kept = (res && Number(res.keptSynced)) || 0;
+          if (kept > 0) {
+            var fallback = '{n} item(s) stay packed — Hydration & Nutrition sync is AUTO.';
+            var tpl = fallback;
+            try {
+              if (typeof window.globalT === 'function') tpl = window.globalT('widget.gearpack.modal.unpackKept') || fallback;
+            } catch (_) { tpl = fallback; }
+            if (window.globalShowToast) window.globalShowToast('🔄 Unpack All', String(tpl).replace('{n}', String(kept)));
+            return;
+          }
           if (window.globalShowToast) window.globalShowToast('🔄 Unpack All', 'Pack cleared.');
         });
       }

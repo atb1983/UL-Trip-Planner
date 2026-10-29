@@ -4150,12 +4150,18 @@ async function runTests() {
         + anyGhost + ' → ' + packed[anyGhost] + ')');
 
     // Unpack All clears both maps, so the row comes back UNPACKED rather than
-    // stuck on.
+    // stuck on — except the rows the PLAN's AUTO sync keeps (user request: "it
+    // must be packed and read only. it cannot be unpacked … same applies to
+    // meals, pet food and pet water"). Those are the derived Water Carry /
+    // Food Rations / Electrolyte rows, and the press reports how many it kept.
     foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
     const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(Object.keys(cleared).length === 0,
-      'Unpack All clears the "not in closet" rows with the rest of the pack ('
-        + Object.keys(cleared).length + ' left)');
+    const keptNames = Object.keys(cleared);
+    t.assert(keptNames.every((n) => /Water Carry|Food Rations|Electrolyte Tabs|Pet /.test(n)),
+      'Unpack All clears the "not in closet" rows with the rest of the pack — only the plan\u2019s own rows '
+        + 'stay under AUTO sync (left: ' + JSON.stringify(keptNames) + ')');
+    t.assert(keptNames.length > 0 && !keptNames.some((n) => n === anyGhost),
+      'and the ghosted unowned row is NOT one of them (' + anyGhost + ')');
   });
 
   // The reported duplication: one press of Pack All rendered each of the three
@@ -4319,11 +4325,15 @@ async function runTests() {
 
     foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
 
-    t.assert(packedCount() === 0, 'precondition: Unpack All cleared the pack');
-    t.assert(statedItems(modalWt.innerHTML) === 0 && statedItems(sideWt.innerHTML) === 0,
-      'Unpack All repaints them back to 0 — a cleared pack is not described by the'
+    // Unpack All clears everything except the rows the plan's AUTO sync keeps,
+    // so the repaint is measured against what the checklist ACTUALLY holds now
+    // — a card stating the old number is the regression this guards.
+    t.assert(packedCount() === 0 || Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === packedCount(),
+      'precondition: Unpack All reached the checklist');
+    t.assert(statedItems(modalWt.innerHTML) === packedCount() && statedItems(sideWt.innerHTML) === packedCount(),
+      'Unpack All repaints both cards to what the pack now holds — a cleared pack is not described by the'
         + ' numbers it had while full ('
-        + [statedItems(modalWt.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ')');
+        + [statedItems(modalWt.innerHTML), statedItems(sideWt.innerHTML)].join('/') + ' vs ' + packedCount() + ')');
   });
 
   // User report: "after confirming gear, the gear checklist panel should be
@@ -14755,6 +14765,57 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.8L"') !== -1
       || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.6L"') !== -1,
       'longer draft re-derives a bigger Water Carry row');
+  });
+
+  // AUTO SYNC OWNS A PACKED PLAN ROW (user request: "this row for instance should
+  // have a sync auto badge, and it must be packed and read only. it cannot be
+  // unpacked or anything using the pack all … same applies to meals, pet food and
+  // pet water"). A plan row the sync has packed is DRAWN as a state, not a
+  // control: ticked, no `data-gp-cb` (the delegated handlers key off it),
+  // aria-disabled, and badged AUTO sync. MANUAL hands the same row back.
+  await tester.group('Hydration & Nutrition sync: a packed plan row is read-only under AUTO', (t) => {
+    const sevenths = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sevenths.sandbox);
+    const slot = buildMockSlot();
+    sevenths.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    const at = html.indexOf('data-gp-item="Water Carry 1.0L"');
+    t.assert(at !== -1, 'precondition: the derived row renders');
+    const row = html.slice(at - 500, at + 1400);
+    const cbTag = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(row) || [])[0] || '';
+    t.assert(/gp-cb--synced/.test(cbTag) && /aria-checked="true"/.test(cbTag)
+      && /aria-disabled="true"/.test(cbTag) && !/data-gp-cb/.test(cbTag),
+      'the synced row is ticked, disabled and carries NO data-gp-cb — nothing to press (got '
+        + cbTag.slice(0, 220) + ')');
+    t.assert(/gp-badge-sync[^>]*>[^<]*AUTO sync</.test(row),
+      'and it states its sync with the AUTO sync badge');
+    t.assert(mjsSrc.indexOf('.gp-badge-sync {') !== -1 && mjsSrc.indexOf('.gp-cb.gp-cb--synced {') !== -1,
+      'the badge and the read-only tick have styles (a class nobody paints is not a state)');
+
+    // MANUAL gives the row back to the user — same pack, same tick, but a real
+    // checkbox and no sync claim.
+    const sManual = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sManual.sandbox);
+    const slotM = buildMockSlot();
+    sManual.sandbox.window.mountGearPackWidget(slotM);
+    const htmlM = slotM._innerHTML;
+    const atM = htmlM.indexOf('data-gp-item="Water Carry 1.0L"');
+    const rowM = htmlM.slice(atM - 500, atM + 1400);
+    const cbM = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(rowM) || [])[0] || '';
+    t.assert(cbM.indexOf('gp-cb--synced') === -1 && /data-gp-cb/.test(cbM)
+      && rowM.indexOf('gp-badge-sync') === -1,
+      'MANUAL: an ordinary tickable checkbox with no sync badge (got ' + cbM.slice(0, 200) + ')');
   });
 
   await tester.group('Hydration & Nutrition sync: hover highlight + scenario re-sync events', (t) => {

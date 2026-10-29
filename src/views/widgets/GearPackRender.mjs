@@ -117,6 +117,55 @@ function _planAddedBadgeHtml() {
     '">' + _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) + '</span>';
 }
 
+/**
+ * The pack's sync mode, read through the bridge the pack publishes (the same
+ * way `_isPlanOwnedRow` reads the plan's own row list — this module does not
+ * open pack storage itself). An unreadable/absent bridge answers AUTO, the
+ * mode the pack renders under by default.
+ */
+function _planPackMode() {
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.packSyncMode === 'function') {
+      var m = bridge.packSyncMode();
+      if (m === 'MANUAL' || m === 'AUTO') return m;
+    }
+  } catch (_) {}
+  return 'AUTO';
+}
+
+/**
+ * Is this row PACKED BY THE PLAN'S SYNC — a plan-authored row on an AUTO pack?
+ *
+ * Under AUTO the plan owns the checklist (user request: "anything added in the
+ * hydration & nutrition if it has the gear pack sync it should be indeed sync
+ * and packed … it cannot be unpacked"), so the row is not a control: it reads
+ * ticked, the tick is drawn but not interactive, and the badge below says who
+ * keeps it there. Under MANUAL the same row is the user's to tick and untick,
+ * exactly as before.
+ */
+function _isAutoSyncedRow(g, packedKeys) {
+  if (!_isPlanOwnedRow(g)) return false;
+  if (_planPackMode() !== 'AUTO') return false;
+  // Only a row the sync has ALREADY packed is locked. An unpacked plan row is
+  // still the user's to tick (that press packs it), and drawing it ticked over
+  // an unpacked checklist entry would make the footer beside it count a
+  // remainder the row says does not exist.
+  try { return _packedKeyHas(packedKeys || {}, g && g._name); } catch (_) { return false; }
+}
+
+/**
+ * The AUTO-sync badge — the second fact a derived row states about itself: its
+ * AMOUNTS come from the plan (`gp-badge-auto`), and its PACKED state is kept by
+ * the sync. Without it the row looks like a tick the user could take back, which
+ * is exactly what the sync refuses.
+ */
+function _syncBadgeHtml() {
+  return '<span class="gp-badge gp-badge-sync" title="' +
+    _esc(_tR('widget.gearpack.badge.syncAutoTip', 'Kept packed by Hydration & Nutrition sync (AUTO). Change the amount, or take the row out, in the meal planner')) +
+    '">' + _esc(_tR('widget.gearpack.badge.syncAuto', 'AUTO sync')) + '</span>';
+}
+
 function _packedRowBadges(g) {
   var row = g || {};
   // The ghost reason is resolved ONLY for a ghost row. The first version resolved
@@ -1615,7 +1664,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // the HydrationScenario service (cyan AUTO badge = plan-calculated
         // amounts), but packed state is USER-controlled like every other row
         // — nothing is auto-packed (user rule).
-        var isPacked = _packedKeyHas(packedKeys, g._name);
+        // AUTO SYNC COUNTS AS PACKED: the plan keeps this row in the bag, so the
+        // row reads ticked — the planner's AUTO handover writes it packed, and a
+        // row the sync refuses to unpack must never be drawn as unpacked.
+        var autoSynced = _isAutoSyncedRow(g, packedKeys);
+        var isPacked = _packedKeyHas(packedKeys, g._name) || autoSynced;
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
@@ -1629,13 +1682,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         var planOwned = _isPlanOwnedRow(g);
         var planIco = (planOwned && !g.icon) ? _planRowIcon(g) : '';
         if (g._derivedHydration) {
-          badgeHtml = _hydrationBadgeHtml();
+          badgeHtml = _hydrationBadgeHtml() + (autoSynced ? _syncBadgeHtml() : '');
           // `gp-item-auto` is the derived-row selector in the DOM (alongside
           // `data-gp-derived-hydration`). Its CSS rule draws a solid border in
           // the row's own --gp-layer-color (user request: derived rows were the
           // only rows with no border); the cyan badge above stays the mark that
           // the row is plan-calculated rather than owned gear.
-          tierCls = ' gp-item-auto';
+          tierCls = ' gp-item-auto' + (autoSynced ? ' gp-item-synced' : '');
         }
         // Ghost-packed rows (packed NOT-IN-CLOSET recommendations) keep the
         // purple NOT-IN-CLOSET badge + tint — the item is still not in the
@@ -1659,8 +1712,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // closet-less row with no badge at all, which is how a planner meal
         // looked like something the user had added by hand.
         else if (planOwned) {
-          badgeHtml = _planAddedBadgeHtml();
-          tierCls = ' gp-item-planadded';
+          badgeHtml = _planAddedBadgeHtml() + (autoSynced ? _syncBadgeHtml() : '');
+          tierCls = ' gp-item-planadded' + (autoSynced ? ' gp-item-synced' : '');
         }
         // Both engine tiers land on the same badge, and the `!isManual` gate
         // is gone: it made the distinction half-dead exactly where the user hit
@@ -1730,9 +1783,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           // `data-gp-cb-pack`): a `role="checkbox"` with no accessible name is an
           // unnamed control to a screen reader, and this row shipped one on
           // every pack item.
-          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc('Pack ' + String(g._name == null ? '' : g._name)) + '">' +
-            (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
-          '</div>' +
+          (autoSynced
+            // READ-ONLY, and marked as such: no `data-gp-cb` (the delegated
+            // handlers key off it), no tabindex, `aria-disabled` so a screen
+            // reader is told the tick is not the user's to change, and the
+            // accessible name says WHO keeps it packed.
+            ? '<div class="gp-cb gp-cb--synced" role="checkbox" aria-checked="true" aria-disabled="true" aria-label="' + _esc(_tt('widget.gearpack.badge.syncRowAria', 'Packed automatically by Hydration & Nutrition sync')) + '" title="' + _esc(_tt('widget.gearpack.badge.syncRowAria', 'Packed automatically by Hydration & Nutrition sync')) + '"><span class="gp-cb-check">&#10003;</span></div>'
+            : '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc('Pack ' + String(g._name == null ? '' : g._name)) + '">' +
+              (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
+            '</div>') +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + _esc(subTxt) + '</span>' +

@@ -2229,6 +2229,13 @@ const TD_ATTR_BRIDGE_DICT = {
     // the checklist row and on the summary row.
     'widget.gearpack.badge.hydration': 'Hydration / Nutrition',
     'widget.gearpack.badge.hydrationTip': 'Calculated from your Hydration & Nutrition plan — amounts follow the side card; tick the row to pack it',
+    // The plan row's SECOND fact on an AUTO pack: the sync keeps it packed, so
+    // the row is read-only (user request: "this row … should have a sync auto
+    // badge, and it must be packed and read only").
+    'widget.gearpack.badge.syncAuto': 'AUTO sync',
+    'widget.gearpack.badge.syncAutoTip': 'Kept packed by Hydration & Nutrition sync (AUTO). Change the amount, or take the row out, in the meal planner',
+    'widget.gearpack.badge.syncRowAria': 'Packed automatically by Hydration & Nutrition sync',
+    'widget.gearpack.modal.unpackKept': '{n} item(s) stay packed — Hydration & Nutrition sync is AUTO.',
     'widget.gearpack.badge.planAddedTip': 'Added by your Hydration & Nutrition plan — it is not in your gear closet yet',
     'widget.gearPack.advisory.toggleAria': 'Collapse or expand the backpack advisory',
     'widget.gearPack.advisory.toggleTitle': 'Collapse/Expand',
@@ -10542,6 +10549,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.badge.recGhost': 'Empacado como marcador de posición. Añádelo al armario para que sea real.',
     'widget.gearpack.badge.hydration': 'Hidratación / Nutrición',
     'widget.gearpack.badge.hydrationTip': 'Calculado con tu plan de Hidratación y Nutrición — las cantidades siguen la tarjeta lateral; marca la fila para empacar el artículo',
+    'widget.gearpack.badge.syncAuto': 'Sincronización AUTO',
+    'widget.gearpack.badge.syncAutoTip': 'Mantenido en la mochila por la sincronización (AUTO) de Hidratación y Nutrición. Cambia la cantidad, o quita la fila, en el planificador de comidas',
+    'widget.gearpack.badge.syncRowAria': 'Empacado automáticamente por la sincronización de Hidratación y Nutrición',
+    'widget.gearpack.modal.unpackKept': '{n} elemento(s) siguen empacados — la sincronización de Hidratación y Nutrición está en AUTO.',
     'widget.gearpack.badge.planAddedTip': 'Añadido por tu plan de Hidratación y Nutrición — todavía no está en tu armario de equipo',
     'widget.gearPack.advisory.toggleAria': 'Contraer o expandir el aviso de la mochila',
     'widget.gearPack.advisory.toggleTitle': 'Contraer/Expandir',
