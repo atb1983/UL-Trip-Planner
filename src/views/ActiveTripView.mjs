@@ -14888,15 +14888,20 @@ function globalDeployMission() {
     // call), so the pack is confirmed through the path that also acknowledges
     // it (✓ gear-packed toast, gear-checklist panel dismissal, repaint) and
     // THEN deploys, which is what "& Continue" promises. The shared dialog
-    // renders it between Cancel and Confirm and fires `onExtra` (never
-    // `onConfirm`); when only the legacy `globalShowDeleteConfirmModal`
-    // fallback is present the extra button is simply not drawn, leaving
-    // Cancel / Start anyway to cover the user.
+    // renders it beside Confirm and fires `onExtra` (never `onConfirm`); when
+    // only the legacy `globalShowDeleteConfirmModal` fallback is present the
+    // extra button is simply not drawn, leaving the row to the other actions.
     extraLabel: 'Confirm Pack & Continue',
     // The extra button defaults to the destructive red ("Discard & import"),
     // which would advertise the SAFE path as the dangerous one — so this one
     // opts into the success palette.
     extraTone: 'positive',
+    // The row is the CHOICE and leaving is chrome (user request: "in this case
+    // remove the Cancel"). Same shape the hazards review already uses: the ✕
+    // (and Esc / the overlay) dismisses, the two named actions decide. A third
+    // dismissal button beside them made the safe path look like a third
+    // equivalent option instead of the way out of a question.
+    closeOnly: true,
     type: 'warning',
     onConfirm: function () {
       tdTripConfirmState.packedComplete = true;
