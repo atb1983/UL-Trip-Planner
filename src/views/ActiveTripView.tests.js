@@ -18774,6 +18774,11 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     'deploy with gear pending asks through the soft-caution dialog (never silently starts)');
   tester.assert(dep.dialogs[0].items[0].name.indexOf('Gear pack not confirmed') !== -1,
     'deploy dialog carries the gear pack row');
+  // Leaving is chrome, not a third peer action (user request: "in this case
+  // remove the Cancel"): the dialog opts out of the Cancel button, so the ✕ /
+  // Esc is the one dismissal and the row holds only the two decisions.
+  tester.assertEq(dep.dialogs[0].closeOnly, true,
+    'the soft-caution dialog drops the Cancel button (the ✕ is the dismissal)');
   dep.dialogs[0].onConfirm();
   const saved = JSON.parse(dep.ls.getItem('td_active_trip_confirm_state'));
   tester.assert(saved && saved.packedComplete === true && saved.tripState === 'active',
@@ -18804,6 +18809,8 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     'the soft-caution dialog offers Confirm Pack & Continue as its extra action');
   tester.assertEq(depExtra.dialogs[0].confirmLabel, 'Start anyway',
     'and Start anyway keeps its place as the primary confirm action');
+  tester.assertEq(depExtra.dialogs[0].closeOnly, true,
+    'with no Cancel beside them — the ✕ stays the way out');
   depExtra.dialogs[0].onExtra();
   tester.assert(finishCalls.length === 1,
     'Confirm Pack & Continue confirms through globalFinishPacking (got ' + finishCalls.length + ' call(s))');
