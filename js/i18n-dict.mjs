@@ -1876,6 +1876,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // The card's Summary / Pack All / Unpack All row has no subject while the
     // checklist is empty, so it is disabled with this reason as its tooltip.
     'widget.gearWeight.actionsEmptyHint': 'Add gear in Edit Pack to pack a list first',
+    'widget.gearWeight.confirmHint': 'Locks in your checklist and unlocks Start Trip.',
     'widget.gearWeight.confirmBare': 'Confirm gear packed',
     // The card's own ▾ — the canonical collapsible-card switch
     // (js/card-toggle.mjs). Labelled for THIS card rather than the generic
@@ -10193,6 +10194,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.v2.itemsEmptyHint': 'Añade equipo en Editar mochila para empezar',
     'widget.gearWeight.emptyChecklist': 'Aún no hay nada en tu lista',
     'widget.gearWeight.actionsEmptyHint': 'Añade equipo en Editar mochila para crear una lista',
+    'widget.gearWeight.confirmHint': 'Bloquea tu lista y desbloquea Iniciar viaje.',
     'widget.gearWeight.confirmBare': 'Confirmar equipo preparado',
     'widget.gearWeight.card.toggleAria': 'Contraer o expandir el desglose de peso',
     'widget.gearWeight.card.toggleTitle': 'Contraer/Expandir',

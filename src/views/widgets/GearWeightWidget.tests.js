@@ -563,6 +563,21 @@ async function runTests() {
       'Unpack All carries the reverse treatment (it undoes)');
     t.assert(/class="gw-pack-btn" data-gw-summary/.test(html),
       'Summary stays on the plain raised surface — a viewer, not a write');
+    // The card's SHAPE is the checklist footer's (user request: "the layout
+    // should be similar … the gear pack checklist footer wins"): a state line
+    // carrying the sentence AND the bar, then one actions line carrying the bulk
+    // pair, the viewer and the confirm — not a third row for the CTA.
+    const stateLine = html.slice(html.indexOf('gw-pp-line--state'),
+      html.indexOf('gw-pp-line--acts'));
+    t.assert(stateLine.indexOf('gw-pp-status') !== -1 && stateLine.indexOf('gw-pp-track') !== -1,
+      'line 1 states the sentence and the bar together (got ' + stateLine.slice(0, 120) + ')');
+    const actsLine = html.slice(html.indexOf('gw-pp-line--acts'), html.indexOf('</button>', html.indexOf('data-gw-confirm')));
+    t.assert(actsLine.indexOf('gw-pp-actions') !== -1 && actsLine.indexOf('data-gw-confirm') !== -1,
+      'line 2 carries the bulk pair, the viewer and the confirm');
+    t.assert(html.indexOf('gw-confirm-wrap') === -1 && html.indexOf('gw-confirm-subtext') === -1,
+      'and the CTA no longer sits in its own stacked block with a caption under it');
+    t.assert(/data-gw-confirm title="Locks in your checklist and unlocks Start Trip\."/.test(html),
+      'its explanation travels in the tooltip, the way the checklist footer states it');
     // Anchored on the rule's opening quote: an unanchored `\.gw-pack-btn \{`
     // also matches the `.gw-pp-actions.is-disabled .gw-pack-btn {` rule that is
     // written ABOVE it, and read the wrong declaration.
