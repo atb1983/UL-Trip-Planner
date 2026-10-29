@@ -117,7 +117,8 @@ var atPredepChecksShown = false;
 
 // ── AT-31/32: Confirmation state machine ─────────────────────────────
 // Persisted in localStorage under AT_CONFIRM_STATE_KEY.
-// { weatherConfirmed: bool, packedComplete: bool, tripState: 'pre-deploy'|'active'|'complete' }
+// { weatherConfirmed: bool, packedComplete: bool, mealsConfirmedCount: number,
+//   tripState: 'pre-deploy'|'active'|'complete' }
 var tdTripConfirmState = null;
 
 // Widget profile applied to the AT canvas (at-pre-deploy / at-active /
@@ -3945,6 +3946,11 @@ function atDeriveTripState() {
     tdTripConfirmState.tripState = 'pre-deploy';
     tdTripConfirmState.weatherConfirmed = false;
     tdTripConfirmState.packedComplete = false;
+    // A fresh trip confirms nothing about its plan either (the field holds the
+    // plan SIZE that was confirmed). Deleted rather than zeroed: `0` would read
+    // as "the empty plan was confirmed" and silence the meals review on a trip
+    // nobody has planned yet.
+    delete tdTripConfirmState.mealsConfirmedCount;
     tdTripConfirmState.hazardsAcknowledged = false;
     // Also drop the session stepper-click layout override from the previous
     // trip (e.g. 'summary' if the user was reviewing the Wrap step). The
@@ -8506,11 +8512,22 @@ function atMealPlanPending(cs) {
   cs = cs || tdTripConfirmState || atLoadConfirmState();
   try {
     if (!cs || cs.tripState !== 'pre-deploy') return false;
-    if (cs.packedComplete) return false;
     if (!atIsPluginEnabled('hydrationNutrition')) return false;
     if (typeof window === 'undefined' || !window.MealLibrary
       || typeof window.MealLibrary.getSelection !== 'function') return false;
-    return true;
+    // MEALS ARE THEIR OWN CONFIRMATION (user request: "give meals their own
+    // confirmation flag so confirming gear doesn't clear the meals review
+    // row"). `packedComplete` answers the gear question; reading it here let a
+    // press of the gear checklist's Confirm silence the plan's review without
+    // the plan ever being looked at.
+    //
+    // The flag stores the plan SIZE that was confirmed, not a boolean, so the
+    // confirmation invalidates itself: adding or dropping a meal, or changing a
+    // serving, changes the count and the review re-opens — with no write on any
+    // plan-edit path and no second owner of the state. An absent count (a trip
+    // confirmed before this field existed, a fresh trip) never equals a count,
+    // so those reviews stay owed.
+    return Number(cs.mealsConfirmedCount) !== atMealPlanPickedCount();
   } catch (_) { return false; }
 }
 
@@ -14691,9 +14708,19 @@ function globalConfirmWeather() {
 }
 
 // Finish packing all gear. Sets packedComplete=true, persists, updates UI.
-function globalFinishPacking() {
+//
+// `opts.meals` is how the Hydration & Nutrition panel's own CTA says the press
+// was the PLAN's confirmation too (its Meals tab button reads "Confirm meals &
+// gear"): it records the plan size it just confirmed under the separate
+// `mealsConfirmedCount`, so the pre-departure meals review stands down for this
+// plan — while a gear-only confirm (the gear checklist's own bar) leaves it
+// owed. Nothing here forces the plan to be confirmed; the caller says so.
+function globalFinishPacking(opts) {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.packedComplete = true;
+  if (opts && opts.meals) {
+    tdTripConfirmState.mealsConfirmedCount = atMealPlanPickedCount();
+  }
   atSaveConfirmState();  // Packing is an independent tool action; it must not move the phase
   // roadmap. Clear only a stale tool-layout override.
   tdStepFocusOverride = null;

@@ -6894,7 +6894,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         HydrationScenarioCalculator: scenarioBridge(),
         globalIsPluginEnabled() { return true; },
         globalShowToast(msg, sub) { toasts.push([msg, sub]); },
-        globalFinishPacking() { calls.push('confirm'); },
+        globalFinishPacking(opts) { calls.push('confirm'); calls.push('confirmOpts:' + JSON.stringify(opts || null)); },
       };
       if (opts.mode !== null) bridges.globalShellMode = { currentMode: opts.mode || 'deployed' };
       if (opts.noBridge !== true) bridges.gearPackChecklistProgress = gear.seam;
@@ -6972,10 +6972,23 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a pick already on the list is left to the bulk tick (got ' + JSON.stringify(already.meals) + ')');
     t.assert(already.calls.indexOf('packAll') !== -1, 'which still runs');
 
-    // 4. Confirming is the AT's one gesture, not a second flag of this panel's.
+    // 4. Confirming is the AT's one gesture, not a second flag of this panel's —
+    //    but on the MEALS tab it IS also the plan's confirmation (user request:
+    //    "give meals their own confirmation flag so confirming gear doesn't
+    //    clear the meals review row"), and it says so through the same seam.
     clickAttr(at.slot, '[data-hnp-gear-confirm]', 'data-hnp-gear-confirm', '');
     t.assert(at.calls.indexOf('confirm') !== -1,
       'Confirm gear packed routes through globalFinishPacking');
+    t.assert(at.calls.indexOf('confirmOpts:{"meals":true}') !== -1,
+      'and this press reports the PLAN as confirmed too — the Meals tab button reads "Confirm meals & gear" (got '
+        + JSON.stringify(at.calls.filter(function (c) { return /^confirmOpts:/.test(c); })) + ')');
+    // …and ONLY the Meals tab says that: the same button reads "Confirm gear
+    // packed" on Shopping and Log, so it must not answer for a plan nobody
+    // looked at. Pinned at the seam because the tab state that decides it is
+    // read live from `_activeTab`.
+    const panelSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
+    t.assert(/var confirmOpts = \{ meals: \(_activeTab \|\| 'plan'\) === 'plan' \}/.test(panelSrc),
+      'the panel claims the plan only from the Meals tab');
 
     // 5. A packed pack can be unpacked, and a confirmed one says so.
     // The pick is already ON the list here (`hasRows`), so nothing is pending and

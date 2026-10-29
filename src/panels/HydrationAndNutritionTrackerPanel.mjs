@@ -9110,8 +9110,18 @@ function _packOpenHtml() {
       if (gearConfirmBtn) {
         // The pack is OPTIONAL: an empty one confirms exactly like a full one,
         // which is why this asks no "is anything packed" question first.
+        //
+        // On the MEALS tab this press is also the PLAN's confirmation — the
+        // button there reads "Confirm meals & gear" (user request), so it says
+        // so through the same seam (`globalFinishPacking({ meals: true })`),
+        // which records the plan size that was confirmed. On Shopping and Log
+        // the button reads "Confirm gear packed", so it must not claim a plan
+        // the user never looked at: gear only. MEALS ARE THEIR OWN FLAG
+        // (user request: "give meals their own confirmation flag so confirming
+        // gear doesn't clear the meals review row").
+        var confirmOpts = { meals: (_activeTab || 'plan') === 'plan' };
         if (typeof window.globalFinishPacking === 'function') {
-          try { window.globalFinishPacking(); } catch (_) { /* the view owns the write */ }
+          try { window.globalFinishPacking(confirmOpts); } catch (_) { /* the view owns the write */ }
         }
         refresh();
         return;
