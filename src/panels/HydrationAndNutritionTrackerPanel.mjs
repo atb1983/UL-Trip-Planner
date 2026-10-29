@@ -3076,7 +3076,12 @@
       ? _t('panel.hydrationNutrition.consumeGroupNone', 'Mark every {category} item as not consumed today').replace('{category}', label)
       : _t('panel.hydrationNutrition.consumeGroupAll', 'Mark every {category} item as consumed today').replace('{category}', label);
     return '<section class="hnp-consumption-group is-' + cat.key + '" data-hnp-consume-group="' + cat.key + '">' +
-      '<div class="hnp-consume-group-head">' +
+      // A COMPLETE group is titled in the tint the Shopping list's "I have it"
+      // column wears (user request): the same green wash, rule and count pill
+      // says "this category is done" on both lists, and the ↺ beside it is the
+      // way back. Never colour alone — the n/m count and the ↺ word-stem carry
+      // the state too.
+      '<div class="hnp-consume-group-head' + (allDone ? ' is-done' : '') + '">' +
         '<span class="hnp-consume-group-ico" aria-hidden="true">' + _esc(_CONSUME_ICON[cat.key] || '•') + '</span>' +
         '<span class="hnp-consumption-category">' + _esc(label) + '</span>' +
         '<span class="hnp-consume-group-count"><b>' + done + '</b>/' + total + '</span>' +
