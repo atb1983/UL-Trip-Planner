@@ -6568,6 +6568,16 @@ function _packOpenHtml() {
         }
       }
     } catch (_) { total = 0; remaining = 0; }
+    // The press writes MORE than the pack's own subject: its first gesture hands
+    // every pick that is not on the checklist over to it, packed (see the
+    // `[data-hnp-gear-pack-all]` handler). Rows the strip did not count made the
+    // button promise "Mark all 3" and the bar read "4 of 4" one press later
+    // (user report: "when I select mark all packed (3) in the end it shows 4
+    // packed items. why?"), so the meals the press would add are part of the
+    // number it states.
+    var pendingMeals = _packPendingMealLabels().length;
+    total += pendingMeals;
+    remaining += pendingMeals;
     var packed = Math.max(0, total - remaining);
     var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
     var confirmed = false;
@@ -6815,6 +6825,37 @@ function _packOpenHtml() {
    * sync is auto. we should try to pack all the elements. but I still don't see
    * them packed"). MANUAL never reaches this function.
    */
+  /**
+   * The picks the bulk press would still put on the checklist.
+   *
+   * `_gearFootHtml` states the list that press writes, and that list is the
+   * pack's own subject PLUS every picked meal that is not on it yet. Counting
+   * only the former made the strip's promise and its result disagree by exactly
+   * those rows (user report: "mark all packed (3) … in the end it shows 4 packed
+   * items"). A label already on the checklist (any spelling the pack normalizes)
+   * is not pending, and a pick that shares a label with another is counted once.
+   */
+  function _packPendingMealLabels() {
+    var bridge = _packBridge();
+    if (!bridge || typeof bridge.hasRow !== 'function') return [];
+    var M = _meals();
+    if (!M) return [];
+    var sel = {};
+    try { sel = M.getSelection(_tripKey()) || {}; } catch (_) { return []; }
+    var labels = [];
+    Object.keys(sel).forEach(function (id) {
+      if (!(Number(sel[id]) > 0)) return;
+      var meal = _mealById(id);
+      var label = meal ? _mealName(meal) : '';
+      if (!label || labels.indexOf(label) !== -1) return;
+      try {
+        if (bridge.hasRow(label) === true) return;
+      } catch (_) { return; }
+      labels.push(label);
+    });
+    return labels;
+  }
+
   function _packAllPickedMeals(opts) {
     var alsoPack = !!(opts && opts.packed);
     var store = _meals();
