@@ -479,6 +479,9 @@
    half-height line beside it. */
 .hnp-details-label{display:flex;align-items:center;gap:7px;margin:0;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.07);color:var(--text-secondary,#94a3b8);font:800 9.5px/1 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
 .hnp-details-block{display:flex;flex-direction:column;gap:6px}
+/* The ingredient block's column-wide ✓/↺ closes the title row, the way it does
+   in the shopping and Log heads. */
+.hnp-details-label .hnp-col-all{margin-left:auto}
 /* The empty-recipe block: the hint, then the one action that fixes it. The
    button is content-sized, not stretched across the pane. */
 .hnp-details-block--empty .hnp-btn{min-height:32px;align-self:flex-start}

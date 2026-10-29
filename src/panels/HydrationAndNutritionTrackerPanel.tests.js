@@ -3452,6 +3452,56 @@ tester.group('the recipe marks each ingredient you already have', (t) => {
     'tapping a "to buy" line marks it owned (got ' + JSON.stringify(writes) + ')');
 });
 
+tester.group('the recipe stocks a whole meal in one press', (t) => {
+  // The column-wide ✓/↺ the shopping heads carry, over this meal's own lines
+  // (user request: "so a meal can be stocked in one press"). Direction comes
+  // from the shelf, and each write is the one its own line control makes.
+  const inspector = mkInspector();
+  const writes = [];
+  const store = mkRichLibrary();
+  store.getPantry = () => ({});
+  store.setPantryItem = (trip, key, owned) => { writes.push([key, owned]); return true; };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge(),
+      globalRightInspector: inspector,
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]' ? { getAttribute: () => 'u_1' } : null) } });
+  const html = (inspector.opened[0] && inspector.opened[0].opts.props.html) || '';
+  t.assert(/<div class="hnp-details-label">What goes in<button type="button" class="hnp-col-all"/.test(html),
+    'the ingredient block closes its title with the column-wide ✓');
+  t.assert(/data-hnp-ing-all="u_1"[^>]*aria-label="Mark every ingredient as in your cupboard"/.test(html),
+    'and names the action it takes (got '
+      + (html.match(/data-hnp-ing-all[^>]*/) || [''])[0] + ')');
+
+  const press = () => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-ing-all]'
+    ? { getAttribute: () => 'u_1' } : null) } });
+  press();
+  t.assert(writes.length === 2 && writes.every((w) => w[1] === true),
+    'one press stocks every line of the recipe (got ' + JSON.stringify(writes) + ')');
+  t.assert(writes.some((w) => w[0] === 'rolled oats') && writes.some((w) => w[0] === 'almonds'),
+    'both ingredient keys, written the way the line control writes them');
+
+  // Once every line is on the shelf the SAME control puts them back — the ↺
+  // half, decided from the shelf rather than from a stale attribute.
+  store.getPantry = () => ({ 'rolled oats': true, almonds: true });
+  writes.length = 0;
+  press();
+  t.assert(writes.length === 2 && writes.every((w) => w[1] === false),
+    'a second press puts the whole recipe back on the list (got ' + JSON.stringify(writes) + ')');
+
+  // The title states it too: green, like the other complete lists.
+  const doneHtml = (inspector.opened[inspector.opened.length - 1]
+    && inspector.opened[inspector.opened.length - 1].opts.props.html) || '';
+  const doneHead = /class="hnp-details-label">What goes in<button type="button" class="hnp-col-all( is-all)?"/.exec(doneHtml);
+  t.assert(!!doneHead,
+    'the finished recipe states its state on the same control (got ' + String(doneHead) + ')');
+});
+
 tester.group('the meal pane folds its extra actions into one ⋯ menu', (t) => {
   const inspector = mkInspector();
   const { api } = loadPanel({
