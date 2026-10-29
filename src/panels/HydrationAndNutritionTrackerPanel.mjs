@@ -6533,6 +6533,93 @@ function _packOpenHtml() {
   }
 
   /**
+   * EVERY ROW OF THE SHOPPING LIST in one press: ✓ owns everything still on
+   * "To buy", ↺ puts the owned half back. ONE writer for the two surfaces that
+   * offer it — the columns' own heads and the foot's Shopping pair — so the bulk
+   * press and a single row's own control can never disagree. Each write is the
+   * pantry flag the row itself toggles, and a row already in the asked-for state
+   * is skipped rather than rewritten. Returns how many rows moved.
+   */
+  function _bulkShopOwned(own) {
+    var store = _meals();
+    if (!store || typeof store.setPantryItem !== 'function') return 0;
+    var items = _shopItemsCurrent() || [];
+    var pantry = {};
+    try { pantry = store.getPantry(_tripKey()) || {}; } catch (_) { pantry = {}; }
+    var moved = 0;
+    // Written here rather than inside a `withStore` batch: this helper is read by
+    // the panel's click handler, where the batch lives in the mount closure, and
+    // each write is the one the row's OWN control makes — the same N writes a
+    // user would produce by tapping every row. (The day helper batches, because
+    // there the store offers a whole-map persist.)
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i] || {};
+      if (!item.key) continue;
+      // Only the rows on the OTHER side of the split: a press must not rewrite
+      // what is already in the state it asks for.
+      if ((pantry[item.key] === true) === own) continue;
+      if (store.setPantryItem(_tripKey(), item.key, own)) moved++;
+    }
+    return moved;
+  }
+
+  /**
+   * THE WHOLE DAY'S LOG in one press: every item the day lists, logged or
+   * unlogged. The hero's Mark all / Clear all and the foot's Log pair are the
+   * same gesture, so both come through here — one composed map and ONE persist
+   * (`setConsumptionState`), because thirty `toggleConsumption` calls are thirty
+   * writes and thirty events. Older stores that only have the per-item toggle
+   * get N writes to the same end state. Returns how many items changed.
+   */
+  function _bulkDayConsumed(want) {
+    var store = _consumeStore();
+    if (!store) return 0;
+    var date = _consumeDateIso();
+    var grouped = _consumeGroupedItems(date) || {};
+    var names = [];
+    var seen = {};
+    for (var g in grouped) {
+      if (!Object.prototype.hasOwnProperty.call(grouped, g)) continue;
+      var rows = grouped[g] || [];
+      for (var i = 0; i < rows.length; i++) {
+        var rowName = rows[i] && rows[i].name;
+        if (!rowName || seen[rowName]) continue;
+        seen[rowName] = true;
+        names.push(rowName);
+      }
+    }
+    var state = {};
+    try { state = store.getConsumption(date) || {}; } catch (_) { state = {}; }
+    var moved = 0;
+    for (var n = 0; n < names.length; n++) if ((state[names[n]] === true) !== want) moved++;
+    // Nothing disagrees with the request: writing would be a no-op persist and a
+    // needless event, so the press is reported as the no-change it is.
+    if (!moved) return 0;
+    var wrote = false;
+    if (typeof store.getConsumptionState === 'function'
+      && typeof store.setConsumptionState === 'function') {
+      try {
+        var doc = store.getConsumptionState() || {};
+        var day = {};
+        var prev = doc[date] || {};
+        for (var dk in prev) {
+          if (Object.prototype.hasOwnProperty.call(prev, dk)) day[dk] = prev[dk] === true;
+        }
+        for (var w = 0; w < names.length; w++) day[names[w]] = want;
+        doc[date] = day;
+        store.setConsumptionState(doc);
+        wrote = true;
+      } catch (_) { wrote = false; }
+    }
+    if (!wrote) {
+      for (var t = 0; t < names.length; t++) {
+        if ((state[names[t]] === true) !== want) store.toggleConsumption(date, names[t]);
+      }
+    }
+    return moved;
+  }
+
+  /**
    * The gear pack's own foot, inside the planner, on the Active Trip only.
    *
    * The planner and the pack answer the same question from two ends — the plan
@@ -6629,27 +6716,104 @@ function _packOpenHtml() {
       .replace('{packed}', String(packed))
       .replace('{total}', String(total))
       .replace('{pct}', String(pct));
-    // The remaining pair is named for the STEP each one takes: both MARK rows
-    // (the pack's own `packAll`/`unpackAll`), one in each direction. The meals
-    // write that used to sit beside them is gone (user request: "remove the Add
-    // to gear list button as we already have the mark all packed") — three
-    // pack-wide buttons on one row read as the same gesture with different
-    // words. Mark all packed therefore has to BE that write as well: its press
-    // hands the picks over through the row's own seam (see the handler), so
-    // "add the day to the list" and "tick the list" are one gesture, not two.
-    var packAllTxt = _t('panel.hydrationNutrition.gearPackAll', 'Mark all packed');
-    var unpackAllTxt = _t('panel.hydrationNutrition.gearUnpackAll', 'Mark all unpacked');
-    var packAllTitle = _t('panel.hydrationNutrition.gearPackAllTitle', 'Mark all {n} items still to pack')
-      .replace('{n}', String(remaining));
-    var unpackAllTitle = _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Mark all {n} packed items as unpacked')
-      .replace('{n}', String(packed));
-    var emptyTitle = _t('panel.hydrationNutrition.gearEmptyTitle', 'Add gear in Edit Pack to pack a list first');
+    // ── The action row ANSWERS THE TAB ────────────────────────────────────
+    // (user request: "make the bottom part even more context aware, i.e if
+    // shopping list tab we could say mark all as bought etc. in Log mode we
+    // could say mark all as consumed"). Each tab gets its own two bulk gestures,
+    // its own pair of counts and its own subject: the pack's rows on Meals, the
+    // shopping list's two halves on Shopping, the day's log on Consumption.
+    // Every one of them writes through the SAME seam the single-row control
+    // writes (the pack's `packAll`/`unpackAll`, the pantry flag each shopping row
+    // toggles, the day map each Log row toggles), so a bulk press can never
+    // disagree with ticking one row.
+    var tab = _activeTab || 'plan';
+    // Shopping: the list's own split, read exactly the way the two columns read
+    // it — same items, same pantry bag, same count — so the badge and the column
+    // head above it cannot state different numbers. Consumption: the day the
+    // state line above counts.
+    var shopCounts = null;
+    var consumeCounts = null;
+    if (tab === 'shop') {
+      try {
+        var fcItems = _shopItems(_meals() ? _meals().getSelection(_tripKey()) : {});
+        var fcPantry = _meals() ? (_meals().getPantry(_tripKey()) || {}) : {};
+        var fcTotal = (fcItems || []).length;
+        var fcToBuy = _countToBuy(fcItems, fcPantry).toBuy;
+        shopCounts = { total: fcTotal, toBuy: fcToBuy, owned: Math.max(0, fcTotal - fcToBuy) };
+      } catch (_) { shopCounts = null; }
+    } else if (tab === 'consume') {
+      try {
+        var fcStore = _consumeStore();
+        var fcDate = _consumeDateIso();
+        var fcDay = _consumeItems(fcDate) || [];
+        var fcState = fcStore ? (fcStore.getConsumption(fcDate) || {}) : {};
+        var fcLogged = 0;
+        for (var fci = 0; fci < fcDay.length; fci++) {
+          if (fcState[fcDay[fci].name] === true) fcLogged++;
+        }
+        consumeCounts = {
+          total: fcDay.length,
+          logged: fcLogged,
+          remaining: Math.max(0, fcDay.length - fcLogged),
+        };
+      } catch (_) { consumeCounts = null; }
+    }
+    // The pack's pair is the shape every tab fills in, and the pair the Meals tab
+    // keeps. It carries the rule that made it the write it is: three pack-wide
+    // buttons on one row read as the same gesture with different words, so "Mark
+    // all packed" IS the write that hands the picks over as well (see the
+    // handler) — "add the day to the list" and "tick the list" are one gesture,
+    // not two.
+    var bulk = {
+      fwdAttr: ' data-hnp-gear-pack-all',
+      backAttr: ' data-hnp-gear-unpack-all',
+      fwdN: remaining,
+      backN: packed,
+      fwdLabel: _t('panel.hydrationNutrition.gearPackAll', 'Mark all packed'),
+      backLabel: _t('panel.hydrationNutrition.gearUnpackAll', 'Mark all unpacked'),
+      fwdTitle: _t('panel.hydrationNutrition.gearPackAllTitle', 'Mark all {n} items still to pack')
+        .replace('{n}', String(remaining)),
+      backTitle: _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Mark all {n} packed items as unpacked')
+        .replace('{n}', String(packed)),
+      empty: _t('panel.hydrationNutrition.gearEmptyTitle', 'Add gear in Edit Pack to pack a list first'),
+    };
+    // A tab whose own subject cannot be read at all (no library, no store) keeps
+    // the pack's pair rather than offering a write it cannot count — the same
+    // honest fallback the state line above makes.
+    if (tab === 'shop' && shopCounts) {
+      bulk = {
+        fwdAttr: ' data-hnp-gf-bulk="buy"',
+        backAttr: ' data-hnp-gf-bulk="unbuy"',
+        fwdN: shopCounts.toBuy,
+        backN: shopCounts.owned,
+        fwdLabel: _t('panel.hydrationNutrition.footBuyAll', 'Mark all bought'),
+        backLabel: _t('panel.hydrationNutrition.footPutBackAll', 'Put all back'),
+        fwdTitle: _t('panel.hydrationNutrition.footBuyAllTitle', 'Mark all {n} items still to buy as bought')
+          .replace('{n}', String(shopCounts.toBuy)),
+        backTitle: _t('panel.hydrationNutrition.footPutBackAllTitle', 'Put all {n} owned items back on the list')
+          .replace('{n}', String(shopCounts.owned)),
+        empty: _t('panel.hydrationNutrition.footShopEmptyTitle', 'Nothing on the shopping list yet'),
+      };
+    } else if (tab === 'consume' && consumeCounts) {
+      bulk = {
+        fwdAttr: ' data-hnp-gf-bulk="consume"',
+        backAttr: ' data-hnp-gf-bulk="unconsume"',
+        fwdN: consumeCounts.remaining,
+        backN: consumeCounts.logged,
+        fwdLabel: _t('panel.hydrationNutrition.footConsumeAll', 'Mark all consumed'),
+        backLabel: _t('panel.hydrationNutrition.footClearAll', 'Clear all'),
+        fwdTitle: _t('panel.hydrationNutrition.footConsumeAllTitle', 'Mark all {n} items consumed today')
+          .replace('{n}', String(consumeCounts.remaining)),
+        backTitle: _t('panel.hydrationNutrition.footClearAllTitle', 'Un-log all {n} items logged today')
+          .replace('{n}', String(consumeCounts.logged)),
+        empty: _t('panel.hydrationNutrition.footDayEmptyTitle', 'Nothing to log today yet'),
+      };
+    }
     // The CTA follows the TAB (user request: "the green CTA confirm gear packed
     // could be adapted to that tab. in this case Confirm meals or something like
     // that"). It is the SAME action either way — it sets `packedComplete` and
     // unlocks Start Trip — so the Meals tab names both jobs it closes rather
     // than claiming to be a meals-only confirmation.
-    var tab = _activeTab || 'plan';
     // NO COUNTS IN THE CTA (user request: remove the duplication). The state
     // line above already states the pair on every tab, the two bulk buttons
     // carry the same numbers on their own faces, and `packed/total` in a third
@@ -6693,39 +6857,28 @@ function _packOpenHtml() {
     var stateIco = '\uD83C\uDF92';
     var stateMain = statusTxt;
     var statePct = pct;
-    if (tab === 'shop') {
-      try {
-        var items = _shopItems(_meals() ? _meals().getSelection(_tripKey()) : {});
-        var ownedBag = _meals() ? _meals().getPantry(_tripKey()) : {};
-        var shopTotal = (items || []).length;
-        var toBuy = _countToBuy(items, ownedBag).toBuy;
-        var ownedN = Math.max(0, shopTotal - toBuy);
-        statePct = shopTotal > 0 ? Math.round((ownedN / shopTotal) * 100) : 0;
-        stateIco = '\uD83D\uDED2';
-        stateMain = _t('panel.hydrationNutrition.gearFootBasket', '{owned} of {total} in the basket ({pct}%)')
-          .replace('{owned}', String(ownedN)).replace('{total}', String(shopTotal)).replace('{pct}', String(statePct));
-        // The "{toBuy} to buy · {owned} already owned" line is GONE (user
-        // request: remove the duplication). It restated the sentence above in
-        // the opposite direction — 0 of 6 in the basket IS 6 to buy — and the
-        // second line is what made the strip read as four unrelated facts.
-      } catch (_) { /* no store → the pack's own pair stands */ }
-    } else if (tab === 'consume') {
-      try {
-        var cStore = _consumeStore();
-        var cDay = _consumeDateIso();
-        var cItems = _consumeItems(cDay) || [];
-        var cState = cStore ? (cStore.getConsumption(cDay) || {}) : {};
-        var logged = 0;
-        for (var ci = 0; ci < cItems.length; ci++) if (cState[cItems[ci].name] === true) logged++;
-        statePct = cItems.length > 0 ? Math.round((logged / cItems.length) * 100) : 0;
-        stateIco = '\u2705';
-        stateMain = _t('panel.hydrationNutrition.footConsumeSummary', '{logged} of {total} logged today')
-          .replace('{logged}', String(logged))
-          .replace('{total}', String(cItems.length));
-        // "{n} still to log" said the same thing as the sentence above (user
-        // request: remove the duplication) — the bar and the count already
-        // state the remainder.
-      } catch (_) { /* no store → the pack's own pair stands */ }
+    if (tab === 'shop' && shopCounts) {
+      // The SAME read the action row's badges wear — taken once, above — so the
+      // sentence and the badges cannot state different counts.
+      statePct = shopCounts.total > 0 ? Math.round((shopCounts.owned / shopCounts.total) * 100) : 0;
+      stateIco = '🛒';
+      stateMain = _t('panel.hydrationNutrition.gearFootBasket', '{owned} of {total} in the basket ({pct}%)')
+        .replace('{owned}', String(shopCounts.owned))
+        .replace('{total}', String(shopCounts.total))
+        .replace('{pct}', String(statePct));
+      // The "{toBuy} to buy · {owned} already owned" line is GONE (user
+      // request: remove the duplication). It restated the sentence above in
+      // the opposite direction — 0 of 6 in the basket IS 6 to buy — and the
+      // second line is what made the strip read as four unrelated facts.
+    } else if (tab === 'consume' && consumeCounts) {
+      statePct = consumeCounts.total > 0 ? Math.round((consumeCounts.logged / consumeCounts.total) * 100) : 0;
+      stateIco = '✅';
+      stateMain = _t('panel.hydrationNutrition.footConsumeSummary', '{logged} of {total} logged today')
+        .replace('{logged}', String(consumeCounts.logged))
+        .replace('{total}', String(consumeCounts.total));
+      // "{n} still to log" said the same thing as the sentence above (user
+      // request: remove the duplication) — the bar and the count already
+      // state the remainder.
     }
     // TWO lines, each with ONE job (user request: "add separation between line
     // if you need 2 and use the 2 lines correctly"). Line 1 answers "where is
@@ -6756,16 +6909,18 @@ function _packOpenHtml() {
       + '<div class="hnp-gf-line hnp-gf-line--acts">'
         // A ✓ for "all packed" and a ☐ for "all unpacked": the two glyphs the
         // rows themselves wear, so the bulk gesture is the drawn version of
-        // ticking one box. Their badges are the only counts on this row — the
+        // ticking one box. WHICH two gestures those are is answered per tab in
+        // `bulk` above: all packed on Meals, all bought on Shopping, all logged
+        // on Log. Their badges are the only counts on this row — the
         // confirm deliberately carries none.
-        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--write" data-hnp-gear-pack-all'
-          + (remaining > 0 ? ' title="' + _esc(packAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
-          + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgCheck', '\u2713') + '</span><span class="hnp-gf-btn-lbl">' + _esc(packAllTxt) + '</span>'
-          + '<span class="hnp-gf-badge" aria-hidden="true">' + remaining + '</span></button>'
-        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--reverse" data-hnp-gear-unpack-all'
-          + (packed > 0 ? ' title="' + _esc(unpackAllTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(emptyTitle) + '"') + '>'
-          + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(unpackAllTxt) + '</span>'
-          + '<span class="hnp-gf-badge" aria-hidden="true">' + packed + '</span></button>'
+        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--write"' + bulk.fwdAttr
+          + (bulk.fwdN > 0 ? ' title="' + _esc(bulk.fwdTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"') + '>'
+          + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgCheck', '\u2713') + '</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.fwdLabel) + '</span>'
+          + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.fwdN + '</span></button>'
+        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--reverse"' + bulk.backAttr
+          + (bulk.backN > 0 ? ' title="' + _esc(bulk.backTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"') + '>'
+          + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.backLabel) + '</span>'
+          + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
         + _packOpenHtml()
         + '<button type="button" class="hnp-gf-confirm' + (confirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
           + (confirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
@@ -8363,31 +8518,11 @@ function _packOpenHtml() {
           for (var dgn = 0; dgn < dayNames.length; dgn++) {
             if (dayAllState[dayNames[dgn]] !== true) dayAllDone = false;
           }
-          var dayWant = !dayAllDone;
-          var wroteDay = false;
-          if (typeof dayAllStore.getConsumptionState === 'function'
-            && typeof dayAllStore.setConsumptionState === 'function') {
-            try {
-              var nextDoc = dayAllStore.getConsumptionState() || {};
-              var nextDay = {};
-              for (var dk in (nextDoc[dayAllDate] || {})) {
-                if (Object.prototype.hasOwnProperty.call(nextDoc[dayAllDate], dk)) nextDay[dk] = nextDoc[dayAllDate][dk] === true;
-              }
-              for (var dwn = 0; dwn < dayNames.length; dwn++) nextDay[dayNames[dwn]] = dayWant;
-              nextDoc[dayAllDate] = nextDay;
-              dayAllStore.setConsumptionState(nextDoc);
-              wroteDay = true;
-            } catch (_) { wroteDay = false; }
-          }
-          if (!wroteDay) {
-            // Older/partial stores (the panel's own localStorage fallback) only
-            // have the per-item toggle — the same end state, N writes.
-            for (var dwi = 0; dwi < dayNames.length; dwi++) {
-              if ((dayAllState[dayNames[dwi]] === true) !== dayWant) {
-                dayAllStore.toggleConsumption(dayAllDate, dayNames[dwi]);
-              }
-            }
-          }
+        var dayWant = !dayAllDone;
+        // ONE writer for the whole day: this hero control and the foot's Log
+        // pair both come through `_bulkDayConsumed`, so the two bulk gestures
+        // cannot compose different maps (and a 30-item day stays ONE persist).
+        _bulkDayConsumed(dayWant);
           // A tap that cannot be persisted must SAY so: a control that silently
           // does nothing is indistinguishable from a broken one.
           var dayAfter = dayAllStore.getConsumption(dayAllDate) || {};
@@ -8732,6 +8867,38 @@ function _packOpenHtml() {
       // gear weight card and the Edit Pack footer make, so the plan's own meal
       // rows travel with them), and the confirm is `globalFinishPacking` — the
       // one action the AT hero's CTA and the pack's Confirm call.
+      // ── The foot's per-tab bulk pair (Shopping and Log tabs) ──────────────
+      // The same two buttons, measuring the tab they are on (user request: "if
+      // shopping list tab we could say mark all as bought etc. in Log mode we
+      // could say mark all as consumed"). Two seams only, and both are the ones
+      // the rows themselves write: the pantry flag a shopping row toggles, and
+      // the day's log a Log row toggles. Rows already in the asked-for state are
+      // skipped, so a press never rewrites what is already right.
+      var gfBulkBtn = target.closest ? target.closest('[data-hnp-gf-bulk]') : null;
+      if (gfBulkBtn) {
+        if (gfBulkBtn.disabled) return;
+        var gfWhat = gfBulkBtn.getAttribute('data-hnp-gf-bulk');
+        var gfMoved = 0;
+        var gfToast = '';
+        if (gfWhat === 'buy' || gfWhat === 'unbuy') {
+          gfMoved = _bulkShopOwned(gfWhat === 'buy');
+          gfToast = gfWhat === 'buy'
+            ? _t('panel.hydrationNutrition.shopOwnAllToast', '{n} items moved to “I have it”.')
+            : _t('panel.hydrationNutrition.shopPutBackAllToast', '{n} item(s) back on the list.');
+        } else if (gfWhat === 'consume' || gfWhat === 'unconsume') {
+          gfMoved = _bulkDayConsumed(gfWhat === 'consume');
+          gfToast = gfWhat === 'consume'
+            ? _t('panel.hydrationNutrition.footConsumedToast', '{n} item(s) logged today.')
+            : _t('panel.hydrationNutrition.footClearedToast', '{n} item(s) un-logged.');
+        }
+        // The press reports what it CHANGED: a bulk write that says nothing
+        // reads exactly like a dead button.
+        if (gfMoved && gfToast && typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast(gfToast.replace('{n}', String(gfMoved)), 'success'); } catch (_) { /* no toast seam */ }
+        }
+        refresh();
+        return;
+      }
       var gearPackAllBtn = target.closest ? target.closest('[data-hnp-gear-pack-all]') : null;
       if (gearPackAllBtn) {
         if (gearPackAllBtn.disabled) return;
@@ -8956,24 +9123,11 @@ function _packOpenHtml() {
       // writes the SAME pantry flag each row's own control writes.
       var colAllBtn = target.closest ? target.closest('[data-hnp-shop-col-all]') : null;
       if (colAllBtn) {
-        var colAllOwn = colAllBtn.getAttribute('data-hnp-shop-col-all') === 'buy';
-        var colAllStore = _meals();
-        if (colAllStore && typeof colAllStore.setPantryItem === 'function') {
-          var colAllItems = _shopItemsCurrent() || [];
-          var colAllPantry = {};
-          try { colAllPantry = colAllStore.getPantry(tripKey) || {}; } catch (_) { colAllPantry = {}; }
-          withStore(function () {
-            for (var ci = 0; ci < colAllItems.length; ci++) {
-              var ciItem = colAllItems[ci] || {};
-              var ciKey = ciItem.key;
-              if (!ciKey) continue;
-              // Only the rows on the OTHER side of the split: a press must not
-              // rewrite what is already in the state it asks for.
-              if ((colAllPantry[ciKey] === true) === colAllOwn) continue;
-              colAllStore.setPantryItem(tripKey, ciKey, colAllOwn);
-            }
-          });
-        }
+        // ONE writer for the whole column AND for the foot's Shopping pair
+        // (`_bulkShopOwned`), so the two bulk gestures — the head above the rows
+        // and the strip under them — cannot write different things. The comment
+        // above is the contract it implements.
+        _bulkShopOwned(colAllBtn.getAttribute('data-hnp-shop-col-all') === 'buy');
         refresh();
         return;
       }
