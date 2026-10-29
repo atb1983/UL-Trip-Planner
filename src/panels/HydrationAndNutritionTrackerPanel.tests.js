@@ -6367,6 +6367,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/border-radius:999px/.test(cssRule('hnp-consume-group-count'))
       && /background:rgba\(255,255,255,\.08\)/.test(cssRule('hnp-consume-group-count')),
       'and its count is the column head\u2019s pill, not loose text');
+    // A COMPLETE group wears the green the shopping list's "I have it" column
+    // wears (user request): the same wash, rule and count pill as
+    // `.hnp-shop-col--have`, so "this category is done" reads identically on
+    // both lists.
+    const doneHead = (headCss.match(/\.hnp-consume-group-head\.is-done\{[^}]*\}/) || [''])[0];
+    t.assert(/background:rgba\(52,211,153,\.05\)/.test(doneHead)
+      && /border-bottom-color:rgba\(52,211,153/.test(doneHead),
+      'a completed group takes the “I have it” wash and green rule (got ' + doneHead + ')');
+    t.assert(/\.hnp-consume-group-head\.is-done \.hnp-consume-group-count\{[^}]*background:rgba\(52,211,153,\.22\)/.test(headCss),
+      'and its count pill takes that column\u2019s green too');
 
     // Rows: a drawn check, an emoji fallback, and the state only when logged.
     t.assert(card.indexOf('hnp-consume-check') !== -1 && card.indexOf('☐') === -1,
@@ -6395,6 +6405,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the group’s ✓ logs every row in it');
     t.assert(/data-hnp-consume-group="water"[\s\S]*?hnp-consume-all is-all/.test(api.getContent()),
       'and the button turns into the undo (↺) once the group is complete');
+    // …and the group's TITLE states the same completion in the shopping list's
+    // green, while a group with rows left keeps the neutral head.
+    const afterCard = api.getContent();
+    const groupSlice = (key) => {
+      const s = afterCard.indexOf('data-hnp-consume-group="' + key + '"');
+      const n = afterCard.indexOf('data-hnp-consume-group="', s + 1);
+      return s === -1 ? '' : afterCard.slice(s, n === -1 ? undefined : n);
+    };
+    t.assert(groupSlice('water').indexOf('hnp-consume-group-head is-done') !== -1,
+      'a completed group is titled in the “I have it” green (got '
+        + (groupSlice('water').match(/hnp-consume-group-head[^"]*/) || [''])[0] + ')');
+    t.assert(groupSlice('meals').indexOf('hnp-consume-group-head is-done') === -1,
+      'while a group with rows left keeps the neutral title');
     clickAttr(slot, '[data-hnp-consume-all]', 'data-hnp-consume-all', 'water');
     const afterUndo = dayState();
     t.assert(afterUndo['Water Carry 2.8L'] !== true && afterUndo['Pet Water 0.6L'] !== true,

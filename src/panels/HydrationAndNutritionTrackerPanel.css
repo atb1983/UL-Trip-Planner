@@ -1312,6 +1312,15 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    same kind of fact: n of m in this category, at the right end of the title. */
 .hnp-consume-group-count{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:18px;height:16px;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--text-primary,#f8fafc);font:800 9px/1 Sora,Inter,sans-serif;letter-spacing:0}
 .hnp-consume-group-count b{color:#e0f2fe}
+/* A COMPLETE group takes the Shopping list's "I have it" tint (user request):
+   the same wash, the same green rule and the same green count pill as
+   `.hnp-shop-col--have`, so "this category is done" reads identically on Meals
+   and on Shop. The negative inline margin + matching padding keeps the title
+   flush with the rows under it — the wash is painted AROUND the head, not into
+   its layout, so nothing shifts when a group completes. */
+.hnp-consume-group-head.is-done{margin:0 -6px 6px;padding:0 6px;border-radius:8px;background:rgba(52,211,153,.05);border-bottom-color:rgba(52,211,153,.18)}
+.hnp-consume-group-head.is-done .hnp-consume-group-count{background:rgba(52,211,153,.22);color:#d1fae5}
+.hnp-consume-group-head.is-done .hnp-consume-group-count b{color:#ecfdf5}
 /* The group's one-tap action. It is quiet until the group is complete, then it
    keeps the green the finished rows wear, so the ↺ that undoes them reads as
    the same object in its other state. */
