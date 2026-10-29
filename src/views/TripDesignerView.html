@@ -3703,24 +3703,31 @@
   }
 
   /* ── Reskinned Intensity picker (color-coded pill cards) ────────── */
+  /* FOUR tiers, ONE row (user request). The picker lists low/mod/high/veryHigh,
+     so the old three-column template wrapped the last pill onto a line of its
+     own; the columns are now the four tiers, each allowed to shrink (minmax(0,
+     1fr)) so the row holds at 320px instead of overflowing the card. */
   .td-intensity-panel {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .td-int-opt {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     /* Reset the legacy unscoped `_forms.css` `button { margin-top:
        25px }` leak — without this the pill sits 25px low in its grid
        cell and the icon/label read as bottom-heavy instead of
        vertically centered (AGENTS.md §5.2; same leak as .td-qa-btn
        and the custom name input). */
     margin: 0;
-    padding: 12px 8px;
+    /* A quarter of the card, not a third: the pill gives up horizontal padding
+       so the icon + uppercase label still fit one line per tier. */
+    padding: 10px 4px;
+    min-width: 0;
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
     cursor: pointer;
@@ -3751,10 +3758,12 @@
   }
 
   .td-int-opt .td-int-label {
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 800;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.2px;
     text-transform: uppercase;
+    text-align: center;
+    line-height: 1.15;
   }
 
   /* Hover: lift + stronger tint */
@@ -6180,7 +6189,8 @@
 
   .td-activity-opt .al.low::before,
   .td-activity-opt .al.mod::before,
-  .td-activity-opt .al.high::before {
+  .td-activity-opt .al.high::before,
+  .td-activity-opt .al.veryHigh::before {
     content: "";
     flex: 0 0 auto;
     width: 5px;
@@ -6191,6 +6201,9 @@
   .td-activity-opt .al.low::before  { background: #34d399; }
   .td-activity-opt .al.mod::before  { background: #fbbf24; }
   .td-activity-opt .al.high::before { background: #f87171; }
+  /* Run's own tier, one step past cycle: a deeper red, still a DOT — the word
+     "Very High" beside it is what carries the grade. */
+  .td-activity-opt .al.veryHigh::before { background: #ef4444; }
 
   /* ── Opportunity Preview Banner (.td-opportunity-preview) ──────── */
   .td-opportunity-preview {
@@ -10669,6 +10682,7 @@
     'designer.what.intensity.low': { en: 'Low', es: 'Baja' },
     'designer.what.intensity.mod': { en: 'Mod', es: 'Mod' },
     'designer.what.intensity.high': { en: 'High', es: 'Alta' },
+    'designer.what.intensity.veryHigh': { en: 'Very High', es: 'Muy Alta' },
     'designer.what.crewLabel': { en: 'Adventure Crew', es: 'Equipo de aventura' },
     'designer.who.keepOne': { en: 'Keep at least one adventurer', es: 'Mantén al menos un aventurero' },
     // Who section: the Crew cards are built in JS (renderers.mjs), so these
