@@ -4203,11 +4203,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     pressInc(autoSlot);
     t.assert(added.length === 1 && added[0].name === 'Pack curry' && added[0].grams === 600,
       'a pick made in AUTO lands in the pack (got ' + JSON.stringify(added) + ')');
-    // …UNPACKED. The plan putting a row on the list is not the user saying it is
-    // in the bag: a meal nobody has bought must not count towards "n of m
-    // packed". Only the row's own 🎒 press ticks it.
-    t.assert(!!added[0] && added[0].packed !== true,
-      'and the plan\u2019s own sync never ticks the row (got ' + JSON.stringify(added[0]) + ')');
+    // …PACKED. AUTO means the plan owns this trip's checklist, so the row it
+    // states is in the bag as it states it (user report: "if pack sync is auto.
+    // we should try to pack all the elements. but I still don\u2019t see them
+    // packed"). MANUAL writes nothing at all, so a row the user adds themselves
+    // keeps its own tick.
+    t.assert(!!added[0] && added[0].packed === true,
+      'and AUTO hands the row over packed (got ' + JSON.stringify(added[0]) + ')');
 
     added.length = 0;
     const manual = mkPanel('MANUAL');
@@ -6230,9 +6232,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a plan with no tabs adds no phantom line');
   });
 
-  tester.group('the cooking help is a hero action that opens a dialog', (t) => {
-    // User request: "move the cooking help button to the hero banner, put it to
-    // the left of the + Add meal button, and make the content a dialog".
+  tester.group('the cooking help is gone from the hero', (t) => {
+    // User request: remove the "? Cooking help" action from the hero banner.
+    // The reference it opened is gone with it — the meal's own prep/clean-up
+    // guidance already travels in the details pane.
     const modals = [];
     const { api } = loadPanel({
       storage: {},
@@ -6244,18 +6247,22 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     const slot = mkSlot();
     api.mount(slot);
-    const helpAt = slot._html.indexOf('data-hnp-help-open="1"');
-    const addAt = slot._html.indexOf('data-hnp-add-meal="1"');
-    t.assert(helpAt !== -1 && addAt !== -1 && helpAt < addAt,
-      'the help sits in the hero, before the add-meal action');
-    t.assert(slot._html.indexOf('Cold soak') === -1,
-      'and the reference is not inline in the plan any more — it is behind the dialog');
-    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-help-open]' ? {} : null) } });
-    t.assert(modals.length === 1 && modals[0].id === 'hnp-cooking-help',
-      'a press opens the shared dialog (got ' + JSON.stringify(modals.map((m) => m && m.id)) + ')');
-    const body = modals.length ? String(modals[0].bodyHtml) : '';
-    t.assert(body.indexOf('Cold soak') !== -1 && body.indexOf('fire ban') !== -1 && body.indexOf('Hot meal') !== -1,
-      'and it carries the whole reference: cold soak, hot cooking and the fire rule');
+    t.assert(slot._html.indexOf('data-hnp-help-open') === -1 &&
+      slot._html.indexOf('Cooking help') === -1,
+      'the hero carries no cooking-help control');
+    t.assert(slot._html.indexOf('data-hnp-add-meal="1"') !== -1,
+      'while the add-meal action it sat beside is still there');
+    slot.clickHandler({ target: { closest: () => null } });
+    t.assert(modals.length === 0, 'and nothing opens the reference dialog any more');
+
+    // The seam is retired in the SOURCE and the stylesheet, not only here, so a
+    // stale attribute cannot resurrect a dialog nobody wired.
+    const src = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('data-hnp-help-open') === -1 && src.indexOf('_openCookingHelp') === -1,
+      'no [data-hnp-help-open] handler or attribute survives in the panel');
+    const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    t.assert(css.indexOf('.hnp-help') === -1,
+      'and the help chip / dialog stylesheet went with it');
   });
 
   // ── The consumption card ─────────────────────────────────────────────────

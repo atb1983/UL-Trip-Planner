@@ -8374,10 +8374,12 @@ function _gpRunPackAll(names, opts) {
     };
     // The MODE half of that verdict — the chip on the planner's strip. Reading is
     // GearPackCore's own key (`htfp_pack_mode`); writing flips it and, when the
-    // choice is AUTO, adds the plan's derived rows as UNPACKED entries, because
-    // that is what AUTO promises (the plan keeps the checklist in step). The
-    // write goes through the ONE checklist mutation, so every gear surface
-    // re-reads the pack; a row already on the list is left alone.
+    // choice is AUTO, adds the plan's derived rows PACKED: AUTO means the plan
+    // owns this trip's checklist, so the rows it states are in the bag the moment
+    // it states them (user report: "if pack sync is auto we should try to pack
+    // all the elements … I still don't see them packed"). The write goes through
+    // the ONE checklist mutation, so every gear surface re-reads the pack; a row
+    // already on the list is left alone — its tick is the user's.
     window.gearPackChecklistProgress.planMode = function () {
       try { return _readHydrationPackMode(); } catch (_) { return 'AUTO'; }
     };
@@ -8396,7 +8398,8 @@ function _gpRunPackAll(names, opts) {
               category: mr.category || 'Cook & Hydration',
               sub: mr.sub || 'Food',
               weight: Math.round(Number(mr.weight) || 0),
-              unpacked: true,
+              // No `unpacked`: AUTO's whole promise is that the plan's rows are
+              // already in the bag, so the row and its tick land together.
               ghost: true,
               syncWeight: true
             });

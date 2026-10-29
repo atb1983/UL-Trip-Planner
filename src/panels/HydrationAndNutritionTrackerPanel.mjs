@@ -2629,16 +2629,10 @@
       // The two surfaces this panel shares its subject with: the library it
       // reads (add/edit/delete a meal) and the pack those meals are carried in.
       '<div class="hnp-hero-actions">' +
-        // The cooking reference sits BESIDE the primary action (user request:
-        // "move the cooking help button to the hero banner, put it to the left
-        // of the + Add meal button"). It is a question about the meals this
-        // panel plans, so it belongs where those actions are, not under the
-        // plan's filters where it read as one more filter.
-        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-help-btn" data-hnp-help-open="1" aria-haspopup="dialog"'
-          + ' title="' + _esc(_t('panel.hydrationNutrition.helpAria', 'How to cook on the trail')) + '"'
-          + ' aria-label="' + _esc(_t('panel.hydrationNutrition.helpAria', 'How to cook on the trail')) + '">'
-          + '<span class="hnp-help-q" aria-hidden="true">?</span> '
-          + _esc(_t('panel.hydrationNutrition.helpBtn', 'Cooking help')) + '</button>' +
+        // No cooking-help button here (user request: remove it). The reference
+        // itself went with it: the meal's own prep/clean-up guidance already
+        // travels in its details pane (`_detailViewSegHtml`), so a second door
+        // to the same advice was a banner control the banner did not need.
         '<button type="button" class="hnp-btn hnp-btn--primary" data-hnp-add-meal="1">' +
           '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addMeal', 'Add meal')) + '</button>' +
         // The ⋯ is BACK, with a different set of items. It was removed when its
@@ -3495,53 +3489,6 @@
     // traits — see `_mealsCsv`), and the importer still reads the JSON files an
     // earlier version wrote, plus that CSV.
     return h;
-  }
-
-  /**
-   * The cooking reference: what cold-soaking needs, what hot cooking needs, and
-   * the fire rules in a dry summer.
-   *
-   * It is a BLOCK in the plan card, not a modal: the reader is choosing meals
-   * when the question comes up ("can this trip do this?"), and a sheet over the
-   * list would hide the thing being decided. The toggle in `_planToolsHtml`
-   * flips `hidden` in place, so opening it never loses scroll or focus.
-   */
-  function _helpBlocksHtml() {
-    var block = function (icon, title, body) {
-      return '<div class="hnp-help-item">'
-        + '<div class="hnp-help-item-head"><span aria-hidden="true">' + icon + '</span> '
-        + _esc(title) + '</div>'
-        + '<p>' + _esc(body) + '</p></div>';
-    };
-    return '<div class="hnp-help hnp-help--dialog">'
-      + block('❄️', _t('panel.hydrationNutrition.helpColdTitle', 'Cold soak — no stove, no fuel'),
-        _t('panel.hydrationNutrition.helpColdBody', 'Put the dry meal and drinking water in a leak-proof jar the night before, or at least 4–6 hours ahead. Shake it, keep it upright in the pack, and top it up with water before eating. Use water from a safe source — soaking does not purify it.'))
-      + block('🔥', _t('panel.hydrationNutrition.helpHotTitle', 'Hot meal — what you need'),
-        _t('panel.hydrationNutrition.helpHotBody', 'A stove, fuel for every boil, a lighter or matches, and a sheltered spot out of the wind. Bring the water to a boil, add the meal, then simmer or steep as the recipe says. Let the pot cool before you pack it, and never cook inside a closed tent.'))
-      + block('🌲', _t('panel.hydrationNutrition.helpFireTitle', 'Summer and fire risk'),
-        _t('panel.hydrationNutrition.helpFireBody', 'In hot, dry weather check the local fire ban before lighting anything. Cook on bare ground, never on dry grass or under trees, keep water within reach, and never leave a lit stove. If a ban is in force, take cold-soak meals instead.'))
-      + '</div>';
-  }
-
-  /**
-   * The cooking reference as a DIALOG (user request: "make the content to be a
-   * dialog or popover"). The plan card is where meals are chosen; a block that
-   * opened inside it pushed the list down and then had to be closed again, so
-   * the answer now sits over the panel in the app's shared modal, which already
-   * owns the focus trap, Escape and the close button.
-   */
-  function _openCookingHelp() {
-    var show = (typeof window !== 'undefined') ? window.globalShowSharedModal : null;
-    if (typeof show !== 'function') return;
-    try {
-      show({
-        id: 'hnp-cooking-help',
-        icon: '🍳',
-        title: _t('panel.hydrationNutrition.helpTitle', 'Cooking on the trail'),
-        localMount: true,
-        bodyHtml: _helpBlocksHtml(),
-      });
-    } catch (_) { /* no shared modal on this surface → nothing to open */ }
   }
 
   /**
@@ -6863,7 +6810,10 @@ function _packOpenHtml() {
    * passes it, because that gesture is the user saying the whole day goes in the
    * bag — a pick that is not on the list yet must not be left behind while the
    * press ticks the gear around it (user request: "same with this button").
-   * The automatic sync passes nothing: nobody has bought those meals yet.
+   * The AUTO sync passes it too: AUTO means the PLAN owns this trip's checklist,
+   * so the rows it states are packed as it states them (user report: "if pack
+   * sync is auto. we should try to pack all the elements. but I still don't see
+   * them packed"). MANUAL never reaches this function.
    */
   function _packAllPickedMeals(opts) {
     var alsoPack = !!(opts && opts.packed);
@@ -6915,9 +6865,8 @@ function _packOpenHtml() {
   function _addToPack(meal, servings, opts) {
     var label = _mealName(meal);
     // An EXPLICIT press also ticks the row (user request: "if the user clicks
-    // here we add to the gear pack checklist and also mark it as packed"). The
-    // plan's own sync passes nothing: a row it puts on the list has not been
-    // packed by anyone.
+    // here we add to the gear pack checklist and also mark it as packed"), and
+    // so does the plan's own AUTO sync — in AUTO the plan owns the checklist.
     var alsoPack = !!(opts && opts.packed);
     var n = Math.max(1, Math.round(Number(servings) || 1));
     var grams = Math.round(Number(meal && meal.grams) * n);
@@ -6976,8 +6925,16 @@ function _packOpenHtml() {
       // Zero servings means it left the plan, not that it weighs nothing: the
       // pack row stays as the user last packed it.
       if (servings <= 0) return;
-      if (!_packHasMeal(label) && _packMode() !== 'AUTO') return;
-      bridge.addMealRow({ name: label, grams: Math.round(Number(meal.grams) * servings) });
+      var inPack = _packHasMeal(label);
+      if (!inPack && _packMode() !== 'AUTO') return;
+      bridge.addMealRow({
+        name: label,
+        grams: Math.round(Number(meal.grams) * servings),
+        // A row AUTO creates arrives packed (the plan owns the list); a row that
+        // is already there is only re-weighed, so its tick — either way — stays
+        // the user's decision.
+        packed: !inPack && _packMode() === 'AUTO'
+      });
     } catch (_) { /* no pack bridge → nothing to coordinate */ }
   }
 
@@ -7828,13 +7785,6 @@ function _packOpenHtml() {
         return;
       }
 
-      // The cooking reference: a DIALOG over the panel (user request), so the
-      // plan keeps its scroll and the button keeps its focus on close.
-      if (target.closest('[data-hnp-help-open]')) {
-        _openCookingHelp();
-        return;
-      }
-
       // The packing shortcut: click the "X of your packed meals still need
       // ingredients" note to jump straight to the Shopping tab (user request).
       var shopWarn = target.closest('.hnp-chosen-warn[data-hnp-tab]');
@@ -8501,7 +8451,7 @@ function _packOpenHtml() {
         // so it is not out of sync, same if we click on reset").
         try {
           Object.keys(_chosenNow()).forEach(function (fillId) { _syncPackWeight(fillId); });
-          if (_packAvailable() && _packMode() === 'AUTO') _packAllPickedMeals();
+          if (_packAvailable() && _packMode() === 'AUTO') _packAllPickedMeals({ packed: true });
         } catch (_) { /* no pack on this surface → nothing to sync */ }
         // Filling the day is the plan taking over the trip, so the amounts go
         // back to its recommendation too (user request: "Auto-fill … should
@@ -8778,7 +8728,7 @@ function _packOpenHtml() {
           try {
             withStore(function () { _autoFill(autoPlan && autoPlan.plan); });
           } catch (_) { /* no plan yet → nothing to fill */ }
-          try { _packAllPickedMeals(); } catch (_) { /* no bridge → nothing to pack */ }
+          try { _packAllPickedMeals({ packed: true }); } catch (_) { /* no bridge → nothing to pack */ }
         }
         if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
           applied = modeBridge.setPlanMode(nextMode, modeRows.map(function (r) {
