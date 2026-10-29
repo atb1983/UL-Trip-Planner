@@ -6573,9 +6573,10 @@ function _packOpenHtml() {
    * come back to see whether anything had moved. This is that round trip
    * removed: the SAME numbers (the pack's `packableCount` subject, so the count,
    * the badge and what "Pack All" writes are one list), the SAME bulk writes
-   * (`packAll` / `unpackAll` — this panel's own meal rows are included because
-   * they are on the checklist), and the SAME confirmation (`globalFinishPacking`,
-   * the one action the AT hero's CTA and the pack's own Confirm call).
+   * (`packAll` / `unpackAll`, and Mark all packed first hands the picks that are
+   * not yet listed over through the row's own seam), and the SAME confirmation
+   * (`globalFinishPacking`, the one action the AT hero's CTA and the pack's own
+   * Confirm call).
    *
    * It renders NOTHING outside the Active Trip, and nothing at all when the pack
    * has no bridge on this page: a footer of dead controls is worse than no
@@ -6655,8 +6656,9 @@ function _packOpenHtml() {
     // write that used to sit beside them is gone (user request: "remove the Add
     // to gear list button as we already have the mark all packed") — three
     // pack-wide buttons on one row read as the same gesture with different
-    // words, and rows reach the checklist through the sync switch or each
-    // meal's own 🎒.
+    // words. Mark all packed therefore has to BE that write as well: its press
+    // hands the picks over through the row's own seam (see the handler), so
+    // "add the day to the list" and "tick the list" are one gesture, not two.
     var packAllTxt = _t('panel.hydrationNutrition.gearPackAll', 'Mark all packed');
     var unpackAllTxt = _t('panel.hydrationNutrition.gearUnpackAll', 'Mark all unpacked');
     var packAllTitle = _t('panel.hydrationNutrition.gearPackAllTitle', 'Mark all {n} items still to pack')
