@@ -97,6 +97,14 @@ function buildCatalogEntry(p) {
   if (Array.isArray(p.requires) && p.requires.length > 0) {
     entry.requires = p.requires.slice();
   }
+  // The declared offline capability, shipped to the runtime (Preferences reads
+  // `p.offlineCapability`). It was VALIDATED here and then dropped, so the panel
+  // fell back to its own id allowlist and labelled most extensions "Cached
+  // read-only" whatever the fixture said (user report: "some plugins as cached
+  // read only, others need connection and others show offline ready").
+  if (p.offlineCapability) {
+    entry.offlineCapability = p.offlineCapability;
+  }
   // Dev-only extensions carry the flag so the runtime catalog/gate can
   // hide them from non-developers and badge them for developers.
   if (p.isDeveloper) {
@@ -192,6 +200,11 @@ function generateCatalog() {
     }
     if (Array.isArray(e.requires) && e.requires.length > 0) {
       fields.splice(fields.length - 1, 0, `requires: ${JSON.stringify(e.requires)}`);
+    }
+    if (e.offlineCapability) {
+      const surfacesAt = fields.findIndex(f => f.startsWith('surfaces:'));
+      fields.splice(surfacesAt === -1 ? fields.length : surfacesAt, 0,
+        `offlineCapability: ${JSON.stringify(e.offlineCapability)}`);
     }
     return '    { ' + fields.join(', ') + ' }';
   }).join(',\n');

@@ -2431,6 +2431,174 @@ function strategyPlan(mode, opts) {
   };
 }
 
+// ═══ The day's DARK WINDOW — "is this trip awake before/after the light?" ══
+//
+// The shape table says a day trip comes home before dark, and on the ordinary
+// day trip it does. A trip that sets off at 04:30 or plans to be out until
+// 21:00 is the exception the shape cannot see: "day" is about the LENGTH of
+// the trip, not about the light at its two ends (user request). This answers
+// the light question separately, from the clock and the day's own sun times,
+// so a surface can RECOMMEND the headlamp the shape trimmed instead of
+// quietly leaving the trip dark without one.
+//
+// It is deliberately a fact about the trip and NOT a change to what the ladder
+// requires: the requirement set is the shape's answer and stays that, while
+// this is the advice drawn beside it. Two questions, two owners.
+//
+// ABSENT IS NOT DARK. Every input is required to be PRESENT and parseable:
+// no start time (a date-only start carries none), no duration, or no sun times
+// for the day all answer `known: false` with `dark: false` — the app's standing
+// rule that a missing reading is not a negative reading. A trip that says
+// nothing about its clock is not silently told to pack a headlamp.
+var DARK_MARGIN_MIN = 30;
+
+// `05:30` from minutes since local midnight — the CLOCK the dark window was
+// measured on, formatted once here so the two surfaces that state it print the
+// same time.
+function minutesToHhmm(min) {
+  if (min == null || !isFinite(Number(min))) return '';
+  var n = Math.max(0, Math.min(1439, Math.round(Number(min))));
+  var h = Math.floor(n / 60);
+  var mi = n % 60;
+  return (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi;
+}
+
+// Minutes since local midnight for an epoch-ms instant.
+function minutesOfDay(ms) {
+  var d = new Date(ms);
+  if (isNaN(d.getTime())) return null;
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+// A time as minutes since midnight, from any spelling the app's payloads use:
+// epoch ms (1.7e12), epoch seconds (1.7e9), minutes-of-day (≤1440), 'HH:MM',
+// an ISO string, or a Date. `null` for anything it cannot honestly read.
+function timeToMinutes(value) {
+  if (value == null || value === '') return null;
+  if (value instanceof Date) return isNaN(value.getTime()) ? null : minutesOfDay(value.getTime());
+  if (typeof value === 'number') {
+    if (!isFinite(value)) return null;
+    if (value > 1e12) return minutesOfDay(value);
+    if (value > 1e9) return minutesOfDay(value * 1000);
+    if (value >= 0 && value <= 1440) return value;
+    return null;
+  }
+  var s = String(value).trim();
+  if (!s) return null;
+  var hm = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (hm) {
+    var h = Number(hm[1]);
+    var mi = Number(hm[2]);
+    if (h > 23 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+  var parsed = Date.parse(s);
+  if (isFinite(parsed)) return minutesOfDay(parsed);
+  return null;
+}
+
+// The day's sunrise/sunset, from whichever shape the forecast payload uses:
+// the flat pair the shared "now" seam publishes (`sunrise` / `sunset`), a
+// `current` block, or the provider's own day list (`sunriseRaw` / `sunsetRaw`
+// on `days[0]`). The FIRST day is the trip's first day, which is the day the
+// start clock belongs to; the finish is compared to the same clock, because a
+// last evening looks like the first one to within the margin this is used at.
+function sunWindowMinutes(weather) {
+  var out = { sunriseMin: null, sunsetMin: null };
+  if (!weather || typeof weather !== 'object') return out;
+  var day = (Array.isArray(weather.days) && weather.days.length) ? weather.days[0] : null;
+  var cur = (weather.current && typeof weather.current === 'object') ? weather.current : null;
+  out.sunriseMin = firstParsable([
+    weather.sunriseMin, weather.sunrise, weather.sunriseRaw,
+    cur && cur.sunrise, cur && cur.sunriseRaw,
+    day && day.sunrise, day && day.sunriseRaw
+  ]);
+  out.sunsetMin = firstParsable([
+    weather.sunsetMin, weather.sunset, weather.sunsetRaw,
+    cur && cur.sunset, cur && cur.sunsetRaw,
+    day && day.sunset, day && day.sunsetRaw
+  ]);
+  return out;
+}
+function firstParsable(list) {
+  for (var i = 0; i < list.length; i++) {
+    var m = timeToMinutes(list[i]);
+    if (m != null) return m;
+  }
+  return null;
+}
+
+/**
+ * Does this trip start or finish in the dark?
+ *
+ * @param {Object} draft — the trip draft (`startDate`, `durationHours`).
+ * @param {Object} weather — a forecast payload (see `sunWindowMinutes`).
+ * @returns {{known:boolean, dark:boolean, startsDark:boolean, endsDark:boolean,
+ *            startMin:?number, endMin:?number, sunriseMin:?number, sunsetMin:?number}}
+ */
+function tripDarkWindow(draft, weather) {
+  var out = {
+    known: false, dark: false, startsDark: false, endsDark: false,
+    startMin: null, endMin: null, sunriseMin: null, sunsetMin: null
+  };
+  draft = (draft && typeof draft === 'object') ? draft : {};
+  // A DATE-ONLY start carries no clock. Assuming midnight would turn every
+  // date-only trip into a deep-night departure (the same rule the Active
+  // Trip's safety score follows), so it is unknown, not dark.
+  var raw = String(draft.startDate || '');
+  if (!/\d{4}-\d{2}-\d{2}[T ]/.test(raw)) return out;
+  var startMs = Date.parse(raw);
+  if (!isFinite(startMs)) return out;
+  var startMin = minutesOfDay(startMs);
+  if (startMin == null) return out;
+  var sun = sunWindowMinutes(weather);
+  if (sun.sunriseMin == null || sun.sunsetMin == null) return out;
+  var durH = Number(draft.durationHours);
+  var endMin = (isFinite(durH) && durH > 0) ? ((startMin + Math.round(durH * 60)) % 1440) : null;
+  var beforeLight = sun.sunriseMin + DARK_MARGIN_MIN;
+  var afterLight = sun.sunsetMin - DARK_MARGIN_MIN;
+  out.known = true;
+  out.startMin = startMin;
+  out.endMin = endMin;
+  out.sunriseMin = sun.sunriseMin;
+  out.sunsetMin = sun.sunsetMin;
+  out.startsDark = startMin < beforeLight || startMin >= afterLight;
+  out.endsDark = endMin != null && (endMin > afterLight || endMin < beforeLight);
+  out.dark = out.startsDark || out.endsDark;
+  return out;
+}
+
+/**
+ * `tripDarkWindow` fed from the app's own seams — the draft and the shared
+ * "now" weather payload.
+ *
+ * Both surfaces that show the advice are otherwise blind to the other half of
+ * the fact: the gear checklist knows the pack, the optimizer knows the plan,
+ * and neither parses a sunrise. ONE reader, so they cannot answer differently.
+ * Best-effort throughout: a host with no draft or no forecast answers unknown.
+ */
+function readTripDarkWindow() {
+  var draft = null;
+  var weather = null;
+  try {
+    if (typeof window !== 'undefined') {
+      weather = window.__tdLastWeatherData || null;
+      if (typeof window.globalGetDesignerDraft === 'function') {
+        try { draft = window.globalGetDesignerDraft(); } catch (_) { draft = null; }
+      }
+      if (!draft) draft = window.draftTripData || null;
+      if (!draft && window.localStorage) {
+        var key = (typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey()
+          : (window.AT_DRAFT_KEY || 'td_shell_designer_draft');
+        var stored = window.localStorage.getItem(key);
+        if (stored) draft = JSON.parse(stored);
+      }
+    }
+  } catch (_) { draft = null; weather = null; }
+  return tripDarkWindow(draft, weather);
+}
+
 // ═══ Best-for matcher — the shared recommendation engine ═════════════════
 // Accepts either a mapped item ({ temp: [...], act: [...] }) or a raw closet
 // item ({ bestForTemp, bestForActivity }) and matches it against a band +
@@ -3170,6 +3338,16 @@ var GearKit = {
   LAYER_SETS: LAYER_SETS,
   LAYER_SELECTION_POLICY: LAYER_SELECTION_POLICY,
   layerSelectionPolicy: layerSelectionPolicy,
+  // The day's dark window (user request): a trip that starts before first
+  // light or finishes after last light needs a headlamp, and that is a fact
+  // about the CLOCK — not about the shape. Exported so the gear checklist and
+  // the Gear Optimizer read one answer instead of each parsing a sunrise.
+  DARK_MARGIN_MIN: DARK_MARGIN_MIN,
+  timeToMinutes: timeToMinutes,
+  minutesToHhmm: minutesToHhmm,
+  sunWindowMinutes: sunWindowMinutes,
+  tripDarkWindow: tripDarkWindow,
+  readTripDarkWindow: readTripDarkWindow,
   strategyCategoryPolicy: strategyCategoryPolicy,
   requiredLayers: requiredLayers,
   splitMulti: splitMulti,

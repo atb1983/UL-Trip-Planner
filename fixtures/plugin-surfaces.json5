@@ -49,6 +49,25 @@
 //                  in Preferences + how to categorize
 //     requires   — array of plugin IDs that must be effectively enabled
 //                  for this plugin's surfaces to be available
+//     offlineCapability — 'offline-ready' | 'cached-readonly' | 'queued-edits' |
+//                  'connection-required' | 'demo' — what the extension can do
+//                  with no signal, shown as the capability badge in Preferences
+//                  (validated by scripts/build-plugin-catalog.mjs and shipped on
+//                  the catalogue entry, so the panel reads this instead of
+//                  guessing from an id list). DECLARE IT FOR EVERY PLUGIN:
+//                    offline-ready      — its surfaces read on-device state
+//                                         (stores, the trip draft, the trip's
+//                                         local records, the SW tile cache)
+//                                         and its writes queue offline
+//                    cached-readonly    — its job needs a provider answer; the
+//                                         last fetched copy still renders
+//                    queued-edits       — offline you can still edit, and the
+//                                         edits upload when the link returns
+//                    connection-required— the connection IS the surface
+//                                         (diagnostics), or nothing is on device
+//                    demo               — the plugin's own demo payload
+//                  `Adventure Team` is cached-readonly on purpose: the roster is
+//                  server data even though the panel renders a cached copy.
 //     surfaces:
 //       sidebar      — array of { mode: 'dashboard'|'designing'|'deployed', tab: string, label: string }
 //       widget       — array of { slot: string, span: number, tint: string }
@@ -79,12 +98,12 @@
   {
     id: 'system',
     tier: 'system',
+    offlineCapability: 'offline-ready',
     category: 'System',
     label: 'System Core',
     color: 'slate',
     icon: '🔧',
     desc: 'Core application features — always active.',
-    offlineCapability: 'offline-ready',
     isCard: false,
     location: 'system',
     surfaces: {
@@ -143,6 +162,7 @@
   {
     id: 'statusBar',
     tier: 'system',
+    offlineCapability: 'offline-ready',
     category: 'System',
     label: 'Status Bar',
     color: 'zinc',
@@ -168,6 +188,7 @@
   {
     id: 'ultralight',
     tier: 'system',
+    offlineCapability: 'offline-ready',
     category: 'System',
     label: 'Ultralight Loadout Toggle',
     color: 'neutral',
@@ -200,6 +221,7 @@
   {
     id: 'tripDialer',
     tier: 'basic',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Trip Dialer',
     shortLabel: 'Trip Dialer',
@@ -241,6 +263,7 @@
   {
     id: 'calendar',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Calendar',
     shortLabel: 'Calendar',
@@ -288,6 +311,7 @@
   {
     id: 'weather',
     tier: 'basic',
+    offlineCapability: 'cached-readonly',
     category: 'Meteorology',
     label: 'Detailed Forecast',
     shortLabel: 'Weather',
@@ -362,6 +386,7 @@
   {
     id: 'hydrationNutrition',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Hydration & Nutrition',
     shortLabel: 'Nutrition',
@@ -411,6 +436,7 @@
   {
     id: 'pitch',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Meteorology',
     label: 'Pitch Guide',
     shortLabel: 'Pitch',
@@ -446,6 +472,7 @@
   {
     id: 'celestial',
     tier: 'pro',
+    offlineCapability: 'cached-readonly',
     category: 'Astronomy',
     label: 'Celestial Outlook',
     color: 'violet',
@@ -484,6 +511,7 @@
   {
     id: 'lunar',
     tier: 'pro',
+    offlineCapability: 'cached-readonly',
     category: 'Astronomy',
     label: 'Lunar Forecast',
     color: 'indigo',
@@ -513,6 +541,7 @@
   {
     id: 'sky',
     tier: 'pro',
+    offlineCapability: 'cached-readonly',
     category: 'Astronomy',
     label: 'Sky Map',
     color: 'amber',
@@ -545,6 +574,7 @@
   {
     id: 'locations',
     tier: 'pro',
+    offlineCapability: 'cached-readonly',
     category: 'Location Services',
     label: 'Favourite Locations',
     color: 'pink',
@@ -574,6 +604,7 @@
     // from `locations` so each product surface is gated by one toggle.
     id: 'discovery',
     tier: 'pro',
+    offlineCapability: 'cached-readonly',
     category: 'Location Services',
     label: 'Discovery',
     color: 'orange',
@@ -606,6 +637,7 @@
   {
     id: 'map',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Map',
     label: 'In-App Map',
     shortLabel: 'Map',
@@ -680,6 +712,7 @@
     // pack weight, and their inspector panels).
     id: 'gearManager',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Gear Manager',
     color: 'red',
@@ -719,6 +752,7 @@
   {
     id: 'mock',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Scenario Mocking',
     shortLabel: 'Mock',
@@ -749,6 +783,7 @@
   {
     id: 'insights',
     tier: 'basic',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Trip Insights',
     color: 'teal',
@@ -855,6 +890,7 @@
     // through to this icon. The Travel Tips plugin keeps the lightbulb asset.
     id: 'travelHelper',
     tier: 'basic',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Travel Helper',
     color: 'amber-light',
@@ -925,6 +961,7 @@
   {
     id: 'adventureTeam',
     tier: 'pro',
+    offlineCapability: 'cached-readonly',
     category: 'Planning Utilities',
     label: 'Adventure Team',
     color: 'navy',
@@ -951,6 +988,7 @@
   {
     id: 'activities',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Activities Customisation',
     color: 'green',
@@ -986,6 +1024,7 @@
   {
     id: 'lifetime',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Stats',
     color: 'purple',
@@ -1028,6 +1067,7 @@
   {
     id: 'achievements',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Achievements',
     color: 'yellow',
@@ -1056,6 +1096,7 @@
   {
     id: 'history',
     tier: 'basic',
+    offlineCapability: 'offline-ready',
     category: 'Settings',
     label: 'Trip & Search History',
     color: 'gray',
@@ -1087,6 +1128,7 @@
   {
     id: 'journal',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Trip Journal',
     color: 'brown',
@@ -1119,6 +1161,7 @@
   {
     id: 'network',
     tier: 'pro',
+    offlineCapability: 'connection-required',
     category: 'Settings',
     label: 'Network Control',
     color: 'blue',
@@ -1146,6 +1189,7 @@
   {
     id: 'notifications',
     tier: 'pro',
+    offlineCapability: 'offline-ready',
     category: 'Settings',
     label: 'Notifications',
     color: 'warm-gray',
@@ -1184,6 +1228,7 @@
   {
     id: 'sponsorslideshow',
     tier: 'basic',
+    offlineCapability: 'connection-required',
     category: 'Planning Utilities',
     label: 'Sponsor Slideshow',
     color: 'rose',

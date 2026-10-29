@@ -5384,6 +5384,103 @@ async function runTests() {
       'past-start guard: designer.badge.pastStart has EN + ES in the HTML dict');
   });
 
+  // Group 23b6 — Auto-fill the day on a new trip (user request: "if creating a
+  // new trip and hydration & nutrition plugin is enabled, we need to apply the
+  // [panel's] auto-fill the day method"). The panel publishes the seam
+  // (`window.hnpAutoFillApply`, whose own suite pins that it writes the bucket
+  // the PANEL reads) — this group pins the CALLER: a save must actually make
+  // that call, with a trip already on disk for it to read. Without this, the
+  // request can regress silently: the seam keeps passing its tests while
+  // nothing in the designer invokes it.
+  await tester.group('creating a trip auto-fills the day from the HNP plan', async (t) => {
+    const i18n = minimalI18nDict();
+    const modeCalls = [];
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls } });
+    // The panel's seam is the collaborator; the designer alone can be judged
+    // for whether it calls it, when, and with what.
+    const fills = [];
+    sb.win.hnpAutoFillApply = function (key) {
+      fills.push({ key: key, draft: sb.win.localStorage.getItem('td_shell_designer_draft') });
+      return 3;
+    };
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const startISO = new Date(Date.now() + 86400000).toISOString();
+    st.origin = 'Lone Pine, CA';
+    st.activity = 'hike';
+    st.crew = 'solo';
+    st.startDate = startISO;
+    st.durationDays = 4;
+    st.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const c = sb.canvas.querySelector('#td-btn-deploy-sticky');
+    (c._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+
+    t.assert(fills.length === 1,
+      'auto-fill on create: the save calls the seam exactly once (got ' + fills.length + ')');
+    t.assert(fills[0] && fills[0].key === 'td_shell_designer_draft',
+      'auto-fill on create: the designer passes its OWN draft key (got ' +
+        (fills[0] && fills[0].key) + ') — the store resolves which bucket the panel reads');
+    // ORDER matters: the fill derives its plan from the trip the save just
+    // wrote, so it must see that trip, not the previous draft or nothing.
+    const seen = fills[0] && fills[0].draft ? JSON.parse(fills[0].draft) : null;
+    t.assert(seen && seen.created === true && seen.startDate === startISO,
+      'auto-fill on create: the fill runs AFTER the trip is on disk (it can read the new trip)');
+    t.assert(modeCalls.indexOf('deployed') !== -1,
+      'auto-fill on create: the trip still deploys around the fill');
+
+    // FAIL-SOFT: a fill that throws (no planner loaded, a corrupt library) must
+    // never cost the user the trip they just created. The save is the promise;
+    // the fill is the convenience.
+    const modeCalls2 = [];
+    const sbThrows = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls2 } });
+    sbThrows.win.hnpAutoFillApply = function () { throw new Error('no planner'); };
+    runDesigner(sbThrows);
+    sbThrows.sandbox.window.globalMountTripDesignerView(sbThrows.canvas);
+    const stThrows = sbThrows.sandbox.window.__tripDesignerState;
+    stThrows.origin = 'Lone Pine, CA';
+    stThrows.activity = 'hike';
+    stThrows.crew = 'solo';
+    stThrows.startDate = startISO;
+    stThrows.durationDays = 4;
+    stThrows.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const cThrows = sbThrows.canvas.querySelector('#td-btn-deploy-sticky');
+    let threw = null;
+    try {
+      (cThrows._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    } catch (e) { threw = e; }
+    t.assert(threw === null,
+      'auto-fill on create: a throwing fill does not escape the click handler' +
+        (threw ? ' (' + threw.message + ')' : ''));
+    t.assert(sbThrows.win.localStorage.getItem('td_shell_designer_draft') !== null,
+      'auto-fill on create: the trip is persisted even when the fill throws');
+    t.assert(modeCalls2.indexOf('deployed') !== -1,
+      'auto-fill on create: the trip deploys even when the fill throws');
+
+    // And a page with no HNP panel loaded at all (plugin off / panel not
+    // mounted) is not a broken save — the designer must not assume the seam.
+    const modeCalls3 = [];
+    const sbNone = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls3 } });
+    delete sbNone.win.hnpAutoFillApply;
+    runDesigner(sbNone);
+    sbNone.sandbox.window.globalMountTripDesignerView(sbNone.canvas);
+    const stNone = sbNone.sandbox.window.__tripDesignerState;
+    stNone.origin = 'Lone Pine, CA';
+    stNone.activity = 'hike';
+    stNone.crew = 'solo';
+    stNone.startDate = startISO;
+    stNone.durationDays = 4;
+    stNone.forecastSource = 'live';
+    await new Promise(function (r) { setTimeout(r, 10); });
+    const cNone = sbNone.canvas.querySelector('#td-btn-deploy-sticky');
+    (cNone._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(sbNone.win.localStorage.getItem('td_shell_designer_draft') !== null &&
+      modeCalls3.indexOf('deployed') !== -1,
+      'auto-fill on create: a boot without the HNP panel still creates the trip');
+  });
+
   // Regression (user report): the 'Fix' button on a past start showed a
   // toast but never really fixed the trip. Every Fix surface must route
   // through tdFixPastStart, which updates the canonical state store

@@ -502,12 +502,55 @@ function clickEvent(target) {
   const overlay = doc.getElementById('gconfirm-overlay');
   assert(overlay.querySelector('#gconfirm-extra-btn') === null,
     'no extra button rendered when extraLabel is omitted');
-  // The card's direct children are: icon, title, message, then the actions
-  // row whose buttons are cancel + confirm only (no extra).
+  // The card's direct buttons are the ✕ (its own corner control) and the
+  // actions row, whose buttons are cancel + confirm only (no extra).
   const card = overlay.children[0];
   const buttons = card.children.filter((c) => /^BUTTON$/.test(c.tagName));
-  assert(buttons.length === 2,
-    'legacy two-button layout preserved (cancel + confirm only)');
+  assert(buttons.length === 3,
+    'legacy two-action row preserved (cancel + confirm) beside the ✕ close');
+  const closeTag = /<button[^>]*id="gconfirm-close-btn"[^>]*>/.exec(card.innerHTML);
+  assert(!!overlay.querySelector('#gconfirm-close-btn') && closeTag !== null,
+    'the card carries its own ✕ close button');
+  assert(!!closeTag && /aria-label="Close"/.test(closeTag[0]),
+    'and it names itself for a screen reader (got ' + (closeTag ? closeTag[0] : 'none') + ')');
+  assert((card.innerHTML.match(/<button[^>]*id="gconfirm-[a-z]+-btn"/g) || []).length === 3,
+    'and the markup holds exactly three buttons: ✕, cancel, confirm');
+}
+
+// ── 5d. closeOnly + confirmTone: the hazard dialog's own chrome ──
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Review hazards', message: 'M', closeOnly: true,
+    confirmLabel: 'Start trip anyway', confirmTone: 'positive',
+    extraLabel: 'Acknowledge & Review Meals', extraTone: 'neutral',
+  });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+  const card = overlay.children[0];
+  assert(overlay.querySelector('#gconfirm-cancel-btn') === null,
+    'closeOnly drops the Cancel button — the ✕ is the one dismissal');
+  assert(!!overlay.querySelector('#gconfirm-close-btn'), 'while the ✕ is always there');
+  const confirmTag = /<button[^>]*id="gconfirm-confirm-btn"[^>]*>/.exec(card.innerHTML);
+  assert(!!confirmTag && confirmTag[0].indexOf('gconfirm-confirm--positive') !== -1,
+    'confirmTone: positive paints the primary action in the success ramp');
+  const extraTag = /<button[^>]*id="gconfirm-extra-btn"[^>]*>/.exec(card.innerHTML);
+  assert(!!extraTag && extraTag[0].indexOf('gconfirm-extra--neutral') !== -1,
+    'extraTone: neutral keeps the secondary action out of the danger colour');
+}
+
+// ── 5e. The ✕ dismisses without firing any action ──
+{
+  const { doc, win, flushRaf } = makeHarness();
+  let fired = 0;
+  win.globalShowConfirmDialogV2({
+    title: 'T', message: 'M', closeOnly: true, confirmLabel: 'Go',
+    onConfirm: function () { fired++; },
+  });
+  flushRaf();
+  doc.getElementById('gconfirm-overlay').querySelector('#gconfirm-close-btn').dispatch('click');
+  assert(fired === 0, 'the ✕ closes without running the primary action');
+  assert(doc.getElementById('gconfirm-overlay') === null, 'and removes the overlay');
 }
 
 // ── 6. Focus restore + listener cleanup ───────────────────────────

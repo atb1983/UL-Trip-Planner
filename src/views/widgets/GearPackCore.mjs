@@ -193,14 +193,16 @@
   }
 
   // ── Hydration planner ↔ Gear Pack sync mode ─────────────────────────
-  // The hydration planner's "Gear Pack sync" chip (.htfp-pack-sync) decides
-  // whether the plan's derived rows are part of the pack list:
+  // The meal planner's "Pack sync" chip (`hnp-pack-chip`, the HNP panel) decides
+  // whether the plan's derived rows are part of the pack list. (The hydration
+  // card used to carry a second chip; that block is gone, so this is the ONE
+  // control for the key.)
   //   AUTO   (default) — the plan owns them: Water Carry / Food Rations /
   //                      Electrolyte Tabs are checklist entries kept in sync
   //                      with the plan's amounts.
   //   MANUAL           — the USER owns the list: the rows enter it only when
-  //                      they tap "Add to gear checklist", so nothing may
-  //                      inject them automatically.
+  //                      they press an add action, so nothing may inject them
+  //                      automatically.
   // The KEY is owned here, beside the pack state it gates, because BOTH sides
   // read it: the planner writes it from its chip, the Gear Pack asks it when
   // deciding whether to render a derived row. A private copy of the literal in
@@ -6661,6 +6663,10 @@ function _scanTripTemps(dayArr, draft) {
           layer: meta.layer,
           must: meta.must,
           rec: meta.rec,
+          // The glyph the row is drawn with. It was the ONE fact this writer
+          // never forwarded, so a meal packed in bulk lost the emoji its own 🎒
+          // stores with the row and fell back to the category glyph.
+          icon: meta.icon,
           // The plan's own rows reach a bulk pack through `ghostMeta`, so the
           // provenance rides in with the rest of the row's facts.
           src: meta.src,

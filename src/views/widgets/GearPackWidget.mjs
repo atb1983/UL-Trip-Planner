@@ -35,6 +35,16 @@
 // ghost entry when one is written, so it persists where the row does.
 var _planMealNames = {};
 
+// The FACTS that go with those names: grams, filing and glyph, by normalized
+// name. A plan meal is not in the closet, so the ghost a pack writes is the only
+// row the checklist can draw it from — and a BULK write only knows the name.
+// Without these, "Mark all packed" ticked the meal but stored a placeholder
+// weighing 0 g, filed under Essentials and wearing the category glyph, while
+// the row's own 🎒 stored the meal's servings × grams, its filing and its
+// emoji (user report: "same with this button"). Module-level for the same
+// reason as the names: the bridge half is attached once, outside the mount.
+var _planMealFacts = {};
+
 // The engine's two tier words, read through the core's own engine handle. The
 // widget held its own 'must' / 'auto' comparisons, which is how a vocabulary
 // rename can leave half a surface still speaking the retired words.
@@ -3193,10 +3203,17 @@ function _gpRunPackAll(names, opts) {
   // …and the plan that added a row, when the caller knows (the meal plan's
   // picks). Without it a bulk-packed meal placeholder is filed as an anonymous
   // NOT-IN-CLOSET row instead of naming the plan.
+  // …and the meal's own FACTS ride with its name. A bulk write is handed names,
+  // so without them the placeholder a plan meal was packed into weighed 0 g and
+  // was filed under Essentials — the row's own 🎒 stored grams, filing and
+  // glyph for the same meal (user report: "same with this button"). The facts
+  // are what `addMealRow` recorded for exactly this kind of row, so a caller
+  // that only knows names still stores the row the single press stores.
   var planNames = (opts && opts.planNames) || {};
   for (var pn in planNames) {
     if (!Object.prototype.hasOwnProperty.call(planNames, pn) || !planNames[pn]) continue;
-    ghostMeta[pn] = Object.assign({}, ghostMeta[pn] || {}, { src: 'plan' });
+    var pnFacts = _planMealFacts[pn] || _planMealFacts[_normGearName(pn)] || {};
+    ghostMeta[pn] = Object.assign({}, pnFacts, ghostMeta[pn] || {}, { src: 'plan' });
   }
   return gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta }) || null;
 }
@@ -3864,6 +3881,7 @@ function _gpRunPackAll(names, opts) {
     // of its origin). Module-level, because the bridge half of this file is
     // attached ONCE (outside the mount) and must see the same set.
     _planMealNames = {};
+    _planMealFacts = {};
     // Quick-add context pill: when the search opens from an empty-sub chip or
     // a group ✚, a clearable pill carries the destination category (+ sub for
     // chips). It FILTERS the results to that category (the typed term narrows
@@ -4352,15 +4370,15 @@ function _gpRunPackAll(names, opts) {
     // state is the USER's choice like every other row — nothing auto-packs.
     //
     // The planner's pack-sync mode decides whether they are part of this list
-    // at all (user request: "if htfp-pack-sync is manual, do not add
+    // at all (user request: "if the pack sync is manual, do not add
     // automatically the nutrition or hydration to the gear pack"):
     //   AUTO   — the plan owns the rows; they render here as before.
     //   MANUAL — the user owns the list, so a derived row renders only once it
-    //            is IN the checklist — which is exactly what the planner's
-    //            "Add to gear checklist" writes (the same `_recommendedNames`
-    //            keys the planner derives). Presence, not packed: the planner
-    //            writes added rows as unpacked, so `!== undefined` is the one
-    //            test that separates "added" from "not added yet".
+    //            is IN the checklist — which is exactly what the planner's own
+    //            add actions write (the same `_recommendedNames` keys it
+    //            derives). Presence, not packed: the planner writes added rows
+    //            as unpacked, so `!== undefined` is the one test that separates
+    //            "added" from "not added yet".
     _derivedHydrationNames = {};
     // Derived AUTO hydration rows are rows of the same list, so they join the
     // gap-fill rows already published above. A list of 30 under a "27 of 27
@@ -8186,16 +8204,21 @@ function _gpRunPackAll(names, opts) {
     //
     // This is the pack's own quick-add seam for a name that is NOT in the
     // closet — literally the mutation its search field writes
-    // (`_addGhostItemToPack`) — so a meal lands in the checklist UNTICKED (a
-    // meal nobody has bought must not count towards "n of m packed"), keeps
-    // its NOT-IN-CLOSET identity, and carries the meal's own servings × grams
-    // instead of a generic estimate.
+    // (`_addGhostItemToPack`) — and it keeps the row's NOT-IN-CLOSET identity
+    // and carries the meal's own servings × grams instead of a generic estimate.
+    //
+    // The TICK follows the caller, because the two callers mean different
+    // things. An EXPLICIT "Add to pack" press is the user saying "this is in my
+    // bag", so it passes `packed: true` and the row is ticked (user request).
+    // The plan's own sync (AUTO, and a servings change) only puts the row on the
+    // list: nobody has packed it yet, and a meal nobody has bought must not
+    // count towards "n of m packed".
     //
     // Re-adding the SAME name is how the planner says "this row weighs this
     // now" after a servings change: `syncWeight` moves the plan row, and a row
     // the user has already ticked also has a ghost entry (`_ghostWeight` is
-    // what it weighs from), so that number moves with it. The tick itself is
-    // never touched here — it is the user's.
+    // what it weighs from), so that number moves with it. A re-add never
+    // UNTICKS anything — `packed` only ever means "make sure it is ticked".
     //
     // A property on the existing bridge, not a new `window.*`: the name is
     // already allowlisted, so the namespace gate is unchanged, and
@@ -8227,6 +8250,22 @@ function _gpRunPackAll(names, opts) {
         // placeholder was listed under Cook & Hydration (user report).
         var wantCat = String(o.category || 'Cook & Hydration');
         var wantSub = String(o.sub || (wantCat === 'Cook & Hydration' ? 'Food' : ''));
+        // …and the FACTS ride along with the name, so the bulk write can store
+        // the same row this one would: a pack that only knows "Oat porridge"
+        // wrote a 0 g placeholder filed under Essentials (see _planMealFacts).
+        // Written in `ghostMeta`'s own vocabulary (`weight`, not `grams`) so the
+        // bulk write merges them without a second translation that could drift.
+        _planMealFacts[_normGearName(name)] = {
+          name: name,
+          weight: grams,
+          category: wantCat,
+          sub: wantSub,
+          icon: String(o.icon || '').trim() || undefined,
+          // A meal is eaten on the trip, so its row Counts-As Consumable — the
+          // same answer `_setCountsAs` below writes for a new row. Stated here
+          // so a bulk-packed placeholder is not guessed at from its name.
+          countsAs: 'consumable'
+        };
         var res = gearPackChecklistMutation('add', {
           name: name,
           category: wantCat,
@@ -8250,6 +8289,26 @@ function _gpRunPackAll(names, opts) {
         // user's own answer for an existing row is theirs.
         if (!existed && res && res.changed) {
           try { _setCountsAs(name, 'consumable'); } catch (_) {}
+        }
+        // …and the caller's tick, through the pack's ONE packed-state writer
+        // (the `set` action: `true` without inverting what the row already
+        // held). It carries the not-in-closet facts so the packed row gets the
+        // same ghost a row ticked by hand would: without it the checklist could
+        // not draw the meal it just packed, or weigh it.
+        if (o.packed === true) {
+          try {
+            gearPackChecklistMutation('set', {
+              name: name,
+              packed: true,
+              missing: true,
+              inCloset: false,
+              weight: grams,
+              category: wantCat,
+              sub: wantSub,
+              icon: String(o.icon || '').trim() || undefined,
+              src: 'plan'
+            });
+          } catch (_) { /* the row is on the list either way */ }
         }
         var ghosts = _getGhostPacked() || {};
         var gk = _checklistKeyFor(ghosts, name);
@@ -8481,6 +8540,21 @@ function _gpRunPackAll(names, opts) {
         // creates records who added it (see `_planMealNames`).
         return _gpRunPackAll(target.names, { derivedNames: target.derived, planNames: _planMealNames });
       } catch (_) { return null; }
+    };
+    // The OTHER direction of the same bulk write, for the same reason as
+    // `packAll`: a caller outside this module can only reach the CHECKLIST,
+    // while the list a user sees is the checklist ∪ the plan's derived rows —
+    // so a checklist-scoped unpack left the Water Carry / Food Rations /
+    // Electrolyte Tabs the planner added sitting in the pack. This is the
+    // pack's own `unpackAll` mutation (the one the Edit Pack footer and the
+    // gear weight card call), so both directions describe one list and empty
+    // one pack.
+    //
+    // A property on the existing bridge, not a new `window.*`: the name is
+    // already allowlisted, so the namespace gate is unchanged, and
+    // `gearPackChecklistMutation` is still the only writer of the checklist.
+    window.gearPackChecklistProgress.unpackAll = function () {
+      try { return gearPackChecklistMutation('unpackAll'); } catch (_) { return null; }
     };
     // The COUNT half of that write, for the card that promises it. The advice
     // card stated the pack's UNIVERSE total ("22 items are on your checklist")

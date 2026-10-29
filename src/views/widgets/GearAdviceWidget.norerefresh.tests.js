@@ -867,6 +867,94 @@ async function runTests() {
       'a planned trip paints no meals control at all');
   });
 
+  // ── The day's dark window (user request: "if detecting starting the trip or
+  // finishing when it is dark, we need to recommend a headlamp"). The rule is
+  // GearKit's; this card only states it beside the pack, and one press puts the
+  // row on the checklist. ──────────────────────────────────────────────────
+  await tester.group('the dark window recommends a headlamp, and the press packs one', (t) => {
+    function mounted(opts) {
+      const storage = Object.assign({
+        td_gear_checklist: JSON.stringify(opts.checklist || {}),
+        td_shell_designer_draft: JSON.stringify(opts.draft),
+      }, opts.extra || {});
+      const dom = createDom();
+      const { sb } = buildSandbox(dom, { storage });
+      sb.window.__tdLastWeatherData = opts.weather || null;
+      const toasts = [];
+      sb.window.globalShowToast = (a, b) => toasts.push([a, b]);
+      // The pack's own mutation reads the current trip's result off the shared
+      // store (`src/stores/lastApiResult.mjs`), which the shell publishes before
+      // any modal mounts. The sandbox supplies the same three intents.
+      const record = {};
+      sb.window.ApiResults = {
+        ensureObject: () => record,
+        update: (fn) => { fn(record); return record; },
+        peek: () => record,
+        set: () => record,
+      };
+      const dock = buildRealSlot(dom);
+      sb.mountGearPackAdvice(dock, { starters: [] });
+      return { sb, dock, storage, toasts, html: dock.innerHTML };
+    }
+
+    // 1. A pre-dawn start says so, and names the clock that made it dark.
+    const dark = mounted({
+      draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike' },
+      weather: { sunrise: '06:00', sunset: '20:00' },
+    });
+    t.assert(dark.html.indexOf('data-gpa-dark="1"') !== -1,
+      'a trip that starts before first light gets the advice');
+    t.assert(/04:30/.test(dark.html),
+      'and it names the departure that made it dark (got '
+        + (dark.html.match(/gpa-dark[\s\S]{0,160}/) || [''])[0] + ')');
+
+    // 2. The press writes ONE row, through the pack's own mutation, and the
+    //    advice retires because the pack now answers it.
+    const btn = dark.dock.querySelector('[data-gpa-add-headlamp]');
+    t.assert(!!btn, 'the advice carries its one write');
+    btn.dispatch('click');
+    const rows = JSON.parse(dark.storage.td_gear_checklist || '{}');
+    const names = Object.keys(rows);
+    t.assert(names.length === 1 && /headlamp|frontal/i.test(names[0]),
+      'the press adds exactly one headlamp row (got ' + JSON.stringify(names) + ')');
+    // The card repaints its BODY in place (the head survives), so the live
+    // markup is the body's — reading the dock's cached string would assert on
+    // the paint from before the press.
+    const bodyNow = String(dark.dock.querySelector('.gpa-body').innerHTML);
+    t.assert(bodyNow.indexOf('data-gpa-dark="1"') === -1,
+      'and the advice is gone once the pack holds a light');
+
+    // 3. The ordinary day trip is left alone: this is an exception, not a rule
+    //    that tells every pack to carry a lamp.
+    const daytime = mounted({
+      draft: { origin: 'Sierra', startDate: '2026-08-01T09:00', durationHours: 6, activity: 'hike' },
+      weather: { sunrise: '06:00', sunset: '20:00' },
+    });
+    t.assert(daytime.html.indexOf('data-gpa-dark') === -1,
+      'a 09:00–15:00 trip gets no headlamp advice');
+
+    // 4. Unknown is not dark: no forecast, or a date-only start, says nothing.
+    const noWeather = mounted({ draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10 } });
+    t.assert(noWeather.html.indexOf('data-gpa-dark') === -1,
+      'no sun times means no claim about the light');
+    const noClock = mounted({
+      draft: { origin: 'Sierra', startDate: '2026-08-01', durationHours: 10 },
+      weather: { sunrise: '06:00', sunset: '20:00' },
+    });
+    t.assert(noClock.html.indexOf('data-gpa-dark') === -1,
+      'a date-only start carries no clock to judge');
+
+    // 5. A pack that already carries a light is not told to add one — the test
+    //    is the shared layer classifier, so a named lamp counts.
+    const hasLamp = mounted({
+      checklist: { 'Nitecore NU25 Headlamp': true },
+      draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10 },
+      weather: { sunrise: '06:00', sunset: '20:00' },
+    });
+    t.assert(hasLamp.html.indexOf('data-gpa-dark') === -1,
+      'a pack that already holds a headlamp gets no advice');
+  });
+
   return tester.report();
 }
 

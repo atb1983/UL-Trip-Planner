@@ -5196,13 +5196,10 @@
   }
   .ha-telemetry-capsule .ha-wx .wx-ico {
     font-size: var(--ha-wx-ico, 22px);
-    /* The hi/lo indents itself by `--ha-wx-ico + 6px` to land under the
-       temperature. A bare font-size is not a WIDTH: an emoji's advance is
-       wider than its font-size, so the indent measured a 22px box that was
-       never 22px and the second line sat a few px left of the digits it
-       belongs under. The box is now exactly the variable, so ONE number
-       drives the glyph's slot and the indent (a glyph wider than the box
-       overflows it symmetrically, hardly visible, and the alignment holds). */
+    /* A bare font-size is not a WIDTH: an emoji's advance is wider than its
+       font-size. The box is exactly the variable, so ONE number drives the
+       glyph's slot (a glyph wider than the box overflows it symmetrically,
+       hardly visible, and the row's alignment holds). */
     width: var(--ha-wx-ico, 22px);
     display: inline-flex;
     align-items: center;
@@ -5272,48 +5269,11 @@
     .fc-hero-now-dot { animation: none; }
   }
   /* The capsule's weather cell used to carry a hover-revealed one-line
-     summary (.wx-desc). The persistent hi/lo line below replaced it, so the
-     reveal rules — and the fadeIn keyframes only they used — are gone: no
-     .wx-desc element exists anywhere in this view's markup. */
-  /* Hi/lo row — line 2 of the weather cell */
-  .wx-hilo {
-    display: flex;
-    align-items: baseline;
-    /* The two pairs are one statement ("up" high, "down" low), so the space
-       between them is wider than the space inside a pair: 8px between, 2px
-       from a marker to its own number. */
-    gap: 8px;
-    font-size: 11px;
-    line-height: 1;
-    /* Aligns under the temp, past the icon — DERIVED from the icon's own size
-       (icon + the cell's 6px gap), never a second hand-tuned number. The icon
-       box is pinned to the same variable, so the two lines share one column. */
-    padding-left: calc(var(--ha-wx-ico, 22px) + 6px);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .wx-hilo .wx-hi {
-    font-weight: 700;
-    color: var(--text-primary, #f8fafc);
-  }
-  .wx-hilo .wx-lo {
-    font-weight: 400;
-    color: var(--text-secondary, #94a3b8);
-  }
-  /* Each number says WHICH it is, so the pair is not read by COLOUR alone
-     (orange = high, white = low) and "35° 27°" stops being ambiguous. These
-     are SYMBOLS, not words, so they need no i18n key and read the same in
-     every locale — the cell's accessible name already spells out
-     "high 35° · low 27°", so this is the visual half of that same fact. */
-  .wx-hilo .wx-hi::before,
-  .wx-hilo .wx-lo::before {
-    font-size: 9px;
-    font-weight: 700;
-    color: var(--text-tertiary, #64748b);
-    margin-right: 2px;
-  }
-  .wx-hilo .wx-hi::before { content: '\2191'; }  /* ↑ high */
-  .wx-hilo .wx-lo::before { content: '\2193'; }  /* ↓ low */
+     summary (.wx-desc) and then a persistent hi/lo line. BOTH are gone (user
+     request: "remove the min and max temperatures"): the cell is one row —
+     icon, current temperature, advisory bell — and the day's range belongs to
+     the Forecast briefing. No .wx-desc or .wx-hilo element exists anywhere in
+     this view's markup, so nothing here styles them. */
   /* Moon phase indicator — shown only during dark hours (sunset–sunrise) */
   .ha-tel-moon {
     display: flex;
@@ -5493,7 +5453,13 @@
     grid-column: 2;
     grid-row: 2;
     min-width: 0;
-    margin-top: 6px;
+    /* No lead-in at all (user report: too much gap between .ha-title-row and
+       #at-chips-slot). The top grid already spaces its two rows with its own
+       row-gap, so anything here was ADDED to it — first a 6px margin (which
+       made the chip line hang 12px under the title), then 2px. Zero is the
+       honest value: the row gap IS the gap, and the slot's own box starts where
+       the grid says it does. */
+    margin-top: 0;
   }
   /* Both readings share the slot's only cell. min-width:0 on each is what
      lets the row (and its ≤640px horizontal scroll) shrink inside the
@@ -5545,27 +5511,13 @@
 
   /* ── Compact weather capsule (user request) ────────────────────
      The telemetry capsule's weather cell is the densest thing in the hero
-     (icon + "Now" tag + temperature + warning bell + hi/lo line). By default
-     it now shows the GLANCE reading — condition icon + current temp (+ the
-     warning bell, which must never be hidden: it is the only hazard
-     affordance in the hero) — and reveals the "Now" tag and the hi/lo line
-     while the hero is hovered/focused, exactly like the chip row / hint
-     pair above.
-
-     The detail nodes are hidden with `visibility`, never `display`: they
-     stay in flow, so the cell keeps the SAME width and height in both
-     states and nothing around the capsule reflows. Touch devices (no
-     hover) always get the full reading. */
-  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-wx .wx-hilo,
-  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-wx .fc-hero-now-tag {
-    visibility: hidden;
-  }
-  @media (hover: none) {
-    .ha-tel-cell.ha-tel-wx .wx-hilo,
-    .ha-tel-cell.ha-tel-wx .fc-hero-now-tag {
-      visibility: visible;
-    }
-  }
+     (icon + "Now" tag + temperature + warning bell). It states that reading
+     ALL the time now (user request: "drop hover show/hide so advisory bell
+     always visible"): the cell used to hide the "Now" tag — and, before that,
+     the hi/lo line — until the hero was hovered, so the same banner said
+     different things to a mouse and to a finger, and a hover-revealed detail
+     beside the bell made the one safety affordance look conditional. Nothing
+     in this cell is hover-gated: hover only tints the capsule. */
   /* Compact hint shown when chips are collapsed.
      The hint and the chip row share the slot's ONE cell and the hint is
      ALWAYS in flow — its rest/hover swap is `visibility`, never `display`
@@ -5624,16 +5576,18 @@
   }
 
   /* ── Row 1-end / roadmap / timer chrome: hover-reveal of secondary chrome ──
-     User request: hide even more not-so-important elements while the hero is
-     at rest. Three nodes join the existing chip-row / weather-detail reveal:
+     User request: hide the not-so-important elements while the hero is at
+     rest. Two nodes join the existing chip-row / weather-detail reveal:
 
        1. The mission-score ring (.hr-ring) — the 62px KPI disc, far right.
        2. The roadmap state sub-lines (.ha-ss) — "Pending"/"Locked"/"On Trail
           ✓"/"Completed ✓". The node colour already encodes state, so the text
           is redundant chrome.
-       3. The timer sub-label (.ha-timer-sub) — "Starts in"/"Elapsed since".
-          The countdown/countup VALUE stays visible (high glance value on a
-          live trip); only the chrome label yields.
+
+     The timer sub-label ("Starts in"/"Elapsed since") deliberately does NOT
+     join them (user request): the words are what make the countdown mean
+     something, so they stay stated at rest instead of appearing under the
+     cursor.
 
      All three use `visibility`, never `display`: the ring keeps its 62px box
      in .ha-row1-end, the sub-lines keep their row inside each milestone
@@ -5649,32 +5603,27 @@
      Touch devices (no hover) always get the full reading; reduced motion
      drops only the fade. */
   .at-hero:not(:hover):not(:focus-within) .ha-row1-end .hr-ring,
-  .at-hero:not(:hover):not(:focus-within) .ha-roadmap .ha-ss,
-  .at-hero:not(:hover):not(:focus-within) .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+  .at-hero:not(:hover):not(:focus-within) .ha-roadmap .ha-ss {
     visibility: hidden;
     pointer-events: none;
   }
   .at-hero:hover .ha-row1-end .hr-ring,
   .at-hero:hover .ha-roadmap .ha-ss,
-  .at-hero:hover .ha-tel-cell.ha-tel-timer .ha-timer-sub,
   .at-hero:focus-within .ha-row1-end .hr-ring,
-  .at-hero:focus-within .ha-roadmap .ha-ss,
-  .at-hero:focus-within .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+  .at-hero:focus-within .ha-roadmap .ha-ss {
     visibility: visible;
     pointer-events: auto;
   }
   @media (hover: none) {
     .ha-row1-end .hr-ring,
-    .ha-roadmap .ha-ss,
-    .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+    .ha-roadmap .ha-ss {
       visibility: visible;
       pointer-events: auto;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .ha-row1-end .hr-ring,
-    .ha-roadmap .ha-ss,
-    .ha-tel-cell.ha-tel-timer .ha-timer-sub {
+    .ha-roadmap .ha-ss {
       transition: none;
     }
   }
@@ -5719,164 +5668,23 @@
      hidden by atSyncTripChips / atHydrateHeroStat, so the row never shows
      placeholder dashes. */
   .ha-stat[hidden] { display: none; }
-  /* Cross-phase hero tools (Gear / Journal): compact shortcuts sit at the
-     right end of the hero footer, LEFT of the morphing CTA with a vertical
-     separator (user request — the chip row was overflowing). They stay
-     outside the mandatory roadmap and are NAMED (icon + one word), so colour
-     is never the only signal; the state each shortcut reports (pack count,
-     journal progress) lives in the chip ROW and in the chip's accessible name.
-     The auto margin pushes the whole tools + CTA group to the right so the
-     hint stays left. */
-  .ha-tool-cluster {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-left: auto;
-    min-width: 0;
-    flex-shrink: 0;
-  }
-  /* Vertical separator between the hero tools and the morphing CTA. */
-  .hf-tool-sep {
-    width: 1px;
-    align-self: stretch;
-    min-height: 34px;
-    background: rgba(255, 255, 255, 0.14);
-    flex-shrink: 0;
-  }
-  .ha-tool-chip {
-    width: auto;
-    min-height: 34px;
-    max-width: 150px;
-    margin: 0;
-    padding: 4px 8px;
-    border-style: solid;
-    cursor: pointer;
-    background: rgba(255,255,255,0.04);
-    color: var(--text-secondary, #94a3b8);
-    text-align: left;
-    font: inherit;
-    font-size: 10px;
-    line-height: 1.15;
-    /* ONE row, ONE centre (user: "keep it in 1 line, all vertically centered").
-       This chip states ONE thing — "Gear" / "Journal" — and its visible status
-       line was retired when the count moved to the hero chip row (2026-10-02),
-       so the two-row GRID it needed ("icon spanning both rows, name over
-       status") no longer had a second row to lay out. It still CREATED one:
-       `grid-row: 1 / span 2` on the icon forces an implicit row even when the
-       chip has a single text child, and the icon then centred across that
-       empty pair. Measured on the served app: the label's centre sat 3.85px
-       ABOVE the pictograph's inside a 34px chip whose 26px content box held an
-       11.5px line — one label, one line, two heights. A single flex row with
-       centred children is what the markup has always described, and the shared
-       `.trip-chip` icon box (`height: 1.2em`, glyph centred inside it) is what
-       puts the pictograph's ink on the label's own optical centre. `nowrap`
-       keeps the one line whatever the label says, and `min-width: 0` on the
-       name (below) is what lets a long one ellipsize inside `max-width` instead
-       of pushing the pill wider. */
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-    /* The hover/press transition is declared HERE, not in the hover rule: a
-       transition listed only on the state that introduces it animates the way
-       IN and snaps the way out. */
-    transition: background 0.15s ease, border-color 0.15s ease,
-                box-shadow 0.15s ease, transform 0.12s ease;
-  }
-  /* The glyph must not be what shrinks when the name ellipsizes inside
-     `max-width` — the icon is the chip's whole identity at ≤900px, where the
-     name is dropped. */
-  .ha-tool-chip .trip-chip-ico {
-    flex-shrink: 0;
-  }
-  /* SVG icon inside the hero tool chips (Journal svg, …): the emoji glyphs
-     sized via the chip font, images need explicit dimensions. */
-  .ha-tool-chip .trip-chip-ico img.ha-tool-ico-img {
-    display: block;
-    width: 15px;
-    height: 15px;
-    object-fit: contain;
-  }
-  .ha-tool-chip .ha-tool-name {
-    min-width: 0;
-  }
-  .ha-tool-chip:hover,
-  .ha-tool-chip:focus-visible {
-    /* REACTIVE (user: "the Gear button needs to be a bit reactive when we hover
-       over, so we know we can click on it (same with the journal)"). The old
-       hover was a 10% wash and a 42% border — measurable, and in practice
-       invisible next to a chip that is ALREADY tinted by its state
-       (.tool-warn amber, .tool-ready green, .tool-open cyan, and the Journal's
-       purple), which is the whole problem: on a state-coloured chip the wash
-       has almost nothing to shift. So the affordance now moves the three things
-       a state colour cannot: the BORDER (a ring in the chip's own hue at full
-       strength), a soft outer GLOW, and a 1px LIFT — plus a real press-down on
-       :active, so a click is felt as well as seen. Focus shares the rule because
-       a keyboard user needs the same "you can act here" signal. */
-    border-color: rgba(6,182,212,0.75);
-    color: var(--text-primary, #f8fafc);
-    background: rgba(6,182,212,0.16);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.28), 0 3px 10px rgba(2, 6, 23, 0.45);
-    transform: translateY(-1px);
-  }
-  .ha-tool-chip:active {
-    transform: translateY(0);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.35), inset 0 1px 3px rgba(2, 6, 23, 0.5);
-  }
-  .ha-tool-chip.tool-warn {
-    background: rgba(245,158,11,0.10);
-    border-color: rgba(245,158,11,0.45);
-    color: #fbbf24;
-  }
-  .ha-tool-chip.tool-ready {
-    background: rgba(16,185,129,0.12);
-    border-color: rgba(16,185,129,0.40);
-    color: #6ee7b7;
-  }
-  .ha-tool-chip.tool-open {
-    background: rgba(6,182,212,0.12);
-    border-color: var(--accent, #06b6d4);
-    color: #7dd3fc;
-    box-shadow: 0 0 12px rgba(6,182,212,0.16);
-  }
-  /* Journal hero tool (user request): compact purple pill that states ONE
-     thing — "Journal" (user: "just rename this to Journal. and make it be 1
-     line"), so it carries no status subtitle; the entry count lives in the
-     accessible name / tooltip. Purple background so the tool reads at a
-     glance and stays distinct from the neutral/amber Gear chip. The purple
-     rule outranks the warn/ready/open state colors below (id specificity). */
-  .ha-tool-chip#sc-journal {
-    background: rgba(139, 92, 246, 0.18);
-    border-color: rgba(139, 92, 246, 0.55);
-    color: #c4b5fd;
-  }
-  .ha-tool-chip#sc-journal:hover,
-  .ha-tool-chip#sc-journal:focus-visible {
-    /* Same affordance as its sibling, in the chip's OWN purple: the ring and
-       glow are what make the hover visible on a chip that is already tinted
-       (see the rule above). */
-    background: rgba(139, 92, 246, 0.32);
-    border-color: rgba(167, 139, 250, 0.95);
-    color: #ede9fe;
-    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 3px 10px rgba(2, 6, 23, 0.45);
-    transform: translateY(-1px);
-  }
-  .ha-tool-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ha-tool-name { font-weight: 800; }
+  /* The hero’s Gear / Journal tool chips were REMOVED (user request:
+     "we have them already in the sidebar"). Their whole cascade went with
+     them — the cluster, its vertical separator, the chip states
+     (.tool-warn/.tool-ready/.tool-open), the purple Journal override, the
+     name/glyph sizing and the three responsive rules that shrank or dropped
+     them. The sidebar rail tab (gear-checklist / journal) is the one door to
+     each surface, the gear count lives in the hero chip row
+     (.ha-stat[data-stat="gear"]) and the journal’s state in the trail
+     step. */
   /* Touch targets: the hero is a dense desktop banner, and on a coarse pointer
      the mockup-scale controls fell BELOW the 44x44 floor — measured on a 390px
      iPhone: the primary CTA 884x36, the weather reading 135x27, the ⋯ menu
-     34x34, "Review Warnings" 151x29, and the advisory bell 22x22. The two tool
-     chips already had this treatment; these are the rest of the hero's
-     controls, in ONE block so the next control added to the banner is measured
-     against the same line. min-height (not height) so a two-line label still
-     grows downward instead of clipping. */
+     34x34, "Review Warnings" 151x29, and the advisory bell 22x22. These are
+     the hero's controls, in ONE block so the next control added to the banner
+     is measured against the same line. min-height (not height) so a two-line
+     label still grows downward instead of clipping. */
   @media (pointer: coarse) {
-    .ha-tool-chip { min-height: 44px; }
     .hero-footer .btn-step-action { min-height: 44px; }
     .at-trip-more-btn { min-width: 44px; min-height: 44px; }
     .ha-telemetry-capsule .ha-wx { min-height: 44px; }
@@ -5920,32 +5728,25 @@
     .at-locked-briefing-modal .at-locked-briefing-copy { max-height: none; }
   }
   @media (max-width: 640px) {
-    .ha-tool-chip { flex: 0 0 auto; max-width: 150px; }
     /* Narrow hero (user request): the planned-start badge duplicates the
        telemetry countdown right beside it — drop the badge below 640px and
        let the timer carry the start context. */
     .at-hero-start { display: none !important; }
   }
-  /* The tool cluster yields its NAME at the width where the footer row starts
-     wrapping (measured: the row is one line down to 1100px and wraps the CTA
-     onto its own line at ≤900px, `.freebuff/at-hero-footer-geometry.cjs`).
-
-     This is the fix for an asymmetry that was measured, not designed: the
-     footer is `flex-wrap: wrap` with the cluster and the CTA rigid
-     (`flex-shrink: 0`) and the HINT as the only elastic element, so at 375px
-     the hint's text ellipsized to nothing — the hazards / location copy is
-     what disappeared — while the two shortcuts still held 219.23px. Dropping
-     the names hands the row ~74px back and leaves the icons.
-
-     The accessible name is unaffected: both chips carry a full `aria-label`
-     ("Open Gear Pack. 15/16 packed", "Open Journal. 2 moments") plus the same
-     text as `title`, and the icons are `aria-hidden`, so an icon-only chip is
-     still announced and still hover-explained. Nothing states the gear COUNT
-     here any more — that lives in the hero chip row (`.ha-stat[data-stat=
-     "gear"]`), which is why losing the name costs no information. */
+  /* Below this width the footer row starts wrapping (measured: the row is one
+     line down to 1100px and wraps the CTA onto its own line at ≤900px,
+     `.freebuff/at-hero-footer-geometry.cjs`). The tool chips that used to yield
+     their NAMES here are gone (user request: the sidebar already offers Gear
+     and Journal), which is what gives this row its width back. */
   @media (max-width: 900px) {
-    .ha-tool-chip .ha-tool-name { display: none; }
-  }
+     /* The checks chip yields its caption at the same width: the open COUNT
+        is its fact, the words "Pre-departure checks" are a caption. Its
+        accessible name is unaffected (atHydrateDeployBtn writes a full
+        aria-label naming the count), so an icon + count chip is still
+        announced — and the hint text, which is what was clipping, keeps the
+        room. */
+     .predep-checks-label { display: none; }
+   }
   /* Mockup v2 chip highlight: the activity ("What") pill gets the green
      accent like the mockup's 🥾 Ultralight Thru-Hike chip. Scoped to the
      AT hero so the shared TripSummaryChips chrome stays untouched
@@ -6644,20 +6445,42 @@
   .hf-hint {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-width: 0;
-    font-size: 11.5px;
+    /* The status strip is a PILL like every other thing in this row (the
+       checks chip, the CTA): the guidance used to be a bare floating sentence
+       — an emoji then grey text — while its two neighbours were bordered
+       controls, so the row had three different anatomies at three different
+       weights. A hairline surface at the same 9-11px radius the chip uses
+       makes the footer read as one bar (user request: modernize the
+       pre-departure strip / hint layout). */
+    padding: 5px 12px 5px 6px;
+    min-height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.03);
+    font-size: 12px;
     /* The row is a wrap container: with the current-location pill holding its
        content width (see .ha-current-loc), a row that cannot fit pill + CTA /
        warn button must break a line rather than squeeze either one. */
     flex-wrap: wrap;
-    font-weight: 600;
+    font-weight: 650;
+    letter-spacing: 0.1px;
     color: var(--text-secondary, #94a3b8);
   }
+  /* The glyph keeps its own tile, matching the row icons the checks list uses
+     one level below — a bare emoji in a bordered pill floated on the surface
+     instead of sitting in the row's icon column. */
   .hf-hint .hint-ico {
-    font-size: 13px;
-    line-height: 1;
+    display: grid;
+    place-items: center;
     flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.07);
+    font-size: 11px;
+    line-height: 1;
   }
   .hf-hint .hint-txt {
     min-width: 0;
@@ -6679,7 +6502,13 @@
      min-width:auto restores the flex automatic minimum, so the row cannot be
      crushed under the pill's own width. The safety-copy mode keeps
      min-width:0 (its text is the shrinking item — the measured ellipsis). */
-  .hf-hint.has-current-loc { min-width: auto; }
+  .hf-hint.has-current-loc {
+    min-width: auto;
+    /* The pill brings its own chrome; the strip must not double it. */
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
   /* ...and the reverse: while the slot carries safety copy the pill stands
      down rather than fighting the text for width. */
   .hf-hint.has-safety-copy .ha-current-loc { display: none; }
@@ -6718,69 +6547,202 @@
     outline: 2px solid #10b981;
     outline-offset: 2px;
   }
-  /* Footer Review Warnings action (user request): red pill next to the
-     warning hint — RED when HIGH advisories exist, YELLOW when only MED
-     (severity class set by atHydrateDeployBtn; mirrors the confirm-weather
-     CTA's warn-red/warn-amber). Shown only while unconfirmed weather
-     advisories exist; click scrolls to + flashes the Trip Insights &
-     Warnings widget. Neutralizes the global button width/margin leaks like
-     the shared .btn-step-action chrome. */
-  .hf-hint .hint-warn-btn {
-    width: auto;
-    margin: 0;
+  /* ── Pre-departure checks: the chip + its inline list ──────────────
+     User request: the three OPTIONAL reviews used to sit in .hf-hint as
+     three amber pills beside the primary CTA. The hint is the only elastic
+     child of .hero-footer (the tool cluster and the CTA are flex-shrink: 0),
+     so each rigid pill pushed the guidance text further into its ellipsis at
+     narrow widths. They are now one chip, and the rows live in an inline
+     panel beneath the footer row — inline rather than a popover because the
+     footer is the hero's LAST row: a popover would have to open upward into
+     the hero (clipping, positioning, focus trap) for three rows. */
+  .predep-checks-chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 5px 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    background: rgba(239, 68, 68, 0.14);
-    color: #fca5a5;
-    font-size: 10.5px;
+    gap: 7px;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 6px 11px;
+    min-height: 44px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #94a3b8);
+    font-family: inherit;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.3px;
     text-transform: uppercase;
     white-space: nowrap;
-    flex-shrink: 0;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: border-color 0.18s ease, background 0.18s ease;
   }
-  /* MED-only warnings → yellow pill (user request). */
-  .hf-hint .hint-warn-btn.warn-amber {
-    border-color: rgba(245, 158, 11, 0.45);
-    background: rgba(245, 158, 11, 0.14);
+  .predep-checks-chip:hover {
+    border-color: rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .predep-checks-chip:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .predep-checks-chip[hidden] { display: none; }
+  .predep-checks-ico { font-size: 13px; line-height: 1; }
+  /* WHICH reviews are owed (see the markup): the chip named only their count,
+     so a collapsed list left the pack/plan reviews looking missing. Set in the
+     chip's uppercase, the open count's neutral beside it, and empty when
+     nothing is owed. It survives the ≤900px query below, where the caption is
+     dropped — the names are the fact, the caption was the label. */
+  .predep-checks-what {
+    letter-spacing: 0;
+    color: var(--text-secondary, #cbd5e1);
+  }
+  .predep-checks-what:empty { display: none; }
+  /* The open COUNT is the chip's only fact, so it carries the amber the pills
+     used to: something is still owed, even though none of it blocks. It is a
+     BADGE rather than a number in the caption's type, so the count is legible
+     at a glance (and at ≤900px, where the caption is dropped, the badge IS the
+     chip's whole content beside its icon). */
+  .predep-checks-status {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid rgba(245, 158, 11, 0.35);
     color: #fcd34d;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0;
   }
-  .hf-hint .hint-warn-btn.warn-amber:hover {
-    background: rgba(245, 158, 11, 0.24);
-    border-color: #f59e0b;
-    transform: translateY(-1px);
+  .predep-checks-status:empty { display: none; }
+  .predep-checks-chev {
+    font-size: 9px;
+    opacity: 0.55;
+    transition: transform 0.18s ease;
   }
-  .hf-hint .hint-warn-btn.warn-amber:focus-visible {
-    outline: 2px solid #f59e0b;
-    outline-offset: 2px;
+  .predep-checks-chip.open .predep-checks-chev { transform: rotate(180deg); }
+  .predep-checks-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    /* Its own line in the footer's wrap container, always full width. */
+    flex-basis: 100%;
+    width: 100%;
+    margin: -2px 0 0;
+    padding: 9px 9px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(0, 0, 0, 0.22);
   }
-  /* The hydration pill's label is longer than its siblings' ("Review hydration
-     & nutrition (optional)" vs "Review gear pack (optional)"), and at a 375px
-     canvas the row is ~273px wide: measured, the pill was 297px and pushed the
-     footer's own scroll width 24px past its box. The row is a wrap container
-     and each pill is a line, so the label is allowed to BREAK inside the pill
-     rather than clip — no third style, just the same chrome with its text
-     wrapping. `flex-shrink` is left at 0 like its siblings so the row wraps
-     instead of squeezing anything. */
-  .hf-hint .hint-hydration-btn {
-    white-space: normal;
+  .predep-checks-panel[hidden] { display: none; }
+  /* The list's caption (see the markup): it states the "optional, nothing
+     blocks" contract ONCE, so the three rows can spend their second line on
+     what a press does instead of repeating the disclaimer in every label. */
+  .predep-checks-note {
+    margin: 0 2px 1px;
+    font-size: 10.5px;
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--text-tertiary, #64748b);
+  }
+  /* A ROW, not a pill: full width, sentence case, 44px tall, left aligned, and
+     built on a grid of its own — ICON TILE | label + what the press does | ›.
+     The tone (a red hazard review, amber for the two optional ones) lives in
+     the left BAR, the icon tile and the label; the row's SURFACE stays neutral.
+     Three full-width slabs in alert colours read as three alarms, and only one
+     of these can alarm — the other two are things the user may simply skip, so
+     the chrome must not shout them both. */
+  .predep-checks-panel .hint-warn-btn {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    margin: 0;
+    padding: 9px 11px;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-left: 3px solid rgba(239, 68, 68, 0.8);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary, #f8fafc);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
     text-align: left;
-    max-width: 100%;
+    white-space: normal;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
   }
-  .hf-hint .hint-warn-btn:hover {
-    background: rgba(239, 68, 68, 0.24);
-    border-color: #ef4444;
-    transform: translateY(-1px);
+  .predep-checks-panel .hint-warn-btn .predep-checks-row-label { color: #fca5a5; }
+  /* The label and its second line are ONE flex item: a two-line row that
+     wrapped as two items would put the chevron between them. */
+  .predep-checks-row-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
   }
-  .hf-hint .hint-warn-btn:focus-visible {
-    outline: 2px solid #ef4444;
+  .predep-checks-panel .predep-checks-row-sub {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text-tertiary, #64748b);
+  }
+  /* Every row is a door: it ends in the same › the rest of the app uses for
+     "this opens something", and it leans in on hover so the whole row states
+     it is the target rather than only recolouring. */
+  .predep-checks-panel .predep-checks-row-go {
+    flex: 0 0 auto;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--text-tertiary, #64748b);
+    transition: transform 0.18s ease, color 0.18s ease;
+  }
+  .predep-checks-row-ico {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1;
+    background: rgba(239, 68, 68, 0.16);
+  }
+  .predep-checks-panel .hint-warn-btn.warn-amber {
+    border-left-color: rgba(245, 158, 11, 0.85);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary, #f8fafc);
+  }
+  .predep-checks-panel .hint-warn-btn.warn-amber .predep-checks-row-label { color: #fcd34d; }
+  .predep-checks-panel .hint-warn-btn.warn-amber .predep-checks-row-ico { background: rgba(245, 158, 11, 0.16); }
+  .predep-checks-panel .hint-warn-btn:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .predep-checks-panel .hint-warn-btn:hover .predep-checks-row-go {
+    transform: translateX(2px);
+    color: var(--text-secondary, #94a3b8);
+  }
+  .predep-checks-panel .hint-warn-btn.warn-amber:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .predep-checks-panel .hint-warn-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+  }
+  .predep-checks-panel .hint-warn-btn.warn-amber:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .predep-checks-panel .predep-checks-row-go { transition: none; }
   }
   .hf-btn-group {
     display: flex;
@@ -8095,13 +8057,20 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      /* Column gap spaces the icon from the title; the ROW gap is the spacing
+         between the title line and the chip line that wraps under it, and 10px
+         there read as a hole (user report: too much gap between the title row
+         and the chips slot). Wrapped lines sit tighter than inline neighbours. */
+      column-gap: 10px;
+      row-gap: 6px;
     }
     .ha-icon { flex: 0 0 46px; }
     .ha-row1 { flex: 1 1 200px; min-width: 0; }
     /* The SLOT takes the indented line (it is the flex item now), so the hint
        and the chip row can never be split across two flex lines. */
-    .ha-chips-slot { flex: 1 1 calc(100% - 56px); margin-left: 56px; }
+    /* The wrap row already spaces its items (gap: 10px), so the slot's own
+       lead-in stands down here — it would only add to that gap. */
+    .ha-chips-slot { flex: 1 1 calc(100% - 56px); margin-left: 56px; margin-top: 0; }
     .ha-row2 { gap: 4px; }
     /* Keep the compact roadmap on one row so each explicit rail remains
        centered against its milestone instead of wrapping independently. */
@@ -8113,16 +8082,13 @@
     /* Narrow footer: stack the hint above the CTA, let the morphing CTA
        take the full row width (mockup footer still reads hint-left/CTA on
        desktop; on phones the CTA goes full-width for a comfortable target).
-       The hero tools wrap onto their own row between hint and CTA; the
-       vertical separator is dropped there so nothing dangles when the CTA
-       wraps below. */
+       The hint takes its own row above the CTA — the tool cluster and its
+       separator that used to sit between them were removed with the chips. */
     .hero-footer {
       flex-wrap: wrap;
       justify-content: space-between;
     }
     .hf-hint { flex: 1 1 100%; }
-    .ha-tool-cluster { margin-left: 0; }
-    .hf-tool-sep { display: none; }
     .hf-btn-group { width: 100%; }
     .hero-footer .btn-step-action {
       flex: 1 1 auto;

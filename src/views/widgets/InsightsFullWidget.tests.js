@@ -197,11 +197,14 @@ async function runTests() {
     // was already a real ES module, so the old assertion was a snapshot of this
     // file rather than a constraint, and it is what let the scorers be copied.
     const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
-    t.assert(imports.length === 1, 'exactly one import (the shared pitch scorers); found ' + imports.length);
-    if (imports.length === 1) {
-      t.assert(imports[0][2] === '/js/widgets/insightsPitchScoring.mjs',
-        'the only import is the shared scoring owner, not ' + imports[0][2]);
-    }
+    // Two deliberate imports: the shared pitch scorers, and GearPackCore (the one
+    // owner of "does this trip bring a pet", which gates the processionary
+    // advisory in this file's fallback seasonal block).
+    t.assert(imports.length === 2, 'exactly two imports (scorers + trip party); found ' + imports.length);
+    const importPaths = imports.map((x) => x[2]).sort();
+    t.assert(importPaths[0] === '/js/widgets/GearPackCore.mjs'
+      && importPaths[1] === '/js/widgets/insightsPitchScoring.mjs',
+      'the imports are the two shared owners, got ' + JSON.stringify(importPaths));
     t.assert(/window\.mountInsightsFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.__tdDesignerDraftKey \|\| window\.AT_DRAFT_KEY \|\| 'td_shell_designer_draft'/.test(mjsSrc),
       'draft key resolves through the canonical override (__tdDesignerDraftKey / AT_DRAFT_KEY)');

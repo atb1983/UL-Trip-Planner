@@ -1076,7 +1076,7 @@ function globalMountRail(container) {
               return `<li>
             <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(_railTabLabel(tab))}" data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}">
               <span class="rail-icon-wrap">
-                <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
+                ${_railIconHtml(tab)}
               </span>
               ${railTabCopyHtml(tab)}
             </button>
@@ -1100,7 +1100,13 @@ function globalMountRail(container) {
           return '<li>' +
              '<button type="button" role="tab" class="rail-tab" data-tab="' + escapeRailText(tab.id) + '" aria-selected="' + (tab.id === defaultTab ? 'true' : 'false') + '" tabindex="' + (tab.id === defaultTab ? '0' : '-1') + '" aria-label="' + escapeRailText(_railTabLabel(tab)) + '" data-i18n-aria-label="sidebar.tab.' + escapeRailText(tab.id) + '">' +
               '<span class="rail-icon-wrap">' +
-                '<span aria-hidden="true">' + escapeRailText(tab.icon) + '</span>' +
+                // The DEPLOYED rail used to paint the raw emoji here while the
+                // dashboard's renderer already resolved `_railIconSvg`, so the
+                // same plugin had two glyphs depending on the mode: the deployed
+                // Gear Pack read 🎒 and the deployed Journal read 📓 beside
+                // brand SVGs the fixture already ships (user request: swap both
+                // for gear closet.svg / journal.svg). One renderer, both rails.
+                _railIconHtml(tab) +
                 '<span class="' + badgeCls + '" data-badge-for="' + escapeRailText(tab.id) + '" style="display:none">0</span>' +
                 // The lock occupies the BADGE's slot instead of being a
                 // ::after on the tile (user request: "integrate the locked

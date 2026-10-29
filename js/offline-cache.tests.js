@@ -229,8 +229,11 @@ t('window.OfflineCache bridge exposes strategyFor', () => {
 // activate's sweep purges entries the current worker cannot serve correctly
 // (e.g. the tile entries written before the sw.js response-rebuild fix).
 t('TILE_CACHE name is exported and versioned (shared with the SW)', () => {
-  assert.strictEqual(OC.CACHE_VERSION, '2026-10-07');
-  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-10-07');
+  // Pinned to the LIVE version, not a snapshot of one: the assertion exists so a
+  // bump cannot land in `offline-cache.mjs` without the name moving with it, and
+  // a stale pin here fails the suite for a change that is already correct.
+  assert.strictEqual(OC.CACHE_VERSION, '2026-10-23f');
+  assert.strictEqual(OC.TILE_CACHE, 'td-tiles-2026-10-23f');
   assert.strictEqual(OC.TILE_CACHE.indexOf('td-tiles-'), 0);
 });
 
