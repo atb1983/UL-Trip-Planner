@@ -85,6 +85,24 @@ async function dismissOverlays(page) {
   });
 }
 
+/**
+ * Press the rail's Hydration tab and land on the PLANNER PANEL itself.
+ *
+ * The tab opens the pack's compact card in the inspector (its proactive state),
+ * and that card's one door — "Open the meal planner" — is what mounts the panel.
+ * Earlier shell behaviour opened the panel straight from the tab, so waiting on
+ * `[data-hnp]` alone timed out on every test here; the card is the surface the
+ * suite is modelling, so the door is part of "the user opened the planner".
+ */
+async function openPlanner(page) {
+  await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
+  await page.waitForSelector('[data-hnp], [data-htfp-meals-panel]', { timeout: 15_000 });
+  if (await page.locator('[data-hnp]').count() === 0) {
+    await page.locator('[data-htfp-meals-panel]').first().click();
+  }
+  await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+}
+
 async function openPanel(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
@@ -95,8 +113,7 @@ async function openPanel(page) {
   await dismissOverlays(page);
   // The rail can finish its enter animation over the tab; a forced click would
   // hide a real regression, so wait for the tab itself to be actionable.
-  await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
-  await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+  await openPlanner(page);
   await page.waitForTimeout(600);
   // The dashboard rail mounts this panel in the RIGHT COLUMN (the Gear Closet
   // behaviour), so a suite about the full SHEET widens it with the shell\u2019s own
@@ -134,8 +151,7 @@ async function openPanelOnTrip(page) {
     }));
     window.globalShellMode.set('deployed');
   });
-  await page.locator('.rail-tab[data-tab="hydration-and-nutrition"]').first().click();
-  await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+  await openPlanner(page);
   await page.waitForTimeout(600);
   const wrapperClass = await page.evaluate(() => {
     const wrapper = document.querySelector('.rail-sheet-wrapper');
