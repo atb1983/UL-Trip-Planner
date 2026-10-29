@@ -180,6 +180,22 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         // End-of-day camp routine ticks ride the same rule: a new trip starts
         // with the routine unticked (js/camp-checklist.mjs).
         window.localStorage.removeItem('td_camp_checklist');
+        // TODAY'S CONSUMPTION is per trip as well (user request: "today's
+        // consumption should be reset if we create a new trip. it is trip
+        // related"): a new trip starts with nothing eaten or drunk. Routed
+        // through the store's own reset when it has published — that also
+        // announces the change, so any open surface re-reads — and through the
+        // key itself before it has, which is this block's usual fallback.
+        try {
+          if (window.hnpConsumptionStore
+              && typeof window.hnpConsumptionStore.resetConsumption === 'function') {
+            window.hnpConsumptionStore.resetConsumption();
+          } else {
+            window.localStorage.removeItem('td_hnp_consumption_state');
+          }
+        } catch (_) {
+          try { window.localStorage.removeItem('td_hnp_consumption_state'); } catch (_) {}
+        }
       } catch (_) {}
     }
     // Persist the trip so ActiveTripView can render it — the active-trip

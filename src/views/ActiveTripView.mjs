@@ -88,6 +88,12 @@ var AT_ACTIVE_TRIP_KEYS = [
   'dest_location_coords',
   'dest_location_name',
   AT_TRAIL_LAUNCHED_KEY,       // LOG MY TRIP flag (persisted trail-launched)
+  'td_hnp_consumption_state', // what was eaten/drunk — PER-TRIP (user request:
+                              // "today's consumption should be reset if we create
+                              // a new trip. it is trip related"). The document is
+                              // day-keyed, but every day in it belongs to the
+                              // trip that was being lived, so a new trip starts
+                              // with nothing logged.
 ];
 // Canonical overview-section collapse persistence (mirrors the dashboard's
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by

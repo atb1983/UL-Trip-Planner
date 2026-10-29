@@ -82,6 +82,13 @@ globalThis.window = {
   assert.deepStrictEqual(S.getConsumption('2026-06-15'), { 'Only Item': true }, 'replace keeps only new day');
   assert.deepStrictEqual(S.getConsumption('2026-06-16'), {}, 'replace drops old days');
 
+  // ── Reset (a new trip starts with nothing logged) ──
+  S.setConsumptionState({ '2026-06-15': { 'Overnight Oats': true }, '2026-06-16': { 'Trail Mix': true } });
+  S.resetConsumption();
+  assert.deepStrictEqual(S.getConsumptionState(), {}, 'reset clears every day');
+  assert.deepStrictEqual(S.getConsumption('2026-06-15'), {}, 'and the day reads empty');
+  assert.strictEqual(S.getConsumptionCount('2026-06-15').total, 0, 'no row survives the reset');
+
   // ── Malformed data recovery ──
   memory['td_hnp_consumption_state'] = 'not json at all';
   assert.deepStrictEqual(S.getConsumption('2026-06-15'), {}, 'corrupt JSON reads as empty');

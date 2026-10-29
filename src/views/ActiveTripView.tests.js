@@ -9764,6 +9764,19 @@ tester.group('Group 24-G — gear step counts the canonical pack list + camp tic
   sandboxWindow.atClearActiveTripState();
   tester.assert(sandboxWindow.localStorage.getItem('td_camp_checklist') === null,
     'atClearActiveTripState clears the camp checklist ticks');
+
+  // TODAY'S CONSUMPTION is trip state too (user request: "today's consumption
+  // should be reset if we create a new trip. it is trip related"): the Log tab's
+  // day belongs to the trip that was being lived, so the canonical teardown
+  // drops it with the pack and the camp routine.
+  tester.assert(Array.isArray(sandboxWindow.AT_ACTIVE_TRIP_KEYS)
+    && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf('td_hnp_consumption_state') !== -1,
+    'td_hnp_consumption_state is part of AT_ACTIVE_TRIP_KEYS');
+  sandboxWindow.localStorage.setItem('td_hnp_consumption_state',
+    JSON.stringify({ '2026-06-15': { 'Overnight Oats': true } }));
+  sandboxWindow.atClearActiveTripState();
+  tester.assert(sandboxWindow.localStorage.getItem('td_hnp_consumption_state') === null,
+    'atClearActiveTripState clears the trip’s consumption log');
 });
 
 // ─── Group 26: atHydratePitchesCard → atDerivePitches (current API) ──────────
