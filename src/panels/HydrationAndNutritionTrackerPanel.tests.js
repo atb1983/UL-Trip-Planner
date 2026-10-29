@@ -6355,6 +6355,18 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the pet row is grouped with the trip’s water');
     t.assert(water.indexOf('hnp-consume-track-fill') !== -1,
       'each group carries its own progress rule');
+    // The group heads are the SHOPPING list's column heads (user request: "can we
+    // include something similar … so it is more consistent"): one icon + name +
+    // count-pill + bottom-rule treatment for both lists of a category.
+    const headCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    const cssRule = (cls) => (headCss.match(new RegExp('\\.' + cls + '\\{[^}]*\\}')) || [''])[0];
+    t.assert(/border-bottom:1px solid/.test(cssRule('hnp-consume-group-head'))
+      && /text-transform:uppercase/.test(cssRule('hnp-consume-group-head'))
+      && /letter-spacing:\.7px/.test(cssRule('hnp-consume-group-head')),
+      'the group head wears the column-head rule (bottom rule, uppercase meta type)');
+    t.assert(/border-radius:999px/.test(cssRule('hnp-consume-group-count'))
+      && /background:rgba\(255,255,255,\.08\)/.test(cssRule('hnp-consume-group-count')),
+      'and its count is the column head\u2019s pill, not loose text');
 
     // Rows: a drawn check, an emoji fallback, and the state only when logged.
     t.assert(card.indexOf('hnp-consume-check') !== -1 && card.indexOf('☐') === -1,
