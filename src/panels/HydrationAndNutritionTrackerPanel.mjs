@@ -6782,6 +6782,13 @@ function _packOpenHtml() {
     // all packed" IS the write that hands the picks over as well (see the
     // handler) — "add the day to the list" and "tick the list" are one gesture,
     // not two.
+    // The MODE governs the bulk pair (user report: with pack sync AUTO the two
+    // buttons should be disabled): AUTO means the PLAN owns this checklist, so
+    // a manual bulk tick would fight the mode that just wrote it. The same rule
+    // the rows above follow — AUTO rows render their pack button disabled with
+    // this title.
+    var syncMode = _packMode();
+    var syncBridge = _packBridge();
     var bulk = {
       fwdAttr: ' data-hnp-gear-pack-all',
       backAttr: ' data-hnp-gear-unpack-all',
@@ -6794,6 +6801,9 @@ function _packOpenHtml() {
       backTitle: _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Mark all {n} packed items as unpacked')
         .replace('{n}', String(packed)),
       empty: _t('panel.hydrationNutrition.gearEmptyTitle', 'Add gear in Edit Pack to pack a list first'),
+      // AUTO owns the ticks, so the pair stands down together.
+      locked: syncMode === 'AUTO',
+      lockTitle: _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.'),
     };
     // A tab whose own subject cannot be read at all (no library, no store) keeps
     // the pack's pair rather than offering a write it cannot count — the same
@@ -6855,8 +6865,6 @@ function _packOpenHtml() {
     // footer there (user request: "the pack sync … should be the first one"),
     // because it is the one thing that changes what the rest of the strip
     // counts.
-    var syncMode = _packMode();
-    var syncBridge = _packBridge();
     var modeChip = (tab === 'plan' && syncMode)
       ? '<span class="hnp-gf-mode">'
           + '<span class="hnp-plan-bar-label"><span class="hnp-plan-bar-ico" aria-hidden="true">🎒</span>'
@@ -6932,11 +6940,15 @@ function _packOpenHtml() {
         // on Log. Their badges are the only counts on this row — the
         // confirm deliberately carries none.
         + '<button type="button" class="hnp-gf-btn hnp-gf-btn--write"' + bulk.fwdAttr
-          + (bulk.fwdN > 0 ? ' title="' + _esc(bulk.fwdTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"') + '>'
+          + (bulk.locked
+              ? ' disabled aria-disabled="true" title="' + _esc(bulk.lockTitle) + '"'
+              : (bulk.fwdN > 0 ? ' title="' + _esc(bulk.fwdTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"')) + '>'
           + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgCheck', '\u2713') + '</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.fwdLabel) + '</span>'
           + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.fwdN + '</span></button>'
         + '<button type="button" class="hnp-gf-btn hnp-gf-btn--reverse"' + bulk.backAttr
-          + (bulk.backN > 0 ? ' title="' + _esc(bulk.backTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"') + '>'
+          + (bulk.locked
+              ? ' disabled aria-disabled="true" title="' + _esc(bulk.lockTitle) + '"'
+              : (bulk.backN > 0 ? ' title="' + _esc(bulk.backTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"')) + '>'
           + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.backLabel) + '</span>'
           + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
         + _packOpenHtml()
@@ -7102,7 +7114,8 @@ function _packOpenHtml() {
    * button: the press then runs the pack's bulk tick, which is what marks them
    * packed. Returns how many rows it added.
    */
-  function _packAllPendingRows() {
+  function _packAllPendingRows(opts) {
+    var alsoPack = !!(opts && opts.packed);
     var bridge = _packBridge();
     if (!bridge || typeof bridge.addMealRow !== 'function') return 0;
     var rows = _bulkSubjectRows() || [];
@@ -7120,10 +7133,73 @@ function _packOpenHtml() {
           grams: Number(row.weight != null ? row.weight : row.wt) || 0,
           category: row.category,
           sub: row.sub,
+          packed: alsoPack,
         })) added++;
       } catch (_) { /* the pack owns the write */ }
     }
     return added;
+  }
+
+  /**
+   * AUTO means the PLAN owns this trip's checklist, so the plan's rows arrive
+   * PACKED — on a new trip too (user report: "the elements packed were only
+   * added to the checklist but never packed … it should pack all the meals and
+   * nutrition automatically"). One pass does the whole subject:
+   *
+   *   1. hand over the picks and the carried rows the checklist lacks, PACKED
+   *      (the same `addMealRow` write each row's button makes, with its tick);
+   *   2. run the pack's own bulk tick, because a row the pack's sync added on
+   *      its own landed UNPACKED — presence is not packing, and AUTO says both.
+   *
+   * MANUAL never reaches here: there the list is the user's, and nothing may
+   * tick it for them.
+   */
+  function _autoPackNow(opts) {
+    var force = !!(opts && opts.force);
+    try {
+      // `force` is the chip flipping TO AUTO: the mode is written after these
+      // rows are handed over, so reading it here would answer MANUAL and skip
+      // the very pass the flip just promised.
+      if (!_packAvailable() || (!force && _packMode() !== 'AUTO')) return 0;
+      var handed = 0;
+      try { handed += _packAllPickedMeals({ packed: true }); } catch (_) { /* no bridge */ }
+      try { handed += _packAllPendingRows({ packed: true }); } catch (_) { /* no bridge */ }
+      var seam = _gearSeam();
+      if (seam && typeof seam.packAll === 'function') {
+        try { seam.packAll(); } catch (_) { /* the pack owns the write */ }
+      }
+      return handed;
+    } catch (_) { return 0; }
+  }
+
+  // The trip the AUTO pass already ran for. `mount` is also `refresh`, so the
+  // pass must not re-run on every repaint of the same trip — only on a NEW one
+  // (user report: "when the user creates a new trip … it should pack all the
+  // meals and nutrition automatically"). A mode change calls `_autoPackNow`
+  // directly, which is the only other entry point it needs.
+  var _autoPackTrip = null;
+  function _autoPackOnce() {
+    var key = '';
+    try { key = String(_tripKey() || ''); } catch (_) { key = ''; }
+    if (_autoPackTrip === key) return 0;
+    _autoPackTrip = key;
+    // A paint with nothing left to do writes NOTHING: `mount` is also `refresh`,
+    // and a strip that quietly rewrites an already-complete checklist on every
+    // repaint is a side effect no reader asked for. Only a row still to hand
+    // over, or a row the pack's sync left unticked, earns the pass.
+    var needs = false;
+    try {
+      needs = (_packPendingMealLabels().length + _packPendingRowLabels().length) > 0;
+    } catch (_) { needs = false; }
+    if (!needs) {
+      try {
+        var seam = _gearSeam();
+        var pc = (seam && typeof seam.packableCount === 'function') ? seam.packableCount() : null;
+        needs = !!(pc && Number(pc.remaining) > 0);
+      } catch (_) { needs = false; }
+    }
+    if (!needs) return 0;
+    return _autoPackNow();
   }
 
   function _packAllPickedMeals(opts) {
@@ -7774,6 +7850,11 @@ function _packOpenHtml() {
     // First paint of a trip that now exists adopts what was built without it,
     // before the body is measured (the same step `refresh` runs).
     _adoptMockTrip((fn) => fn());
+    // AUTO packs its own subject BEFORE the first paint: on a fresh trip the
+    // rows used to reach the checklist unpacked, so the strip read "0 of N"
+    // over a mode that claims the plan owns the ticks (user report). Once per
+    // trip — see `_autoPackOnce`.
+    _autoPackOnce();
     // Land on the meal this trip was last reading (per-trip, so switching trips
     // does not open some other trip's meal).
     if (!_selectedMealId) {
@@ -8742,7 +8823,7 @@ function _packOpenHtml() {
         // so it is not out of sync, same if we click on reset").
         try {
           Object.keys(_chosenNow()).forEach(function (fillId) { _syncPackWeight(fillId); });
-          if (_packAvailable() && _packMode() === 'AUTO') _packAllPickedMeals({ packed: true });
+          if (_packAvailable() && _packMode() === 'AUTO') _autoPackNow();
         } catch (_) { /* no pack on this surface → nothing to sync */ }
         // Filling the day is the plan taking over the trip, so the amounts go
         // back to its recommendation too (user request: "Auto-fill … should
@@ -9056,7 +9137,9 @@ function _packOpenHtml() {
           try {
             withStore(function () { _autoFill(autoPlan && autoPlan.plan); });
           } catch (_) { /* no plan yet → nothing to fill */ }
-          try { _packAllPickedMeals({ packed: true }); } catch (_) { /* no bridge → nothing to pack */ }
+          // AUTO packs what it hands over — the meals AND the carried rows —
+          // and ticks whatever the pack's own sync left unpacked.
+          try { _autoPackNow({ force: true }); } catch (_) { /* no bridge → nothing to pack */ }
         }
         if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
           applied = modeBridge.setPlanMode(nextMode, modeRows.map(function (r) {

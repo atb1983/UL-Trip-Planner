@@ -4287,7 +4287,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const auto = mkPanel('AUTO');
     const autoSlot = mkSlot();
     auto.api.mount(autoSlot);
-    t.assert(added.length === 0, 'painting the card writes nothing');
+    // An AUTO mount PACKS what the plan asks for (user report: a new trip in
+    // AUTO left every planner row on the checklist unticked). MANUAL's mount
+    // writes nothing — the assertion further down holds that half.
+    t.assert(added.length > 0 && added.every((r) => r.packed === true),
+      'an AUTO mount hands the plan\u2019s rows over packed (got ' + JSON.stringify(added) + ')');
+    added.length = 0;
     pressInc(autoSlot);
     t.assert(added.length === 1 && added[0].name === 'Pack curry' && added[0].grams === 600,
       'a pick made in AUTO lands in the pack (got ' + JSON.stringify(added) + ')');
@@ -4318,8 +4323,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // first, then every pick — the one already held and the two new ones — is
     // packed. That is the whole "AUTO fills the trip" promise in one press.
     const flipped = added.map((a) => a.name).sort();
-    t.assert(flipped.join('|') === 'Oats & nuts|Pack curry|Trail bar',
-      'switching AUTO on fills the trip times AND packs every pick, old and new (got ' + JSON.stringify(added) + ')');
+    // …and the CARRIED rows go with them: AUTO now hands over everything the
+    // plan asks for, packed (user report: the rows reached the checklist but
+    // were never packed).
+    t.assert(flipped.join('|') === 'Oats & nuts|Pack curry|Trail bar|Water Carry 1.0L'
+      && added.every((a) => a.packed === true),
+      'switching AUTO on fills the trip times AND packs every pick and carried row (got '
+        + JSON.stringify(added) + ')');
   });
 
   tester.group('the section states its rows and one way into the checklist, nothing twice', (t) => {
@@ -4486,8 +4496,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // coverage, so the strip does not explain the absence a second time.
     t.assert(strip.indexOf('hnp-sec-note') === -1,
       'the covered ration is not restated in a note');
-    t.assert(seen.length === 1 && seen[0].length === 2 && !seen[0].some((r) => /Food Rations/.test(r.name)),
-      'the verdict counts what the button would pack, not the covered row');
+    // A MODE read is an empty probe by contract (`planSyncState([])`), so the
+    // verdict is the call that actually carried rows.
+    const verdicts = seen.filter((rows) => rows.length > 0);
+    t.assert(verdicts.length === 1 && verdicts[0].length === 2
+      && !verdicts[0].some((r) => /Food Rations/.test(r.name)),
+      'the verdict counts what the button would pack, not the covered row (got '
+        + JSON.stringify(seen) + ')');
     t.assert(!/data-hnp-adj="food"/.test(strip), 'and no food stepper is offered for a row that is not written');
   });
 
@@ -7414,7 +7429,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'plan');
     t.assert(strip._html.includes('hnp-gf-mode') && strip._html.indexOf('hnp-gf-mode') < strip._html.indexOf('hnp-gf-status'),
       'while the Meals strip leads with the pack-sync switch (user request: first) [' + strip._html.slice(0, 300) + ']');
-    t.assert(strip._html.includes('Mark all packed') && /data-hnp-gear-pack-all title=/.test(strip._html)
+    t.assert(strip._html.includes('Mark all packed') && strip._html.indexOf('data-hnp-gear-pack-all') !== -1
       && strip._html.indexOf('data-hnp-gf-bulk') === -1,
       'and back on Meals the pair is the pack\u2019s again (got ' + strip._html.slice(-460) + ')');
   });
@@ -7956,6 +7971,59 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(stage) + ')');
     t.assert(content.indexOf('Nothing to pack yet') === -1,
       'so it no longer claims there is nothing to pack');
+  });
+
+  tester.group('AUTO packs its own rows and locks the manual bulk pair', (t) => {
+    // User report: on a new trip with pack sync AUTO the plan's rows were only
+    // ADDED to the checklist — never packed — and the two bulk buttons stayed
+    // live over a mode that owns the ticks. AUTO now packs what it hands over
+    // and stands the manual pair down.
+    const ROWS = [
+      { name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, category: 'Cook & Hydration', sub: 'Water', _hydKey: 'water', weightType: 'consumable' },
+    ];
+    const handed = [];
+    const calls = [];
+    let mode = 'AUTO';
+    const seam = function () { return { packed: 0, total: 0, pct: 0 }; };
+    seam.packableCount = function () { return { total: 0, remaining: 0 }; };
+    seam.confirmState = function () { return { packedComplete: false }; };
+    seam.hasRow = function () { return false; };
+    seam.addMealRow = function (row) { handed.push(row); return { changed: true }; };
+    seam.packAll = function () { calls.push('packAll'); return { count: 0 }; };
+    seam.unpackAll = function () { calls.push('unpackAll'); return { count: 0 }; };
+    seam.planSyncState = function () { return { mode: mode }; };
+    seam.setPlanMode = function (next) { mode = next; return next; };
+    const scenario = Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: seam,
+      },
+    });
+    const slot = mkTabSlot(['plan', 'shop', 'consume']);
+    const strip = { _html: '', addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(strip, 'innerHTML', {
+      get() { return strip._html; },
+      set(v) { strip._html = String(v); },
+    });
+    api.mount(slot, { footerEl: strip });
+    t.assert(handed.length >= 2 && handed.every((r) => r.packed === true),
+      'AUTO hands its rows over PACKED on the first paint (got '
+        + JSON.stringify(handed.map((r) => [r.name, r.packed])) + ')');
+    t.assert(calls.indexOf('packAll') !== -1,
+      'and ticks whatever the pack\u2019s own sync left unpacked');
+    t.assert(/data-hnp-gear-pack-all disabled aria-disabled="true" title="AUTO sync owns this/.test(strip._html),
+      'with the bulk pair standing down under AUTO (got ' + strip._html.slice(-460) + ')');
+    t.assert(/data-hnp-gear-unpack-all disabled aria-disabled="true" title="AUTO sync owns this/.test(strip._html),
+      'both directions, not only the one with nothing to do');
+
+    clickAttr(slot, '[data-hnp-pack-mode]', 'data-hnp-pack-mode', 'MANUAL');
+    t.assert(!/data-hnp-gear-pack-all disabled/.test(strip._html),
+      'and MANUAL hands the pair back (got ' + strip._html.slice(-460) + ')');
   });
 
   process.exit(tester.report() ? 0 : 1);
