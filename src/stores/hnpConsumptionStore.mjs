@@ -165,6 +165,21 @@ export function setConsumptionState(state) {
   return state || {};
 }
 
+/**
+ * RESET the whole document: a new trip starts with nothing eaten or drunk.
+ *
+ * The document is day-keyed, but every day in it belongs to the trip that was
+ * being lived — today's log is TRIP state, not calendar state (user request:
+ * "today's consumption should be reset if we create a new trip. it is trip
+ * related"). This is the one write that removes data instead of merging it, and
+ * it announces like every other, so an open Log tab repaints to zero rather than
+ * showing the previous trip's day.
+ */
+export function resetConsumption() {
+  _write({});
+  return {};
+}
+
 /** Item names consumed on a day (for "eaten today" lists). */
 export function getConsumedItems(dateISO) {
   var day = getConsumption(dateISO);
@@ -220,6 +235,7 @@ if (typeof window !== 'undefined') {
     getConsumedItems: getConsumedItems,
     getNotConsumedItems: getNotConsumedItems,
     getConsumptionCount: getConsumptionCount,
+    resetConsumption: resetConsumption,
     subscribe: subscribe,
   };
 }
