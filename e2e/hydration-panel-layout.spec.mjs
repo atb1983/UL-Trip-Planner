@@ -1305,12 +1305,14 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await openPanel(page);
 
     // The own breakfast has two ingredient lines (oats, almonds) and an empty
-    // shelf, so the row asks for both — before opening any other tab.
+    // shelf, so the row asks for both — before opening any other tab. The count
+    // rides the 🛒 badge (`title`) and the row button's accessible name; the chip
+    // that used to repeat it on the facts line was removed (user request).
     const row = page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"]');
     await expect(row).toBeVisible();
-    const chip = row.locator('.hnp-idea-pantry');
-    await expect(chip).toHaveText('2 to buy');
-    await expect(chip).toHaveClass(/is-short/);
+    const cart = row.locator('.hnp-idea-cart');
+    await expect(cart).toHaveAttribute('title', '2 to buy');
+    await expect(row.locator('[data-hnp-select]')).toHaveAttribute('aria-label', /2 to buy/);
 
     // Mark one line as already owned in the Shopping tab…
     await page.locator('#hnp-tabbtn-shop').click();
@@ -1320,34 +1322,28 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('#hnp-tab-shop [data-hnp-shop-col="have"] .hnp-shop-col-n'),
       'the item moves to “I have it”').toHaveText('1');
 
-    // …and the plan row counts one fewer, without a reload: the chip and the
+    // …and the plan row counts one fewer, without a reload: the badge and the
     // list are the same arithmetic.
     await page.locator('#hnp-tabbtn-plan').click();
-    await expect(chip).toHaveText('1 to buy');
+    await expect(cart).toHaveAttribute('title', '1 to buy');
 
-    // The chip is a FACT, not a door (user request: remove the "4 to buy"
-    // button). It states the count as plain text and offers no jump into the
-    // Shopping tab, so a press on it does nothing but fall through to the row.
-    await expect(chip, 'the count is stated, not linked')
-      .not.toHaveAttribute('data-hnp-shop-jump', '1');
-    await expect(chip).toHaveJSProperty('tagName', 'SPAN');
+    // The count is a FACT, not a door: it is stated by the badge's tooltip and
+    // the row's accessible name, so there is no control on the row to press and
+    // no jump into the Shopping tab.
+    await expect(row.locator('.hnp-idea-pantry'), 'no chip on the row').toHaveCount(0);
 
-    // Owning the last line RETIRES the chip (user request: "remove [All in your
-    // cupboard] — we already have the shopping card icon"). A ready row has
-    // nothing left to buy, so the chip stops counting — readiness is the row's
-    // own 🛒 badge, and the words survive in the row's accessible name.
+    // Owning the last line RETIRES the count. A ready row has nothing left to
+    // buy, so readiness is the row's own 🛒 badge, and the words survive in the
+    // row's accessible name.
     await page.locator('#hnp-tabbtn-shop').click();
     const almonds = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Almonds' }).first();
     await almonds.locator('.hnp-row-acts [data-hnp-own]').click();
     await page.locator('#hnp-tabbtn-plan').click();
-    await expect(chip, 'no chip once nothing is left to buy').toHaveCount(0);
-    await expect(row.locator('.hnp-idea-cart')).toHaveClass(/is-ready/);
+    await expect(cart).toHaveClass(/is-ready/);
     await expect(row.locator('[data-hnp-select]')).toHaveAttribute('aria-label', /All in your cupboard/);
 
     // The state is the trip's, so it survives a repaint of the list (search).
     await page.locator('.hnp-plan-search').fill('overnight');
-    await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-pantry'))
-      .toHaveCount(0);
     await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-cart'))
       .toHaveClass(/is-ready/);
     await page.locator('.hnp-plan-search').fill('');

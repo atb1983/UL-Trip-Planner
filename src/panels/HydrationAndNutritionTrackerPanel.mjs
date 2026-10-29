@@ -4363,7 +4363,6 @@
           // PANTRY READINESS: the one question a meal list cannot answer from
           // calories — can I make this from what I already have?
           var stock = _mealPantry(meal, pantry);
-          var pantryChip = '';
           var pantryNote = '';
           var ingredientReady = false;
           if (stock.total > 0) {
@@ -4372,21 +4371,12 @@
               : _t('panel.hydrationNutrition.toBuy', '{n} to buy').replace('{n}', String(stock.missing));
             pantryNote = pantryTxt;
             ingredientReady = stock.missing === 0;
-            // NO "ALL IN YOUR CUPBOARD" CHIP (user request: "remove [it] — we
-            // already have the shopping card icon"). A ready row already says
-            // so twice: the 🛒 badge above it paints its tile for exactly this
-            // state, and the row's own accessible name carries the words. The
-            // chip only earns its place when it states something the icon
-            // cannot — HOW MANY items are still to buy.
-            if (stock.missing > 0) {
-              // A FACT, not a door (user request: remove the "4 to buy"
-              // button). The chip was a shortcut into the Shopping tab, but the
-              // row is where the meal is CHOSEN — a chip that left for another
-              // tab competed with the row's own controls, and the tab is one
-              // press away in the stage strip. The count stays as plain text, so
-              // a row still says how much of it is missing.
-              pantryChip = '<span class="hnp-idea-pantry is-short">' + _esc(pantryTxt) + '</span>';
-            }
+            // NO PANTRY CHIP ON THE ROW, in any state (user request: remove the
+            // "4 to buy" chip). The count is not lost: the 🛒 badge above the
+            // name carries it in its `title`, and the row button's accessible
+            // name states it outright, so a row still says how much of it is
+            // missing without a pill competing with the controls that CHOOSE
+            // the meal. The details pane still states it once, with room to.
           }
           // HOT or COLD, on every row and never by colour alone: the word says
           // which way it is cooked, and the glyph reads first. This is the fact
@@ -4422,8 +4412,8 @@
               '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
             // TWO lines: the row itself (select, quick-add, ⋯) and the meta
             // line under it. The meta line sits OUTSIDE the select button
-            // because the pantry chip is a control of its own — a button inside
-            // the row button would nest two actions in one tap.
+            // because it is its own action — a button inside the row button
+            // would nest two actions in one tap.
               '<div class="hnp-idea-row">' +
                 // One box per ROW, for acting on several meals at once. It is a
                 // real checkbox (keyboard + AT native) and states the meal it
@@ -4492,12 +4482,8 @@
               //
               // The whole meta line is ALSO a door into the meal's detail pane
               // (user request: the facts line should open the same detail view as
-              // the row's name button), but it must NOT swallow the pantry chip:
-              // that chip is its own control and opens the Shopping tab. So the
-              // meta line is a transparent hit area OUTSIDE the select button, and
-              // the pantry chip is re-nested OUTSIDE that hit area too — a button
-              // inside the select button would nest two actions in one tap, and a
-              // button inside the meta button would do the same.
+              // the row's name button): a transparent hit area OUTSIDE the
+              // select button, so neither control nests inside the other.
               '<div class="hnp-idea-meta hnp-idea-cta"' +
                 ' data-hnp-meal-row-id="' + _esc(meal.id) + '"' +
                 ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '"' +
@@ -4509,7 +4495,6 @@
                 cookChip +
                 '<span class="hnp-fit ' + _fitClass(idea.fit) + '">' + _esc(fitNames[idea.fit] || '') + '</span>' +
               '</div>' +
-              pantryChip +
             '</div>' +
             '</div>';
         }
@@ -6287,11 +6272,8 @@ function _packOpenHtml() {
     var planTitle = hasTrip
       ? _t('panel.hydrationNutrition.planTitle', 'Meal plan')
       : _t('panel.hydrationNutrition.simPlanTitle', 'Meals for this scenario');
-    var planMeta = (!hasTrip && plan)
-      ? '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.simPlanMeta', '{days} days · {kcal} kcal a day')
-          .replace('{days}', String(Math.max(1, Number(plan.days) || 1)))
-          .replace('{kcal}', (Number(plan.kcalPerDay) || 0).toLocaleString())) + '</strong>'
-      : '';
+    // No card meta line: the scenario card's "2 days · 5,138 kcal a day" restated
+    // the simulator's own dials right above it (user request: remove it).
     if (!plan) {
       // The engine case has two truths now that the panel loads its own copy:
       // still arriving is "loading", only a failed load earns the reload line.
@@ -6302,12 +6284,12 @@ function _packOpenHtml() {
         : (hasTrip
             ? _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.')
             : _t('panel.hydrationNutrition.simFailed', 'Could not build a preview for this scenario.'));
-      cards += _cardHtml('plan', planTitle, planMeta,
+      cards += _cardHtml('plan', planTitle, '',
         _planToolsHtml({ days: 1 }) +
         '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' +
         '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan(), pantry, chosen) + '</div>');
     } else {
-      cards += _cardHtml('plan', planTitle, planMeta,
+      cards += _cardHtml('plan', planTitle, '',
         _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan, pantry, chosen) + '</div>');
     }
     // The picks are the user's own state, not the planner's output: a planner

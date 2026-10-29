@@ -1423,10 +1423,12 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // on day-grouped rows, where it read as the row's first control.
   t.assert(/\.hnp-idea\.is-day \.hnp-idea-meta,[\s\S]{0,60}grid-column:1 \/ 5/.test(css),
     'a day row lets its facts take the columns the missing left group leaves empty');
-  t.assert(/\.hnp-idea-row \.hnp-idea-pantry\{[^}]*grid-column:7/.test(css),
-    'and the pantry chip has a column of its own instead of an implicit seventh');
-  t.assert(/grid-template-columns:auto auto auto minmax\(0,1fr\) auto auto auto/.test(rule('hnp-idea-row') || css),
-    'the row template declares all seven of its cells');
+  // No chip on the row means no seventh cell for one: the template declares
+  // exactly the six columns the row renders (pick, icon, cart, name, ＋, ⋯).
+  t.assert(css.indexOf('.hnp-idea-row .hnp-idea-pantry') === -1,
+    'the retired pantry chip leaves no grid cell behind');
+  t.assert(/grid-template-columns:auto auto auto minmax\(0,1fr\) auto auto;/.test(rule('hnp-idea-row') || css),
+    'the row template declares six cells, not an unused seventh track');
   t.assert((css.match(/\.hnp-menu-item\{/g) || []).length === 1,
     'the menu item is declared once');
   // The filter row's three controls each carry a glyph: the wrappers own the
@@ -1977,7 +1979,7 @@ tester.group('every row says where it came from, what it stocks and what is pick
     'the accessible name carries the picked count');
 });
 
-tester.group('an empty shelf turns the pantry chip into a shopping line', (t) => {
+tester.group('an empty shelf states the shopping line without a chip', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -1988,22 +1990,26 @@ tester.group('an empty shelf turns the pantry chip into a shopping line', (t) =>
     },
   });
   const html = api.getContent();
-  // Two ingredient lines, nothing on the shelf.
-  t.assert(/class="hnp-idea-pantry is-short"[^>]*>2 to buy</.test(html),
+  // Two ingredient lines, nothing on the shelf. The count rides the row's 🛒
+  // badge (`title`) and the row button's accessible name — the chip that used to
+  // repeat it on the facts line is gone (user request: "remove the '4 to buy'").
+  t.assert(/class="hnp-idea-cart" title="2 to buy"/.test(html),
     'a meal with nothing in stock states how many lines to buy');
+  t.assert(html.indexOf('hnp-idea-pantry') === -1,
+    'and says it without a chip on the row');
   t.assert(html.indexOf('All in your cupboard') === -1, 'and claims nothing is ready');
 });
 
 /**
- * The pantry chip is a FACT, not a door (user request: "remove [the] button").
+ * The plan row states the count and never offers a jump into Shopping.
  *
- * It was a shortcut into the Shopping tab, sitting on the row's facts line — a
- * control that left for another stage beside the controls that choose the meal.
- * The count is still stated (a row must say how much of it is missing), but it
- * is plain text at every row and in every state: no jump data attribute, no
- * button, and no handler left behind for one.
+ * The chip that used to carry the count was a shortcut into the Shopping tab,
+ * then plain text, and is now gone from the ROW altogether (user request: "remove
+ * the '4 to buy'"). The count survives twice — the 🛒 badge's `title` and the row
+ * button's accessible name — so nothing is lost but a pill, and no jump data
+ * attribute, button or handler is left behind for one.
  */
-tester.group('the pantry chip states the count and never jumps tabs', (t) => {
+tester.group('the plan row states the count and never jumps tabs', (t) => {
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
   const { api } = loadPanel({
@@ -2011,8 +2017,10 @@ tester.group('the pantry chip states the count and never jumps tabs', (t) => {
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const html = api.getContent();
-  t.assert(/<span class="hnp-idea-pantry is-short">2 to buy<\/span>/.test(html),
-    'the row states how many lines it still needs, as plain text');
+  t.assert(/aria-label="[^"]*2 to buy/.test(html),
+    'the row states how many lines it still needs in its accessible name');
+  t.assert(html.indexOf('hnp-idea-pantry') === -1,
+    'and carries no chip for it — the count is not a pill on the row');
   t.assert(html.indexOf('data-hnp-shop-jump') === -1 && html.indexOf('Open the shopping list') === -1,
     'and offers no jump control into the Shopping tab');
 
@@ -5287,8 +5295,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and no row carries trait chips');
     t.assert(lightRow.indexOf('Ultra light') === -1 && lightRow.indexOf('Quick energy') === -1,
       'in words either \u2014 the row is silent about both, not just unlabelled');
-    t.assert(lightRow.indexOf('hnp-idea-amt') !== -1 && lightRow.indexOf('hnp-idea-pantry') !== -1
-      && lightRow.indexOf('hnp-fit') !== -1,
+    t.assert(lightRow.indexOf('hnp-idea-amt') !== -1 && lightRow.indexOf('hnp-fit') !== -1,
       'while the facts a chooser reads at a glance stay on the row');
 
     // …and the kcal/servings line is actually STYLED (user report: "the kcal
