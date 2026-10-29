@@ -486,13 +486,44 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (!base) return 0;
       var planNames = gearPackPlanRowNames() || [];
       var removed = 0;
+      var seen = {};
+      var dropRow = function (raw) {
+        var name = String(raw || '');
+        if (!name || seen[_normGearName(name)]) return;
+        seen[_normGearName(name)] = true;
+        try {
+          if (gearPackChecklistMutation('remove', { name: name })) removed++;
+        } catch (_) { /* one bad row must not abandon the rest */ }
+      };
       for (var i = 0; i < planNames.length; i++) {
         var pn = String(planNames[i] || '');
         if (!pn) continue;
         if (_normGearName(pn).indexOf(base) !== 0) continue;
-        try {
-          if (gearPackChecklistMutation('remove', { name: pn })) removed++;
-        } catch (_) { /* one bad row must not abandon the rest */ }
+        dropRow(pn);
+      }
+      // …AND the entry that survived without authorship. A rations row written
+      // before `td_gear_plan_rows` existed is not in that list, so the loop
+      // above left it on the checklist while nothing drew it — which the footer
+      // then counted (user report: "it is again showing 4 elements. when I have
+      // in fact 3 … did you remove the Food rations row for everywhere?").
+      // OWNED gear is exempt: a closet item the user named "Food Rations" is
+      // their own row, not the plan's aggregate.
+      var owned = {};
+      try {
+        var ownList = _getOwnedClosetItems() || [];
+        for (var oi = 0; oi < ownList.length; oi++) {
+          var ok = _normGearName(ownList[oi] && (ownList[oi].name || ownList[oi].item));
+          if (ok) owned[ok] = true;
+        }
+      } catch (_) { owned = {}; }
+      var live = {};
+      try { live = _getPackedState() || {}; } catch (_) { live = {}; }
+      for (var lk in live) {
+        if (!Object.prototype.hasOwnProperty.call(live, lk)) continue;
+        var ln = _normGearName(lk);
+        if (!ln || ln.indexOf(base) !== 0) continue;
+        if (owned[ln]) continue;
+        dropRow(lk);
       }
       return removed;
     } catch (_) { return 0; }

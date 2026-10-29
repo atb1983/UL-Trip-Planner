@@ -17921,6 +17921,26 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const after = JSON.parse(stale.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
     t.assert(after['Food Rations 0.10kg'] === undefined,
       'and it is taken OFF the checklist, not merely hidden (got ' + JSON.stringify(after) + ')');
+
+    // …and the entry that never got an authorship record. A rations row written
+    // before `td_gear_plan_rows` existed is in NEITHER list the prune used to
+    // scan, so it stayed on the checklist while nothing drew it — and the footer
+    // counted it back in (user report: "it is again showing 4 elements. when I
+    // have in fact 3 … did you remove the Food rations row for everywhere?").
+    const orphan = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Food Rations 0.10kg': true, 'Water Carry 1.0L': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), orphan.sandbox);
+    orphan.sandbox.window.MealLibrary = { getSelection() { return { oats: 1 }; } };
+    const orphanSlot = buildMockSlot();
+    orphan.sandbox.window.mountGearPackWidget(orphanSlot);
+    const orphanAfter = JSON.parse(orphan.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
+    t.assert(orphanAfter['Food Rations 0.10kg'] === undefined,
+      'a rations entry with NO authorship row is removed too (got ' + JSON.stringify(orphanAfter) + ')');
+    t.assert(orphanAfter['Water Carry 1.0L'] === true,
+      'while the water row the plan still asks for stays packed');
   });
 
   await tester.group('a bulk pack stores the SAME meal row its own button stores', (t) => {
