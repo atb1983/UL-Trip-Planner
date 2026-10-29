@@ -662,6 +662,49 @@ async function runTests() {
       'malformed mode/checklist falls back to AUTO + empty map, never to a false claim of being packed');
   });
 
+  // A SUPERSEDED AGGREGATE FOOD ROW IS NOT COUNTED BACK IN (user report: "it is
+  // again showing 4 elements. when I have in fact 3"). The mount stops deriving
+  // Food Rations once the plan's meals carry the day, but the ENTRY the plan
+  // wrote earlier is still in the checklist — and the present-keys pass pushed
+  // any entry the universe no longer lists back into the total. The count has to
+  // recognise the row, in every surface that reads it, or the footer keeps
+  // describing a row nothing draws.
+  await tester.group('a Food Rations entry the plan\u2019s meals superseded is not counted back in', (t) => {
+    const seed = () => ({
+      'td_gear_checklist': JSON.stringify({
+        'Water Carry 1.0L': true, 'Food Rations 0.10kg': true, 'Electrolyte Tabs x2': true,
+      }),
+    });
+
+    // No picks: the aggregate row is a real row and must count.
+    const noPicks = buildCore({ storage: seed() });
+    noPicks.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Food Rations 0.10kg', 'Electrolyte Tabs x2']);
+    t.assert(noPicks.api.gearPackChecklistProgress().total === 3,
+      'with no meal picks the aggregate row counts (got '
+        + JSON.stringify(noPicks.api.gearPackChecklistProgress()) + ')');
+
+    // Meals picked: the mount no longer draws it, so neither may the count.
+    const picked = buildCore({ storage: seed() });
+    picked.sandbox.window.MealLibrary = { getSelection() { return { oats: 1 }; } };
+    picked.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Electrolyte Tabs x2']);
+    const prog = picked.api.gearPackChecklistProgress();
+    t.assert(prog.total === 2 && prog.packed === 2,
+      'once the plan has meals, the stale rations entry is not counted (got ' + JSON.stringify(prog) + ')');
+
+    // OWNED gear is the user's own list: their own "Food Rations" row stays.
+    const owned = buildCore({
+      storage: Object.assign(seed(), {
+        'td_gear_checklist': JSON.stringify({ 'Food Rations 0.10kg': true }),
+        'td_gear_closet': JSON.stringify([{ name: 'Food Rations 0.10kg', category: 'Cook & Hydration', weight: 100 }]),
+      }),
+    });
+    owned.sandbox.window.MealLibrary = { getSelection() { return { oats: 1 }; } };
+    owned.api._setRenderedSubjectRows(['Food Rations 0.10kg']);
+    t.assert(owned.api.gearPackChecklistProgress().total === 1,
+      'a row the user OWNS is never suppressed (got '
+        + JSON.stringify(owned.api.gearPackChecklistProgress()) + ')');
+  });
+
   await tester.group('gearPackChecklistProgress: packed / OVER THE PACK LIST', (t) => {
     // The pair describes the trip's own items — the SAME union the pack list
     // renders (plan → closet → ghosts) plus any checklist entry — so the

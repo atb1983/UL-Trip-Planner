@@ -298,6 +298,103 @@
   // so it IS part of the user's list. The published extras are unioned in too —
   // they are a subset of the published subject, so they dedupe away, and they
   // remain the whole story for a caller that has extras but no subject yet.
+  // ── The aggregate FOOD row is SUPERSEDED once the plan picks meals ──────
+  //
+  // The pack derives Water Carry / Food Rations / Electrolyte Tabs, and the
+  // mount stops deriving Food Rations the moment the plan's own meals carry the
+  // day (user: "remove this, we have individual meals so it is not needed"). The
+  // ENTRY the plan wrote earlier survives in the checklist, though — and the
+  // present-keys pass below pushed any entry the universe no longer lists back
+  // into the count, so the footer read "4 of 4 packed" over a list that drew 3
+  // (user report: "it is again showing 4 elements. when I have in fact 3").
+  //
+  // So the count has to recognise the row too. Three narrow conditions keep
+  // this from touching anything else: the name is the aggregate's (localized
+  // base OR the English one, because a row may have been written under another
+  // locale), the plan really has meal picks, and the row is NOT owned closet
+  // gear — a user's own item that happens to be called "Food Rations" is their
+  // list, not the plan's aggregate.
+  function _foodRationBases() {
+    // The literal is NORMALIZED like every name it is compared against: the
+    // normalizer is the pack's own (`_normGearName`), so a hand-written
+    // lowercase string is not a reliable base ('Food Rations 0.10kg' normalizes
+    // to the same shape the stored keys do, spacing and all).
+    var out = [];
+    try { var enBase = _normGearName('Food Rations'); if (enBase) out.push(enBase); } catch (_) { /* no normalizer */ }
+    if (!out.length) out.push('food rations');
+    try {
+      var t = (typeof window !== 'undefined') ? window.globalT : null;
+      if (typeof t === 'function') {
+        var v = t('widget.gearPack.foodRations');
+        var n = v ? _normGearName(v) : '';
+        if (n && out.indexOf(n) === -1) out.push(n);
+      }
+    } catch (_) { /* no i18n seam → the English base alone */ }
+    return out;
+  }
+
+  /** Does the meal planner hold ANY pick for this trip? Read from the STORE:
+   *  authorship (`td_gear_plan_rows`) is not a complete record — a pick made
+   *  before that key existed wrote none, which is how a 0.10 kg rations row
+   *  survived beside a full day of meals. */
+  function _planHasMealPicks() {
+    try {
+      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+      if (!M || typeof M.getSelection !== 'function') return false;
+      var keys = [''];
+      try { if (typeof window.tdDraftKey === 'function') keys.push(String(window.tdDraftKey() || '')); } catch (_) { /* no draft key */ }
+      try { if (typeof M.mealTripKey === 'function') keys.push(String(M.mealTripKey() || '')); } catch (_) { /* no trip key */ }
+      try {
+        if (typeof M.surfaceTripKey === 'function') {
+          var draft = null;
+          try { if (typeof window.tdReadCreatedDraft === 'function') draft = window.tdReadCreatedDraft(); } catch (_) { draft = null; }
+          keys.push(String(M.surfaceTripKey(draft || {}) || ''));
+        }
+      } catch (_) { /* no surface key */ }
+      for (var k = 0; k < keys.length; k++) {
+        var sel = null;
+        try { sel = M.getSelection(keys[k]) || {}; } catch (_) { sel = null; }
+        if (!sel || typeof sel !== 'object') continue;
+        for (var id in sel) {
+          if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+          if (Number(sel[id]) > 0) return true;
+        }
+      }
+    } catch (_) { return false; }
+    return false;
+  }
+
+  /** Is this checklist/ghost name the plan's aggregate Food Rations row, in a
+   *  state where the plan's meals have taken its job? */
+  function _isSupersededFoodRow(name, ctx) {
+    try {
+      var n = _normGearName(name);
+      if (!n) return false;
+      var c = ctx || {};
+      var bases = c.bases || _foodRationBases();
+      var hit = false;
+      for (var i = 0; i < bases.length; i++) {
+        if (bases[i] && n.indexOf(bases[i]) === 0) { hit = true; break; }
+      }
+      if (!hit) return false;
+      var hasPicks = (c.hasPicks !== undefined) ? c.hasPicks : _planHasMealPicks();
+      if (!hasPicks) return false;
+      // OWNED gear is the user's own list: a closet item called "Food Rations"
+      // must keep being counted even when the plan has meals.
+      var owned = c.owned;
+      if (!owned) {
+        owned = {};
+        var closet = _getOwnedClosetItems() || [];
+        for (var ci = 0; ci < closet.length; ci++) {
+          var ck = _normGearName(closet[ci] && (closet[ci].name || closet[ci].item));
+          if (ck) owned[ck] = true;
+        }
+        c.owned = owned;
+      }
+      return owned[n] !== true;
+    } catch (_) { return false; }
+  }
+
   function _gearUniverse(opts) {
     opts = opts || {};
     var plan = opts.planItems || _planGearItems();
@@ -336,6 +433,9 @@
     // chips, and the pack must not invent them there either (pinned in the
     // widget suite).
     var manual = _gearMode() === 'manual';
+    // ONE read of the "the plan's meals replaced the aggregate food row" verdict
+    // for this call, shared by every name tested below.
+    var supCtx = { bases: _foodRationBases(), hasPicks: _planHasMealPicks() };
     var checklist = opts.checklist || _getPackedState() || {};
     if (manual) {
       for (var mk in checklist) {
@@ -382,7 +482,11 @@
     var extra = _renderedExtraRows();
     for (i = 0; i < extra.length; i++) push(extra[i], 'rendered');
     for (var g in ghosts) {
-      if (Object.prototype.hasOwnProperty.call(ghosts, g) && ghosts[g]) push(g, 'ghost');
+      if (!Object.prototype.hasOwnProperty.call(ghosts, g) || !ghosts[g]) continue;
+      // A ghost of the superseded aggregate Food row is the same row the mount
+      // stopped drawing — see `_isSupersededFoodRow`.
+      if (_isSupersededFoodRow(g, supCtx)) continue;
+      push(g, 'ghost');
     }
     return out;
   }
@@ -1078,12 +1182,20 @@ function _ghostRow(name, entry) {
       if (e.source === 'ghost' && explicitlyUnpacked[e.key] !== true) packed++;
     }
     var total = universe.length;
+    // ONE read of the "the plan's meals replaced the aggregate food row" verdict
+    // for this call, shared by every name tested below (see
+    // `_isSupersededFoodRow`).
+    var supCtx = { bases: _foodRationBases(), hasPicks: _planHasMealPicks() };
     // Checklist entries the universe no longer lists (a removed recommendation,
     // a stale ghost) still count as the trip's own rows — they are in the
     // checklist the user ticks, so dropping them would make a packed row
     // invisible to its own count.
     for (var k in presentKeys) {
       if (!Object.prototype.hasOwnProperty.call(presentKeys, k)) continue;
+      // …and a superseded aggregate Food row is NOT such an entry: the plan's
+      // meals took its job, so counting it back in is how the footer read
+      // "4 of 4 packed" over a list that drew 3 (user report).
+      if (_isSupersededFoodRow(k, supCtx)) continue;
       if (!_universeHas(universe, k)) {
         universe.push({ key: k, name: k, source: 'checklist' });
         total++;
