@@ -740,12 +740,21 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot consumable"></span> Consumables Food/Water</span><span class="gw-wbar-val">' + consWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill consumable" style="width:' + consPct + '%;"></div></div></div>' +
       '</div>' +
 
-      // Unified Packing Progress & Confirm Card
+      // Unified Packing Progress & Confirm Card.
+      //
+      // Its SHAPE mirrors the gear pack checklist's footer (user request: "both
+      // are similar and it is ok that they got their own components but the
+      // layout should be similar … the gear pack checklist footer wins"): one
+      // STATE line (the sentence + the bar) and one ACTIONS line (the bulk pair,
+      // the viewer and the confirm), instead of a stacked column whose CTA was a
+      // third row of its own. The pieces keep their own classes — this card's
+      // controls are still `gw-*`, they just sit where the checklist's do.
       '<div class="gw-progress-card">' +
-        '<div class="gw-pp-top">' +
+        '<div class="gw-pp-line gw-pp-line--state">' +
           '<span class="gw-pp-status">' + progressStatus + '</span>' +
+          '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
         '</div>' +
-        '<div class="gw-pp-track"><div class="gw-pp-fill' + (emptyPack ? ' warn' : '') + '" style="width:' + pctPacked + '%;"></div></div>' +
+        '<div class="gw-pp-line gw-pp-line--acts">' +
         '<div class="gw-pp-actions' + (actionsDisabled ? ' is-disabled' : '') + '"'
           + (actionsDisabled ? ' title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
           // Order (user request): Pack All → Unpack All → Summary (last).
@@ -754,12 +763,15 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '>Unpack All ' + unpackBadge + '</button>' +
           '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '>Summary</button>' +
         '</div>' +
-        '<div class="gw-confirm-wrap">' +
-          '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
-            '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
-            '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
-          '</button>' +
-          '<div class="gw-confirm-subtext">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
+        // The CTA closes the SAME row the bulk pair sits on. Its explanation is
+        // the button's tooltip rather than a third line under the card — that is
+        // how the checklist's footer says it (`gearFootSub`), and the state line
+        // above already carries the one count this card states.
+        '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm title="' +
+          _esc(_tGw('widget.gearWeight.confirmHint', 'Locks in your checklist and unlocks Start Trip.')) + '">' +
+          '<span class="gw-confirm-ico">' + ctaIco + '</span>' +
+          '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
+        '</button>' +
         '</div>' +
       '</div>';
 
@@ -1007,6 +1019,19 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-pp-top { display:flex; align-items:center; justify-content:space-between; gap:8px; } ' +
       '.gw-pp-status { font-size:11.5px; font-weight:750; color:var(--text-primary,#f8fafc); display:flex; align-items:center; gap:6px; font-family:var(--font-display,Sora,sans-serif); } ' +
       '.gw-pp-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } ' +
+      // Two lines, each with ONE job — the checklist footer's own split: line 1
+      // answers "where is this pack" (sentence + bar), line 2 "what do I do about
+      // it" (the bulk pair, the viewer and the close-out), with the rule between
+      // them carrying the separation so the card reads as one statement with a
+      // control row under it.
+      '.gw-pp-line { display:flex; align-items:center; gap:10px; min-width:0; flex-wrap:wrap; } ' +
+      '.gw-pp-line--state .gw-pp-track { flex:1 1 90px; min-width:60px; } ' +
+      '.gw-pp-line--acts { gap:8px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.07); } ' +
+      '.gw-pp-line--acts .gw-pp-actions { flex:1 1 200px; min-width:0; } ' +
+      '.gw-pp-line--acts .gw-confirm-btn { width:auto; flex:0 0 auto; padding:8px 14px; font-size:11.5px; border-radius:8px; } ' +
+      // A phone keeps the pairing: the actions may wrap under the bar, and the
+      // CTA then takes the row's full width instead of shrinking to its label.
+      '@media (max-width:520px) { .gw-pp-line--acts .gw-confirm-btn { flex:1 1 100%; width:100%; } } ' +
       // Disabled as a unit while the checklist is empty (see actionsDisabled):
       // the buttons carry the real `disabled` attribute, so this only states
       // the state — it must not pretend to be the mechanism.
