@@ -17039,6 +17039,31 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-journal', 'AT_HERO_TEMPLATE contains journal card');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-badges', 'AT_HERO_TEMPLATE contains milestones card');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-card-export', 'AT_HERO_TEMPLATE contains export card');
+
+  // TOKEN ALIGNMENT with the H&N journey (user request: "maybe we can adapt the
+  // hnp journal style?" → adopt its tokens, not its stepper). The wrap hub stays
+  // a menu of destination cards; what it borrows is the journey's green done
+  // state and its 11px label / 9.5px meta / 11px radius geometry, so the two
+  // surfaces read as one family. Structure and classes are untouched, which is
+  // why every class-name assertion above still holds.
+  const wrapCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const doneRule = (wrapCss.match(/\.at-wrap-card\.status-done \{([\s\S]*?)\}/) || ['', ''])[1];
+  tester.assert(/rgba\(52, 211, 153, 0\.45\)/.test(doneRule)
+    && /rgba\(52, 211, 153, 0\.08\)/.test(doneRule),
+    'a DONE wrap card wears the journey\u2019s 52,211,153 green (border + wash), not a second emerald');
+  const doneBadgeRule = (wrapCss.match(/\.at-wrap-card-badge\.emerald \{([\s\S]*?)\}/) || ['', ''])[1];
+  tester.assert(/rgba\(52, 211, 153, 0\.18\)/.test(doneBadgeRule)
+    && /#a7f3d0/.test(doneBadgeRule) && /rgba\(52, 211, 153, 0\.5\)/.test(doneBadgeRule),
+    'and its \u2713 badge is the journey\u2019s done circle (same fill, border and text colour)');
+  const nameRule = (wrapCss.match(/\.at-wrap-card-name \{([\s\S]*?)\}/) || ['', ''])[1];
+  tester.assert(/font-size: 11px/.test(nameRule) && /font-weight: 800/.test(nameRule),
+    'card titles sit on the journey\u2019s 11px/800 label scale (got "' + nameRule.replace(/\s+/g, ' ').slice(0, 120) + '")');
+  const subRule = (wrapCss.match(/\.at-wrap-card-sub \{([\s\S]*?)\}/) || ['', ''])[1];
+  tester.assert(/font-size: 9\.5px/.test(subRule) && /font-weight: 700/.test(subRule),
+    'and their meta on its 9.5px/700 scale');
+  const cardRadius = (wrapCss.match(/\n  \.at-wrap-card \{([\s\S]*?)\}/) || ['', ''])[1];
+  tester.assert(/border-radius: 11px/.test(cardRadius),
+    'and the card radius matches the journey chip (11px), so the family holds at the corners too');
   tester.assert(!sandbox.window.AT_HERO_TEMPLATE.includes('at-wrap-btn-summary'),
     'AT_HERO_TEMPLATE no longer contains the removed View Full Summary button');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'at-wrap-btn-dashboard', 'AT_HERO_TEMPLATE contains dashboard return button');
