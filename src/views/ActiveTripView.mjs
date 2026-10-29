@@ -1731,14 +1731,17 @@ var AT_HERO_TEMPLATE = `
       <!-- Hydration & nutrition: BETWEEN the weather and gear rows, because
            that is the order the subjects run in — conditions, then food +
            water, then the pack. Shown while the hydrationNutrition plugin is
-           on, the trip is pre-deploy, and the plan holds NO servings yet;
-           tapping opens the hydration-and-nutrition panel, where the meals
-           are picked. -->
+           on, the trip is pre-deploy, and the plan is not CONFIRMED yet
+           (picks alone do not clear it — see atMealPlanPending); tapping opens
+           the hydration-and-nutrition panel, where the meals are picked and
+           where its CTA confirms them. The second line is written by
+           atHydrateDeployBtn from the plan's own count, so it never says
+           "nothing planned" over a picked day. -->
       <button type="button" class="hint-warn-btn predep-checks-row hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review meals &amp; hydration (optional)" data-i18n-aria-label="at.footer.hydrationAria">
         <span class="predep-checks-row-ico" aria-hidden="true">🍽️</span>
         <span class="predep-checks-row-txt">
           <span class="hydration-btn-label predep-checks-row-label">Review meals &amp; hydration (optional)</span>
-          <span class="predep-checks-row-sub" data-i18n="at.footer.checkMealsSub">Nothing planned yet — pick meals and water for the route</span>
+          <span class="predep-checks-row-sub">Nothing planned yet — pick meals and water for the route</span>
         </span>
         <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
@@ -8479,8 +8482,20 @@ function atMealPlanPickedCount() {
   } catch (_) { return 0; }
 }
 
-// Is the hydration & nutrition pill OWED: plugin on, pre-deploy, and the trip
-// has planned nothing to eat or drink yet.
+// Is the hydration & nutrition pill OWED: plugin on, pre-deploy, and the trip's
+// food + water has not been CONFIRMED yet.
+//
+// Picking meals is not confirming them (user report: "we are not showing the
+// review meals pre departure check anymore. can we show it until the user
+// confirms the meals?"). The row used to stand down the moment the plan held a
+// single serving, so a trip with a full day of meals — the state that most
+// needs a last look before departure — was the one state with no nudge at all.
+// The confirmation is the same one every other pre-departure read uses:
+// `packedComplete`, written by the H&N panel's own CTA on the meals tab
+// ("Confirm meals & gear") and by the gear checklist's Confirm — one gesture,
+// one flag, so this row and the pack row can never disagree about whether the
+// trip is confirmed. Until it is set, an empty plan AND a fully planned one are
+// both still owed the press.
 //
 // No meal store on the surface answers NO. That is not a fallback, it is the
 // contract: the pill is a comment about a plan, and a surface that does not
@@ -8491,10 +8506,11 @@ function atMealPlanPending(cs) {
   cs = cs || tdTripConfirmState || atLoadConfirmState();
   try {
     if (!cs || cs.tripState !== 'pre-deploy') return false;
+    if (cs.packedComplete) return false;
     if (!atIsPluginEnabled('hydrationNutrition')) return false;
     if (typeof window === 'undefined' || !window.MealLibrary
       || typeof window.MealLibrary.getSelection !== 'function') return false;
-    return atMealPlanPickedCount() === 0;
+    return true;
   } catch (_) { return false; }
 }
 
@@ -8872,11 +8888,27 @@ function atHydrateDeployBtn(canvas) {
       if (typeof mealLabel.textContent !== 'undefined') {
         mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review meals & hydration (optional)');
       }
+      // The plan's STATE, not a fixed sentence: the row is owed on an empty plan
+      // AND on a planned one now (picks are not a confirmation), so "Nothing
+      // planned yet" would be a lie over a full day of meals. Written here
+      // rather than bound with data-i18n for that reason — the same choice the
+      // label above makes, and the dict keys keep both halves translated.
+      var mealPicked = atMealPlanPickedCount();
+      var mealSub = (typeof mealBtn.querySelector === 'function')
+        ? mealBtn.querySelector('.predep-checks-row-sub')
+        : null;
+      if (mealSub && typeof mealSub.textContent !== 'undefined') {
+        mealSub.textContent = mealPicked > 0
+          ? _atT('at.footer.checkMealsSubReady', 'Plan picked — open the panel and confirm it')
+          : _atT('at.footer.checkMealsSub', 'Nothing planned yet — pick meals and water for the route');
+      }
       if (typeof mealBtn.setAttribute === 'function') {
         // The visible label is the short one; the accessible name says what
         // the press DOES and why the pill is here — the same shape the gear
-        // pill's aria uses.
-        var mealAria = _atT('at.footer.hydrationDetail', 'Open hydration & nutrition. No meals planned yet') +
+        // pill's aria uses, and state-aware for the same reason as the line.
+        var mealAria = (mealPicked > 0
+            ? _atT('at.footer.hydrationDetailReady', 'Open hydration & nutrition. Meals picked — confirm them')
+            : _atT('at.footer.hydrationDetail', 'Open hydration & nutrition. No meals planned yet')) +
           _atT('at.gearCaution.optionalSuffix', ' — optional');
         mealBtn.setAttribute('aria-label', mealAria);
         mealBtn.setAttribute('title', mealAria);
@@ -14293,12 +14325,24 @@ function atReviewHazards() {
   try {
     if (atMealPlanPending(cs)) {
       _hasMealRow = true;
-      items.push({
-        name: 'Hydration & nutrition not planned',
-        title: _atT('at.dialog.mealsTitle', 'Hydration & nutrition not planned'),
-        sub: _atT('at.dialog.mealsSub', 'No meals or water planned yet \u2014 optional'),
-        emoji: '\uD83C\uDF7D\uFE0F',
-      });
+      // The row names the STATE the plan is in. Picks no longer clear it (see
+      // atMealPlanPending: only a confirmation does), so a planned-but-
+      // unconfirmed day must not be described as "not planned" — the count is
+      // the plan store's own answer, the same read the footer row uses.
+      var _mealRowPicked = atMealPlanPickedCount();
+      items.push(_mealRowPicked > 0
+        ? {
+          name: 'Hydration & nutrition not confirmed',
+          title: _atT('at.dialog.mealsTitleReady', 'Hydration & nutrition not confirmed'),
+          sub: _atT('at.dialog.mealsSubReady', 'Your meals are picked \u2014 confirm them in the panel \u2014 optional'),
+          emoji: '\uD83C\uDF7D\uFE0F',
+        }
+        : {
+          name: 'Hydration & nutrition not planned',
+          title: _atT('at.dialog.mealsTitle', 'Hydration & nutrition not planned'),
+          sub: _atT('at.dialog.mealsSub', 'No meals or water planned yet \u2014 optional'),
+          emoji: '\uD83C\uDF7D\uFE0F',
+        });
     }
   } catch (_) { /* no meal store on this surface — nothing to state */ }
   // The accept label names the NEXT step: with the pack still unconfirmed
