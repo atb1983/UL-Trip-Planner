@@ -6701,9 +6701,14 @@ function _packOpenHtml() {
     // (user report: "when I select mark all packed (3) in the end it shows 4
     // packed items. why?"), so the meals the press would add are part of the
     // number it states.
+    // The picks the press would add AND the carried rows it would hand over:
+    // the strip states the list its own write produces, which is the meal plus
+    // water, tabs, the animals' rows — not the checklist alone (user report:
+    // "do we take into account the meals and the carried with the pack items?").
     var pendingMeals = _packPendingMealLabels().length;
-    total += pendingMeals;
-    remaining += pendingMeals;
+    var pendingRows = _packPendingRowLabels().length;
+    total += pendingMeals + pendingRows;
+    remaining += pendingMeals + pendingRows;
     var packed = Math.max(0, total - remaining);
     var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
     var confirmed = false;
@@ -7048,6 +7053,64 @@ function _packOpenHtml() {
       labels.push(label);
     });
     return labels;
+  }
+
+  /**
+   * The CARRIED rows the plan asks for that the checklist does not have yet.
+   *
+   * `_bulkSubjectRows` is the exact list the "Carried with the pack" section
+   * draws (the derived rows, minus the aggregate ration line the meals already
+   * cover), so this can never count a row the card does not show. User report:
+   * "do we take into account the meals and the carried with the pack items? I'm
+   * expecting in this case to be a total of 3" — one pick plus water and tabs
+   * read "0 of 1", because the strip counted the checklist alone while its own
+   * press handed three rows over.
+   */
+  function _packPendingRowLabels() {
+    var bridge = _packBridge();
+    if (!bridge || typeof bridge.hasRow !== 'function') return [];
+    var rows = _bulkSubjectRows() || [];
+    var labels = [];
+    for (var i = 0; i < rows.length; i++) {
+      var name = String((rows[i] && rows[i].name) || '');
+      if (!name || labels.indexOf(name) !== -1) continue;
+      try {
+        if (bridge.hasRow(name) === true) continue;
+      } catch (_) { continue; }
+      labels.push(name);
+    }
+    return labels;
+  }
+
+  /**
+   * Hand every carried row the checklist lacks over to it — the rows' own
+   * `addMealRow` write, one row at a time, so the bulk press and the row's 🎒
+   * store the same facts (name, weight, category, sub). Unpacked, like the row
+   * button: the press then runs the pack's bulk tick, which is what marks them
+   * packed. Returns how many rows it added.
+   */
+  function _packAllPendingRows() {
+    var bridge = _packBridge();
+    if (!bridge || typeof bridge.addMealRow !== 'function') return 0;
+    var rows = _bulkSubjectRows() || [];
+    var seen = {};
+    var added = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i] || {};
+      var name = String(row.name || '');
+      if (!name || seen[name]) continue;
+      seen[name] = true;
+      if (_packHasMeal(name)) continue;
+      try {
+        if (bridge.addMealRow({
+          name: name,
+          grams: Number(row.weight != null ? row.weight : row.wt) || 0,
+          category: row.category,
+          sub: row.sub,
+        })) added++;
+      } catch (_) { /* the pack owns the write */ }
+    }
+    return added;
   }
 
   function _packAllPickedMeals(opts) {
@@ -8910,15 +8973,20 @@ function _packOpenHtml() {
         // plan's, so MANUAL does not hold it back: MANUAL governs the automatic
         // sync, exactly as it does for the row's own button.
         var gaMeals = 0;
+        var gaRows = 0;
         if (_packBridge()) {
           try { gaMeals = _packAllPickedMeals({ packed: true }); } catch (_) { gaMeals = 0; }
+          // The CARRIED rows go with the meals: the strip counted them in
+          // "Mark all N", so the press has to hand them over too — otherwise
+          // the promise (3) and the write (1) disagree in the other direction.
+          try { gaRows = _packAllPendingRows(); } catch (_) { gaRows = 0; }
         }
         var gaSeam = _gearSeam();
         var gaRes = null;
         if (gaSeam && typeof gaSeam.packAll === 'function') {
           try { gaRes = gaSeam.packAll(); } catch (_) { gaRes = null; }
         }
-        var gaCount = Math.max(0, Number(gaRes && gaRes.count) || 0) || gaMeals;
+        var gaCount = Math.max(0, Number(gaRes && gaRes.count) || 0) || (gaMeals + gaRows);
         if (typeof window.globalShowToast === 'function') {
           // The press reports what it CHANGED: a bulk write that announces
           // nothing reads exactly like a dead button.
