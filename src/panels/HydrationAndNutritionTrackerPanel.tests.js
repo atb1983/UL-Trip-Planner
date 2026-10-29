@@ -7799,5 +7799,37 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(p.html().includes('Every step done'), 'and the guide goes back to just being finished');
   });
 
+  tester.group('the pack-sync switch is a pill inside its pill, not a box in one', (t) => {
+    // User report: the AUTO/MANUAL chip was a 5px rectangle sitting in a 999px
+    // container, so the two curves fought. One radius at two sizes now: the chip
+    // paints compact and inset by the container\u2019s padding, and the 44px thumb
+    // target comes from a transparent box instead of a 44px-tall fill.
+    const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    const ruleOf = (sel) => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return (new RegExp('(?:^|\\n)' + esc + '\\{([^}]*)\\}').exec(css) || ['', ''])[1];
+    };
+    const base = ruleOf('.hnp-pack-chip');
+    t.assert(/border-radius:999px/.test(base),
+      'the chip is a pill, the shape of the container it sits in (got ' + base + ')');
+    t.assert(!/\.hnp-pack-chip\{[^}]*border-radius:5px/.test(css),
+      'and no squared chip rule is left behind');
+
+    const pill = ruleOf('.hnp-gf-mode');
+    t.assert(/border-radius:999px/.test(pill) && /padding:4px 4px 4px 10px/.test(pill),
+      'the pill it lives in insets it on every side, so the curves are concentric (got ' + pill + ')');
+
+    const chip = ruleOf('.hnp-gf-mode .hnp-pack-chip');
+    t.assert(/border-radius:999px/.test(chip) && /min-height:28px/.test(chip),
+      'the switch paints as a small pill nested in that one (got ' + chip + ')');
+    t.assert(!/min-height:44px/.test(chip),
+      'not a 44px-tall fill that would out-round its own container');
+    const hit = ruleOf('.hnp-gf-mode .hnp-pack-chip::after');
+    t.assert(/inset:-8px -6px/.test(hit) && /content:''/.test(hit),
+      'with the 44px thumb target kept by a transparent hit box: 28 + 8 + 8 (got ' + hit + ')');
+    t.assert(/focus-visible/.test(css) && /\.hnp-gf-mode \.hnp-pack-chip:focus-visible\{outline:2px solid/.test(css),
+      'and a visible focus ring on the paint, not on the invisible box');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
