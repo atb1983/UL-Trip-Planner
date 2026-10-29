@@ -17813,6 +17813,27 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
       && html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'while the water and electrolyte rows stay — nothing else carries them');
+
+    // …and a PICK that recorded no authorship row still answers the question.
+    // A meal chosen before `td_gear_plan_rows` existed (or one the pack has not
+    // written yet) left the aggregate standing beside a full day of meals (user
+    // report: "remove this, we have individual meals so it is not needed"), so
+    // the plan's own store is read as well — not only its checklist record.
+    const picked = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), picked.sandbox);
+    picked.sandbox.window.MealLibrary = {
+      mealTripKey() { return 'trip:1'; },
+      getSelection() { return { oats: 1 }; },
+    };
+    const pickedSlot = buildMockSlot();
+    picked.sandbox.window.mountGearPackWidget(pickedSlot);
+    const pickedHtml = String(pickedSlot._innerHTML);
+    t.assert(pickedHtml.indexOf('Food Rations') === -1,
+      'a picked meal stands the aggregate row down even with no plan authorship (got '
+        + (pickedHtml.indexOf('Food Rations') === -1 ? 'none'
+          : pickedHtml.slice(pickedHtml.indexOf('Food Rations') - 160, pickedHtml.indexOf('Food Rations') + 120)) + ')');
+    t.assert(pickedHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
+      'while the water row stays — the pick is the FOOD’s answer, not the water’s');
   });
 
   await tester.group('a bulk pack stores the SAME meal row its own button stores', (t) => {
