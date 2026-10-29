@@ -6756,12 +6756,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const at = mountWith({});
     t.assert(at.html.indexOf('class="hnp-gear-foot"') !== -1,
       'the Active Trip planner carries the gear foot');
-    t.assert(at.html.indexOf('0 of 17 packed (0%)') !== -1,
-      'the status states the packable pair, not the gear universe (got '
+    // 17 packable rows PLUS the one pick the bulk press would still hand over
+    // (user report: "mark all packed (3) … in the end it shows 4 packed items"):
+    // the strip states the list the press writes, so the badge, the sentence and
+    // the write all say 18.
+    t.assert(at.html.indexOf('0 of 18 packed (0%)') !== -1,
+      'the status states the packable pair + the picks still to hand over (got '
         + (at.html.match(/hnp-gf-status[^>]*>[\s\S]{0,90}/) || [''])[0] + ')');
     t.assert(at.html.indexOf('hnp-gf-summary') === -1,
       'and no second statement of the same pair — the badges and the confirm already carry it');
-    t.assert(/data-hnp-gear-pack-all title="Mark all 17 items still to pack"/.test(at.html),
+    t.assert(/data-hnp-gear-pack-all title="Mark all 18 items still to pack"/.test(at.html),
       'the tick button names how many rows it would tick, and says it TICKS ('
         + 'the meals write beside it says \u201cadd to gear list\u201d \u2014 user report: the two read as one action twice)');
     t.assert(/data-hnp-gear-unpack-all disabled aria-disabled="true"/.test(at.html),
@@ -6772,7 +6776,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Marks your gear list ready[^"]*"[^>]*>[^]*?Confirm meals &amp; gear<\/button>/.test(at.html),
       'and on the Meals tab the confirm names the meals it also closes, without repeating the counts (got '
         + (at.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 260) + ')');
-    t.assert(at.html.indexOf('(0/17)') === -1,
+    t.assert(at.html.indexOf('(0/18)') === -1,
       'no packed/total pair survives in the CTA (the status line and the badges state it)');
     t.assert(at.html.indexOf('role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"') !== -1,
       'the bar is a real progressbar with its value on it (no colour-only state)');
@@ -6807,7 +6811,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'Confirm gear packed routes through globalFinishPacking');
 
     // 5. A packed pack can be unpacked, and a confirmed one says so.
-    const done = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true } });
+    // The pick is already ON the list here (`hasRows`), so nothing is pending and
+    // the confirmed pack states exactly its own pair.
+    const done = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, hasRows: true } });
     t.assert(/data-hnp-gear-unpack-all title="Mark all 17 packed items as unpacked"/.test(done.html),
       'a packed list offers the untick direction, with its count');
     t.assert(/data-hnp-gear-pack-all disabled/.test(done.html),
@@ -7163,7 +7169,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       set(v) { strip._html = String(v); },
     });
     api.mount(slot, { footerEl: strip });
-    t.assert(strip._html.includes('0 of 17 packed'),
+    // 17 packable rows + the one pick the bulk press would still hand over: the
+    // strip states the list its own write produces (see `_packPendingMealLabels`).
+    t.assert(strip._html.includes('0 of 18 packed'),
       'on Meals the strip measures the pack (got ' + strip._html.slice(0, 160) + ')');
     // A step is a shortcut to the same tab, focus going to the strip's button.
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'shop');
