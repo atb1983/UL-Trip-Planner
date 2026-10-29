@@ -626,51 +626,45 @@ function assert(condition, message) {
       get footHtml() { return footHtml; },
       get footWired() { return typeof footListeners.click === 'function'; },
       opened,
-      clickFoot() { if (footListeners.click) doorClick('click', footListeners.click); },
+      clickBody() { if (listeners.click) doorClick('click', listeners.click); },
       announce() { if (winListeners['td:meals-changed']) winListeners['td:meals-changed']({}); },
       cleanup() { if (typeof slot.__htfpCleanup === 'function') slot.__htfpCleanup(); },
     };
   }
 
+  // The door closes the CARD'S OWN BODY, directly under the sections it opens
+  // (user request: "move this just below the .htfp-dash-sec"). It used to be
+  // handed to the sheet's footer strip, which put it in the chrome instead of
+  // under the rows it is a door to.
   const sheet = mount();
-  assert(sheet.html.indexOf('data-htfp-meals-panel') === -1,
-    'with a sheet strip the body no longer closes with the door (no twin button)');
-  assert(sheet.footHtml.indexOf('data-htfp-meals-panel') !== -1
-    && sheet.footHtml.indexOf('Open the meal planner') !== -1,
-    'the door is painted into the strip instead');
-  // The strip is a SIBLING of the body, so the class has to be styled from the
-  // style block the card ships — a selector that only matched inside the body
-  // would leave a bare button in the footer.
+  assert(/<\/details><button type="button" class="htfp-dash-cta"/.test(sheet.html),
+    'the door renders at the end of the body, immediately after the sections (got '
+      + sheet.html.slice(-420) + ')');
+  assert(sheet.html.indexOf('Open the meal planner') !== -1,
+    'labelled for where it goes');
+  assert(sheet.footHtml === '', 'and the sheet strip is left to the shell');
+  assert(!sheet.footWired, 'with no listener bound to a strip this card does not use');
   assert(/\.htfp-dash-cta\{/.test(sheet.html),
     'the rule that paints the door still ships with the card');
-  assert(sheet.footHtml.indexOf('htfp-dash-cta') !== -1,
-    'and the strip button carries that class');
 
-  // The click contract is the SAME attribute, and the handler has to be bound to
-  // the strip: the body's delegated listener never sees a click out there.
-  assert(sheet.footWired, 'the strip is wired for the door\u2019s clicks');
-  sheet.clickFoot();
+  sheet.clickBody();
   assert(sheet.opened[0] === 'hydration-and-nutrition',
-    'a press in the strip opens the planner (got ' + JSON.stringify(sheet.opened) + ')');
+    'a press opens the planner (got ' + JSON.stringify(sheet.opened) + ')');
 
-  // A store write repaints BOTH halves: what is above the door changed, so a
-  // strip left alone would be describing the card as it was.
+  // A store write repaints the body, door included — it is part of that string.
   sheet.announce();
-  assert(sheet.html.indexOf('data-htfp-meals-panel') === -1
-    && sheet.footHtml.indexOf('data-htfp-meals-panel') !== -1,
-    'a repaint keeps the door in the strip and out of the body');
+  assert(sheet.html.indexOf('data-htfp-meals-panel') !== -1 && sheet.footHtml === '',
+    'a repaint keeps the door in the body and out of the strip');
 
-  // Teardown takes the door back: a live-looking button wired to a dead card is
-  // worse than no button, and the shell reuses ONE strip for every panel.
+  // Teardown leaves the shell's strip alone: this card never filled it.
   sheet.cleanup();
-  assert(sheet.footHtml === '', 'teardown empties the strip it filled');
-  assert(!sheet.footWired, 'and unbinds its listener');
+  assert(sheet.footHtml === '', 'teardown never writes to a strip it did not fill');
 
-  // No strip on the host (the unit harness, a pre-rendered page) → the door
-  // stays where it has always been.
+  // No strip on the host (the unit harness, a pre-rendered page) → same door,
+  // same place.
   const noStrip = mount({ foot: false });
   assert(noStrip.html.indexOf('data-htfp-meals-panel') !== -1,
-    'a host without a strip still gets the door at the end of the body');
+    'a host without a strip gets the same door in the same place');
   assert(noStrip.footHtml === '', 'and nothing is written to a strip it does not have');
 })();
 // User request: Gear Pack sync is a TWO-WAY component. The strip in the
