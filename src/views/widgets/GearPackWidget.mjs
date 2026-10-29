@@ -461,6 +461,44 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return false;
   }
 
+  /**
+   * Take the plan's AGGREGATE Food Rations row off the checklist once the plan
+   * has picked meals.
+   *
+   * The render filter in `_buildItems` only hides a row it DERIVES; a row the
+   * plan already wrote is a checklist entry (a packed placeholder, "NOT IN
+   * CLOSET"), and it kept rendering as "Food Rations 0.10kg" beside a day of
+   * individual meals (user report: "I still see this generated. remove it").
+   * The row is the plan's own, so it is removed through the ONE owner
+   * (`gearPackChecklistMutation('remove')`, which clears its ghost/worn/used
+   * entries with it) — a hand-made entry with the same name is left alone.
+   * Returns how many plan rows it removed.
+   */
+  var _pruningFoodRations = false;
+  function _prunePlanFoodRations() {
+    // A write can re-mount this widget (the pack announces its own changes), so
+    // the prune must not run inside its own run.
+    if (_pruningFoodRations) return 0;
+    _pruningFoodRations = true;
+    try {
+      if (!_planHasMealPicks()) return 0;
+      var base = _normGearName(_tGp('widget.gearPack.foodRations', 'Food Rations'));
+      if (!base) return 0;
+      var planNames = gearPackPlanRowNames() || [];
+      var removed = 0;
+      for (var i = 0; i < planNames.length; i++) {
+        var pn = String(planNames[i] || '');
+        if (!pn) continue;
+        if (_normGearName(pn).indexOf(base) !== 0) continue;
+        try {
+          if (gearPackChecklistMutation('remove', { name: pn })) removed++;
+        } catch (_) { /* one bad row must not abandon the rest */ }
+      }
+      return removed;
+    } catch (_) { return 0; }
+    finally { _pruningFoodRations = false; }
+  }
+
   function _addItemToPack(slotEl, props, name, cat, wt, seedItems, sub, opts) {
     if (!name) return;
     opts = opts || {};
@@ -3856,6 +3894,10 @@ function _gpRunPackAll(names, opts) {
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
+    // The plan's AGGREGATE Food Rations row leaves the checklist BEFORE anything
+    // is read below, so the paint cannot draw a row this mount just decided the
+    // plan no longer needs (see `_prunePlanFoodRations`).
+    _prunePlanFoodRations();
     // A closet photo can 404 after it was saved. Reveal the item's own glyph
     // rather than leaving a broken-image box on a row the user is choosing from
     // — the same contract the Gear Optimizer applies to its own item photos.

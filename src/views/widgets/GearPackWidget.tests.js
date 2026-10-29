@@ -17834,6 +17834,32 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
           : pickedHtml.slice(pickedHtml.indexOf('Food Rations') - 160, pickedHtml.indexOf('Food Rations') + 120)) + ')');
     t.assert(pickedHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
       'while the water row stays — the pick is the FOOD’s answer, not the water’s');
+
+    // A row the plan ALREADY wrote is a checklist entry, not a derived one, so
+    // hiding the derivation left it on screen (user report: "I still see this
+    // generated. remove it"). It is the plan's own row, so it is taken off the
+    // checklist through the owner — with its ghost — rather than merely hidden.
+    const stale = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Food Rations 0.10kg': true }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Food Rations 0.10kg': { cat: 'Cook & Hydration', sub: 'Food', wt: 100, src: 'plan' },
+        }),
+        'td_gear_plan_rows': JSON.stringify(['Food Rations 0.10kg', 'overnight oats & nut butter']),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), stale.sandbox);
+    stale.sandbox.window.MealLibrary = { getSelection() { return { oats: 1 }; } };
+    const staleSlot = buildMockSlot();
+    stale.sandbox.window.mountGearPackWidget(staleSlot);
+    const staleHtml = String(staleSlot._innerHTML);
+    t.assert(staleHtml.indexOf('Food Rations') === -1,
+      'a rations row the plan already wrote leaves the list too (got '
+        + (staleHtml.indexOf('Food Rations') === -1 ? 'none'
+          : staleHtml.slice(staleHtml.indexOf('Food Rations') - 160, staleHtml.indexOf('Food Rations') + 120)) + ')');
+    const after = JSON.parse(stale.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
+    t.assert(after['Food Rations 0.10kg'] === undefined,
+      'and it is taken OFF the checklist, not merely hidden (got ' + JSON.stringify(after) + ')');
   });
 
   await tester.group('a bulk pack stores the SAME meal row its own button stores', (t) => {
