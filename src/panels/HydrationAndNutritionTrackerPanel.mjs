@@ -6417,6 +6417,19 @@ function _packOpenHtml() {
         }
       }
     } catch (_) { packReady = false; }
+    // The stage counts the SAME subject the sheet foot does — the checklist PLUS
+    // the picks and the carried rows still to hand over (user report: one pick
+    // with Water Carry and Electrolyte Tabs read "Nothing to pack yet" beside a
+    // strip that promised three). A single count for the whole pack journey, so
+    // the rail and the foot cannot disagree about where the trip is.
+    if (packReady) {
+      var pendingPack = 0;
+      try {
+        pendingPack = _packPendingMealLabels().length + _packPendingRowLabels().length;
+      } catch (_) { pendingPack = 0; }
+      packTotal += pendingPack;
+      packRemaining += pendingPack;
+    }
     var logged = 0;
     var logTotal = 0;
     try {

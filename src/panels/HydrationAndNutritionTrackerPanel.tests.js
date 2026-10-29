@@ -7945,6 +7945,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(added.some((r) => r.name === 'Water Carry 0.4L' && r.grams === 400),
       'with the weights the plan computed');
     t.assert(calls.indexOf('packAll') !== -1, 'and the checklist is ticked after the rows land');
+
+    // The journey's Pack stage states the same subject: it used to read
+    // "Nothing to pack yet" over three rows the press would write, because it
+    // counted the empty checklist alone.
+    const content = api.getContent();
+    const stage = (content.match(/hnp-jstep-meta">([^<]*)<\/span>/) && content.match(/hnp-jstep-meta">([^<]*)<\/span>/g)) || [];
+    t.assert(content.includes('0 of 3 packed'),
+      'the Pack stage counts the same three rows the strip promises (got '
+        + JSON.stringify(stage) + ')');
+    t.assert(content.indexOf('Nothing to pack yet') === -1,
+      'so it no longer claims there is nothing to pack');
   });
 
   process.exit(tester.report() ? 0 : 1);
