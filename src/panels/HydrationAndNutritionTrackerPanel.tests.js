@@ -5057,6 +5057,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'which opens the gear CHECKLIST (not the closet) — got ' + JSON.stringify(opened.map((o) => o[0])));
     t.assert(opened[0][1] && opened[0][1].tool === true,
       'with the tool flag the full planner passes, so the panel opens the same way');
+    // …and with NO `noModal`: that flag is what the Active Trip router reads to
+    // demote the gear-checklist route to the side companion panel, and this
+    // press must reach the full edit modal (user request: "it should show the
+    // gear pack full modal").
+    t.assert(!(opened[0][1] && opened[0][1].noModal),
+      'and no noModal, so the route opens the pack\u2019s FULL modal rather than the side panel');
   });
 
   // ── Cooking mode: cold soak vs hot, and every row says which ───────────────
@@ -6953,7 +6959,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // The CTA carries NO counts (user request: remove the duplication) — the
     // state line above states the pair, and the two tick buttons wear the same
     // numbers on their own faces.
-    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Records your meal and water plan[^"]*"[^>]*>[^]*?Confirm meals &amp; hydration<\/button>/.test(at.html),
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Records your meal and water plan[^"]*"[^>]*>[^]*?Confirm hydration &amp; nutrition<\/button>/.test(at.html),
       'and on the Meals tab the confirm names the meals it also closes, without repeating the counts (got '
         + (at.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 260) + ')');
     t.assert(at.html.indexOf('(0/18)') === -1,
@@ -7023,19 +7029,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     //     over an unconfirmed pack must read as done — because the pack is not
     //     this button's job any more.
     const packOnly = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 0, hasRows: true } });
-    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^]*?Confirm meals &amp; hydration<\/button>/.test(packOnly.html),
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^]*?Confirm hydration &amp; nutrition<\/button>/.test(packOnly.html),
       'a confirmed PACK does not make the Meals tab claim the plan (got '
         + (packOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
     t.assert(packOnly.html.indexOf('hnp-gf-confirm is-done') === -1,
       'and the button does not read as done while the plan is unconfirmed');
     const planOnly = mountWith({ gear: { packed: 0, remaining: 17, confirmed: false, mealsConfirmed: 1, hasRows: true } });
-    t.assert(/hnp-gf-confirm is-done[^]*?Meals confirmed/.test(planOnly.html),
+    t.assert(/hnp-gf-confirm is-done[^]*?Hydration &amp; nutrition confirmed/.test(planOnly.html),
       'a confirmed PLAN reads as done on its own tab, pack or no pack (got '
         + (planOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
-    t.assert(planOnly.html.indexOf('Confirm meals &amp; hydration') === -1,
+    t.assert(planOnly.html.indexOf('Confirm hydration &amp; nutrition') === -1,
       'and stops asking for meals it already has');
     const bothConfirmed = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 1, hasRows: true } });
-    t.assert(/hnp-gf-confirm is-done[^]*?Meals confirmed/.test(bothConfirmed.html)
+    t.assert(/hnp-gf-confirm is-done[^]*?Hydration &amp; nutrition confirmed/.test(bothConfirmed.html)
       && bothConfirmed.html.indexOf('Gear packed') === -1,
       'both confirmed \u2192 the Meals tab still speaks only for the plan (got '
         + (bothConfirmed.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
