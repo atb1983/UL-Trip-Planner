@@ -1038,8 +1038,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.gearConfirmed': 'Gear packed',
     // The Meals tab's CTA confirms the PLAN only (the pack keeps its own press),
     // so its two states name the meals and nothing else.
-    'panel.hydrationNutrition.mealsConfirm': 'Confirm meals & hydration',
-    'panel.hydrationNutrition.mealsConfirmed': 'Meals confirmed',
+    // The Meals-tab CTA names the PANEL it confirms (user request: offer
+    // "Confirm hydration & nutrition" beside "Show Gear Pack").
+    'panel.hydrationNutrition.mealsConfirm': 'Confirm hydration & nutrition',
+    'panel.hydrationNutrition.mealsConfirmed': 'Hydration & nutrition confirmed',
     'panel.hydrationNutrition.mealsConfirmTitle': 'Records your meal and water plan as ready.',
     'panel.hydrationNutrition.gearFootSub': 'Marks your gear list ready and unlocks Start Trip.',
     // The trip journey: the four stages, in the order the panel is used in.
@@ -9348,8 +9350,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.footShopSummary': '{toBuy} por comprar · {owned} ya en casa',
     'panel.hydrationNutrition.footConsumeSummary': '{logged} de {total} registrados hoy',
     'panel.hydrationNutrition.gearConfirmed': 'Equipo empacado',
-    'panel.hydrationNutrition.mealsConfirm': 'Confirmar comidas e hidratación',
-    'panel.hydrationNutrition.mealsConfirmed': 'Comidas confirmadas',
+    'panel.hydrationNutrition.mealsConfirm': 'Confirmar hidratación y nutrición',
+    'panel.hydrationNutrition.mealsConfirmed': 'Hidratación y nutrición confirmadas',
     'panel.hydrationNutrition.mealsConfirmTitle': 'Marca tu plan de comidas y agua como listo.',
     'panel.hydrationNutrition.gearFootSub': 'Marca tu lista de equipo como lista y desbloquea Iniciar viaje.',
     'panel.hydrationNutrition.journeyAria': 'Flujo del viaje',

@@ -6880,12 +6880,18 @@ function _packOpenHtml() {
     // marked the gear ready and stood the pre-departure gear review down — a
     // confirmation of work nobody had done. It now writes the plan's flag alone;
     // the pack keeps its own row and the Shopping/Log tabs keep their own press.
+    //
+    // The pair the user asked for on this tab is therefore two DIFFERENT
+    // subjects, side by side: this CTA confirms the plan, and the 🎒 door beside
+    // it (`Show Gear Pack`) opens the pack's own surface — the full edit modal,
+    // because it routes through `globalShowPanel('gear-checklist')` without the
+    // `noModal` flag that would demote it to the side companion.
     var tabConfirmed = tab === 'plan' ? planConfirmed : confirmed;
     var confirmTxt;
     if (tab === 'plan') {
       confirmTxt = planConfirmed
-        ? _t('panel.hydrationNutrition.mealsConfirmed', 'Meals confirmed \u2713')
-        : _t('panel.hydrationNutrition.mealsConfirm', 'Confirm meals & hydration');
+        ? _t('panel.hydrationNutrition.mealsConfirmed', 'Hydration & nutrition confirmed \u2713')
+        : _t('panel.hydrationNutrition.mealsConfirm', 'Confirm hydration & nutrition');
     } else {
       confirmTxt = confirmed
         ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
@@ -9048,6 +9054,10 @@ function _packOpenHtml() {
         try {
           if (typeof window.globalShowPanel === 'function') {
             window.__atHeroToolOpener = openPackBtn;
+            // NO `noModal` here, deliberately: on the Active Trip that flag is
+            // what demotes the gear-checklist route to the side companion, and
+            // this press must reach the FULL edit modal (user request: "it
+            // should show the gear pack full modal").
             window.globalShowPanel('gear-checklist', { tool: true, opener: openPackBtn });
             return;
           }
