@@ -14795,6 +14795,17 @@ function globalConfirmMeals() {
   if (typeof window.globalShowToast === 'function') {
     try { window.globalShowToast('\u2713 Meals confirmed', 'Your food and water plan is ready for this trip.'); } catch (_) {}
   }
+  // Announce it on the store's own channel. `td:meals-changed` is what every
+  // plan-reading surface re-reads on (the planner's body, the hydration cards,
+  // the rail's plan badge), and the sidebar's Hydration & Nutrition tab now
+  // derives its green ✓ from this same confirmation — so the press has to say
+  // the plan changed, or the mark would wait for the next full badge refresh.
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      var mealsEvtCtor = (typeof window.CustomEvent === 'function') ? window.CustomEvent : window.Event;
+      if (typeof mealsEvtCtor === 'function') window.dispatchEvent(new mealsEvtCtor('td:meals-changed'));
+    }
+  } catch (_) { /* no event target in this host */ }
 }
 
 // Production start transition. It never auto-confirms Gear or Forecast:

@@ -4648,6 +4648,139 @@ async function runTests() {
     t.assert(tabClasses.size === 0, 'no confirm seam → no marker class at all');
   });
 
+  // ─── 24a.7. Deployed rail: the PLAN's ✓ once its CTA confirmed it ──────────
+  // User request: "mark as complete (green mark) if the user has confirmed the
+  // hydration and nutrition using the CTA". The plan's confirmation is the same
+  // fact its panel CTA writes — `mealsConfirmedCount`, the plan SIZE confirmed —
+  // so the rail compares it with the SERVINGS the plan holds now. That
+  // comparison, not a boolean, is what lets a later pick/drop/serving change
+  // take the ✓ back off with no write on the edit path and no second owner of
+  // the flag.
+  await tester.group('deployed rail: a CONFIRMED plan wears the ✓ on the Hydration & Nutrition tab', async (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    const railHtmlSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Rail.html'), 'utf8');
+
+    // ── the seam is read, not the key ───────────────────────────────────────
+    t.assert(/function _readHnpRailPlanConfirmation/.test(railMountsSrc)
+      && /function _deployedPlanRailState/.test(railMountsSrc),
+      'the plan confirmation is read and mapped by named helpers');
+    t.assert(/gearPackChecklistProgress\.confirmState/.test(railMountsSrc)
+      && !/td_active_trip_confirm_state/.test(railMountsSrc),
+      'it reads the confirm state through the published bridge — never the raw key');
+
+    // ── visible styling, both rail modes, ONE declaration ───────────────────
+    t.assert(/#shell-rail \.rail-tab\.rail-hnp-confirmed \.rail-icon-wrap,\n  #shell-rail \.rail-tab\.rail-gear-confirmed \.rail-icon-wrap \{/.test(railHtmlSrc),
+      'the confirmed tile rule serves both tabs from one declaration (compact mode)');
+    t.assert(/#shell-rail \.rail-tab\.rail-hnp-confirmed \.rail-icon-wrap::after,\n  #shell-rail \.rail-tab\.rail-gear-confirmed \.rail-icon-wrap::after \{/.test(railHtmlSrc),
+      'the ✓ corner marker is shared too (compact mode)');
+    t.assert(/sidebar-labels #shell-rail \.rail-tab\.rail-hnp-confirmed \.rail-icon-wrap > \[aria-hidden="true"\],\n  #shell\.sidebar-labels #shell-rail \.rail-tab\.rail-gear-confirmed/.test(railHtmlSrc),
+      'labels mode paints the confirmed tile for both tabs (the glyph IS the tile there)');
+
+    // ── the mapping ─────────────────────────────────────────────────────────
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis._deployedPlanRailState = _deployedPlanRailState;\n',
+      sb
+    );
+    const map = (confirm) => sb._deployedPlanRailState(confirm);
+    t.assert(map({ known: true, confirmed: true }).tabState === 'confirmed'
+      && map({ known: true, confirmed: true }).ariaLabel === 'Hydration & Nutrition \u2014 Confirmed',
+      'a confirmed plan marks the tab done AND names it, got "' + map({ known: true, confirmed: true }).ariaLabel + '"');
+    t.assert(map({ known: true, confirmed: false }).tabState === ''
+      && map({ known: true, confirmed: false }).ariaLabel === 'Hydration & Nutrition',
+      'an unconfirmed plan carries no marker and no clause — this tab has no amber nag');
+    t.assert(map({ known: false, confirmed: false }).tabState === '' && map(undefined).tabState === '',
+      'an unreadable read renders NO marker (never a false verdict)');
+    // The rail re-derives the ✓ whenever the plan is announced, not only on a
+    // full badge refresh.
+    t.assert(/addEventListener\('td:meals-changed'[\s\S]{0,400}?refreshDeployedToolStatuses\(\);/.test(railMountsSrc),
+      'the meals-changed listener re-derives the tab state');
+
+    // ── that mark actually lands on the tab button ──────────────────────────
+    const planClasses = new Set();
+    const planAttrs = {};
+    const planButton = {
+      setAttribute: (k, v) => { planAttrs[k] = v; },
+      classList: {
+        add: (c) => planClasses.add(c),
+        remove: (...cs) => cs.forEach((c) => planClasses.delete(c)),
+        contains: (c) => planClasses.has(c),
+      },
+    };
+    const doc = Object.assign(buildMockDocument(), {
+      querySelector(sel) {
+        if (sel === '.rail-tab[data-tab="hydration-and-nutrition"]') return planButton;
+        if (sel === '.rail-badge[data-badge-for="gear-checklist"]') return { textContent: '0', style: { display: 'none' } };
+        return null;
+      },
+    });
+    const sb2 = buildSandbox({ document: doc });
+    vm.runInContext(combined, sb2);
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.refreshDeployedToolStatuses = refreshDeployedToolStatuses;\n',
+      sb2
+    );
+
+    // The sandbox shell defaults to the dashboard (the simulator), so the trip
+    // surface is stated explicitly — that is the only mode the confirmation is
+    // about.
+    sb2.window.globalShellMode = { currentMode: 'deployed' };
+    let cs = { mealsConfirmedCount: 3, tripState: 'pre-deploy' };
+    let servings = { a: 2, b: 1 };
+    sb2.window.MealLibrary = { surfaceTripKey: () => 'trip:1', getSelection: () => servings };
+    sb2.window.tdReadCreatedDraft = () => ({ origin: 'Sierra' });
+    sb2.window.gearPackChecklistProgress = function () { return { packed: 0, total: 0 }; };
+    sb2.window.gearPackChecklistProgress.confirmState = () => cs;
+
+    sb2.refreshDeployedToolStatuses();
+    t.assert(planClasses.has('rail-hnp-confirmed'),
+      'a plan confirmed at the size it holds marks the tab');
+    t.assert(planAttrs['aria-label'] === 'Hydration & Nutrition \u2014 Confirmed',
+      'and the tab name says so, got "' + planAttrs['aria-label'] + '"');
+
+    // Self-invalidating: the recorded size no longer matches the picks.
+    cs = { mealsConfirmedCount: 2, tripState: 'pre-deploy' };
+    sb2.refreshDeployedToolStatuses();
+    t.assert(!planClasses.has('rail-hnp-confirmed'),
+      'a plan that changed after the confirmation loses the ✓');
+
+    // An absent size (a trip confirmed before the field existed) is NOT a match.
+    cs = { tripState: 'pre-deploy' };
+    sb2.refreshDeployedToolStatuses();
+    t.assert(!planClasses.has('rail-hnp-confirmed'),
+      'an absent confirmed size never reads as confirmed');
+
+    // Nothing planned: nothing to call ready, even if 0 was recorded.
+    cs = { mealsConfirmedCount: 0 };
+    servings = {};
+    sb2.refreshDeployedToolStatuses();
+    t.assert(!planClasses.has('rail-hnp-confirmed'),
+      'an empty plan is never marked complete');
+
+    // The dashboard is the SIMULATOR: no trip, so no confirmation to wear.
+    cs = { mealsConfirmedCount: 3 };
+    servings = { a: 2, b: 1 };
+    sb2.window.globalShellMode = { currentMode: 'dashboard' };
+    sb2.refreshDeployedToolStatuses();
+    t.assert(!planClasses.has('rail-hnp-confirmed'),
+      'the simulator has no trip to confirm — the tab stays plain there');
+    sb2.window.globalShellMode = { currentMode: 'deployed' };
+
+    // Pre-boot (bridge not published): no marker rather than a false one.
+    delete sb2.window.gearPackChecklistProgress;
+    sb2.refreshDeployedToolStatuses();
+    t.assert(!planClasses.has('rail-hnp-confirmed'), 'no confirm bridge → no marker');
+
+    // EN + ES for the clause (audit:i18n-parity is the gate; this says why).
+    const dict = (await import(pathToFileURL(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs')).href)).default;
+    t.assert(dict.en['sidebar.hnpStatus.confirmed'] === 'Confirmed'
+      && dict.es['sidebar.hnpStatus.confirmed'] === 'Confirmado',
+      'js/i18n-dict.mjs carries the plan confirmation word in EN + ES');
+  });
+
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────
   //
   // Regression test for the bug: clicking the Favourites (or any panel-
