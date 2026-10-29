@@ -3139,10 +3139,10 @@ tester.group('an owned item can be put back on the list', (t) => {
     'the pressed control clears the pantry flag (writes: ' + JSON.stringify(writes) + ')');
 });
 
-tester.group('the To buy column no longer carries a “Mark all as bought” bulk button', (t) => {
-  // User request: remove the “Mark all as bought” bulk action from the shopping
-  // list card. Each row still keeps its own “I own this” control, so the column
-  // now only ever renders the rows it holds.
+tester.group('the columns carry ONE bulk press in the head, not a bulk row', (t) => {
+  // The “Mark all as bought” ROW inside the column is gone (user request), and
+  // the bulk write lives in the HEAD as the one-tap ✓/↺ the Log tab's groups
+  // wear (user request: "in the shopping list's headers we could also add" it).
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
   store.getPantry = () => ({});
@@ -3152,12 +3152,50 @@ tester.group('the To buy column no longer carries a “Mark all as bought” bul
   });
   const shop = shopCardOf(api);
   t.assert(shop.indexOf('data-hnp-buy-all') === -1,
-    'the bulk mark-all control is gone from the card');
+    'no bulk mark-all row lives in the column body');
   t.assert(shop.indexOf('hnp-shop-col-act') === -1,
     'and the column action wrapper it lived in is gone too');
   // Still renders the To buy column itself, with its rows.
   t.assert(shop.indexOf('data-hnp-shop-col="buy"') !== -1,
     'the To buy column still exists');
+  // …and its HEAD carries the one-tap ✓, in the same control the Log tab uses.
+  t.assert(/class="hnp-shop-col-head">[\s\S]*?class="hnp-col-all" data-hnp-shop-col-all="buy"/.test(shop),
+    'the To buy head offers the column-wide ✓');
+  t.assert(shop.indexOf('data-hnp-shop-col-all="have"') === -1,
+    'and an empty “I have it” column offers nothing to put back');
+});
+
+tester.group('a column head press writes every row of that column', (t) => {
+  // One press, one pantry write per row on the OTHER side of the split, through
+  // the same store call each row's own control makes.
+  const writes = [];
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1 });
+  store.getPantry = () => ({ almonds: true });
+  store.setPantryItem = (trip, key, on) => { writes.push([key, on]); return true; };
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const press = (kind) => slot.clickHandler({
+    target: { closest: (sel) => (sel === '[data-hnp-shop-col-all]'
+      ? { getAttribute: () => kind } : null) },
+  });
+
+  press('buy');
+  t.assert(writes.length > 0 && writes.every((w) => w[1] === true),
+    'the To buy ✓ owns every item it lists (got ' + JSON.stringify(writes) + ')');
+  t.assert(writes.every((w) => w[0] !== 'almonds'),
+    'and leaves the row that is already in the cupboard alone');
+
+  writes.length = 0;
+  press('have');
+  t.assert(writes.length > 0 && writes.every((w) => w[1] === false),
+    'the I have it ↺ puts the owned rows back (got ' + JSON.stringify(writes) + ')');
+  t.assert(writes.some((w) => w[0] === 'almonds'),
+    'the owned item is one of them');
 });
 
 tester.group('a long library: one search, no cap, import/export in the toolbar', (t) => {

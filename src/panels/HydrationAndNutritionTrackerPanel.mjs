@@ -5875,16 +5875,32 @@ function _packOpenHtml() {
     // have" are two halves of one fact, and a segmented switch put one of them
     // behind a tap. Each column states its own count, so the pair is the
     // summary as well as the list.
-    function columnHtml(kind, label, ico, count, contentHtml) {
+    function columnHtml(kind, label, ico, count, contentHtml, keys, listDone) {
       // A text attribute is TEXT: the count is joined into the label first, and
       // the whole string leaves through one `_esc`.
       var ariaName = label + ' · ' + String(count);
+      // ONE PRESS FOR THE WHOLE COLUMN (user request: "in the shopping list's
+      // headers we could also add" the Log tab's ✓/↺). It is the SAME control as
+      // a consumption group's: ✓ owns everything the column still lists, ↺ puts
+      // the owned half back, and `is-all` greens it once the list itself is
+      // complete. Each press writes the pantry flag its own rows write, one key
+      // at a time, so the bulk and the single press cannot disagree.
+      var bulkLabel = kind === 'buy'
+        ? _t('panel.hydrationNutrition.shopBuyAllAria', 'Mark every item to buy as owned')
+        : _t('panel.hydrationNutrition.shopHaveAllAria', 'Put every owned item back on the list');
+      var bulkBtn = (keys && keys.length)
+        ? '<button type="button" class="hnp-col-all' + (listDone ? ' is-all' : '') + '"' +
+          ' data-hnp-shop-col-all="' + kind + '"' +
+          ' aria-label="' + _esc(bulkLabel) + '" title="' + _esc(bulkLabel) + '">' +
+          '<span aria-hidden="true">' + (kind === 'buy' ? '\u2713' : '\u21BA') + '</span></button>'
+        : '';
       return '<div class="hnp-shop-col hnp-shop-col--' + kind + '" data-hnp-shop-col="' + kind + '"' +
         ' role="group" aria-label="' + _esc(ariaName) + '">' +
         '<div class="hnp-shop-col-head">' +
           '<span class="hnp-shop-col-ico" aria-hidden="true">' + ico + '</span>' +
           '<span class="hnp-shop-col-name">' + _esc(label) + '</span>' +
           '<span class="hnp-shop-col-n">' + count + '</span>' +
+          bulkBtn +
         '</div>' +
         contentHtml +
       '</div>';
@@ -5915,8 +5931,8 @@ function _packOpenHtml() {
     // measure, one door — the card is the list itself now.
     var body =
       '<div class="hnp-shop-cols">' +
-        columnHtml('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), '🛒', buy.length, buyBody) +
-        columnHtml('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), '✅', have.length, haveBody) +
+        columnHtml('buy', _t('panel.hydrationNutrition.shopViewToBuy', 'To buy'), '🛒', buy.length, buyBody, buy, false) +
+        columnHtml('have', _t('panel.hydrationNutrition.shopViewHave', 'I have it'), '✅', have.length, haveBody, have, buy.length === 0) +
       '</div>';
     return _cardHtml('shop', _t('panel.hydrationNutrition.shopTitle', 'Shopping list'), meta, body);
   }
@@ -8881,6 +8897,33 @@ function _packOpenHtml() {
         var isOwned = ownBtn.getAttribute('aria-pressed') === 'true';
         var ownStore = _meals();
         withStore(function () { ownStore.setPantryItem(tripKey, ownKey, !isOwned); });
+        refresh();
+        return;
+      }
+      // EVERY ROW OF ONE COLUMN in one press: ✓ on "To buy" owns everything
+      // still on it, ↺ on "I have it" puts the owned half back. The shopping
+      // list's answer to the Log tab's group toggle (user request), and it
+      // writes the SAME pantry flag each row's own control writes.
+      var colAllBtn = target.closest ? target.closest('[data-hnp-shop-col-all]') : null;
+      if (colAllBtn) {
+        var colAllOwn = colAllBtn.getAttribute('data-hnp-shop-col-all') === 'buy';
+        var colAllStore = _meals();
+        if (colAllStore && typeof colAllStore.setPantryItem === 'function') {
+          var colAllItems = _shopItemsCurrent() || [];
+          var colAllPantry = {};
+          try { colAllPantry = colAllStore.getPantry(tripKey) || {}; } catch (_) { colAllPantry = {}; }
+          withStore(function () {
+            for (var ci = 0; ci < colAllItems.length; ci++) {
+              var ciItem = colAllItems[ci] || {};
+              var ciKey = ciItem.key;
+              if (!ciKey) continue;
+              // Only the rows on the OTHER side of the split: a press must not
+              // rewrite what is already in the state it asks for.
+              if ((colAllPantry[ciKey] === true) === colAllOwn) continue;
+              colAllStore.setPantryItem(tripKey, ciKey, colAllOwn);
+            }
+          });
+        }
         refresh();
         return;
       }
