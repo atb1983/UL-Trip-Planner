@@ -2348,8 +2348,26 @@
         var M = _meals();
         try { return M ? M.normalizeItemKey(line) : String(line || '').toLowerCase(); } catch (_) { return String(line || '').toLowerCase(); }
       };
+      // The block's ONE bulk press (user request): the column-wide ✓/↺ the
+      // shopping list's heads and the Log tab's groups wear, here over this
+      // meal's own lines — ✓ stocks the meal, ↺ puts all of it back on the list.
+      // The title keeps its count-free head; the button carries the state.
+      var ingOwned = 0;
+      for (var ic = 0; ic < ingredients.length; ic++) {
+        var icKey = keyOf(ingredients[ic]);
+        if (icKey && shelf[icKey]) ingOwned++;
+      }
+      var ingAllDone = ingOwned === ingredients.length;
+      var ingAllAria = ingAllDone
+        ? _t('panel.hydrationNutrition.ingAllBuyAria', 'Put every ingredient back on the shopping list')
+        : _t('panel.hydrationNutrition.ingAllOwnAria', 'Mark every ingredient as in your cupboard');
       body += '<div class="hnp-details-block"><div class="hnp-details-label">' +
-        _esc(_t('panel.hydrationNutrition.ingredients', 'What goes in')) + '</div><ul>' +
+        _esc(_t('panel.hydrationNutrition.ingredients', 'What goes in')) +
+        '<button type="button" class="hnp-col-all' + (ingAllDone ? ' is-all' : '') + '"' +
+          ' data-hnp-ing-all="' + _esc(meal.id) + '"' +
+          ' aria-label="' + _esc(ingAllAria) + '" title="' + _esc(ingAllAria) + '">' +
+          '<span aria-hidden="true">' + (ingAllDone ? '\u21BA' : '\u2713') + '</span></button>' +
+        '</div><ul>' +
         ingredients.map(function (line) {
           var key = keyOf(line);
           var have = !!key && !!shelf[key];
@@ -8880,6 +8898,38 @@ function _packOpenHtml() {
       // ONE control for "I have this": the pantry. There is no separate bought
       // state to tick against, so the row toggle and the Put back pill are the
       // same write in two directions.
+      // EVERY INGREDIENT of the meal in one press — the recipe's version of the
+      // column-wide ✓/↺ (user request: "so a meal can be stocked in one press").
+      // Direction is read from the shelf, not from a stale attribute: if every
+      // line is already in the cupboard the press puts them back, otherwise it
+      // stocks them. Each write is the one its own line makes.
+      var ingAllBtn = target.closest ? target.closest('[data-hnp-ing-all]') : null;
+      if (ingAllBtn) {
+        var ingAllMeal = _mealById(ingAllBtn.getAttribute('data-hnp-ing-all'));
+        var ingAllStore = _meals();
+        if (ingAllMeal && ingAllStore && typeof ingAllStore.setPantryItem === 'function') {
+          var ingAllLines = _mealIngredients(ingAllMeal) || [];
+          var ingAllPantry = {};
+          try { ingAllPantry = ingAllStore.getPantry(tripKey) || {}; } catch (_) { ingAllPantry = {}; }
+          var ingKeyOf = function (line) {
+            try { return ingAllStore.normalizeItemKey(line) || ''; } catch (_) { return String(line || '').toLowerCase(); }
+          };
+          var ingAllHave = ingAllLines.length > 0;
+          for (var ian = 0; ian < ingAllLines.length; ian++) {
+            var ianKey = ingKeyOf(ingAllLines[ian]);
+            if (!ianKey || ingAllPantry[ianKey] !== true) { ingAllHave = false; break; }
+          }
+          var ingAllNext = !ingAllHave;
+          withStore(function () {
+            for (var iab = 0; iab < ingAllLines.length; iab++) {
+              var iabKey = ingKeyOf(ingAllLines[iab]);
+              if (iabKey) ingAllStore.setPantryItem(tripKey, iabKey, ingAllNext);
+            }
+          });
+        }
+        refresh();
+        return;
+      }
       var ingBtn = target.closest('[data-hnp-ing-key]');
       if (ingBtn) {
         var ingKey = ingBtn.getAttribute('data-hnp-ing-key');
