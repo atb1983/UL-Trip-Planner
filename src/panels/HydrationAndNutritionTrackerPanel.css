@@ -757,7 +757,7 @@ button.hnp-idea-pantry:focus-visible{outline:2px solid var(--accent,#06b6d4);out
    the weight. */
 .hnp .hnp-row .hnp-row-wt{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:var(--text-tertiary,#64748b);font:750 9.5px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;vertical-align:1px}
 .hnp-row-sub{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:600}
-.hnp-row-acts{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.hnp-row-acts{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap}
 .hnp-btn{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.1);color:#bae6fd;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
 .hnp-btn:hover{background:rgba(56,189,248,.2)}
 .hnp-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
