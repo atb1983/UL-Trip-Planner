@@ -19757,7 +19757,7 @@ tester.group('the Travel Helper card is retired from the Active Trip canvas', fu
 // are the ones that make it a sibling rather than a fourth idea: where it sits
 // in the row, that it is amber + optional on all three carriers, that it stands
 // down for the same reasons (plugin off, live trip, acknowledged-hazard row),
-// and that a planned trip stops being nudged at all.
+// and that a CONFIRMED plan — not merely a picked one — is what stops the nudge.
 tester.group('the footer nudges hydration & nutrition between the weather and gear pills', function () {
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
 
@@ -19832,7 +19832,7 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
       crew: 'solo', durationDays: 1, created: true, tripId: 'at-meal-pill',
     }));
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-      weatherConfirmed: !!opts.wxConfirmed, packedComplete: false,
+      weatherConfirmed: !!opts.wxConfirmed, packedComplete: !!opts.packed,
       hazardsAcknowledged: false, tripState: opts.tripState || 'pre-deploy',
     }));
     if (opts.pluginOff) w.localStorage.setItem('plugin_hydrationNutrition', 'false');
@@ -19871,10 +19871,30 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(s1._els.deploy.style.display === '',
     'the pill never displaces the green START TRIP button — it is optional, like its two siblings');
 
-  // 3. One serving on the plan is a plan: the nudge stops.
+  // 3. A PICK is not a CONFIRMATION (user report: "we are not showing the
+  //    review meals pre departure check anymore. can we show it until the user
+  //    confirms the meals?"). The row used to stand down on the first serving,
+  //    so a fully planned trip — the one that most needs a last look before
+  //    departure — got no nudge at all. It now stands down only once the trip
+  //    is confirmed, the `packedComplete` flag the H&N panel's own "Confirm
+  //    meals & gear" CTA writes.
   const s2 = run({ picks: { u_oats: 1 } });
-  tester.assert(s2._els.meal.style.display === 'none' && s2._els.meal._hidden === true,
-    'a planned trip is not nudged (got display "' + s2._els.meal.style.display + '")');
+  tester.assert(s2._els.meal.style.display === '' && s2._els.meal._hidden === false,
+    'a picked-but-unconfirmed plan is still nudged (got display "' + s2._els.meal.style.display + '")');
+  const sub2 = (s2._els.meal._subs['.predep-checks-row-sub'] || {}).textContent || '';
+  tester.assert(/Plan picked/.test(sub2),
+    'and its second line says what is left to do instead of "nothing planned yet" (got "' + sub2 + '")');
+  tester.assert(String(s2._els.meal._attrs['aria-label']).indexOf('Meals picked') !== -1,
+    'the accessible name carries that state too (got "' + s2._els.meal._attrs['aria-label'] + '")');
+
+  // 3b. Confirmed → the press is done and the row stands down, plan or no plan:
+  //     the flag is the whole question, exactly as it is for the pack row.
+  const s2b = run({ picks: { u_oats: 1 }, packed: true });
+  tester.assert(s2b._els.meal.style.display === 'none' && s2b._els.meal._hidden === true,
+    'a CONFIRMED plan is not nudged (got display "' + s2b._els.meal.style.display + '")');
+  const s2c = run({ packed: true });
+  tester.assert(s2c._els.meal.style.display === 'none',
+    'confirming an empty plan closes the row too — confirmation, not servings, is the question');
 
   // 4. Live trip → no pre-deploy nudge (the panel is still one click away).
   const s3 = run({ tripState: 'active' });
@@ -19977,7 +19997,7 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
       crew: 'solo', durationDays: 1, created: true, tripId: 'at-dialog-order',
     }));
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-      weatherConfirmed: true, packedComplete: false, hazardsAcknowledged: true,
+      weatherConfirmed: true, packedComplete: !!opts.packed, hazardsAcknowledged: true,
       tripState: opts.tripState || 'pre-deploy',
     }));
     if (opts.pluginOff) w.localStorage.setItem('plugin_hydrationNutrition', 'false');
@@ -20016,18 +20036,32 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
   tester.assert(opened === 'hydration-and-nutrition',
     'Acknowledge & Review Meals opens the hydration-and-nutrition panel (got ' + opened + ')');
 
-  // 3. A planned trip keeps the gear behaviour it had: no meal row, and the
-  //    gear label/route come back.
+  // 3. PICKING is not CONFIRMING (user report: "show it until the user confirms
+  //    the meals"): a planned-but-unconfirmed day keeps the row, and the row
+  //    says "not confirmed" rather than "not planned" — the old wording would
+  //    be a lie over a full day of meals.
   const d2 = open({ picks: { u_oats: 2 } });
   const titles2 = (d2.items || []).map(function (it) { return it && it.title; });
   tester.assert(titles2.indexOf('Hydration & nutrition not planned') === -1,
     'a planned trip is not listed as unplanned');
-  tester.assert(titles2[0] === 'Gear pack not confirmed', 'the pack is the first row then');
-  tester.assert(d2.confirmLabel === 'Acknowledge & Review Gear',
-    'and the review label is back to Review Gear (got "' + d2.confirmLabel + '")');
+  tester.assert(titles2[0] === 'Hydration & nutrition not confirmed',
+    'it is listed as UNCONFIRMED instead, still ahead of the pack (got ' + JSON.stringify(titles2) + ')');
+  tester.assert(titles2[1] === 'Gear pack not confirmed', 'and the pack follows it');
+  tester.assert(d2.confirmLabel === 'Acknowledge & Review Meals',
+    'so the review label still names the meals (got "' + d2.confirmLabel + '")');
   opened = null;
   d2.onConfirm();
-  tester.assert(opened === 'gear-checklist', 'which opens the gear checklist (got ' + opened + ')');
+  tester.assert(opened === 'hydration-and-nutrition', 'which opens the meal planner (got ' + opened + ')');
+
+  // 3b. CONFIRMED → neither row is owed, so the review has nothing to point at
+  //     and the plain acknowledge comes back.
+  const d2b = open({ picks: { u_oats: 2 }, packed: true });
+  const titles2b = (d2b.items || []).map(function (it) { return it && it.title; });
+  tester.assert(titles2b.indexOf('Hydration & nutrition not confirmed') === -1
+    && titles2b.indexOf('Hydration & nutrition not planned') === -1,
+    'a confirmed trip carries no meal row (got ' + JSON.stringify(titles2b) + ')');
+  tester.assert(d2b.confirmLabel === 'Acknowledge & Continue',
+    'and the accept action is the plain acknowledge (got "' + d2b.confirmLabel + '")');
 
   // 4. Plugin off → no meal row at all, even with an empty plan.
   const d3 = open({ pluginOff: true });
@@ -20088,7 +20122,11 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   //    (user request: "acknowledge and continue should be green") and the start
   //    is the neutral extra beside it. The dialog closes from its ✕, so it asks
   //    for no Cancel button in the row.
-  const d1 = open({});
+  //
+  //    The pack is left UNCONFIRMED: a fully confirmed trip has no review row at
+  //    all any more (meals clear on confirmation, not on a pick), so an accept
+  //    that "reviews" something needs one still owed.
+  const d1 = open({ packedComplete: false });
   tester.assert(/^Acknowledge & Review/.test(String(d1.confirmLabel)),
     'a caution-only review leads with its accept action (got "' + d1.confirmLabel + '")');
   tester.assertEq(d1.confirmTone, 'positive',
@@ -20102,7 +20140,7 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
 
   // 2. A SERIOUS (HIGH) hazard flips the order back: going anyway is the bold
   //    statement, so it takes the success ramp and the review rides beside it.
-  const dHigh = open({}, true);
+  const dHigh = open({ packedComplete: false }, true);
   tester.assert(dHigh && dHigh.type === 'danger',
     'the serious fixture really is the red dialog (got ' + JSON.stringify(dHigh && dHigh.type) + ')');
   tester.assertEq(dHigh.confirmLabel, 'Start trip anyway',

@@ -2641,6 +2641,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.dialog.startAnyway': 'Start trip anyway',
     'at.dialog.mealsTitle': 'Hydration & nutrition not planned',
     'at.dialog.mealsSub': 'No meals or water planned yet \u2014 optional',
+    // The same row once the plan HOLDS picks: picking meals is not confirming
+    // them, so the row stays and says what is actually owed.
+    'at.dialog.mealsTitleReady': 'Hydration & nutrition not confirmed',
+    'at.dialog.mealsSubReady': 'Your meals are picked \u2014 confirm them in the panel \u2014 optional',
     'at.score.dialog.toast': 'Review serious hazards before starting.',
     'at.score.dialog.toastMild': 'Review hazards before starting.',
     'at.finish.title': 'Finish this trip?',
@@ -7277,6 +7281,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.footer.gearAria': 'Review the gear pack (optional)',
     'at.footer.hydrationAria': 'Review meals & hydration (optional)',
     'at.footer.hydrationDetail': 'Open hydration & nutrition. No meals planned yet',
+    // The same row once the plan HOLDS picks: the press is now a confirmation,
+    // so the accessible name has to say that instead of "no meals planned".
+    'at.footer.hydrationDetailReady': 'Open hydration & nutrition. Meals picked — confirm them',
     // Pre-departure checks cluster: ONE chip for the three optional footer
     // reviews, with its list inline beneath the footer row. `checksAriaOpen`
     // is the name atHydrateDeployBtn writes while the chip is on screen — it
@@ -7293,6 +7300,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.footer.checksNote': 'Optional reviews — they never block your start.',
     'at.footer.checkWarnSub': 'See what the forecast flags on this route',
     'at.footer.checkMealsSub': 'Nothing planned yet — pick meals and water for the route',
+    'at.footer.checkMealsSubReady': 'Plan picked — open the panel and confirm it',
     'at.footer.checkGearSub': 'Open the checklist to pack and confirm it',
     'at.cta.continueSetup': 'Continue trip setup',
     'at.hero.overview': 'Trip overview',
@@ -10779,6 +10787,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.dialog.startAnyway': 'Iniciar viaje igualmente',
     'at.dialog.mealsTitle': 'Hidratación y nutrición sin planificar',
     'at.dialog.mealsSub': 'Todavía no hay comidas ni agua planificadas \u2014 opcional',
+    'at.dialog.mealsTitleReady': 'Hidratación y nutrición sin confirmar',
+    'at.dialog.mealsSubReady': 'Tus comidas están elegidas \u2014 confírmalas en el panel \u2014 opcional',
     'at.score.dialog.toast': 'Revisa los peligros graves antes de empezar.',
     'at.score.dialog.toastMild': 'Revisa los peligros antes de empezar.',
     'at.finish.title': '¿Finalizar este viaje?',
@@ -14919,6 +14929,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.footer.gearAria': 'Revisa el equipo (opcional)',
     'at.footer.hydrationAria': 'Revisa comidas e hidratación (opcional)',
     'at.footer.hydrationDetail': 'Abre hidratación y nutrición. Todavía no hay comidas planificadas',
+    'at.footer.hydrationDetailReady': 'Abre hidratación y nutrición. Comidas elegidas — confírmalas',
     'at.footer.checks': 'Comprobaciones antes de salir',
     'at.footer.checksAria': 'Comprobaciones antes de salir (revisiones opcionales)',
     'at.footer.checksAriaOpen': 'Comprobaciones antes de salir — {n} revisiones opcionales pendientes',
@@ -14931,6 +14942,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.footer.checksNote': 'Revisiones opcionales — nunca bloquean tu salida.',
     'at.footer.checkWarnSub': 'Mira qué señala el pronóstico en esta ruta',
     'at.footer.checkMealsSub': 'Aún no hay nada — elige comidas y agua para la ruta',
+    'at.footer.checkMealsSubReady': 'Plan elegido — abre el panel y confírmalo',
     'at.footer.checkGearSub': 'Abre la lista para preparar y confirmar el equipo',
     'at.cta.continueSetup': 'Continuar con la preparación',
     'at.hero.overview': 'Resumen del viaje',
