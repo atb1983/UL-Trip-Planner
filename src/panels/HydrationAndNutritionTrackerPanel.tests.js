@@ -6875,7 +6875,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       };
       seam.packAll = function () { calls.push('packAll'); return { count: 17 }; };
       seam.unpackAll = function () { calls.push('unpackAll'); return { changed: true }; };
-      seam.confirmState = function () { return { packedComplete: opts.confirmed === true }; };
+      // The trip's confirm state, as the Active Trip publishes it. `mealsConfirmed`
+      // defaults to "the plan was confirmed at the size it has" whenever the
+      // fixture calls the pack confirmed, so the older fixtures keep describing a
+      // trip that is simply done; passing it explicitly describes one where only
+      // ONE half is confirmed — the independence the CTA now states.
+      seam.confirmState = function () {
+        const out = { packedComplete: opts.confirmed === true };
+        const mealsAt = opts.mealsConfirmed === undefined
+          ? (opts.confirmed === true ? 1 : undefined)
+          : opts.mealsConfirmed;
+        if (mealsAt !== undefined) out.mealsConfirmedCount = mealsAt;
+        return out;
+      };
       // The MEAL half of the same bridge: the bulk press puts the picks on the
       // list through it, so the group can see what it was asked to write.
       seam.hasRow = function () { return opts.hasRows === true; };
@@ -7006,6 +7018,30 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     clickAttr(done.slot, '[data-hnp-gear-unpack-all]', 'data-hnp-gear-unpack-all', '');
     t.assert(done.calls.indexOf('unpackAll') !== -1,
       'Unpack All calls the pack\u2019s `unpackAll` seam (one list, both directions)');
+
+    // 5b. The CTA states the TAB's own confirmation (user request: "show the
+    //     confirmed state in the CTA per tab so Meals reads as confirmed
+    //     independently of gear"). Meals and the pack are two flags now, so a
+    //     pack-only confirm must not make the Meals tab claim the plan, and a
+    //     confirmed plan over an unconfirmed pack still reports the plan as done.
+    const packOnly = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 0, hasRows: true } });
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^]*?Confirm meals &amp; gear<\/button>/.test(packOnly.html),
+      'a confirmed PACK does not make the Meals tab claim the plan (got '
+        + (packOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
+    t.assert(packOnly.html.indexOf('hnp-gf-confirm is-done') === -1,
+      'and the button does not read as done while the plan is unconfirmed');
+    const planOnly = mountWith({ gear: { packed: 0, remaining: 17, confirmed: false, mealsConfirmed: 1, hasRows: true } });
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^]*?Confirm gear packed<\/button>/.test(planOnly.html),
+      'a confirmed PLAN over an unconfirmed pack names only what is left (got '
+        + (planOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
+    t.assert(planOnly.html.indexOf('Confirm meals &amp; gear') === -1,
+      'and stops asking for meals it already has');
+    t.assert(planOnly.html.indexOf('hnp-gf-confirm is-done') === -1,
+      'while still not reading as done');
+    const bothConfirmed = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 1, hasRows: true } });
+    t.assert(/hnp-gf-confirm is-done[^]*?Meals &amp; gear confirmed/.test(bothConfirmed.html),
+      'both confirmed \u2192 the Meals tab states both halves in one honest line (got '
+        + (bothConfirmed.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
 
     // 6. No pack PROGRESS on the page → no progress, no bulk writes, no confirm
     //    (they all read that seam, and a row of dead controls is worse than no

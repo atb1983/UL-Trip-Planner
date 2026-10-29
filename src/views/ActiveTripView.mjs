@@ -8527,6 +8527,12 @@ function atMealPlanPending(cs) {
     // plan-edit path and no second owner of the state. An absent count (a trip
     // confirmed before this field existed, a fresh trip) never equals a count,
     // so those reviews stay owed.
+    //
+    // The size is the SERVINGS of the picks and nothing else. Shopping's "I
+    // have it" ticks live in the store's separate `pantry` map (`setPantryItem`)
+    // and a hand-added list line in `extras`, so stocking an ingredient — or
+    // owning the whole list — can never re-open a confirmed plan. Only a change
+    // to WHAT the trip eats or HOW MUCH does.
     return Number(cs.mealsConfirmedCount) !== atMealPlanPickedCount();
   } catch (_) { return false; }
 }

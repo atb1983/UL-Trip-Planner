@@ -6847,11 +6847,49 @@ function _packOpenHtml() {
     // carry the same numbers on their own faces, and `packed/total` in a third
     // place was the reason the strip read as the same fact four times. What the
     // gesture DOES travels in the tooltip instead of a sentence under it.
-    var confirmTxt = confirmed
-      ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
-      : (tab === 'plan'
-          ? _t('panel.hydrationNutrition.gearConfirmMealsShort', 'Confirm meals & gear')
-          : _t('panel.hydrationNutrition.gearConfirmShort', 'Confirm gear packed'));
+    // ── The CTA states the ACTIVE TAB's own confirmation ────────────────
+    // MEALS AND THE PACK HAVE SEPARATE FLAGS (user request: "show the confirmed
+    // state in the CTA per tab so Meals reads as confirmed independently of
+    // gear"). One `confirmed` boolean served all three tabs, so the Meals tab
+    // printed "Gear packed ✓" for a plan nobody had confirmed, and a plan that
+    // was confirmed while the pack was not read as not confirmed at all.
+    //
+    // The plan's flag is the store's SERVINGS against the count recorded when
+    // the CTA's own press confirmed it. Shopping's "I have it" ticks write the
+    // `pantry` map (and a hand-added line the `extras` map) — neither is in this
+    // sum, so stocking the list can never un-confirm the plan (user request).
+    var planConfirmed = false;
+    try {
+      var planAt = cs ? Number(cs.mealsConfirmedCount) : NaN;
+      if (isFinite(planAt)) {
+        var planStore = _meals();
+        var planSel = (planStore && typeof planStore.getSelection === 'function')
+          ? (planStore.getSelection(_tripKey()) || {}) : {};
+        var planServed = 0;
+        for (var psid in planSel) {
+          if (!Object.prototype.hasOwnProperty.call(planSel, psid)) continue;
+          var psn = Number(planSel[psid]);
+          if (psn > 0) planServed += psn;
+        }
+        planConfirmed = planAt === planServed;
+      }
+    } catch (_) { planConfirmed = false; }
+    // The press does BOTH jobs from this tab, so "done" means both are done —
+    // but the COPY never hides the plan's half: a confirmed plan with an
+    // unconfirmed pack says "Confirm gear packed", which is the one thing left.
+    var tabConfirmed = tab === 'plan' ? (planConfirmed && confirmed) : confirmed;
+    var confirmTxt;
+    if (tab === 'plan') {
+      confirmTxt = planConfirmed
+        ? (confirmed
+            ? _t('panel.hydrationNutrition.mealsAndGearConfirmed', 'Meals & gear confirmed \u2713')
+            : _t('panel.hydrationNutrition.gearConfirmShort', 'Confirm gear packed'))
+        : _t('panel.hydrationNutrition.gearConfirmMealsShort', 'Confirm meals & gear');
+    } else {
+      confirmTxt = confirmed
+        ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
+        : _t('panel.hydrationNutrition.gearConfirmShort', 'Confirm gear packed');
+    }
     var confirmTitle = _t('panel.hydrationNutrition.gearFootSub', 'Marks your gear list ready and unlocks Start Trip.');
     // The pack's sync switch, read from its owner (`htfp_pack_mode`) through the
     // bridge — never a copy here. No readable mode, no chip: this strip states
@@ -6952,8 +6990,8 @@ function _packOpenHtml() {
           + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.backLabel) + '</span>'
           + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
         + _packOpenHtml()
-        + '<button type="button" class="hnp-gf-confirm' + (confirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
-          + (confirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
+        + '<button type="button" class="hnp-gf-confirm' + (tabConfirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
+          + (tabConfirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
       + '</div>'
       + '</footer>';
   }
