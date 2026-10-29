@@ -12270,7 +12270,9 @@ tester.group('Group 24-D10b — confirming gear closes the gear checklist panel'
     'and it moves focus to the control that re-opens what it just closed, so a keyboard user does not fall to <body>');
   // (b) It is called from the ONE confirm action, so the hero CTA and the
   //     panel's own "Update gear" cannot disagree about the panel staying.
-  const finishBody = (atvSrc.match(/function globalFinishPacking\(\) \{[\s\S]*?\n\}/) || [''])[0];
+  // The signature takes optional `opts` (the H&N panel's own CTA reports the
+  // plan as confirmed through it), so the pin matches the params, not `()`.
+  const finishBody = (atvSrc.match(/function globalFinishPacking\([^)]*\) \{[\s\S]*?\n\}/) || [''])[0];
   tester.assert(finishBody.indexOf('atCloseGearToolPanel()') !== -1,
     'globalFinishPacking dismisses the panel — the single action both confirm buttons call');
   tester.assert(finishBody.indexOf('atCloseGearToolPanel()') > finishBody.indexOf('globalUpdateTripUI'),
@@ -19833,6 +19835,9 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
     }));
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
       weatherConfirmed: !!opts.wxConfirmed, packedComplete: !!opts.packed,
+      // The plan's own confirmation: the SIZE that was confirmed (undefined
+      // drops out of the JSON, which is exactly the "never confirmed" state).
+      mealsConfirmedCount: opts.meals,
       hazardsAcknowledged: false, tripState: opts.tripState || 'pre-deploy',
     }));
     if (opts.pluginOff) w.localStorage.setItem('plugin_hydrationNutrition', 'false');
@@ -19887,14 +19892,28 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(String(s2._els.meal._attrs['aria-label']).indexOf('Meals picked') !== -1,
     'the accessible name carries that state too (got "' + s2._els.meal._attrs['aria-label'] + '")');
 
-  // 3b. Confirmed → the press is done and the row stands down, plan or no plan:
-  //     the flag is the whole question, exactly as it is for the pack row.
+  // 3b. A GEAR confirmation is not a MEALS confirmation (user request: "give
+  //     meals their own confirmation flag so confirming gear doesn't clear the
+  //     meals review row"): `packedComplete` on its own leaves the plan's row up.
   const s2b = run({ picks: { u_oats: 1 }, packed: true });
-  tester.assert(s2b._els.meal.style.display === 'none' && s2b._els.meal._hidden === true,
-    'a CONFIRMED plan is not nudged (got display "' + s2b._els.meal.style.display + '")');
-  const s2c = run({ packed: true });
-  tester.assert(s2c._els.meal.style.display === 'none',
-    'confirming an empty plan closes the row too — confirmation, not servings, is the question');
+  tester.assert(s2b._els.meal.style.display === '' && s2b._els.meal._hidden === false,
+    'confirming the PACK does not answer for the plan (got display "' + s2b._els.meal.style.display + '")');
+
+  // 3c. The plan's own flag closes it — and it records the SIZE that was
+  //     confirmed, so a plan that changed afterwards is owed a fresh review
+  //     without any write on the edit paths.
+  const s2c = run({ picks: { u_oats: 1 }, meals: 1 });
+  tester.assert(s2c._els.meal.style.display === 'none' && s2c._els.meal._hidden === true,
+    'the plan\u2019s own confirmation closes the row (got display "' + s2c._els.meal.style.display + '")');
+  const s2d = run({ picks: { u_oats: 1, u_bar: 2 }, meals: 1 });
+  tester.assert(s2d._els.meal.style.display === '',
+    'a plan that grew after the confirmation is owed a fresh review');
+  const s2e = run({ picks: { u_oats: 1 }, meals: 0 });
+  tester.assert(s2e._els.meal.style.display === '',
+    'and so is a plan whose size differs from the one confirmed (an empty plan confirmed at 0)');
+  const s2f = run({ meals: 0 });
+  tester.assert(s2f._els.meal.style.display === 'none',
+    'confirming an empty plan closes the row for that empty plan');
 
   // 4. Live trip → no pre-deploy nudge (the panel is still one click away).
   const s3 = run({ tripState: 'active' });
@@ -19998,6 +20017,7 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
     }));
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
       weatherConfirmed: true, packedComplete: !!opts.packed, hazardsAcknowledged: true,
+      mealsConfirmedCount: opts.meals,
       tripState: opts.tripState || 'pre-deploy',
     }));
     if (opts.pluginOff) w.localStorage.setItem('plugin_hydrationNutrition', 'false');
@@ -20055,7 +20075,7 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
 
   // 3b. CONFIRMED → neither row is owed, so the review has nothing to point at
   //     and the plain acknowledge comes back.
-  const d2b = open({ picks: { u_oats: 2 }, packed: true });
+  const d2b = open({ picks: { u_oats: 2 }, packed: true, meals: 2 });
   const titles2b = (d2b.items || []).map(function (it) { return it && it.title; });
   tester.assert(titles2b.indexOf('Hydration & nutrition not confirmed') === -1
     && titles2b.indexOf('Hydration & nutrition not planned') === -1,
@@ -20377,6 +20397,7 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     }));
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
       weatherConfirmed: !!opts.wx, packedComplete: !!opts.packed,
+      mealsConfirmedCount: opts.meals,
       tripState: opts.tripState || 'pre-deploy',
     }));
     if (opts.noMealStore) { try { delete w.MealLibrary; } catch (_) { w.MealLibrary = undefined; } }
@@ -20439,7 +20460,7 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
   // 3d. Nothing owed → no chip, and the list is closed (never left hanging over
   //     an empty footer). A live trip is the same: the reviews are pre-departure.
   w.localStorage.setItem('td_at_predep_checks', '{"expanded":true}');
-  const c3 = run({ picks: { u_oats: 1 }, packed: true });
+  const c3 = run({ picks: { u_oats: 1 }, packed: true, meals: 1 });
   tester.assert(c3._els.chip.style.display === 'none' && c3._els.chip._hidden === true,
     'plan picked and pack confirmed → no checks owed, so the chip stands down');
   tester.assert(c3._els.panel._hidden === true,

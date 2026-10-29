@@ -183,6 +183,10 @@ Contains supporting widgets: Achievements, Lunar, Celestial, Mission Tips, Brief
 {
   weatherConfirmed: false,
   packedComplete: false,
+  // The plan size that was CONFIRMED (picks alone are not a confirmation, and
+  // the gear confirm does not answer for the plan). Absent = never confirmed; a
+  // count that no longer matches `MealLibrary`'s servings re-opens the review.
+  mealsConfirmedCount: undefined,
   hazardsAcknowledged: false,
   hazardFingerprint: '',
   tripState: 'pre-deploy'  // 'pre-deploy' | 'active' | 'complete'
