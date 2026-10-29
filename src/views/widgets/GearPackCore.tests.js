@@ -3700,6 +3700,39 @@ async function runTests() {
       'the grid actually produced rows to compare (got ' + checkedRows + ')');
   });
 
+  // AUTO SYNC KEEPS ITS ROWS (user request: "it must be packed and read only. it
+  // cannot be unpacked or anything using the pack all … same applies to meals,
+  // pet food and pet water"). Under AUTO the plan owns the checklist, so Unpack
+  // All must leave its rows packed and SAY how many it kept — otherwise the press
+  // reports a change it never made.
+  await tester.group('Unpack All leaves an AUTO pack\u2019s plan rows packed, and counts them', (t) => {
+    const seed = () => ({
+      'htfp_pack_mode': 'AUTO',
+      'td_gear_checklist': JSON.stringify({ Tent: true, 'Water Carry 1.0L': true }),
+      'td_gear_plan_rows': JSON.stringify(['water carry 1.0l']),
+    });
+
+    const auto = buildCore({ storage: seed() });
+    const res = auto.api.gearPackChecklistMutation('unpackAll');
+    const after = auto.api._getPackedState();
+    t.assert(after['Water Carry 1.0L'] === true,
+      'the plan row stays packed (got ' + JSON.stringify(after) + ')');
+    t.assert(!Object.prototype.hasOwnProperty.call(after, 'Tent'),
+      'while the user\u2019s own row is unpacked (got ' + JSON.stringify(after) + ')');
+    t.assert(res.keptSynced === 1,
+      'and the press reports the one row it kept (got ' + res.keptSynced + ')');
+
+    const manual = buildCore({ storage: Object.assign(seed(), { 'htfp_pack_mode': 'MANUAL' }) });
+    const resM = manual.api.gearPackChecklistMutation('unpackAll');
+    t.assert(Object.keys(manual.api._getPackedState()).length === 0 && resM.keptSynced === 0,
+      'MANUAL still empties the whole pack — the user owns the list there');
+
+    const cleared = buildCore({ storage: seed() });
+    cleared.api.gearPackChecklistMutation('clear');
+    t.assert(Object.keys(cleared.api._getPackedState()).length === 0,
+      'and `clear` (a fresh trip / reset) is not a pack edit — it empties everything');
+  });
+
   // An unpack that empties the CHECKLIST but leaves the ghost map behind left
   // every surface still reporting the pack as partly packed. The ghost map
   // (`td_gear_packed_missing`) is a SECOND statement of packed-ness, and both

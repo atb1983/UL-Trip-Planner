@@ -221,6 +221,32 @@
     return 'AUTO';
   }
 
+  /**
+   * Is this checklist name a row the PLAN owns on an AUTO-synced pack?
+   *
+   * AUTO means the plan owns this trip's checklist, so its rows are packed by
+   * the sync and cannot be taken back one by one (user request: "anything added
+   * in the hydration & nutrition if it has the gear pack sync it should be
+   * indeed sync and packed … it cannot be unpacked"). Asked here, in the owner,
+   * so every writer — the footers, the panel, a bulk press — gets the same
+   * answer instead of each deciding for itself.
+   *
+   * Two sources, because a plan row reaches the checklist two ways: the plan's
+   * own row registry (`gearPackIsPlanRow`, the meals and carried rows the
+   * planner wrote) and the row META the mount published for the derived rows
+   * (`derived`, which is how a plan-calculated Water Carry / Food Rations /
+   * Electrolyte Tabs row is known to be the plan's even before a registry entry
+   * exists). MANUAL answers false: the user owns the list there.
+   */
+  function _isSyncedPlanRow(name) {
+    try {
+      if (_readHydrationPackMode() !== 'AUTO') return false;
+      if (gearPackIsPlanRow(name)) return true;
+      var meta = _renderedExtraMeta[_normGearName(name)];
+      return !!(meta && (meta.derived === true || meta.src === 'plan'));
+    } catch (_) { return false; }
+  }
+
   function _writeHydrationPackMode(mode) {
     _gearSet(HYDRATION_PACK_MODE_KEY, mode === 'MANUAL' ? 'MANUAL' : 'AUTO');
   }
@@ -6714,8 +6740,28 @@ function _scanTripTemps(dayArr, draft) {
       result.changed = true;
       result.count = Object.keys(state).length;
     } else if (action === 'unpackAll' || action === 'clear') {
-      state = {};
+      // AUTO SYNC KEEPS ITS ROWS PACKED (user request: "it must be packed and
+      // read only. it cannot be unpacked or anything using the pack all or pack
+      // all. same applies to meals, pet food and pet water"). An unpack that
+      // emptied them would be undone by the next sync, so the press would report
+      // a change it never made — the rows stay, and `keptSynced` lets the footer
+      // say why instead of only doing it.
+      //
+      // `clear` is the nuclear path (a fresh trip / a reset), not a pack edit, so
+      // it keeps emptying everything: there is no plan left to sync into.
+      var syncedKeep = {};
+      var keptSynced = 0;
+      if (action === 'unpackAll') {
+        for (var sk in state) {
+          if (!Object.prototype.hasOwnProperty.call(state, sk)) continue;
+          if (!_isSyncedPlanRow(sk)) continue;
+          syncedKeep[sk] = true;
+          keptSynced++;
+        }
+      }
+      state = syncedKeep;
       result.checklist = state;
+      result.keptSynced = keptSynced;
       result.changed = true;
       // The GHOST map is a SECOND statement of packed-ness, so emptying the
       // checklist without emptying it left the pack describing itself as
@@ -6734,7 +6780,18 @@ function _scanTripTemps(dayArr, draft) {
       // reset drops it (`_resetTripPack`): "used on this trip" is a claim about
       // gear that was in the bag, so an empty bag has no used rows. Left, they
       // make the dead-weight card report items the user no longer carries.
-      ghosts = {};
+      // …and the same rule for a plan row that lives in the GHOST map (a plan
+      // meal packed as a placeholder): "packed and not in your closet" is still
+      // "packed", and dropping it would leave the row the sync keeps rendering
+      // with no record of the pack it belongs to.
+      var keptGhosts = {};
+      if (action === 'unpackAll') {
+        for (var kg in ghosts) {
+          if (!Object.prototype.hasOwnProperty.call(ghosts, kg)) continue;
+          if (_isSyncedPlanRow(kg)) keptGhosts[kg] = ghosts[kg];
+        }
+      }
+      ghosts = keptGhosts;
       result.ghosts = ghosts;
       used = {};
       for (var ui = 0; ui < plan.length; ui++) if (plan[ui]) plan[ui].packed = false;

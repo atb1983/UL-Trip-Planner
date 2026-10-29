@@ -3318,8 +3318,20 @@ function _gpRunPackAll(names, opts) {
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '✅ Pack All'), _tGpFormat('widget.gearpack.modal.packedItems', '{n} checklist item(s) packed.', { n: result.count }));
       },
       onUnpackAll: function () {
-        gearPackChecklistMutation('unpackAll');
+        var res = gearPackChecklistMutation('unpackAll');
         _gpRefreshSideStackCards();
+        var kept = (res && Number(res.keptSynced)) || 0;
+        // SAY WHAT DID NOT HAPPEN (user request: "we could show a warning saying
+        // that (x) elements couldn't be marked as unpacked due to the pack sync
+        // option set to auto"). Under AUTO the plan keeps its rows, so a press
+        // that silently left them behind would read as a partial failure.
+        if (kept > 0) {
+          if (window.globalShowToast) {
+            window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'),
+              _tGpFormat('widget.gearpack.modal.unpackKept', '{n} item(s) stay packed — Hydration & Nutrition sync is AUTO.', { n: kept }));
+          }
+          return;
+        }
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'), _tGp('widget.gearpack.modal.packCleared', 'Pack cleared.'));
       },
       onSummary: function () {
@@ -7802,6 +7814,14 @@ function _gpRunPackAll(names, opts) {
       // owned — no background tint, no ghost pulse (those mean NOT IN CLOSET).
       '.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color, #f472b6); } ' +
       '.gp-badge-auto { background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); } ' +
+      // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
+      // packed (user request: "this row … should have a sync auto badge"). Green,
+      // because it states a kept state rather than the plan's authorship (cyan).
+      '.gp-badge-sync { background:rgba(52,211,153,0.14); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45); } ' +
+      // …and the tick it cannot take back: the same green, cursor and hover gone,
+      // so the row reads as a state rather than as an unused checkbox.
+      '.gp-cb.gp-cb--synced { cursor:default; border-color:rgba(52,211,153,0.55); background:rgba(52,211,153,0.14); color:#6ee7b7; } ' +
+      '.gp-cb.gp-cb--synced:hover { border-color:rgba(52,211,153,0.55); background:rgba(52,211,153,0.14); } ' +
       '.gp-item.gp-hyd-sync { background:rgba(56,189,248,0.16); border-color:rgba(56,189,248,0.85); box-shadow:0 0 0 2px rgba(56,189,248,0.35), 0 0 18px rgba(56,189,248,0.25); } ' +
       '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +
       '.gp-txt-incloset { color:#4ade80; font-weight:700; } ' +
@@ -8461,6 +8481,14 @@ function _gpRunPackAll(names, opts) {
     // the ONE checklist mutation, so every gear surface re-reads the pack; a row
     // already on the list is left alone — its tick is the user's.
     window.gearPackChecklistProgress.planMode = function () {
+      try { return _readHydrationPackMode(); } catch (_) { return 'AUTO'; }
+    };
+    // The sync MODE as a read, for the rows themselves: a plan-authored row on
+    // an AUTO pack is packed by the sync and drawn READ-ONLY with the AUTO badge
+    // (user request: "it must be packed and read only"), which the row builder
+    // can only decide if it can ask. Reading only — `setPlanMode` below is the
+    // one writer of the mode.
+    window.gearPackChecklistProgress.packSyncMode = function () {
       try { return _readHydrationPackMode(); } catch (_) { return 'AUTO'; }
     };
     window.gearPackChecklistProgress.setPlanMode = function (mode, rows) {
