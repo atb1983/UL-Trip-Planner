@@ -7346,10 +7346,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       set(v) { strip._html = String(v); },
     });
     api.mount(slot, { footerEl: strip });
-    // 17 packable rows + the one pick the bulk press would still hand over: the
-    // strip states the list its own write produces (see `_packPendingMealLabels`).
-    t.assert(strip._html.includes('0 of 18 packed'),
-      'on Meals the strip measures the pack (got ' + strip._html.slice(0, 160) + ')');
+    // 17 packable rows + the one pick the bulk press would still hand over + the
+    // carried row it hands over too (the water; the aggregate ration line is
+    // dropped once a meal covers the day). The strip states the list its own
+    // write produces — see `_packPendingMealLabels` and `_packPendingRowLabels`.
+    t.assert(strip._html.includes('0 of 19 packed'),
+      'on Meals the strip measures the pack (got '
+        + (strip._html.match(/hnp-gf-status[^>]*>[\s\S]{0,80}/) || [''])[0] + ')');
     // A step is a shortcut to the same tab, focus going to the strip's button.
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'shop');
     t.assert(slot.buttons[1].getAttribute('aria-current') === 'step',
@@ -7887,6 +7890,61 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'with the 44px thumb target kept by a transparent hit box: 28 + 8 + 8 (got ' + hit + ')');
     t.assert(/focus-visible/.test(css) && /\.hnp-gf-mode \.hnp-pack-chip:focus-visible\{outline:2px solid/.test(css),
       'and a visible focus ring on the paint, not on the invisible box');
+  });
+
+  tester.group('the foot counts the meals AND the carried rows its press writes', (t) => {
+    // User report: one picked meal plus "Water Carry" and "Electrolyte Tabs"
+    // read "0 of 1 packed" — the strip counted the checklist alone while its
+    // own press handed three rows over. The count is the press's subject: the
+    // packable rows, the picks and the carried rows the plan asks for.
+    const ROWS = [
+      { name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, category: 'Cook & Hydration', sub: 'Water', _hydKey: 'water', weightType: 'consumable' },
+      { name: 'Electrolyte Tabs x1', item: 'Electrolyte Tabs', weight: 5, category: 'Cook & Hydration', sub: 'Electrolytes', _hydKey: 'electrolytes', weightType: 'consumable' },
+    ];
+    const added = [];
+    const calls = [];
+    const seam = function () { return { packed: 0, total: 0, pct: 0 }; };
+    // An EMPTY checklist: the three rows are all still to be handed over.
+    seam.packableCount = function () { return { total: 0, remaining: 0 }; };
+    seam.confirmState = function () { return { packedComplete: false }; };
+    seam.hasRow = function () { return false; };
+    seam.addMealRow = function (row) { added.push(row); return { changed: true }; };
+    seam.packAll = function () { calls.push('packAll'); return { count: 2 }; };
+    seam.unpackAll = function () { calls.push('unpackAll'); return { count: 0 }; };
+    const scenario = Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenario,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: seam,
+      },
+    });
+    const slot = mkTabSlot(['plan', 'shop', 'consume']);
+    const strip = { _html: '', addEventListener() {}, removeEventListener() {} };
+    Object.defineProperty(strip, 'innerHTML', {
+      get() { return strip._html; },
+      set(v) { strip._html = String(v); },
+    });
+    api.mount(slot, { footerEl: strip });
+    t.assert(strip._html.includes('0 of 3 packed (0%)'),
+      'one pick + two carried rows = the three the press writes (got '
+        + (strip._html.match(/hnp-gf-status[^>]*>[\s\S]{0,90}/) || [''])[0] + ')');
+    t.assert(/data-hnp-gear-pack-all title="Mark all 3 items still to pack"/.test(strip._html),
+      'and the bulk button says three, not one');
+
+    clickAttr(slot, '[data-hnp-gear-pack-all]', 'data-hnp-gear-pack-all', '');
+    t.assert(added.some((r) => r.name === 'Water Carry 0.4L')
+      && added.some((r) => r.name === 'Electrolyte Tabs x1'),
+      'the press hands the carried rows over, by the names the rows state (got '
+        + JSON.stringify(added.map((r) => r.name)) + ')');
+    t.assert(added.length === 3,
+      'the pick and both rows, and nothing else (got ' + added.length + ')');
+    t.assert(added.some((r) => r.name === 'Water Carry 0.4L' && r.grams === 400),
+      'with the weights the plan computed');
+    t.assert(calls.indexOf('packAll') !== -1, 'and the checklist is ticked after the rows land');
   });
 
   process.exit(tester.report() ? 0 : 1);
