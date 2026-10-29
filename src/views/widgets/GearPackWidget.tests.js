@@ -12866,7 +12866,9 @@ async function runTests() {
     // The MODE half of that strip: the chip on the planner used to be a LABEL
     // (user report: "is not interactive I can’t change from AUTO to manual").
     // The reader/writer live on the bridge, and AUTO — which promises the plan
-    // keeps the checklist in step — adds the plan’s rows, UNPACKED.
+    // keeps the checklist in step — adds the plan’s rows PACKED: in AUTO the plan
+    // owns the list, so the row and its tick land together (user request: "if
+    // pack sync is auto. we should try to pack all the elements").
     t.assert(typeof bridge.planMode === 'function' && typeof bridge.setPlanMode === 'function',
       'the bridge publishes the mode reader + writer the chip needs');
     t.assert(bridge.planMode() === 'AUTO', 'the mode reads the owner’s own key (AUTO by default)');
@@ -12878,8 +12880,8 @@ async function runTests() {
       { name: 'Food Rations 0.28kg', weight: 280, category: 'Cook & Hydration', sub: 'Food' },
     ]);
     const autoChecklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(autoChecklist['Water Carry 1.0L'] === false && autoChecklist['Food Rations 0.28kg'] === false,
-      'AUTO adds the plan’s rows UNPACKED — the plan keeps the list in step, the user still packs');
+    t.assert(autoChecklist['Water Carry 1.0L'] === true && autoChecklist['Food Rations 0.28kg'] === true,
+      'AUTO adds the plan’s rows PACKED — the plan owns the list while it keeps it in step');
     const rowsBefore = Object.keys(autoChecklist).length;
     bridge.setPlanMode('AUTO', [{ name: 'Water Carry 1.0L', weight: 1000 }]);
     t.assert(Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === rowsBefore,
