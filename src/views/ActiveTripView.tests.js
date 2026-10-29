@@ -19985,6 +19985,20 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
     'so the meals row closes on its own confirmation');
   tester.assert(s2h._els.gear.style.display === '',
     'while the gear row is still offered (got display "' + s2h._els.gear.style.display + '")');
+  // The press ANNOUNCES the change on `td:meals-changed`, which is how the
+  // sidebar's Hydration & Nutrition tab re-derives its green ✓ — without the
+  // announcement the mark would wait for the next full badge refresh.
+  const announced = [];
+  const prevDispatch = w.dispatchEvent;
+  const prevCustom = w.CustomEvent;
+  w.dispatchEvent = function (evt) { announced.push(evt && evt.type); };
+  w.CustomEvent = function (type) { this.type = type; };
+  w.globalConfirmMeals();
+  w.dispatchEvent = prevDispatch;
+  w.CustomEvent = prevCustom;
+  tester.assert(announced.indexOf('td:meals-changed') !== -1,
+    'globalConfirmMeals announces td:meals-changed so the rail can re-derive the plan\u2019s \u2713 (got '
+      + JSON.stringify(announced) + ')');
 
   // 4. Live trip → no pre-deploy nudge (the panel is still one click away).
   const s3 = run({ tripState: 'active' });

@@ -507,12 +507,22 @@
      and clears them on every push, so a shared class would be erased by the
      next roadmap sync.
 
+     The Hydration & Nutrition tab wears the SAME ✓ through
+     `.rail-hnp-confirmed` (user request: "mark as complete (green mark) if the
+     user has confirmed the hydration and nutrition using the CTA"): a confirmed
+     meal plan is the same "this piece of pre-departure work is finished" fact as
+     a confirmed pack, so it is listed as an extra selector on these rules rather
+     than drawn a second time. It has no amber pending state of its own — the
+     plan's review row is where an owed confirmation is described in words.
+
      Placed BEFORE the [aria-selected] rule below so the selected tab keeps its
      focus treatment (same source-order reasoning as `.rail-done` above). */
+  #shell-rail .rail-tab.rail-hnp-confirmed .rail-icon-wrap,
   #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap {
     border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent);
     background: linear-gradient(145deg, color-mix(in srgb, var(--success, #10b981) 20%, transparent), color-mix(in srgb, var(--success, #10b981) 6%, transparent));
   }
+  #shell-rail .rail-tab.rail-hnp-confirmed .rail-icon-wrap::after,
   #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap::after {
     content: '✓';
     position: absolute;
@@ -1056,11 +1066,13 @@
      the generic glyph-as-tile rule above sets border/background with it, so
      without it these states would never paint in the wide rail (the one mode
      where the row has room for the words anyway). */
+  #shell.sidebar-labels #shell-rail .rail-tab.rail-hnp-confirmed .rail-icon-wrap > [aria-hidden="true"],
   #shell.sidebar-labels #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap > [aria-hidden="true"] {
     position: relative !important;
     border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent) !important;
     background: linear-gradient(145deg, color-mix(in srgb, var(--success, #10b981) 20%, transparent), color-mix(in srgb, var(--success, #10b981) 6%, transparent)) !important;
   }
+  #shell.sidebar-labels #shell-rail .rail-tab.rail-hnp-confirmed .rail-icon-wrap > [aria-hidden="true"]::after,
   #shell.sidebar-labels #shell-rail .rail-tab.rail-gear-confirmed .rail-icon-wrap > [aria-hidden="true"]::after {
     content: '✓';
     position: absolute;

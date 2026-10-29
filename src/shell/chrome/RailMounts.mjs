@@ -2046,6 +2046,111 @@ function _readGearPackRailConfirmation() {
   return out;
 }
 
+// ── The MEAL PLAN's confirmation, for the Hydration & Nutrition tab ────────
+//
+// The user asked for the plan's tab to carry the same "done" mark the pack's
+// tab wears once its confirmation is recorded: a green ✓ on the icon tile when
+// the plan has been CONFIRMED, so the rail states which of the two pre-trip
+// reviews is still owed without opening a panel.
+//
+// The fact is the same one the panel's Meals CTA writes (user request: "mark as
+// complete if the user has confirmed the hydration and nutrition using the
+// CTA"): `mealsConfirmedCount` — the plan SIZE that was confirmed — compared
+// against the servings the plan holds now. A comparison rather than a boolean
+// is what makes the mark self-invalidating: adding a meal, dropping one, or
+// changing a serving changes the count, so the ✓ leaves the tab in the same
+// pass with no write on any plan-edit path and no second owner of the flag.
+//
+// Read through the SAME published bridge as the pack's half
+// (`gearPackChecklistProgress.confirmState`, GearPackCore `_readConfirmState`),
+// never by opening the trip's confirm-state KEY here: the shell would become a
+// second reader of that state machine.
+//
+// SIMULATOR SIDE ANSWERS NOT-CONFIRMABLE. The dashboard's planner is the
+// simulated surface (`mealLibraryStore.surfaceTripKey`), and a simulated plan
+// has no trip to confirm — so the tab states nothing there rather than wearing a
+// trip's ✓ over a scenario.
+function _readMealPlanRailServings() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var M = window.MealLibrary;
+    if (!M || typeof M.getSelection !== 'function') return null;
+    var simulated = false;
+    try { simulated = !!(window.globalShellMode && window.globalShellMode.currentMode === 'dashboard'); } catch (_) { simulated = false; }
+    if (simulated) return 0;
+    var draft = null;
+    try {
+      if (typeof window.tdReadCreatedDraft === 'function') draft = window.tdReadCreatedDraft();
+    } catch (_) { draft = null; }
+    var key = null;
+    try {
+      key = (typeof M.surfaceTripKey === 'function')
+        ? M.surfaceTripKey(draft || {})
+        : (typeof M.mealTripKey === 'function' ? M.mealTripKey(draft || {}) : null);
+    } catch (_) { key = null; }
+    if (!key) return null;
+    var sel = M.getSelection(key);
+    if (!sel || typeof sel !== 'object') return null;
+    // SERVINGS, not distinct meals: "2 of the oats" is a planned breakfast, and
+    // the panel's own `planConfirmed` sums the same way — the two readings must
+    // agree or the tab and its footer would state different verdicts.
+    var total = 0;
+    for (var id in sel) {
+      if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+      var n = Number(sel[id]);
+      if (n > 0) total += n;
+    }
+    return total;
+  } catch (_) { return null; }
+}
+
+// Returns `{ known, confirmed }`. `known` false when either half cannot be read
+// (no bridge yet, no meal store, no draft) — an unreadable state renders NO
+// marker rather than a "not confirmed" the rail never actually saw.
+function _readHnpRailPlanConfirmation() {
+  var out = { known: false, confirmed: false };
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (!bridge || typeof bridge.confirmState !== 'function') return out;
+    var cs = bridge.confirmState();
+    if (!cs || typeof cs !== 'object') return out;
+    var servings = _readMealPlanRailServings();
+    if (servings === null) return out;
+    out.known = true;
+    // An empty plan is never marked complete: `globalConfirmMeals` would have
+    // recorded 0, but there is no plan to call ready, so the tab stays plain.
+    out.confirmed = servings > 0
+      && isFinite(Number(cs.mealsConfirmedCount))
+      && Number(cs.mealsConfirmedCount) === servings;
+  } catch (_) { /* seam absent → unknown */ }
+  return out;
+}
+
+/**
+ * The Hydration & Nutrition tab's confirmation treatment. Pure, so the state →
+ * class + name mapping is assertable on its own (same shape as
+ * `_deployedGearPackRailState`, minus the counts: the plan has no tick pair, so
+ * there is no badge, pill or amber "pending" here — the reviews list in the AT
+ * footer owns that nudge).
+ *
+ * Only 'confirmed' exists on purpose. A green ✓ marks work that is FINISHED; an
+ * unconfirmed plan needs no amber border on the tab, because the plan's own
+ * review row states what is missing in words, and a rail that flagged every
+ * unconfirmed surface would tint half the sidebar on every new trip.
+ * @param {{known?: boolean, confirmed?: boolean}} [confirm]
+ * @returns {{tabState: string, ariaLabel: string}}
+ */
+function _deployedPlanRailState(confirm) {
+  var confirmed = !!(confirm && confirm.known && confirm.confirmed === true);
+  return {
+    tabState: confirmed ? 'confirmed' : '',
+    // Named, not only painted: colour plus a corner glyph must never be the
+    // only statement of a state.
+    ariaLabel: _railT('sidebar.tab.hydration-and-nutrition', 'Hydration & Nutrition')
+      + (confirmed ? ' \u2014 ' + _railT('sidebar.hnpStatus.confirmed', 'Confirmed') : ''),
+  };
+}
+
 /**
  * The rail's statement of the trip's checklist progress, derived from the ONE
  * count pair (`packed`/`total`) the owner seam publishes. Pure by design so the
@@ -2138,6 +2243,18 @@ function refreshDeployedToolStatuses() {
   // guard, exactly as it does for every other counter. Only the deployed rail
   // renders a gear-checklist badge, so this is inherently active-trip-only.
   updateBadge('gear-checklist', railState.badge);
+  // The PLAN's ✓, before the pack's status-pill early-return below: the two tabs
+  // answer different questions and one of them must never be skipped because the
+  // other's pill is absent from this rail mode.
+  var planBtn = document.querySelector('.rail-tab[data-tab="hydration-and-nutrition"]');
+  if (planBtn) {
+    var planState = _deployedPlanRailState(_readHnpRailPlanConfirmation());
+    if (planBtn.classList) {
+      planBtn.classList.remove('rail-hnp-confirmed');
+      if (planState.tabState === 'confirmed') planBtn.classList.add('rail-hnp-confirmed');
+    }
+    if (planBtn.setAttribute) planBtn.setAttribute('aria-label', planState.ariaLabel);
+  }
   var status = document.querySelector('[data-pack-status-for="gear-checklist"]');
   if (!status) return;
   status.classList.remove('rail-pack-status--empty', 'rail-pack-status--partial', 'rail-pack-status--complete');
@@ -2247,6 +2364,10 @@ function wireBadgeReactivity() {
   try {
     window.addEventListener('td:meals-changed', function () {
       updateBadge('hydration-and-nutrition', BADGE_SOURCES['hydration-and-nutrition']());
+      // The same event says the PLAN may have been confirmed, changed or
+      // emptied, all of which decide the tab's ✓ — so the status treatment is
+      // re-derived here rather than waiting for the next full badge refresh.
+      refreshDeployedToolStatuses();
     });
   } catch (_) { /* no window event target in this host */ }
 

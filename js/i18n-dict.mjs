@@ -1647,6 +1647,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // name too — colour and a corner glyph must never be the only statement.
     'sidebar.gearStatus.confirmed': 'Confirmed',
     'sidebar.gearStatus.needsConfirm': 'Not confirmed',
+    // The Hydration & Nutrition tab's own ✓ (RailMounts._deployedPlanRailState):
+    // a CONFIRMED plan — the CTA's own press recording the plan size — is
+    // finished pre-departure work, so the rail marks the icon like the pack's.
+    // Named in the tab's accessible name too: the glyph is never the only cue.
+    'sidebar.hnpStatus.confirmed': 'Confirmed',
     'sidebar.tab.widgets.sub': 'Weather, ideas and quick tools',
     // The meal planner's own rail sub-line. The catalogue's weather description
     // ("hourly conditions… wind") describes the tracker, not this surface.
@@ -9925,6 +9930,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'sidebar.gearStatus.partial': 'Parcial',
     'sidebar.gearStatus.notPacked': 'Sin empacar',
     'sidebar.gearStatus.confirmed': 'Confirmado',
+    'sidebar.hnpStatus.confirmed': 'Confirmado',
     'sidebar.gearStatus.needsConfirm': 'Sin confirmar',
     'sidebar.tab.widgets.sub': 'Tiempo, ideas y herramientas rápidas',
     'sidebar.tab.hydration-and-nutrition.sub': 'Comidas, lista de compras y qué llevar',
