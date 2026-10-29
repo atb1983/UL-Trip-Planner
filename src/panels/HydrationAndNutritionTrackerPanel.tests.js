@@ -6906,7 +6906,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         HydrationScenarioCalculator: scenarioBridge(),
         globalIsPluginEnabled() { return true; },
         globalShowToast(msg, sub) { toasts.push([msg, sub]); },
-        globalFinishPacking(opts) { calls.push('confirm'); calls.push('confirmOpts:' + JSON.stringify(opts || null)); },
+        globalFinishPacking() { calls.push('confirm'); },
+        globalConfirmMeals() { calls.push('confirmMeals'); },
       };
       if (opts.mode !== null) bridges.globalShellMode = { currentMode: opts.mode || 'deployed' };
       if (opts.noBridge !== true) bridges.gearPackChecklistProgress = gear.seam;
@@ -6952,7 +6953,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // The CTA carries NO counts (user request: remove the duplication) — the
     // state line above states the pair, and the two tick buttons wear the same
     // numbers on their own faces.
-    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Marks your gear list ready[^"]*"[^>]*>[^]*?Confirm meals &amp; gear<\/button>/.test(at.html),
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Records your meal and water plan[^"]*"[^>]*>[^]*?Confirm meals &amp; hydration<\/button>/.test(at.html),
       'and on the Meals tab the confirm names the meals it also closes, without repeating the counts (got '
         + (at.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 260) + ')');
     t.assert(at.html.indexOf('(0/18)') === -1,
@@ -6984,23 +6985,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a pick already on the list is left to the bulk tick (got ' + JSON.stringify(already.meals) + ')');
     t.assert(already.calls.indexOf('packAll') !== -1, 'which still runs');
 
-    // 4. Confirming is the AT's one gesture, not a second flag of this panel's —
-    //    but on the MEALS tab it IS also the plan's confirmation (user request:
-    //    "give meals their own confirmation flag so confirming gear doesn't
-    //    clear the meals review row"), and it says so through the same seam.
+    // 4. The Meals tab's press confirms the PLAN and NOT the pack (user request:
+    //    "this should only confirm the Meals & Hidratation. but not the gear.
+    //    this button removes the review optional warning"). It used to run the
+    //    pack's confirm too, silently marking gear ready that nobody packed.
     clickAttr(at.slot, '[data-hnp-gear-confirm]', 'data-hnp-gear-confirm', '');
-    t.assert(at.calls.indexOf('confirm') !== -1,
-      'Confirm gear packed routes through globalFinishPacking');
-    t.assert(at.calls.indexOf('confirmOpts:{"meals":true}') !== -1,
-      'and this press reports the PLAN as confirmed too — the Meals tab button reads "Confirm meals & gear" (got '
-        + JSON.stringify(at.calls.filter(function (c) { return /^confirmOpts:/.test(c); })) + ')');
-    // …and ONLY the Meals tab says that: the same button reads "Confirm gear
-    // packed" on Shopping and Log, so it must not answer for a plan nobody
-    // looked at. Pinned at the seam because the tab state that decides it is
-    // read live from `_activeTab`.
+    t.assert(at.calls.indexOf('confirmMeals') !== -1,
+      'the Meals tab confirms through the plan\u2019s own seam (globalConfirmMeals)');
+    t.assert(at.calls.indexOf('confirm') === -1,
+      'and never through the pack\u2019s — the gear review stays owed (calls: ' + JSON.stringify(at.calls) + ')');
+    // The other two tabs keep the pack press — their button is labelled for it.
     const panelSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
-    t.assert(/var confirmOpts = \{ meals: \(_activeTab \|\| 'plan'\) === 'plan' \}/.test(panelSrc),
-      'the panel claims the plan only from the Meals tab');
+    t.assert(/\(_activeTab \|\| 'plan'\) === 'plan'\) \{\n          if \(typeof window\.globalConfirmMeals === 'function'\)/.test(panelSrc),
+      'the panel branches on the Meals tab, so Shopping and Log still confirm the pack');
 
     // 5. A packed pack can be unpacked, and a confirmed one says so.
     // The pick is already ON the list here (`hasRows`), so nothing is pending and
@@ -7021,26 +7018,26 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
     // 5b. The CTA states the TAB's own confirmation (user request: "show the
     //     confirmed state in the CTA per tab so Meals reads as confirmed
-    //     independently of gear"). Meals and the pack are two flags now, so a
-    //     pack-only confirm must not make the Meals tab claim the plan, and a
-    //     confirmed plan over an unconfirmed pack still reports the plan as done.
+    //     independently of gear"). The Meals tab's flag is the PLAN's, alone:
+    //     a confirmed pack must not make it claim the plan, and a confirmed plan
+    //     over an unconfirmed pack must read as done — because the pack is not
+    //     this button's job any more.
     const packOnly = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 0, hasRows: true } });
-    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^]*?Confirm meals &amp; gear<\/button>/.test(packOnly.html),
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^]*?Confirm meals &amp; hydration<\/button>/.test(packOnly.html),
       'a confirmed PACK does not make the Meals tab claim the plan (got '
         + (packOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
     t.assert(packOnly.html.indexOf('hnp-gf-confirm is-done') === -1,
       'and the button does not read as done while the plan is unconfirmed');
     const planOnly = mountWith({ gear: { packed: 0, remaining: 17, confirmed: false, mealsConfirmed: 1, hasRows: true } });
-    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^]*?Confirm gear packed<\/button>/.test(planOnly.html),
-      'a confirmed PLAN over an unconfirmed pack names only what is left (got '
+    t.assert(/hnp-gf-confirm is-done[^]*?Meals confirmed/.test(planOnly.html),
+      'a confirmed PLAN reads as done on its own tab, pack or no pack (got '
         + (planOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
-    t.assert(planOnly.html.indexOf('Confirm meals &amp; gear') === -1,
+    t.assert(planOnly.html.indexOf('Confirm meals &amp; hydration') === -1,
       'and stops asking for meals it already has');
-    t.assert(planOnly.html.indexOf('hnp-gf-confirm is-done') === -1,
-      'while still not reading as done');
     const bothConfirmed = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 1, hasRows: true } });
-    t.assert(/hnp-gf-confirm is-done[^]*?Meals &amp; gear confirmed/.test(bothConfirmed.html),
-      'both confirmed \u2192 the Meals tab states both halves in one honest line (got '
+    t.assert(/hnp-gf-confirm is-done[^]*?Meals confirmed/.test(bothConfirmed.html)
+      && bothConfirmed.html.indexOf('Gear packed') === -1,
+      'both confirmed \u2192 the Meals tab still speaks only for the plan (got '
         + (bothConfirmed.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
 
     // 6. No pack PROGRESS on the page → no progress, no bulk writes, no confirm

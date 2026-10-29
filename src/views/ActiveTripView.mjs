@@ -1704,12 +1704,13 @@ var AT_HERO_TEMPLATE = `
          which is why the list carries no per-row status dot: every row in it
          is open by definition. -->
     <div class="predep-checks-panel" id="at-predep-checks-panel" hidden>
-      <!-- The list's own caption. The label every row must carry ("optional")
-           is a CONTRACT — the checks are optional and say so in label + aria +
-           title — but printing it three times under a chip that already reads
-           "3 open" is what made the list read as noise. Stating it ONCE here
-           gives the three rows a header, and each row can spend its second
-           line on what the press does instead of repeating the disclaimer.
+      <!-- The list's own caption, and the ONE place the list says these checks
+           are optional (the chip's accessible name says it a second time, for a
+           reader who enters by the chip). It used to be stamped on every row's
+           label, aria AND title as well — three more copies of the same
+           disclaimer in ~120px (user request: "remove duplicated info … we
+           mention optional many items"). Each row now spends its label on the
+           SUBJECT and its second line on the STATE.
 
            The row icons stay emoji: this footer's whole vocabulary is emoji
            (the hint glyph, the hero chips), and one inline SVG among three
@@ -1724,8 +1725,8 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="hint-warn-btn predep-checks-row" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
         <span class="predep-checks-row-ico" aria-hidden="true">🚩</span>
         <span class="predep-checks-row-txt">
-          <span class="warn-btn-label predep-checks-row-label">Review Warnings</span>
-          <span class="predep-checks-row-sub" data-i18n="at.footer.checkWarnSub">See what the forecast flags on this route</span>
+          <span class="warn-btn-label predep-checks-row-label">Warnings</span>
+          <span class="predep-checks-row-sub">See what the forecast flags on this route</span>
         </span>
         <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
@@ -1738,11 +1739,11 @@ var AT_HERO_TEMPLATE = `
            where its CTA confirms them. The second line is written by
            atHydrateDeployBtn from the plan's own count, so it never says
            "nothing planned" over a picked day. -->
-      <button type="button" class="hint-warn-btn predep-checks-row hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review meals &amp; hydration (optional)" data-i18n-aria-label="at.footer.hydrationAria">
+      <button type="button" class="hint-warn-btn predep-checks-row hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review meals &amp; hydration" data-i18n-aria-label="at.footer.hydrationAria">
         <span class="predep-checks-row-ico" aria-hidden="true">🍽️</span>
         <span class="predep-checks-row-txt">
-          <span class="hydration-btn-label predep-checks-row-label">Review meals &amp; hydration (optional)</span>
-          <span class="predep-checks-row-sub">Nothing planned yet — pick meals and water for the route</span>
+          <span class="hydration-btn-label predep-checks-row-label">Meals &amp; water</span>
+          <span class="predep-checks-row-sub">Nothing planned yet</span>
         </span>
         <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
@@ -1750,11 +1751,11 @@ var AT_HERO_TEMPLATE = `
            been confirmed (packedComplete unset); tapping opens the
            gear-checklist full panel (Confirm Gear Packed →
            globalFinishPacking). -->
-      <button type="button" class="hint-warn-btn predep-checks-row hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)" data-i18n-aria-label="at.footer.gearAria">
+      <button type="button" class="hint-warn-btn predep-checks-row hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack" data-i18n-aria-label="at.footer.gearAria">
         <span class="predep-checks-row-ico" aria-hidden="true">🎒</span>
         <span class="predep-checks-row-txt">
-          <span class="gear-btn-label predep-checks-row-label">Review gear pack (optional)</span>
-          <span class="predep-checks-row-sub" data-i18n="at.footer.checkGearSub">Open the checklist to pack and confirm it</span>
+          <span class="gear-btn-label predep-checks-row-label">Gear pack</span>
+          <span class="predep-checks-row-sub">Nothing packed yet</span>
         </span>
         <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
@@ -8850,9 +8851,31 @@ function atHydrateDeployBtn(canvas) {
       if (warnBtn.classList && typeof warnBtn.classList.add === 'function') {
         warnBtn.classList.add('warn-amber');
       }
-      var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;        if (typeof warnLabel.textContent !== 'undefined') {
-        var _wS = warnCounts.med !== 1 ? 's' : '';
-        warnLabel.textContent = _atT('at.cta.reviewWarnings', 'Review {n} Warning{s} (optional)', { n: warnCounts.med, s: _wS });
+      // LABEL = the subject and its count; SECOND LINE = the state (user
+      // request: "remove duplicated info"). "(optional)" is not repeated here —
+      // the list's caption and the chip's accessible name say it once.
+      var warnCount = warnCounts.med;
+      var _wS = warnCount !== 1 ? 's' : '';
+      var warnLabel = (typeof warnBtn.querySelector === 'function' ? warnBtn.querySelector('.warn-btn-label') : null) || warnBtn;
+      if (typeof warnLabel.textContent !== 'undefined') {
+        warnLabel.textContent = _atT('at.footer.warnRowLabel', '{n} warning{s}', { n: warnCount, s: _wS });
+      }
+      // The first advisory's OWN title, so the row says what the forecast flags
+      // instead of asking the user to go find out.
+      var warnTitles = [];
+      try { warnTitles = atWeatherWarningTitles() || []; } catch (_) { warnTitles = []; }
+      var warnSubText = warnTitles.length
+        ? String(warnTitles[0]) + (warnTitles.length > 1 ? ' +' + (warnTitles.length - 1) : '')
+        : _atT('at.footer.checkWarnSub', 'See what the forecast flags on this route');
+      var warnSub = (typeof warnBtn.querySelector === 'function')
+        ? warnBtn.querySelector('.predep-checks-row-sub')
+        : null;
+      if (warnSub && typeof warnSub.textContent !== 'undefined') warnSub.textContent = warnSubText;
+      if (typeof warnBtn.setAttribute === 'function') {
+        var warnAria = _atT('at.footer.warnAriaOpen', 'Review {n} warning{s}', { n: warnCount, s: _wS }) +
+          ' \u2014 ' + warnSubText;
+        warnBtn.setAttribute('aria-label', warnAria);
+        warnBtn.setAttribute('title', warnAria);
       }
     } else if (typeof warnBtn.setAttribute === 'function') {
       warnBtn.setAttribute('hidden', '');
@@ -8879,17 +8902,24 @@ function atHydrateDeployBtn(canvas) {
     if (gearBtn.style) gearBtn.style.display = showGearBtn ? '' : 'none';
     if (showGearBtn) {
       if (typeof gearBtn.removeAttribute === 'function') gearBtn.removeAttribute('hidden');
+      // Same shape as its two siblings: the label is the SUBJECT (the progress
+      // it used to carry moved to the second line, where it has room and does
+      // not make the three labels different lengths), and the second line is
+      // the state. "(optional)" is stated once in the list's caption.
       var gearLabel = (typeof gearBtn.querySelector === 'function' ? gearBtn.querySelector('.gear-btn-label') : null) || gearBtn;
       if (typeof gearLabel.textContent !== 'undefined') {
-        // "(optional)" for the same reason as `detail`, and worded like the
-        // sibling pill in this row rather than inventing a second convention.
-        gearLabel.textContent = gearCaution.packed === 0
-          ? _atT('at.cta.reviewGearOptional', 'Review gear pack (optional)')
-          : _atT('at.cta.reviewPackProgressOptional', 'Review pack ({p}/{t}) (optional)',
-              { p: gearCaution.packed, t: gearCaution.total });
+        gearLabel.textContent = _atT('at.footer.gearRowLabel', 'Gear pack');
       }
+      var gearSubText = gearCaution.packed === 0
+        ? _atT('at.footer.checkGearSubNone', 'Nothing packed yet')
+        : _atT('at.footer.checkGearSubState', '{p} of {t} packed \u2014 not confirmed',
+            { p: gearCaution.packed, t: gearCaution.total });
+      var gearSub = (typeof gearBtn.querySelector === 'function')
+        ? gearBtn.querySelector('.predep-checks-row-sub')
+        : null;
+      if (gearSub && typeof gearSub.textContent !== 'undefined') gearSub.textContent = gearSubText;
       if (typeof gearBtn.setAttribute === 'function') {
-        var gearAria = 'Open the gear checklist. ' + gearCaution.detail;
+        var gearAria = _atT('at.footer.gearAriaOpen', 'Open the gear checklist') + ' \u2014 ' + gearSubText;
         gearBtn.setAttribute('aria-label', gearAria);
         gearBtn.setAttribute('title', gearAria);
       }
@@ -8909,7 +8939,7 @@ function atHydrateDeployBtn(canvas) {
       if (typeof mealBtn.removeAttribute === 'function') mealBtn.removeAttribute('hidden');
       var mealLabel = (typeof mealBtn.querySelector === 'function' ? mealBtn.querySelector('.hydration-btn-label') : null) || mealBtn;
       if (typeof mealLabel.textContent !== 'undefined') {
-        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review meals & hydration (optional)');
+        mealLabel.textContent = _atT('at.footer.mealsRowLabel', 'Meals & water');
       }
       // The plan's STATE, not a fixed sentence: the row is owed on an empty plan
       // AND on a planned one now (picks are not a confirmation), so "Nothing
@@ -8917,22 +8947,21 @@ function atHydrateDeployBtn(canvas) {
       // rather than bound with data-i18n for that reason — the same choice the
       // label above makes, and the dict keys keep both halves translated.
       var mealPicked = atMealPlanPickedCount();
+      var mealSubText = mealPicked > 0
+        ? _atT('at.footer.checkMealsSubServed', '{n} serving{s} planned \u2014 not confirmed',
+            { n: mealPicked, s: mealPicked === 1 ? '' : 's' })
+        : _atT('at.footer.checkMealsSub', 'Nothing planned yet');
       var mealSub = (typeof mealBtn.querySelector === 'function')
         ? mealBtn.querySelector('.predep-checks-row-sub')
         : null;
       if (mealSub && typeof mealSub.textContent !== 'undefined') {
-        mealSub.textContent = mealPicked > 0
-          ? _atT('at.footer.checkMealsSubReady', 'Plan picked — open the panel and confirm it')
-          : _atT('at.footer.checkMealsSub', 'Nothing planned yet — pick meals and water for the route');
+        mealSub.textContent = mealSubText;
       }
       if (typeof mealBtn.setAttribute === 'function') {
-        // The visible label is the short one; the accessible name says what
-        // the press DOES and why the pill is here — the same shape the gear
-        // pill's aria uses, and state-aware for the same reason as the line.
-        var mealAria = (mealPicked > 0
-            ? _atT('at.footer.hydrationDetailReady', 'Open hydration & nutrition. Meals picked — confirm them')
-            : _atT('at.footer.hydrationDetail', 'Open hydration & nutrition. No meals planned yet')) +
-          _atT('at.gearCaution.optionalSuffix', ' — optional');
+        // The visible label names the subject; aria + title add the state, the
+        // same shape its two siblings use. No "optional" appendix: that claim
+        // belongs to the list (caption + chip name), not to each row.
+        var mealAria = _atT('at.footer.hydrationAriaOpen', 'Open hydration & nutrition') + ' \u2014 ' + mealSubText;
         mealBtn.setAttribute('aria-label', mealAria);
         mealBtn.setAttribute('title', mealAria);
       }
@@ -14715,18 +14744,12 @@ function globalConfirmWeather() {
 
 // Finish packing all gear. Sets packedComplete=true, persists, updates UI.
 //
-// `opts.meals` is how the Hydration & Nutrition panel's own CTA says the press
-// was the PLAN's confirmation too (its Meals tab button reads "Confirm meals &
-// gear"): it records the plan size it just confirmed under the separate
-// `mealsConfirmedCount`, so the pre-departure meals review stands down for this
-// plan — while a gear-only confirm (the gear checklist's own bar) leaves it
-// owed. Nothing here forces the plan to be confirmed; the caller says so.
-function globalFinishPacking(opts) {
+// GEAR ONLY. The meal plan has its own confirmation (`globalConfirmMeals`)
+// and its own flag, so no press on this path may answer for the plan — the
+// pre-departure reviews are two questions and each has one writer.
+function globalFinishPacking() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.packedComplete = true;
-  if (opts && opts.meals) {
-    tdTripConfirmState.mealsConfirmedCount = atMealPlanPickedCount();
-  }
   atSaveConfirmState();  // Packing is an independent tool action; it must not move the phase
   // roadmap. Clear only a stale tool-layout override.
   tdStepFocusOverride = null;
@@ -14748,6 +14771,31 @@ function globalFinishPacking(opts) {
   atCloseGearToolPanel();
 }
 
+
+// Confirm the trip's meal + water plan — and NOTHING else (user request: "this
+// should only confirm the Meals & Hidratation. but not the gear"). The
+// Hydration & Nutrition panel's Meals-tab CTA calls this instead of the pack's
+// confirm, because that press used to mark the gear ready too and silently
+// cleared the pre-departure gear review.
+//
+// It records the plan SIZE it confirmed, so a later pick/removal/serving change
+// re-opens the review on its own (see atMealPlanPending) and stocking the
+// shopping list — the pantry map — never does.
+function globalConfirmMeals() {
+  if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
+  tdTripConfirmState.mealsConfirmedCount = atMealPlanPickedCount();
+  atSaveConfirmState();
+  // Repaint so the footer row, the checks chip and the panel strip all read the
+  // new state from the one place that stores it. Not a phase change, so the
+  // roadmap and the trail flag stay untouched.
+  var canvas = document.getElementById('shell-canvas');
+  if (canvas) {
+    try { window.globalUpdateTripUI(canvas); } catch (_) {}
+  }
+  if (typeof window.globalShowToast === 'function') {
+    try { window.globalShowToast('\u2713 Meals confirmed', 'Your food and water plan is ready for this trip.'); } catch (_) {}
+  }
+}
 
 // Production start transition. It never auto-confirms Gear or Forecast:
 // Gear is a tool, while Forecast and serious hazards are explicit gates.
@@ -16485,6 +16533,9 @@ if (typeof window !== 'undefined') {
   window.atWeatherStepSatisfied = atWeatherStepSatisfied;
   window.globalConfirmWeather = globalConfirmWeather;
   window.globalFinishPacking = globalFinishPacking;
+  // The PLAN's own confirmation — the Hydration & Nutrition panel's Meals CTA
+  // calls this instead of the pack's confirm (meals-only, see the function).
+  window.globalConfirmMeals = globalConfirmMeals;
   window.globalDeployMission = globalDeployMission;
   window.globalFinishMission = globalFinishMission;
   window.globalDiscardActiveTrip = globalDiscardActiveTrip;
