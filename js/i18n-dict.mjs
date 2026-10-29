@@ -1036,6 +1036,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.footShopSummary': '{toBuy} to buy · {owned} already owned',
     'panel.hydrationNutrition.footConsumeSummary': '{logged} of {total} logged today',
     'panel.hydrationNutrition.gearConfirmed': 'Gear packed',
+    // The Meals tab's CTA once BOTH its jobs are done — meals first, pack second
+    // (they are separate confirmations, so neither may speak for the other).
+    'panel.hydrationNutrition.mealsAndGearConfirmed': 'Meals & gear confirmed',
     'panel.hydrationNutrition.gearFootSub': 'Marks your gear list ready and unlocks Start Trip.',
     // The trip journey: the four stages, in the order the panel is used in.
     'panel.hydrationNutrition.journeyAria': 'Trip flow',
@@ -9331,6 +9334,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.footShopSummary': '{toBuy} por comprar · {owned} ya en casa',
     'panel.hydrationNutrition.footConsumeSummary': '{logged} de {total} registrados hoy',
     'panel.hydrationNutrition.gearConfirmed': 'Equipo empacado',
+    'panel.hydrationNutrition.mealsAndGearConfirmed': 'Comidas y equipo confirmados',
     'panel.hydrationNutrition.gearFootSub': 'Marca tu lista de equipo como lista y desbloquea Iniciar viaje.',
     'panel.hydrationNutrition.journeyAria': 'Flujo del viaje',
     'panel.hydrationNutrition.journeyPlan': 'Comidas',

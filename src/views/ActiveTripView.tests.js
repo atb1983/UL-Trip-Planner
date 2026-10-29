@@ -19849,6 +19849,9 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
       w.MealLibrary = {
         surfaceTripKey: function () { return 'trip:at-meal-pill'; },
         getSelection: function () { return picks; },
+        // The shopping list's own map: owning an ingredient lands HERE, never in
+        // the picks, which is why it cannot re-open a confirmed plan.
+        getPantry: function () { return opts.pantry || {}; },
       };
       w.tdReadCreatedDraft = function () { return { created: true, tripId: 'at-meal-pill' }; };
     }
@@ -19914,6 +19917,15 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   const s2f = run({ meals: 0 });
   tester.assert(s2f._els.meal.style.display === 'none',
     'confirming an empty plan closes the row for that empty plan');
+
+  // 3d. SHOPPING TICKS ARE NOT PLAN CHANGES (user request: "make the shopping
+  //     list's `I have it` ticks not count as a plan change for the meals
+  //     confirmation"). The confirmed size is the picks' SERVINGS; owning an
+  //     ingredient lives in the store's `pantry` map and a hand-added line in
+  //     `extras`, neither of which this count reads.
+  const s2g = run({ picks: { u_oats: 1 }, meals: 1, pantry: { 'olive oil': true, oats: true } });
+  tester.assert(s2g._els.meal.style.display === 'none' && s2g._els.meal._hidden === true,
+    'stocking the list leaves a confirmed plan confirmed (got display "' + s2g._els.meal.style.display + '")');
 
   // 4. Live trip → no pre-deploy nudge (the panel is still one click away).
   const s3 = run({ tripState: 'active' });
