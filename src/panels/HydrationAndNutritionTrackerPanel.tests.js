@@ -6426,6 +6426,35 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and it never touches another group');
   });
 
+  // ── Every list head in the panel is the SAME title row ───────────────────
+  tester.group('every list head wears the shopping column-head rule', (t) => {
+    // The consumption groups and the shopping columns already share one head
+    // (user request: "can we include something similar … so it is more
+    // consistent"). The meals + carried sections of "On this trip" and the
+    // recipe's block titles are the same kind of title over the same kind of
+    // list, so they follow it — rule, meta type, secondary colour, count pill.
+    const cssSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+    const ruleOf = (cls) => (cssSrc.match(new RegExp('\\.' + cls + '\\{[^}]*\\}')) || [''])[0];
+    ['hnp-shop-col-head', 'hnp-consume-group-head', 'hnp-sec-head', 'hnp-details-label'].forEach(function (cls) {
+      const rule = ruleOf(cls);
+      t.assert(/border-bottom:1px solid/.test(rule) && /text-transform:uppercase/.test(rule)
+        && /letter-spacing:\.7px/.test(rule) && /text-secondary/.test(rule)
+        && /font:800 9\.5px\/1 Inter/.test(rule),
+        cls + ' carries the one title anatomy (rule, meta type, secondary colour) — got ' + rule);
+    });
+    ['hnp-shop-col-n', 'hnp-consume-group-count', 'hnp-sec-count'].forEach(function (cls) {
+      const rule = ruleOf(cls);
+      t.assert(/border-radius:999px/.test(rule) && /background:rgba\(255,255,255,\.08\)/.test(rule),
+        cls + ' is the same count pill as the column head — got ' + rule);
+    });
+    // The smells of the old, separate heads: a top rule on a section head, and
+    // the fading ::after line beside a recipe title.
+    t.assert(!/hnp-sec-head[^{]*\{[^}]*border-top:/.test(cssSrc),
+      'a section head is divided UNDER its title, like the column head');
+    t.assert(cssSrc.indexOf('.hnp-details-label::after') === -1,
+      'and the recipe title no longer draws its own fading line beside the rule');
+  });
+
   // ── Every consumption row is a door to what it IS ────────────────────────
   tester.group('consumption rows open the item they name', (t) => {
     // User request: "we need a way to see the item details and the cooking step
