@@ -430,6 +430,37 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // its own state — re-adding something the user has ticked must not silently
   // unpack it — and the explicit pack paths (the recommendation's Pack CTA)
   // keep passing no opts, because there the act IS packing.
+  /**
+   * Does the meal planner have ANY pick for this trip?
+   *
+   * The Food Rations row is the aggregate answer for the day's FOOD; individual
+   * meals answer the same question the moment they are chosen, so the aggregate
+   * stands down (user: "remove this, we have individual meals so it is not
+   * needed"). Read from the STORE, not from the checklist: authorship
+   * (`td_gear_plan_rows`) is a durable record but not a complete one — a pick made
+   * before that key existed wrote no plan row, which is how a 0.10 kg rations row
+   * survived beside a full day of meals.
+   */
+  function _planHasMealPicks() {
+    try {
+      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+      if (!M || typeof M.getSelection !== 'function') return false;
+      var keys = [''];
+      try { if (typeof window.tdDraftKey === 'function') keys.push(String(window.tdDraftKey() || '')); } catch (_) { /* no draft key */ }
+      try { if (typeof M.mealTripKey === 'function') keys.push(String(M.mealTripKey() || '')); } catch (_) { /* no trip key */ }
+      for (var k = 0; k < keys.length; k++) {
+        var sel = null;
+        try { sel = M.getSelection(keys[k]) || {}; } catch (_) { sel = null; }
+        if (!sel) continue;
+        for (var id in sel) {
+          if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+          if (Number(sel[id]) > 0) return true;
+        }
+      }
+    } catch (_) { return false; }
+    return false;
+  }
+
   function _addItemToPack(slotEl, props, name, cat, wt, seedItems, sub, opts) {
     if (!name) return;
     opts = opts || {};
@@ -4417,6 +4448,13 @@ function _gpRunPackAll(names, opts) {
           }
           if (!_isBase) { _planMealRows++; break; }
         }
+        // …and the PLAN'S OWN PICKS answer it from the store as well, not only
+        // from the checklist: a meal chosen before the authorship key existed (or
+        // one the pack has not written yet) recorded no plan row, so the test above
+        // kept the aggregate beside a full day of meals (user report: "remove
+        // this, we have individual meals so it is not needed"). Any pick at all is
+        // the plan's answer for the day's food.
+        if (!_planMealRows && _planHasMealPicks()) _planMealRows = 1;
         if (_planMealRows > 0) {
           _hydRows = _hydRows.filter(function (hr) { return hr && hr._hydKey !== 'food'; });
         }
