@@ -34,7 +34,7 @@ globalThis.window = {
 };
 
 (async () => {
-  const { mealPlanBrief } = await import('./MealPlanBrief.mjs');
+  const { mealPlanBrief, mealPlanSummaryText } = await import('./MealPlanBrief.mjs');
 
   // ── 1. A missing seam says nothing ──────────────────────────────────────
   assert.strictEqual(mealPlanBrief({ startDate: '2026-08-01' }), null,
@@ -136,6 +136,17 @@ globalThis.window = {
   assert.strictEqual(empty.hasPicks, false, 'no picks is stated as no picks');
   assert.strictEqual(empty.coveragePct, 0, 'and covers none of the day');
   assert.strictEqual(empty.servings, 0, 'with no servings');
+
+  // ── 5. The sentence's own plural ────────────────────────────────────────
+  // The line is the panel's headline in both widgets, so the count and its noun
+  // are decided HERE — one serving is "1 serving", not "1 servings".
+  const say = (n) => mealPlanSummaryText(
+    { servings: n, coveragePct: 12, hasPicks: true },
+    (key, fallback) => fallback
+  );
+  assert.strictEqual(say(1), '1 serving · 12% of the day', 'one serving is singular');
+  assert.strictEqual(say(2), '2 servings · 12% of the day', 'two are plural');
+  assert.strictEqual(say(0), '0 servings · 12% of the day', 'and zero keeps the plural noun');
 
   // A planner that throws is a failure to measure, not an empty plan.
   window.MealPlanner.deriveMealPlan = () => { throw new Error('planner exploded'); };

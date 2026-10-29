@@ -51,17 +51,45 @@ const _PANEL_WIDGET_ALIASES = {
 };
 
 // Panels that are NOT widgets still have an owning plugin. The footer asks the
-// widget registry first — a Full widget knows its own owner — and a panel with
-// no widget meta falls through to this table. Every id here is the SAME one
-// `RailMounts._deployedTabPluginId` / the rail's `_tabPluginId` gates its tab
-// on, so the footer and the plugin gate cannot name different products. The
-// Hydration & Nutrition sheet was the reported case: it read "Weather plugin"
-// (the tracker widget's old owner) while the fixture has declared its own
-// `hydrationNutrition` plugin since 2026-10.
+// widget registry first (a Full widget knows its own owner), then the CANONICAL
+// plugin catalogue for a panel the fixture DECLARES, and only then this table.
+// Every id here is the SAME one `RailMounts._deployedTabPluginId` / the rail's
+// `_tabPluginId` gates its tab on, so the footer and the plugin gate cannot name
+// different products. It is now the last resort: the catalogue already covers
+// every panel declared under `surfaces.inspector`, so a new panel gets its
+// credit (and its label) from the fixture without a second list to keep in sync.
 const _PANEL_PLUGIN_IDS = {
   'hydration-and-nutrition': 'hydrationNutrition',
   'gear-checklist': 'gearManager'
 };
+
+/**
+ * The plugin that DECLARES this inspector panel.
+ *
+ * Read from the canonical catalogue (`window.pluginList`, generated from
+ * `fixtures/plugin-surfaces.json5` → `surfaces.inspector`), so the panels the
+ * fixture already files under a plugin — Gear Closet, Pack Optimiser, Crew,
+ * Favourites, Stats, the planner — say so in their sheet footer (user report: the
+ * condensed right-hand panels of gear closet / meal planner had no credit at
+ * all, because the hand-written table only ever listed two panels).
+ *
+ * Returns null when the catalogue is absent (partial boots, Node suites) or when
+ * no plugin declares the panel; the caller then falls back to its own table.
+ */
+function _cataloguePanelPlugin(panelId) {
+  if (!panelId || typeof window === 'undefined') return null;
+  const list = window.pluginList;
+  if (!Array.isArray(list)) return null;
+  for (let i = 0; i < list.length; i++) {
+    const plugin = list[i];
+    const declared = plugin && plugin.surfaces && plugin.surfaces.inspector;
+    if (!Array.isArray(declared)) continue;
+    for (let j = 0; j < declared.length; j++) {
+      if (declared[j] && declared[j].panelId === panelId) return plugin.id || null;
+    }
+  }
+  return null;
+}
 
 function _panelWidgetMeta(registry, panelId) {
   if (!registry || typeof registry.getMeta !== 'function') return null;
@@ -441,7 +469,18 @@ export class InspectorSlot {
       return null;
     }
     let body = c.querySelector('.rail-sheet-body');
-    if (body) return body;
+    if (body) {
+      // Chrome that predates the panel-owned footer (or a fixture) still gets
+      // one: the strip is created here rather than only in the template below,
+      // so `opts.footer` works on a host whose sheet was built earlier.
+      if (!c.querySelector('.rail-sheet-foot')) {
+        const foot = document.createElement('div');
+        foot.className = 'rail-sheet-foot';
+        foot.hidden = true;
+        if (body.parentNode) body.parentNode.insertBefore(foot, body.nextSibling);
+      }
+      return body;
+    }
 
     c.innerHTML = `
       <div class="rail-sheet-wrapper">
@@ -464,7 +503,15 @@ export class InspectorSlot {
             </div>
           </div>
           <div class="rail-sheet-body"></div>
-          <div class="sheet-plugin-credit" data-sheet-plugin="hydrationNutrition">Hydration &amp; Nutrition plugin</div>
+          <!-- Panel-owned footer strip: a SIBLING below the scrollable body, so
+               the actions it carries never scroll away and never overlay the
+               cards. Created once with the chrome, filled by the panel that
+               asks for it (the registration's footer flag) and emptied by the
+               next mount. It has to be a sibling rather than content inside the
+               body: this panel repaints its whole body on every store write,
+               and a footer inside it would be discarded with it. -->
+          <div class="rail-sheet-foot" hidden></div>
+
         </div>
       </div>
     `;
@@ -779,8 +826,41 @@ export class InspectorSlot {
       }
     }
 
+    // ── Panel-owned footer strip ──
+    // A registration may declare `footer: true` (the Hydration & Nutrition
+    // planner does). The strip is a sibling BELOW the scrollable body, so its
+    // actions are always visible and never overlay the cards — and it is handed
+    // to the panel as `props.footerEl` so the panel can repaint it on its own
+    // terms. A one-off HTML string at mount would go stale on the first store
+    // write, because this panel rebuilds its body (and any footer inside it) on
+    // every repaint.
+    let panelProps = props;
+    const footEl = c.querySelector('.rail-sheet-foot');
+    if (footEl) {
+      let wantsFoot = false;
+      try {
+        const reg = this.getPanel(panelId);
+        wantsFoot = !!(reg && reg.footer);
+      } catch (_) { wantsFoot = false; }
+      footEl.innerHTML = '';
+      // The HNP meal planner owns this strip on the Active Trip sheet, but on
+      // the dashboard the sheet has no room for it — keep the strip hidden
+      // there so the dashboard's own chrome owns the bottom edge (user request).
+      const hideFoot = wantsFoot && panelId === 'hydration-and-nutrition' &&
+        !!(window.globalShellMode && window.globalShellMode.currentMode === 'dashboard');
+      if (wantsFoot && !hideFoot) {
+        footEl.hidden = false;
+        panelProps = Object.assign({}, (props && typeof props === 'object') ? props : {});
+        panelProps.footerEl = footEl;
+      } else {
+        // A strip left over from the last panel would offer that panel's
+        // buttons over a surface that no longer exists.
+        footEl.hidden = true;
+      }
+    }
+
     const mountTarget = body || c;
-    panel.mount(mountTarget, props);
+    panel.mount(mountTarget, panelProps);
     // User request: every full-widget right panel says at the bottom which
     // plugin owns that widget (e.g. "Weather plugin" on ForecastFull). The
     // owning plugin comes from the canonical WidgetRegistry meta
@@ -797,7 +877,9 @@ export class InspectorSlot {
    * Full-widget plugin attribution (user request): append a small footer
    * under the sheet body saying which plugin owns the mounted Full widget.
    * Resolution: panelId (e.g. 'ForecastFull') → WidgetRegistry meta
-   * pluginId (Full name first, then base name) → plugin label via
+   * pluginId (Full name first, then base name) → the plugin that DECLARES the
+   * panel in the canonical catalogue (`pluginList.surfaces.inspector`) → the
+   * two-panel fallback table → plugin label via
    * window.__WIDGET_PLUGIN_LABELS (falling back to the raw pluginId).
    * Panels without a declared owner (non-Full panels, base/system widgets
    * without a pluginId) render no footer.
@@ -818,7 +900,8 @@ export class InspectorSlot {
     const wr = window.WidgetRegistry;
     if (!wr || typeof wr.getMeta !== 'function') return;
     const meta = _panelWidgetMeta(wr, panelId);
-    const pluginId = (meta && meta.pluginId) || _PANEL_PLUGIN_IDS[panelId] || null;
+    const pluginId = (meta && meta.pluginId) || _cataloguePanelPlugin(panelId) ||
+      _PANEL_PLUGIN_IDS[panelId] || null;
     if (!pluginId) return;
     const labels = window.__WIDGET_PLUGIN_LABELS || {};
     const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
@@ -1035,6 +1118,14 @@ export class InspectorSlot {
         body.innerHTML = '';
       } else {
         c.innerHTML = '';
+      }
+      // The panel-owned footer goes with the panel: its buttons are wired by the
+      // panel that wrote them, so leaving them behind would leave live-looking
+      // controls for a surface that has been torn down.
+      const foot = c.querySelector('.rail-sheet-foot');
+      if (foot) {
+        foot.innerHTML = '';
+        foot.hidden = true;
       }
     }
   }

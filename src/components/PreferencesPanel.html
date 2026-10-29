@@ -1290,6 +1290,79 @@
     return arr.filter(function (it) { return !it.mode || it.mode === 'dashboard'; });
   }
 
+  /** The vocabulary an extension's offline capability can use. The catalogue
+   *  builder validates the SAME list (`scripts/build-plugin-catalog.mjs`), so a
+   *  declaration and its label can never drift into a rendered "undefined".
+   *
+   *  Each entry carries its i18n key AND the English fallback, because these
+   *  chips are read in both locales (user-facing strings owe EN + ES in
+   *  `js/i18n-dict.mjs`) and the fallback keeps the badge renderable before the
+   *  dictionary is up (or in a Node sandbox with no `window`). */
+  var OFFLINE_CAPABILITY_LABELS = {
+    'offline-ready': { key: 'preferences.plugins.offlineReady', label: 'Offline ready' },
+    'cached-readonly': { key: 'preferences.plugins.offlineCached', label: 'Cached read-only' },
+    'queued-edits': { key: 'preferences.plugins.offlineQueued', label: 'Queued edits' },
+    'connection-required': { key: 'preferences.plugins.offlineConnection', label: 'Needs connection' },
+    'demo': { key: 'preferences.plugins.offlineDemo', label: 'Demo data' }
+  };
+
+  /** One lookup for the badge's visible label and its tooltip, through the
+   *  app's canonical translator when the page has one. */
+  function _offlineCapabilityText(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key, fallback);
+      }
+    } catch (_) { /* translator threw — the English fallback is still readable */ }
+    return fallback;
+  }
+
+  /** A text attribute is TEXT, and the label is text too: an escape for both
+   *  contexts, so a quote in a translated label cannot end the attribute early
+   *  and a stray `<` cannot open markup. */
+  function _offlineCapabilityEscape(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  /** ONE answer to "will this extension work with no signal?".
+   *
+   *  The capability is DECLARED per plugin in `fixtures/plugin-surfaces.json5`
+   *  (`offlineCapability`), because only the plugin knows what its surfaces
+   *  read: a provider answer whose last copy still renders is
+   *  `cached-readonly`, a surface that IS the connection is
+   *  `connection-required`, and anything reading the device (stores, the trip
+   *  draft, the service-worker cache) is `offline-ready`.
+   *
+   *  This used to be guessed here from an id allowlist — map, journal, history
+   *  and gearManager said "Offline ready", every other extension with a surface
+   *  said "Cached read-only", the rest "Needs connection" — while the declared
+   *  field was dropped by the catalogue builder, so a plugin whose data is
+   *  entirely on the device still told the user it needed a connection (user
+   *  report: "some plugins as cached read only, others need connection and
+   *  others show offline ready"). The derivation below survives only as the
+   *  answer for a plugin that declares nothing, and both renderers (the tile and
+   *  the detail card) now ask THIS function instead of carrying a copy. */
+  function resolveOfflineCapability(p) {
+    var declared = p && p.offlineCapability;
+    if (declared && OFFLINE_CAPABILITY_LABELS[declared]) return declared;
+    var s = (p && p.surfaces) || {};
+    var surfaces = (s.widget || []).length + (s.active || []).length + (s.designer || []).length;
+    return surfaces > 0 ? 'cached-readonly' : 'connection-required';
+  }
+
+  function offlineCapabilityBadge(capability) {
+    var entry = OFFLINE_CAPABILITY_LABELS[capability] || OFFLINE_CAPABILITY_LABELS['connection-required'];
+    var label = _offlineCapabilityText(entry.key, entry.label);
+    var title = _offlineCapabilityText('preferences.plugins.offlineCapability', 'Offline capability');
+    return '<span class="pref-offline-capability pref-offline-capability--' + capability
+      + '" title="' + _offlineCapabilityEscape(title) + '">'
+      + (capability === 'offline-ready' ? '✓ ' : '↻ ') + _offlineCapabilityEscape(label) + '</span>';
+  }
+
   function renderPluginCard(p, tier, userApiKeys) {
     const _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     const { userPro, stored, dependencyState, isProLocked, keyInfo, hasKey, keyOptional } = resolvePluginState(p, tier, userApiKeys);
@@ -1383,16 +1456,8 @@
         + '</div>';
     }
 
-    var offlineSurfaceCount = (s.widget || []).length + (s.active || []).length + (s.designer || []).length;
-    var offlineCapability = p.offlineCapability || (offlineSurfaceCount > 0 && (p.id === 'map' || p.id === 'journal' || p.id === 'history' || p.id === 'gearManager')
-      ? 'offline-ready' : (offlineSurfaceCount > 0 ? 'cached-readonly' : 'connection-required'));
-    var offlineLabels = {
-      'offline-ready': 'Offline ready',
-      'cached-readonly': 'Cached read-only',
-      'connection-required': 'Needs connection'
-    };
-    var offlineCapabilityHtml = '<span class="pref-offline-capability pref-offline-capability--' + offlineCapability + '" title="Offline capability">'
-      + (offlineCapability === 'offline-ready' ? '✓ ' : '↻ ') + offlineLabels[offlineCapability] + '</span>';
+    var offlineCapability = resolveOfflineCapability(p);
+    var offlineCapabilityHtml = offlineCapabilityBadge(offlineCapability);
 
     var dependencyHtml = isDependencyBlocked
       ? '<div class="pref-tile-footer pref-tile-footer--dependency" data-plugin-dependency="' + p.id + '" data-i18n="preferences.plugins.dependencyBlocked">Requires Map — enable the Map extension first.</div>'
@@ -3041,12 +3106,10 @@
     var safeTitle = String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var safeDescription = String(_pluginDesc(p)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var translate = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
-    var detailOfflineSurfaceCount = (s.widget || []).length + (s.active || []).length + (s.designer || []).length;
-    var detailOfflineCapability = p.offlineCapability || (detailOfflineSurfaceCount > 0 && (p.id === 'map' || p.id === 'journal' || p.id === 'history' || p.id === 'gearManager')
-      ? 'offline-ready' : (detailOfflineSurfaceCount > 0 ? 'cached-readonly' : 'connection-required'));
-    var detailOfflineLabel = detailOfflineCapability === 'offline-ready' ? 'Offline ready' : (detailOfflineCapability === 'cached-readonly' ? 'Cached read-only' : 'Needs connection');
-    var capabilityText = '<span class="pref-offline-capability pref-offline-capability--' + detailOfflineCapability + '" title="Offline capability">'
-      + (detailOfflineCapability === 'offline-ready' ? '✓ ' : '↻ ') + detailOfflineLabel + '</span>';
+    // Same resolver as the tile: the detail card used to carry its own copy of
+    // the id allowlist, so the two views could disagree about one plugin.
+    var detailOfflineCapability = resolveOfflineCapability(p);
+    var capabilityText = offlineCapabilityBadge(detailOfflineCapability);
     var bodyHtml = ''
       + '<div class="pref-detail-tier-wrap">'
       + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'

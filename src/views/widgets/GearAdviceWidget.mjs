@@ -35,8 +35,14 @@
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply, _hasPackPreApply,
   _restorePackPreApply, _catOrder, _catKey, _catLabel, _isPluginEnabled,
-  gearPackPlanRowNames, _readDraft } from '/js/widgets/GearPackCore.mjs';
+  gearPackPlanRowNames, _readDraft, _getPackedState, _gk } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
+// The day's dark window, from the ONE owner of the rule (GearKit), reached
+// through GearPackCore's `_gk` seam — the same bridge every weight read in this
+// card already goes through. GearKit.mjs is a CLASSIC include that publishes
+// `window.GearKit`; it has no named exports, so importing helpers from it was a
+// module-graph error ("doesn't provide an export named readTripDarkWindow").
+// This card only RENDERS the verdict — it never parses a sunrise of its own.
 import { resolveText } from '/js/i18n-bridge.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
@@ -1037,6 +1043,77 @@ function _packableRemaining(m) {
   return Math.max(0, total - packed);
 }
 
+/**
+ * Does the pack already hold a light?
+ *
+ * Asked of the CHECKLIST's own keys through the shared layer classifier, so
+ * "Headlamp", "Nitecore NU25 Headlamp" and a torch someone typed in all answer
+ * the same way — a name test here would miss the two the user actually owns.
+ * A pack that cannot be read answers "not there", which only ever costs a
+ * redundant line of advice.
+ */
+function _packHasLight() {
+  try {
+    var GK = _gk();
+    if (!GK) return false;
+    var state = _getPackedState() || {};
+    for (var k in state) {
+      if (!Object.prototype.hasOwnProperty.call(state, k)) continue;
+      if (GK.layerFor({ name: k }, 'Essentials') === 'light') return true;
+    }
+  } catch (_) { /* unreadable pack: fall through to the advice */ }
+  return false;
+}
+
+/** `05:30` from minutes since midnight, through the engine's own formatter. */
+function _hhmm(min) {
+  try { return _gk().minutesToHhmm(min); } catch (_) { return ''; }
+}
+
+/**
+ * The dark-window advice (user request): this trip sets off before first light
+ * or finishes after last light, so the one thing a day pack still has to carry
+ * is a lamp.
+ *
+ * It is ADVICE, stated beside the pack rather than folded into the requirement
+ * set: the shape's own answer ("a day trip comes home before dark") is the
+ * engine's, and this is the exception the clock proves. It disappears the
+ * moment the pack holds a light — the advice is done at that point — and it
+ * renders nothing at all when the trip's clock or the day's sun times are
+ * unknown (a date-only start, no forecast), because "we could not tell" is not
+ * "it is dark".
+ *
+ * The write is the card's usual one (`gearPackChecklistMutation('add')`, through
+ * the owner), so there is no second writer of the checklist and no repaint of
+ * its own beyond the shared refresh.
+ */
+function _darkLightHtml() {
+  var dark = null;
+  try { dark = _gk().readTripDarkWindow(); } catch (_) { dark = null; }
+  if (!dark || dark.dark !== true) return '';
+  if (_packHasLight()) return '';
+  var copy;
+  if (dark.startsDark && dark.endsDark) {
+    copy = _t('widget.gearPack.advice.darkBoth',
+      'You start and finish in the dark ({start} – {end}) — carry a headlamp.')
+      .replace('{start}', _hhmm(dark.startMin))
+      .replace('{end}', _hhmm(dark.endMin));
+  } else if (dark.startsDark) {
+    copy = _t('widget.gearPack.advice.darkStart',
+      'You start before first light ({time}) — carry a headlamp.')
+      .replace('{time}', _hhmm(dark.startMin));
+  } else {
+    copy = _t('widget.gearPack.advice.darkEnd',
+      'You finish after dark ({time}) — carry a headlamp.')
+      .replace('{time}', _hhmm(dark.endMin));
+  }
+  return '<div class="gpa-block gpa-dark" data-gpa-dark="1">'
+    + '<p class="gpa-note"><span aria-hidden="true">🔦</span> ' + _esc(copy) + '</p>'
+    + '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--ghost" data-gpa-add-headlamp>'
+      + _esc(_t('widget.gearPack.advice.addLamp', 'Add Headlamp')) + '</button></div>'
+    + '</div>';
+}
+
 function _gpaBodyHtml(m) {
   var body;
   var packed = Number((m.progress || {}).packed) || 0;
@@ -1143,10 +1220,14 @@ function _gpaBodyHtml(m) {
       + _esc(_t('widget.gearPack.advice.undo', 'Undo')) + '</button></div>'
     : '';
 
+  // The dark-window advice leads: it is the one line that changes what to PUT
+  // IN the pack, and the card's own news below it is about the list as it
+  // stands.
+  var darkAdvice = _darkLightHtml();
   // The meals step rides BELOW the pack's own news and above the recovery
   // control: it is adjacent advice, not a replacement for what this card
   // already answered about the pack.
-  return body + _mealsNudgeHtml(m) + undo;
+  return darkAdvice + body + _mealsNudgeHtml(m) + undo;
 }
 
 function buildGearPackAdviceHtml(model) {
@@ -1288,16 +1369,18 @@ function applyGearPackAdviceStarters(group) {
  */
 function packAllGearFromAdvice() {
   try { _setPackPreApply(); } catch (_) {}
-  // Pack through the SAME mutation the Edit Pack footer's bulk write uses.
-  // The bridge (`window.gearPackChecklistProgress`) is the COUNT seam, not a
-  // writer — it has no `packAll`, so delegating to it packed nothing and the
-  // toast reported "No items in your checklist yet." over a list of 17.
-  // `gearPackChecklistMutation('packAll')` with no names packs the pack's own
-  // universe (the same set the count above describes) and reports how many
-  // rows it touched.
+  // Pack through the pack's ONE bulk owner: `gearPackChecklistProgress.packAll`,
+  // the property the pack widget installs for exactly this caller and the write
+  // the Edit Pack footer and the planner's tick pair use. Calling the mutation
+  // directly with NO names takes its no-names branch, which packs the whole
+  // owned closet rather than the trip's list (user report: "this packs the whole
+  // gear closet! instead of the elements added to the gear checklist"). The
+  // bridge is the count seam AND this one bulk write — not a second mutation
+  // entry point.
   var n = 0;
   try {
-    var result = gearPackChecklistMutation('packAll');
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    var result = (bridge && typeof bridge.packAll === 'function') ? bridge.packAll() : null;
     n = (result && Number(result.count)) || 0;
   } catch (_) { n = 0; }
   try {
@@ -1400,6 +1483,39 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       // The category is spent: its rows are in the checklist now, so leaving the
       // selection on it would show a list the user has already taken.
       _starterSelKey = null;
+      repaint();
+    });
+  }
+  // The dark-window advice's one write: put a headlamp on the checklist, through
+  // the pack's own mutation (the same one every other button here uses). The
+  // category pair is the taxonomy's own (Essentials > Headlamp), and the weight
+  // is GearKit's estimate for the role, so the row the checklist receives is the
+  // row the engine would have recommended.
+  var darkLampBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-add-headlamp]') : null;
+  if (darkLampBtn && darkLampBtn.addEventListener) {
+    darkLampBtn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var res = null;
+      try {
+        res = gearPackChecklistMutation('add', {
+          name: _t('widget.gearPack.advice.headlampRow', 'Headlamp'),
+          category: 'Essentials',
+          sub: 'Essentials>Headlamp',
+          weight: 60
+        });
+      } catch (_) { res = null; }
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast(res && res.changed ? '\u2713 ' + _t('widget.gearPack.advice.addLamp', 'Add Headlamp')
+            : _t('widget.gearPack.advice.addLamp', 'Add Headlamp'),
+          _t('widget.gearPack.advice.lampAdded', 'A headlamp is on your checklist \u2014 you start or finish in the dark.'));
+        } catch (_) {}
+      }
+      // The advice RETIRES the moment the row lands, and that is the card's own
+      // picture: `selfRepaint` re-evaluates the pack, so the line cannot sit
+      // there advising a lamp that is already on the list. The host is told as
+      // well, because the checklist beside it changed.
+      try { if (typeof selfRepaint === 'function') selfRepaint(); } catch (_) {}
       repaint();
     });
   }

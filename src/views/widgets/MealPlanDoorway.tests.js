@@ -63,6 +63,14 @@ globalThis.window = {
     'and the accessible name says the same thing');
   assert.ok(planned.includes('data-ht-meals="1"'), 'the line is the control the card wires');
 
+  // ── A single serving ────────────────────────────────────────────────────
+  // "1 servings" is the card talking about one meal in the plural.
+  const one = mealPlanLineHtml({ servings: 1, coveragePct: 5, hasPicks: true }, t, esc);
+  assert.ok(one.includes('1 serving · 5% of the day'), 'one serving is singular');
+  assert.ok(one.includes('aria-label="Open the meal planner — 1 serving picked, 5% of the day covered"'),
+    'and so is its accessible name');
+  assert.ok(!one.includes('1 servings'), 'nowhere does it say "1 servings"');
+
   // ── Nothing picked yet ─────────────────────────────────────────────────
   const empty = mealPlanLineHtml({ servings: 0, coveragePct: 0, hasPicks: false }, t, esc);
   assert.ok(empty.includes('No meals picked yet'), 'no picks is said plainly');

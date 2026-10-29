@@ -194,7 +194,8 @@ Contains supporting widgets: Achievements, Lunar, Celestial, Mission Tips, Brief
 2. If hazards pending → deploy CTA shows "Review hazards" (red)
 3. Clicking opens `atReviewHazards()` — modal with all advisories + score verdict
 4. "Acknowledge & Continue" sets `hazardsAcknowledged = true` + `weatherConfirmed = true` — or "Acknowledge & Review Gear" when the dialog also lists an unconfirmed gear pack
-5. Hazard fingerprint invalidates stale acknowledgements when conditions change
+5. "Start trip anyway" is the dialog's third action: a user who has read the hazards and decided to go acknowledges on the way out (`finishReview`) and then runs `globalDeployMission` — the one start transition, so the trip-active guard and the soft gear-pack caution still apply. It is hidden once `tripState` is no longer `pre-deploy`
+6. Hazard fingerprint invalidates stale acknowledgements when conditions change
 
 ### Assessment
 

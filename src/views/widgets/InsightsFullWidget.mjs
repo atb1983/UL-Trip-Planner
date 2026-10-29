@@ -32,6 +32,17 @@ import {
   _pitchScoreFor,
   _pitchDrivers,
 } from '/js/widgets/insightsPitchScoring.mjs';
+// The ONE owner of "does this trip bring a pet" — the processionary advisory in
+// the seasonal block below is gated on it (see the comment there).
+import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
+
+  /** Does this trip bring a pet? GearPackCore's answer, guarded for hosts that
+   *  strip module imports (the widget suites). */
+  function _tripBringsPet(draft) {
+    try {
+      return typeof _hasCompanionPet === 'function' && _hasCompanionPet(draft) === true;
+    } catch (_) { return false; }
+  }
 
   var TEMPLATE =
     '<div class="at-insp-panel" data-panel-name="insights" id="at-insp-insights" role="region" aria-labelledby="at-insp-insights-title">' +
@@ -473,6 +484,20 @@ import {
     // Tick season (Mar\u2013Oct, temp > 4\u00B0C)
     if (month >= 2 && month <= 9 && (temp == null || temp > 4)) {
       advisories.push({ icon: '\uD83D\uDD77\uFE0F', title: _t('widget.insights.adv.tickSeason', 'Tick season is active'), sub: _t('widget.insights.adv.tickSeasonSub', 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.') });
+    }
+
+    // Pine processionary season, gated on the trip BRINGING A DOG (user request).
+    // Mirrors the compact widget's row exactly: the panel delegates to that
+    // module's seam when it exists, but a standalone mount falls back to this
+    // copy — and the fallback is the one surface that would otherwise miss the
+    // warning.
+    if (month >= 0 && month <= 5 && _tripBringsPet(draft)) {
+      advisories.push({
+        icon: '\uD83D\uDC1B',
+        title: _t('widget.insights.adv.caterpillar', 'Processionary caterpillars are out'),
+        sub: _t('widget.insights.adv.caterpillarSub', 'Keep the dog out of pine lines and off the ground under the trees: the hairs blow in the wind and swell the muzzle in minutes. Rinse with water, do not rub, and get to a vet.'),
+        severity: 'med'
+      });
     }
 
     // Hunting season Spain (Oct\u2013Feb, weekends)

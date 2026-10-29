@@ -74,8 +74,12 @@ assert(source.includes('<span class="ha-index">01</span>') &&
   'hero roadmap nodes carry numbered badges (01 / 02 / 03)');
 assert(source.includes('>Brief<') && source.includes('>On Trail<') && source.includes('>Wrap<'),
   'hero template names Brief, On Trail, and Wrap below the numbered nodes');
-assert(source.includes('id="sc-gear"') && source.includes('id="sc-journal"'),
-  'hero exposes Gear and Journal as cross-phase tools');
+// User request: the hero's Gear / Journal tool chips were removed ("we have
+// them already in the sidebar"). The cross-phase TOOLS still exist — the rail
+// tabs below are their one door — but the hero no longer duplicates them.
+assert(!source.includes('id="sc-gear"') && !source.includes('id="sc-journal"')
+  && !source.includes('at-hero-tools'),
+  'hero carries no duplicate Gear / Journal chips (the sidebar owns them)');
 assert(source.includes("mode: 'summary'") && source.includes('activeTripSummary: true'),
   'Active Trip canvas widgets opt into read-only summary mode');
 assert(source.includes('gearPackOpenEditModal(gearSlot') && source.includes("globalShowPanel('journal'") &&
@@ -215,9 +219,12 @@ assert(JSON.parse(ctx.store.td_active_trip_confirm_state).packedComplete === fal
     },
   };
   gctx.window.atHydrateHeroTools(canvas);
-  assert(styles['sc-gear'].display !== 'none', 'Gear chip stays visible with gearManager enabled');
-  assert(styles['sc-journal'].display === 'none', 'Journal chip hidden when the journal plugin is disabled');
-  assert(styles['at-hero-tools'].display !== 'none', 'tool cluster stays when at least one tool is enabled');
+  // The chips are gone, so there is nothing to hide — the hydrator must not
+  // reach for them at all (the plugins gate the RAIL TABS now, which is where
+  // a tool that cannot open is kept out of the user's way).
+  assert(styles['sc-gear'] === undefined && styles['sc-journal'] === undefined
+    && styles['at-hero-tools'] === undefined,
+    'the hydrator no longer touches the removed chips with gearManager enabled');
 
   const gctx2 = makeSandbox({ origin: 'Alpine Basecamp', activity: 'walk', startDate: '2026-08-20', intensity: 'low' });
   gctx2.window.globalIsPluginEnabled = (id) => id !== 'journal' && id !== 'gearManager';
@@ -236,10 +243,9 @@ assert(JSON.parse(ctx.store.td_active_trip_confirm_state).packedComplete === fal
     },
   };
   gctx2.window.atHydrateHeroTools(canvas2);
-  assert(styles2['sc-gear'].display === 'none' && styles2['sc-journal'].display === 'none',
-    'both tool chips hidden when both plugins are disabled');
-  assert(styles2['at-hero-tools'].display === 'none' && styles2['hf-tool-sep'].display === 'none',
-    'cluster + separator collapse when no tool can open');
+  assert(styles2['sc-gear'] === undefined && styles2['sc-journal'] === undefined
+    && styles2['at-hero-tools'] === undefined && styles2['hf-tool-sep'] === undefined,
+    'and it touches none of them when both plugins are disabled');
 }
 
 process.stdout.write('All focused three-phase Active Trip tests passed.\n');

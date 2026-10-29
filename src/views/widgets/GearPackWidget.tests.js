@@ -2777,7 +2777,11 @@ async function runTests() {
     // The door opens the FULL planner (the surface that owns meals, batches and
     // targets) through the canonical route, and the press does not fall through
     // to the card's own surface.
-    t.assert(/function _openMealsPlanner\(\)[\s\S]{0,400}?globalOpenWidgetFullPanel\('HydrationTracker'\)/.test(adviceSrc),
+    // Read the FUNCTION, not a character budget: the comment that explains why
+    // the modal is closed first grew past the old 400-char window, and a
+    // distance in characters is not the contract anyway.
+    const plannerFn = (adviceSrc.match(/function _openMealsPlanner\(\)[\s\S]*?\n\}/) || [''])[0];
+    t.assert(/globalOpenWidgetFullPanel\('HydrationTracker'\)/.test(plannerFn),
       'the shortcut opens the Hydration & Nutrition full modal first');
     t.assert(/function _openMealsPlanner\(\)[\s\S]{0,900}?globalShowPanel\('hydration-and-nutrition'\)/.test(adviceSrc),
       'with the panel opener as the pre-load fallback');
@@ -7434,16 +7438,20 @@ async function runTests() {
     const mildHtml = mildSlot._innerHTML;
     t.assert(mildHtml.indexOf('data-gp-item="Rain Shell"') !== -1 && mildHtml.indexOf('gp-item-rec') !== -1,
       'and a weather-only shell on a mild day looks IDENTICAL on screen — which is the point');
-    // Proof the two rows are still tiered differently underneath: the engine's
-    // own tagger must still be able to say 'must' for the cold shell.
+    // Proof the engine still DIFFERENTIATES underneath. The two-tier vocabulary
+    // ('recommended' | 'optional') is why two temperatures in the same packing
+    // band answer identically: -2..8 and 6..16 both need the shell, and under
+    // that vocabulary both are 'recommended'. The band edge is where the
+    // engine still speaks — a shell is not an answer for a 26..34 trip, so the
+    // tagger refuses it (null) instead of repeating the verdict.
     const tagMust = sb.sandbox._tagItem
       ? sb.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: -2, tempHigh: 8 })
       : '(no seam)';
-    const tagAuto = sbMild.sandbox._tagItem
-      ? sbMild.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: 6, tempHigh: 16 })
+    const tagHot = sbMild.sandbox._tagItem
+      ? sbMild.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: 26, tempHigh: 34 })
       : '(no seam)';
-    t.assert(tagMust !== tagAuto,
-      'the engine still returns DIFFERENT tiers for the two trips (' + tagMust + ' vs ' + tagAuto + ') — only the label collapsed');
+    t.assert(tagMust && tagMust !== tagHot,
+      'the engine still tiers against the band (' + tagMust + ' vs ' + tagHot + ') — only the label collapsed');
 
     // 4. NOT IN CLOSET survives, and still pairs with the tier badge.
     t.assert(html.indexOf('gp-badge-missing') !== -1 && html.indexOf('NOT IN CLOSET') !== -1,
@@ -12678,8 +12686,9 @@ async function runTests() {
     // its ONLY way into the pack. It used to reach for `window.GearPackCore`,
     // which nothing publishes, so the button did nothing at all. This is the
     // seam that makes it work — and it must behave like the pack\u2019s own
-    // quick-add: the row lands in the checklist UNTICKED with the meal\u2019s
-    // servings \u00d7 grams, and is NOT written to the ghost-PACKED map.
+    // quick-add: the row lands in the checklist with the meal\u2019s servings
+    // \u00d7 grams, and the TICK is the caller\u2019s: the plan\u2019s own sync asks
+    // for none (nothing has been bought), an explicit press asks for one.
     const sb = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const bridge = sb.sandbox.window.gearPackChecklistProgress;
@@ -12704,6 +12713,38 @@ async function runTests() {
     const wornAfterAdd = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
     t.assert(wornAfterAdd['Pack curry'] === 'consumable',
       'a planner-added meal is marked Consumable (got ' + JSON.stringify(wornAfterAdd) + ')');
+
+    // The TICK follows the caller (user request: "if the user clicks here we add
+    // to the gear pack checklist and also mark it as packed"). A meal is not in
+    // the closet, so the same call must leave a row the checklist can DRAW: the
+    // ghost carries the category, the weight and the glyph the ticked row needs,
+    // and the row still Counts-As the meal (the ghost defaults to Carry).
+    const sbTick = buildSandbox({ storage: { 'td_gear_pack_strategy': 'recommended' } });
+    vm.runInContext(stripEsm(mjsSrc), sbTick.sandbox);
+    const tickBridge = sbTick.sandbox.window.gearPackChecklistProgress;
+    tickBridge.addMealRow({ name: 'Pack curry', grams: 600, packed: true, icon: '\u{1F35B}' });
+    const ticked = JSON.parse(sbTick.storage['td_gear_checklist'] || '{}');
+    t.assert(ticked['Pack curry'] === true,
+      'an explicit press ticks the row it adds (got ' + JSON.stringify(ticked) + ')');
+    const tickGhost = JSON.parse(sbTick.storage['td_gear_packed_missing'] || '{}')['Pack curry'];
+    t.assert(!!tickGhost, 'and registers the placeholder a ticked row is drawn from');
+    t.assert(tickGhost && tickGhost.wt === 600,
+      'which weighs the plan\u2019s grams, not an estimate (got '
+        + JSON.stringify(tickGhost && tickGhost.wt) + ')');
+    t.assert(tickGhost && tickGhost.src === 'plan', 'and keeps saying who put the row there');
+    t.assert(tickGhost && tickGhost.icon === '\u{1F35B}', 'with the meal\u2019s own glyph');
+    t.assert(tickGhost && tickGhost.cat === 'Cook & Hydration',
+      'and the filing the planner stated, so the ticked row is not stranded in Essentials');
+    t.assert(tickBridge.isPacked('Pack curry') === true, 'the pack reads it as packed');
+    const tickWorn = JSON.parse(sbTick.storage['td_gear_worn_state'] || '{}');
+    t.assert(tickWorn['Pack curry'] === 'consumable',
+      'and it stays a Consumable \u2014 the tick does not re-type it to Carry (got '
+        + JSON.stringify(tickWorn) + ')');
+    // …and a later plan sync (which asks for no tick) leaves the tick alone: a
+    // re-add only ever means "make sure it is ticked".
+    tickBridge.addMealRow({ name: 'Pack curry', grams: 900 });
+    t.assert(JSON.parse(sbTick.storage['td_gear_checklist'] || '{}')['Pack curry'] === true,
+      'a servings change does not UNTICK a row the user packed');
 
     // …and a servings change does not re-decide what the user chose. Asked
     // BEFORE the write on purpose: "this row weighs this now" is not "reset
@@ -17770,6 +17811,52 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
       && html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'while the water and electrolyte rows stay — nothing else carries them');
+  });
+
+  await tester.group('a bulk pack stores the SAME meal row its own button stores', (t) => {
+    // User report: "same with this button" over "Mark all packed". The row's own
+    // 🎒 wrote a complete placeholder; the bulk write only knew NAMES, so it
+    // ticked the meal and stored a 0 g placeholder filed under Essentials, with
+    // no glyph. One press, two different rows — measured here.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Oat porridge': false }),
+        'td_gear_plan_rows': JSON.stringify(['Oat porridge']),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    // The plan's own sync: the row is listed, unticked, with its facts recorded.
+    bridge.addMealRow({ name: 'Oat porridge', grams: 480, icon: '\u{1F963}' });
+    bridge.packAll();
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    const mealGhost = ghosts['Oat porridge'];
+    t.assert(!!mealGhost, 'the bulk press registers the placeholder the row is drawn from');
+    t.assert(mealGhost && mealGhost.wt === 480,
+      'weighing the plan\u2019s grams, not 0 (got ' + JSON.stringify(mealGhost && mealGhost.wt) + ')');
+    t.assert(mealGhost && mealGhost.cat === 'Cook & Hydration',
+      'filed where the meal belongs, not under Essentials (got '
+        + JSON.stringify(mealGhost && mealGhost.cat) + ')');
+    t.assert(mealGhost && mealGhost.sub === 'Food',
+      'with the meal sub, so the row is not re-filed by the taxonomy');
+    t.assert(mealGhost && mealGhost.icon === '\u{1F963}',
+      'and the meal\u2019s own glyph, the one its button stores (got '
+        + JSON.stringify(mealGhost && mealGhost.icon) + ')');
+    t.assert(mealGhost && mealGhost.weightType === 'consumable',
+      'Counts-As Consumable, as a meal is (got '
+        + JSON.stringify(mealGhost && mealGhost.weightType) + ')');
+    t.assert(mealGhost && mealGhost.src === 'plan', 'and still names the plan as its author');
+    // The same facts reach a meal the bulk write is the FIRST to touch: the
+    // panel's press adds it through `addMealRow` before the bulk tick, and this
+    // is the path where those facts are the only thing standing between the
+    // ghost and a 0 g placeholder.
+    const sbNew = buildSandbox({ storage: { 'td_gear_plan_rows': JSON.stringify(['Oat porridge']) } });
+    vm.runInContext(stripEsm(mjsSrc), sbNew.sandbox);
+    const bridgeNew = sbNew.sandbox.window.gearPackChecklistProgress;
+    bridgeNew.addMealRow({ name: 'Oat porridge', grams: 360, packed: true, icon: '\u{1F963}' });
+    const direct = JSON.parse(sbNew.storage['td_gear_packed_missing'] || '{}')['Oat porridge'];
+    t.assert(direct && direct.wt === 360 && direct.icon === '\u{1F963}',
+      'and the row\u2019s own press stores the identical shape (got ' + JSON.stringify(direct) + ')');
   });
 
   return tester.report();

@@ -67,7 +67,17 @@ function seed() {
         version: 1,
         meals,
         favorites: {},
-        selection: { 'id:e2e-layout-trip': { u_layout_1: 2 } },
+        // TWO buckets, because the two surfaces name different ones: a created
+        // trip keeps its own id (`mealTripKey`), while the DASHBOARD is the
+        // simulator and reads `DASHBOARD_TRIP_KEY` (`sim:current`). Seeding only
+        // the trip's bucket left every dashboard test opening a planner with no
+        // picks at all.
+        selection: trip
+          ? { 'id:e2e-layout-trip': { u_layout_1: 2 }, 'sim:current': { u_layout_1: 2 } }
+          // With NO trip the sim's own scenario is the subject, and it has to
+          // start empty — a seeded pick would be the sandbox opening with
+          // someone else's list already in it.
+          : {},
         pantry: {},
         shopping: {},
       }));
@@ -85,6 +95,24 @@ async function dismissOverlays(page) {
   });
 }
 
+/**
+ * Press the rail's Hydration tab and land on the PLANNER PANEL itself.
+ *
+ * The tab opens the pack's compact card in the inspector (its proactive state),
+ * and that card's one door — "Open the meal planner" — is what mounts the panel.
+ * Earlier shell behaviour opened the panel straight from the tab, so waiting on
+ * `[data-hnp]` alone timed out on every test here; the card is the surface the
+ * suite is modelling, so the door is part of "the user opened the planner".
+ */
+async function openPlanner(page) {
+  await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
+  await page.waitForSelector('[data-hnp], [data-htfp-meals-panel]', { timeout: 15_000 });
+  if (await page.locator('[data-hnp]').count() === 0) {
+    await page.locator('[data-htfp-meals-panel]').first().click();
+  }
+  await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+}
+
 async function openPanel(page) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(
@@ -95,13 +123,46 @@ async function openPanel(page) {
   await dismissOverlays(page);
   // The rail can finish its enter animation over the tab; a forced click would
   // hide a real regression, so wait for the tab itself to be actionable.
-  await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
-  await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+  await openPlanner(page);
   await page.waitForTimeout(600);
   // The dashboard rail mounts this panel in the RIGHT COLUMN (the Gear Closet
   // behaviour), so a suite about the full SHEET widens it with the shell\u2019s own
   // \u29c1 control — the same press a user makes. The Active Trip rail still opens
   // it wide on its own, so this is only the dashboard path.
+  const wrapperClass = await page.evaluate(() => {
+    const wrapper = document.querySelector('.rail-sheet-wrapper');
+    return wrapper ? String(wrapper.className) : '';
+  });
+  if (wrapperClass.indexOf('fullscreen') === -1) {
+    await page.locator('[data-sheet-fullscreen]').click();
+    await page.waitForTimeout(400);
+  }
+}
+
+/**
+ * The same planner, opened on the ACTIVE TRIP.
+ *
+ * The dashboard is the planning sandbox and paints no pack at all (user request:
+ * "hide anything to do with the gear manager if we are in the dashboard mode"):
+ * its section, its AUTO/MANUAL chip, its row toggles and its bulk write belong
+ * to a real trip, so the pack tests below open the surface that has one.
+ */
+async function openPanelOnTrip(page) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => !!(window._sharedPanel && window.globalShellMode),
+    null,
+    { timeout: 20_000 },
+  );
+  await dismissOverlays(page);
+  await page.evaluate(() => {
+    localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+      tripState: 'active', isLive: true, weatherConfirmed: true, packedComplete: true,
+    }));
+    window.globalShellMode.set('deployed');
+  });
+  await openPlanner(page);
+  await page.waitForTimeout(600);
   const wrapperClass = await page.evaluate(() => {
     const wrapper = document.querySelector('.rail-sheet-wrapper');
     return wrapper ? String(wrapper.className) : '';
@@ -188,7 +249,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(pane.stats).toBeGreaterThanOrEqual(4);
     // innerText applies the label's text-transform, so compare case-insensitively.
     const paneText = pane.text.toLowerCase();
-    expect(paneText).toContain('on this trip');
+    // The dashboard has NO trip, so the pane states the recipe's own basis and
+    // no trip column beside it (the trip block renders on the surfaces that
+    // have one). The pick is still counted — "2 to buy" above.
+    expect(paneText).not.toContain('on this trip');
     expect(paneText).toContain('per serving');
     // ONE basis statement, not one per number: the old grid repeated "per
     // serving" on the two per-serving tiles and put the trip numbers beside
@@ -199,7 +263,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(await overlay.locator('.hnp-details').getAttribute('aria-live')).toBeNull();
     expect(pane.ingredients.length).toBeGreaterThan(0);
     expect(pane.steps.length).toBeGreaterThan(0);
-    expect(pane.pack, 'the pane can carry the meal into the pack').toBe(true);
+    // No pack action here: this pane is on the DASHBOARD, and the pack is a
+    // trip's surface (user request: "hide anything to do with the gear manager
+    // if we are in the dashboard mode"). The rest of the pane is unchanged.
+    expect(pane.pack, 'the dashboard pane offers no pack action').toBe(false);
 
     // The pane is styled for the OVERLAY, not for the panel root: these classes
     // live outside `.hnp`, so a missing rule would silently fall back to the
@@ -239,17 +306,25 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp]')).toBeVisible();
   });
 
-  test('the Meals tab holds the plan, the picks and the library; Shopping is the other tab', async ({ page }) => {
+  test('the journey holds the plan, the picks and the library; Shop is its other stage', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    const strip = page.locator('[data-hnp] [role="tablist"]');
-    await expect(strip).toBeVisible();
-    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-hnp-tab]'), 'two tabs: the panel is two jobs').toHaveCount(2);
+    // ONE navigation: the journey rail replaced the tab strip, which listed the
+    // same destinations (user request: it "feels redundant" beside the rail).
+    // The stage IS the switch now, and `aria-current` marks where the reader is.
+    const rail = page.locator('[data-hnp] .hnp-journey');
+    await expect(rail).toBeVisible();
+    await expect(page.locator('[data-hnp] [role="tablist"]'), 'no tab strip beside the rail')
+      .toHaveCount(0);
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tabbtn-plan')).toContainText('Meals');
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count')).toHaveText('2');
-    await expect(page.locator('#hnp-tabbtn-library'), 'no separate My meals tab').toHaveCount(0);
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta'), 'the Meals stage counts the pick')
+      .toHaveText('2 serving(s) picked');
+    await expect(page.locator('#hnp-tabbtn-shop'), 'the Shop stage is there').toHaveCount(1);
+    await expect(page.locator('#hnp-tabbtn-shop'), 'and it is not the current one')
+      .not.toHaveAttribute('aria-current', 'step');
+    await expect(page.locator('#hnp-tabbtn-library'), 'no separate My meals stage').toHaveCount(0);
 
     // ONE surface: plan, picks and the user's own library. Picking a meal and
     // writing one no longer pull the plan out from under you.
@@ -293,7 +368,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(cols.menuHidden, 'the row menu starts closed').toBe(true);
 
     // "On this trip" opens with a coverage bar, painted from --hnp-pct.
-    const bar = page.locator('#hnp-tab-plan .hnp-progress');
+    const bar = page.locator('#hnp-tab-plan .hnp-coverage-block');
     await expect(bar).toBeVisible();
     const fill = await bar.evaluate((el) => {
       const track = el.getBoundingClientRect().width;
@@ -310,7 +385,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // line above the list was a duplicate.
     await expect(page.locator('.hnp-plan-acts'), 'the duplicate strip is gone').toHaveCount(0);
     await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();
-    await expect(page.locator('.hnp-card--chosen .hnp-chosen-foot [data-hnp-autofill]'),
+    await expect(page.locator('.hnp-card--chosen .hnp-plan-bar [data-hnp-autofill]'),
       'auto-fill is a quiet action on the list it fills').toHaveClass(/hnp-btn--quiet/);
     // Each filter control names itself with a glyph (search, sort, source), so
     // three grey chips are no longer interchangeable.
@@ -321,9 +396,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // about the card HEAD: no second toolbar ⋯ beside the hero's.
     await expect(page.locator('.hnp-card--plan .hnp-card-head [data-hnp-more-toggle]'),
       'the plan card HEAD carries no second ⋯').toHaveCount(0);
-    const heroMenuToggle = page.locator('.hnp-hero-more [data-hnp-more-toggle]');
+    // The PLAN hero's ⋯: the shop hero has one too now (the list's own door),
+    // so the locator names the tab it means.
+    const heroMenuToggle = page.locator('.hnp-hero[data-hnp-hero-tab="plan"] .hnp-hero-more [data-hnp-more-toggle]');
     await heroMenuToggle.click();
-    const heroMenu = page.locator('.hnp-hero-more [data-hnp-more-list]');
+    const heroMenu = page.locator('.hnp-hero[data-hnp-hero-tab="plan"] .hnp-hero-more [data-hnp-more-list]');
     await expect(heroMenu).toBeVisible();
     await expect(heroMenu.locator('[data-hnp-export-meals]')).toBeVisible();
     await expect(heroMenu.locator('[data-hnp-import-meals]')).toBeVisible();
@@ -345,22 +422,22 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // The shopping list is NOT below the plan: it is a hidden sibling panel.
     await expect(page.locator('.hnp-card--shop')).toBeHidden();
     await page.locator('#hnp-tabbtn-shop').click();
-    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tab-shop')).toBeVisible();
     await expect(page.locator('#hnp-tab-plan')).toBeHidden();
-    await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
-
-    // Arrow keys walk the strip, and Enter/Space are not needed.
-    await page.locator('#hnp-tabbtn-shop').press('ArrowLeft');
-    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();    // The stages are real buttons, so Enter/Space activation is the browser's
+    // job: focus Meals, press Enter, and the panel comes back.
+    await page.locator('#hnp-tabbtn-plan').press('Enter');
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tab-plan')).toBeVisible();
 
-    // A 320px phone: two labels plus the badge must still fit the strip, or the
-    // switch itself becomes the thing that overflows.
+    // A 320px phone: the rail is the ONE thing allowed to be wider than the
+    // screen — it scrolls inside itself (112px minimum per stage) — and that is
+    // exactly what keeps the panel itself from overflowing.
     await page.setViewportSize({ width: 320, height: 720 });
     await page.waitForTimeout(300);
     const fit = await page.evaluate(() => {
-      const strip = document.querySelector('.hnp-tabs');
+      const strip = document.querySelector('.hnp-journey');
       const root = document.querySelector('[data-hnp]');
       // A meal row now carries name + meta + fit + ＋ + ⋯: the third control is
       // new, and at 320px it is the row (not the panel) that would blow out.
@@ -369,12 +446,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
         rowOverflow = Math.max(rowOverflow, row.scrollWidth - row.clientWidth);
       });
       return {
-        stripOverflow: strip.scrollWidth - strip.clientWidth,
+        railScrolls: getComputedStyle(strip).overflowX === 'auto',
         rootOverflow: root.scrollWidth - root.clientWidth,
         rowOverflow: rowOverflow,
       };
     });
-    expect(fit.stripOverflow).toBeLessThanOrEqual(1);
+    expect(fit.railScrolls, 'the stages scroll inside the rail at 320px').toBe(true);
     expect(fit.rootOverflow).toBeLessThanOrEqual(1);
     expect(fit.rowOverflow, 'a meal row fits a 320px phone').toBeLessThanOrEqual(1);
   });
@@ -390,17 +467,18 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp-menu-toggle]')).toHaveCount(0);
     await expect(page.locator('[data-hnp-menu-list]')).toHaveCount(0);
 
-    // One fold button per card, on the head itself — and no Collapse/Expand all
-    // (the whole-head toggle and the two menu items stay retired).
-    await expect(page.locator('[data-hnp-toggle]')).toHaveCount(0);
-    await expect(page.locator('[data-hnp-collapse-all]')).toHaveCount(0);
-    await expect(page.locator('[data-hnp-expand-all]')).toHaveCount(0);
-    const cardCount = await page.locator('.hnp-card').count();
-    expect(await page.locator('.hnp-card [data-hnp-card-toggle]').count()).toBe(cardCount);
+    // The cards do not fold any more (the per-card toggle was removed, c61cc1a9):
+    // every card's body is painted, so nothing on this surface is hidden behind
+    // a disclosure the reader has to find first.
+    await expect(page.locator('[data-hnp-card-toggle]'), 'no fold button is left')
+      .toHaveCount(0);
     await expect(page.locator('.hnp-card-body').first()).toBeVisible();
 
     // Group by day: one section per trip day, each with the day's target and
-    // its own assignment controls — a real per-day plan, not a rotation.
+    // its own assignment controls — a real per-day plan, not a rotation. The
+    // view switch is a TRIP's control (a simulated day stores no assignment),
+    // so this half opens the surface that has one.
+    await openPanelOnTrip(page);
     const dayBtn = page.locator('.hnp-plan-tools [data-hnp-groupby="day"]');
     await expect(dayBtn).toHaveAttribute('aria-pressed', 'false');
     await dayBtn.click();
@@ -418,7 +496,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     // The clear action is at the BOTTOM of the "On this trip" card, under the
     // picks it empties — not a footer button beside the primary CTA and not
-    // an item in a menu.
+    // an item in a menu. Back on the dashboard, which owns no pack: the card is
+    // the same card, and the clear is the card's own action there too.
+    await openPanel(page);
     const chosen = page.locator('.hnp-card--chosen');
     const clearBtn = chosen.locator('[data-hnp-clear]');
     await expect(clearBtn).toBeVisible();
@@ -444,56 +524,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // MEASURED before the fix: the box's top sat at 291.23px and the caption
     // above it ended at 291.23px — zero gap, so the dashed border touched the
     // line it belonged to.
-    const capBox = await chosen.locator('.hnp-progress-meta').boundingBox();
+    const capBox = await chosen.locator('.hnp-coverage-meta').boundingBox();
     const emptyBox = await chosen.locator('.hnp-empty').boundingBox();
     expect(emptyBox.y, 'the empty state clears the caption above it')
       .toBeGreaterThan(capBox.y + capBox.height);
-  });
-
-  test('the fold button sits at the far right of each head and folds only its card', async ({ page }) => {
-    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanel(page);
-
-    // FURTHER RIGHT: the button is the last thing on the head, past the title
-    // (and the meta), flush with the head's right edge.
-    const place = await page.evaluate(() => {
-      const head = document.querySelector('.hnp-card--plan .hnp-card-head');
-      const title = head.querySelector('.hnp-card-title');
-      const toggle = head.querySelector('[data-hnp-card-toggle]');
-      const h = head.getBoundingClientRect();
-      const t = title.getBoundingClientRect();
-      const b = toggle.getBoundingClientRect();
-      return { titleRight: t.right, toggleLeft: b.left, toggleRight: b.right, headRight: h.right, headHeight: h.height, w: b.width, h: b.height };
-    });
-    expect(place.toggleLeft).toBeGreaterThan(place.titleRight);
-    expect(Math.abs(place.toggleRight - place.headRight)).toBeLessThanOrEqual(1);
-    expect(place.w).toBeGreaterThan(0);
-
-    const plan = page.locator('.hnp-card--plan');
-    const toggle = plan.locator('[data-hnp-card-toggle]');
-    const body = plan.locator('.hnp-card-body');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(body).toBeVisible();
-
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(body).toBeHidden();
-    await expect(plan).toHaveClass(/is-collapsed/);
-    // Nothing else folded.
-    await expect(page.locator('.hnp-card--chosen')).not.toHaveClass(/is-collapsed/);
-
-    // A REPAINT must not re-open it. `td:meals-changed` is the event another
-    // surface (the widget, the full planner) fires after a write, and it is
-    // what the panel repaints on — so this is the real re-render path, not a
-    // private test hook.
-    await page.evaluate(() => window.dispatchEvent(new Event('td:meals-changed')));
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(body).toBeHidden();
-    await expect(plan).toHaveClass(/is-collapsed/);
-
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(body).toBeVisible();
   });
 
   test('with no trip, the simulator derives a live plan from its own scenario', async ({ page }) => {
@@ -516,10 +550,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('[data-hnp-pill="people"]').click();
     await page.locator('[data-hnp-sim="people"][data-hnp-sim-value="3"]').click();
     await expect.poll(async () => (await hero.allTextContents())[0]).not.toBe(heroBefore[0]);
-    // The simulator states its own per-person, per-day numbers, with their unit.
-    await expect(sim).toContainText('kcal a day, per person');
-    await expect(sim).toContainText('L a day, per person');
-    // …and NOT the food weight the hero above already states (one fact, one place).
+    // The card is the DIALS alone. It used to restate the plan's per-person,
+    // per-day numbers under them; those now live in the hero above, so the card
+    // states no figure of its own — one fact, one place.
+    await expect(sim).not.toContainText('kcal a day, per person');
+    await expect(sim).not.toContainText('L a day, per person');
     await expect(sim).not.toContainText('kg of food to carry');
     // The scenario dials are the ENGINE's whole vocabulary, not a subset: a walk
     // is a real trip, and so is the top effort band. Each pill is toggled shut
@@ -539,12 +574,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(plan.locator('.hnp-idea').first()).toBeVisible();
     await expect(plan.locator('.hnp-idea-add').first(), 'the ＋ is here too').toBeVisible();
     await expect(plan.locator('[data-hnp-edit]').first(), 'and the library actions').toBeAttached();
-    await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();
-
-    // PARITY: the same two tabs and the same picks card, so the no-trip state is
-    // the panel with a different scenario — not a different panel.
-    await expect(page.locator('[data-hnp] [role="tablist"]')).toHaveCount(1);
-    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.hnp-hero-actions [data-hnp-add-meal]')).toBeVisible();    // PARITY: the same rail and the same picks card, so the no-trip state is the
+    // panel with a different scenario — not a different panel.
+    await expect(page.locator('[data-hnp] .hnp-journey'), 'the rail is the navigation')
+      .toBeVisible();
+    await expect(page.locator('#hnp-tabbtn-plan')).toHaveAttribute('aria-current', 'step');
     await expect(page.locator('#hnp-tabbtn-shop'), 'the shopping list exists').toHaveCount(1);
     await expect(page.locator('#hnp-tab-plan')).toBeVisible();
     await expect(page.locator('#hnp-tab-shop')).toBeHidden();
@@ -554,11 +588,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // Adding a meal builds the list for real: the pick, the count and the
     // shopping tab all move.
     await plan.locator('.hnp-idea-add').first().click();
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the Meals tab counts the pick').toHaveText('1');
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta'), 'the Meals stage counts the pick')
+      .toHaveText('1 serving(s) picked');
     await expect(page.locator('#hnp-tab-plan .hnp-servings').first()).toHaveValue('1');
-    // The pack action is not a trip's: a scenario pick can be packed too.
-    await expect(page.locator('.hnp-card--chosen [data-hnp-pack]').first(),
-      'Add to pack works without a trip').toBeVisible();
+    // …and no pack, in this state or any other on this surface: the dashboard
+    // paints what the scenario needs, not the checklist it would land in.
+    await expect(page.locator('.hnp-card--chosen [data-hnp-pack]'),
+      'the dashboard\u2019s picks carry no pack action').toHaveCount(0);
     await page.locator('#hnp-tabbtn-shop').click();
     await expect(page.locator('#hnp-tab-shop .hnp-card--shop'), 'a real shopping list').toBeVisible();
     await expect(page.locator('#hnp-tab-shop .hnp-shop-main').first()).toBeVisible();
@@ -568,7 +604,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('[data-hnp-clear]').click();
     await expect(page.locator('#gconfirm-overlay')).toBeVisible();
     await page.locator('#gconfirm-confirm-btn').click();
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count'), 'the pick is gone').toHaveCount(0);
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta'), 'the pick is gone')
+      .toHaveText('Pick your meals');
 
     const simCols = await page.evaluate(() => {
       const box = (sel) => {
@@ -598,9 +635,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(chosen).toBeVisible();
     await expect(chosen).toContainText('On this trip');
     await expect(chosen).toContainText(/0 \/ [\d,]+ kcal · day/);
-    await expect(chosen.locator('.hnp-progress-pct')).toHaveText('0%');
+    await expect(chosen.locator('.hnp-coverage-pct')).toHaveText('0%');
     await expect(chosen).toContainText('tap one of the ideas above');
-    await expect(chosen.locator('[data-hnp-clear]')).toHaveCount(0);
+    // Reset stays on the card even with nothing picked: it is the trip's list
+    // control, not a control about the picks (the panel suite pins the same
+    // rule), and it names itself "Reset" rather than a second word for it.
+    await expect(chosen.locator('[data-hnp-clear]')).toBeVisible();
+    await expect(chosen.locator('[data-hnp-clear]')).toHaveText(/Reset/);
 
     // The preview is a real plan list, so it keeps the plan toolbar: search
     // narrows it without leaving the tab.
@@ -645,9 +686,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-foot .hnp-footnote')).toHaveCount(0);
   });
 
-  test('Add to pack writes the pack\u2019s own checklist, unpacked, through the published bridge', async ({ page }) => {
+  test('Add to pack writes the pack\u2019s own checklist, ticked, through the published bridge', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanel(page);
+    await openPanelOnTrip(page);
 
     // The panel is a CLASSIC include and cannot import GearPackCore, so this
     // bridge is its ONLY way into the pack. It used to read
@@ -664,19 +705,36 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(bridge.canAsk, 'and the presence read the label needs').toBe(true);
     expect(bridge.phantomCore, 'no phantom Core global is involved').toBe('undefined');
 
+    // AUTO owns the rows (its press is the plan's own), so the write the USER
+    // makes is the MANUAL one: the chip is the switch between the two. It LEADS
+    // the sheet footer's state line now (user request: "the pack sync … should
+    // be the first one"), Meals tab only — it decides whether this tab's plan
+    // writes the checklist, which is a meals question.
+    const chip = page.locator('.hnp-gf-mode [data-hnp-pack-mode]');
+    await chip.click();
+    await expect(chip, 'the switch is in MANUAL, so the rows are the user’s').toHaveText('MANUAL');
+
     const row = page.locator('.hnp-card--chosen .hnp-row--pick').first();
-    const name = (await row.locator('.hnp-row-name').textContent()).trim();
+    // The pack key is the meal's own text: the row's name CONTAINS its weight
+    // (`Overnight oats with almonds480 g`), so the label to read is the title.
+    const name = (await row.locator('.hnp-row-main').getAttribute('title')).trim();
     await row.locator('[data-hnp-pack]').click();
 
-    // The write reached the pack's ONE key, as an UNTICKED row: a meal nobody
-    // has bought must not count towards "n of m packed", and a ghost entry
-    // would re-render it as packed on the next load.
+    // The write reached the pack's ONE key as a TICKED row, with the
+    // placeholder a ticked unowned row is drawn from: the explicit press is the
+    // user saying "this goes in my bag" (user request), so it must count
+    // towards "n of m packed" AND be drawable — a meal is not in the closet,
+    // so the tick registers the ghost the checklist reads its category, weight
+    // and glyph from, exactly as ticking a row by hand does.
     const pack = await page.evaluate(() => ({
       checklist: JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'),
       ghosts: JSON.parse(localStorage.getItem('td_gear_packed_missing') || '{}'),
     }));
-    expect(pack.checklist[name], 'the meal is in the checklist, unticked').toBe(false);
-    expect(pack.ghosts[name], 'and never ghost-packed').toBeUndefined();
+    expect(pack.checklist[name], 'the meal is in the checklist, packed').toBe(true);
+    expect(pack.ghosts[name], 'and carried by a placeholder, so the ticked row is drawn')
+      .toBeTruthy();
+    expect(pack.ghosts[name] && pack.ghosts[name].src,
+      'the placeholder still names the plan as its author').toBe('plan');
 
     // The row states the fact now, as a PRESSED toggle — not a dead disabled
     // button: a mis-tap must be one click back (user request), and the 🎒 names
@@ -695,17 +753,75 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(packBtn).toHaveText(/Add to pack/);
     await expect(packBtn).not.toHaveClass(/is-packed/);
 
-    // …and the picks card packs them all in one press (the details pane used to
-    // be the only way to add a meal).
-    await page.locator('.hnp-card--chosen [data-hnp-pack-all]').click();
-    const afterBulk = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
-    expect(afterBulk[name], 'Add all to pack puts the picked meal back').toBe(false);
+    // …and the ROW is the only way a meal reaches the checklist by hand now: the
+    // footer's bulk "Add to gear list" was removed (user request: "remove the
+    // Add to gear list button as we already have the mark all packed"), so this
+    // press is the whole journey back in.
+    await packBtn.click();
+    const afterReAdd = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
+    expect(afterReAdd[name], 'the row puts the picked meal back, packed again').toBe(true);
     await expect(packBtn).toHaveText(/In pack/);
+  });
+
+  test('Mark all packed puts the day\u2019s picks on the list, ticked, as complete rows', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanelOnTrip(page);
+
+    // The footer's bulk press is the drawn version of ticking every row (user
+    // request: "same with this button"). Two defects lived here, and both are
+    // only visible in STORAGE — a panel that paints "packed" over an empty
+    // checklist looks identical to one that packed it: the press ticked only
+    // what was already listed (a pick nobody had synchronised stayed out), and
+    // the placeholder it stored for a plan meal weighed 0 g, was filed under
+    // Essentials and wore the category glyph, while the row's own 🎒 stored the
+    // meal's weight, filing and emoji.
+    const names = await page.evaluate(() => {
+      // Empty the pack: the picks are then NOT on the list, which is the state
+      // the bulk press has to fix. AUTO keeps the derived consumable rows in its
+      // subject, so the press stays enabled with nothing on the checklist.
+      ['td_gear_checklist', 'td_gear_plan_rows', 'td_gear_packed_missing']
+        .forEach((k) => localStorage.removeItem(k));
+      window.dispatchEvent(new CustomEvent('td:gear-closet-changed'));
+      // The names the checklist is keyed by: the meal's own title (the row's
+      // text carries its weight too), not the ids the selection map holds.
+      return Array.from(document.querySelectorAll('.hnp-row--pick'))
+        .map((el) => {
+          const main = el.querySelector('.hnp-row-main');
+          return main ? String(main.getAttribute('title') || '').trim() : '';
+        })
+        .filter(Boolean);
+    });
+    expect(names.length, 'the trip has a picked meal to hand over').toBeGreaterThan(0);
+
+    const packAll = page.locator('[data-hnp-gear-pack-all]');
+    await expect(packAll, 'the bulk press is offered with the derived rows to pack')
+      .toBeEnabled();
+    await packAll.click();
+
+    const written = await page.evaluate(() => ({
+      checklist: JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'),
+      ghosts: JSON.parse(localStorage.getItem('td_gear_packed_missing') || '{}'),
+    }));
+    for (const name of names) {
+      expect(written.checklist[name], 'the press lists and ticks ' + name).toBe(true);
+      const ghost = written.ghosts[name];
+      expect(ghost, 'and stores the row the checked item is drawn from: ' + name).toBeTruthy();
+      expect(Number(ghost && ghost.wt), 'which weighs the meal, not 0 g: ' + name)
+        .toBeGreaterThan(0);
+      expect(ghost && ghost.cat, 'and is filed where the meal belongs: ' + name)
+        .not.toBe('Essentials');
+      expect(ghost && ghost.icon, 'wearing the meal\u2019s own glyph: ' + name).toBeTruthy();
+      expect(ghost && ghost.src, 'and naming the plan as its author: ' + name).toBe('plan');
+    }
+    // The row states the fact afterwards, so the press is visible without
+    // reopening the list.
+    await expect(page.locator('[data-hnp-gear-pack-all]'), 'and there is nothing left to pack')
+      .toBeDisabled();
   });
 
   test('the pack verdict for the plan’s derived rows paints, and its chip flips the mode', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanel(page);
+    await openPanelOnTrip(page);
 
     // The second SECTION of the picks card states the pack's verdict for Water
     // Carry / Food Rations / Electrolyte Tabs — one card, two sections (user:
@@ -718,13 +834,20 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(strip, 'the verdict is on the picks card').toBeVisible();
     await expect(strip).toContainText('Carried with the pack');
     await expect(strip.locator('.hnp-row--pack').first()).toContainText('Water Carry');
-    // The chip is on the CARD HEAD, not in the section: AUTO governs the meals
-    // above as well (a pick made in AUTO lands in the pack too).
-    const chip = page.locator('.hnp-card--chosen > .hnp-card-head [data-hnp-pack-mode]');
-    await expect(chip, 'the mode sits on the card head, above both sections').toHaveText('AUTO');
+    // The switch is NOT in the section, and no longer on the picks card either:
+    // it leads the sheet footer's state line (user request: "the pack sync …
+    // should be the first one"), where it governs the footer's counts as well as
+    // the rows above it. One copy, in the one place that answers for the strip.
+    const chip = page.locator('.rail-sheet-foot .hnp-gf-mode [data-hnp-pack-mode]');
+    await expect(chip, 'the switch leads the footer’s state line').toHaveText('AUTO');
     await expect(strip.locator('.hnp-pack-chip'), 'with no second copy in the section').toHaveCount(0);
-    await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'))
-      .toContainText(/Already added · \d of 3 packed/);
+    await expect(page.locator('.hnp-card--chosen [data-hnp-pack-mode]'),
+      'and none on the picks card it governs').toHaveCount(0);
+    // Each row states its own place in the pack (the pack's answer per row),
+    // and AUTO keeps their amounts the plan's — no steppers, nothing to correct.
+    await expect(strip.locator('.hnp-row--pack [data-hnp-pack-row]').first(),
+      'every carried row states whether it is in the pack').toHaveCount(1);
+    await expect(strip.locator('[data-hnp-adj]'), 'AUTO does not hand the rows over').toHaveCount(0);
 
     // It is a CONTROL (user request: it was a label that could not switch
     // anything). It flips the mode through the pack's own seam and persists the
@@ -735,8 +858,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(chip).toHaveAttribute('aria-pressed', 'false');
     expect(await page.evaluate(() => localStorage.getItem('htfp_pack_mode')),
       'the choice is persisted on GearPackCore\u2019s own key').toBe('MANUAL');
-    await expect(strip.locator('.hnp-sec-note:not(.hnp-sec-note--muted)'), 'the verdict follows the mode')
-      .toContainText(/In your checklist/);
+    // …and the rows follow it: MANUAL is the user's own list, so they gain the
+    // −/+ the plan's amounts do not need.
+    await expect(strip.locator('[data-hnp-adj]').first(), 'MANUAL hands the rows their steppers').toBeVisible();
 
     // …and AUTO covers the MEALS too (user: "if AUTO we add them to the gear
     // pack automatically as well"): switching it back on writes the picks.
@@ -783,7 +907,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    const fill = page.locator('.hnp-card--chosen .hnp-chosen-foot [data-hnp-autofill]');
+    const fill = page.locator('.hnp-card--chosen .hnp-plan-bar [data-hnp-autofill]');
     await expect(fill).toBeVisible();
     await expect(fill).toBeEnabled();
     const picks = page.locator('.hnp-card--chosen .hnp-row--pick');
@@ -792,8 +916,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await fill.click();
     await expect.poll(async () => picks.count(), { timeout: 5000 }).toBeGreaterThan(before);
     const after = await picks.count();
-    // Every added row is a real pick, so the Meals tab counts them.
-    await expect(page.locator('#hnp-tabbtn-plan .hnp-tab-count')).toBeVisible();
+    // Every added row is a real pick, so the Meals stage counts them.
+    await expect(page.locator('#hnp-tabbtn-plan .hnp-jstep-meta')).toBeVisible();
 
     // A second tap must not double the trip something it already has.
     await page.waitForTimeout(500);
@@ -820,13 +944,20 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('[data-hnp-plan-tag]')).toHaveCount(0);
 
     // …and the one box matches them: every row left after searching a tag is a
-    // row that carries it.
+    // row that carries it. The traits are NOT on the row any more (their pills
+    // were retired); the pane is the one surface that lists them, so the check
+    // opens the first result and reads its chip there.
     await search.fill('freeze-dried');
     const rows = page.locator('.hnp-card--plan .hnp-idea');
     await expect(rows.first()).toBeVisible();
     const rowCount = await rows.count();
-    await expect(page.locator('.hnp-card--plan [data-hnp-meal-trait="freeze-dried"]'))
-      .toHaveCount(rowCount);
+    expect(rowCount, 'the query narrows the plan to the tagged meals').toBeGreaterThan(0);
+    await expect(page.locator('.hnp-card--plan [data-hnp-meal-trait="freeze-dried"]'),
+      'and no row repeats the trait as a pill').toHaveCount(0);
+    await rows.first().locator('[data-hnp-select]').click();
+    const traitChip = page.locator('#shell-inspector [data-hnp-meal-trait="freeze-dried"]');
+    await expect(traitChip, 'the pane the row opens names the trait it matched').toBeVisible();
+    await page.locator('#shell-inspector .insp-subpanel-close').click();
     await search.fill('');
 
     await page.locator('.hnp-plan-sort').selectOption('name');
@@ -905,12 +1036,16 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       };
     });
     await dismissOverlays(page);
-    await page.locator('.rail-tab', { hasText: 'Hydration' }).first().click();
-    await page.waitForSelector('[data-hnp]', { timeout: 15_000 });
+    // Same door the rail offers: the tab lands on the pack's compact card, and
+    // the card's "Open the meal planner" mounts the panel that must survive the
+    // thrown planner.
+    await openPlanner(page);
     await page.waitForTimeout(600);
 
-    // The failure is stated once, in the plan tab.
-    await expect(page.locator('#hnp-tab-plan')).toContainText('Could not build a meal plan');
+    // The failure is stated once, in the plan tab. The sentence names what could
+    // not be built (a preview of this scenario) rather than the plan, because
+    // the picks below it ARE the plan's list.
+    await expect(page.locator('#hnp-tab-plan')).toContainText(/Could not build/);
 
     // The trip's PICKS are the user's own state: the card is still there with
     // the pick, and the action that clears it.
@@ -920,7 +1055,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(chosen.locator('[data-hnp-clear]')).toBeVisible();
     // Without a plan there is no target, so no coverage bar and no "covers
     // the day" claim.
-    await expect(chosen.locator('.hnp-progress')).toHaveCount(0);
+    await expect(chosen.locator('.hnp-coverage-block')).toHaveCount(0);
     await expect(chosen).not.toContainText('covers the day');
 
     // And it still works: ask first, then clear.
@@ -1071,7 +1206,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(overlay).toBeVisible();
 
     const footer = await overlay.evaluate((el) => {
-      const acts = el.querySelector('.hnp-details-acts');
+      // The footer is ONE row now (`.hnp-details-acts-row--main`); its parent
+      // only wraps it, so the controls are the row's children.
+      const acts = el.querySelector('.hnp-details-acts-row--main') || el.querySelector('.hnp-details-acts');
       const visible = acts ? [...acts.children].filter((n) => n.offsetParent !== null) : [];
       const boxes = visible.map((n) => n.getBoundingClientRect());
       return {
@@ -1108,7 +1245,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(overlay.locator('[data-hnp-more-list]'), '⋯ opens the menu').toBeVisible();
     await expect(overlay.locator('[data-hnp-more-toggle]')).toHaveAttribute('aria-expanded', 'true');
     const items = await overlay.locator('[data-hnp-more-list] .hnp-menu-item').allTextContents();
-    expect(items.map((s) => s.trim())).toEqual(['⧉ Duplicate', '🎒 Add to pack', '✏️ Edit', '🗑️ Delete']);
+    // The library's own actions, and NO pack row: this pane is on the DASHBOARD,
+    // and the pack is a trip's surface (user request: "hide anything to do with
+    // the gear manager if we are in the dashboard mode").
+    expect(items.map((s) => s.trim())).toEqual(['⧉ Duplicate', '✏️ Edit', '🗑️ Delete']);
 
     // A menu item acts and the menu closes behind it.
     await overlay.locator('[data-hnp-dup]').click();
@@ -1124,7 +1264,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // ── The shopping list: the ITEM is the tick target ────────────────────
     await page.locator('#hnp-tabbtn-shop').click();
     await expect(page.locator('#hnp-tab-shop .hnp-card--shop')).toBeVisible();
-    await expect(page.locator('#hnp-tab-shop .hnp-progress'), 'the list states its progress').toBeVisible();
+    // The list's measure is the SHOP HERO's line now (user request: the card's
+    // progress row moved up), and the hero is a sibling of the tabpanel.
+    await expect(page.locator('.hnp [data-hnp-hero-tab="shop"] .hnp-shop-cart'),
+      'the list states its progress').toBeVisible();
 
     const shop = page.locator('#hnp-tab-shop .hnp-card--shop');
     const first = shop.locator('[data-hnp-shop-col="buy"] .hnp-shop-main').first();
@@ -1141,8 +1284,18 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       'the ticked item leaves the buy column').toHaveCount(0);
     await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-shop-col-n'),
       'the shelf column counts it').toHaveText('1');
-    const caption = await page.locator('#hnp-tab-shop .hnp-card--shop .hnp-progress-meta').innerText();
-    expect(caption, 'the bar counts what is owned of the total').toMatch(/1\s*\/\s*2/);
+    // The hero states the basket ONCE: the bar, with the sentence above it. No
+    // "1 / 2 in your basket" figure beside the track (user request: it repeated
+    // the sub-line), so the bar's own value is what reports the ratio — and the
+    // ratio is read from its own sentence, not hard-coded: the list's length is
+    // whatever the meals in it need (this test has duplicated one).
+    const track = page.locator('.hnp [data-hnp-hero-tab="shop"] .hnp-hero-track');
+    const basket = await track.getAttribute('aria-label');
+    const parts = /(\d+) of (\d+)/.exec(basket || '');
+    expect(parts, 'the bar states the basket as a sentence (got "' + basket + '")').toBeTruthy();
+    expect(Number(parts[1]), 'the tick is counted').toBe(1);
+    await expect(track).toHaveAttribute('aria-valuenow',
+      String(Math.round((Number(parts[1]) / Number(parts[2])) * 100)));
     await expect(shop.locator('[data-hnp-shop-col="have"] .hnp-row', { hasText: name }),
       'and it is on the “I have it” list').toHaveCount(1);
   });
@@ -1172,42 +1325,43 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.locator('#hnp-tabbtn-plan').click();
     await expect(chip).toHaveText('1 to buy');
 
-    // Owning the last line turns the row green and says so in words.
+    // The chip is a FACT, not a door (user request: remove the "4 to buy"
+    // button). It states the count as plain text and offers no jump into the
+    // Shopping tab, so a press on it does nothing but fall through to the row.
+    await expect(chip, 'the count is stated, not linked')
+      .not.toHaveAttribute('data-hnp-shop-jump', '1');
+    await expect(chip).toHaveJSProperty('tagName', 'SPAN');
+
+    // Owning the last line RETIRES the chip (user request: "remove [All in your
+    // cupboard] — we already have the shopping card icon"). A ready row has
+    // nothing left to buy, so the chip stops counting — readiness is the row's
+    // own 🛒 badge, and the words survive in the row's accessible name.
     await page.locator('#hnp-tabbtn-shop').click();
     const almonds = page.locator('#hnp-tab-shop .hnp-row', { hasText: 'Almonds' }).first();
     await almonds.locator('.hnp-row-acts [data-hnp-own]').click();
     await page.locator('#hnp-tabbtn-plan').click();
-    await expect(chip).toHaveText('All in your cupboard');
-    await expect(chip).toHaveClass(/is-ready/);
+    await expect(chip, 'no chip once nothing is left to buy').toHaveCount(0);
+    await expect(row.locator('.hnp-idea-cart')).toHaveClass(/is-ready/);
+    await expect(row.locator('[data-hnp-select]')).toHaveAttribute('aria-label', /All in your cupboard/);
 
     // The state is the trip's, so it survives a repaint of the list (search).
     await page.locator('.hnp-plan-search').fill('overnight');
     await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-pantry'))
-      .toHaveText('All in your cupboard');
+      .toHaveCount(0);
+    await expect(page.locator('#hnp-tab-plan [data-hnp-meal-row="u_layout_1"] .hnp-idea-cart'))
+      .toHaveClass(/is-ready/);
     await page.locator('.hnp-plan-search').fill('');
-
-    // A-6: the chip is a SHORTCUT, not a label. It states what is still to buy
-    // and tapping it goes to the list that counts it — the row's own select
-    // action must not win the tap.
-    await expect(chip).toHaveAttribute('data-hnp-shop-jump', '1');
-    await expect(chip).toHaveAttribute('aria-label', /Open the shopping list/);
-    await chip.click();
-    await expect(page.locator('#hnp-tabbtn-shop')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#hnp-tab-shop')).toBeVisible();
-    // …and the meal detail did NOT open behind it (the row's action lost).
-    await expect(page.locator('.insp-subpanel')).toHaveCount(0);
-    await page.locator('#hnp-tabbtn-plan').click();
   });
 
   test('the hero ⋯ is the way back from a hidden meal, and the door to the files', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
-    const hero = page.locator('.hnp-hero-actions');
+    const hero = page.locator('.hnp-hero[data-hnp-hero-tab="plan"] .hnp-hero-actions');
 
     // Hide one RECOMMENDATION from its row menu — that is the one-way door the
     // hero's reset exists to open (an owned meal has Duplicate/Edit instead).
     const row = page.locator('#hnp-tab-plan [data-hnp-meal-row]')
-      .filter({ has: page.locator('.hnp-idea-suggested') }).first();
+      .filter({ has: page.locator('.hnp-row-wand') }).first();
     await row.locator('.hnp-more-toggle').click();
     await row.locator('[data-hnp-dismiss]').click();
     await expect(page.locator('.hnp-hidden-note')).toBeVisible();
@@ -1230,31 +1384,53 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     // The printable list is a print window (no PDF library): grouped by aisle,
     // a box per line, and the browser's own print dialog is what turns it into
-    // a PDF.
-    await hero.locator('.hnp-more-toggle').click();
+    // a PDF. Print is the SHOPPING hero's own action — the shopping list is the
+    // file it writes, and the CSV export stayed behind the list's ⋯ — so the
+    // door is the tab that owns it. (The hero's button used to run the CSV
+    // export under the print label, which is why this only ever worked from the
+    // card's menu.)
+    // The print door is the PLAN hero's ⋯ item now — "Print this trip's list
+    // (carried + to buy)": one sheet for both halves of the trip, behind the
+    // menu beside the surface it belongs to (it needs a pack to print, so the
+    // dashboard never offers it).
+    // It needs a pack, so it renders only on a TRIP surface (the dashboard menu
+    // stops at the exports) — this half opens the surface that has one.
+    await openPanelOnTrip(page);
+    const planHero = page.locator('.hnp-hero[data-hnp-hero-tab="plan"]');
+    await planHero.locator('.hnp-more-toggle').click();
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
-      page.locator('.hnp-hero-actions [data-hnp-export-list-pdf]').click(),
+      planHero.locator('[data-hnp-export-trip-list-pdf]').click(),
     ]);
     await popup.waitForLoadState('domcontentloaded');
-    await expect(popup.locator('h1')).toHaveText('Shopping list');
-    // The trip's two picked lines are both dry goods, and every line is a box to
-    // tick on paper — the same list the card shows, in the browser's print view.
-    await expect(popup.locator('h2').first()).toHaveText('Dry goods');
-    await expect(popup.locator('li .item')).toHaveText(['Rolled oats', 'Almonds']);
-    await expect(popup.locator('li .box').first()).toHaveText('☐');
+    // ONE sheet for both halves of the trip: the meals it carries first, then
+    // the list still to buy — so the h1 names the trip, not just the shop.
+    await expect(popup.locator('h1')).toHaveText('This trip’s list');
+    await expect(popup.locator('h2').first()).toHaveText('Meals carried');
+    const printed = await popup.evaluate(() => ({
+      items: [...document.querySelectorAll('li .item')].map((n) => n.textContent.trim()),
+      boxes: [...document.querySelectorAll('li .box')].map((n) => n.textContent.trim()),
+      sections: [...document.querySelectorAll('h2')].map((n) => n.textContent.trim()),
+    }));
+    // The two picked lines are both dry goods and appear under their aisle…
+    expect(printed.sections).toContain('Dry goods');
+    expect(printed.items).toEqual(expect.arrayContaining(['Rolled oats', 'Almonds']));
+    // …and every line is a box to tick on paper, packed rows included.
+    expect(printed.boxes.length).toBe(printed.items.length);
+    expect(printed.boxes.every((b) => b === '☐' || b === '☑')).toBe(true);
   });
 
   test('an English session renders English meal names (and Spanish stays Spanish)', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
 
-    // The name element now also carries the origin tag ("Recommended" /
-    // "Mine"), so read the meal's own text and not the whole element's string.
+    // The name element also carries the row's origin marker — the ✨ wand for a
+    // suggestion, the word "Mine" for your own — so read the meal's own text and
+    // not the whole element's string.
     const en = await page.evaluate(() => ({
       title: document.querySelector('.hnp-hero-title').textContent,
       ideas: [...document.querySelectorAll('.hnp-idea-name')].map(
-        (el) => el.textContent.replace(/Recommended|Mine/g, '').trim()),
+        (el) => el.textContent.replace(/✨|Recommended|Mine/g, '').trim()),
     }));
     expect(en.title).toBe('Hydration & Nutrition');
     expect(en.ideas).toContain('Noodle soup, miso style');
@@ -1269,8 +1445,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await openPanel(esPage);
     const es = await esPage.evaluate(() => ({
       title: document.querySelector('.hnp-hero-title').textContent,
+      // The same origin marker the English pass strips: a suggestion's name
+      // carries the ✨ wand inside the element's text.
       ideas: [...document.querySelectorAll('.hnp-idea-name')].map(
-        (el) => el.textContent.replace(/Sugerida|Mía/g, '').trim()),
+        (el) => el.textContent.replace(/✨|Sugerida|Mía/g, '').trim()),
     }));
     expect(es.title).toBe('Hidratación y nutrición');
     expect(es.ideas).toContain('Sopa de fideos al estilo miso');
@@ -1291,15 +1469,20 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const measure = async () => page.evaluate(() => {
       const panel = document.querySelector('[data-hnp-tabpanel="shop"]');
       const shop = panel.querySelector('.hnp-card--shop');
+      // The list's measure and its ⋯ are the HERO's now (user request: "move [the
+      // progress row] to the hero"), and the hero is a sibling of the tabpanel.
+      const hero = document.querySelector('[data-hnp-hero-tab="shop"]');
       const r = (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
       return {
         cards: panel.querySelectorAll('.hnp-card').length,
         pantry: !!panel.querySelector('.hnp-card--pantry'),
         shop: r(shop), panel: r(panel),
-        bar: r(shop.querySelector('.hnp-progress')),
-        cap: r(shop.querySelector('.hnp-progress-meta')),
+        bar: r(hero.querySelector('.hnp-hero-track')),
+        sub: r(hero.querySelector('.hnp-hero-sub')),
+        figure: !!hero.querySelector('.hnp-shop-cart-fig'),
+        cardBar: !!shop.querySelector('.hnp-coverage-block'),
         cols: [...shop.querySelectorAll('.hnp-shop-col')].map(r),
-        more: r(shop.querySelector('[data-hnp-more-toggle]')),
+        more: r(hero.querySelector('[data-hnp-more-toggle]')),
         overflow: panel.scrollWidth - panel.clientWidth,
       };
     });
@@ -1313,10 +1496,14 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(wide.cols[0].right, 'side by side, not stacked')
       .toBeLessThanOrEqual(wide.cols[1].left);
     expect(Math.abs(wide.cols[0].top - wide.cols[1].top), 'tops aligned').toBeLessThanOrEqual(2);
-    expect(wide.more.top, 'the ⋯ sits in the card head, above the columns')
+    expect(wide.more.top, 'the ⋯ sits in the hero, above the columns')
       .toBeLessThan(wide.cols[0].top);
-    expect(Math.abs(wide.bar.top + wide.bar.h / 2 - (wide.cap.top + wide.cap.h / 2)),
-      'the bar and its caption share one line').toBeLessThanOrEqual(4);
+    expect(wide.cardBar, 'and the card states no second measure of the same list').toBe(false);
+    expect(wide.figure, 'the hero states the basket once — no figure beside the bar').toBe(false);
+    expect(wide.bar.top, 'the bar sits under the sentence that counts it')
+      .toBeGreaterThanOrEqual(wide.sub.bottom - 2);
+    expect(wide.bar.w, 'and the bar takes the hero\u2019s width instead of a caption\u2019s share')
+      .toBeGreaterThan(120);
     expect(wide.overflow).toBeLessThanOrEqual(1);
 
     await page.setViewportSize({ width: 375, height: 800 });
@@ -1334,7 +1521,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
     await page.locator('[data-hnp-tab="shop"]').click();
-    const shop = page.locator('#hnp-tab-shop .hnp-card--shop');
+    // The list's one ⋯ lives in the SHOP HERO (its own sibling of the tabpanel).
+    const shop = page.locator('.hnp [data-hnp-hero-tab="shop"]');
     const toggle = shop.locator('[data-hnp-more-toggle]');
     await toggle.click();
     const menu = shop.locator('[data-hnp-more-list]');
@@ -1342,19 +1530,26 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(menu.locator('[data-hnp-copy-list]')).toBeVisible();
     await expect(menu.locator('[data-hnp-export-list]')).toBeVisible();
-    await expect(menu.locator('[data-hnp-shop-import]')).toBeVisible();
+    // The list is exported, not imported: the card's own door is the shopping
+    // surface's only import control (user request).
+    await expect(menu.locator('[data-hnp-shop-import]'), 'no second import in the ⋯')
+      .toHaveCount(0);
 
     await menu.locator('[data-hnp-shop-groupby="meal"]').click();
     await expect(menu, 'the menu closes on the choice').toBeHidden();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(shop.locator('.hnp-shop-group-name').first(),
+    // The headings are the CARD's (the hero is the strip above it), and they
+    // name the meal that owns each group once the list is ordered that way.
+    await expect(page.locator('#hnp-tab-shop .hnp-shop-group-name').first(),
       'the headings name meals now').not.toHaveText(/Dry goods|Produce|Other/);
 
     await toggle.click();
     await menu.locator('[data-hnp-shop-layout="grid"]').click();
-    await expect(shop.locator('.hnp-shop-grid').first()).toBeVisible();
-    await expect(shop.locator('.hnp-shop-tile').first(), 'the same items, as tiles').toBeVisible();
-    await expect(shop.locator('.hnp-row--shop'), 'and not printed twice').toHaveCount(0);
+    // The tiles are the CARD's (the hero is the strip above it).
+    const shopCard = page.locator('#hnp-tab-shop');
+    await expect(shopCard.locator('.hnp-shop-grid').first()).toBeVisible();
+    await expect(shopCard.locator('.hnp-shop-tile').first(), 'the same items, as tiles').toBeVisible();
+    await expect(shopCard.locator('.hnp-row--shop'), 'and not printed twice').toHaveCount(0);
   });
 
   test('meal rows can be selected and added or removed as a batch', async ({ page }) => {
@@ -1432,7 +1627,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
 
     await tp.locator('#hnp-tabbtn-shop').click();
     await tp.waitForSelector('#hnp-tab-shop .hnp-card--shop');
-    for (const sel of ['#hnp-tab-shop .hnp-shop-main', '#hnp-tab-shop .hnp-card--shop [data-hnp-more-toggle]']) {
+    for (const sel of ['#hnp-tab-shop .hnp-shop-main', '.hnp [data-hnp-hero-tab="shop"] [data-hnp-more-toggle]']) {
       const h = await heightOf(sel);
       expect(h, sel + ' exists').not.toBeNull();
       expect(h, sel + ' takes the thumb floor').toBeGreaterThanOrEqual(43.5);
@@ -1482,9 +1677,128 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // …and the panel's own coverage headline is that same number.
     await openPanel(page);
     const panelPct = await page.evaluate(() => {
-      const el = document.querySelector('[data-hnp] .hnp-progress-pct');
+      const el = document.querySelector('[data-hnp] .hnp-coverage-pct');
       return el ? el.textContent.trim() : '';
     });
     expect(panelPct).toContain(cardPct + '%');
+  });
+
+  test('the gear foot is the SHEET footer: outside the scroller, on every tab, one row', async ({ page }) => {
+    // User request: "this should be pinned to the bottom of the modal panel not
+    // inside the tabs. the whole outer container (full modal panel) so it is
+    // always visible. also try to make all the components in 1 row." A unit
+    // test can only prove the markup lands somewhere; the pin and the row are
+    // geometry, so they are measured on the rendered sheet.
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanelOnTrip(page);
+
+    const foot = page.locator('.rail-sheet-foot');
+    await expect(foot, 'the sheet grows a footer strip for this panel').toBeVisible();
+    await expect(foot.locator('.hnp-gear-foot'), 'and the panel paints the pack into it').toHaveCount(1);
+    await expect(page.locator('.rail-sheet-body .hnp-gear-foot'),
+      'the foot is NOT inside the scroller (nothing scrolls under it, and no tab owns it)').toHaveCount(0);
+    await expect(page.locator('[data-hnp-tabpanel] .hnp-gear-foot'),
+      'and no tabpanel contains a copy').toHaveCount(0);
+
+    // TWO LINES, each with one job (user request: "add separation between line
+    // if you need 2 and use the 2 lines correctly"): the state line holds the
+    // sync switch (Meals only), the sentence and the bar; the actions line holds
+    // every control. Items share a centre WITHIN their own line, the actions
+    // line sits BELOW the state line, and the rule between them is painted.
+    const geometry = await page.evaluate(() => {
+      const strip = document.querySelector('.rail-sheet-foot');
+      const footEl = strip.querySelector('.hnp-gear-foot');
+      const line = (sel) => {
+        const el = footEl.querySelector(sel);
+        if (!el) return null;
+        const items = [];
+        el.querySelectorAll(':scope > *').forEach((node) => {
+          const b = node.getBoundingClientRect();
+          if (b.height > 0 && b.width > 0) {
+            items.push({ top: Math.round(b.top), centre: Math.round(b.top + b.height / 2), h: Math.round(b.height), w: Math.round(b.width) });
+          }
+        });
+        return {
+          items,
+          top: Math.round(el.getBoundingClientRect().top),
+          borderTop: parseFloat(getComputedStyle(el).borderTopWidth) || 0,
+        };
+      };
+      const panel = document.querySelector('.rail-sheet-panel');
+      return {
+        state: line('.hnp-gf-line--state'),
+        acts: line('.hnp-gf-line--acts'),
+        strip: strip.getBoundingClientRect ? (() => { const b = strip.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height), w: Math.round(b.width) }; })() : null,
+        panel: panel ? (() => { const b = panel.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), w: Math.round(b.width) }; })() : null,
+        overflow: strip.scrollWidth - strip.clientWidth,
+        bodyScrolls: (() => { const b = document.querySelector('.rail-sheet-body'); return !!b && b.scrollHeight > b.clientHeight + 20; })(),
+      };
+    });
+    expect(geometry.state && geometry.acts, 'the foot paints a state line and an actions line').toBeTruthy();
+    const spread = (items) => {
+      const centres = items.map((i) => i.centre);
+      return Math.max.apply(null, centres) - Math.min.apply(null, centres);
+    };
+    expect(geometry.state.items.length, 'the state line holds the switch / sentence / bar').toBeGreaterThanOrEqual(2);
+    expect(spread(geometry.state.items),
+      'and they share one centre line (' + JSON.stringify(geometry.state.items) + ')').toBeLessThanOrEqual(4);
+    expect(geometry.acts.items.length, 'the actions line holds every control').toBeGreaterThanOrEqual(3);
+    expect(spread(geometry.acts.items),
+      'and they share their own centre line (' + JSON.stringify(geometry.acts.items) + ')').toBeLessThanOrEqual(4);
+    expect(geometry.acts.top, 'the actions line sits BELOW the state line').toBeGreaterThan(geometry.state.top);
+    expect(geometry.acts.borderTop, 'and carries the rule that separates the two lines').toBeGreaterThanOrEqual(1);
+    const buttonFloor = await page.evaluate(() => Array.from(
+      document.querySelectorAll('.rail-sheet-foot .hnp-gear-foot button'))
+      .map((b) => Math.round(b.getBoundingClientRect().height)));
+    expect(buttonFloor.length, 'the lines hold the pack\u2019s buttons').toBeGreaterThanOrEqual(3);
+    expect(Math.min.apply(null, buttonFloor), 'and every one of them keeps the 44px floor (got '
+      + JSON.stringify(buttonFloor) + ')').toBeGreaterThanOrEqual(43.5);
+    expect(geometry.overflow, 'and the two lines fit the strip (no sideways scroll)').toBeLessThanOrEqual(1);
+    // It is the BOTTOM of the outer panel, not of the scroll area: the strip's
+    // bottom edge is the panel's, less only the plugin credit line under it
+    // (one small line, 48px with its padding).
+    expect(geometry.panel.bottom - geometry.strip.bottom,
+      'the strip sits at the panel\u2019s bottom edge').toBeLessThanOrEqual(70);
+    expect(geometry.strip.bottom, 'and under the sheet body, not inside it').toBeGreaterThan(
+      await page.evaluate(() => Math.round(document.querySelector('.rail-sheet-body').getBoundingClientRect().bottom)));
+
+    // Always visible: scrolling the cards to the end does not move it.
+    if (geometry.bodyScrolls) {
+      const before = geometry.strip.top;
+      await page.evaluate(() => {
+        const b = document.querySelector('.rail-sheet-body');
+        b.scrollTop = b.scrollHeight;
+      });
+      await page.waitForTimeout(150);
+      const after = await page.evaluate(() => Math.round(document.querySelector('.rail-sheet-foot').getBoundingClientRect().top));
+      expect(after, 'the strip does not scroll with the body').toBe(before);
+    }
+
+    // The TAB changes its contents, never its presence or its place.
+    const shopTab = page.locator('[data-hnp-tab="shop"]').first();
+    if (await shopTab.count()) {
+      await shopTab.click();
+      await page.waitForTimeout(250);
+      await expect(foot, 'the strip is still there on Shopping').toBeVisible();
+      await expect(foot.locator('.hnp-gf-line--state'), 'and measures this tab').toContainText('in the basket');
+      await expect(foot.locator('.hnp-gf-summary'),
+        'with no second sentence the basket line already states').toHaveCount(0);
+      await expect(foot.locator('.hnp-gf-mode'),
+        'and the pack-sync switch is a Meals-tab control, not a Shopping one').toHaveCount(0);
+      await page.locator('[data-hnp-tab="plan"]').first().click();
+      await page.waitForTimeout(250);
+      await expect(foot.locator('.hnp-gf-mode'), 'back on Meals the switch returns').toHaveCount(1);
+    }
+
+    // Closing the panel takes its strip with it: a live button for a surface
+    // that is gone is worse than no button.
+    await page.locator('.rail-sheet-close').click();
+    await page.waitForTimeout(500);
+    const left = await page.evaluate(() => {
+      const strip = document.querySelector('.rail-sheet-foot');
+      return strip ? { hidden: strip.hasAttribute('hidden'), empty: !strip.querySelector('.hnp-gear-foot') } : null;
+    });
+    expect(left && (left.hidden || left.empty), 'the strip is emptied and hidden with the panel (got '
+      + JSON.stringify(left) + ')').toBe(true);
   });
 });

@@ -1074,6 +1074,76 @@ var HELPER_ITEMS = [
     ],
     escalate: { sos: true, note: { en: 'SOS if blood, dehydration, or >24h.', es: 'SOS si sangre, deshidratación.' } }
   },
+  // ── Poisoning, collapse and the caterpillar (user request 2026-10: "if I'm
+  //    bringing a pet companion I'm expecting to see some Pet triage as well …
+  //    food poisoning, stroke etc. pine processionary caterpillar season").
+  //    The dog branch had vomiting/diarrhoea/paw/tick, i.e. the visible-injuries
+  //    half; these three are the ones a walker cannot see coming and cannot
+  //    improvise: what the dog ate, the collapse that follows heat, and the pine
+  //    processionary — a Mediterranean spring hazard whose hairs blow in the wind
+  //    and hit a dog at nose height.
+  {
+    id: 'advice-animal-dog-poisoning',
+    category: 'animal',
+    priority: 15,
+    title: { en: 'Dog Ate Something Toxic', es: 'El perro comió algo tóxico' },
+    emoji: '☠️',
+    applies: { dogComing: true },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'poison', 'food'],
+    summary: { en: 'Chocolate, grapes, xylitol, mouldy food — minutes matter.', es: 'Chocolate, uvas, xilitol, comida mohosa: los minutos cuentan.' },
+    steps: [
+      { en: 'Work out WHAT and WHEN, and how much: chocolate, raisins or grapes, xylitol gum, antifreeze, mouldy food, mushrooms.', es: 'Averigua QUÉ y CUÁNDO, y cuánto: chocolate, uvas o pasas, chicle con xilitol, anticongelante, comida mohosa, setas.' },
+      { en: 'Do NOT make the dog vomit unless a vet tells you to — it burns on the way back up and is wrong for corrosives and sharp objects.', es: 'NO provoques el vómito salvo que lo indique un veterinario: quema al volver y está contraindicado con corrosivos y objetos afilados.' },
+      { en: 'Take the wrapper, the plant or a photo, and write down the time — the vet needs the dose, not the worry.', es: 'Lleva el envoltorio, la planta o una foto, y apunta la hora: el veterinario necesita la dosis.' },
+      { en: 'Small sips of water, keep the dog calm and warm, and walk out towards a road or a vet now — do not wait for symptoms.', es: 'Sorbos de agua, mantén al perro calmado y abrigado, y sal hacia una carretera o un veterinario ya: no esperes a los síntomas.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if seizures, collapse, pale gums, or the dog cannot stand.', es: 'SOS si convulsiones, colapso, encías pálidas o no se mantiene en pie.' } }
+  },
+  {
+    // Heat STROKE, not the heat EXHAUSTION record above: exhaustion is "panting
+    // hard, needs shade", this is "the body has lost the argument". Different
+    // steps, and the only one of the two where cooling is a countdown.
+    id: 'advice-animal-dog-heatstroke',
+    category: 'heat',
+    priority: 10,
+    title: { en: 'Dog Heat Stroke', es: 'Golpe de calor en el perro' },
+    emoji: '\uD83D\uDD25',
+    applies: { dogComing: true },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'heat', 'water'],
+    summary: { en: 'Collapsing, roaring breath, thick drool — cool and carry.', es: 'Se derrumba, respira ruidoso, babea espeso: enfría y carga.' },
+    steps: [
+      { en: 'Shade, now. Pour cool (not ice-cold) water over the belly, armpits, paws and neck; keep air moving over the dog.', es: 'Sombra, ya. Echa agua fresca (no helada) en vientre, axilas, patas y cuello; mantén aire en movimiento.' },
+      { en: 'Offer small sips only — a dog that gulps a bowl will vomit it back and lose the water it needed.', es: 'Solo sorbos pequeños: si bebe de golpe, lo devuelve y pierde el agua que necesitaba.' },
+      { en: 'Check the gums: pink is workable, brick-red or grey means the cooling is not winning.', es: 'Revisa las encías: rosas es aceptable; rojo ladrillo o grises significan que el enfriado no gana.' },
+      { en: 'Carry the dog out rather than walking it — exertion is what raised the heat in the first place.', es: 'Carga al perro en vez de caminar: el esfuerzo es lo que subió la temperatura.' },
+      { en: 'Keep cooling on the way and go to a vet even if it seems to recover: the internal damage shows up hours later.', es: 'Sigue enfriando de camino y ve al veterinario aunque parezca recuperarse: el daño interno aparece horas después.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if the dog collapses, has a seizure, or its breathing turns noisy and shallow.', es: 'SOS si se derrumba, convulsiona o la respiración se vuelve ruidosa y superficial.' } }
+  },
+  {
+    // The pine (and oak) processionary caterpillar: a spring hazard in Spain and
+    // the Mediterranean, dangerous by CONTACT — the hairs are airborne and a dog
+    // meets them nose-first. Kept ungated on temperature: the nests are out in
+    // February, before anyone thinks of the trip as warm.
+    id: 'advice-animal-caterpillar',
+    category: 'animal',
+    priority: 12,
+    title: { en: 'Processionary Caterpillar Contact', es: 'Contacto con la procesionaria' },
+    emoji: '\uD83D\uDC1B',
+    applies: { dogComing: true },
+    covers: ['Companion>Dog Gear'],
+    tags: ['dog', 'poison', 'season', 'insects'],
+    summary: { en: 'Nose or tongue in a caterpillar line — this is an emergency.', es: 'Hocico o lengua en una procesión: es una emergencia.' },
+    steps: [
+      { en: 'Get the dog away from the line and off the ground under the pines: the hairs blow in the wind and sit at nose height.', es: 'Aleja al perro de la procesión y de la zona bajo los pinos: los pelos vuelan con el viento y quedan a la altura del hocico.' },
+      { en: 'Do not rub the muzzle and do not use bare hands — the hairs break off and keep releasing toxin.', es: 'No frotes el hocico ni uses las manos desnudas: los pelos se rompen y siguen liberando toxina.' },
+      { en: 'Rinse the mouth, nose and eyes with plenty of water (bottle or syringe, no rubbing) and stop the dog licking itself.', es: 'Aclara boca, hocico y ojos con abundante agua (botella o jeringa, sin frotar) y evita que se lama.' },
+      { en: 'Go to a vet now and say "processionary": the tongue swells within minutes and can close the airway.', es: 'Ve al veterinario ya y di «procesionaria»: la lengua se hincha en minutos y puede cerrar la vía aérea.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if the tongue or muzzle is swelling, or breathing turns noisy.', es: 'SOS si se hinchan lengua u hocico, o la respiración se vuelve ruidosa.' } }
+  },
   {
     id: 'advice-animal-dog-separated',
     category: 'animal',
@@ -1109,6 +1179,126 @@ var HELPER_ITEMS = [
       { en: 'Get to a vet or call SOS immediately.', es: 'Ve a vet o SOS de inmediato.' }
     ],
     escalate: { sos: true, note: { en: 'SOS immediately — dogs die fast from venom.', es: 'SOS inmediatamente.' } }
+  },
+  // ── Cats and small pets (user request 2026-10: "add a matching expedition /
+  //    emergency card for cats and small pets alongside the dog records").
+  //    The pet branch was written for a dog because the pack's only companion
+  //    category is `Companion>Dog Gear`; a cat, a rabbit or a guinea pig on the
+  //    same trip got the dog's cards and nothing about the things that kill
+  //    THEM. These are the four that are genuinely different — plus the carrier
+  //    in the sun, which is the one every small animal shares.
+  //
+  //    One honest limitation, stated here rather than hidden: the app has no
+  //    species field (the pet flag is a single `dogComing`/`hasPet` boolean), so
+  //    these cannot be gated on "this trip brings a cat". They are gated on the
+  //    pet flag and their QUESTIONS name the animal, so a dog owner reads
+  //    "Cat straining, nothing coming" and skips it instead of being told a
+  //    dog's bladder is blocked. `covers` is `Essentials>First Aid` for the same
+  //    reason: a cat card is not covered by dog gear, and claiming it is would
+  //    put advice under a subcategory it has nothing to do with.
+  {
+    // A blocked bladder is the cat emergency that is measured in hours: a male
+    // cat can go from uncomfortable to dead inside a day, and the single most
+    // common wrong move is squeezing the belly to "help".
+    id: 'advice-animal-cat-blocked',
+    category: 'animal',
+    priority: 10,
+    title: { en: 'Cat Straining \u2014 Blocked Bladder', es: 'Gato que se esfuerza \u2014 vejiga bloqueada' },
+    emoji: '\uD83D\uDE3F',
+    applies: { dogComing: true },
+    covers: ['Essentials>First Aid'],
+    tags: ['cat', 'water'],
+    summary: { en: 'Straining again and again with nothing coming out \u2014 hours, not days.', es: 'Se esfuerza una y otra vez y no sale nada: horas, no días.' },
+    steps: [
+      { en: 'A cat that visits the tray again and again, yowls, licks its back end and passes a drop or nothing is probably blocked \u2014 male cats most of all.', es: 'Un gato que va a la bandeja una y otra vez, maúlla, se lame la parte trasera y apenas suelta una gota o nada está probablemente bloqueado, sobre todo los machos.' },
+      { en: 'Do not press the belly to help it along: a blocked bladder is agonising and pressure can rupture it.', es: 'No aprietes la barriga para ayudarle: una vejiga bloqueada duele muchísimo y la presión puede romperla.' },
+      { en: 'Do not wait for the morning and do not withhold water \u2014 this is one of the few cat emergencies that is counted in hours.', es: 'No esperes a la mañana ni le quites el agua: es una de las pocas urgencias felinas que se cuentan en horas.' },
+      { en: 'Carry the cat in its carrier rather than letting it walk, keep it warm, and call ahead so a vet is ready when you arrive.', es: 'Lleva al gato en el transportín en vez de dejar que camine, mantenlo caliente y llama por delante para que el veterinario esté listo al llegar.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if the cat is crying, vomiting, wobbly on its legs, or passing nothing at all.', es: 'SOS si el gato llora, vomita, se tambalea o no suelta nada en absoluto.' } }
+  },
+  {
+    // Cats hide illness, so "not eating" is a measurement: 24 hours without food
+    // starts fat moving to the liver, and the damage is fast once it starts.
+    id: 'advice-animal-cat-not-eating',
+    category: 'animal',
+    priority: 30,
+    title: { en: 'Cat Not Eating', es: 'El gato no come' },
+    emoji: '\uD83C\uDF7D\uFE0F',
+    applies: { dogComing: true },
+    covers: ['Essentials>First Aid'],
+    tags: ['cat', 'food'],
+    summary: { en: 'A cat that stops eating for a day is ill, not sulking.', es: 'Un gato que deja de comer un día está enfermo, no enfadado.' },
+    steps: [
+      { en: 'Count the hours: a cat that has eaten nothing for 24 hours needs a vet \u2014 fat starts moving to the liver and that damage is fast and hard to reverse.', es: 'Cuenta las horas: un gato que no ha comido nada en 24 horas necesita veterinario; la grasa empieza a irse al hígado y ese daño es rápido y difícil de revertir.' },
+      { en: 'Offer warm, strong-smelling wet food and water near where it is hiding \u2014 a cat in a new place will not come out to a bowl across the tent.', es: 'Ofrece comida húmeda tibia y olorosa y agua cerca de donde se esconde: un gato en un sitio nuevo no sale a un cuenco al otro lado de la tienda.' },
+      { en: 'Look for the rest of the picture: hiding, a hunched back, no grooming, nothing in the tray.', es: 'Mira el resto del cuadro: se esconde, lomo arqueado, no se asea, nada en la bandeja.' },
+      { en: 'Never force food or water into the mouth \u2014 it can go into the lungs instead of the stomach.', es: 'Nunca metas comida ni agua a la fuerza en la boca: puede ir a los pulmones en vez de al estómago.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if the cat is limp, breathing oddly, or has taken nothing for two days.', es: 'SOS si el gato está flácido, respira raro o lleva dos días sin tomar nada.' } }
+  },
+  {
+    // Deliberately NOT the dog-separation card: a dog comes back to a whistle and
+    // runs when chased; a frightened cat goes silent, stays within about 50 m and
+    // goes UP. The wrong technique here is the one that works on a dog.
+    id: 'advice-animal-cat-lost',
+    category: 'animal',
+    priority: 20,
+    title: { en: 'Cat Has Got Away', es: 'El gato se ha escapado' },
+    emoji: '\uD83D\uDC08',
+    applies: { dogComing: true },
+    covers: ['Essentials>First Aid'],
+    tags: ['cat', 'lost'],
+    summary: { en: 'A scared cat hides close and silent \u2014 do not chase it.', es: 'Un gato asustado se esconde cerca y en silencio: no lo persigas.' },
+    steps: [
+      { en: 'Do not chase and do not call from a distance: a frightened cat runs further and then goes quiet. It is probably within 50 m, low down or up in cover.', es: 'No lo persigas ni lo llames de lejos: un gato asustado corre más y luego se calla. Está probablemente a menos de 50 m, agazapado o encaramado.' },
+      { en: 'Search slowly and low, and come back after dark with a torch \u2014 eyes reflect light long before a cat will answer.', es: 'Busca despacio y a ras de suelo, y vuelve de noche con una linterna: los ojos reflejan la luz mucho antes de que el gato responda.' },
+      { en: 'Sit still and talk quietly, and leave the carrier open with something that smells of home and a little food inside.', es: 'Siéntate quieto y habla bajito, y deja el transportín abierto con algo que huela a casa y un poco de comida dentro.' },
+      { en: 'Ask at the nearest houses or campsite and put food down at dusk, when cats move \u2014 keep the harness on the cat, not only the collar.', es: 'Pregunta en las casas o el camping más cercanos y pon comida al anochecer, cuando se mueven: el arnés va puesto en el gato, no solo el collar.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if the cat is injured, near a road, or out overnight in the cold.', es: 'SOS si el gato está herido, cerca de una carretera o fuera toda la noche con frío.' } }
+  },
+  {
+    // Rabbits and guinea pigs are not small dogs: their gut stops rather than
+    // their appetite, and once it stops it does not restart on its own.
+    id: 'advice-animal-smallpet-stasis',
+    category: 'animal',
+    priority: 12,
+    title: { en: 'Rabbit Or Guinea Pig Has Stopped Eating', es: 'El conejo o la cobaya ha dejado de comer' },
+    emoji: '\uD83D\uDC07',
+    applies: { dogComing: true },
+    covers: ['Essentials>First Aid'],
+    tags: ['smallpet', 'food'],
+    summary: { en: 'No food and no droppings is gut stasis \u2014 an emergency within hours.', es: 'Sin comer y sin heces es estasis intestinal: una emergencia en horas.' },
+    steps: [
+      { en: 'Look in the hutch or carrier first: no droppings plus no appetite is gut stasis, and a stopped gut does not restart by itself.', es: 'Mira primero en la jaula o el transportín: sin heces y sin apetito es estasis intestinal, y un intestino parado no se reinicia solo.' },
+      { en: 'Offer hay, fresh greens and water by hand \u2014 a rabbit that has stopped eating will often take a single blade of grass before a full bowl.', es: 'Ofrece heno, verdura fresca y agua a mano: un conejo que ha dejado de comer suele aceptar una brizna de hierba antes que un cuenco lleno.' },
+      { en: 'Keep it warm and moving gently (a short supervised wander, not a workout) and rub the belly softly only if it tolerates it.', es: 'Mantenlo caliente y en movimiento suave (un paseo corto vigilado, no ejercicio) y frota la barriga con cuidado solo si lo tolera.' },
+      { en: 'Never give human medicine, and do not wait a day to see if it picks up \u2014 small pets go downhill inside hours, not days.', es: 'Nunca le des medicación humana y no esperes un día a ver si mejora: las mascotas pequeñas empeoran en horas, no en días.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if it is limp, cold, grinding its teeth, or has passed no droppings for 12 hours.', es: 'SOS si está flácido, frío, rechina los dientes o lleva 12 horas sin hacer heces.' } }
+  },
+  {
+    // Category `heat` but deliberately NOT gated on temperature: a carrier or a
+    // hutch in the sun is an oven at 24°C, and these animals cannot pant or
+    // sweat their way out of it the way a dog can.
+    id: 'advice-animal-smallpet-heat',
+    category: 'heat',
+    priority: 12,
+    title: { en: 'Cat Or Small Pet Overheating', es: 'Gato o mascota pequeña con calor' },
+    emoji: '\uD83C\uDF21\uFE0F',
+    applies: { dogComing: true },
+    covers: ['Essentials>First Aid'],
+    tags: ['smallpet', 'cat', 'heat', 'sun'],
+    summary: { en: 'They cannot sweat it out \u2014 a carrier in the sun is an oven.', es: 'No pueden sudarlo: un transportín al sol es un horno.' },
+    steps: [
+      { en: 'Rabbits and guinea pigs lose heat through their ears and by panting, and a carrier or hutch in the sun heats up within minutes \u2014 get shade over it before anything else.', es: 'Conejos y cobayas pierden calor por las orejas y jadeando, y un transportín o una jaula al sol se calienta en minutos: dale sombra antes que nada.' },
+      { en: 'Move it into shade and moving air (a breeze, a fan, an open window). Never a closed car, not even for a moment.', es: 'Pásalo a la sombra y a aire en movimiento (brisa, ventilador, ventanilla abierta). Nunca a un coche cerrado, ni un momento.' },
+      { en: 'Cool with a damp \u2014 not soaking \u2014 towel on the ears, neck and paws, and offer water in a shallow bowl.', es: 'Enfría con una toalla húmeda (no empapada) en orejas, cuello y patas, y ofrece agua en un cuenco bajo.' },
+      { en: 'Do not plunge it into cold water or use ice: the shock can stop the heart, and a soaked rabbit chills afterwards.', es: 'No lo sumerjas en agua fría ni uses hielo: el shock puede parar el corazón, y un conejo mojado se enfría después.' },
+      { en: 'Travel at dawn or dusk, and never leave a carrier in the sun while you pack up.', es: 'Viaja al amanecer o al atardecer y nunca dejes el transportín al sol mientras recoges.' }
+    ],
+    escalate: { sos: true, note: { en: 'SOS if it is limp, panting with its mouth open, drooling, or fitting.', es: 'SOS si está flácido, jadea con la boca abierta, babea o convulsiona.' } }
   },
   {
     id: 'advice-animal-wildlife',
@@ -5245,7 +5435,13 @@ var HELPER_ISSUES = [
   { id: 'backpack', emoji: '🎒', tags: ['backpack', 'belt', 'strap', 'frame'] },
   { id: 'shelter', emoji: '⛺', tags: ['tent', 'shelter', 'leak', 'pole', 'guy'] },
   { id: 'fire', emoji: '🔥', tags: ['fire', 'stove', 'lighter', 'fuel'] },
+  // `dog` is the dog's own records; `pet` is everything the app has no species
+  // flag for (cats, rabbits, guinea pigs). Two chips rather than one because
+  // they answer different animals: a dog card on a cat's chip is the conflation
+  // this tranche exists to end — and a card reachable by NO chip is invisible,
+  // which is what the reach gate below catches.
   { id: 'dog', emoji: '🐕', tags: ['dog'] },
+  { id: 'pet', emoji: '🐾', tags: ['cat', 'smallpet'] },
   { id: 'firstAid', emoji: '🤕', tags: ['bleeding', 'blister', 'sprain', 'cut', 'bite'] },
   { id: 'nav', emoji: '🧭', tags: ['lost', 'gps', 'map', 'compass', 'trail'] },
   { id: 'rain', emoji: '🌧️', tags: ['rain', 'wet', 'stream', 'river'] },
@@ -5287,7 +5483,18 @@ var HELPER_TAGS = [
   // its other tags — but they are what the search field matches on, and calling
   // a lightning record "shelter" because that is the only tag in the vocabulary
   // would describe the wrong thing.
-  'storm', 'wind'
+  'storm', 'wind',
+  // The pet tranche. `poison`, `heat`, `season` and `insects` were already being
+  // carried by the dog poisoning / heat-stroke / processionary records before
+  // the vocabulary listed them — the record-contract test was failing on five
+  // tags that no chip could ever match. They are honest descriptions of those
+  // records (what was eaten, how hot it is, when the nests are out), so the
+  // vocabulary is where they belong. `cat` and `smallpet` are names, not
+  // symptoms: they are what makes a search for "cat" or "rabbit" reach the
+  // right card. The `dog` chip does NOT claim them — a cat card is not a dog
+  // card, and a chip that lumps them together is the conflation this tranche is
+  // trying to end.
+  'poison', 'heat', 'season', 'insects', 'cat', 'smallpet'
 ];
 
 /** Does this record carry any of an issue chip's tags? An unknown chip id
@@ -5582,13 +5789,41 @@ var HELPER_TRIAGE = [
       // a human-navigation record would be an answer about the wrong animal.
       { id: 'separated', records: ['advice-animal-dog-separated'] },
       { id: 'hot', records: ['advice-animal-dog-heat'] },
+      // The three the visible-injury branch could not answer (user request
+      // 2026-10): what the dog ATE, the collapse that follows the heat, and the
+      // processionary contact. `poisoned` leads with the poisoning record and
+      // carries the caterpillar beside it — a dog that has been in a pine line
+      // has, technically, eaten something toxic.
+      // No `advice-animal-dog-vomit` in this leaf: it is on the trip's own list
+      // whenever a dog is coming, so naming it made `triageMatch` answer from the
+      // trip and short-circuit the catalogue — "my dog ate chocolate" came back
+      // with the general vomiting card. The poisoning record covers the vomiting.
+      { id: 'poisoned', records: ['advice-animal-dog-poisoning', 'advice-animal-caterpillar'] },
+      { id: 'caterpillar', records: ['advice-animal-caterpillar', 'advice-animal-dog-poisoning'] },
+      // PET records only — `advice-emergency-sos` must NOT appear here: it is on
+      // every trip's list, so naming it would make this whole location answerable
+      // on a trip with no pet (the dead-end button the branch was built to
+      // avoid). The heat-stroke record carries its own SOS escalation.
+      { id: 'collapse', records: ['advice-animal-dog-heatstroke', 'advice-animal-dog-heat'] },
       // Everything about the pet that is not an emergency: trail manners, the
       // paws on rough ground, where it sleeps and the cold night beside it.
       {
         id: 'paws',
         records: ['activity-hike-dog-paw-trail', 'activity-hike-dog-leash-trail',
           'activity-night-dog-sleeping', 'closet-companion-dog-sleep-1']
-      }
+      },
+      // ── Cats and small pets (user request 2026-10: "a matching emergency card
+      //    for cats and small pets alongside the dog records"). Deliberately
+      //    LABELLED by animal: the trip carries one pet flag and no species, so
+      //    the branch cannot know which animal came and the reader has to be
+      //    able to tell at a glance which questions are theirs. A dog owner
+      //    reads "Cat straining" and moves on; a cat owner is not handed the
+      //    dog's vomiting card as the answer to a blocked bladder.
+      { id: 'catBlocked', records: ['advice-animal-cat-blocked'] },
+      { id: 'catEating', records: ['advice-animal-cat-not-eating'] },
+      { id: 'catLost', records: ['advice-animal-cat-lost'] },
+      { id: 'stasis', records: ['advice-animal-smallpet-stasis'] },
+      { id: 'smallHot', records: ['advice-animal-smallpet-heat'] }
     ]
   },
   {
@@ -5903,6 +6138,14 @@ var HELPER_TRIAGE_SYMPTOM_EMOJI = {
   'companionPet/separated': '🔍',
   'companionPet/hot': '🥵',
   'companionPet/paws': '🐾',
+  'companionPet/poisoned': '☠️',
+  'companionPet/caterpillar': '🐛',
+  'companionPet/collapse': '🚨',
+  'companionPet/catBlocked': '😿',
+  'companionPet/catEating': '🍽️',
+  'companionPet/catLost': '🐈',
+  'companionPet/stasis': '🐇',
+  'companionPet/smallHot': '🌡️',
 
   'camp/leak': '💧',
   'camp/pole': '🪵',

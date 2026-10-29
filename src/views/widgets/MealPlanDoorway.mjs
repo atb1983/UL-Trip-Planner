@@ -46,8 +46,14 @@ export function mealPlanLineHtml(brief, t, esc) {
   if (!brief) return '';
   var has = !!brief.hasPicks;
   var txt = mealPlanSummaryText(brief, t);
+  // The spoken label agrees with the visible line on ONE serving (see
+  // `mealPlanSummaryText`): a card that says "1 serving" out loud as "1
+  // servings picked" is the same error in a second place.
+  var one = Number(brief.servings) === 1;
   var aria = has
-    ? t('widget.hydration.mealsAria', 'Open the meal planner — {n} servings picked, {pct}% of the day covered')
+    ? t(one ? 'widget.hydration.mealsAriaOne' : 'widget.hydration.mealsAria',
+      one ? 'Open the meal planner — {n} serving picked, {pct}% of the day covered'
+        : 'Open the meal planner — {n} servings picked, {pct}% of the day covered')
         .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct))
     : t('widget.hydration.mealsAriaNone', 'Open the meal planner — no meals picked yet');
   return '<button type="button" class="ht-meals' + (has ? ' is-planned' : ' is-empty') + '" data-ht-meals="1"'

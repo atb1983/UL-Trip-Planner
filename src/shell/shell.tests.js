@@ -3742,6 +3742,28 @@ async function runTests() {
       `rail renders exactly ${expectedDeployedIds.length} role=tab buttons (got ${tabRoleMatches.length})`);
     t.assert(renderedDeployedIds.join(',') === expectedDeployedIds.join(','),
       `deployed rail paints the journey + tools + pinned sections in order (got ${renderedDeployedIds.join(',')})`);
+    // Brand glyphs, not emoji (user request: the deployed Gear Pack wore 🎒 and
+    // the deployed Journal wore 📓 while the dashboard rail already painted the
+    // plugin SVGs the fixture ships). The deployed renderer paints the raw
+    // `tab.icon` and never asked `_railIconSvg`, so one plugin had two glyphs
+    // depending on which rail you were looking at.
+    const tabButton = (id) => {
+      const at = html.indexOf('data-tab="' + id + '"');
+      if (at === -1) return '';
+      const start = html.lastIndexOf('<li>', at);
+      return html.slice(start, html.indexOf('</button>', at));
+    };
+    const gearBtn = tabButton('gear-checklist');
+    t.assert(gearBtn.indexOf('assets/svg/plugins/gear%20closet.svg') !== -1
+      && gearBtn.indexOf('rail-tab-ico-img') !== -1,
+      'the deployed Gear Pack tab paints the gear closet SVG');
+    t.assert(gearBtn.indexOf('\u{1F392}') === -1,
+      '...and no longer falls back to the \u{1F392} emoji beside it');
+    const journalBtn = tabButton('journal');
+    t.assert(journalBtn.indexOf('assets/svg/plugins/journal.svg') !== -1,
+      'the deployed Journal tab paints the journal SVG');
+    t.assert(journalBtn.indexOf('\u{1F4D3}') === -1,
+      '...and no longer falls back to the \u{1F4D3} emoji beside it');
     // Travel Helper is PAINTED in the pinned footer block, directly above the
     // Preferences button (user request: "move it just above the preferences
     // button" + "easy to see") — it is the safety surface, so it must not be
@@ -5621,8 +5643,25 @@ async function runTests() {
           weather: 'Weather', insights: 'Trip Insights', system: 'System',
           pitch: 'Pitch Guide', sky: 'Sky Map', lunar: 'Lunar Forecast',
           celestial: 'Celestial', history: 'History',
-          hydrationNutrition: 'Hydration & Nutrition'
+          hydrationNutrition: 'Hydration & Nutrition',
+          gearManager: 'Gear Manager', locations: 'Favourite Locations'
         },
+        // The canonical catalogue (fixtures/plugin-surfaces.json5 →
+        // PluginCatalog.generated.html). Only the `inspector` surfaces matter
+        // to attribution; the rest of the shape is what the fixture generates.
+        pluginList: [
+          { id: 'gearManager', surfaces: { inspector: [
+            { panelId: 'gear-closet', file: 'src/panels/GearClosetPanel.mjs' },
+            { panelId: 'gear-optimizer', file: 'src/panels/GearOptimizerPanel.mjs' }
+          ] } },
+          { id: 'hydrationNutrition', surfaces: { inspector: [
+            { panelId: 'hydration-and-nutrition', file: 'src/panels/HydrationAndNutritionTrackerPanel.mjs' }
+          ] } },
+          { id: 'locations', surfaces: { inspector: [
+            { panelId: 'favourites', file: 'src/panels/FavouritesPanel.mjs' }
+          ] } },
+          { id: 'ultralight', surfaces: { inspector: [] } }
+        ],
         globalT: function (key) {
           if (!localeState.es) return key;
           const translated = {
@@ -5701,15 +5740,36 @@ async function runTests() {
     // sheet read "Weather plugin" — the tracker WIDGET's old meta, reached
     // through the registry — while the fixture has declared its own
     // `hydrationNutrition` plugin since 2026-10 (rail tab, both slots and this
-    // panel). The panel table is the fallback for exactly this shape.
+    // panel).
+    //
+    // It used to be SKIPPED on the belief that the planner painted its own
+    // attribution; it does not (no credit markup in the panel), so the sheet
+    // was the one right-hand panel with nothing at the bottom (user report: "some
+    // plugins are missing the sheet-plugin-credit in their condensed version,
+    // i.e. gear closet, meal planner"). Resolved from the catalogue now.
     i.registerPanel('hydration-and-nutrition', { mount: function (el) { el.innerHTML = 'hnp'; }, unmount: function () {} });
     t.assert(i.mountPanel('hydration-and-nutrition') === true, 'the planner sheet mounts');
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
     t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'hydrationNutrition',
-      'the planner sheet credits its OWN plugin, not weather (got '
-        + (credit && credit.getAttribute('data-sheet-plugin')) + ')');
+      'the planner sheet credits its own declared plugin');
     t.assert(credit && credit.textContent === 'Hydration & Nutrition plugin',
-      'and renders the label the gallery uses (got "' + (credit && credit.textContent) + '")');
+      'the planner credit reads the canonical label (got "' + (credit && credit.textContent) + '")');
+
+    // Catalogue-driven attribution: a panel the FIXTURE declares gets its
+    // credit even though no hand-written table lists it. Gear Closet and the
+    // Pack Optimiser are the reported cases — both are `gearManager` panels
+    // under `surfaces.inspector`, and both rendered no footer at all.
+    [['gear-closet', 'gearManager', 'Gear Manager plugin'],
+      ['gear-optimizer', 'gearManager', 'Gear Manager plugin'],
+      ['favourites', 'locations', 'Favourite Locations plugin']].forEach(function (entry) {
+      i.registerPanel(entry[0], { mount: function (el) { el.innerHTML = entry[0]; }, unmount: function () {} });
+      t.assert(i.mountPanel(entry[0]) === true, entry[0] + ' mounts');
+      const catCredit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
+      t.assert(catCredit && catCredit.getAttribute('data-sheet-plugin') === entry[1],
+        entry[0] + ' credits the plugin that declares it in the catalogue');
+      t.assert(catCredit && catCredit.textContent === entry[2],
+        entry[0] + ' renders that plugin\u2019s canonical label');
+    });
 
     // The credit label and suffix use the shell i18n bridge too.
     localeState.es = true;
@@ -5724,6 +5784,52 @@ async function runTests() {
     i.mountPanel('preferences');
     credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
     t.assert(credit === null, 'panels without a declared plugin owner render no footer');
+
+    // ── Panel-owned footer strip ────────────────────────────────────────────
+    // User request: the planner's gear-pack actions must sit at the bottom of
+    // the OUTER panel, always visible, not inside the scrolled body or a tab.
+    // The shell owns that element (it is a sibling BELOW .rail-sheet-body) and
+    // hands it over as `props.footerEl`, so the panel can repaint it on its own
+    // terms — a string passed once at mount would go stale on the first store
+    // write, and the panel rebuilds its whole body on every one of those.
+    let handedOver = null;
+    i.registerPanel('footer-panel', {
+      footer: true,
+      mount: function (el, props) { handedOver = props && props.footerEl; },
+      unmount: function () {}
+    });
+    t.assert(i.mountPanel('footer-panel') === true, 'a panel declaring footer:true mounts');
+    const strip = inspEl.querySelector && inspEl.querySelector('.rail-sheet-foot');
+    t.assert(strip !== null, 'the sheet grows a .rail-sheet-foot for it');
+    const stripBody = inspEl.querySelector && inspEl.querySelector('.rail-sheet-body');
+    t.assert(strip && stripBody && strip.parentNode === stripBody.parentNode,
+      'the strip is a SIBLING of the scrollable body (so it never scrolls away)');
+    t.assert(strip && stripBody && strip.parentNode !== stripBody,
+      'and never lives inside it');
+    t.assert(!!handedOver && handedOver === strip, 'the panel is handed that element as props.footerEl');
+    t.assert(strip && strip.hidden === false, 'and it is shown for a panel that asked for it');
+
+    // A panel that did NOT ask must not inherit the previous one's controls: the
+    // strip is emptied and hidden, or its buttons would act on a dead surface.
+    strip.innerHTML = '<button type="button">stale</button>';
+    i.mountPanel('footer-panel'); // remount the owner: it starts from an empty strip
+    t.assert(strip.innerHTML === '', 'a remount clears the strip before the panel paints it');
+    let sawFooter = 'unset';
+    i.registerPanel('no-footer-panel', {
+      mount: function (el, props) { sawFooter = props && props.footerEl ? 'handed' : 'none'; },
+      unmount: function () {}
+    });
+    i.mountPanel('no-footer-panel');
+    t.assert(sawFooter === 'none', 'a panel without the flag is handed no strip');
+    t.assert(strip.hidden === true && strip.innerHTML === '',
+      'and the strip is hidden and empty while it is mounted');
+
+    // Closing the sheet takes the strip with the panel.
+    i.mountPanel('footer-panel');
+    strip.innerHTML = '<button type="button">live</button>';
+    i.unmountCurrent();
+    t.assert(strip.innerHTML === '' && strip.hidden === true,
+      'unmounting the panel empties and hides its strip (no live button for a gone surface)');
   });
 
   // ─── 26b. InspectorSlot: openSubPanel / closeSubPanel (nested overlay) ──

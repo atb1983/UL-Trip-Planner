@@ -172,6 +172,9 @@ function fakeNode(className, attrs, kids) {
       // (group 26).
       if (sel === '[data-tvh-emergency-block]') return children.emergencyBlock || null;
       if (sel === '[data-tvh-show-all-emergency]') return children.showAll || null;
+      // The FULL pane, as an element (a digest row's jump resolves its target
+      // card through this one — the condensed copy is the row being left).
+      if (sel === '.sheet-full-only') return children.fullView || null;
       // The filter bar and its narrow-sheet disclosure (group 28).
       if (sel === '.tvh-filter-bar') return children.filterBar || null;
       if (sel === '[data-tvh-filters-toggle]') return children.filtersToggle || null;
@@ -959,6 +962,68 @@ function dictTranslator(dict, locale) {
     let threw = null;
     try { noSheetListeners.click[0]({ target: fakeNode('panel-open-full-btn', { 'data-tvh-open-full': '' }, {}) }); } catch (e) { threw = e; }
     tester.assert(threw === null, 'with no rail-sheet-wrapper the CTA is inert, not an error');
+  }
+
+  // ── 10b. A digest row jumps to the item it names ────────────────────────
+  // User request: "make this tappable so it goes directly to the issue so we can
+  // treat them quickly". The digest listed the trip's most pressing advice as
+  // dead rows: reaching one meant pressing Open Full and then hunting it down a
+  // list of dozens.
+  console.log('\ndigest rows: a press lands on the card it names');
+  {
+    const { win } = buildPanel({ catalog: catalogWith([RAIN_ITEM]), storage: { td_locale: 'en' } });
+    const views = viewsOf(win.TravelHelperPanel.getContent({}));
+    const rowTags = views.condensed.match(/<button type="button" class="tvh-digest-main" data-tvh-digest-open="[^"]+"[^>]*>/g) || [];
+    tester.assert(rowTags.length >= 1,
+      'a digest row is a real button carrying the record it opens (got ' + rowTags.length + ')');
+    tester.assert(rowTags[0].indexOf('data-tvh-digest-open="rain-strategy"') >= 0,
+      'and the id it carries is that record\u2019s');
+    tester.assert(/aria-label="Open \u201cRain Strategy\u201d in the full list"/.test(views.condensed),
+      'the row says where a press goes, instead of being an unlabelled div');
+    tester.assert((views.full.match(/tvh-digest-main/g) || []).length === 0,
+      'the full card is NOT wrapped in one \u2014 it is already the item');
+    // The kit action and the \u22ef menu stay SIBLINGS of that button: a control
+    // nested inside another control is the defect the consumption rows already
+    // fixed once (the HNP panel's emoji-in-a-toggle).
+    const openAt = views.condensed.indexOf('data-tvh-digest-open');
+    const rowButton = views.condensed.slice(openAt, views.condensed.indexOf('</button>', openAt));
+    tester.assert(rowButton.indexOf('data-tvh-actions-menu') === -1
+      && rowButton.indexOf('data-tvh-step') === -1,
+      'and no control sits inside that button \u2014 the \u22ef menu and the kit action stay siblings');
+
+    // The press: expand the sheet, uncap the block holding the card, mark it and
+    // put focus on it \u2014 a keyboard reader must not land back at the top.
+    const wrapper = fakeNode('rail-sheet-wrapper', {}, {});
+    const { win: pressWin, listeners } = buildPanel({
+      catalog: catalogWith([RAIN_ITEM]), storage: { td_locale: 'en' }, wrapper
+    });
+    pressWin.TravelHelperPanel.getContent({});
+    const block = fakeNode('tvh-emergency-block tvh-emergency-block--capped', { 'data-tvh-emergency-block': '' }, {});
+    const card = fakeNode('tvh-card', { 'data-tvh-id': 'rain-strategy' }, {});
+    card.closest = (sel) => (sel === '[data-tvh-emergency-block]' ? block : null);
+    card.scrolled = 0;
+    card.scrollIntoView = () => { card.scrolled++; };
+    const fullView = fakeNode('tvh-view sheet-full-only', {}, { cards: [card] });
+    const root = fakeNode('tvh-wrap', {}, { views: [fullView], fullView });
+    const digestBtn = fakeNode('tvh-digest-main', { 'data-tvh-digest-open': 'rain-strategy' }, {});
+    digestBtn.parentNode = root;
+    listeners.click[0]({ target: digestBtn });
+    tester.assert(wrapper.classList.contains('fullscreen'),
+      'pressing a digest row expands the sheet, where the item lives at full size');
+    tester.assert(!block.classList.contains('tvh-emergency-block--capped'),
+      'the capped emergency block opens rather than hiding the card that was asked for');
+    tester.assert(card.classList.contains('tvh-card--target'),
+      'and the card it opened is marked, so it is findable in a list of dozens');
+    tester.assert(card.getAttribute('tabindex') === '-1' && card.focused === true,
+      'focus lands on that card (tabindex -1 + focus), not back at the top of the sheet');
+    tester.assert(card.scrolled === 1, 'and the card is scrolled into view');
+
+    // A press naming a record the full list does not hold is inert, not an error.
+    let threw = null;
+    try {
+      listeners.click[0]({ target: fakeNode('tvh-digest-main', { 'data-tvh-digest-open': 'no-such-record' }, { parentNode: root }) });
+    } catch (e) { threw = e; }
+    tester.assert(threw === null, 'an unknown id is inert rather than a crash');
   }
 
   // ── 11. The search filter ────────────────────────────────────────────────
@@ -2130,13 +2195,74 @@ function dictTranslator(dict, locale) {
     const dogHost = triageHost(withDog);
     dogHost.start();
     const petStep = dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
-    tester.assert((petStep.match(/data-tvh-triage-sym=/g) || []).length === 9,
-      'the companion-pet branch offers its WHOLE day, not the one-question placeholder it shipped as');
+    tester.assert((petStep.match(/data-tvh-triage-sym=/g) || []).length === 17,
+      'the companion-pet branch offers its WHOLE day, not the one-question placeholder it shipped as (got '
+        + (petStep.match(/data-tvh-triage-sym="[a-zA-Z]+"/g) || []).join(', ') + ')');
     tester.assert(petStep.indexOf('data-tvh-triage-sym="paws"') >= 0 &&
       petStep.indexOf('data-tvh-triage-sym="tick"') >= 0,
       'including the quiet questions (paws on the trail, ticks on the coat)');
-    tester.assert((petStep.match(/tvh-triage-opt-emoji/g) || []).length === 9,
+    // The invisible hazards (user request: "if I'm bringing a pet companion I'm
+    // expecting to see some Pet triage as well … food poisoning, stroke etc."):
+    // what the dog ate, the collapse that follows the heat, and the processionary
+    // caterpillar — the three the visible-injury questions could not answer.
+    tester.assert(petStep.indexOf('data-tvh-triage-sym="poisoned"') >= 0 &&
+      petStep.indexOf('data-tvh-triage-sym="collapse"') >= 0 &&
+      petStep.indexOf('data-tvh-triage-sym="caterpillar"') >= 0,
+      'the poisoning / heat-stroke / caterpillar questions are offered');
+    tester.assert((petStep.match(/tvh-triage-opt-emoji/g) || []).length === 17,
       'and every one of them carries its own glyph');
+    // Cats and small pets (user request: "add a matching expedition/emergency
+    // card for cats and small pets alongside the dog records"). The trip carries
+    // ONE pet flag and the app has no species field, so these cannot be hidden on
+    // a dog trip — they are LABELLED by animal instead, which is the honest way
+    // an ambiguous flag can be served.
+    ['catBlocked', 'catEating', 'catLost', 'stasis', 'smallHot'].forEach((id) => {
+      tester.assert(petStep.indexOf('data-tvh-triage-sym="' + id + '"') >= 0,
+        'the branch asks about ' + id + ' (the cat / small-pet half of the pet day)');
+    });
+    dogHost.press({ 'data-tvh-triage-sym': 'catBlocked' });
+    const catBlocked = dogHost.view.innerHTML;
+    tester.assert(catBlocked.indexOf('data-tvh-id="advice-animal-cat-blocked"') >= 0,
+      'the cat-straining question answers with the blocked-bladder record, not a dog record');
+    tester.assert(/Do not press the belly/.test(catBlocked),
+      'and it carries the step people get wrong (pressing the belly can rupture the bladder)');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-sym': 'stasis' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-smallpet-stasis"') >= 0,
+      'and the small-pet question answers with the gut-stasis record');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-sym': 'smallHot' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-smallpet-heat"') >= 0,
+      'and the too-hot question answers with the small-pet heat record');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
+    dogHost.press({ 'data-tvh-triage-sym': 'catLost' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-cat-lost"') >= 0,
+      'a lost cat is answered by the cat card, not by the come-back-to-a-whistle dog advice');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-loc': 'companionPet' });
+    dogHost.press({ 'data-tvh-triage-sym': 'catEating' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-cat-not-eating"') >= 0,
+      'and a cat that will not eat answers with the 24-hour record');
+    // Back to the SYMPTOM list, where the dog questions below continue from.
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-sym': 'poisoned' });
+    const poisoned = dogHost.view.innerHTML;
+    tester.assert(poisoned.indexOf('data-tvh-id="advice-animal-dog-poisoning"') >= 0,
+      'the poisoning question answers with the poisoning record');
+    tester.assert(/Do NOT make the dog vomit/.test(poisoned),
+      'and states the step people get wrong (never induce vomiting unasked)');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-sym': 'caterpillar' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-caterpillar"') >= 0,
+      'the caterpillar question answers with the processionary record');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
+    dogHost.press({ 'data-tvh-triage-sym': 'collapse' });
+    tester.assert(dogHost.view.innerHTML.indexOf('data-tvh-id="advice-animal-dog-heatstroke"') >= 0,
+      'and the collapse question leads with dog heat stroke, not the human SOS card');
+    dogHost.press({ 'data-tvh-triage-back': '1' });
     dogHost.press({ 'data-tvh-triage-sym': 'vomit' });
     const answered = dogHost.view.innerHTML;
     tester.assert(answered.indexOf('data-tvh-id="advice-animal-dog-vomit"') >= 0,

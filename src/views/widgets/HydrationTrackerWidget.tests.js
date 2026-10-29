@@ -388,7 +388,16 @@ async function runTests() {
     const html = slot._innerHTML;
     const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="ht-root"'));
     // high + Hiking + Solo → (5.5 + 0.5) × 0.85 = 5.1 L; rate = 5.1/12 = 0.42 L/h.
-    t.assert(/5\.1 L · 0\.42 L\/h/.test(mini), 'mini headline shows water total + per-hour pace (5.1 L · 0.42 L/h)');
+    // The headline is the FIGURE (the same formatted pair the orb states), and
+    // the line beside it leads with the pace. It used to be a bare percentage
+    // fed by the orb's decorative fill, which measured nothing.
+    t.assert(/class="ht-mini-fig"><span class="ht-mini-fig-num">5\.1<\/span><span class="ht-mini-fig-unit">L<\/span>/.test(mini),
+      'mini headline states the water total as the big figure (5.1 L)');
+    t.assert(/class="ht-mini-label">0\.42 L\/h/.test(mini),
+      'and the pace leads the line beside it (0.42 L/h)'
+        + ' — got "' + ((mini.match(/class="ht-mini-label">([^<]*)/) || [])[1] || 'none') + '"');
+    t.assert(mini.indexOf('ht-mini-fig">20%') === -1 && !/%<\/span>/.test(mini),
+      'the collapsed card no longer leads with a bare percentage');
     t.assert(/3,600 kcal/.test(mini), 'mini sub line shows the calorie total (3,600 kcal)');
     t.assert(/High exertion/.test(mini), 'mini sub line keeps the intensity/context label');
     t.assert(/est\. nutrition/.test(mini), 'heuristic mini still flags est. nutrition');
@@ -417,11 +426,16 @@ async function runTests() {
     // caller), so the card the user asked to warn about resupply showed nothing.
     t.assert(html.indexOf('ht-resupply-warn') !== -1,
       'the card renders the carry-limit advisory at all');
-    t.assert(html.indexOf('carry limit 3L \u00b7 1.5kg') !== -1,
+    t.assert(html.indexOf('carry limit 3 L \u00b7 1.5 kg') !== -1,
       'it states the LIMIT the leg exceeded, not only the shortfall');
-    t.assert(html.indexOf('gather 8.8L water along the way') !== -1
-      && html.indexOf('gather 1.38kg food along the way') !== -1,
+    // Two figures, stated once each and in one unit style: the parts used to
+    // read "gather 8.8L water along the way · gather 1.38kg food along the way"
+    // — a repeated verb and a repeated place, with the unit jammed onto the
+    // number (user request: "simplify this, remove duplications").
+    t.assert(html.indexOf('8.8 L water') !== -1 && html.indexOf('1.38 kg food') !== -1,
       'and what has to be gathered across the 4-day plan\u2019s legs');
+    t.assert(html.indexOf('along the way') === -1,
+      'with no second copy of "along the way" per figure');
     t.assert(html.indexOf('Resupply needed') !== -1, 'with the advisory lead-in');
     // WHERE: the derived split names no stop and says so rather than inventing a
     // place; the route card is named as the surface that owns the tagging.
@@ -461,10 +475,12 @@ async function runTests() {
     const html = slot._innerHTML;
     const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="ht-root"'));
     t.assert(/ L\/h/.test(mini), 'mini shows the pace');
-    // The scenario label embeds the pace; after dedupe only the headline
-    // should carry "L/h" (the sub label drops its trailing pace segment).
-    const paceMatches = mini.match(/[0-9]\.[0-9]{2} L\/h/g) || [];
-    t.assert(paceMatches.length === 1, 'pace appears exactly once in the mini (headline only)');
+    // The scenario label embeds the pace; after dedupe only the line beside the
+    // headline should carry "L/h" (the copy inside the label is dropped by
+    // building the same text, so a pace that renders with one decimal — 1.2 L/h
+    // — dedupes exactly like one with two).
+    const paceMatches = mini.match(/[0-9][.,][0-9]{1,2} L\/h/g) || [];
+    t.assert(paceMatches.length === 1, 'pace appears exactly once in the mini (got ' + paceMatches.length + ': ' + paceMatches.join(' | ') + ')');
     t.assert(/total/.test(mini), 'scenario mini flags the trip total');
   });
 
@@ -507,7 +523,8 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('>per day<') !== -1,
       'compact card states the scenario per day (this card is a dashboard card)');
     const mini = slot._innerHTML.slice(slot._innerHTML.indexOf('widget-mini-preview'), slot._innerHTML.indexOf('class="ht-root"'));
-    t.assert(mini.indexOf(expected.totalWater.toFixed(1) + ' L') !== -1,
+    t.assert(new RegExp('class="ht-mini-fig"><span class="ht-mini-fig-num">'
+        + expected.totalWater.toFixed(1) + '</span><span class="ht-mini-fig-unit">L</span>').test(mini),
       'mini headline reflects the same scenario');
     t.assert(mini.indexOf('per day') !== -1, 'mini flags the scenario as a per-day figure');
     // Badge swap: dashboard + a dialled scenario → "Your scenario" pill, never
@@ -562,7 +579,8 @@ async function runTests() {
     t.assert(!new RegExp('data-bind="ht-amt">' + calcA.totalWater.toFixed(1) + '<').test(slot._innerHTML),
       'the previous scenario total is gone from the card');
     const miniB = slot._innerHTML.slice(slot._innerHTML.indexOf('widget-mini-preview'), slot._innerHTML.indexOf('class="ht-root"'));
-    t.assert(miniB.indexOf(calcB.totalWater.toFixed(1) + ' L') !== -1,
+    t.assert(new RegExp('class="ht-mini-fig"><span class="ht-mini-fig-num">'
+        + calcB.totalWater.toFixed(1) + '</span><span class="ht-mini-fig-unit">L</span>').test(miniB),
       'mini preview follows the announced scenario live too');
     t.assert(slot._innerHTML.indexOf('ht-scenario-badge') !== -1,
       'dashboard badge still shows "Your scenario" after the live sync');
@@ -633,12 +651,102 @@ async function runTests() {
     const high = renderFuelPct({ intensity: 'high' });
     t.assert(low > 0 && low < mod, `low fuel load (${low}%) < mod (${mod}%)`);
     t.assert(mod < high, `mod fuel load (${mod}%) < high (${high}%)`);
+    // The fill is the gauge; the caption states the UNIT, not a percentage of a
+    // scale the card never names ("{pct}% energy load" read as "you are at
+    // 100% of your energy").
+    const fuelHtml = (() => {
+      const s = buildSandbox({});
+      loadWidget(s.sandbox);
+      const sl = buildMockSlot();
+      s.sandbox.window.mountHydrationTrackerWidget(sl, { draft: { intensity: 'mod' } });
+      return sl._innerHTML;
+    })();
+    t.assert(fuelHtml.indexOf('energy load') === -1,
+      'no unbacked "N% energy load" claim under the fuel bar');
+    t.assert(/class="ht-fuel-caption"><span>kcal \/ day<\/span><\/div>/.test(fuelHtml),
+      'one caption, naming the unit the number is in');
+  });
+
+  await tester.group('one water figure: the mini headline and the orb agree', (t) => {
+    // The collapsed line printed the RAW litres (`4.4 L`) over an orb that
+    // printed the formatted amount (`4,4` in a comma-decimal locale) — one
+    // card, one figure, two spellings. Both now read the same formatted pair.
+    const sb = buildSandbox({});
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { intensity: 'high', activity: 'Hiking' } });
+    const html = slot._innerHTML;
+    const orb = /data-bind="ht-amt">([^<]*)</.exec(html);
+    const orbUnit = /class="ht-unit">([^<]*)</.exec(html);
+    const fig = /class="ht-mini-fig"><span class="ht-mini-fig-num">([^<]*)<\/span><span class="ht-mini-fig-unit">([^<]*)<\/span>/.exec(html);
+    t.assert(orb && orb[1] && fig && fig[1],
+      'both the orb and the mini headline state a water amount (got '
+        + JSON.stringify([orb && orb[1], fig && fig[1]]) + ')');
+    t.assert(fig[1] === orb[1] && fig[2] === (orbUnit && orbUnit[1]),
+      'and the mini reuses the orb\u2019s own formatted pair (mini "' + fig[1] + ' ' + fig[2]
+        + '" vs orb "' + orb[1] + ' ' + (orbUnit && orbUnit[1]) + '")');
+  });
+
+  await tester.group('the collapsed card leads with a figure, not a scale-less percentage', (t) => {
+    // The old headline was `{n}%` fed by the orb\u2019s decorative fill (pace × 100,
+    // floored at 20), so the biggest thing on a collapsed card read as progress
+    // against the plan while measuring nothing. It is the volume now, and the
+    // progress bar that drew the same fill is gone with its shimmer.
+    t.assert(mjsSrc.indexOf('ht-mini-pct') === -1 && mjsSrc.indexOf('ht-mini-bar') === -1,
+      'the percentage headline and the never-visible mini bar are gone from the source');
+    const sb = buildSandbox({});
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { intensity: 'mod', activity: 'Hiking' } });
+    // The markup, not the injected stylesheet: the widget ships its CSS in a
+    // <style> block inside the slot, and that text mentions percentages.
+    const figMarkup = (slot._innerHTML.match(/<span class="ht-mini-fig">[\s\S]*?<\/span><\/span>/) || [''])[0];
+    t.assert(figMarkup && !/%/.test(figMarkup) && /[0-9]/.test(figMarkup),
+      'the headline is a figure, not a bare percentage (got "' + figMarkup + '")');
+    t.assert(/class="ht-mini-label">[0-9][.,][0-9]+ L\/h/.test(slot._innerHTML),
+      'the line beside the figure states the pace it was derived from');
+  });
+
+  await tester.group('the card\u2019s lower stack: doors look like doors, facts look like facts', (t) => {
+    // The meals and pack lines are the same kind of thing — doorways — and only
+    // the meals row used to carry the ›. The consumption line is a fact with
+    // nothing behind it, so it must NOT look like either of them.
+    const sb = buildSandbox({});
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { activity: 'hike', durationDays: 1 } });
+    const html = slot._innerHTML;
+    // The meal doorway's markup lives in the shared doorway module, so the two
+    // halves of this rule are checked where each is actually written.
+    t.assert(/<span class="ht-meals-chev" aria-hidden="true">›<\/span>/.test(mealPlanDoorwaySrc)
+      && /<span class="ht-pack-chev" aria-hidden="true">›<\/span>/.test(mjsSrc),
+      'both doorways end in the same › (the pack row was tappable without one)');
+    // Rendered form, whatever this sandbox\u2019s seams allow: the pack row only
+    // exists with a pack to speak about, but when it is there it is a doorway.
+    if (html.indexOf('data-ht-pack-link') !== -1) {
+      t.assert(html.slice(html.indexOf('data-ht-pack-link')).indexOf('ht-pack-chev') !== -1,
+        'the rendered pack doorway carries its chevron');
+    }
+    t.assert(mjsSrc.indexOf('htw-consume-chev') === -1
+      && /\.htw-consumption-row\{cursor:default\}/.test(mjsSrc),
+      'and the consumption fact has no chevron and no pointer cursor');
+    // One geometry for the three rows, and the scenario line is a caption: it
+    // is not a control, so it has no hover and no pill chrome.
+    t.assert(mjsSrc.indexOf('.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex') !== -1,
+      'the three rows share one box rule');
+    t.assert(mjsSrc.indexOf('.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{flex:0 0 16px') !== -1,
+      'and one icon slot, so their text starts on the same x');
+    t.assert(mjsSrc.indexOf('.ht-intensity:hover') === -1
+      && /'\.ht-intensity\{display:flex;align-items:center;gap:7px;margin-top:9px;padding:0 2px/.test(mjsSrc),
+      'the scenario line is a full-width caption with no hover \u2014 it is not tappable');
+    t.assert(/@media \(prefers-reduced-motion:reduce\)\{[^}]*\.ht-intensity-dot\{animation:none!important\}/.test(mjsSrc),
+      'and its pulse is switched off under reduced motion');
   });
 
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
     t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'reduced-motion media query exists');
-    t.assert(/\.ht-water-fill,\.ht-water-fill::before,\.ht-fuel-fill\{animation:none!important\}/.test(mjsSrc),
-      'reduced-motion disables water and fuel animations');
+    t.assert(/\.ht-water-fill,\.ht-water-fill::before,\.ht-fuel-fill,\.ht-intensity-dot\{animation:none!important\}/.test(mjsSrc),
+      'reduced-motion disables the water and fuel fills and the scenario dot\u2019s pulse');
   });
 
   await tester.group('weather conditions scale hydration and fuel targets', (t) => {
@@ -780,6 +888,28 @@ async function runTests() {
       'the mini sub line states the servings the trip is adding (got '
         + (slot._innerHTML.match(/<span class="ht-mini-sub">[^]*?<\/span>/) || ['none'])[0] + ')');
 
+    // ONE serving is not "1 servings" (user request: "improve this version"):
+    // the count and its noun agree in the line, in the spoken label and in the
+    // collapsed card's sub line.
+    sb.sandbox.window.MealPlanner.deriveMealPlan = () => (
+      { days: 1, kcalPerDay: 2000, chosen: { count: 1, kcalPerDay: 500, coverage: 0.05 } }
+    );
+    const oneSlot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(oneSlot, { draft: { activity: 'hike', durationDays: 1 } });
+    t.assert(/class="ht-meals-txt">1 serving · \d+% of the day</.test(oneSlot._innerHTML),
+      'a single serving is singular in the line (got '
+        + ((oneSlot._innerHTML.match(/class="ht-meals-txt">([^<]*)</) || [])[1] || 'none') + ')');
+    t.assert(oneSlot._innerHTML.indexOf('1 servings') === -1,
+      'and nowhere on the card does "1 servings" appear');
+    t.assert(/aria-label="Open the meal planner — 1 serving picked, \d+% of the day covered"/.test(oneSlot._innerHTML),
+      'the accessible name agrees with the visible line');
+    t.assert(/class="ht-mini-sub">[^<]*🍱 1 serving(?!s)/.test(oneSlot._innerHTML),
+      'and so does the mini sub line (got '
+        + ((oneSlot._innerHTML.match(/class="ht-mini-sub">([^<]*)</) || [])[1] || 'none') + ')');
+    sb.sandbox.window.MealPlanner.deriveMealPlan = () => (
+      { days: 1, kcalPerDay: 2000, chosen: { count: 3, kcalPerDay: 1000, coverage: 0.5 } }
+    );
+
     // No picks is a different message — not "0% of the day", which reads as a
     // measured shortfall rather than a step the user has not taken yet.
     sb.sandbox.window.MealPlanner.deriveMealPlan = () => (
@@ -896,9 +1026,12 @@ async function runTests() {
     // ── one verdict, one owner ──
     t.assert((gearPackCoreSrc.match(/function gearPackPlanSyncState/g) || []).length === 1,
       'the pack-sync verdict has exactly one definition (GearPackCore)');
+    // The full planner's own pack-sync bar is gone (user request: "remove from
+    // the widget"), so this compact card is the ONE surface that paints the
+    // verdict — and the full planner must not grow a second reader of it.
     const fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'HydrationTrackerFullWidget.mjs'), 'utf8');
-    t.assert(/gearPackPlanSyncState\(/.test(fullSrc),
-      "the full planner's pack-sync bar reads the same verdict (no second copy)");
+    t.assert(!/gearPackPlanSyncState\(/.test(fullSrc) && !/data-htfp-pack-mode/.test(fullSrc),
+      'the full planner renders no second pack bar (this card owns the verdict line)');
     t.assert(!/\[data-widget-state="mini"\][^\n]*ht-pack-status/.test(mjsSrc),
       'no mini-state rule for the line: the collapsed card keeps its geometry');
     // The four strings ship in both locales (audit-i18n-dict-parse is the

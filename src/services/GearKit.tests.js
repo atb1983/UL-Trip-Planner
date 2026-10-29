@@ -2681,7 +2681,58 @@ function run() {
     assert.equal(k.isSunOnlyItem({ name }), false, `"${name}" is NOT a sun-only owned item`);
   }
 
-  console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan contract verified)`);
+  // ── The day's DARK WINDOW (user request: "if detecting starting the trip or
+  // finishing when it is dark, we need to recommend a headlamp"). The rule is
+  // a CLOCK fact, not a shape fact, so it answers from the trip's own start and
+  // duration against the day's sun times — and it refuses to guess.
+  assert.equal(typeof k.tripDarkWindow, 'function', 'GearKit exports the dark-window rule');
+  assert.equal(typeof k.readTripDarkWindow, 'function', 'and the seam-fed reader both surfaces call');
+  assert.equal(typeof k.minutesToHhmm, 'function', 'and the clock formatter they print it with');
+
+  const weather = { sunrise: '06:00', sunset: '20:00' };
+  const draft = (startDate, durationHours) => ({ startDate, durationHours });
+
+  // A pre-dawn start is dark: 04:30 is before 06:00 + the 30-minute margin.
+  const preDawn = k.tripDarkWindow(draft('2026-08-01T04:30', 10), weather);
+  assert.equal(preDawn.known, true, 'a start time plus sun times is a known window');
+  assert.equal(preDawn.startsDark, true, '04:30 is before first light');
+  assert.equal(preDawn.dark, true, 'so the trip is dark');
+  assert.equal(k.minutesToHhmm(preDawn.startMin), '04:30', 'and the clock is stated as HH:MM');
+
+  // A late finish is dark even with a civilised departure.
+  const lateEnd = k.tripDarkWindow(draft('2026-08-01T10:00', 11), weather);
+  assert.equal(lateEnd.startsDark, false, '10:00 is daylight');
+  assert.equal(lateEnd.endsDark, true, '21:00 is after last light (20:00)');
+  assert.equal(lateEnd.dark, true, 'so the trip is still dark');
+
+  // The ordinary day trip is NOT dark — this rule adds an exception, it does not
+  // tell every trip to carry a lamp.
+  const ordinary = k.tripDarkWindow(draft('2026-08-01T09:00', 6), weather);
+  assert.equal(ordinary.known, true, '09:00–15:00 is a known window');
+  assert.equal(ordinary.dark, false, 'an ordinary day trip is not dark');
+
+  // ABSENT IS NOT DARK: a date-only start, no duration and no sun times each
+  // answer unknown instead of "dark" (the app's standing rule).
+  assert.equal(k.tripDarkWindow(draft('2026-08-01', 10), weather).known, false,
+    'a date-only start carries no clock, so the window is unknown');
+  assert.equal(k.tripDarkWindow(draft('2026-08-01T04:30', 10), null).known, false,
+    'no sun times means no dark window (a missing reading is not a negative one)');
+  assert.equal(k.tripDarkWindow(draft('2026-08-01T04:30', 10), weather).endsDark, false,
+    'an unstated duration cannot claim a dark finish');
+
+  // The sun window reads every payload shape the app publishes: the flat pair,
+  // a `current` block, and the provider's day list.
+  for (const shape of [
+    { sunrise: 1780000000, sunset: 1780050000 },
+    { current: { sunrise: '06:00', sunset: '20:00' } },
+    { days: [{ sunriseRaw: 1780000000, sunsetRaw: 1780050000 }] },
+  ]) {
+    const sun = k.sunWindowMinutes(shape);
+    assert.ok(sun.sunriseMin !== null && sun.sunsetMin !== null,
+      'sunWindowMinutes reads ' + JSON.stringify(Object.keys(shape)) + ' (got ' + JSON.stringify(sun) + ')');
+  }
+
+  console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan + dark-window contract verified)`);
 }
 
 run();

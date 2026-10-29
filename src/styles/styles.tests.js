@@ -397,29 +397,16 @@ assert(/\.br-card-toggle\s*\{/.test(composedClean),
 // owners, and both are invisible to a cascade check that only looks for
 // duplicates — so they are pinned here by the property that fixes them.
 {
-  // (a) `.ha-tool-chip` states ONE thing — "Gear" / "Journal" — since its
-  //     visible status line was retired (2026-10-02, the count moved to the
-  //     hero chip row). So it is a single-row FLEX row, not the two-row GRID it
-  //     used to be: the icon's `grid-row: 1 / span 2` kept CREATING a phantom
-  //     second row for a chip that has none, and the icon then centred across
-  //     that empty pair. Measured on the served app, the label's centre sat
-  //     3.85px above the pictograph's, inside a 34px chip whose 26px content box
-  //     held an 11.5px line — one label, one line, two heights. One flex row with
-  //     centred children is what puts them on one centre, and `nowrap` is what
-  //     keeps it one line.
+  // (a) The hero's `.ha-tool-chip` (Gear / Journal) was REMOVED — user request:
+  //     "we have them already in the sidebar". Its single-row flex contract and
+  //     its icon sizing went with it, so what this half pins now is that the
+  //     cascade carries no rule for a chip the markup no longer has (a dead
+  //     `.ha-tool-chip` block is the next reader's puzzle).
   const atv = fs.readFileSync(path.join(__dirname, '..', 'views', 'ActiveTripView.html'), 'utf8');
-  const toolChip = (atv.match(/\.ha-tool-chip\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
-  assert(/display:\s*inline-flex/.test(toolChip) && /align-items:\s*center/.test(toolChip),
-    '.ha-tool-chip is ONE flex row with centred children — a two-row grid gives a one-line chip a '
-      + 'phantom row, and an icon spanning both rows then sits below its own label');
-  assert(/white-space:\s*nowrap/.test(toolChip),
-    '.ha-tool-chip keeps nowrap — "one line" is the contract whatever the label says');
-  assert(!/display:\s*(inline-)?grid/.test(toolChip),
-    '.ha-tool-chip is no longer a grid: there is no status row left for an icon to span');
-  const toolIco = (atv.match(/\.ha-tool-chip \.trip-chip-ico\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
-  assert(toolIco !== '' && !/grid-row/.test(toolIco) && /flex-shrink:\s*0/.test(toolIco),
-    '…and its icon no longer spans a second row it cannot fill, while staying unshrinkable so a long '
-      + 'name is the thing that ellipsizes');
+  assert(!/\.ha-tool-chip\b/.test(atv),
+    'the removed hero tool chip keeps no rule in the Active Trip cascade');
+  assert(atv.indexOf('ha-tool-cluster') === -1 && atv.indexOf('hf-tool-sep') === -1,
+    'and neither does its cluster or the separator that shared its row');
 
   // (b) The shared `.trip-chip` icon is a text-default pictograph. In a
   //     `line-height: 1` box its ink overflows (~1.2em) and NOT symmetrically, so

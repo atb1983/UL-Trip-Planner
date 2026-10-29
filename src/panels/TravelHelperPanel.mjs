@@ -653,6 +653,28 @@
     var urgentHidden = !triage && _urgentOnly && !_recordIsUrgent(rec);
     var activityHidden = !triage && !!_activeActivity && !_recordMatchesActivityId(rec, _activeActivity);
     var catHidden = triage ? false : _cardHidden(activeCat, cardCat);
+    // A DIGEST row is a door, not a dead row (user request: "make this tappable so
+    // it goes directly to the issue so we can treat them quickly"). The row used
+    // to be a static div: the only way into the item it named was the sheet's
+    // Open Full CTA and then a hunt down the list. The emoji + title + summary
+    // are a real BUTTON now — the kit action and the ⋯ menu stay outside it, so no
+    // control is nested inside another — and it lands on that card in the full
+    // view, uncapping the emergency block and marking the row it opened.
+    //
+    // Full-density and triage cards keep the plain reading layout: the full card
+    // already IS the item (nothing to jump to), and the triage answer is the end
+    // of the flow.
+    var emojiHtml = '<span class="tvh-emoji" aria-hidden="true">' + emoji + '</span>';
+    var bodyInner = '<div class="tvh-title">' + _esc(title) + '</div>' + summaryHtml + itemsHtml + stepsHtml;
+    var contentHtml = emojiHtml + '<div class="tvh-body">' + bodyInner + actionHtml + '</div>';
+    if (compact && !triage) {
+      var openLabel = _t('travelHelper.card.openItem', 'Open “{title}” in the full list').replace('{title}', title);
+      contentHtml = '<button type="button" class="tvh-digest-main" data-tvh-digest-open="' + _esc(rec.id || '') + '"' +
+          ' aria-label="' + _esc(openLabel) + '">' +
+          emojiHtml + '<div class="tvh-body">' + bodyInner + '</div>' +
+        '</button>' +
+        actionHtml;
+    }
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
       (triage ? ' tvh-card--triage' : '') +
       (catHidden ? ' tvh-hidden' : '') +
@@ -667,14 +689,7 @@
       ' data-tvh-activity="' + _esc((((rec.applies || {}).activity) || []).join(' ')) + '"' +
       (_recordIsUrgent(rec) ? ' data-tvh-urgent="1"' : '') +
       ' data-tvh-text="' + _esc(_searchHaystack(rec)) + '">' +
-      '<span class="tvh-emoji" aria-hidden="true">' + emoji + '</span>' +
-      '<div class="tvh-body">' +
-        '<div class="tvh-title">' + _esc(title) + '</div>' +
-        summaryHtml +
-        itemsHtml +
-        stepsHtml +
-        actionHtml +
-      '</div>' +
+      contentHtml +
       priorityBadge +
       _cardToolsHtml(rec) +
     '</div>';
@@ -2966,6 +2981,54 @@
     } catch (_) { /* no sheet in this host — the CTA is simply inert */ }
   }
 
+  /**
+   * Open ONE record from a digest row: expand the sheet, find that card in the
+   * full list, uncap the emergency block if it is holding it, then scroll it into
+   * view, mark it and move focus to it.
+   *
+   * The digest lists a CAPPED subset of the same, already-filtered records, so the
+   * card the reader pressed is always in the full view's DOM — but it can be
+   * inside the capped emergency block, where CSS hides it. Asking for the record
+   * IS the reason to uncap it (`_emergencyExpanded` keeps it open for the next
+   * repaint too), and scroll+focus means a keyboard reader lands on the row they
+   * picked rather than at the top of a list they have to search again.
+   */
+  function _openDigestTarget(root, id) {
+    if (!id) return false;
+    _openFullSheet();
+    var card = _fullCardFor(root, id);
+    if (card) {
+      var block = (typeof card.closest === 'function') ? card.closest('[data-tvh-emergency-block]') : null;
+      if (block && block.classList) {
+        _emergencyExpanded = true;
+        block.classList.remove('tvh-emergency-block--capped');
+      }
+    }
+    if (!card) return false;
+    try {
+      if (typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch (_) { /* host without layout — the mark + focus still land */ }
+    if (card.classList) card.classList.add('tvh-card--target');
+    try {
+      if (typeof card.setAttribute === 'function') card.setAttribute('tabindex', '-1');
+      if (typeof card.focus === 'function') card.focus({ preventScroll: true });
+    } catch (_) { /* mock node */ }
+    return true;
+  }
+
+  /** The card with this id inside the FULL pane (never the digest copy: that is
+   *  the row being left). Null when the list does not hold it. */
+  function _fullCardFor(root, id) {
+    if (!root || typeof root.querySelectorAll !== 'function') return null;
+    var full = (typeof root.querySelector === 'function') ? root.querySelector('.sheet-full-only') : null;
+    if (!full || typeof full.querySelectorAll !== 'function') return null;
+    var cards = full.querySelectorAll('.tvh-card') || [];
+    for (var i = 0; i < cards.length; i++) {
+      if (_attr(cards[i], 'data-tvh-id') === id) return cards[i];
+    }
+    return null;
+  }
+
   /** Repaint the triage view in place after an answer changed the question.
    *
    *  ONE container, not the whole body: the reader's scroll position, the shell's
@@ -3113,6 +3176,13 @@
       if (_attr(el, 'data-tvh-step') !== null) { _toggleStep(el); return; }
 
       if (_attr(el, 'data-tvh-open-full') !== null) { _openFullSheet(); return; }
+
+      // A digest row jumps to the item it names (user request). Handled before the
+      // generic card branches: the row IS the way in, and the walk already gave
+      // the card's own controls (⋯, kit action) their turn first, so a press on
+      // those never lands here.
+      var digestTarget = _attr(el, 'data-tvh-digest-open');
+      if (digestTarget !== null) { _openDigestTarget(_findRoot(el), digestTarget); return; }
 
       // The triage flow (spec §15.4). Its buttons carry their own `data-tvh-*`
       // hooks like every other control here, so they are answered by the ONE

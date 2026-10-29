@@ -97,6 +97,17 @@ var AT_OV_COLLAPSE_KEY = 'td_at_ov_section_collapse';
 // {category, hydration} booleans for the Category Distribution + Hydration
 // & Nutrition Planner cards; applied + wired by atWireSideCardCollapse.
 var AT_SIDE_GEAR_COLLAPSE_KEY = 'td_at_side_gear_collapse';
+// Pre-departure checks cluster persistence (user request): {expanded} boolean
+// for the footer's optional-review list (#at-predep-checks-panel). An ABSENT
+// record means "first visit", which mounts the list EXPANDED — the checks are
+// for reading before departure, and a chip nobody has opened yet should not be
+// hiding them. Every later visit restores the user's own choice. Applied and
+// written by atPredepChecksSetOpen; owner of this key is this module alone.
+var AT_PREDEP_CHECKS_KEY = 'td_at_predep_checks';
+// Whether the cluster was on screen at the previous hydration pass, so the
+// persisted expansion is applied on the hidden→shown transition instead of on
+// every repaint (a repaint must never reopen a list the user just closed).
+var atPredepChecksShown = false;
 
 // ── AT-31/32: Confirmation state machine ─────────────────────────────
 // Persisted in localStorage under AT_CONFIRM_STATE_KEY.
@@ -966,6 +977,127 @@ function atClearHeroTimerInterval() {
   }
 }
 
+// ── The hero's "Now" has to keep being NOW (user request) ───────────────
+// The telemetry capsule (`.ha-telemetry-capsule` on the deployed hero, plus
+// its dashboard mirror) and the Active Trip panel's conditions card
+// (`.atf-card` / `.atf-cond-detail`) are hydrated once per mount and then on
+// draft/weather events. So a page left open aged in place: after sunset the
+// capsule still hid the moon indicator, the "Now" temperature kept the value
+// fetched at boot, and a trip resumed the next morning showed yesterday's
+// evening numbers.
+//
+// ONE timer keeps both honest, at the two cadences the two jobs need:
+//   • every AT_NOW_TICK_MS it RE-PAINTS from the payload we already hold. No
+//     network, nothing outside the capsules touched — the moonlight window,
+//     the hi/lo grading, the chips and the demo badge all move because a
+//     clock moved, not because a provider answered.
+//   • every AT_NOW_FETCH_MS it asks for a REAL reading through the canonical
+//     forced-forecast seam (`window.tdFetchRealForecast` — the exact call the
+//     Conditions card's ↻ button makes). That fetch emits `weather:updated`,
+//     which is what repaints the AT panel's conditions card in place, so the
+//     two surfaces the user named are ONE refresh, not two.
+// The refresh is NOT per-tick: the server caches weather for an hour, so a
+// 30-minute ask cannot become a per-second API call, and a hidden tab is not
+// a reader — the tick is skipped while `document.hidden` so a backgrounded
+// app neither paints nor spends quota.
+var AT_NOW_TICK_MS = 60 * 1000;
+var AT_NOW_FETCH_MS = 30 * 60 * 1000;
+var atNowRefreshInterval = null;
+var atNowLastFetchMs = 0;
+
+// The surfaces this timer exists for: the hero capsule (AT canvas or its
+// dashboard mirror) and the AT panel's conditions card. Their presence is
+// what makes a refresh worth a provider call.
+function atNowLiveSurfaces() {
+  try {
+    if (typeof document === 'undefined' || !document.getElementById) return 0;
+    var canvas = document.getElementById('shell-canvas');
+    if (!canvas || typeof canvas.querySelectorAll !== 'function') return 0;
+    var n = 0;
+    var caps = canvas.querySelectorAll('.ha-telemetry-capsule');
+    for (var i = 0; i < caps.length; i++) n++;
+    var conds = canvas.querySelectorAll('.atf-card[data-atf-card="conditions"]');
+    for (var c = 0; c < conds.length; c++) n++;
+    return n;
+  } catch (_) { return 0; }
+}
+
+// Re-paint the capsules from the payload already held (see the block above).
+function atRefreshNowCapsules() {
+  try {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    var canvas = document.getElementById('shell-canvas');
+    if (!canvas) return;
+    var draft = null;
+    try { draft = atReadRawTripDraft(); } catch (_) { draft = null; }
+    if (!draft) return;
+    // `atHydrateHeroWeather` scopes every lookup through its first argument,
+    // so the capsule node itself is the right scope — the same call the
+    // dashboard mirror already makes (see atRehydrateWeatherHeroes).
+    var caps = canvas.querySelectorAll('.ha-telemetry-capsule');
+    for (var i = 0; i < caps.length; i++) {
+      var cap = caps[i];
+      if (!cap || typeof cap.querySelector !== 'function') continue;
+      if (!cap.querySelector('#at-hero-weather')) continue;
+      try { atHydrateHeroWeather(cap, draft); } catch (_) { /* one capsule must not cost the other */ }
+    }
+  } catch (_) { /* best-effort — a clock tick never breaks a view */ }
+}
+
+// Ask for a REAL current reading, through the designer's own forced fetch.
+// Guarded three ways so a fresh dashboard with no trip, a weather plugin that
+// is off, or a host without the seam all end in silence rather than an error.
+function atForceNowFetch() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof atIsPluginEnabled === 'function' && !atIsPluginEnabled('weather')) return false;
+    if (typeof window.tdFetchRealForecast !== 'function') return false;
+    var st = null;
+    try { if (typeof window.tdGetState === 'function') st = window.tdGetState(); } catch (_) { st = null; }
+    if (!st) {
+      try {
+        var key = (typeof window.tdDraftKey === 'function')
+          ? window.tdDraftKey()
+          : ((window.AT_DRAFT_KEY) || 'td_shell_designer_draft');
+        var raw = window.localStorage ? window.localStorage.getItem(key) : null;
+        st = raw ? JSON.parse(raw) : null;
+      } catch (_) { st = null; }
+    }
+    if (!st || !st.origin) return false;
+    window.tdFetchRealForecast(null, st, true);
+    return true;
+  } catch (_) { return false; }
+}
+
+function atClearNowRefreshInterval() {
+  if (atNowRefreshInterval) {
+    try { clearInterval(atNowRefreshInterval); } catch (_) {}
+    atNowRefreshInterval = null;
+  }
+}
+
+function atStartNowRefreshInterval() {
+  // Idempotent: the sync that calls this runs on mount AND on every confirm
+  // state change, and a second timer would double the paint cadence.
+  if (atNowRefreshInterval) return;
+  if (typeof setInterval !== 'function') return;
+  atNowLastFetchMs = Date.now();
+  atNowRefreshInterval = setInterval(function () {
+    try {
+      // A hidden tab is not a reader: no paint, no quota.
+      if (typeof document !== 'undefined' && document.hidden) return;
+      var live = atNowLiveSurfaces();
+      if (!live) { atClearNowRefreshInterval(); return; }
+      var now = Date.now();
+      if (now - atNowLastFetchMs >= AT_NOW_FETCH_MS) {
+        atNowLastFetchMs = now;
+        atForceNowFetch();
+      }
+      atRefreshNowCapsules();
+    } catch (_) { /* best-effort — never throw out of a timer */ }
+  }, AT_NOW_TICK_MS);
+}
+
 // Ask the shell's i18n bridge to re-walk the document. The bridge's boot walk
 // (index-shell: DOMContentLoaded → globalReapplyI18n) runs BEFORE this view
 // injects its template, so without a re-walk the canvas's own [data-i18n] text
@@ -1047,9 +1179,12 @@ var AT_HERO_TEMPLATE = `
         </svg>
         <span class="moon-label" data-bind="at-hero-moon-label"></span>
       </div>
-      <!-- Cell 1: Weather — two lines.
-           Line 1: current temperature (big).
-           Line 2: daily hi/lo with canonical color grading. -->
+      <!-- Cell 1: Weather — ONE row: condition icon + the current temperature
+           (+ the advisory bell beside it). The daily hi/lo line was removed
+           (user request: "remove the min and max temperatures"): the hero is a
+           glance reading and the range belongs to the Forecast briefing, so
+           the cell no longer prints a second line of numbers that nothing on
+           this surface can act on. -->
       <div class="ha-tel-cell ha-tel-wx">
         <div class="ha-wx-row">
           <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" data-i18n-aria-label="at.hero.wx.aria">
@@ -1069,10 +1204,6 @@ var AT_HERO_TEMPLATE = `
                forecast, the bell is the advisories review. -->
           <div class="wx-warn" id="at-hero-wx-warn"></div>
         </div><!-- /.ha-wx-row -->
-        <div class="wx-hilo">
-          <span class="wx-hi" data-bind="at-header-wx-hi">--°</span>
-          <span class="wx-lo" data-bind="at-header-wx-lo">--°</span>
-        </div>
       </div>
       <div class="ha-telemetry-sep" aria-hidden="true"></div>
       <!-- Cell 2: Timer — two lines.
@@ -1172,13 +1303,13 @@ var AT_HERO_TEMPLATE = `
          icon-unique. Hydrated by atTripEnvelopeChipText. -->
     <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || ''}</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
     <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
-    <!-- Gear packed chip: packed/total from the live checklist — the SAME
-         read as the sc-gear tool chip, but only once there IS a count: with
-         nothing packed the status is the "Review gear first" nudge, which the
-         tool chip already carries, so this chip stays hidden rather than
-         repeating it (user request). 🧰 keeps the row icon-unique (🎒 belongs
-         to the BPW chip; the row never shares a glyph). Hidden when the
-         gearManager plugin is off. Hydrated by atHydrateHeroGearPacked. -->
+    <!-- Gear packed chip: packed/total from the live checklist — the hero's ONE
+         place for the count, and only once there IS a count: with nothing
+         packed the status is the "Review gear first" nudge the footer pill
+         carries, so this chip stays hidden rather than repeating it (user
+         request). 🧰 keeps the row icon-unique (🎒 belongs to the BPW chip; the
+         row never shares a glyph). Hidden when the gearManager plugin is off.
+         Hydrated by atHydrateHeroGearPacked. -->
     <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
     <!-- Hydration chip: meal count when the hydration plugin is enabled —
          hydrated by atHydrateHeroHydration. Hidden when the plugin is off or
@@ -1473,84 +1604,56 @@ var AT_HERO_TEMPLATE = `
       </div>
       <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">👉</span>
        <span class="hint-txt" data-bind="at-footer-hint">Review conditions, hazards, and the forecast before starting.</span>
-      <!-- Warning action (user request): shown only while unconfirmed weather
-           advisories exist — the hint text carries the red/yellow (HIGH/MED)
-           breakdown, and this button opens + scrolls to the Trip Insights &
-           Warnings widget, flashing it for a few seconds. Wired by
-           atWireFooterWarnBtn (click/keyboard), shown/hidden by
-           atHydrateDeployBtn. -->
-       <button type="button" class="hint-warn-btn" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
-         <span aria-hidden="true">🚩</span> <span class="warn-btn-label">Review Warnings</span>
-      </button>
-       <!-- Hydration & nutrition caution (user request): BETWEEN the weather
-            and gear pills, because that is the order the row's subjects run in
-            — conditions, then food + water, then the pack. Shown while the
-            hydrationNutrition plugin is on, the trip is pre-deploy, and the
-            trip's meal plan holds NO meals yet (atMealPlanPickedCount > 0
-            stands it down); tapping opens the hydration-and-nutrition panel,
-            where the meals are picked. Same amber chrome family as its two
-            siblings, and it stands down for an unacknowledged hazard for the
-            same reason they do (one instruction per row). Shown/hidden by
-            atHydrateDeployBtn, wired by atWireFooterHydrationBtn. -->
-       <button type="button" class="hint-warn-btn hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review Meals &amp; Hidratation (optional)" data-i18n-aria-label="at.footer.hydrationAria">
-         <span aria-hidden="true">🍽️</span> <span class="hydration-btn-label">Review Meals &amp; Hidratation (optional)</span>
-      </button>
-       <!-- Gear-pack caution (user request): shown while the gearManager
-            plugin is on, the trip is pre-deploy, and the pack has not been
-            confirmed (packedComplete unset). Amber pill — same chrome
-            family as the weather Review Warnings button; clicking opens the
-            gear-checklist full panel where the pack gets packed + confirmed
-            (Confirm Gear Packed → globalFinishPacking). Shown/hidden by
-            atHydrateDeployBtn, wired by atWireFooterGearBtn. -->
-       <button type="button" class="hint-warn-btn hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)" data-i18n-aria-label="at.footer.gearAria">
-         <span aria-hidden="true">🎒</span> <span class="gear-btn-label">Review gear pack (optional)</span>
-      </button>
     </div>
-    <!-- Cross-phase hero tools (Gear / Journal): compact shortcuts that sit
-         at the right end of the footer, LEFT of the morphing CTA with a
-         vertical separator (user request — the chip row was overflowing).
-         They stay outside the roadmap: opening a tool never advances a
-         phase. Only the two compact buttons render — the cluster never
-         needs the chip row's full width.
+    <!-- Gear and Journal used to sit here as two compact tool chips, LEFT of
+         the morphing CTA with a vertical separator. They were SHORTCUTS to
+         surfaces the sidebar already offers one click away, and they cost the
+         only elastic element in this row its width — at 375px the hint's text
+         was clipped to nothing while the chips held 219px. REMOVED (user
+         request: "we have them already in the sidebar"): the rail tab
+         (gear-checklist / journal) is the one door to each, the gear count
+         lives in the hero chip row (.ha-stat[data-stat="gear"]) and the
+         journal's state in the trail step, and the side panels they used to
+         reveal are still routed by atRoutePanelToSideInspector. -->
+    <!-- The checks chip and the single morphing CTA are ONE cluster, in this
+         order: the chip is the state of the start (what is still optional),
+         the CTA is the action (go). It used to be a sibling of .hf-hint
+         between the hint and the CTA, which under its space-between packing
+         parked it in the middle of the row — its x position moved with the
+         length of the hint text, and the hint (the only elastic child) had to
+         be measured around a rigid middle item. Inside the cluster the chip is
+         a fixed neighbour of the CTA: the hint keeps the whole left side, and
+         the pair stays together when the row wraps.
 
-         NEITHER chip carries a visible status line (user request, measured
-         2026-10-02). They are SHORTCUTS to surfaces the sidebar already
-         offers one click away, so the chip only has to be recognisable and
-         reachable — not to restate a count. The gear count lives in the hero
-         chip row (.ha-stat[data-stat="gear"], painted from the same
-         atGearToolStatus().text), so this footer no longer states the same
-         fact twice, and the pair finally matches: Gear and Journal are the
-         same shape.
-
-         What the status USED to cost, measured on the served app
-         (.freebuff/at-hero-footer-geometry.cjs): the chip was 137.42px and
-         the STATUS line was the width - hiding the name saved 0px, hiding the
-         status saved 74.56px. The footer is a wrapping flex row with the tools
-         and the CTA rigid (flex-shrink: 0) and the hint as the only elastic
-         element, so at 375px the hint's text was clipped to nothing while the
-         tools still held 219.23px: the hazards copy is what disappeared, not
-         the shortcuts. Hence the cluster now yields its NAME at the width
-         where the row starts wrapping (the media query further down this
-         file), and the count moves to the surface that already owns it. -->
-    <div class="ha-tool-cluster" id="at-hero-tools" aria-label="Trip tools" data-i18n-aria-label="at.hero.tools.aria">
-      <button type="button" class="trip-chip ha-tool-chip" id="sc-gear" aria-controls="at-side-gear-panel" aria-expanded="false" title="Open Gear Pack">
-        <span class="trip-chip-ico" aria-hidden="true">🎒</span>
-        <span class="ha-tool-name">Gear</span>
-      </button>
-      <button type="button" class="trip-chip ha-tool-chip" id="sc-journal" aria-controls="at-side-journal-panel" aria-expanded="false" title="Open Journal">
-        <span class="trip-chip-ico" aria-hidden="true"><img class="ha-tool-ico-img" src="assets/svg/plugins/journal.svg" alt="" draggable="false"></span>
-        <span class="ha-tool-name">Journal</span>
-      </button>
-      <!-- The Hydration & Nutrition chip and the at-side-hydration-panel div
-           it pointed at were REMOVED (user request). The ARIA claim was
-           already false: nothing ever revealed that div, because the click
-           opened the REGISTERED hydration-and-nutrition panel instead. The
-           meal planner keeps its rail tab (hydration-and-nutrition, also the
-           tracker widget's own suggested action) and its card inside the
-           Gear Pack panel (#at-side-gear-hydration). -->
-    </div>
-    <span class="hf-tool-sep" aria-hidden="true"></span>
+         The chip is shown/hidden by atHydrateDeployBtn from the SAME three
+         predicates its rows use (showWarn / atFooterMealPlanPillShown /
+         atFooterGearPillShown) — it is derived, never a fourth rule, so it can
+         never claim a check is owed that no row would list, and it stands down
+         for an unacknowledged hazard for free: all three already do. It
+         expands into an inline list under the footer, not a popover: the
+         footer is the hero's last row, so a popover would have to open upward
+         into the hero (clipping + positioning + focus trap) for three rows. -->
     <div class="hf-btn-group">
+      <button type="button" class="predep-checks-chip" id="at-predep-checks-chip" hidden
+              aria-expanded="false" aria-controls="at-predep-checks-panel"
+              aria-label="Pre-departure checks" data-i18n-aria-label="at.footer.checksAria">
+        <span class="predep-checks-ico" aria-hidden="true">📋</span>
+        <span class="predep-checks-label" data-i18n="at.footer.checks">Pre-departure checks</span>
+        <!-- WHICH reviews are owed, named on the chip itself (user report:
+             "the gear pack review or the meals planner review warnings are now
+             missing"). They were not missing — they moved into the list this
+             chip opens — but a collapsed list made them unreachable at a
+             glance: the chip said only how MANY were open, so "2 open" never
+             told you the pack and the plan were the two, and below 900px (where
+             the caption is dropped) it was an icon and a number. The names are
+             the chip's own copy, written by atHydrateDeployBtn from the SAME
+             three predicates that show the rows, in the rows' own order
+             (warnings → meals → gear). Empty when nothing is owed, which is
+             also when the chip is hidden. -->
+        <span class="predep-checks-what" data-bind="at-predep-checks-what"></span>
+        <span class="predep-checks-status" data-bind="at-predep-checks-status"></span>
+        <span class="predep-checks-chev" aria-hidden="true">▾</span>
+      </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
         <span class="deploy-icon" aria-hidden="true">🚀</span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
@@ -1581,6 +1684,69 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="btn-step-action emerald confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip" data-i18n-aria-label="at.cta.finishTripAria" data-i18n-title="at.cta.finishTripTitle">
         <span class="cta-ico" aria-hidden="true">🏁</span>
         <span class="cta-label" data-i18n="at.cta.finishTrip">FINISH TRIP &amp; VIEW SUMMARY</span>
+      </button>
+    </div>
+    <!-- The checks list itself: the SAME three buttons, ids and data-wired-*
+         guards, moved out of the hint row into rows of their own. Keeping the
+         elements (rather than rebuilding rows and re-pointing the wires) is
+         what makes this a layout change: atWireFooterWarnBtn /
+         atWireFooterHydrationBtn / atWireFooterGearBtn keep finding their
+         button by id, and atHydrateDeployBtn keeps setting each one's
+         display from its own predicate. A row is therefore only ever present
+         when its check is actually OWED — there is no "done" row to render,
+         which is why the list carries no per-row status dot: every row in it
+         is open by definition. -->
+    <div class="predep-checks-panel" id="at-predep-checks-panel" hidden>
+      <!-- The list's own caption. The label every row must carry ("optional")
+           is a CONTRACT — the checks are optional and say so in label + aria +
+           title — but printing it three times under a chip that already reads
+           "3 open" is what made the list read as noise. Stating it ONCE here
+           gives the three rows a header, and each row can spend its second
+           line on what the press does instead of repeating the disclaimer.
+
+           The row icons stay emoji: this footer's whole vocabulary is emoji
+           (the hint glyph, the hero chips), and one inline SVG among three
+           would read as a different family. They are the icon positions the
+           emoji-presentation audit already lists for an eventual SVG swap —
+           the tile behind them is what makes them a deliberate icon slot rather
+           than a glyph floating in a sentence. -->
+      <div class="predep-checks-note" data-i18n="at.footer.checksNote">Optional reviews — they never block your start.</div>
+      <!-- Warning action: shown only while unconfirmed weather advisories
+           exist — the hint text carries the red/yellow (HIGH/MED) breakdown,
+           and this button opens the hazards review (atReviewHazards). -->
+      <button type="button" class="hint-warn-btn predep-checks-row" id="at-footer-warn-btn" hidden aria-label="Review Trip Insights &amp; Warnings" data-i18n-aria-label="at.footer.warnAria">
+        <span class="predep-checks-row-ico" aria-hidden="true">🚩</span>
+        <span class="predep-checks-row-txt">
+          <span class="warn-btn-label predep-checks-row-label">Review Warnings</span>
+          <span class="predep-checks-row-sub" data-i18n="at.footer.checkWarnSub">See what the forecast flags on this route</span>
+        </span>
+        <span class="predep-checks-row-go" aria-hidden="true">›</span>
+      </button>
+      <!-- Hydration & nutrition: BETWEEN the weather and gear rows, because
+           that is the order the subjects run in — conditions, then food +
+           water, then the pack. Shown while the hydrationNutrition plugin is
+           on, the trip is pre-deploy, and the plan holds NO servings yet;
+           tapping opens the hydration-and-nutrition panel, where the meals
+           are picked. -->
+      <button type="button" class="hint-warn-btn predep-checks-row hint-hydration-btn warn-amber" id="at-footer-hydration-btn" hidden aria-label="Review meals &amp; hydration (optional)" data-i18n-aria-label="at.footer.hydrationAria">
+        <span class="predep-checks-row-ico" aria-hidden="true">🍽️</span>
+        <span class="predep-checks-row-txt">
+          <span class="hydration-btn-label predep-checks-row-label">Review meals &amp; hydration (optional)</span>
+          <span class="predep-checks-row-sub" data-i18n="at.footer.checkMealsSub">Nothing planned yet — pick meals and water for the route</span>
+        </span>
+        <span class="predep-checks-row-go" aria-hidden="true">›</span>
+      </button>
+      <!-- Gear pack: shown while the trip is pre-deploy and the pack has not
+           been confirmed (packedComplete unset); tapping opens the
+           gear-checklist full panel (Confirm Gear Packed →
+           globalFinishPacking). -->
+      <button type="button" class="hint-warn-btn predep-checks-row hint-gear-btn warn-amber" id="at-footer-gear-btn" hidden aria-label="Review the gear pack (optional)" data-i18n-aria-label="at.footer.gearAria">
+        <span class="predep-checks-row-ico" aria-hidden="true">🎒</span>
+        <span class="predep-checks-row-txt">
+          <span class="gear-btn-label predep-checks-row-label">Review gear pack (optional)</span>
+          <span class="predep-checks-row-sub" data-i18n="at.footer.checkGearSub">Open the checklist to pack and confirm it</span>
+        </span>
+        <span class="predep-checks-row-go" aria-hidden="true">›</span>
       </button>
     </div>
   </div>
@@ -2270,9 +2436,19 @@ function _atHomeNameFor(lat, lon) {
   return '';
 }
 
+// The HARD-EFFORT bucket: the guide's middle tier 'high' (cycle) and the
+// promoted top tier 'veryHigh' (run) share every rule that asks "is this a
+// hard trip?" — the heat/cold ladders, the intensity deduction, and the
+// advisories' severity. Asking `intensity === 'high'` alone silently dropped a
+// run to the mod constants (a run was getting a hike's wind and temperature),
+// which is why every hard-effort gate below reads this one predicate.
+function atIsHardEffort(intensity) {
+  return intensity === 'high' || intensity === 'veryHigh';
+}
+
 function atDeriveTemp(intensity) {
   if (intensity === 'low') return 21;
-  if (intensity === 'high') return 10;
+  if (atIsHardEffort(intensity)) return 10;
   return 15; // mod or unset
 }
 
@@ -2293,10 +2469,10 @@ function atDeriveTemp(intensity) {
 // WeatherHazards.EFFORT_HEAT_DROP / EFFORT_COLD_RISE — deterministic
 // copies so the score never depends on bridge load order).
 function _atHeatDrop(intensity) {
-  return intensity === 'high' ? 6 : (intensity === 'mod' ? 2 : 0);
+  return atIsHardEffort(intensity) ? 6 : (intensity === 'mod' ? 2 : 0);
 }
 function _atColdRise(intensity) {
-  return intensity === 'high' ? 4 : (intensity === 'mod' ? 2 : 0);
+  return atIsHardEffort(intensity) ? 4 : (intensity === 'mod' ? 2 : 0);
 }
 
 // Shared cold-penalty ladder — the temp deduction scales with the
@@ -3486,7 +3662,7 @@ function atComputeTripScore(draft) {
     }
   }
   // Intensity adjustment (part of the widget's original math): high +10, low −5.
-  if (intensity === 'high') totalDed += 10;
+  if (atIsHardEffort(intensity)) totalDed += 10;
   else if (intensity === 'low') totalDed -= 5;
 
   // ── Trip Weather Envelope (docs/weather-providers.md) ──────────
@@ -4924,7 +5100,7 @@ function atDeriveAdvisories(draft) {
       var hasWx = !!(cur && typeof cur.temp === 'number');
 
       var targetTemp = hasWx ? Math.round(cur.temp)
-        : (intensity === 'high' ? 5 : (intensity === 'low' ? 18 : 12));
+        : (atIsHardEffort(intensity) ? 5 : (intensity === 'low' ? 18 : 12));
       var feel = targetTemp - 3;
       if (hasWx) {
         var _feelParsed = window.parseFeel(cur.feel, null);
@@ -4932,11 +5108,11 @@ function atDeriveAdvisories(draft) {
       }
       var condition = hasWx ? String(cur.condition || 'N/A') : 'N/A';
       var maxWind = hasWx && typeof cur.wind === 'number' ? Math.round(cur.wind)
-        : (intensity === 'high' ? 35 : (intensity === 'low' ? 15 : 25));
+        : (atIsHardEffort(intensity) ? 35 : (intensity === 'low' ? 15 : 25));
       // With real weather present the rain baseline comes from the data
       // (liquid precipitation only); intensity constants are the no-data
       // fallback only.
-      var maxRain = hasWx ? 0 : (intensity === 'high' ? 40 : (intensity === 'low' ? 10 : 25));
+      var maxRain = hasWx ? 0 : (atIsHardEffort(intensity) ? 40 : (intensity === 'low' ? 10 : 25));
       var filteredSlots = [];
       if (hasWx && wData && wData.days && wData.days[0] && Array.isArray(wData.days[0].hourly)) {
         var _hourly = wData.days[0].hourly;
@@ -4966,7 +5142,7 @@ function atDeriveAdvisories(draft) {
         maxWind: maxWind,
         filteredSlots: filteredSlots,
         check: { temp: targetTemp, feelsLike: feel, wind: maxWind, condition: condition },
-        isHighIntensity: intensity === 'high',
+        isHighIntensity: atIsHardEffort(intensity),
       };
       var context = {
         targetTemp: targetTemp,
@@ -4982,7 +5158,7 @@ function atDeriveAdvisories(draft) {
         // a freezing/heavy-rain/high-wind/heat advisory is a REAL red item,
         // so the demo-severe banner doesn't stack on top of it (and the
         // NEXT-button warning count reflects the actual conditions).
-        var wxSev = intensity === 'high' ? 'high' : 'med';
+        var wxSev = atIsHardEffort(intensity) ? 'high' : 'med';
         if (result.weatherTooltip && /High Wind|Heavy Rain|Freezing|High UV/.test(String(result.weatherTooltip))) {
           wxSev = 'high';
         }
@@ -5007,7 +5183,7 @@ function atDeriveAdvisories(draft) {
   // explicit per bullet so the NEXT/confirm deploy button + hero warning
   // teaser can count warnings (high/med) without re-guessing from icons.
   const out = [];
-  if (intensity === 'high') {
+  if (atIsHardEffort(intensity)) {
     out.push({ icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.', severity: 'high' });
   } else if (intensity === 'low') {
     out.push({ icon: '🌤️', title: 'Mild conditions expected', sub: 'Comfortable exertion window. Watch UV at altitude.', severity: 'low' });
@@ -5373,8 +5549,40 @@ function atGearPackPending(cs) {
     if (!cs || cs.tripState !== 'pre-deploy') return false;
     if (!atIsPluginEnabled('gearManager')) return false;
     if (cs.packedComplete) return false;
-    return atGearPackedRatio().total > 0;
+    return atHasRealGearPack();
   } catch (_) { return false; }
+}
+
+/**
+ * Is there a pack to confirm at all?
+ *
+ * TWO answers, because the pack has two ways of existing:
+ *  1. a resolvable trip list — the plan's rows ∪ the owned closet
+ *     (`atGearPackedRatio`), which is what an AUTO pack draws from; and
+ *  2. rows in the checklist itself (`td_gear_checklist`), which is the WHOLE
+ *     pack in a MANUAL one (GearPackCore: “a manual pack's rows are exactly
+ *     what the checklist says”) and can also be rows added by hand to an AUTO
+ *     pack with no closet twin yet.
+ *
+ * Only the first was asked, so a pack that lived in the checklist alone — a
+ * manual pack, or one built before the closet resolved — read as “no gear
+ * context” and the footer's Review gear pack row never appeared (user report:
+ * "it is not showing the Gear pack review"). A checklist with rows is a pack
+ * whatever produced them; the caution is about confirming a pack, and the
+ * counts it prints already come from that same checklist.
+ */
+function atHasRealGearPack() {
+  try {
+    if (atGearPackedRatio().total > 0) return true;
+  } catch (_) { /* fall through to the checklist */ }
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('td_gear_checklist');
+    if (raw === null || raw === undefined || raw === '') return false;
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.length > 0;
+    if (parsed && typeof parsed === 'object') return Object.keys(parsed).length > 0;
+  } catch (_) { /* an unreadable checklist is not a pack */ }
+  return false;
 }
 
 // Gear-pack caution copy — the SAME reads the gear widgets use (checklist
@@ -8494,7 +8702,11 @@ function atHydrateDeployBtn(canvas) {
     var _hHigh = warnCounts.high || 0;
     var _hMed = warnCounts.med || 0;
     var _hSevereT = _atT('at.hint.severe', '{n} severe advisories \u2014 review required before starting.', { n: _hHigh });
-    var _hCautionT = _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
+    // ONE caution is spelled as one: the plural placeholder printed "1 caution
+    // advisories" on every single-MED trip (user report on the footer copy).
+    var _hCautionT = _hMed === 1
+      ? _atT('at.hint.cautionOne', '1 caution advisory \u2014 you can start now, or review it first.')
+      : _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
     var hintText = state === 'complete' ? _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.')
       : (state === 'active' ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
       : (redPending ? _atT('at.hint.redPending', 'Serious hazards require review before you can continue.')
@@ -8652,7 +8864,7 @@ function atHydrateDeployBtn(canvas) {
       if (typeof mealBtn.removeAttribute === 'function') mealBtn.removeAttribute('hidden');
       var mealLabel = (typeof mealBtn.querySelector === 'function' ? mealBtn.querySelector('.hydration-btn-label') : null) || mealBtn;
       if (typeof mealLabel.textContent !== 'undefined') {
-        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review Meals & Hidratation (optional)');
+        mealLabel.textContent = _atT('at.cta.reviewHydrationOptional', 'Review meals & hydration (optional)');
       }
       if (typeof mealBtn.setAttribute === 'function') {
         // The visible label is the short one; the accessible name says what
@@ -8666,6 +8878,65 @@ function atHydrateDeployBtn(canvas) {
     } else if (typeof mealBtn.setAttribute === 'function') {
       mealBtn.setAttribute('hidden', '');
     }
+  }
+  // Pre-departure checks cluster (user request): the chip that now stands in
+  // for those three pills. Its visibility is DERIVED from the three rules
+  // above — `showWarn`, `atFooterGearPillShown`, `atFooterMealPlanPillShown` —
+  // and deliberately not from `atFooterReviewPending`: that predicate answers
+  // "is any optional still owed", which is exactly when the chip must be ON
+  // screen, so standing down on it would hide the cluster whenever it had
+  // something to say. The hazard case needs no branch here either: all three
+  // pills already stand down for an unacknowledged hazard, so the count — and
+  // with it the chip — falls to zero on its own.
+  var openChecks = (showWarn ? 1 : 0) + (showGearBtn ? 1 : 0) + (showMealBtn ? 1 : 0);
+  // The NAMES of what is owed, in the list's own order (warnings → meals →
+  // gear). Not a fourth rule: each name is emitted by the predicate that owns
+  // its row, so the chip can never name a review the list does not hold.
+  var owedNames = [];
+  if (showWarn) owedNames.push(_atT('at.footer.checkWarnName', 'Warnings'));
+  if (showMealBtn) owedNames.push(_atT('at.footer.checkMealsName', 'Meals'));
+  if (showGearBtn) owedNames.push(_atT('at.footer.checkGearName', 'Gear pack'));
+  var owedWhat = owedNames.join(' \u00B7 ');
+  var checksChip = canvas.querySelector('#at-predep-checks-chip');
+  if (checksChip) {
+    var showChecks = state === 'pre-deploy' && openChecks > 0;
+    if (checksChip.style) checksChip.style.display = showChecks ? '' : 'none';
+    var checksWhat = (typeof checksChip.querySelector === 'function')
+      ? checksChip.querySelector('[data-bind="at-predep-checks-what"]')
+      : null;
+    if (checksWhat && typeof checksWhat.textContent !== 'undefined') {
+      checksWhat.textContent = showChecks ? owedWhat : '';
+    }
+    if (showChecks) {
+      if (typeof checksChip.removeAttribute === 'function') checksChip.removeAttribute('hidden');
+      var checksStatus = (typeof checksChip.querySelector === 'function')
+        ? checksChip.querySelector('[data-bind="at-predep-checks-status"]')
+        : null;
+      if (checksStatus && typeof checksStatus.textContent !== 'undefined') {
+        checksStatus.textContent = openChecks === 1
+          ? _atT('at.footer.checksOpenOne', '{n} open', { n: 1 })
+          : _atT('at.footer.checksOpen', '{n} open', { n: openChecks });
+      }
+      if (typeof checksChip.setAttribute === 'function') {
+        // The count AND the names: an icon-only chip (≤900px) still announces
+        // which reviews are open, so nothing is hidden behind the press.
+        checksChip.setAttribute('aria-label', owedWhat
+          ? _atT('at.footer.checksAriaNamed',
+              'Pre-departure checks \u2014 {n} optional reviews open: {what}',
+              { n: openChecks, what: owedWhat })
+          : _atT('at.footer.checksAriaOpen',
+              'Pre-departure checks \u2014 {n} optional reviews open', { n: openChecks }));
+      }
+      // First reveal of this mount: apply the persisted expansion (an absent
+      // record opens the list). Later repaints leave the user's own toggle be.
+      if (!atPredepChecksShown) atPredepChecksSetOpen(canvas, atPredepChecksPrefOpen(), false);
+    } else {
+      if (typeof checksChip.setAttribute === 'function') checksChip.setAttribute('hidden', '');
+      // Nothing is owed: the list must not stay open over an empty footer. The
+      // preference is NOT rewritten — this is the state, not the user's choice.
+      atPredepChecksSetOpen(canvas, false, false);
+    }
+    atPredepChecksShown = showChecks;
   }
 }
 
@@ -10243,10 +10514,10 @@ function atWireFooterWarnBtn(canvas) {
 }
 
 // Footer Review gear-pack button (user request 2026-09): the footer hint's
-// gear-caution action — opens the gear-checklist full panel (same route as
-// the sc-gear tool chip), where the user packs + confirms the pack (Confirm
-// Gear Packed → globalFinishPacking flips packedComplete → the deploy row
-// re-hydrates green). Native <button> = Enter/Space for free.
+// gear-caution action — opens the gear-checklist full panel (the same route
+// the rail's Gear Pack tab takes), where the user packs + confirms the pack
+// (Confirm Gear Packed → globalFinishPacking flips packedComplete → the deploy
+// row re-hydrates green). Native <button> = Enter/Space for free.
 function atWireFooterGearBtn(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-footer-gear-btn');
@@ -10296,6 +10567,79 @@ function atWireFooterHydrationBtn(canvas) {
       ev.preventDefault();
       goMeals();
     }
+  });
+}
+
+// ── Pre-departure checks cluster ──────────────────────────────────────────
+// The persisted EXPANSION of the optional-review list. An absent record is a
+// first visit and answers `true` (the list mounts open); anything unreadable
+// answers the same, because the safe default here is "show the checks", not
+// "hide them". See AT_PREDEP_CHECKS_KEY for the shape and owner.
+function atPredepChecksPrefOpen() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    var raw = window.localStorage.getItem(AT_PREDEP_CHECKS_KEY);
+    if (!raw) return true;
+    var parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && typeof parsed.expanded === 'boolean') {
+      return parsed.expanded;
+    }
+  } catch (_) { /* unreadable → first-visit default */ }
+  return true;
+}
+
+function atPredepChecksSavePref(expanded) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(AT_PREDEP_CHECKS_KEY, JSON.stringify({ expanded: !!expanded }));
+  } catch (_) { /* storage full / private mode — the in-DOM state still holds */ }
+}
+
+// ONE writer for the list's open/closed state: aria-expanded on the chip (the
+// control), the `hidden` attribute on the panel (the list), and — when asked —
+// the persisted preference. `persist: false` is for hydration, which reflects
+// state it just read and must never rewrite.
+function atPredepChecksSetOpen(canvas, open, persist) {
+  if (!canvas) return;
+  var chip = canvas.querySelector('#at-predep-checks-chip');
+  var panel = canvas.querySelector('#at-predep-checks-panel');
+  var isOpen = !!open;
+  if (chip) {
+    if (typeof chip.setAttribute === 'function') {
+      chip.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (chip.classList && typeof chip.classList.toggle === 'function') {
+      chip.classList.toggle('open', isOpen);
+    }
+  }
+  if (panel) {
+    if (isOpen) {
+      if (typeof panel.removeAttribute === 'function') panel.removeAttribute('hidden');
+      else panel.hidden = false;
+    } else if (typeof panel.setAttribute === 'function') {
+      panel.setAttribute('hidden', '');
+    } else {
+      panel.hidden = true;
+    }
+  }
+  if (persist !== false) atPredepChecksSavePref(isOpen);
+}
+
+// The chip is the list's only control: a native <button> (Enter/Space come for
+// free), toggling the panel it names with aria-controls. Re-wiring is guarded
+// because the canvas re-mounts while the node may survive a repaint.
+function atWirePredepChecksChip(canvas) {
+  if (!canvas) return;
+  // Wiring happens once per canvas mount, so this is where a fresh canvas
+  // re-arms the "apply the persisted expansion on first reveal" flag.
+  atPredepChecksShown = false;
+  var chip = canvas.querySelector('#at-predep-checks-chip');
+  if (!chip || typeof chip.getAttribute !== 'function' || typeof chip.addEventListener !== 'function') return;
+  if (chip.getAttribute('data-wired-predep-checks') !== null) return;
+  chip.setAttribute('data-wired-predep-checks', '');
+  chip.addEventListener('click', function () {
+    var open = chip.getAttribute('aria-expanded') === 'true';
+    atPredepChecksSetOpen(canvas, !open);
   });
 }
 
@@ -10599,9 +10943,14 @@ function globalActiveTripOnModeChange(mode) {
   // Footer gear-pack caution (user request): Review gear pack button → the
   // gear-checklist full panel (confirm the pack → green state).
   atWireFooterGearBtn(canvas);
-  // Footer hydration & nutrition caution (user request): the pill between the
-  // weather and gear nudge → the hydration-and-nutrition panel (pick meals).
+  // Footer hydration & nutrition caution (user request): the row between the
+  // weather and gear check → the hydration-and-nutrition panel (pick meals).
   atWireFooterHydrationBtn(canvas);
+  // Pre-departure checks cluster (user request): ONE chip for those three
+  // optional reviews, expanding inline beneath the footer row. The wire also
+  // re-arms the persisted-expansion flag for this fresh canvas (a repaint of
+  // the same canvas must not reopen a list the user just closed).
+  atWirePredepChecksChip(canvas);
   // Mission stepper: populate + wire.
   atHydrateStepper(canvas);
   atWireStepper(canvas);
@@ -11131,8 +11480,8 @@ function atHydrateHeaderFromDraft(canvas) {
   // atHydrateHeroBpw) — hidden when nothing is packed, green (UL) when
   // under the 4.5 kg target.
   atHydrateHeroBpw(canvas);
-  // Gear packed chip: packed/total from the live checklist (same read as
-  // the sc-gear tool chip) — hidden when the gearManager plugin is off.
+  // Gear packed chip: packed/total from the live checklist — hidden when the
+  // gearManager plugin is off.
   atHydrateHeroGearPacked(canvas);
   try { atHydrateHeroHydration(canvas); } catch (_) { /* best-effort */ }
   // Day + Time badge beside the trip name (Trip Designer hero reuse — the
@@ -11724,28 +12073,21 @@ function atGearToolStatus() {
   return { text: text, missing: missing, packed: counts.packed, total: checklistTotal || counts.packed };
 }
 
-function atHeroToolPanelOpen(id) {
-  try {
-    var el = document.getElementById(id);
-    return !!(el && (!el.style || el.style.display !== 'none'));
-  } catch (_) { return false; }
-}
-
 /**
  * Close the hero's Gear Pack panel — the ONE way that panel is dismissed.
  *
  * User request: "when confirmed gear we should close the gear checklist panel".
  * The panel has no close button of its own, so its visibility is owned by the
- * panel router (`atRoutePanelToSideInspector`) plus the state the hero chip
- * DERIVES from it (`.tool-open`, `aria-expanded`). A second raw
+ * panel router (`atRoutePanelToSideInspector`). A second raw
  * `style.display = 'none'` at a call site would therefore hide the panel while
- * the chip beside it still claimed to be open — which is the bug shape this repo
- * keeps meeting. So the dismissal lives here, next to the reader that decides
- * whether the panel is open, and it re-hydrates the hero so both agree.
+ * the rail tab that opened it still claimed to be current.
  *
  * Focus: the control that pressed is usually INSIDE the panel we just hid, so
  * focus would fall to <body> and a keyboard user loses their place. It goes to
- * the hero's gear chip — the control that re-opens what we closed.
+ * the control that re-opens what we closed — the rail's Gear Pack tab. The hero
+ * chip that used to own that job was REMOVED (user request: the sidebar already
+ * offers Gear and Journal), so the sidebar tab is the surface to return to; on
+ * a host without the rail there is nothing to focus and focus is left alone.
  */
 function atCloseGearToolPanel() {
   try {
@@ -11754,12 +12096,12 @@ function atCloseGearToolPanel() {
     if (panel.style.display === 'none') return false;
     panel.style.display = 'none';
     var canvas = document.getElementById('shell-canvas');
-    if (canvas) {
-      atHydrateHeroTools(canvas);
-      var chip = canvas.querySelector('#sc-gear');
-      if (chip && typeof chip.focus === 'function') {
-        try { chip.focus(); } catch (_) {}
-      }
+    if (canvas) atHydrateHeroTools(canvas);
+    var railTab = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+      ? document.querySelector('.rail-tab[data-tab="gear-checklist"]')
+      : null;
+    if (railTab && typeof railTab.focus === 'function') {
+      try { railTab.focus(); } catch (_) {}
     }
     return true;
   } catch (_) { return false; }
@@ -11767,140 +12109,24 @@ function atCloseGearToolPanel() {
 
 function atHydrateHeroTools(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
-  // The hero's OTHER gear surface — the `🧰 n/m packed` row chip — is hydrated
-  // HERE, not only from `atHydrateHeaderFromDraft`. Both chips state ONE fact and
-  // are painted from the same `atGearToolStatus().text` string (see
-  // atHydrateHeroGearPacked), but they had TWO owners: the tool chip was in the
-  // central UI sync and the row chip only ran on mount and on a weather
-  // re-hydrate. So packing or unpacking one item repainted one of the two and
-  // left the other stale (user: "this is not updated when the gear checklist
-  // packs or unpacks"). One owner, so a repaint cannot paint half the fact.
+  // The hero's gear surface — the `🧰 n/m packed` row chip — is hydrated HERE,
+  // not only from `atHydrateHeaderFromDraft`. Packing or unpacking one item used
+  // to repaint only one of the two surfaces that stated it and leave the other
+  // stale (user: "this is not updated when the gear checklist packs or
+  // unpacks"); one owner means a repaint cannot paint half the fact. The tool
+  // chips that used to be hydrated here were REMOVED (user request: the sidebar
+  // already offers Gear and Journal), so the row chip is the whole job.
   atHydrateHeroGearPacked(canvas);
-  var gear = canvas.querySelector('#sc-gear');
-  var journal = canvas.querySelector('#sc-journal');
-  // Plugin-gated tools (mirrors the optional sidebar sections): the Gear
-  // Pack chip only renders with the gearManager plugin, the Journal chip
-  // only with the journal plugin. Disabled → hide the chip so a tool that
-  // cannot open never teases the user.
-  var gearOn = atIsPluginEnabled('gearManager');
-  var journalOn = atIsPluginEnabled('journal');
-  // User request: while the footer "Review gear pack" pill is on screen
-  // (#at-footer-gear-btn) the hero Gear chip stands down — two identical
-  // "review your gear" nudges on one screen. The pill is pre-deploy-only, so
-  // the chip returns the moment the pack is confirmed (or the trip goes live)
-  // with no extra wiring.
-  //
-  // It reads the SAME predicate the pill is painted with (atFooterGearPillShown)
-  // rather than re-deriving "pre-deploy + unconfirmed pack" here. That matters
-  // twice over now: hydration order between the two hydrators can never make
-  // them disagree, AND when the pill stands down for an unacknowledged hazard
-  // this chip comes BACK — which is what keeps the gear review reachable
-  // instead of the pill's removal quietly deleting it from the screen.
-  //
-  // The chip stands down for the footer pill ONLY (user request 2026-10): the
-  // confirm-weather CTA no longer owns a gear review, so there is no second
-  // carrier to stand down for — the pill shows whenever the pack is pending,
-  // and the chip returns the moment it stands down.
-  var footerGearShown = atFooterGearPillShown();
-  var gearChipOn = gearOn && !footerGearShown;
-  var cluster = canvas.querySelector('#at-hero-tools');
-  var sep = canvas.querySelector('.hf-tool-sep');
-  var clusterVisible = gearChipOn || journalOn;
-  if (cluster && cluster.style) cluster.style.display = clusterVisible ? '' : 'none';
-  if (sep && sep.style) sep.style.display = clusterVisible ? '' : 'none';
-  if (gear && gear.style) gear.style.display = gearChipOn ? '' : 'none';
-  if (journal && journal.style) journal.style.display = journalOn ? '' : 'none';
-  var gearState = atGearToolStatus();
-  // The chip has NO visible status node any more (the count lives in the hero
-  // chip row), so this writes the accessible name and the tooltip ONLY. The
-  // old textContent write is kept as a guarded no-op path: a stale cached
-  // shell can still carry the node, and leaving it unpainted is correct —
-  // there is nothing to say there twice.
-  var gearText = canvas.querySelector('[data-bind="at-hero-gear-status"]');
-  if (gearText) gearText.textContent = '';
-  if (gear && gear.classList) {
-    gear.classList.toggle('tool-warn', gearState.missing > 0);
-    gear.classList.toggle('tool-ready', gearState.missing === 0 && gearState.packed > 0);
-    gear.classList.toggle('tool-open', atHeroToolPanelOpen('at-side-gear-panel'));
-    gear.setAttribute('aria-label', gearState.missing > 0
-      ? _atT('at.gearChip.aria', 'Open Gear Pack.') + ' '
-        + (gearState.missing === 1
-          ? _atT('at.gearChip.missingOne', '{n} required item missing.', { n: gearState.missing })
-          : _atT('at.gearChip.missingMany', '{n} required items missing.', { n: gearState.missing }))
-        + ' ' + gearState.text
-      : _atT('at.gearChip.aria', 'Open Gear Pack.') + ' ' + gearState.text);
-    gear.title = gear.getAttribute('aria-label');
-    gear.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-gear-panel') ? 'true' : 'false');
-  }
-  if (journal && journal.classList) {
-    // The Journal chip is deliberately purple in every state (user request)
-    // — the #sc-journal CSS rule outranks tool-warn/ready/open, so we do
-    // NOT toggle those classes here (they'd be dead). The live state is
-    // carried by aria-label / aria-expanded for screen readers only.
-    // The chip is ONE line — "Journal" and nothing else (user request), so this
-    // accessible name + tooltip are now the ONLY place the journal's state
-    // reaches the user at all: entry count · completion %, or the empty nudge.
-    // It is still derived from the same `atJournalStatusText()` the wrap-up
-    // count reads, so the two surfaces can never state different journeys.
-    journal.setAttribute('aria-label', _atT('at.journalChip.aria', 'Open Journal.') + ' ' + atJournalStatusText() + '.');
-    journal.title = journal.getAttribute('aria-label');
-    journal.setAttribute('aria-expanded', atHeroToolPanelOpen('at-side-journal-panel') ? 'true' : 'false');
-  }
   // Keep the optional Gear Pack sidebar status in sync with the same live
-  // checklist read used by the hero chip. The rail helper is absent in
-  // isolated tests/early boot, so this remains a safe no-op there.
+  // checklist read. The rail helper is absent in isolated tests/early boot, so
+  // this remains a safe no-op there.
   try {
     if (typeof window.globalRefreshSidebarBadges === 'function') window.globalRefreshSidebarBadges();
   } catch (_) {}
 }
 
-function atFocusHeroToolPanel(panelId) {
-  try {
-    // Gear and Journal open body-level edit modals, so focus their close
-    // controls rather than the hidden side-panel fallback behind them.
-    if (panelId === 'at-side-gear-panel' && typeof document.querySelector === 'function') {
-      var gearClose = document.querySelector('.gp-em-close');
-      if (gearClose && typeof gearClose.focus === 'function') { gearClose.focus(); return; }
-    }
-    if (panelId === 'at-side-journal-panel' && typeof document.querySelector === 'function') {
-      var journalClose = document.querySelector('.je-em-close');
-      if (journalClose && typeof journalClose.focus === 'function') { journalClose.focus(); return; }
-    }
-    var panel = document.getElementById(panelId);
-    if (!panel) return;
-    if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
-    if (typeof panel.focus === 'function') panel.focus();
-  } catch (_) {}
-}
-
 function atWireHeroTools(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
-  var tools = [
-    { id: 'sc-gear', panel: 'gear-checklist', panelId: 'at-side-gear-panel' },
-    { id: 'sc-journal', panel: 'journal', panelId: 'at-side-journal-panel' }
-  ];
-  for (var i = 0; i < tools.length; i++) {
-    (function (cfg) {
-      var btn = canvas.querySelector('#' + cfg.id);
-      if (!btn || !btn.addEventListener || btn.getAttribute('data-wired-tool') !== null) return;
-      btn.setAttribute('data-wired-tool', '');
-      var open = function () {
-        try {
-          window.__atHeroToolOpener = btn;
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel(cfg.panel, { tool: true, opener: btn });
-          atFocusHeroToolPanel(cfg.panelId);
-          atHydrateHeroTools(canvas);
-        } catch (_) {}
-      };
-      btn.addEventListener('click', open);
-      btn.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          open();
-        }
-      });
-    }(tools[i]));
-  }
   if (typeof window.addEventListener === 'function' &&
       (!canvas.getAttribute || canvas.getAttribute('data-at-tools-events') === null)) {
     if (typeof canvas.setAttribute === 'function') canvas.setAttribute('data-at-tools-events', '');
@@ -12136,25 +12362,12 @@ function atHydrateHeroWeather(canvas, draft) {
 
   var temp = hasLive && cur.temp != null ? Math.round(cur.temp) : atDeriveTemp(intensity);
   var icon = wxIcons[intensity] || '⛅';
-  var lo = null;
-  var hi = null;
   var chips = [];
 
   if (hasLive) {
     // Icon from the live condition, falling back to the intensity icon.
     var _condIcon = atConditionIcon(cur.condition);
     if (_condIcon) icon = _condIcon;
-
-    // Today's day range, through the ONE resolver (also used by the focus
-    // card's low) — the current slot's pair is only a last resort.
-    var _today = atTodayHiLo(wData);
-    hi = _today.hi;
-    lo = _today.lo;
-    // A side the payload does not carry stays UNKNOWN (`--°`). Completing it
-    // from the current reading (hi = temp + 4 / lo = temp − 6) put a number no
-    // forecast ever said next to a real one — the same rule that forbids a
-    // fabricated elevation profile applies to a fabricated high (user report:
-    // "it should show today's max and min temperatures").
 
     var wind = cur.wind != null ? Math.round(cur.wind) : null;
 
@@ -12210,35 +12423,21 @@ function atHydrateHeroWeather(canvas, draft) {
       chips.push({ icon: '🥵', label: 'Hot', severity: 'med', title: 'Hot day — up to ' + Math.round(_warm) + '°C · hydrate + plan around midday heat' });
     }
   } else {
-    // No live data: keep the intensity-derived preview (icon + temp) and a
-    // small intensity advisory so the block never renders empty — but the
-    // hi/lo stay unknown (`--°`). A made-up low is not a fallback, it is a
+    // No live data: keep the intensity-derived preview (icon + temp). The
+    // hi/lo line was removed from the hero weather cell at the user's request
+    // (the hero shows the glance reading; the Forecast briefing carries the
+    // day's range), so there is no slot here to fabricate a range into — and
+    // the block must not, because a fake range is not a fallback, it is a
     // different number than the one the forecast would have given.
-    // …and it pushes NO ADVISORY, which is the correction here.
     //
-    // This branch used to fabricate one: `intensity === 'high'` produced a
-    // SEVERE "High winds — gust risk on exposed ridges" chip. But `intensity` is
-    // `effortGradeOf(draft)` — the trip's EFFORT GRADE, which per AGENTS.md is
-    // derived from the ACTIVITY (walk → low, hike → mod,cycle→high, run→veryHigh). So
-    // the advisory was a claim about the WEATHER derived from the user's choice
-    // of sport: plan a run or a ride, have the forecast fail to load, and the app
-    // tells you there is a gust risk on your ridges (user: "this is showing but
-    // it is a fallback or dummy data … I'm not sure why it is showing high
-    // winds").
-    //
-    // It is not a cosmetic placeholder, because a `high` chip is not read as one.
-    // It becomes the red 🚨 bell, the stepper's "🚩 severe" badge, the
-    // Review-Warnings count and the Trip Score's hazard penalties — a fabricated
-    // safety warning that reaches the decision "are you fit to leave". The same
-    // reasoning already governs the numbers directly above it: "a made-up low is
-    // not a fallback, it is a different number than the one the forecast would
-    // have given." A made-up gale is not a fallback either; it is a hazard that
-    // was never observed.
-    //
-    // The honest state for "no forecast" is the one the block already shows: the
-    // intensity-derived preview temperature, the neutral icon, and an unknown
-    // hi/lo reading `--°`. That says what it knows. The demo badge on the
-    // Conditions card is where a demo payload declares itself.
+    // A fabricated SAFETY advisory would be worse: `intensity` is the trip's
+    // EFFORT GRADE (walk→low, hike→mod, cycle→high, run→veryHigh), not the
+    // weather, so a failed forecast turned into a "gust risk on your ridges"
+    // claim would turn the user's choice of sport into a fabricated hazard.
+    // The honest state for "no forecast" is the one the block already shows:
+    // the intensity-derived preview temperature, the neutral icon, and no hi/lo
+    // line. The demo badge on the Conditions card is where a demo payload
+    // declares itself.
   }
 
   var wxPluginOn = atIsPluginEnabled('weather');
@@ -12272,42 +12471,27 @@ function atHydrateHeroWeather(canvas, draft) {
   } else {
     atSetBind(canvas, 'at-header-wx-temp', 'Now ' + temp + '°C');
   }
-  atSetBind(canvas, 'at-header-wx-lo', lo != null ? lo + '°' : '--°');
-  atSetBind(canvas, 'at-header-wx-hi', hi != null ? hi + '°' : '--°');
 
-  // The capsule shows only icon + current temp until the hero is hovered /
-  // focused (user request — the same hover-reveal the chip row uses), so the
-  // detail line is no longer in the accessible tree by default. Carry the
-  // whole reading in the button's name instead: a screen-reader user gets
-  // MORE than the visual compact state, never less. The data-i18n-aria-label
-  // attribute is dropped once the live reading is in — otherwise the next
-  // globalReapplyI18n() pass would overwrite it with the generic "Open
-  // weather briefing" (the same clobber the chips hint had).
+  // The capsule now shows only icon + current temp — the hi/lo line was removed
+  // from the weather cell at the user's request (the hero shows the glance
+  // reading; the Forecast briefing carries the day's range). The whole reading
+  // is still carried in the button's accessible name, so a screen-reader user
+  // is not left with less than the visual state: "Open weather briefing. Now 18°C."
   if (wxEl && typeof wxEl.setAttribute === 'function') {
     var bits = [];
     if (temp != null) bits.push(_atT('at.hero.wx.now', 'Now') + ' ' + temp + '°C');
-    if (hi != null) bits.push(_atT('at.hero.wx.hi', 'high {n}°', { n: hi }));
-    if (lo != null) bits.push(_atT('at.hero.wx.lo', 'low {n}°', { n: lo }));
     var ariaBase = _atT('at.hero.wx.aria', 'Open weather briefing');
     wxEl.setAttribute('aria-label', bits.length ? ariaBase + '. ' + bits.join(' · ') : ariaBase);
     if (typeof wxEl.removeAttribute === 'function') wxEl.removeAttribute('data-i18n-aria-label');
   }
 
-  // Color-grade the hero temp + hi/lo with universal grading (GearKit).
+  // Color-grade the hero temp with universal grading (GearKit).
   try {
     var tcFn = (typeof window !== 'undefined' && window.GearKit && typeof window.GearKit.tempColorForDisplay === 'function')
       ? window.GearKit.tempColorForDisplay : null;
     if (tcFn) {
-      // Current temp color — target the value span, not the whole container
       var wxTempValEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now .wx-temp-val') : null;
       if (wxTempValEl) wxTempValEl.style.color = tcFn(temp);
-      else if (wxTempEl) wxTempEl.style.color = tcFn(temp);
-      // Hi color
-      var hiEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-hi') : null;
-      if (hiEl) hiEl.style.color = tcFn(hi);
-      // Lo color
-      var loEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-lo') : null;
-      if (loEl) loEl.style.color = tcFn(lo);
     }
   } catch (_) { /* cosmetic — never block hydration */ }
   // Roadmap weather step: mirror the live-condition icon (same source as
@@ -13031,13 +13215,11 @@ function atHydrateHeroBpw(canvas) {
 }
 
 // Gear packed chip (🧰): packed/total from the live checklist, painted from
-// atGearToolStatus() — the SAME read the #sc-gear tool chip's accessible name
-// uses, so the two can never disagree. It is the hero's ONE visible place for
-// the count since the tool chips became plain shortcuts (2026-10-02): "x/y
-// packed" once items are in, with the missing-required suffix when a must-have
-// is still out, and hidden while nothing is packed. Gated on the gearManager
-// plugin (no gear concept without it); hidden otherwise via the ha-stat
-// empty-value rule.
+// atGearToolStatus() — the hero's ONE place for the count since the tool chips
+// were removed (user request: the sidebar already offers Gear): "x/y packed"
+// once items are in, with the missing-required suffix when a must-have is still
+// out, and hidden while nothing is packed. Gated on the gearManager plugin (no
+// gear concept without it); hidden otherwise via the ha-stat empty-value rule.
 function atHydrateHeroGearPacked(canvas) {
   if (!canvas) return;
   var text = '';
@@ -13045,14 +13227,12 @@ function atHydrateHeroGearPacked(canvas) {
     try {
       var st = atGearToolStatus();
       // ONE fact, ONE place — and the place MOVED (user request 2026-10-02).
-      // The hero's tool chips are SHORTCUTS to surfaces the sidebar already
-      // offers one click away, so neither of them states a visible count any
-      // more: the chip is icon + name and its accessible name carries the
-      // status. This row chip is therefore the hero's single place for the
-      // number, and the stand-down this used to need is gone with it — it
-      // existed only because #sc-gear printed the same string verbatim in the
-      // same banner ("🧰 3/8 packed" beside "🎒 Gear 3/8 packed · 2 required",
-      // measured live).
+      // The hero's tool chips were SHORTCUTS to surfaces the sidebar already
+      // offers one click away; they are gone now (user request), so this row
+      // chip is the hero's single place for the number. The stand-down this
+      // used to need went with them — it existed only because the gear tool
+      // chip printed the same string verbatim in the same banner ("🧰 3/8
+      // packed" beside "🎒 Gear 3/8 packed · 2 required", measured live).
       //
       // Two things this chip is still careful about. It paints on `packed > 0`
       // rather than on any English string, so a translation cannot change when
@@ -13216,6 +13396,9 @@ function globalQuickAddNote(text, mood) {
 // the inspector, and unmounts WidgetRegistry slots so no
 // orphaned DOM nodes or event handlers persist.
 function globalUnmountActiveTripView() {
+  // Stop the "Now" capsule timer: it exists for a mounted hero, and a view
+  // switch must not leave it painting into a canvas that is gone.
+  atClearNowRefreshInterval();
   // Remove the document click listener for the more-menu leak fix.
   if (_atMoreDocHandler) {
     document.removeEventListener('click', _atMoreDocHandler);
@@ -14195,6 +14378,65 @@ function atReviewHazards() {
   for (var _ti = 0; _ti < items.length; _ti++) {
     if (items[_ti] && items[_ti].severity === 'high') { _hasHigh = true; break; }
   }
+  // The accept action's label — the review surface the row list points at.
+  var _acceptLabel = _hasMealRow
+    ? _atT('at.score.dialog.confirmMeals', 'Acknowledge & Review Meals')
+    : (_hasGearRow
+      ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
+      : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'));
+  // …and its destination: MEALS FIRST, then the pack — the label's own promise.
+  // Only ONE panel is opened (two in a row would be a tour, not a review): the
+  // meal planner is the surface the label names, and the pack keeps its footer
+  // pill / hero chip for the next press.
+  function _openReviewPanel() {
+    if (!_hasMealRow && !_hasGearRow) return;
+    var _nextPanel = _hasMealRow ? 'hydration-and-nutrition' : 'gear-checklist';
+    try {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel(_nextPanel);
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel(_nextPanel);
+      }
+    } catch (_) { /* best-effort — the acknowledgement already landed */ }
+  }
+  // Starting is only an ACTION while the trip is pre-deploy.
+  var _canStartNow = String(cs.tripState || 'pre-deploy') === 'pre-deploy';
+  // ── Which action LEADS ────────────────────────────────────────────────
+  // Both paths acknowledge on the way out (finishReview — the same write), so
+  // the only question is which one is the primary: right-most, in the success
+  // ramp, with the other riding beside it in neutral.
+  //
+  //   HIGH hazard + pre-deploy → going anyway IS the bold statement the reader
+  //   came to make, so it leads (previous request: "the Start trip anyway
+  //   should be green").
+  //
+  //   Caution-only (MED) list → there is nothing to go "anyway" past: the list
+  //   is a caution and the reader's action is to read it and carry on. The
+  //   accept button leads in green and "Start trip anyway" steps aside as the
+  //   neutral extra (user request: "in this case, acknowledge and continue
+  //   should be green").
+  //
+  // A started trip has nothing to start (the button would be a dead press), so
+  // there the accept label is the only action and it keeps the amber default.
+  var _startLeads = _canStartNow && _hasHigh;
+  var _startOffered = _canStartNow;
+  var _startLabel = _atT('at.score.dialog.startAnyway', 'Start trip anyway');
+  // Acknowledge, then do what the label promised: take the reader to the
+  // surface it names (meals first, then the pack — `_openReviewPanel`).
+  function _acknowledgeAndReview() {
+    finishReview();
+    _openReviewPanel();
+  }
+  // Acknowledge, then run the ONE start transition, so every other gate still
+  // applies (trip already active → nothing happens; pack still unconfirmed →
+  // the soft gear caution still asks).
+  function _acknowledgeAndStart() {
+    finishReview();
+    try {
+      if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
+    } catch (_) { /* best-effort — the acknowledgement already landed */ }
+  }
+
   var shown = atShowConfirmDialog({
     // Tone follows the WORST hazard actually listed, not a hard-coded
     // 'danger' (user request: a dialog whose every row was an amber MED chip
@@ -14208,36 +14450,22 @@ function atReviewHazards() {
     message: baseMsg,
     messageHtml: baseMsg + scoreHtml,
     items: items,
-    // The meals row wins the label when it is present, because it is the row
-    // the user reviews FIRST (see the order note above). The gear pill in the
-    // footer is still one press away for the pack after the plan is set.
-    confirmLabel: _hasMealRow
-      ? _atT('at.score.dialog.confirmMeals', 'Acknowledge & Review Meals')
-      : (_hasGearRow
-        ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
-        : _atT('at.score.dialog.confirm', 'Acknowledge & Continue')),
+    // The dialog closes from its ✕ (top-right), not from a Cancel button in the
+    // action row (user request): the row is the CHOICE, and "leave" is chrome.
+    closeOnly: true,
+    // The leading action (`_startLeads`, see above): green, right-most. The
+    // accept label names the NEXT step — with the gear row in the list it reads
+    // "Acknowledge & Review Gear", so it must acknowledge AND take the user to
+    // the gear checklist (the route the footer Review gear pill and the hero
+    // Gear chip use); without it the generic "Acknowledge & Continue" keeps the
+    // plain acknowledge.
+    confirmLabel: _startLeads ? _startLabel : _acceptLabel,
+    confirmTone: _canStartNow ? 'positive' : null,
+    extraLabel: _startOffered ? (_startLeads ? _acceptLabel : _startLabel) : null,
+    extraTone: 'neutral',
     type: _hasHigh ? 'danger' : 'warning',
-    // The accept label names the NEXT step: with the gear row in the list
-    // it reads "Acknowledge & Review Gear", so confirming must acknowledge
-    // AND take the user to the gear checklist (the same route the footer
-    // Review gear pill and the hero Gear chip use). Without the gear row
-    // the generic "Acknowledge & Continue" keeps the plain acknowledge.
-    onConfirm: function () {
-      finishReview();
-      if (!_hasMealRow && !_hasGearRow) return;
-      // MEALS FIRST, then the pack — the label's own promise. Only ONE panel is
-      // opened (two panels in a row would be a tour, not a review): the meal
-      // planner is the surface the label names, and the pack keeps its footer
-      // pill / hero chip for the next press.
-      var _nextPanel = _hasMealRow ? 'hydration-and-nutrition' : 'gear-checklist';
-      try {
-        if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel(_nextPanel);
-        } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel(_nextPanel);
-        }
-      } catch (_) { /* best-effort — the acknowledgement already landed */ }
-    }
+    onConfirm: _startLeads ? _acknowledgeAndStart : _acknowledgeAndReview,
+    onExtra: _startLeads ? _acknowledgeAndReview : _acknowledgeAndStart
   });
   if (shown) return;
   if (typeof window.globalShowToast === 'function') {
@@ -15357,6 +15585,11 @@ function globalUpdateTripUI(canvas) {
   // Also refresh the stale-trip banner so it appears dynamically for
   // deprecated pre-deploy and overdue active trips while the view is open.
   atClearHeroTimerInterval();
+  // The "Now" capsules keep reading NOW for as long as the view is up —
+  // pre-deploy, active AND complete (a finished trip still shows the
+  // conditions it finished in, and the recap card must not freeze on a
+  // reading from the moment it opened). Cleared on unmount.
+  atStartNowRefreshInterval();
   if (state === 'pre-deploy' || state === 'active') {
     if (typeof setInterval === 'function') {
       atHeroTimerInterval = setInterval(function () {
@@ -15684,7 +15917,7 @@ function atRoutePanelToSideInspector(panelName, options) {
   // Journal tool → full-screen Edit Journal modal (mirrors the Gear Pack
   // edit modal): the interactive journal editor in the main canvas, the
   // Trip Journal Companion to the right. User-initiated opens (rail tab,
-  // hero sc-journal, summary Edit) use the modal; the MOUNT-time default
+  // journal rail tab, summary Edit) use the modal; the MOUNT-time default
   // journal panel (trail-launched reload) passes { noModal: true } and
   // stays on the side companion panel — no modal on restart (same contract
   // as the gear-checklist noModal rule).
@@ -16407,6 +16640,9 @@ if (typeof window !== 'undefined') {
   window.atWireScoreRing = atWireScoreRing;
   window.atWireFooterWarnBtn = atWireFooterWarnBtn;
   window.atWireFooterHydrationBtn = atWireFooterHydrationBtn;
+  window.atWirePredepChecksChip = atWirePredepChecksChip;
+  window.atPredepChecksSetOpen = atPredepChecksSetOpen;
+  window.atPredepChecksPrefOpen = atPredepChecksPrefOpen;
   window.atHydrateWrapHub = atHydrateWrapHub;
   window.atWireWrapHub = atWireWrapHub;
   // Finished-trip "Trip Details" opener (user request): the wrap-up View
