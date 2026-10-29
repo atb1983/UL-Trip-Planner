@@ -6874,23 +6874,28 @@ function _packOpenHtml() {
         planConfirmed = planAt === planServed;
       }
     } catch (_) { planConfirmed = false; }
-    // The press does BOTH jobs from this tab, so "done" means both are done —
-    // but the COPY never hides the plan's half: a confirmed plan with an
-    // unconfirmed pack says "Confirm gear packed", which is the one thing left.
-    var tabConfirmed = tab === 'plan' ? (planConfirmed && confirmed) : confirmed;
+    // MEALS ONLY on this tab (user request: "this should only confirm the Meals
+    // & Hidratation. but not the gear. this button removes the review optional
+    // warning"). The press used to run the pack's confirm too, which silently
+    // marked the gear ready and stood the pre-departure gear review down — a
+    // confirmation of work nobody had done. It now writes the plan's flag alone;
+    // the pack keeps its own row and the Shopping/Log tabs keep their own press.
+    var tabConfirmed = tab === 'plan' ? planConfirmed : confirmed;
     var confirmTxt;
     if (tab === 'plan') {
       confirmTxt = planConfirmed
-        ? (confirmed
-            ? _t('panel.hydrationNutrition.mealsAndGearConfirmed', 'Meals & gear confirmed \u2713')
-            : _t('panel.hydrationNutrition.gearConfirmShort', 'Confirm gear packed'))
-        : _t('panel.hydrationNutrition.gearConfirmMealsShort', 'Confirm meals & gear');
+        ? _t('panel.hydrationNutrition.mealsConfirmed', 'Meals confirmed \u2713')
+        : _t('panel.hydrationNutrition.mealsConfirm', 'Confirm meals & hydration');
     } else {
       confirmTxt = confirmed
         ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
         : _t('panel.hydrationNutrition.gearConfirmShort', 'Confirm gear packed');
     }
-    var confirmTitle = _t('panel.hydrationNutrition.gearFootSub', 'Marks your gear list ready and unlocks Start Trip.');
+    // Each tab's title describes ITS press: the Meals tab records the plan (it
+    // no longer touches the pack), the other two still mark the gear list.
+    var confirmTitle = tab === 'plan'
+      ? _t('panel.hydrationNutrition.mealsConfirmTitle', 'Records your meal and water plan as ready.')
+      : _t('panel.hydrationNutrition.gearFootSub', 'Marks your gear list ready and unlocks Start Trip.');
     // The pack's sync switch, read from its owner (`htfp_pack_mode`) through the
     // bridge — never a copy here. No readable mode, no chip: this strip states
     // facts, and a chip that cannot say which mode the list is in would be a
@@ -9149,17 +9154,17 @@ function _packOpenHtml() {
         // The pack is OPTIONAL: an empty one confirms exactly like a full one,
         // which is why this asks no "is anything packed" question first.
         //
-        // On the MEALS tab this press is also the PLAN's confirmation — the
-        // button there reads "Confirm meals & gear" (user request), so it says
-        // so through the same seam (`globalFinishPacking({ meals: true })`),
-        // which records the plan size that was confirmed. On Shopping and Log
-        // the button reads "Confirm gear packed", so it must not claim a plan
-        // the user never looked at: gear only. MEALS ARE THEIR OWN FLAG
-        // (user request: "give meals their own confirmation flag so confirming
-        // gear doesn't clear the meals review row").
-        var confirmOpts = { meals: (_activeTab || 'plan') === 'plan' };
-        if (typeof window.globalFinishPacking === 'function') {
-          try { window.globalFinishPacking(confirmOpts); } catch (_) { /* the view owns the write */ }
+        // MEALS ONLY on the Meals tab (user request: "this should only confirm
+        // the Meals & Hidratation. but not the gear"): it writes the plan's own
+        // flag through the view's seam and never sets `packedComplete`, so the
+        // gear review the user has not done stays owed. Shopping and Log keep
+        // the pack's confirm — that press is labelled for the gear.
+        if ((_activeTab || 'plan') === 'plan') {
+          if (typeof window.globalConfirmMeals === 'function') {
+            try { window.globalConfirmMeals(); } catch (_) { /* the view owns the write */ }
+          }
+        } else if (typeof window.globalFinishPacking === 'function') {
+          try { window.globalFinishPacking(); } catch (_) { /* the view owns the write */ }
         }
         refresh();
         return;

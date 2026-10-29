@@ -18557,11 +18557,14 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   tester.assert(s1.gearBtn.style.display === '' && !s1.gearBtn._hidden,
     'scenario 1: the footer Review gear pack pill is shown — the ONE gear nudge (got display "'
       + s1.gearBtn.style.display + '")');
-  tester.assert(/optional|opcional/.test(s1.gearBtnLabel || '')
-    && /optional|opcional/.test(s1.gearBtn._attrs['aria-label'] || '')
-    && /optional|opcional/.test(s1.gearBtn._attrs['title'] || ''),
-    'scenario 1: the pill states it is optional in LABEL + aria + title (got "'
-      + s1.gearBtnLabel + '")');
+  tester.assert(s1.gearBtnLabel === 'Gear pack',
+    'scenario 1: the row is named by its SUBJECT, not by a disclaimer (got "' + s1.gearBtnLabel + '")');
+  tester.assert(String(s1.gearBtn._attrs['aria-label']).indexOf('Nothing packed yet') !== -1
+    && s1.gearBtn._attrs['title'] === s1.gearBtn._attrs['aria-label'],
+    'scenario 1: aria + title state where the pack stands (got "'
+      + s1.gearBtn._attrs['aria-label'] + '")');
+  tester.assert(!/optional|opcional/i.test(String(s1.gearBtnLabel) + String(s1.gearBtn._attrs['aria-label'] || '')),
+    'scenario 1: and neither repeats "optional" — the list caption owns that claim once');
 
   // Scenario 1d (user report: "it is not showing the Gear pack review"): a pack
   // whose rows live ONLY in the checklist — a MANUAL pack, or rows added by hand
@@ -18633,10 +18636,10 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   // three carriers (label + aria + title) — the AGENTS contract, pinned here
   // now that scenario 1 (where it used to be pinned) no longer shows the pill.
   const _gearLabel3 = s3.gearBtn.querySelector && s3.gearBtn.querySelector('.gear-btn-label');
-  tester.assert(_gearLabel3 && /optional|opcional/.test(_gearLabel3.textContent)
-    && /optional|opcional/.test(s3.gearBtn._attrs['aria-label'] || '')
-    && /optional|opcional/.test(s3.gearBtn._attrs['title'] || ''),
-    'scenario 3: the shown pill states it is optional in LABEL + aria + title (got "'
+  tester.assert(_gearLabel3 && _gearLabel3.textContent === 'Gear pack'
+    && /packed/.test(String(s3.gearBtn._attrs['aria-label'] || ''))
+    && !/optional|opcional/i.test(String(s3.gearBtn._attrs['aria-label'] || '')),
+    'scenario 3: the shown row names the subject and its state, without the disclaimer (got "'
       + (_gearLabel3 && _gearLabel3.textContent) + '")');
 
   // Progress on the PILL: a partially packed pack reports the live ratio on the
@@ -18644,8 +18647,10 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   const s4 = runDeployRow(w, { intensity: 'low', checklist: { Pack: true, 'Sleep bag': false, Shell: false } });
   tester.assert(s4.wxCta.style.display === 'none' && s4.btn.style.display === '',
     'partial pack, no weather caution → the green START button stays up (got btn "' + s4.btn.style.display + '")');
-  tester.assert(s4.gearBtnLabel === 'Review pack (1/3) (optional)',
-    'partial pack → the pill shows the live ratio (1/3) (got "' + s4.gearBtnLabel + '")');
+  const s4Sub = (s4.gearBtn._subs['.predep-checks-row-sub'] || {}).textContent;
+  tester.assert(s4.gearBtnLabel === 'Gear pack' && s4Sub === '1 of 3 packed — not confirmed',
+    'partial pack → the live ratio moves to the second line (got "'
+      + s4.gearBtnLabel + '" / "' + s4Sub + '")');
 
   // The OWNER wins when it is present: the include-pipeline mirror above is
   // only the pre-boot fallback, so a bridged pair (GearPackWidget publishes
@@ -18710,8 +18715,10 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   try {
     w.gearPackChecklistProgress = function () { return { packed: 5, total: 9, pct: 56 }; };
     const s5 = runDeployRow(w, { intensity: 'low', checklist: { Pack: false } });
-    tester.assert(s5.gearBtnLabel === 'Review pack (5/9) (optional)',
-      'the pill reads the checklist-progress BRIDGE when the owner is loaded (got "' + s5.gearBtnLabel + '")');
+    tester.assert(s5.gearBtnLabel === 'Gear pack'
+      && (s5.gearBtn._subs['.predep-checks-row-sub'] || {}).textContent === '5 of 9 packed — not confirmed',
+      'the row reads the checklist-progress BRIDGE when the owner is loaded (got "'
+        + s5.gearBtnLabel + '" / "' + (s5.gearBtn._subs['.predep-checks-row-sub'] || {}).textContent + '")');
   } finally {
     try { delete w.gearPackChecklistProgress; } catch (_) { w.gearPackChecklistProgress = undefined; }
   }
@@ -19866,15 +19873,15 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(mealBtn.style.display === '' && mealBtn._hidden === false,
     'pre-deploy with an empty plan: the hydration pill is shown (got display "' +
       mealBtn.style.display + '")');
-  tester.assert((mealBtn._subs['.hydration-btn-label'] || {}).textContent === 'Review meals & hydration (optional)',
-    'the label names the panel and says it is optional (got "' +
+  tester.assert((mealBtn._subs['.hydration-btn-label'] || {}).textContent === 'Meals & water',
+    'the label NAMES THE SUBJECT rather than repeating a disclaimer (got "' +
       (mealBtn._subs['.hydration-btn-label'] || {}).textContent + '")');
-  tester.assert(/optional|opcional/.test(mealBtn._attrs['aria-label'] || '') &&
-    mealBtn._attrs['title'] === mealBtn._attrs['aria-label'],
-    'LABEL + aria + title all carry the optional (the family\u2019s own contract) — got "' +
-      mealBtn._attrs['aria-label'] + '"');
-  tester.assert(String(mealBtn._attrs['aria-label']).indexOf('No meals planned') !== -1,
-    'and the accessible name says WHY it is there');
+  tester.assert(mealBtn._attrs['title'] === mealBtn._attrs['aria-label']
+    && String(mealBtn._attrs['aria-label']).indexOf('Nothing planned yet') !== -1,
+    'aria + title state where the plan stands (got "' + mealBtn._attrs['aria-label'] + '")');
+  tester.assert(!/optional|opcional/i.test(String((mealBtn._subs['.hydration-btn-label'] || {}).textContent || '')
+    + String(mealBtn._attrs['aria-label'] || '')),
+    'and neither repeats "optional" — the list caption and the chip name say it once (user request)');
   // The optional step never takes the row: the green START button is still up.
   tester.assert(s1._els.deploy.style.display === '',
     'the pill never displaces the green START TRIP button — it is optional, like its two siblings');
@@ -19890,9 +19897,9 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(s2._els.meal.style.display === '' && s2._els.meal._hidden === false,
     'a picked-but-unconfirmed plan is still nudged (got display "' + s2._els.meal.style.display + '")');
   const sub2 = (s2._els.meal._subs['.predep-checks-row-sub'] || {}).textContent || '';
-  tester.assert(/Plan picked/.test(sub2),
-    'and its second line says what is left to do instead of "nothing planned yet" (got "' + sub2 + '")');
-  tester.assert(String(s2._els.meal._attrs['aria-label']).indexOf('Meals picked') !== -1,
+  tester.assert(/^1 serving planned/.test(sub2),
+    'and its second line states the plan instead of "nothing planned yet" (got "' + sub2 + '")');
+  tester.assert(String(s2._els.meal._attrs['aria-label']).indexOf('1 serving planned') !== -1,
     'the accessible name carries that state too (got "' + s2._els.meal._attrs['aria-label'] + '")');
 
   // 3b. A GEAR confirmation is not a MEALS confirmation (user request: "give
@@ -19926,6 +19933,26 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   const s2g = run({ picks: { u_oats: 1 }, meals: 1, pantry: { 'olive oil': true, oats: true } });
   tester.assert(s2g._els.meal.style.display === 'none' && s2g._els.meal._hidden === true,
     'stocking the list leaves a confirmed plan confirmed (got display "' + s2g._els.meal.style.display + '")');
+
+  // 3e. The panel's Meals CTA confirms the PLAN ALONE (user request: "this
+  //     should only confirm the Meals & Hidratation. but not the gear. this
+  //     button removes the review optional warning"). It records the confirmed
+  //     size and leaves `packedComplete` untouched, so the gear review is still
+  //     owed and the gear row survives the press.
+  const s2h = run({ picks: { u_oats: 1 } });
+  w.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+  w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(w.tdTripConfirmState));
+  w.globalConfirmMeals();
+  const confirmedCs = JSON.parse(w.localStorage.getItem('td_active_trip_confirm_state') || '{}');
+  tester.assert(confirmedCs.mealsConfirmedCount === 1,
+    'globalConfirmMeals records the size the plan was confirmed at (got ' + JSON.stringify(confirmedCs) + ')');
+  tester.assert(confirmedCs.packedComplete === false,
+    'and does NOT mark the pack confirmed — the gear review stays owed (got packedComplete=' + confirmedCs.packedComplete + ')');
+  w.atHydrateDeployBtn(s2h);
+  tester.assert(s2h._els.meal.style.display === 'none',
+    'so the meals row closes on its own confirmation');
+  tester.assert(s2h._els.gear.style.display === '',
+    'while the gear row is still offered (got display "' + s2h._els.gear.style.display + '")');
 
   // 4. Live trip → no pre-deploy nudge (the panel is still one click away).
   const s3 = run({ tripState: 'active' });
@@ -20514,6 +20541,8 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     'the three short names and the named aria live exist in EN + ES');
   tester.assert(/\.predep-checks-what:empty \{ display: none; \}/.test(cssSrc),
     'an empty name span takes no room in the chip');
+  tester.assert(/\.predep-checks-chip\[aria-expanded="true"\] \.predep-checks-what \{ display: none; \}/.test(cssSrc),
+    'and the names stand down while the list is OPEN, where the rows repeat them (no third copy of the same three words)');
   // Each row: icon tile + (label, what the press does) + the door chevron. The
   // label keeps its own class (the wires set its text); the second line is new.
   ['warn-btn-label', 'hydration-btn-label', 'gear-btn-label'].forEach(function (cls) {

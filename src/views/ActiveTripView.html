@@ -6597,6 +6597,11 @@
     color: var(--text-secondary, #cbd5e1);
   }
   .predep-checks-what:empty { display: none; }
+  /* While the list is OPEN its three rows repeat these names two lines below,
+     so the chip keeps only its caption and its count (user request: "remove
+     duplicated info"). Collapsed — which is also the ≤900px icon + count state —
+     the names are the fact, and stay. */
+  .predep-checks-chip[aria-expanded="true"] .predep-checks-what { display: none; }
   /* The open COUNT is the chip's only fact, so it carries the amber the pills
      used to: something is still owed, even though none of it blocks. It is a
      BADGE rather than a number in the caption's type, so the count is legible
