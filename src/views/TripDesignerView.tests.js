@@ -20641,17 +20641,20 @@ async function runTests() {
     opts().forEach(function (o) {
       o.focus = function () { focused.push(o.getAttribute('data-activity')); };
     });
+    // The presets are the effort ladder low → mod → high → veryHigh, so the
+    // arrow walk is walk → hike → cycle → run: Cycle follows Hike and Run is the
+    // LAST option (user request: Run is "very high" and moved to the right).
     const right = press('ArrowRight', byActivity('hike'));
     t.assert(right.prevented === true, 'the arrow is consumed (the page does not scroll behind it)');
-    t.assert(st.activity === 'run' && byActivity('run').getAttribute('aria-checked') === 'true',
+    t.assert(st.activity === 'cycle' && byActivity('cycle').getAttribute('aria-checked') === 'true',
       'ArrowRight selects the next option (got activity "' + st.activity + '")');
-    t.assert(focused[focused.length - 1] === 'run' && stops().join(',') === 'run',
+    t.assert(focused[focused.length - 1] === 'cycle' && stops().join(',') === 'cycle',
       'focus and the tab stop followed the selection (focus: ' + focused.join('>') + ', stop: ' + stops().join(',') + ')');
-    press('ArrowLeft', byActivity('run'));
+    press('ArrowLeft', byActivity('cycle'));
     t.assert(st.activity === 'hike', 'ArrowLeft steps back (got "' + st.activity + '")');
     press('End', byActivity('hike'));
-    t.assert(st.activity === 'cycle', 'End jumps to the last option (got "' + st.activity + '")');
-    press('Home', byActivity('cycle'));
+    t.assert(st.activity === 'run', 'End jumps to the last option \u2014 Run, the veryHigh tier (got "' + st.activity + '")');
+    press('Home', byActivity('run'));
 
     // (d) Landing on the ✏️ Custom option with NO saved definition: nothing is
     //     selected (there is nothing to select — the click path says the same),
@@ -20661,8 +20664,8 @@ async function runTests() {
     let drawerOpens = 0;
     const realOpen = sb.sandbox.tdOpenCustomPackPanel;
     sb.sandbox.tdOpenCustomPackPanel = function () { drawerOpens++; };
-    press('ArrowRight', byActivity('cycle'));
-    t.assert(st.activity === 'cycle' && byActivity('custom').getAttribute('aria-checked') === 'false',
+    press('ArrowRight', byActivity('run'));
+    t.assert(st.activity === 'run' && byActivity('custom').getAttribute('aria-checked') === 'false',
       'the arrow does not invent a phantom custom activity (got "' + st.activity + '")');
     t.assert(stops().join(',') === 'custom' && focused[focused.length - 1] === 'custom',
       'focus and the tab stop park on it (stop: ' + stops().join(',') + ')');

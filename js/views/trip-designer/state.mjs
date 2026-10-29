@@ -358,14 +358,17 @@ globalThis.WHAT_TEMPLATE = `
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
         <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
       </button>
+      <!-- The presets run up the effort LADDER (user request): low → mod →
+           high → veryHigh, so Run sits last and states its real tier instead of
+           sharing Cycle's "High". The order is also the arrow-key walk. -->
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
         <div class="ai" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
       </button>
-      <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="high">
-        <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
-      </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
         <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
+      </button>
+      <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="veryHigh">
+        <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al veryHigh" data-i18n="designer.what.intensity.veryHigh">Very High</div>
       </button>
     </div>
     <div class="td-opportunity-preview" id="td-activity-opportunity" hidden>
