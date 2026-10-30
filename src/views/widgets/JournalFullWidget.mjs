@@ -33,6 +33,11 @@
 // item as unpacked. `_mergeGhostRows` is part of the same rule: the
 // packed-but-not-in-closet rows live in their own key, and a card that reads
 // only the closet drops them from a pack the user can see.
+/* THE ROW'S OWN VOCABULARY, from the same module the checklist reads: a summary
+   that re-derives the category, the glyph or the role is a second opinion about
+   the same bag, which is how this tab came to list categories in first-seen
+   order, print no glyphs, name no role and count worn items in the pack's
+   weight (user report). The last eight are that vocabulary. */
 import {
   _getPackedState as _gpGetPackedState,
   _getGearItems as _gpGetGearItems,
@@ -41,6 +46,14 @@ import {
   gearRowWeight as _gpGearRowWeight,
   _getUsedState as _gpGetUsedState,
   _mergeGhostRows as _gpMergeGhostRows,
+  _catOfItem as _gpCatOfItem,
+  _catKey as _gpCatKey,
+  _catLabel as _gpCatLabel,
+  _catIcon as _gpCatIcon,
+  _catRank as _gpCatRank,
+  _checklistSubRank as _gpChecklistSubRank,
+  _countsAs as _gpCountsAs,
+  _itemVisual as _gpItemVisual,
 } from '/js/widgets/GearPackCore.mjs';
 
 var STORAGE_KEY = 'td_active_trip_journal';
@@ -1423,16 +1436,94 @@ function _jfBuildGearTab(trip, mp) {
       if (_unk && _usedRaw[_uk] === false) deadKeys[_unk] = true;
     }
   } catch (_) { /* no used-state (historic trip) → the pack states only what it carried */ }
-  var byCat = {};
-  var totalWt = 0;
+  /* ONE ROW MODEL, built from the pack's OWN vocabulary — the same seams the
+     checklist paints its rows with. This tab used to re-derive all of it, and
+     every part it re-derived was wrong in a way the user could see:
+       • the category came from whatever spelling the record carried, and the
+         groups were emitted as `Object.keys()` of a first-seen map, so the
+         order was INSERTION order — Cook & Hydration, Other, Backpack, … —
+         while the checklist runs Backpack → Clothing → Cook & Hydration →
+         Essentials → Other;
+       • no glyph on a row and no glyph on a header, though the checklist has
+         both;
+       • no role, although every row in the pack IS carried, worn or
+         consumable;
+       • and one weight total that added worn gear into the bag.
+     `_catRank` is the taxonomy index (the checklist's own header order) and
+     `_checklistSubRank` the checklist's subcategory sequence, so this list is
+     the checklist's sequence, not a second opinion about it. */
+  function _gearRowRole(name, item) {
+    try {
+      if (typeof _gpCountsAs === 'function') {
+        var r = _gpCountsAs(name, item);
+        if (r === 'worn' || r === 'consumable') return r;
+      }
+    } catch (_) { /* no worn state yet (bare harness / early boot) → carry */ }
+    return 'carry';
+  }
+  function _gearRowRoleLabel(role) {
+    if (role === 'worn') return _jfT('widget.journal.gear.roleWorn', 'Worn');
+    if (role === 'consumable') return _jfT('widget.journal.gear.roleConsumable', 'Consumable');
+    return _jfT('widget.journal.gear.roleCarry', 'Carried');
+  }
+  function _gearRowCatKey(item) {
+    try {
+      if (typeof _gpCatOfItem === 'function' && typeof _gpCatKey === 'function') {
+        var k = _gpCatKey(_gpCatOfItem(item));
+        if (k) return k;
+      }
+    } catch (_) { /* fall through to the row's own spelling */ }
+    return String((item && item.category) || '').trim() || 'Other';
+  }
+  function _gearRowCatLabel(key) {
+    try { if (typeof _gpCatLabel === 'function') return _gpCatLabel(key) || key; } catch (_) { /* keep the key */ }
+    return key;
+  }
+  function _gearRowCatIcon(key) {
+    try { if (typeof _gpCatIcon === 'function') return _gpCatIcon(key) || '📦'; } catch (_) { /* keep the neutral box */ }
+    return '📦';
+  }
+  function _gearRowCatRank(key) {
+    try {
+      if (typeof _gpCatRank === 'function') {
+        var rk = _gpCatRank(key);
+        if (typeof rk === 'number' && isFinite(rk)) return rk;
+      }
+    } catch (_) { /* ranked last, in its own relative order */ }
+    return 999;
+  }
+  function _gearRowSubRank(item) {
+    try { if (typeof _gpChecklistSubRank === 'function') return _gpChecklistSubRank(item) || 0; } catch (_) { /* flat */ }
+    return 0;
+  }
+  // The row's glyph, through the ONE visual seam (a real photo wins; otherwise
+  // the item's own emoji, then its category's). It returns ESCAPED markup — an
+  // `<img>` for a photo, plain text for a glyph — so it is emitted as-is.
+  function _gearRowVisual(item, catKey) {
+    try {
+      if (typeof _gpItemVisual === 'function') {
+        var v = _gpItemVisual(item, catKey, { cls: 'jfd-gear-emoji', icon: '' });
+        if (typeof v === 'string' && v) return v;
+      }
+    } catch (_) { /* fall back to the category glyph below */ }
+    return _esc(_gearRowCatIcon(catKey));
+  }
+  var rows = [];
   var deadNames = [];
   var deadG = 0;
+  var usedKeys = {};
+  try {
+    var _usedAll = _gpGetUsedState() || {};
+    for (var _uu in _usedAll) {
+      if (!Object.prototype.hasOwnProperty.call(_usedAll, _uu)) continue;
+      var _uuk = _normName(_uu);
+      if (_uuk && _usedAll[_uu] === true) usedKeys[_uuk] = true;
+    }
+  } catch (_) { /* no used-state → no row claims a use */ }
   for (var i = 0; i < list.length; i++) {
     var it = list[i] || {};
     var nm = it._name || it.name || ('Item ' + (i + 1));
-    var cat = it.category || _jfT('widget.gearpack.modal.deadweight.uncategorized', 'Other');
     var wt = _formatNumber(it.weight);
-    if (wt != null) totalWt += wt;
     var dk = _normName(nm);
     var isDead = !!(dk && deadKeys[dk]);
     if (isDead) {
@@ -1440,16 +1531,65 @@ function _jfBuildGearTab(trip, mp) {
       var dwt = wt != null ? wt : _formatNumber(_gpGearRowWeight(it));
       if (dwt != null) deadG += dwt;
     }
-    if (!byCat[cat]) byCat[cat] = [];
-    byCat[cat].push({ name: nm, wt: wt, dead: isDead });
+    var catKey = _gearRowCatKey(it);
+    rows.push({
+      name: nm,
+      wt: wt,
+      dead: isDead,
+      used: !!(dk && usedKeys[dk]),
+      role: _gearRowRole(nm, it),
+      catKey: catKey,
+      rank: _gearRowCatRank(catKey),
+      subRank: _gearRowSubRank(it),
+      visual: _gearRowVisual(it, catKey)
+    });
   }
-  var cats = Object.keys(byCat);
+  // Category rank, then the checklist's subcategory sequence, then the name —
+  // a total order, so two rows of the same subcategory never swap between
+  // renders (Array#sort is stable, but the name tiebreak means the list does
+  // not depend on the input order either).
+  rows.sort(function (a, b) {
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    if (a.subRank !== b.subRank) return a.subRank - b.subRank;
+    return String(a.name).localeCompare(String(b.name));
+  });
+  /* WEIGHT, SPLIT BY ROLE. A worn item is ON you, not in the bag; adding it to
+     the pack's weight overstated every trip that carries a jacket (user report:
+     "check the weight. as the worn category shouldn't count"). Consumables DO
+     count — food and water are carried. */
+  var carriedWt = 0;
+  var wornWt = 0;
+  for (var w = 0; w < rows.length; w++) {
+    if (rows[w].wt == null) continue;
+    if (rows[w].role === 'worn') wornWt += rows[w].wt;
+    else carriedWt += rows[w].wt;
+  }
+  var cats = [];
+  var byCat = {};
+  for (var r = 0; r < rows.length; r++) {
+    var ck = rows[r].catKey;
+    if (!byCat[ck]) {
+      byCat[ck] = { key: ck, label: _gearRowCatLabel(ck), icon: _gearRowCatIcon(ck), items: [] };
+      cats.push(ck);
+    }
+    byCat[ck].items.push(rows[r]);
+  }
   var countTxt = _jfTF(
-    list.length === 1 ? 'widget.journal.gear.countOne' : 'widget.journal.gear.count',
-    list.length === 1 ? '{n} item' : '{n} items', { n: list.length });
+    rows.length === 1 ? 'widget.journal.gear.countOne' : 'widget.journal.gear.count',
+    rows.length === 1 ? '{n} item' : '{n} items', { n: rows.length });
+  // The chip states the two weights separately, and only the ones it has: a
+  // pack with nothing worn reads exactly as before, and a pack that is all
+  // worn says "0 packed" by omission rather than by a lie.
+  var wtTxt = '';
+  if (carriedWt > 0) {
+    wtTxt += ' · ' + _jfTF('widget.journal.gear.carriedWt', '{wt} packed', { wt: Math.round(carriedWt) + ' g' });
+  }
+  if (wornWt > 0) {
+    wtTxt += ' · ' + _jfTF('widget.journal.gear.wornWt', '{wt} worn', { wt: Math.round(wornWt) + ' g' });
+  }
   var html = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">'
     + _esc(_jfT('widget.journal.gear.title', '🎒 Gear Packed')) + '</span>'
-    + '<span class="jfd-chip">' + _esc(countTxt) + (totalWt > 0 ? ' · ' + Math.round(totalWt) + ' g' : '') + '</span></div>';
+    + '<span class="jfd-chip">' + _esc(countTxt + wtTxt) + '</span></div>';
   // The line is shown ONLY when the state has something to say: an untouched
   // audit is not a fact, it is an absence of one. Every counted item is also
   // marked in the list below, so the user sees WHICH row is dead rather than a
@@ -1468,19 +1608,40 @@ function _jfBuildGearTab(trip, mp) {
     html += '<div class="jfd-gear-src">' + _esc(_jfT('widget.journal.gear.source', 'From the current gear checklist.')) + '</div>';
   }
   for (var c = 0; c < cats.length; c++) {
-    var cn = cats[c];
-    var items = byCat[cn];
-    html += '<div class="jfd-gear-cat"><div class="jfd-gear-cat-head">' + _esc(cn) + '<span>' + items.length + '</span></div>';
+    var grp = byCat[cats[c]];
+    var items = grp.items;
+    // The header states the category's own glyph, through the taxonomy seam —
+    // the same 🎒/🧥/🍳/🧭/📦 the checklist's group headers draw.
+    html += '<div class="jfd-gear-cat" data-cat="' + _esc(grp.key) + '">'
+      + '<div class="jfd-gear-cat-head"><span class="jfd-gear-cat-lbl">'
+      + '<span class="jfd-gear-cat-ico" aria-hidden="true">' + grp.icon + '</span>'
+      + _esc(grp.label) + '</span><span>' + items.length + '</span></div>';
     for (var j = 0; j < items.length; j++) {
-      var packed = !checklist || checklist[items[j].name] !== false;
+      var row = items[j];
+      var packed = !checklist || checklist[row.name] !== false;
       // A dead-weight row is MARKED in the list as well as counted above. The
       // glyph is decorative and the word beside it is the label, so the state is
       // never carried by colour alone.
-      html += '<div class="jfd-gear-row' + (items[j].dead ? ' jfd-gear-row--dw' : '') + '">'
+      //
+      // The ROLE pill is the pack's own three states, named in words (never by
+      // colour alone): carried in the bag, worn on the body, or consumed on the
+      // way. `title` states the used/never-used fact as TEXT, which is the only
+      // place this tab records a use — the mark in the list stays the dead
+      // weight's, so one row never wears two state tags.
+      var roleCls = row.role === 'worn' ? '--worn' : (row.role === 'consumable' ? '--cons' : '--carry');
+      var roleIco = row.role === 'worn' ? '👕' : (row.role === 'consumable' ? '🍵' : '🎒');
+      var roleWord = _gearRowRoleLabel(row.role);
+      var useNote = row.dead
+        ? _jfT('widget.journal.gear.unusedNote', 'Never used — dead weight')
+        : (row.used ? _jfT('widget.journal.gear.usedNote', 'Used on this trip') : '');
+      html += '<div class="jfd-gear-row' + (row.dead ? ' jfd-gear-row--dw' : '') + '" data-role="' + row.role + '">'
         + '<span class="' + (packed ? 'jfd-gear-check' : 'jfd-gear-uncheck') + '">' + (packed ? '✓' : '⚠️') + '</span>'
-        + '<span class="jfd-gear-name">' + _esc(items[j].name) + '</span>'
-        + (items[j].wt != null ? '<span class="jfd-gear-wt">' + items[j].wt + ' g</span>' : '')
-        + (items[j].dead
+        + (row.visual ? '<span class="jfd-gear-visual" aria-hidden="true">' + row.visual + '</span>' : '')
+        + '<span class="jfd-gear-name">' + _esc(row.name) + '</span>'
+        + '<span class="jfd-gear-role jfd-gear-role' + roleCls + '"' + (useNote ? ' title="' + _esc(useNote) + '"' : '') + '>'
+        + '<span class="jfd-gear-role-ico" aria-hidden="true">' + roleIco + '</span>' + _esc(roleWord) + '</span>'
+        + (row.wt != null ? '<span class="jfd-gear-wt">' + row.wt + ' g</span>' : '')
+        + (row.dead
           ? '<span class="jfd-gear-dw-tag"><span aria-hidden="true">⚖️</span> ' + _esc(_jfT('widget.tripStats.deadWeight', 'Dead weight')) + '</span>'
           : '')
         + '</div>';

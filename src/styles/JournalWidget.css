@@ -3077,6 +3077,67 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   white-space: nowrap;
 }
 
+/* The checklist's own vocabulary, on a summary row: the item's glyph, the role
+   it plays (carried / worn / consumable), and the same category glyph the
+   checklist's group header draws. Without these the tab listed bare names and
+   weights, so a worn shoe and a packed filter read as the same thing. */
+.jfd-gear-visual {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+}
+.jfd-gear-visual .jfd-gear-emoji {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: cover;
+  display: block;
+}
+.jfd-gear-cat-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.jfd-gear-cat-ico {
+  font-size: 11px;
+  line-height: 1;
+}
+/* The three role pills ARE the pack's three states, so this tab cannot call a
+   row "carried" that the checklist calls worn. Muted carry, cyan worn, amber
+   consumable — the same colour families the checklist's pill uses. */
+.jfd-gear-role {
+  flex: none;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.jfd-gear-role--carry {
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.30);
+}
+.jfd-gear-role--worn {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.38);
+}
+.jfd-gear-role--cons {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+}
+
 /* The mark on a row this trip never used. The row keeps its own tick (it WAS
    packed) and adds the dead-weight word, so the list and the summary line above
    it state the same fact about the same row. */
