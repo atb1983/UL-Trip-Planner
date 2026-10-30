@@ -1386,63 +1386,6 @@ function _sfwTripKm(rec, fallback) {
       });
     }
 
-    // ── The trip's food & water sheet ──────────────────────────────────────
-    // The summary is where a trip is reviewed, so the sharable report's door
-    // lives here. The RENDERER is not duplicated: `window.hnpPrintTripReport`
-    // is the hydration panel's one implementation (meals + recipes, the pack's
-    // verdict, the shopping split and every logged day), so the two surfaces
-    // can never print two different trips.
-    // HNP-OWNED, so it is gated on that plugin (user request: a plugin's
-    // surfaces must not appear with the plugin off) — with Hydration &
-    // Nutrition disabled there is no plan to print.
-    //
-    // The bridge is NOT a render gate any more: `hnpPrintTripReport` is installed
-    // when the HNP panel's module evaluates, which can happen after this summary
-    // mounts, and gating on it left the button permanently absent (user report:
-    // the "Print food & water sheet" button did nothing / never appeared). The
-    // card always renders for an enabled plugin; the click resolves the bridge.
-    if (typeof document !== 'undefined' && document.createElement
-      && _pluginEnabled('hydrationNutrition')
-      && typeof panel.appendChild === 'function'
-      && typeof panel.querySelector === 'function'
-      && !panel.querySelector('#sf-print-sheet')) {
-      var sheetCard = document.createElement('div');
-      sheetCard.className = 'sf-card';
-      sheetCard.innerHTML = '<button type="button" class="panel-open-full-btn" id="sf-print-sheet">' +
-        '<span aria-hidden="true">🖨️</span> ' +
-        _esc(_t('widget.tripStats.printSheet', 'Print food & water sheet')) + '</button>';
-      panel.appendChild(sheetCard);
-      var sheetBtn = sheetCard.querySelector('#sf-print-sheet');
-      if (sheetBtn) {
-        sheetBtn.addEventListener('click', function () {
-          try {
-            if (typeof window.hnpPrintTripReport !== 'function') {
-              // Late/partial boot: say so instead of a silent no-op.
-              if (typeof window.globalShowToast === 'function') {
-                window.globalShowToast(
-                  '\uD83C\uDF7D\uFE0F ' + _t('widget.tripStats.printSheet', 'Print food & water sheet'),
-                  _t('widget.tripStats.printSheetNotReady',
-                    'Hydration & Nutrition is still loading \u2014 open the plan once, then print.'));
-              }
-              return;
-            }
-            // THE SUMMARY'S TRIP, not whatever the live plan currently points at
-            // (user report: printing from a finished trip produced an empty
-            // sheet). `surfaceTripKey` is the meal store's OWN key reader, so the
-            // summary never invents a storage key of its own; an unknown surface
-            // resolves to the draft key, i.e. the previous behaviour.
-            var sheetKey = null;
-            try {
-              if (window.MealLibrary && typeof window.MealLibrary.surfaceTripKey === 'function') {
-                sheetKey = window.MealLibrary.surfaceTripKey(draft || {});
-              }
-            } catch (_) { sheetKey = null; }
-            window.hnpPrintTripReport(sheetKey || undefined);
-          } catch (_) { /* the panel reports its own failures */ }
-        });
-      }
-    }
-
     _wireGearCard(panel);
     // A record cannot be live-synced: its rows are history, so a used-state
     // announcement from the Gear Pack modal must not repaint them.
