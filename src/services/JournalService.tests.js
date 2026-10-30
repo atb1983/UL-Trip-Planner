@@ -221,12 +221,48 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     assert.strictEqual(none.days.D0.distance, '', 'no route figures → rows stay blank');
     assert.strictEqual(none.days.D0.movingTime, '', 'no route figures → no duration');
 
-    // 2. Non-pristine journal (user data) → untouched.
+    // 2. Non-pristine journal (user data) → their values are KEPT, and the
+    //    trip's plan fills the rows they left blank. The prefill used to bail
+    //    out entirely unless the journal was pristine, so one seeded title (or
+    //    one logged rating) switched it off for good and the field log opened
+    //    empty over a fully planned trip (user report: "we should fill the
+    //    journal with the data available").
+    // A fully planned trip (the same draft section 1 used) — the point is what
+    // happens to a journal the USER has written in, not what the draft holds.
+    global.window = makeWindow({
+      tripName: 'Sierra Loop', activity: 'hike',
+      origin: 'Madrid', originName: 'Madrid, Spain',
+      destination: 'Sierra de Guadarrama', destinationName: 'Sierra de Guadarrama',
+      startDate: '2026-09-01T06:00', durationDays: 3,
+      distance: 22.4, ascent: 1250, packWeight: 8
+    });
     var used = pristine();
     used.days.D0.rating = 4;
+    used.days.D0.notes = 'Mine.';
     var kept = hydrateJournalFromTrip(used);
-    assert.strictEqual(kept.tripName, '', 'user-written journal is never seeded');
-    assert.strictEqual(Object.keys(kept.days).length, 1, 'user-written journal keeps its single day');
+    assert.strictEqual(kept.days.D0.rating, 4, 'a user-written value is never overwritten');
+    assert.strictEqual(kept.days.D0.notes, 'Mine.', 'nor is the user\u2019s story text');
+    assert.strictEqual(kept.tripName, 'Sierra Loop', 'the trip identity still fills the blank fields');
+    assert.strictEqual(kept.tripDesc, 'Hike · Madrid, Spain · Sierra de Guadarrama',
+      'and so does the description built from the draft');
+    assert.strictEqual(kept.days.D0.plannedWeight, '8', 'and the planned pack weight (kg)');
+    assert.strictEqual(kept.days.D0.distance, '7.5', 'and the route distance');
+    assert.strictEqual(Object.keys(kept.days).length, 3,
+      'the planned days are added around the day the user wrote');
+
+    // 2b. No designer packWeight → the plan's weight comes from the GEAR PACK's
+    //     own bridge (kg), which is where the plan actually lives: the
+    //     designer's Pack Weight control was removed, so `packWeight` is
+    //     normally 0 while the checklist holds a real pack.
+    global.window = makeWindow({ tripName: 'Pack Plan', origin: 'X', durationDays: 1 });
+    global.window.gearPackChecklistProgress = { packWeightKg: function () { return 6.4; } };
+    var fromPack = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(fromPack.days.D0.plannedWeight, '6.4',
+      'planned kg seeded from the gear pack when the draft carries none');
+    global.window.gearPackChecklistProgress = { packWeightKg: function () { return 0; } };
+    var noPack = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(noPack.days.D0.plannedWeight, '',
+      'an empty pack still invents no planned weight');
 
     // 3. No draft → untouched.
     global.window = makeWindow(undefined);
