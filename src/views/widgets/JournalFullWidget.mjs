@@ -1645,8 +1645,14 @@ function _jfBuildGearTab(trip, mp) {
       wt: wt,
       dead: isDead,
       used: it._fromRecord ? (it._recUsed === true) : !!(dk && usedKeys[dk]),
+      // A record written BEFORE roles existed only has the worn flag, which
+      // is false for every row that was never classified — and printing a
+      // finished truck as all-carried is the report this fixes. With no role in
+      // the record, the pack's own heuristic answers from the row's name and
+      // category (the same rule the live list uses), so an old trip still reads
+      // its garments as worn and its food as consumable.
       role: it._fromRecord
-        ? (it._recRole || (it._recWorn ? 'worn' : 'carry'))
+        ? (it._recRole || (it._recWorn ? 'worn' : _gearRowRole(nm, it)))
         : _gearRowRole(nm, it),
       catKey: catKey,
       rank: _gearRowCatRank(catKey),
