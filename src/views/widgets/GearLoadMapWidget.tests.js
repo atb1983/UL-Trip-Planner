@@ -3307,6 +3307,67 @@ const run = async () => {
       "the view travels with an explicit population too (the Optimizer's projection)");
   }
 
+  /* ── THE AUDIT FOLLOW-UPS, PINNED ────────────────────────────────────────
+     The map grew four answers the reviewer asked for: the packing ORDER made
+     visible, a weight HEAT cue, a band that says it outgrew its share, and a
+     load centre that says which way it is off. Each is asserted where it is
+     decided — the values on the box, the controls in the HUD, the rules in the
+     stylesheet — and the compact sheet through the payload a caller actually
+     receives. */
+  {
+    const w = makeWorld({
+      items: [
+        { name: 'Tent', category: 'Shelter', weight: 1800, layer: 'shelter' },
+        { name: 'Map', category: 'Essentials', weight: 120, layer: 'nav', packZone: 'lid' }
+      ],
+      packed: { 'Tent': true, 'Map': true }
+    });
+    const m = w.buildModel();
+    const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
+
+    // 1. PACKING ORDER. The delay is the box's own height, so the base is first.
+    ok(/--glm-fill-d:\d+ms/.test(html),
+      'every box carries its fill delay — the order the bag is packed in');
+    ok(/--glm-heat:0\.\d\d|--glm-heat:1\.00/.test(html),
+      'and its weight heat share');
+    ok(/\.glmpack-plate,\.glmpack-in\{animation:glm-fill/.test(SRC),
+      'the reveal animates the plate and the label, never the box (whose transform carries depth)');
+    ok(/prefers-reduced-motion:reduce[^}]*\}\.glmpack-plate,\.glmpack-in\{animation:none;\}/.test(SRC)
+      || /@media \(prefers-reduced-motion:reduce\)\{\.glmpack-plate,\.glmpack-in\{animation:none;\}\}/.test(SRC),
+      'and it is switched off for prefers-reduced-motion');
+
+    // 2. WEIGHT HEAT. A toggle in the HUD, a rule that recolours the plates.
+    ok(html.indexOf('data-heat-toggle') !== -1
+      && /data-heat-toggle aria-pressed="false"/.test(html),
+      'the stage HUD offers a Weight heat toggle, unpressed by default');
+    ok(/\.glmpack\[data-heat="1"\] \.glmpack-plate\{/.test(SRC),
+      'heat mode repaints the plates from the share each box carries');
+    ok(/heatBtn\.addEventListener\('click'/.test(SRC),
+      'and the toggle is wired as a view flip, not a re-render');
+
+    // 3. A BAND THAT OUTGREW ITS SHARE says so.
+    ok(html.indexOf('glmpack-band-more') !== -1 || /b\.overflow/.test(SRC),
+      'a band that needed more than its share carries its own mark');
+    ok(/\.glmpack-band-more\{/.test(SRC), 'and the mark has a rule of its own');
+
+    // 4. THE LOAD CENTRE ADVISES. Both directions exist, in both locales.
+    ok(/cogAdviceLow/.test(SRC) && /cogAdviceHigh/.test(SRC),
+      'an out-of-band load centre states which way it is off');
+    ok(dictEn('widget.gearPack.loadmap.cogAdviceLow')
+      && dictEn('widget.gearPack.loadmap.cogAdviceHigh'),
+      'and both sentences are real dictionary entries');
+
+    // 5. THE COMPACT SHEET, through the payload a caller receives.
+    const payload = w.window.GearLoadMap.printPayload();
+    ok(payload && typeof payload.css === 'string'
+      && /\.glm-print \.glmpack-note\{display:none;\}/.test(payload.css),
+      'the printed sheet drops the caveat notes');
+    ok(payload && /\.glm-print \.glm-list\{columns:2/.test(payload.css),
+      'and sets the row list in two columns');
+    ok(payload && /\.glm-print \.glmpack-stage\{--glm-hudband:48px/.test(payload.css),
+      'and pays for one HUD band of height instead of two');
+  }
+
   done('GearLoadMapWidget.tests.js');
 };
 
