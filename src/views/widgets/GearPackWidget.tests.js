@@ -17786,6 +17786,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //       the gap has to be outside the thing that overhangs.
     t.assert(/\.gp-filter-bar \{[^}]*margin:12px 0;/.test(mjsSrc),
       'the filter bar is spaced above and below (margin, not padding — the strip overhangs it)');
+    // 3b-iii. ONE vertical unit for the whole column: the bar pads 12, every
+    //         card is 12 above and 0 below (the next card supplies the gap), and
+    //         a card's last row keeps 6 off its rounded bottom edge.
+    t.assert(/\.gp-group \{ margin:12px 0 0; \}/.test(mjsSrc),
+      'category cards are spaced by their own 12px top margin (no doubled gaps between cards)');
+    t.assert(/\.gp-item:last-child \{ margin-bottom:6px; \}/.test(mjsSrc),
+      'a card\u2019s last row does not sit on its rounded bottom edge');
     t.assert(/\.gp-category-tabs \{[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip scrolls on the x axis only');
     // RESKIN (user request: "the bg and border is all wrong, can you redo,
