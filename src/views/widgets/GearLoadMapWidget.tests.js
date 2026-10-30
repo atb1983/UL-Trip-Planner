@@ -2877,6 +2877,12 @@ const run = async () => {
       'the layering chip overrides outrank `.glmpack-bodychip` on specificity, not on source order');
     ok(/\.glm-lay \.glm-lay-chip::after\{display:none;\}/.test(SRC),
       'and the leader line is off: in the stack there is no silhouette to lead back to');
+    /* The figure column's chips are TEXT here, not markers: the only place a
+       worn item's name is printed beside the body. 8px is the stage's size for a
+       chip on a 240px bag; two classes let this one grow without depending on
+       where in the stylesheet either rule lands. */
+    ok(/\.glm-lay \.glmpack-bodychip\{font-size:9px;/.test(SRC),
+      'the figure chips are legible at the Layering tab\u2019s width, not at the stage\u2019s 8px');
     ok(/\.glm-lay-fig\{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:96px;--glm-chipw:116px;/.test(SRC),
       'the Layering tab re-draws the same body figure at a larger scale, with its chips stacked as a row');
     ok(/--glm-rgap:6px;--glm-fgap:6px;/.test(SRC),
