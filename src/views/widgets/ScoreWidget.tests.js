@@ -907,6 +907,62 @@ async function runTests() {
     t.assert(calls === before, 'a detached widget does not recompute');
   });
 
+  // User request: on trail the number must be dateable, and it must also say
+  // WHERE the trip's worst conditions sit — "82 overall" is useless if a
+  // 90-minute squall is on the route at 16:00.
+  await tester.group('live trip: refreshed-at marker + the whole-trip worst hour', (t) => {
+    const liveScore = function () {
+      return {
+        score: 82, hasLiveWeather: true, deductions: [],
+        worst: { atMs: Date.parse('2026-10-30T16:00:00'), kind: 'rain', label: '🌧️ 80%' },
+      };
+    };
+    const mk = function (state, scoreFn) {
+      const sb = buildSandbox({
+        storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"mod"}' },
+        atComputeTripScore: scoreFn || liveScore,
+      });
+      sb.sandbox.window.atDeriveTripState = function () { return state; };
+      vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+      loadWidget(sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountScoreWidget(slot);
+      return { sb: sb, slot: slot };
+    };
+
+    const live = mk('active');
+    const liveChip = live.slot.querySelector('#ov-score-live');
+    t.assert(liveChip && liveChip.hidden === false,
+      'an on-trail trip shows the refreshed-at marker');
+    t.assert(/Live · \d\d:\d\d/.test(live.slot._textByFingerprint['#ov-score-live'] || ''),
+      '…carrying the clock time it refreshed (got ' + live.slot._textByFingerprint['#ov-score-live'] + ')');
+    const worstEl = live.slot.querySelector('#ov-score-worst');
+    t.assert(worstEl && worstEl.hidden === false,
+      'the whole-trip worst hour is stated beside the number');
+    t.assert(/Worst on route: 🌧️ 80% · 16:00/.test(live.slot._textByFingerprint['#ov-score-worst'] || ''),
+      '…with its own condition and time (got ' + live.slot._textByFingerprint['#ov-score-worst'] + ')');
+    t.assert(!!live.slot.__scoreRefreshTimer,
+      'an on-trail refresh timer is scheduled (the card no longer freezes at mount)');
+    live.sb.sandbox.window.unmountScoreWidget(live.slot);
+    t.assert(live.slot.__scoreRefreshTimer === null,
+      'unmount clears the refresh timer (no repaint scheduled into an empty slot)');
+
+    // Pre-departure: nothing is happening yet, so the score is not "live".
+    const pre = mk('pre-deploy');
+    const preChip = pre.slot.querySelector('#ov-score-live');
+    t.assert(preChip && preChip.hidden === true,
+      'a pre-departure score is not dressed as a live reading');
+
+    // A benign forecast has no worst hour → no line, no invented "worst".
+    const benign = mk('active', function () { return { score: 90, hasLiveWeather: true, deductions: [] }; });
+    const benignEl = benign.slot.querySelector('#ov-score-worst');
+    t.assert(benignEl && benignEl.hidden === true && (benign.slot._textByFingerprint['#ov-score-worst'] || '') === '',
+      'no worst hour → the line stays hidden and empty');
+    t.assert(/var _SCORE_REFRESH_MS = 5 \* 60 \* 1000;/.test(mjsSrc)
+      && /if \(!_tripIsLive\(\)\) return;/.test(mjsSrc),
+      'the refresh tick is gated on the trip actually being on trail');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
