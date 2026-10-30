@@ -3708,6 +3708,77 @@ function atComputeTripScore(draft) {
     }
   }
 
+  // ── The trip's WORST moment (the WHOLE-TRIP half of the score) ────────
+  //
+  // The ring answers one question: how do the trip's worst conditions grade.
+  // On trail the walker also needs the other one — WHERE that worst moment is,
+  // because "82 overall" is useless if a 90-minute squall is sitting on the
+  // route at 16:00. Computed from the same in-window hourly rows with the SAME
+  // thresholds and ladders the aggregate charges, so this line can never name
+  // an hour the ring did not already account for. No second score number: the
+  // label names the biggest contributor of the worst hour, which is what the
+  // walker acts on (rain %, mm, gusts, °C).
+  var _worstMoment = null;
+  try {
+    var _wmDays = (wData && Array.isArray(wData.days)) ? wData.days : [];
+    var _wmBest = 0;
+    for (var _wmd = 0; _wmd < _wmDays.length; _wmd++) {
+      var _wmHourly = _wmDays[_wmd] && _wmDays[_wmd].hourly;
+      if (!Array.isArray(_wmHourly)) continue;
+      for (var _wmh = 0; _wmh < _wmHourly.length; _wmh++) {
+        var _wmE = _wmHourly[_wmh];
+        var _wmS = (_wmE && _wmE.slot && typeof _wmE.slot === 'object') ? _wmE.slot : _wmE;
+        if (!_wmS || typeof _wmS !== 'object') continue;
+        var _wmRaw = Number((_wmE && _wmE.dt != null) ? _wmE.dt : _wmS.dt);
+        if (!isFinite(_wmRaw) || _wmRaw <= 0) continue;
+        var _wmMs = _wmRaw > 1e12 ? _wmRaw : _wmRaw * 1000;
+        var _wmWind = Number(_wmS.gust != null ? _wmS.gust : (_wmS.wind != null ? _wmS.wind : _wmS.g));
+        var _wmRain = Number(_wmS.rain != null ? _wmS.rain : _wmS.r);
+        var _wmMm = Number(_wmS.precipMm);
+        var _wmTemp = Number(_wmS.temp != null ? _wmS.temp : _wmS.t);
+        var _wmFeel = _wmTemp;
+        try {
+          if (_wmS.feel != null && typeof window.parseFeel === 'function') {
+            var _wmF = Number(window.parseFeel(_wmS.feel, _wmTemp));
+            if (isFinite(_wmF)) _wmFeel = _wmF;
+          }
+        } catch (_eFeel) { _wmFeel = _wmTemp; }
+        var _wmWindPen = (isFinite(_wmWind) && _wmWind >= WX_THRESH.WIND) ? Math.round((_wmWind - 25) * 1.2) : 0;
+        var _wmRainPen = (isFinite(_wmRain) && _wmRain >= WX_THRESH.RAIN) ? Math.round(_wmRain / 5) : 0;
+        var _wmPrecPen = (isFinite(_wmMm) && _wmMm >= PRECIP_THRESH.MM) ? Math.min(PRECIP_PENALTY_CAP, Math.round(_wmMm / 2)) : 0;
+        if (_wmRainPen + _wmPrecPen > PRECIP_RAIN_CAP) _wmPrecPen = Math.max(0, PRECIP_RAIN_CAP - _wmRainPen);
+        var _wmTempPen = 0;
+        var _wmTempKind = '';
+        var _wmTempLabel = '';
+        if (isFinite(_wmTemp) && _wmTemp >= _heatGate) {
+          _wmTempPen = atHeatPenalty(_wmTemp, intensity);
+          _wmTempKind = 'heat';
+          _wmTempLabel = '🥵 ' + Math.round(_wmTemp) + '\u00b0C';
+        } else if (isFinite(_wmFeel) && _wmFeel <= _coldGate) {
+          _wmTempPen = atColdPenalty(_wmFeel, intensity);
+          _wmTempKind = 'cold';
+          _wmTempLabel = '🥶 ' + Math.round(_wmFeel) + '\u00b0C';
+        }
+        var _wmTotal = _wmWindPen + _wmRainPen + _wmPrecPen + _wmTempPen;
+        if (_wmTotal <= _wmBest) continue;
+        var _wmParts = [
+          { w: _wmWindPen, kind: 'wind', label: '💨 ' + Math.round(_wmWind) + ' km/h' },
+          { w: _wmRainPen, kind: 'rain', label: '🌧️ ' + Math.round(_wmRain) + '%' },
+          { w: _wmPrecPen, kind: 'rain', label: '🌧️ ' + (Math.round(_wmMm * 10) / 10) + ' mm' },
+          { w: _wmTempPen, kind: _wmTempKind, label: _wmTempLabel }
+        ];
+        var _wmTop = null;
+        for (var _wmp = 0; _wmp < _wmParts.length; _wmp++) {
+          if (!(_wmParts[_wmp].w > 0)) continue;
+          if (!_wmTop || _wmParts[_wmp].w > _wmTop.w) _wmTop = _wmParts[_wmp];
+        }
+        if (!_wmTop) continue;
+        _wmBest = _wmTotal;
+        _worstMoment = { atMs: _wmMs, kind: _wmTop.kind, label: _wmTop.label };
+      }
+    }
+  } catch (_wmErr) { _worstMoment = null; }
+
   var weatherScore = Math.max(0, Math.min(100, 100 - totalDed));
 
   // ── Pitch score blend ──────────────────────────────────────────
@@ -3914,7 +3985,10 @@ function atComputeTripScore(draft) {
       score: weatherScore,
       deductions: deductions,
       hasLiveWeather: true,
-      pitchBlend: _pitchBlend
+      pitchBlend: _pitchBlend,
+      // The whole-trip worst hour (atMs + a label naming its biggest hazard),
+      // or null when no hourly row crosses a threshold.
+      worst: _worstMoment
     };
   }
 
@@ -3925,7 +3999,7 @@ function atComputeTripScore(draft) {
   // consumer renders a hidden/no-forecast state. Non-weather deductions
   // (route pacing, night safety, seasonal) are still returned — they are
   // real trip math and breakdown surfaces may list them without a number.
-  return { score: null, deductions: deductions, hasLiveWeather: false };
+  return { score: null, deductions: deductions, hasLiveWeather: false, worst: null };
 }
 
 // Backward-compatible number seam: the full panel, journal, summary, and

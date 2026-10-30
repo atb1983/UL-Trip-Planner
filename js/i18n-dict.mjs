@@ -2614,6 +2614,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.score.breakdown.toggle': 'Show or hide the score breakdown',
     'widget.score.breakdown.title': 'Score breakdown',
     'widget.score.range.tooltip': 'Trip window this score covers (start → start + duration)',
+    'widget.score.liveTooltip': 'This score refreshed against the latest conditions',
+    'widget.score.liveChip': '⟳ Live · {time}',
+    'widget.score.worstWindow': 'Worst on route: {what} · {time}',
     // Trip Score verdicts + advice + empty states (shared by the compact
     // widget, the full panel, and the AT hero/review surfaces).
     'widget.score.verdict.great': 'Well dialed',
@@ -10845,6 +10848,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.score.breakdown.toggle': 'Mostrar u ocultar el desglose de la puntuación',
     'widget.score.breakdown.title': 'Desglose de la puntuación',
     'widget.score.range.tooltip': 'Ventana del viaje que cubre esta puntuación (inicio → inicio + duración)',
+    'widget.score.liveTooltip': 'Esta puntuación se actualizó con las condiciones más recientes',
+    'widget.score.liveChip': '⟳ En vivo · {time}',
+    'widget.score.worstWindow': 'Peor punto en ruta: {what} · {time}',
     // Trip Score verdicts + advice + empty states.
     'widget.score.verdict.great': 'Bien ajustado',
     'widget.score.verdict.ok': 'Se necesita algo de precaución',

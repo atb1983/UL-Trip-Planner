@@ -57,9 +57,20 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
           '<div class="ov-scorecard-range-row">' +
             '<span class="ov-range-chip" id="ov-score-range" data-bind="ov-score-range"' +
             ' title="' + _t('widget.score.range.tooltip', 'Trip window this score covers (start → start + duration)') + '" hidden></span>' +
+            // The "live" marker (user request: on trail the number must be
+            // dateable). Only shown once the trip is ACTIVE and the score came
+            // from real weather — a pre-departure score is not a live reading,
+            // and a demo one must not be dressed as one. The refresh timer
+            // below re-mounts the card every few minutes while deployed.
+            '<span class="ov-range-chip ov-live-chip" id="ov-score-live" data-bind="ov-score-live"' +
+            ' title="' + _t('widget.score.liveTooltip', 'This score refreshed against the latest conditions') + '" hidden></span>' +
           '</div>' +
           '<div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">' + _t('widget.score.loading', 'Loading score…') + '</div>' +
           '<div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>' +
+          // The WHOLE-TRIP half: where the score's worst conditions sit on the
+          // route. Empty (and hidden) when no hour crosses a threshold — the
+          // line never invents a "worst" for a benign forecast.
+          '<div class="ov-scorecard-sub ov-scorecard-worst" id="ov-score-worst" data-bind="ov-score-worst" hidden></div>' +
         '</div>' +
       '</div>' +
       // Breakdown section head — the deductions section's OWN collapsible
@@ -425,8 +436,51 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
   // scores"). Same events, same repaint — the widget no longer freezes at its
   // mount-time inputs.
   var _SCORE_SYNC_EVENTS = ['td:trip-envelope-updated', 'td:weather-updated', 'weather:updated', 'at:draft_saved'];
+  // On-trail refresh cadence. Long enough to be free, short enough that a score
+  // read on a walk is about the walk: the events above only fire when something
+  // ELSE moves, and on trail nothing does — which is how the card froze at its
+  // mount-time number for a whole afternoon (user report).
+  var _SCORE_REFRESH_MS = 5 * 60 * 1000;
+
+  /** Is the trip actually on trail? The score is only "live" when it is. */
+  function _tripIsLive() {
+    if (typeof window === 'undefined') return false;
+    try {
+      if (typeof window.atDeriveTripState === 'function') return window.atDeriveTripState() === 'active';
+    } catch (_) {}
+    try {
+      if (window.localStorage) {
+        var raw = window.localStorage.getItem('td_active_trip_confirm_state');
+        if (raw) {
+          var st = JSON.parse(raw);
+          return !!(st && st.tripState === 'active');
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  /** HH:MM for a timestamp, or '' — the one place the marker's clock is built. */
+  function _clockLabel(ms) {
+    try {
+      var d = new Date(ms);
+      var h = d.getHours();
+      var m = d.getMinutes();
+      return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    } catch (_) { return ''; }
+  }
+
+  function _clearScoreRefreshTimer(slotEl) {
+    if (slotEl && slotEl.__scoreRefreshTimer && typeof clearInterval === 'function') {
+      try { clearInterval(slotEl.__scoreRefreshTimer); } catch (_) {}
+    }
+    if (slotEl) slotEl.__scoreRefreshTimer = null;
+  }
 
   function _cleanupScoreLiveSync(slotEl) {
+    // The timer is part of the live sync, so it is cleared by the same seam
+    // that clears the listeners — an unmount must leave no repaint scheduled.
+    _clearScoreRefreshTimer(slotEl);
     if (!slotEl || typeof window === 'undefined' || typeof window.removeEventListener !== 'function') return;
     var handler = slotEl.__scoreSyncHandler;
     if (handler) {
@@ -450,6 +504,19 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     for (var i = 0; i < _SCORE_SYNC_EVENTS.length; i++) {
       try { window.addEventListener(_SCORE_SYNC_EVENTS[i], handler); } catch (_) {}
     }
+    // …and a clock, because on trail none of those events fire. Scheduled only
+    // while the trip is live (checked inside the tick, so a trip that starts
+    // later picks it up without a remount). `unref` keeps a headless harness
+    // from being held open by it; browsers have no unref and need none.
+    var timer = setInterval(function () {
+      try {
+        if (slotEl.isConnected === false) return;
+        if (!_tripIsLive()) return;
+        mountScoreWidget(slotEl, props);
+      } catch (_) {}
+    }, _SCORE_REFRESH_MS);
+    if (timer && typeof timer.unref === 'function') { try { timer.unref(); } catch (_) {} }
+    slotEl.__scoreRefreshTimer = timer;
   }
 
   function mountScoreWidget(slotEl, props) {
@@ -764,6 +831,35 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
         if (rl) {
           rangeEl.textContent = '\uD83D\uDDD3\uFE0F ' + rl;
           rangeEl.hidden = false;
+        }
+      }
+    } catch (_) {}
+
+    // Live marker + the whole-trip worst hour. Both are additive lines: they
+    // never replace the score, the verdict or the range chip, so a trip that
+    // has neither looks exactly as it did before.
+    try {
+      var liveEl = slotEl.querySelector('#ov-score-live');
+      if (liveEl) {
+        if (hasRealWeather && _tripIsLive()) {
+          liveEl.textContent = _t('widget.score.liveChip', '⟳ Live · {time}', { time: _clockLabel(Date.now()) });
+          liveEl.hidden = false;
+        } else {
+          liveEl.hidden = true;
+        }
+      }
+      var worstEl = slotEl.querySelector('#ov-score-worst');
+      if (worstEl) {
+        var worst = (info && info.worst) ? info.worst : null;
+        if (worst && worst.label && typeof worst.atMs === 'number' && isFinite(worst.atMs)) {
+          worstEl.textContent = _t('widget.score.worstWindow', 'Worst on route: {what} · {time}', {
+            what: worst.label,
+            time: _clockLabel(worst.atMs)
+          });
+          worstEl.hidden = false;
+        } else {
+          worstEl.textContent = '';
+          worstEl.hidden = true;
         }
       }
     } catch (_) {}
