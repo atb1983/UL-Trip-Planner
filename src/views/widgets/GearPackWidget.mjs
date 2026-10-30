@@ -7209,7 +7209,13 @@ function _gpRunPackAll(names, opts) {
       // overhang simply paints — the intent of that negative margin — and
       // horizontal scrolling lives ONLY on .gp-category-tabs, where the
       // grown scroll port is.
-      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0 8px; margin-bottom:12px; background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.28)); border:0; border-radius:10px; } ' +
+      // RESKIN (user request: "the bg and border is all wrong, can you redo, reskin
+      // and do it again"). The bar used to paint its own gradient wash AND the
+      // strip inside it painted a second, lighter one on top — two backdrops for
+      // one control, a dark halo around a pill that was already a surface, and a
+      // border on neither. The bar is now layout only; the STRIP is the single
+      // surface, with one hairline border and the slate the panels use.
+      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:0 0 12px; background:none; border:0; } ' +
       //  The strip SCROLLS, and a scroll container clips hit testing: the 44px tap
       //  expander on `.cat-tab` was cut back to the ~34px scroll port, so the larger
       //  target existed in the CSS and not in the browser. `overflow-x:auto` cannot be
@@ -7224,10 +7230,10 @@ function _gpRunPackAll(names, opts) {
       // instead of the flat black wash. overflow-y is stated `hidden`:
       // horizontal scrolling only, by contract (the asymmetric port padding
       // above already keeps the 44px tap expander unclipped).
-      '.gp-category-tabs { display:flex; align-items:center; gap:4px; background:linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.012)), rgba(20,30,48,0.72); border:0; box-shadow:inset 0 1px 0 rgba(255,255,255,0.05), 0 1px 6px rgba(0,0,0,0.22); border-radius:10px; padding:10px 3px 8px; margin:-14px 0; overflow-x:auto; overflow-y:hidden; } ' +
-      '.cat-tab { background:transparent; border:none; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:5px 10px; border-radius:7px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:all 0.15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
+      '.gp-category-tabs { display:flex; align-items:center; gap:3px; background:rgba(148,163,184,0.10); border:0; box-shadow:inset 0 1px 0 rgba(255,255,255,0.06); border-radius:12px; padding:10px 3px 8px; margin:-14px 0; overflow-x:auto; overflow-y:hidden; } ' +
+      '.cat-tab { background:transparent; border:1px solid transparent; color:var(--text-secondary,#94a3b8); font-size:11px; font-weight:700; font-family:inherit; padding:7px 11px; border-radius:9px; cursor:pointer; display:flex; align-items:center; gap:5px; white-space:nowrap; transition:background .15s ease,border-color .15s ease,color .15s ease; width:auto; margin:0; flex:0 0 auto; } ' +
       '.cat-tab:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
-      '.cat-tab.active { background:rgba(30,41,59,0.85); color:#fff; border:1px solid rgba(255,255,255,0.14); box-shadow:0 2px 6px rgba(0,0,0,0.3); } ' +
+      '.cat-tab.active { background:rgba(56,189,248,0.16); color:#e0f2fe; border:1px solid rgba(56,189,248,0.50); box-shadow:none; } ' +
       '.cat-tab .tab-count { font-size:9.5px; font-family:JetBrains Mono,monospace; opacity:0.8; background:rgba(255,255,255,0.1); padding:1px 5px; border-radius:4px; } ' +
       // The actions row right-justifies (margin-left:auto absorbs the
       // header's free space). The SHARED .widget .w-h .wam-trigger rule also

@@ -1042,6 +1042,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // "Confirm hydration & nutrition" beside "Show Gear Pack").
     'panel.hydrationNutrition.mealsConfirm': 'Confirm hydration & nutrition',
     'panel.hydrationNutrition.mealsConfirmed': 'Hydration & nutrition confirmed',
+    'panel.hydrationNutrition.confirmUpdate': 'Update',
     'panel.hydrationNutrition.mealsConfirmTitle': 'Records your meal and water plan as ready.',
     'panel.hydrationNutrition.gearFootSub': 'Marks your gear list ready and unlocks Start Trip.',
     // The trip journey: the four stages, in the order the panel is used in.
@@ -9408,6 +9409,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.gearConfirmed': 'Equipo empacado',
     'panel.hydrationNutrition.mealsConfirm': 'Confirmar hidratación y nutrición',
     'panel.hydrationNutrition.mealsConfirmed': 'Hidratación y nutrición confirmadas',
+    'panel.hydrationNutrition.confirmUpdate': 'Actualizar',
     'panel.hydrationNutrition.mealsConfirmTitle': 'Marca tu plan de comidas y agua como listo.',
     'panel.hydrationNutrition.gearFootSub': 'Marca tu lista de equipo como lista y desbloquea Iniciar viaje.',
     'panel.hydrationNutrition.journeyAria': 'Flujo del viaje',

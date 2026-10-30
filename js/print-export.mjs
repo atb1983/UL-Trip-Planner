@@ -859,16 +859,29 @@
   // Gear pack page body: weight summary + grouped checklist with worn /
   // consumable / packed tags. `gear` items follow the totalList shape
   // ({ name, category, weight, isWorn, isConsumable, isPacked }).
-  function _gearPageBody(gear) {
+  function _gearPageBody(gear, opts) {
     if (!Array.isArray(gear) || !gear.length) return '';
+    // DEAD WEIGHT (user report: "the export PDF seems to be missing the dead
+    // weight section"). The flags are the pack's own — the caller hands the
+    // names it read through `td_gear_used_state`, because this renderer owns
+    // neither the store nor the used/unused rule; it only states what it was
+    // handed, exactly like every other number on this page.
+    var dead = (opts && opts.deadWeight) || null;
+    var deadNames = {};
+    if (dead && Array.isArray(dead.names)) {
+      for (var dn = 0; dn < dead.names.length; dn++) deadNames[String(dead.names[dn])] = true;
+    }
     var totalG = 0;
     var wornG = 0;
+    var deadG = 0;
+    var deadCount = 0;
     var grouped = {};
     gear.forEach(function (it) {
       if (!it) return;
       var wt = Number(it.weight) || 0;
       totalG += wt;
       if (it.isWorn) wornG += wt;
+      if (deadNames[String(it.name || (it.item && it.item.name) || '')]) { deadG += wt; deadCount++; }
       var cat = (it.category || it.categoryType || 'Other') || 'Other';
       if (!grouped[cat]) grouped[cat] = [];
       grouped[cat].push(it);
@@ -881,6 +894,7 @@
         if (it.isWorn) tags += ' <span class="gear-tag worn">worn</span>';
         if (it.isConsumable) tags += ' <span class="gear-tag cons">cons</span>';
         if (it.isPacked === false) tags += ' <span class="gear-tag">not packed</span>';
+        if (deadNames[String(it.name || (it.item && it.item.name) || '')]) tags += ' <span class="gear-tag dead">\u2696\uFE0F not used</span>';
         rows += '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + tags +
           '</td><td class="gear-wt">' + _esc(_fmtGearWeight(it.weight)) + '</td></tr>';
       });
@@ -889,6 +903,9 @@
       '<div class="stat-card" style="background:#f0fdf4;border-color:#bbf7d0;"><span class="stat-ico">🎒</span><div class="stat-info"><span class="stat-val" style="color:#065f46;">' + _esc(_fmtGearWeight(totalG) || '—') + '</span><span class="stat-lbl" style="color:#047857;">Total Weight</span></div></div>' +
       (wornG > 0 ? '<div class="stat-card" style="background:#fef3c7;border-color:#fde68a;"><span class="stat-ico">👕</span><div class="stat-info"><span class="stat-val" style="color:#92400e;">' + _esc(_fmtGearWeight(wornG)) + '</span><span class="stat-lbl" style="color:#b45309;">Worn Weight</span></div></div>' : '') +
       '<div class="stat-card" style="background:#eff6ff;border-color:#bfdbfe;"><span class="stat-ico">📦</span><div class="stat-info"><span class="stat-val" style="color:#1e40af;">' + gear.length + '</span><span class="stat-lbl" style="color:#2563eb;">Items</span></div></div>' +
+      (deadCount > 0
+        ? '<div class="stat-card" style="background:#fef2f2;border-color:#fecaca;"><span class="stat-ico">\u2696\uFE0F</span><div class="stat-info"><span class="stat-val" style="color:#991b1b;">' + _esc(_fmtGearWeight(deadG) || '0 g') + '</span><span class="stat-lbl" style="color:#b91c1c;">Dead weight \u00b7 ' + deadCount + ' unused</span></div></div>'
+        : '') +
       '</div>' +
       '<div class="gear-wrap"><table class="gear">' + rows + '</table></div>';
   }
@@ -1384,7 +1401,7 @@
   // it goes, which is the second half of the same question. Accepts a payload or
   // `true` for "take it from the map's bridge" (see `_resolveLoadMap`).
   function buildGearPageHtml(gear, opts) {
-    var body = _gearPageBody(gear);
+    var body = _gearPageBody(gear, opts);
     var map = _resolveLoadMap(opts && opts.loadMap);
     return [
       '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',

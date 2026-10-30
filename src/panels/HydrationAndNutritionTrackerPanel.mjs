@@ -7360,7 +7360,10 @@ function _packOpenHtml() {
       // full panel"). Once the pack is confirmed the press simply confirms and
       // closes — there is nothing left to review.
       confirmTxt = planConfirmed
-        ? _t('panel.hydrationNutrition.mealsConfirmed', 'Hydration & nutrition confirmed \u2713')
+        // CONFIRMED is a STATE, not an action (user request: "in this case, we
+        // could just say 'update'"). The strip's button is the one control that
+        // can still change the record, so it names what pressing it does.
+        ? _t('panel.hydrationNutrition.confirmUpdate', 'Update')
         : (!confirmed
             ? _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm hydration & nutrition & review gear pack')
             : _t('panel.hydrationNutrition.mealsConfirm', 'Confirm hydration & nutrition'));
@@ -7372,7 +7375,7 @@ function _packOpenHtml() {
       // not change with the tab that happens to be open: an unconfirmed pack
       // states the SAME two jobs here as it does on Meals.
       confirmTxt = confirmed
-        ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
+        ? _t('panel.hydrationNutrition.confirmUpdate', 'Update')
         : _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm hydration & nutrition & review gear pack');
     }
     // Each tab's title describes ITS press: the Meals tab records the plan (it
@@ -9812,7 +9815,15 @@ function _packOpenHtml() {
           // this surface; while the pack is unreviewed it lands the reader on
           // the checklist that review belongs to instead of dropping them back
           // with the errand still owed.
-          if (!gearReviewed && typeof window.globalShowPanel === 'function') {
+          // A SECOND press only UPDATES the record: the review hand-off belongs
+          // to the first confirmation, and repeating it dropped a reader who had
+          // already confirmed into a gear modal they had not asked for (user
+          // request: "since the hydration was confirmed, we don't need to show
+          // next the gear pack modal"). `aria-pressed` is the button's own
+          // statement of the state before this press wrote the flag.
+          var wasConfirmedBefore = false;
+          try { wasConfirmedBefore = gearConfirmBtn.getAttribute('aria-pressed') === 'true'; } catch (_) { wasConfirmedBefore = false; }
+          if (!wasConfirmedBefore && !gearReviewed && typeof window.globalShowPanel === 'function') {
             try {
               if (window.globalShowPanel('gear-checklist', { tool: true })) return;
             } catch (_) { /* fall through to the plain close */ }
