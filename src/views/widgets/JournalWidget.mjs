@@ -10,7 +10,7 @@
  *   4. Purple (#a855f7)  — Adventure Crew & Morale
  *   5. Pink (#ec4899)    — Links, GPX & Photos
  *   6. Red (#ef4444)     — Story Narrative & Tags
- *   7. Orange (#f97316)  — Weather: Forecast vs Actual
+ *   7. Orange (#f97316)  — Weather: Forecast
  *   8. Amber (#f59e0b)   — Gear: Plan vs Actual Delta
  *   9. Green (#10b981)   — Hydration & Nutrition
  *   10. Slate            — Pitch & Camp Comfort (pitch plugin on)
@@ -81,7 +81,7 @@ var I18N_DICT = {
     sec4Title: 'Adventure Crew & Morale',
     sec5Title: 'Links, GPX & Photos',
     sec6Title: 'Story Narrative & Tags',
-    sec7Title: 'Weather: Forecast vs Actual',
+    sec7Title: 'Weather: Forecast',
     sec8Title: 'Gear: Plan vs Actual Delta',
     sec9Title: 'Hydration & Nutrition',
     sec10Title: 'Pitch & Camp Comfort',
@@ -131,7 +131,7 @@ var I18N_DICT = {
     sec4Title: 'Equipo y Compañeros',
     sec5Title: 'Enlaces, GPX y Fotos',
     sec6Title: 'Reflexiones y Etiquetas',
-    sec7Title: 'Clima: Pronóstico vs Real',
+    sec7Title: 'Clima: Pronóstico',
     sec8Title: 'Equipo: Diferencia de Peso',
     sec9Title: 'Hidratación y Nutrición',
     sec10Title: 'Campamento y Confort',
