@@ -338,8 +338,19 @@ function _sfwTripKm(rec, fallback) {
     return out;
   }
 
+  // ONE source of truth for "what did this trip score" (`js/trip-record.mjs`).
+  // The order is the module's, not this card's: a RECORDED number first (the
+  // archive entry's, `missionParams`, or the finish review), and a WEATHER-ONLY
+  // derivation only when the record states none — so this ring and Trip
+  // Details' Trip Insight cannot show two numbers for one trip.
   function _getScore(draft) {
     try {
+      if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.resolve === 'function') {
+        var r = window.TripRecord.resolve(draft, {
+          weatherScoreFn: (typeof window.atComputeWeatherScore === 'function') ? window.atComputeWeatherScore : null
+        });
+        return (r && r.score != null) ? r.score : null;
+      }
       if (typeof window !== 'undefined' && window.atComputeWeatherScore) {
         return window.atComputeWeatherScore(draft);
       }
@@ -1354,7 +1365,15 @@ function _sfwTripKm(rec, fallback) {
         // is already over (user report). Only a REAL score persisted on the
         // archived plan renders; otherwise the card is omitted and Trip
         // Stats carries the finished-trip recap.
-        var finalScore = _validScore(draft && draft.score);
+        // The recorded number, wherever the entry stored it — the same list the
+        // module owns, so a score under `missionParams` is not invisible here.
+        var _finalRecorded = null;
+        try {
+          _finalRecorded = (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.recordedScore === 'function')
+            ? window.TripRecord.recordedScore(draft)
+            : ((draft && typeof draft.score === 'number') ? draft.score : null);
+        } catch (_) { _finalRecorded = (draft && typeof draft.score === 'number') ? draft.score : null; }
+        var finalScore = _validScore(_finalRecorded);
         if (finalScore != null) scoreHtml = _buildScoreRingHtml(finalScore);
       } else {
         var sc = _getScore(draft);

@@ -763,8 +763,18 @@ function _jfScoreProps(mp, trip) {
   return merged;
 }
 
+// ONE source of truth for the DECISION (`js/trip-record.mjs`, loaded by the
+// shell). These two helpers are the widget's own entry points to it; the local
+// math below is only the early-boot fallback for a page where the bridge has
+// not landed yet, so a missing script degrades to the previous behaviour rather
+// than to a blank card.
 function _jfTripScore(mp) {
   mp = mp || {};
+  try {
+    if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.weatherScore === 'function') {
+      return window.TripRecord.weatherScore(mp);
+    }
+  } catch (_) { /* bridge absent or threw — fall through to the local math */ }
   try {
     // A SCORE NEEDS A FORECAST (user report: "the trip score seems to be always
     // 100"). `atComputeWeatherScore` answers 100 when it has no weather to
@@ -820,6 +830,14 @@ function _jfTripScore(mp) {
 // back to a derivation, but they must not invent one here.
 function _jfRecordedScore(trip) {
   if (!trip || typeof trip !== 'object') return null;
+  // The shape list is the module's (`js/trip-record.mjs`) — one owner for "where
+  // a recorded score may live", so this widget cannot start counting a field
+  // the other surfaces do not.
+  try {
+    if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.recordedScore === 'function') {
+      return window.TripRecord.recordedScore(trip);
+    }
+  } catch (_) { /* bridge absent — the bootstrap list below answers */ }
   var candidates = [trip.score, trip.recordedScore, trip.missionScore];
   if (trip.missionParams && typeof trip.missionParams === 'object') {
     candidates.push(trip.missionParams.score, trip.missionParams.tripScore);
@@ -834,6 +852,25 @@ function _jfRecordedScore(trip) {
     }
   }
   return null;
+}
+
+// The ONE order — record first, derivation last — asked of the module so every
+// surface answers it the same way. The local chain below is the bootstrap path.
+function _jfResolveScore(trip, mp) {
+  try {
+    if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.resolve === 'function') {
+      var r = window.TripRecord.resolve(trip, {
+        missionParams: mp,
+        weatherScoreFn: (typeof window.atComputeWeatherScore === 'function') ? window.atComputeWeatherScore : null
+      });
+      if (r && r.score != null) return r.score;
+      // A record-less, forecast-less trip is honestly unscored: say so rather
+      // than letting the fallback invent one.
+      return null;
+    }
+  } catch (_) { /* bridge absent — the bootstrap chain below answers */ }
+  var rec = _jfRecordedScore(trip);
+  return rec != null ? rec : _jfTripScore(_jfScoreProps(mp, trip));
 }
 
 function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
@@ -963,7 +1000,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     duration = days < 1 ? Math.round(days * 24) + 'h' : days + 'd';
   }
 
-  var score = _jfTripScore(_jfScoreProps(mp, trip));
+  var score = _jfResolveScore(trip, mp);
 
   // Archived weather snapshot + advisories (fall back to a light derivation
   // mirroring BriefingPanel so a bare trip still gets a weather card).
@@ -1170,24 +1207,36 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   // archived advisory list (logEntry.advisories — snapshot at finish) is
   // the preferred source; older entries fall back to the weather snapshot.
   if (_briefPluginOn('insights')) {
-    var _insScore = _jfRecordedScore(trip);
-    if (_insScore == null) _insScore = score;
+    var _insScore = _jfResolveScore(trip, mp);
     var _insBody = '';
     if (_insScore != null) {
       var _verdict = _insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions');
       _insBody += '<div class="jfd-row"><span class="jfd-lbl">🎯 Trip Score</span><span class="jfd-val">' + _insScore + '/100 · ' + _esc(_verdict) + '</span></div>';
     }
-    var _archAdv = (trip && Array.isArray(trip.advisories) && trip.advisories.length) ? trip.advisories : null;
-    var _serious = [];
-    if (_archAdv) {
-      for (var _aa = 0; _aa < _archAdv.length; _aa++) {
-        var _adA = _archAdv[_aa] || {};
-        if (_adA.severity === 'high' && (_adA.title || _adA.label)) _serious.push(_adA);
+    // "Which advisories are THIS trip's, and which are serious" has one owner
+    // too (`js/trip-record.mjs`): archived snapshot first, the live derivation
+    // as the fallback. A surface that re-implements that order is a surface
+    // that can disagree about it, which is how this card and the hero ended up
+    // describing different trips. The local branch is the bootstrap fallback.
+    var _hz = null;
+    try {
+      if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.hazards === 'function') {
+        _hz = window.TripRecord.hazards(trip, advisories);
       }
-    } else if (advisories) {
-      for (var _sa = 0; _sa < advisories.length; _sa++) {
-        var _ad = advisories[_sa] || {};
-        if (_ad.severity === 'high' && (_ad.title || _ad.label)) _serious.push(_ad);
+    } catch (_) { _hz = null; }
+    var _serious = _hz ? _hz.serious : [];
+    if (!_hz) {
+      var _archAdv = (trip && Array.isArray(trip.advisories) && trip.advisories.length) ? trip.advisories : null;
+      if (_archAdv) {
+        for (var _aa = 0; _aa < _archAdv.length; _aa++) {
+          var _adA = _archAdv[_aa] || {};
+          if (_adA.severity === 'high' && (_adA.title || _adA.label)) _serious.push(_adA);
+        }
+      } else if (advisories) {
+        for (var _sa = 0; _sa < advisories.length; _sa++) {
+          var _ad = advisories[_sa] || {};
+          if (_ad.severity === 'high' && (_ad.title || _ad.label)) _serious.push(_ad);
+        }
       }
     }
     if (_serious.length) {
@@ -2396,10 +2445,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   // The hero badge states the same number the insight card does, from the same
   // record first: a recorded score outranks a derivation here too, or the badge
   // and the card could disagree about one trip.
-  var _heroRec = isHistorical ? _jfRecordedScore(trip) : null;
-  var scoreVal = isHistorical
-    ? (_heroRec != null ? _heroRec : _jfTripScore(_jfScoreProps(mp, trip)))
-    : null;
+  var scoreVal = isHistorical ? _jfResolveScore(trip, mp) : null;
   // Is a trip still RUNNING? A live summary belongs to the trip the user is on,
   // so it must not offer to plan another underneath it (user request: "hide the
   // plan similar trip button if there is an active trip"). The state seam is

@@ -491,6 +491,12 @@
   <script type="module" src="/js/units.mjs"></script>
   <script type="module" src="/js/coords.mjs"></script>
   <script type="module" src="/js/camp-checklist.mjs"></script>
+  <!-- ONE source of truth for a trip's score + hazards (js/trip-record.mjs): the
+       summary, Trip Details, the journal and the PDF export all ASK it, so a
+       recorded number can never be outranked by a weather-only derivation on
+       one surface while another reads the record. Loaded before print-export,
+       whose report reads the same bridge. -->
+  <script type="module" src="/js/trip-record.mjs"></script>
   <script type="module" src="/js/print-export.mjs"></script>
   <script type="module" src="/js/kml.mjs"></script>
   <script type="module" src="/js/gpx.mjs"></script>

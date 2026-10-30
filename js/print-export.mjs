@@ -204,8 +204,21 @@
     m.ascent = (mission.ascent != null) ? mission.ascent
       : (mp.ascent != null) ? mp.ascent
       : (mp.stats && mp.stats.elevationGain);
-    m.score = (mission.score != null) ? mission.score
-      : (mp.briefing && mp.briefing.score && mp.briefing.score.value);
+    // ONE source of truth for the score (js/trip-record.mjs): the record first,
+    // then a weather-only derivation — the SAME order the screen used, so a PDF
+    // cannot print a number the summary on screen never showed. The local chain
+    // below is the bootstrap fallback for a page without the bridge.
+    var _trApi = (typeof window !== 'undefined') ? window.TripRecord : null;
+    var _trScore = null;
+    try {
+      if (_trApi && typeof _trApi.resolve === 'function') {
+        var _trRes = _trApi.resolve(mission, { missionParams: mp });
+        if (_trRes && _trRes.score != null) _trScore = _trRes.score;
+      }
+    } catch (_) { _trScore = null; }
+    m.score = (_trScore != null) ? _trScore
+      : ((mission.score != null) ? mission.score
+        : (mp.briefing && mp.briefing.score && mp.briefing.score.value));
     m.weight = mission.weight != null ? mission.weight
       : (mp.weight != null) ? mp.weight : '';
     m.ulTarget = mp.ulTarget || '';
