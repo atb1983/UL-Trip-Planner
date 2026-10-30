@@ -2319,10 +2319,40 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+/* THE PHOTO SCRIM, in layers rather than one ramp (user request: "make this a
+   bit pretty"). A single 0.35 → 0.95 gradient dimmed the whole picture evenly,
+   which is the worst of both worlds: the sky lost its colour while the headline
+   still fought whatever bright patch sat behind it, and the card's edge had no
+   softness against the panel.
+
+   Three jobs, three stops of ONE vertical gradient — clear through the middle
+   where the photo is the point, a top band so the image meets the border
+   gently, and a firm base under the copy (the title, the dates and the pills all
+   sit at the bottom of a 100px card). The radial at the base is a faint light
+   bloom rather than an accent wash: it reads as reflected light on any cover
+   image and stays neutral if the user's theme accent is not cyan.
+
+   `pointer-events:none` because this is decoration: without it the layer sat
+   above the card's own content in paint order and could eat a tap on the photo.
+   The text is z-index 2 and unaffected. */
 .drawer-hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(10, 15, 30, 0.95) 100%);
+  pointer-events: none;
+  background:
+    linear-gradient(180deg,
+      rgba(6, 10, 22, 0.55) 0%,
+      rgba(6, 10, 22, 0.12) 22%,
+      rgba(6, 10, 22, 0.10) 44%,
+      rgba(6, 10, 22, 0.62) 72%,
+      rgba(8, 13, 26, 0.96) 100%),
+    radial-gradient(120% 80% at 18% 112%,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0) 58%);
+  /* A slight desaturation and contrast lift on the photo itself, so text
+     contrast does not depend on which cover image a trip happens to carry. */
+  -webkit-backdrop-filter: saturate(0.92) contrast(1.04);
+  backdrop-filter: saturate(0.92) contrast(1.04);
 }
 
 .drawer-hero-text {
