@@ -7306,6 +7306,15 @@
     background: rgba(245, 158, 11, 0.16);
     border: 1px solid rgba(245, 158, 11, 0.4);
   }
+  /* The worn ROLE (user request: "worn should be blue"). A worn row keeps its
+     used/unused tag — that answers whether carrying it was worth it — and this
+     one says the weight is on the body rather than in the bag, so the two can
+     never be read as the same fact. */
+  .at-dw-audit-tag.is-worn {
+    color: #bfdbfe;
+    background: rgba(59, 130, 246, 0.18);
+    border: 1px solid rgba(59, 130, 246, 0.42);
+  }
   .at-dw-audit-cat {
     display: flex;
     align-items: center;

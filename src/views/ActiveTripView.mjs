@@ -16543,7 +16543,12 @@ function atShowArchivedPackReview(entry) {
   extra.sort(function (a, b) { return String(a).localeCompare(String(b)); });
   keys = keys.concat(extra);
 
-  var rows = '', unusedG = 0, unusedN = 0;
+  // THE SPLIT (user request: "split worn from carried in the archived pack audit
+  // modal"). A worn layer is ON the body, so folding it into the packed total
+  // overstates what the bag held — the same rule the Trip Details gear tab, the
+  // pack's own chips and the live audit already follow. Consumables stay in
+  // `carried`: food and water are in the bag.
+  var rows = '', unusedG = 0, unusedN = 0, carriedG = 0, wornG = 0, wornN = 0;
   for (var k = 0; k < keys.length; k++) {
     var catKey = keys[k];
     var list = byCat[catKey] || [];
@@ -16562,19 +16567,32 @@ function atShowArchivedPackReview(entry) {
       '</span></p>';
     for (var j = 0; j < list.length; j++) {
       var it = list[j];
-      if (it.unused) { unusedG += Number(it.g) || 0; unusedN++; }
-      rows += '<li class="at-dw-audit-row is-neutral">' +
+      var rowG = Number(it.g) || 0;
+      if (it.unused) { unusedG += rowG; unusedN++; }
+      if (it.worn) { wornG += rowG; wornN++; } else carriedG += rowG;
+      rows += '<li class="at-dw-audit-row is-neutral" data-pack-role="' + (it.worn ? 'worn' : 'carry') + '">' +
         '<span class="at-dw-audit-name">' + atFinishEsc(it.name) + '</span>' +
-        '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(atDwWeightLabel((Number(it.g) || 0) / 1000)) + '</span>' +
+        '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(atDwWeightLabel(rowG / 1000)) + '</span>' +
         (it.unused
           ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
           : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>') +
+        // The ROLE is its own fact and its own tag: a worn jacket can still be
+        // "used" or "never used", and those answer different questions (was it
+        // worth carrying / was it worth wearing). Blue, which is the worn colour
+        // this app already uses in the pack's role badges.
+        (it.worn
+          ? '<span class="at-dw-audit-tag is-worn">\uD83D\uDC55 ' + _atT('wrapHub.gear.packWorn', 'Worn') + '</span>'
+          : '') +
         '</li>';
     }
   }
   var body = '<div class="at-dw-audit">' +
     '<p class="at-dw-audit-lead">' +
       '<b>' + review.gear.length + '</b> ' + _atT('wrapHub.gear.packItems', 'items in the pack') +
+      ' \u00b7 <b>' + atFinishEsc(atDwWeightLabel(carriedG / 1000)) + '</b> ' + _atT('wrapHub.gear.packCarried', 'carried') +
+      (wornN
+        ? ' \u00b7 <b>' + atFinishEsc(atDwWeightLabel(wornG / 1000)) + '</b> ' + _atT('wrapHub.gear.packWornLbl', 'worn on body')
+        : '') +
       ' \u00b7 <b>' + unusedN + '</b> ' + _atT('wrapHub.gear.packNeverUsed', 'never used') +
       (unusedG > 0 ? ' \u00b7 <b>' + atFinishEsc(atDwWeightLabel(unusedG / 1000)) + '</b>' : '') +
     '</p>' +

@@ -15372,6 +15372,25 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
     && packBody.indexOf('Shelter') < packBody.indexOf('Cook &amp; Hydration'),
     'grouped in the checklist order (Clothing \u2192 Shelter \u2192 Cook & Hydration)');
   tester.assert(/1\.8 kg/.test(packBody), 'and the dead weight it carried');
+  // …and the WORN/CARRIED SPLIT (user request: "split worn from carried in the
+  // archived pack audit modal, matching the Trip Details gear tab"). A worn
+  // layer is on the body, so a single packed total overstates the bag.
+  const packRow = (name) => {
+    const parts = String(packBody).split('<li');
+    for (let i = 0; i < parts.length; i++) if (parts[i].indexOf(name) !== -1) return parts[i];
+    return '';
+  };
+  tester.assert(/data-pack-role="worn"/.test(packRow('Buff / Neck Gaiter')),
+    'the worn row is marked worn, not carried');
+  tester.assert(!/at-dw-audit-tag is-worn/.test(packRow('Water Filter')),
+    '…and a carried row is not');
+  tester.assert(/\uD83D\uDC55 Worn/.test(packRow('Buff / Neck Gaiter')),
+    '…with the worn tag beside its used/unused state, which is a different fact');
+  tester.assert(/carried/.test(packBody) && /worn on body/.test(packBody),
+    'the lead states both weights instead of one packed total');
+  tester.assert(!/[\d.]+ kg<\/b> carried \u00b7 <b>1\.8/.test(packBody),
+    '…and the worn grams are not folded into the carried figure');
+
   tester.assertEq(sbWindow.localStorage.getItem('td_active_trip_dead_weight_reviewed'), '1',
     'reviewing the pack record claims the audit');
 
