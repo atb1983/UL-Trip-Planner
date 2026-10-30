@@ -1439,8 +1439,18 @@ function _jfBuildGearTab(trip, mp) {
         name: _rr.name,
         category: _rr.cat,
         weight: _rr.g,
+        // The record's ROLE, not a worn boolean standing in for it: the pack has
+        // three states and folding them into two printed every consumable as
+        // "Carried" (user report: "it marks all as carried. which is not true.
+        // we have worn and consumables too").
+        _recRole: (_rr.role === 'worn' || _rr.role === 'consumable')
+          ? _rr.role : (_rr.worn ? 'worn' : 'carry'),
         _recUsed: _rr.unused === true ? false : (_rr.used !== false),
-        _recWorn: !!_rr.worn,
+        _recWorn: !!_rr.worn || _rr.role === 'worn',
+        // The item's OWN glyph, recorded at finish, so a meal reads 🥣 rather
+        // than the 🍳 its category uses (user report: "make sure the emojis are
+        // correct for the meals").
+        icon: _rr.ico || '',
         _fromRecord: true
       });
     }
@@ -1635,7 +1645,9 @@ function _jfBuildGearTab(trip, mp) {
       wt: wt,
       dead: isDead,
       used: it._fromRecord ? (it._recUsed === true) : !!(dk && usedKeys[dk]),
-      role: it._fromRecord ? (it._recWorn ? 'worn' : 'carry') : _gearRowRole(nm, it),
+      role: it._fromRecord
+        ? (it._recRole || (it._recWorn ? 'worn' : 'carry'))
+        : _gearRowRole(nm, it),
       catKey: catKey,
       rank: _gearRowCatRank(catKey),
       subRank: _gearRowSubRank(it),
