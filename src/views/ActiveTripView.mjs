@@ -84,6 +84,12 @@ var AT_ACTIVE_TRIP_KEYS = [
   AT_JOURNAL_NOTES_KEY,       // quick-add notes (split from the structured
                               // journal key — see AT_JOURNAL_NOTES_KEY docs)
   'td_active_trip_dead_weight_audit',
+  'td_trip_review_snapshot',  // the finished trip's review record (gear rows +
+                              // HNP plan/consumption) — see
+                              // atBuildTripReviewSnapshot. Written AFTER this
+                              // teardown at finish (same ordering as the
+                              // dead-weight audit), and listed here so a
+                              // DISCARD cannot leave a stale record behind.
   'active_mission_photo_url',
   'dest_location_coords',
   'dest_location_name',
@@ -9944,6 +9950,17 @@ function atWireWrapHub(canvas) {
       // read-only record is not an audit, and stamping it here is what made the
       // card say "Audited" without the user having reviewed anything.
       if (atTripIsFinished()) {
+        // THE PACK RECORD FIRST when the finish snapshot survived: it is the
+        // whole pack (every category, every item, used/unused, weights), which
+        // is what "audit the archived trip's pack" means. The names-only audit
+        // below stays as the fallback for a trip finished before it existed.
+        if (atShowArchivedPackReview()) {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
+          }
+          atHydrateWrapHub(canvas);
+          return;
+        }
         // THE ARCHIVED AUDIT FIRST (user request: "let the dead-weight audit
         // work against an archived trip's pack, not just the live one"). The
         // snapshot taken at finish is the record of what went unused, so it is
@@ -10264,6 +10281,10 @@ function atWireWrapHub(canvas) {
       // counter. Trip Details carries that trip's own days (water, calories,
       // food) and is read-only.
       if (atTripIsFinished()) {
+        // The trip's own plan and consumption log, from the finish snapshot —
+        // the live panel resolves its bucket from a draft the teardown removed,
+        // which is why it looked "reset".
+        if (atShowArchivedHnpReview()) { atHydrateWrapHub(canvas); return; }
         if (atOpenWrapSummaryDetails()) { atHydrateWrapHub(canvas); return; }
       }
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration-and-nutrition');
@@ -15861,6 +15882,10 @@ function globalFinishMission() {
   // missing facts (title falls back to activity/'Trip', stats are absent).
   atArchiveCompletedTrip(atReadRawTripDraft(), window.lastApiResult || null);
   var deadWeightAudit = atDeadWeightSnapshot();
+  // The trip's REVIEW RECORD, captured while the per-trip stores still describe
+  // THIS trip (they are removed by the teardown a few lines down). Written after
+  // the clear, like the dead-weight audit above, so the clear cannot delete it.
+  var tripReview = atBuildTripReviewSnapshot();
   // 2. Set the complete marker, then clear active-trip state. ORDER MATTERS:
   //    atSaveConfirmState() below dispatches `at:confirm-state-changed`
   //    SYNCHRONOUSLY, and the dashboard dialer/briefing listeners re-derive
@@ -15877,6 +15902,7 @@ function globalFinishMission() {
   tdTripConfirmState.tripState = 'complete';
   atClearActiveTripState(true);
   try { window.localStorage.setItem('td_active_trip_dead_weight_audit', JSON.stringify(deadWeightAudit)); } catch (_) {}
+  try { window.localStorage.setItem('td_trip_review_snapshot', JSON.stringify(tripReview)); } catch (_) {}
   atSaveConfirmState();
   // 3. Mark completed AFTER the teardown (is_mission_completed is part of
   //    AT_ACTIVE_TRIP_KEYS — set it last so it persists as the
@@ -16387,6 +16413,268 @@ function atTripIsFinished() {
 // belong to the NEXT trip, so re-deriving from them answered about a different
 // pack. This reader is that document and nothing else — the names the audit
 // recorded plus its kg total.
+/* ── THE FINISHED TRIP'S REVIEW RECORD ────────────────────────────────────────
+   WHY THE SUMMARY LOOKED "RESET" (user report: "when I open the hydration and
+   nutrition everything seems reset … same with the gear checklist … we are
+   losing some data that we are not able to reload in the summary").
+
+   Nothing was actually deleted on purpose — the teardown was right: the pack
+   checklist, the used/worn maps and the consumption log are PER-TRIP keys
+   (`AT_ACTIVE_TRIP_KEYS`), because the next trip must start unpacked. What was
+   missing is the OTHER half of a per-trip lifecycle: nothing wrote them into the
+   finished trip's record. So after the finish the summary opened panels that
+   read the LIVE keys — now empty — and the meal planner additionally resolved its
+   bucket from a draft that no longer existed, landing on the next trip's key.
+
+   This snapshot is that missing half. It is captured BEFORE the teardown (it
+   reads the live stores) and written AFTER it (the write must not be removed by
+   the clear), and it carries the two things the summary needs to review:
+     · gear  — every PACKED row with its category, weight, used and worn flags,
+               so the pack record is the real one, not a list of names;
+     · hnp   — the trip's own meal picks (through the meal store's key reader,
+               with the library's names/glyphs) and the day-keyed consumption
+               log, so "what did I plan / what did I log" survives.
+   One key, for the ONE trip the wrap-up is about. Trip History keeps its own
+   archive for older trips; this is the summary's record, and a new finish
+   overwrites it while a discard clears it. */
+function atArchivedTripReview() {
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('td_trip_review_snapshot');
+    if (!raw) return null;
+    var doc = JSON.parse(raw);
+    return (doc && typeof doc === 'object') ? doc : null;
+  } catch (_) { return null; }
+}
+
+/** The checklist's category order, from GearTaxonomy (the one owner of the
+ *  vocabulary) through its bridge, with the same literal fallback the Gear
+ *  Performance card uses for a pre-boot render. */
+function atGearCategoryOrder() {
+  try {
+    var tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+    if (tax && Array.isArray(tax.ORDER) && tax.ORDER.length) return tax.ORDER.slice();
+  } catch (_) {}
+  return ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+}
+
+/** The trip's HNP half of the review record. The PLAN is read through
+ *  `MealLibrary.surfaceTripKey` — the store's own rule for "which bucket does
+ *  this trip mean" — and the LOG through the consumption document, which is
+ *  day-keyed and therefore already the per-day history the review needs. */
+function atTripHnpSnapshot() {
+  var out = { meals: [], servings: 0, days: [], consumed: 0 };
+  try {
+    var M = (typeof window !== 'undefined' && window.MealLibrary) ? window.MealLibrary : null;
+    var key = (M && typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(atReadRawTripDraft() || {}) : null;
+    var sel = (M && key && typeof M.getSelection === 'function') ? (M.getSelection(key) || {}) : {};
+    var lib = (M && typeof M.listLibrary === 'function') ? (M.listLibrary() || []) : [];
+    var byId = {};
+    for (var i = 0; i < lib.length; i++) { if (lib[i] && lib[i].id) byId[lib[i].id] = lib[i]; }
+    for (var id in sel) {
+      if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+      var n = Number(sel[id]) || 0;
+      if (n <= 0) continue;
+      var meal = byId[id] || null;
+      out.meals.push({
+        name: String(meal ? ((meal.en && meal.en.name) || meal.name || id) : id),
+        icon: String((meal && meal.icon) || '\uD83C\uDF7D\uFE0F'),
+        servings: n
+      });
+      out.servings += n;
+    }
+  } catch (_) {}
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('td_hnp_consumption_state');
+    var doc = raw ? JSON.parse(raw) : null;
+    if (doc && typeof doc === 'object' && !Array.isArray(doc)) {
+      var dates = Object.keys(doc).sort();
+      for (var d = 0; d < dates.length; d++) {
+        var day = doc[dates[d]];
+        if (!day || typeof day !== 'object') continue;
+        var items = [];
+        for (var name in day) {
+          if (Object.prototype.hasOwnProperty.call(day, name) && day[name] === true) items.push(String(name));
+        }
+        if (!items.length) continue;
+        out.days.push({ date: String(dates[d]), items: items });
+        out.consumed += items.length;
+      }
+    }
+  } catch (_) {}
+  return out;
+}
+
+/** The finished trip's gear half, from the same packed/unused/worn seams the
+ *  live audit reads — captured while they still describe THIS trip. */
+function atTripGearSnapshot() {
+  var rows = [];
+  try {
+    var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+      ? window.lastApiResult.totalList : [];
+    var packed = _atPackedKeys();
+    var unused = _atUnusedKeySet();
+    var worn = _atWornKeys();
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i] || {};
+      var name = it.name || it.item || '';
+      if (!name || !_atPackedKeyHas(packed, name)) continue;
+      rows.push({
+        name: String(name),
+        cat: String(it.category || it.categoryType || 'Other'),
+        g: _atRowWeight(it),
+        unused: _atPackedKeyHas(unused, name),
+        worn: _atPackedKeyHas(worn, name)
+      });
+    }
+  } catch (_) {}
+  return rows;
+}
+
+function atBuildTripReviewSnapshot() {
+  var gear = atTripGearSnapshot();
+  var deadG = 0;
+  for (var i = 0; i < gear.length; i++) if (gear[i].unused) deadG += Number(gear[i].g) || 0;
+  return {
+    finishedAt: Date.now(),
+    gear: gear,
+    deadWeightKg: deadG / 1000,
+    hnp: atTripHnpSnapshot()
+  };
+}
+
+/** THE PACK RECORD, read-only: every item carried, grouped in the checklist's
+ *  own category order, each with its weight and whether it was ever used, plus
+ *  the category's dead weight. Toggles are deliberately absent — the trip is
+ *  logged, so "mark unused" here would edit history rather than a pack. */
+function atShowArchivedPackReview() {
+  var review = atArchivedTripReview();
+  if (!review || !Array.isArray(review.gear) || !review.gear.length) return false;
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var order = atGearCategoryOrder();
+  var byCat = {};
+  for (var i = 0; i < review.gear.length; i++) {
+    var r = review.gear[i] || {};
+    var cat = String(r.cat || 'Other');
+    if (!byCat[cat]) byCat[cat] = [];
+    byCat[cat].push(r);
+  }
+  var keys = [];
+  for (var o = 0; o < order.length; o++) if (byCat[order[o]]) keys.push(order[o]);
+  var extra = [];
+  for (var c in byCat) {
+    if (Object.prototype.hasOwnProperty.call(byCat, c) && keys.indexOf(c) === -1) extra.push(c);
+  }
+  extra.sort(function (a, b) { return String(a).localeCompare(String(b)); });
+  keys = keys.concat(extra);
+
+  var rows = '', unusedG = 0, unusedN = 0;
+  for (var k = 0; k < keys.length; k++) {
+    var catKey = keys[k];
+    var list = byCat[catKey] || [];
+    // Unused first: this is a review of regret, and the answer should not be
+    // buried alphabetically.
+    list.sort(function (a, b) {
+      if (!!b.unused !== !!a.unused) return b.unused ? 1 : -1;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    var catDead = 0;
+    for (var q = 0; q < list.length; q++) if (list[q].unused) catDead += Number(list[q].g) || 0;
+    rows += '<p class="at-dw-audit-cat">' +
+      '<span class="at-dw-audit-cat-name">' + atFinishEsc(catKey) + '</span>' +
+      '<span class="at-dw-audit-cat-meta">' + list.length +
+        (catDead > 0 ? ' \u00b7 \u2696\uFE0F ' + atFinishEsc(atDwWeightLabel(catDead / 1000)) : '') +
+      '</span></p>';
+    for (var j = 0; j < list.length; j++) {
+      var it = list[j];
+      if (it.unused) { unusedG += Number(it.g) || 0; unusedN++; }
+      rows += '<li class="at-dw-audit-row is-neutral">' +
+        '<span class="at-dw-audit-name">' + atFinishEsc(it.name) + '</span>' +
+        '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(atDwWeightLabel((Number(it.g) || 0) / 1000)) + '</span>' +
+        (it.unused
+          ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
+          : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>') +
+        '</li>';
+    }
+  }
+  var body = '<div class="at-dw-audit">' +
+    '<p class="at-dw-audit-lead">' +
+      '<b>' + review.gear.length + '</b> ' + _atT('wrapHub.gear.packItems', 'items in the pack') +
+      ' \u00b7 <b>' + unusedN + '</b> ' + _atT('wrapHub.gear.packNeverUsed', 'never used') +
+      (unusedG > 0 ? ' \u00b7 <b>' + atFinishEsc(atDwWeightLabel(unusedG / 1000)) + '</b>' : '') +
+    '</p>' +
+    '<p class="at-dw-audit-note">' +
+      _atT('wrapHub.gear.packNote', 'Recorded when you finished this trip — the pack is closed, so this is the review, not a re-pack.') +
+    '</p>' +
+    '<ul class="at-dw-audit-list">' + rows + '</ul>' +
+    '</div>';
+  window.globalShowSharedModal({
+    id: 'at-archived-pack',
+    icon: '\uD83C\uDF92',
+    title: _atT('wrapHub.gear.packTitle', 'Packed gear review'),
+    bodyHtml: body
+  });
+  return true;
+}
+
+/** THE HNP RECORD, read-only: the meals the trip planned and the day-by-day log
+ *  of what was consumed. This is the surface that answers the "reset" report —
+ *  the live planner has moved on to the next trip, but THIS trip's plan and log
+ *  are in the record. */
+function atShowArchivedHnpReview() {
+  var review = atArchivedTripReview();
+  var h = review && review.hnp;
+  if (!h || typeof h !== 'object') return false;
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var meals = '';
+  var list = Array.isArray(h.meals) ? h.meals : [];
+  for (var i = 0; i < list.length; i++) {
+    var m = list[i] || {};
+    meals += '<li class="at-dw-audit-row is-neutral">' +
+      '<span class="at-dw-audit-ico" aria-hidden="true">' + atFinishEsc(m.icon || '\uD83C\uDF7D\uFE0F') + '</span>' +
+      '<span class="at-dw-audit-name">' + atFinishEsc(m.name) + '</span>' +
+      '<span class="at-dw-audit-tag is-wt">\u00d7' + (Number(m.servings) || 0) + '</span>' +
+      '</li>';
+  }
+  var days = '';
+  var dlist = Array.isArray(h.days) ? h.days : [];
+  for (var d = 0; d < dlist.length; d++) {
+    var day = dlist[d] || {};
+    var items = Array.isArray(day.items) ? day.items : [];
+    days += '<li class="at-dw-audit-row is-neutral">' +
+      '<span class="at-dw-audit-name">' + atFinishEsc(day.date) + '</span>' +
+      '<span class="at-dw-audit-tag is-ok">' + items.length + '</span></li>';
+    if (items.length) {
+      var safeItems = [];
+      for (var si = 0; si < items.length; si++) safeItems.push(atFinishEsc(items[si]));
+      days += '<li class="at-dw-audit-sub">' + safeItems.join(' \u00b7 ') + '</li>';
+    }
+  }
+  var body = '<div class="at-dw-audit">' +
+    '<p class="at-dw-audit-lead">' +
+      '<b>' + (Number(h.servings) || 0) + '</b> ' + _atT('wrapHub.hnp.reviewPlanned', 'servings planned') +
+      ' \u00b7 <b>' + (Number(h.consumed) || 0) + '</b> ' + _atT('wrapHub.hnp.reviewLogged', 'items logged') +
+    '</p>' +
+    '<p class="at-dw-audit-note">' +
+      _atT('wrapHub.hnp.reviewNote', 'Recorded when you finished this trip — the live plan has moved on, so this is the trip\u2019s own data, not a reset.') +
+    '</p>' +
+    '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+      _atT('wrapHub.hnp.reviewMeals', 'Planned meals') + '</span></p>' +
+    (meals ? '<ul class="at-dw-audit-list">' + meals + '</ul>'
+      : '<p class="at-dw-audit-empty">' + _atT('wrapHub.hnp.reviewNoPlan', 'No meals were planned for this trip.') + '</p>') +
+    '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+      _atT('wrapHub.hnp.reviewDays', 'What was logged') + '</span></p>' +
+    (days ? '<ul class="at-dw-audit-list">' + days + '</ul>'
+      : '<p class="at-dw-audit-empty">' + _atT('wrapHub.hnp.reviewNoLog', 'Nothing was logged during this trip.') + '</p>') +
+    '</div>';
+  window.globalShowSharedModal({
+    id: 'at-archived-hnp',
+    icon: '\uD83C\uDF7D\uFE0F',
+    title: _atT('wrapHub.hnp.reviewTitle', 'Hydration & nutrition review'),
+    bodyHtml: body
+  });
+  return true;
+}
+
 function atArchivedDeadWeightAudit() {
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_active_trip_dead_weight_audit');
@@ -16411,7 +16699,12 @@ function atArchivedDeadWeightAudit() {
  *  here reads, stated once because the audit prints it in one line. */
 function atDwWeightLabel(kg) {
   var g = Math.round((Number(kg) || 0) * 1000);
-  if (g >= 1000) return (g / 1000).toFixed(g % 1000 === 0 ? 0 : 2) + ' kg';
+  if (g >= 1000) {
+    // Trailing zeros are trimmed, so 1800 g reads "1.8 kg" and 2000 g "2 kg"
+    // rather than "1.80 kg" / "2.00 kg".
+    var s = (g / 1000).toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    return s + ' kg';
+  }
   return g + ' g';
 }
 
