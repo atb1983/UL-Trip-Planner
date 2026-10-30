@@ -6588,13 +6588,16 @@ function globalArrangeActiveTripWidgets(layoutStep) {
 // demoted slots to their template position when leaving a focused step.
 var AT_FOCUS_TEMPLATE_ORDER = [
   // User request: Trip Prep is the highest-priority Focus widget.
-  'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
+  // User request (2026-10): the hourly Timeline is a FOCUS card while the trip
+  // is on trail — it sits beside the weather window it elaborates, not under
+  // Everything Else (see AT_STEP_FOCUS_SLOTS for the per-step rule).
+  'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
   'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
 ];
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
-  'slot-weather-timeline-at', 'slot-water-radar-at',
+  'slot-water-radar-at',
   'slot-lunar-at', 'slot-mission-tips-at'
 ];
 
@@ -6610,10 +6613,12 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // User request (2026-10): the hourly Timeline card is DETAIL, not the briefing
 // decision — the weather window is what says whether to go, and the timeline is
 // what you consult when you want the hour-by-hour. On the Brief (pre-trip) step
-// it therefore belongs in Everything Else with the other detail cards; the live
-// steps keep it in Everything Else too (they list it in
-// AT_STEP_SECONDARY_SLOTS), so no step promotes it to Focus any more. Its
-// template home is the secondary grid, which is where it now stays.
+// it therefore belongs in Everything Else with the other detail cards.
+// User request (2026-10, second): ON TRAIL is the opposite case and the reason
+// this is per-step rather than one rule — once the trip is running, the
+// hour-by-hour IS the decision (when to move, when the rain lands), so the live
+// steps promote it to Focus. Its template home moved with that: the Focus grid,
+// beside the weather window.
 var AT_STEP_FOCUS_SLOTS = {
   'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
@@ -6634,8 +6639,11 @@ var AT_STEP_FOCUS_SLOTS = {
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
   // widget, so it leaves the Focus grid here and is hidden by
   // AT_STEP_HIDDEN_SLOTS below.
-  'ontrail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-water-radar-at'],
-  'trail': ['slot-trip-dialer-at', 'slot-trip-route-at'],
+  // User request (2026-10): the hourly Timeline joins the live steps' Focus
+  // cards. On trail, "what is the next hour doing" is the decision the screen
+  // exists for, and it was the one weather card parked under Everything Else.
+  'ontrail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-timeline-at', 'slot-water-radar-at'],
+  'trail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-timeline-at'],
   // User request (2026-09): on the finished Summary step the Focus section
   // shows the trip's RECAP. User request (2026-10): that recap is the Trip
   // Summary card itself — `slot-journal-at` mounted with `mode:'summary'`,
@@ -6681,8 +6689,9 @@ function atSlotRequiredByStep(step, slotId) {
 // opens from the gear chip), while its template home is the Focus grid.
 var AT_STEP_SECONDARY_SLOTS = {
   // User request (2026-10): the Timeline card is Everything Else on the Brief
-  // step too (see AT_STEP_FOCUS_SLOTS). It leads this list because
-  // AT_SECONDARY_TEMPLATE_ORDER puts it first in the secondary grid.
+  // step (see AT_STEP_FOCUS_SLOTS). It is NOT listed here for the live steps
+  // any more: `ontrail` / `trail` keep it in Focus, and listing a slot in both
+  // tables is what the invariant below forbids.
   'weather': [
     'slot-weather-timeline-at',
     'slot-gearpack-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
@@ -6702,13 +6711,13 @@ var AT_STEP_SECONDARY_SLOTS = {
   ],
   'ontrail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
-    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
+    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-insights-at',
     'slot-score-at', 'slot-mission-tips-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-briefing-notes-at'
   ],
   'trail': [
     'slot-gearpack-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at',
-    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at',
+    'slot-hydration-at', 'slot-pitch-at', 'slot-weather-at', 'slot-insights-at',
     'slot-score-at', 'slot-mission-tips-at', 'slot-water-radar-at',
     'slot-lunar-at', 'slot-celestial-at', 'slot-briefing-notes-at'
   ],

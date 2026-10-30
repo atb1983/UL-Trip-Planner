@@ -10851,6 +10851,14 @@ tester.group('Group 33-D — only the step\u2019s Focus widgets open expanded; t
     'on-trail: not every template card stays in the Focus grid');
   assertFocusExpanded(tester, 'on-trail');
   assertSecMini(tester, 'on-trail');
+  // User request (2026-10): ON TRAIL the hourly Timeline is a FOCUS card. Once
+  // the trip is running the hour-by-hour IS the decision (when to move, when the
+  // rain lands), so it sits beside the weather window instead of under
+  // Everything Else — the one weather card that was parked there.
+  tester.assert(focusIds().indexOf('slot-weather-timeline-at') !== -1,
+    'on-trail: the hourly Timeline joins the Focus cards');
+  tester.assert(slotState('slot-weather-timeline-at') !== 'mini',
+    'on-trail: and it opens expanded, not as a one-line summary');
 
   // 2. A card that moves between the grids takes the NEW grid's state — the
   //    default is recomputed per step, never inherited from the last step.
@@ -10953,6 +10961,17 @@ tester.group('Group 33-E — every Focus slot of a step stays in the Focus grid'
     'the Brief (pre-trip) step does NOT keep the Timeline card in Focus');
   tester.assert((SECONDARY['weather'] || []).indexOf('slot-weather-timeline-at') !== -1,
     'the Brief step lists the Timeline card under Everything Else');
+
+  // …and the live steps are the opposite case (user request 2026-10): the
+  // Timeline is Focus there, and it must not ALSO be listed as secondary — a
+  // slot in both tables is decided by code order, which is the bug the invariant
+  // below exists to prevent.
+  tester.assert(FOCUS['ontrail'].indexOf('slot-weather-timeline-at') !== -1
+    && (SECONDARY['ontrail'] || []).indexOf('slot-weather-timeline-at') === -1,
+    'the on-trail step keeps the Timeline card in Focus, and only there');
+  tester.assert(FOCUS['trail'].indexOf('slot-weather-timeline-at') !== -1
+    && (SECONDARY['trail'] || []).indexOf('slot-weather-timeline-at') === -1,
+    'the Trail & Depart step keeps it in Focus too, and only there');
 
   // 1. DATA INVARIANT — one owner per judgement. A step cannot both keep a
   //    slot in Focus and demote it to Everything Else; which table won was
