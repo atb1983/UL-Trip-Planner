@@ -3423,12 +3423,37 @@ function _jfToDaysNumber(v) {
 // asked about.
 function _jfHydrationPayload(trip) {
   if (typeof window === 'undefined') return null;
-  var calc = window.HydrationScenarioCalculator;
-  if (!calc || typeof calc.calculate !== 'function' || typeof calc.tripDraftScenario !== 'function') return null;
-  var scen = null;
-  try { scen = calc.calculate(calc.tripDraftScenario(trip || {})); } catch (_) { return null; }
+  // THE FINISHED TRIP'S OWN RECORD FIRST (user report: the export PDF must carry
+  // the trip's meals and its hydration & nutrition data). Both seams below are
+  // keyed by the CURRENT trip, so on an archived one they answered with the next
+  // trip's plan — or nothing — and the printed page either lost the section or
+  // described a different trip. `trip.review.hnp` is what the finish path
+  // captured from these same seams, while they still described THIS trip.
+  var rec = (trip && trip.review && trip.review.hnp && typeof trip.review.hnp === 'object')
+    ? trip.review.hnp : null;
+  var scen = (rec && rec.scenario && typeof rec.scenario === 'object' && !rec.scenario.warning)
+    ? rec.scenario : null;
+  if (!scen) {
+    var calc = window.HydrationScenarioCalculator;
+    if (!calc || typeof calc.calculate !== 'function' || typeof calc.tripDraftScenario !== 'function') return null;
+    try { scen = calc.calculate(calc.tripDraftScenario(trip || {})); } catch (_) { return null; }
+  }
   if (!scen || scen.warning) return null;
   var meals = [];
+  if (rec && Array.isArray(rec.meals) && rec.meals.length) {
+    for (var rr = 0; rr < rec.meals.length; rr++) {
+      var rm = rec.meals[rr] || {};
+      if (!rm.name) continue;
+      meals.push({
+        name: String(rm.name),
+        servings: Number(rm.servings) || 1,
+        kcal: Number(rm.kcal) || 0,
+        grams: Number(rm.grams) || 0,
+        icon: String(rm.icon || '')
+      });
+    }
+    return { scenario: scen, meals: meals };
+  }
   var M = window.MealLibrary;
   if (M && typeof M.surfaceTripKey === 'function' && typeof M.getSelection === 'function'
       && typeof M.listLibrary === 'function') {
