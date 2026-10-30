@@ -1792,10 +1792,67 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   })();
 
+  // ── THE FINISH RECORD FIRST (user report: "when I open the hydration and
+  // nutrition everything seems reset — I cannot review the trip's data").
+  // Both stores below are keyed by the CURRENT planner trip. A finished trip
+  // has already been torn down (the next trip owns the bucket), so reading them
+  // here answered with the next trip's empty plan — the data looked reset when
+  // it was simply no longer in the bucket this surface was asking. The record
+  // the finish path writes onto the entry (`trip.review.hnp`) is THIS trip's
+  // plan and log, so it wins, exactly as `trip.review.gear` does for the pack.
+  var _recHnp = (trip && trip.review && trip.review.hnp && typeof trip.review.hnp === 'object')
+    ? trip.review.hnp : null;
+  var _recMeals = (_recHnp && Array.isArray(_recHnp.meals)) ? _recHnp.meals : [];
+  var _recDays = (_recHnp && Array.isArray(_recHnp.days)) ? _recHnp.days : [];
+  var fromRecord = !!(_recMeals.length || _recDays.length);
+  // What the record says was logged on the day this tab is showing. A record
+  // whose dates this surface cannot resolve gets the whole trip's log instead of
+  // nothing — for a finished trip that is the true answer, and an empty card
+  // would be the same lie the live read was telling.
+  var _recDayItems = [];
+  if (fromRecord) {
+    for (var _rd = 0; _rd < _recDays.length; _rd++) {
+      var _rdRow = _recDays[_rd] || {};
+      if (String(_rdRow.date || '') !== String(hnpDateIso || '')) continue;
+      _recDayItems = Array.isArray(_rdRow.items) ? _rdRow.items.slice() : [];
+      break;
+    }
+    if (!_recDayItems.length) {
+      for (var _rd2 = 0; _rd2 < _recDays.length; _rd2++) {
+        var _it2 = (_recDays[_rd2] || {}).items;
+        if (Array.isArray(_it2)) _recDayItems = _recDayItems.concat(_it2);
+      }
+    }
+  }
+
   var mealRows = '';
   var mealStore = (typeof window !== 'undefined' && window.MealLibrary) ? window.MealLibrary : null;
   var consumeStore = (typeof window !== 'undefined' && window.hnpConsumptionStore) ? window.hnpConsumptionStore : null;
-  if (mealStore && typeof mealStore.getSelection === 'function' && typeof mealStore.listLibrary === 'function' && consumeStore) {
+  if (fromRecord && _recMeals.length) {
+    // The record's own picks. "Consumed" is answered from the record's log by
+    // name (that is how the store keys it too), so a meal the trip never logged
+    // reads as not consumed — not as unknown, and never as today's state.
+    var _recItems = '';
+    var _recDone = 0;
+    for (var _rm = 0; _rm < _recMeals.length; _rm++) {
+      var _rMeal = _recMeals[_rm] || {};
+      var _rName = String(_rMeal.name || '');
+      if (!_rName) continue;
+      var _rAte = _recDayItems.indexOf(_rName) !== -1;
+      if (_rAte) _recDone++;
+      _recItems += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_rMeal.icon || '\uD83C\uDF7D\uFE0F') + ' ' + _esc(_rName) +
+        (Number(_rMeal.servings) > 1 ? ' <span class="jfd-chip">× ' + _esc(String(Number(_rMeal.servings))) + '</span>' : '') +
+        '</span><span class="jfd-val">' + _esc(_rAte
+          ? _jfT('widget.journal.hnp.mealConsumed', 'Consumed')
+          : _jfT('widget.journal.hnp.mealNotConsumed', 'Not consumed')) + '</span></div>';
+    }
+    if (_recItems) {
+      mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' +
+        _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span><span class="jfd-chip">' +
+        _recDone + ' / ' + _recMeals.length + '</span></div>' + _recItems + '</div>';
+    }
+  }
+  if (!fromRecord && mealStore && typeof mealStore.getSelection === 'function' && typeof mealStore.listLibrary === 'function' && consumeStore) {
     var tripKey = '';
     try { tripKey = mealStore.surfaceTripKey ? mealStore.surfaceTripKey(mp || trip || {}) : ''; } catch (_) { tripKey = ''; }
     if (!tripKey) {
@@ -1842,7 +1899,9 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
   // while the trip still has a plan (user report: "meals seem to be missing").
   // The payload reads through the store's own `surfaceTripKey` rule, so it is
   // the same bucket when the bucket exists and a real answer when it does not.
-  if (!mealRows && _hnpMeals.length) {
+  // NOT for a recorded trip: the payload reads the live bucket, which is exactly
+  // the bucket that made this tab look reset.
+  if (!mealRows && !fromRecord && _hnpMeals.length) {
     var _pState = {};
     try {
       var _pConsume = (typeof window !== 'undefined' && window.hnpConsumptionStore) ? window.hnpConsumptionStore : null;
@@ -1894,7 +1953,9 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
         _shopList.push(_line);
       }
     }
-    if (_shopList.length) {
+    // NOT for a finished trip: nobody is going shopping for it, and its picks
+    // are the record's, which carry no ingredient lines to derive one from.
+    if (_shopList.length && !fromRecord) {
       var _shopItems = '';
       for (var _sq = 0; _sq < _shopList.length && _sq < 8; _sq++) {
         _shopItems += '<div class="jfd-row"><span class="jfd-lbl">🛒 ' + _esc(_shopList[_sq]) + '</span></div>';
@@ -1911,7 +1972,27 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
   var _consumeHtml = '';
   try {
     var _C = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
-    if (_C) {
+    if (fromRecord) {
+      // THE RECORD'S LOG, not the store's: a finished trip's day log is in the
+      // entry, so the card can never show today's (empty) consumption over a
+      // trip that logged meals.
+      var _rRows = '';
+      for (var _rn = 0; _rn < _recDayItems.length && _rn < 10; _rn++) {
+        var _rname = String(_recDayItems[_rn]);
+        var _rico = /water/i.test(_rname) ? '💧' : (/tab|electro/i.test(_rname) ? '🧂' : '🍽️');
+        _rRows += '<div class="jfd-row"><span class="jfd-lbl">' + _rico + ' ' + _esc(_rname) +
+          '</span><span class="jfd-val">✓</span></div>';
+      }
+      if (_recDayItems.length || _recDays.length) {
+        _consumeHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">✅ ' +
+          _esc(_jfT('widget.journal.hnp.consumption', 'Consumption')) + '</span><span class="jfd-chip">' +
+          _recDayItems.length + ' ' + _esc(_jfT('widget.journal.hnp.loggedToday', 'logged today')) +
+          '</span></div>' + (_rRows ||
+          '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.nothingLogged', 'Nothing logged for this day.')) + '</div>') +
+          '<div class="jfd-row"><span class="jfd-lbl">📅 ' + _esc(_jfT('widget.journal.hnp.daysLogged', 'Days logged')) +
+          '</span><span class="jfd-val">' + _recDays.length + '</span></div></div>';
+      }
+    } else if (_C) {
       var _dayState = hnpDateIso ? (_C.getConsumption(hnpDateIso) || {}) : {};
       var _consumedNames = [];
       for (var _ck in _dayState) {
@@ -1952,6 +2033,13 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
   }
 
   var html = '';
+  if (fromRecord) {
+    // Say where these rows came from — the same honesty the pack tab's source
+    // line carries, so a record never reads as a live plan.
+    html += '<div class="jfd-gear-src">' +
+      _esc(_jfT('widget.journal.hnp.fromRecord', 'Recorded when you finished this trip — the live plan has moved on.')) +
+      '</div>';
+  }
   if (hasData) {
     html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">💧 ' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>';
     html += '<div class="jfd-row"><span class="jfd-lbl">💧 ' + _esc(_jfT('widget.journal.hnp.water', 'Water')) + '</span><span class="jfd-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>';
