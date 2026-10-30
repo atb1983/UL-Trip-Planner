@@ -593,8 +593,8 @@ tester.group('the simulator still states what the trip would carry', (t) => {
   const slot = mkSlot();
   api.mount(slot);
   const html = String(slot.innerHTML);
-  t.assert(html.indexOf('Carried with the pack') !== -1,
-    'the simulator card keeps the consumables section');
+  t.assert(html.indexOf('Hydration &amp; essentials') !== -1,
+    'the simulator card keeps the consumables section (renamed: hydration + essentials)');
   ['Water Carry', 'Electrolyte Tabs', 'Pet Water', 'Pet Food'].forEach((name) => {
     t.assert(html.indexOf('>' + name + '<') !== -1, 'and lists ' + name);
   });
@@ -872,7 +872,7 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'the panel opens with a tinted hero banner');
   t.assert(body.indexOf('class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg"') !== -1,
     'the hero tile carries the hydration plugin SVG, like the closet hero');
-  t.assert(body.indexOf('hnp-hero-title">Hydration &amp; Nutrition<') !== -1,
+  t.assert(body.indexOf('hnp-hero-title">Hydration &amp; Nutrition Planner<') !== -1,
     'the hero states the panel title');
   t.assert(body.indexOf('What this trip needs') === -1,
     'the separate targets card is gone — the numbers live in the hero');
@@ -884,11 +884,11 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     'each body card carries its layout modifier');
   t.assert(/class="hnp-hero-stats">[\s\S]*class="hnp-hero-stat"/.test(body),
     'the four targets render as hero pills');
-  // The pills are the PLAN's recommendation, and the group says so once (user
-  // request: "we need to have some prefix saying Recommendation") — above the
-  // numbers, so no pill has to repeat it.
-  t.assert(/class="hnp-hero-stats-label">Recommendation<\/div>[\s\S]{0,80}class="hnp-hero-stats"/.test(body),
-    'and the group is captioned as the recommendation it is (got '
+  // The label and the basis caption are GONE (user request: "remove duplicated
+  // info … reduce the number of lines"): "Recommendation" was a second title
+  // over four self-labelled pills, and the caption restated the sub-line.
+  t.assert(body.indexOf('hnp-hero-stats-label') === -1 && body.indexOf('hnp-hero-totals-caption') === -1,
+    'and no second title/caption sits over the pills (got '
       + (body.match(/hnp-hero-stats-label[^]{0,80}/) || ['none'])[0] + ')');
   t.assert(typeof slot.__hnpCleanup === 'function', 'and the panel leaves a cleanup seam');
   t.assert(win.HydrationAndNutritionTrackerPanel === api, 'mount and getContent come from the same published panel');
@@ -2021,8 +2021,13 @@ tester.group('the plan row states the count and never jumps tabs', (t) => {
     'the row states how many lines it still needs in its accessible name');
   t.assert(html.indexOf('hnp-idea-pantry') === -1,
     'and carries no chip for it — the count is not a pill on the row');
-  t.assert(html.indexOf('data-hnp-shop-jump') === -1 && html.indexOf('Open the shopping list') === -1,
-    'and offers no jump control into the Shopping tab');
+  t.assert(html.indexOf('data-hnp-shop-jump') === -1,
+    'and the retired row-jump attribute stays retired');
+  // The 🛒 that marks "ingredients to buy" is a DOOR now (user request:
+  // "tapping here should open the shopping list tab").
+  t.assert(html.indexOf('data-hnp-open-shop="1"') !== -1,
+    'while the row’s cart opens the Shopping tab (got '
+      + (html.match(/data-hnp-open-shop[^>]{0,20}/) || ['none'])[0] + ')');
 
   // The seam is retired in the SOURCE, not only in this fixture: the chip's
   // handler and the guard that kept the facts-line press off it are both gone,
@@ -4055,7 +4060,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     };
 
     const auto = mkStrip({ mode: 'AUTO', total: 3, present: 3, packed: 1, added: true });
-    t.assert(auto.section.indexOf('Carried with the pack') !== -1, 'the section paints on the picks card');
+    t.assert(auto.section.indexOf('Hydration &amp; essentials') !== -1, 'the section paints on the picks card');
     t.assert(auto.section.indexOf('Water Carry') !== -1
       && auto.section.indexOf('Electrolyte Tabs') !== -1,
       'naming the rows the plan derives, one row each in the meal rows\u2019 frame (got ' + auto.section.slice(0, 500) + ')');
@@ -4231,7 +4236,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert((html.match(/class="hnp-sec-head"/g) || []).length === 2,
       'each section has the same head anatomy (label + count)');
     t.assert(html.indexOf('hnp-sec-label">Meals') !== -1
-      && html.indexOf('hnp-sec-label">Carried with the pack') !== -1,
+      && html.indexOf('hnp-sec-label">Hydration &amp; essentials') !== -1,
       'and each head says which rows follow it');
     // The rows themselves: same frame, same icon · name · acts order.
     const pickAt = html.indexOf('class="hnp-row hnp-row--pick');
@@ -4769,10 +4774,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // auto and manual mode etc."). The sandbox plans meals and nutrition; the
     // pack — its rows, its switch, its toggles — is what a real trip carries, so
     // none of it is on this surface, in either mode.
+    // …but the ROWS are shown (user request: "this should be shown in the
+    // dashboard mode as well (without the add to pack or in pack buttons)").
     const dash = mount('MANUAL', 'dashboard');
-    t.assert(dash.html.indexOf('data-hnp-sec="pack"') === -1 && dash.html.indexOf('Carried with the pack') === -1
-      && dash.html.indexOf('What this trip carries') === -1,
-      'the dashboard paints no carried section (got '
+    t.assert(dash.html.indexOf('data-hnp-sec="pack"') !== -1,
+      'the dashboard paints the carried section, read-only (got '
         + (dash.html.match(/data-hnp-sec="pack"/) || ['none'])[0] + ')');
     t.assert(/class="hnp-plan-bar-mode"/.test(dash.html) === false && dash.html.indexOf('data-hnp-pack-mode') === -1,
       'and no pack-sync switch beside the plan bar');
@@ -4790,8 +4796,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(dashPicked.html.indexOf('data-hnp-inc="oat"') !== -1,
       'while its servings steppers stay (they are the plan\u2019s, not the pack\u2019s)');
     const dashAuto = mount('AUTO', 'dashboard');
-    t.assert(dashAuto.html.indexOf('data-hnp-sec="pack"') === -1 && dashAuto.html.indexOf('data-hnp-pack-mode') === -1,
-      'AUTO states no pack either: the mode is the pack\u2019s, and the pack is not here');
+    t.assert(dashAuto.html.indexOf('data-hnp-sec="pack"') !== -1 && dashAuto.html.indexOf('data-hnp-pack-mode') === -1,
+      'AUTO states the same rows read-only: the switch is the pack\u2019s, and the pack is not here');
 
     // The TRIP still has all of it: the section, the switch, the rows\u2019
     // controls. Hiding is a surface rule, not a removal.
@@ -5535,12 +5541,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(html.indexOf('data-hnp-export-list="1"') !== -1 &&
       html.indexOf('data-hnp-shop-import') === -1,
       'the list keeps its export on its own menu, and import is gone entirely');
-    // PRINT is gone from the shopping surface (user request). It used to be the
-    // hero's face button; removing the button must not leave a face anywhere,
-    // so no surface may still render it — the trip's own print sheet is a
-    // different control and stays where it is.
-    t.assert(html.indexOf('data-hnp-export-list-pdf') === -1,
-      'no shopping surface renders the print-shopping-list control any more');
+    // PRINT is back on the list's ⋯ (user report: "here we are missing the print
+    // shopping list") — still NOT on the hero's face, and still distinct from
+    // the trip's own print sheet.
+    t.assert(html.indexOf('data-hnp-export-list-pdf="1"') !== -1,
+      'the list\u2019s own \u22ef carries its print again');
     t.assert(html.indexOf('data-hnp-print-trip') === -1,
       'and the trip print sheet is not mistakable for it');
     // No "(CSV)" suffix (user request: "do not say export CSV as it is always
@@ -6296,7 +6301,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(printed.indexOf('Meals carried') !== -1 && printed.indexOf('Print curry') !== -1
       && printed.indexOf('2 × servings') !== -1,
       'it lists the picked meals with their servings');
-    t.assert(printed.indexOf('Carried with the pack') !== -1
+    t.assert(printed.indexOf('Hydration &amp; essentials') !== -1
       && printed.indexOf('Water Carry 1.0L') !== -1
       && printed.indexOf('Electrolyte Tabs x2') !== -1
       && printed.indexOf('Pet Water 0.6L') !== -1,
@@ -6914,6 +6919,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         globalShowToast(msg, sub) { toasts.push([msg, sub]); },
         globalFinishPacking() { calls.push('confirm'); },
         globalConfirmMeals() { calls.push('confirmMeals'); },
+        // The two half of the plan confirm's HAND-OFF: the checklist the review
+        // belongs to, and the sheet's own close when there is nothing left owed.
+        globalShowPanel(id) { calls.push('panel:' + id); return true; },
+        globalRightInspector: { close() { calls.push('close'); } },
       };
       if (opts.mode !== null) bridges.globalShellMode = { currentMode: opts.mode || 'deployed' };
       if (opts.noBridge !== true) bridges.gearPackChecklistProgress = gear.seam;
@@ -6959,8 +6968,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // The CTA carries NO counts (user request: remove the duplication) — the
     // state line above states the pair, and the two tick buttons wear the same
     // numbers on their own faces.
-    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Records your meal and water plan[^"]*"[^>]*>[^]*?Confirm hydration &amp; nutrition<\/button>/.test(at.html),
-      'and on the Meals tab the confirm names the meals it also closes, without repeating the counts (got '
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Records your meal and water plan[^"]*"[^>]*>[^]*?Confirm hydration &amp; nutrition &amp; review gear pack<\/button>/.test(at.html),
+      'and on the Meals tab the confirm names BOTH closes when the gear pack is still unreviewed (got '
         + (at.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 260) + ')');
     t.assert(at.html.indexOf('(0/18)') === -1,
       'no packed/total pair survives in the CTA (the status line and the badges state it)');
@@ -7000,10 +7009,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the Meals tab confirms through the plan\u2019s own seam (globalConfirmMeals)');
     t.assert(at.calls.indexOf('confirm') === -1,
       'and never through the pack\u2019s — the gear review stays owed (calls: ' + JSON.stringify(at.calls) + ')');
+    t.assert(at.calls.indexOf('panel:gear-checklist') !== -1,
+      'so the press lands on the gear checklist that review belongs to (calls: ' + JSON.stringify(at.calls) + ')');
+    t.assert(at.calls.indexOf('close') === -1,
+      'instead of only closing the sheet and leaving the errand owed');
     // The other two tabs keep the pack press — their button is labelled for it.
     const panelSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
-    t.assert(/\(_activeTab \|\| 'plan'\) === 'plan'\) \{\n          if \(typeof window\.globalConfirmMeals === 'function'\)/.test(panelSrc),
-      'the panel branches on the Meals tab, so Shopping and Log still confirm the pack');
+    t.assert(/\(_activeTab \|\| 'plan'\) === 'plan'\) \{[\s\S]{0,900}?window\.globalConfirmMeals\(\)/.test(panelSrc)
+      && /window\.globalShowPanel\('gear-checklist', \{ tool: true \}\)/.test(panelSrc),
+      'the panel branches on the Meals tab (confirming the plan, then handing an unreviewed pack over), so Shopping and Log still confirm the pack');
 
     // 5. A packed pack can be unpacked, and a confirmed one says so.
     // The pick is already ON the list here (`hasRows`), so nothing is pending and
@@ -7021,6 +7035,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     clickAttr(done.slot, '[data-hnp-gear-unpack-all]', 'data-hnp-gear-unpack-all', '');
     t.assert(done.calls.indexOf('unpackAll') !== -1,
       'Unpack All calls the pack\u2019s `unpackAll` seam (one list, both directions)');
+    // A CONFIRMED pack leaves nothing to review, so the same press just closes
+    // the planner (user request: "if gear pack was confirmed … it should close
+    // the full panel").
+    clickAttr(done.slot, '[data-hnp-gear-confirm]', 'data-hnp-gear-confirm', '');
+    t.assert(done.calls.indexOf('close') !== -1 && done.calls.indexOf('panel:gear-checklist') === -1,
+      'and a confirmed pack closes the sheet without a second stop (calls: ' + JSON.stringify(done.calls) + ')');
 
     // 5b. The CTA states the TAB's own confirmation (user request: "show the
     //     confirmed state in the CTA per tab so Meals reads as confirmed
@@ -7181,16 +7201,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + consume.slice(-140) + ')');
     // The plan hero's caption is a label plus its basis again — one 50-character
     // line had stopped reading as a caption.
-    t.assert(plan.includes('hnp-hero-stats-label">Recommendation</div>')
-      && plan.includes('hnp-hero-totals-caption">Trip totals'),
-      'the recommendation caption is a label with its basis under it');
+    t.assert(!plan.includes('hnp-hero-stats-label')
+      && !plan.includes('hnp-hero-totals-caption'),
+      'the recommendation pills need no second title or caption');
     // The shop hero's ONE door is its ⋯ — print was removed (user request) and
     // the CSV export rides in that menu, where the card's own ⋯ went.
     const shopMenuAt = shop.indexOf('data-hnp-more-list');
-    t.assert(shop.includes('data-hnp-export-list-pdf') === false
-      && shopMenuAt !== -1 && shop.slice(shopMenuAt).indexOf('data-hnp-export-list="1"') !== -1
-      && shop.slice(0, shopMenuAt).indexOf('data-hnp-export-list="1"') === -1,
-      'the Shopping hero keeps its CSV export behind its ⋯ and offers no print button');
+    t.assert(shopMenuAt !== -1 && shop.slice(shopMenuAt).indexOf('data-hnp-export-list="1"') !== -1
+      && shop.slice(0, shopMenuAt).indexOf('data-hnp-export-list="1"') === -1
+      && shop.slice(shopMenuAt).indexOf('data-hnp-export-list-pdf="1"') !== -1,
+      'the Shopping hero keeps its CSV export and its print behind its ⋯');
     // The actions cluster must CLOSE. This chain was cut short once (a removed
     // button left a bare `''` behind, so ASI ended the statement at the empty
     // string): the hero came back with `hnp-hero-actions` unclosed and the

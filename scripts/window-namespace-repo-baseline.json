@@ -1038,7 +1038,8 @@
       "HistoryPanel"
     ],
     "src/panels/HydrationAndNutritionTrackerPanel.mjs": [
-      "HydrationAndNutritionTrackerPanel"
+      "HydrationAndNutritionTrackerPanel",
+      "hnpPrintTripReport"
     ],
     "src/panels/InspirationConfigPanel.mjs": [
       "InspirationConfigPanel"
