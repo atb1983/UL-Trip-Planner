@@ -1265,7 +1265,20 @@ function packSceneHtml(m, state) {
       'style="top:' + b.y + 'px;height:' + b.h + 'px;color:' + col + '" aria-hidden="true">' +
       '<span class="glmpack-band-h" style="--glm-cap-z:' + topZ.toFixed(1) + 'px">' +
       _esc(zoneLabel(b.zone).toUpperCase()) +
-      ' <b>' + _esc(fmtKg(kg)) + '</b> <i>' + pct + '%</i></span></div>';
+      ' <b>' + _esc(fmtKg(kg)) + '</b> <i>' + pct + '%</i>' +
+      /* A BAND THAT NEEDED MORE THAN ITS SHARE SAYS SO (audit follow-up: "a zone
+         with many items still grows the bag without a ceiling"). The bag still
+         grows — that is the honest fix, and drawing gear outside it was the old
+         bug — but a band that had to push the bag taller is a fact the reader
+         can act on, so it states it here instead of only being inferable from a
+         tall stage. */
+      (b.overflow
+        ? ' <span class="glmpack-band-more" title="' +
+          _esc(_t('widget.gearPack.loadmap.bandMoreTitle',
+            'This zone needs more room than its share of the bag — the bag grew to fit it')) + '">' +
+          _esc(_t('widget.gearPack.loadmap.bandMore', 'tight')) + '</span>'
+        : '') +
+      '</span></div>';
 
     /* The items \u2014 one per row, every row, none clipped. */
     placed.forEach(function (p) {
@@ -1502,6 +1515,23 @@ function subHtml(m) {
         _esc(zoneLabel(m.cogZone)) + '</b> <span class="glm-cog-kg">(' +
         _esc(fmtKg(kgOfZone(m, m.cogZone))) + ')</span></span>';
     }
+    /* …and the ADVICE the measurement owes (audit follow-up: "the load centre
+       attributes but never advises"). It stays guidance: which WAY the mass is
+       off the band, and the one move that would centre it — never a pass/fail,
+       because the app has no torso to judge against. `cog` is a percentage DOWN
+       from the top, so a reading above the band's bottom is mass sitting too
+       low. */
+    var cogAdvice = '';
+    if (m.cog > COG_AIM.bottom) {
+      cogAdvice = _t('widget.gearPack.loadmap.cogAdviceLow',
+        'lower than the aim band — moving {zone} up would centre it',
+        { zone: zoneLabel(m.cogZone || 'base') });
+    } else if (m.cog < COG_AIM.top) {
+      cogAdvice = _t('widget.gearPack.loadmap.cogAdviceHigh',
+        'higher than the aim band — moving {zone} down would centre it',
+        { zone: zoneLabel(m.cogZone || 'crown') });
+    }
+    if (cogAdvice) out += ' <span class="glm-cog-advice">' + _esc(cogAdvice) + '</span>';
     out += '</span>';
   }
   /* The on-the-move tier, measured, with no invented target. */
@@ -2823,6 +2853,13 @@ function loadMapStylesCss() {
       'transform:translateZ(var(--glm-cap-z, 0px));} ' +
     '.glmpack-band-h b{color:#fff;font-variant-numeric:tabular-nums;} ' +
     '.glmpack-band-h i{font-style:normal;color:var(--glm-mute,#94a3b8);} ' +
+    /* The band that had to grow the bag: a quiet amber mark, not an error — the
+       contents are placed correctly, the bag is simply fuller than its share. */
+    '.glmpack-band-more{margin-left:4px;padding:0 4px;border-radius:4px;background:rgba(251,191,36,0.18);' +
+      'border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:8px;font-weight:800;' +
+      'letter-spacing:.04em;text-transform:uppercase;vertical-align:middle;} ' +
+    /* The load centre's advice, after the fact it explains. */
+    '.glm-cog-advice{color:#bae6fd;font-weight:600;} ' +
     /* the ITEMS. The painted box is sized by the cube root; the TAP target is
        `--glm-hit`, a child the painted box does not clip (overflow:visible),
        floored at 44 and divided by the item's own projection (see hitPxFor) so a
