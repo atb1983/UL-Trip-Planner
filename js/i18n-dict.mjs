@@ -2305,6 +2305,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // with and its chips name the row worth deciding about. The Base Pack
     // Weight / UL-target copy above stays for the other two segments.
     'widget.gearPack.advisory.dwCaption': 'Pack after cleanup',
+    // The Dead Weight tab's OK acknowledges the review; it does not confirm the
+    // pack (that is the Edit Pack footer's job), so its toast reports the flags
+    // that were saved rather than claiming the pack is ready to start.
+    'widget.gearpack.modal.deadweight.updated': 'Gear updated',
+    'widget.gearpack.modal.deadweight.updatedHint': 'Your pack review is saved.',
     'widget.gearPack.advisory.dwWorst': 'Heaviest unused:',
     'widget.gearPack.advisory.dwWorstHint': 'Untick it or mark it Worn and it leaves the pack.',
     'widget.gearPack.advisory.dwNoWeight': '{n} flagged, no recorded weight',
@@ -10737,6 +10742,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.baseWeight': 'Peso base del equipo',
     'widget.gearPack.advisory.ofTarget': 'del objetivo UL de 4,5 kg',
     'widget.gearPack.advisory.dwCaption': 'Mochila tras la limpieza',
+    'widget.gearpack.modal.deadweight.updated': 'Equipo actualizado',
+    'widget.gearpack.modal.deadweight.updatedHint': 'Tu revisión de la mochila está guardada.',
     'widget.gearPack.advisory.dwWorst': 'Lo más pesado sin usar:',
     'widget.gearPack.advisory.dwWorstHint': 'Desmárcalo o márcalo como Puesto y sale de la mochila.',
     'widget.gearPack.advisory.dwNoWeight': '{n} marcados, sin peso registrado',
