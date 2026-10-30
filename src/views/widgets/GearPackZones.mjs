@@ -322,7 +322,12 @@ export const PACK_GUIDANCE = Object.freeze({
   // Weight at the pack's edge sways.
   side: Object.freeze({ maxKg: 700, why: 'weight at the pack\u2019s edge sways' }),
   // Over the pack's own stated comfort load.
-  comfort: Object.freeze({ maxPct: 100, why: 'above the pack\u2019s comfort load' })
+  comfort: Object.freeze({ maxPct: 100, why: 'above the pack\u2019s comfort load' }),
+  // ONE heavy item, wherever it sits. The zone checks above judge a whole zone's
+  // share; this is the per-item floor the load map marks a box with, so "the
+  // crown is heavy" can name the row that made it so. 500 g is a stove, a
+  // canister, a filled bottle, a laptop — a thing you feel on your back.
+  heavy: Object.freeze({ g: 500, why: 'heavy enough to feel it up top' })
 });
 
 /**
