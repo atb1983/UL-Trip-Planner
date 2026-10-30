@@ -9768,14 +9768,37 @@ function atHydrateWrapHub(canvas) {
   var cardHnp = wrapHub.querySelector('#at-wrap-card-hnp');
   if (cardHnp) cardHnp.classList.remove('at-wrap-card-hidden');
 
+  // THE TRIP'S OWN RECORD, one lookup for the three cards that describe it
+  // (user report: after finishing, the wrap hub said "No items yet" / "No trail
+  // notes yet" / "Review dead weight" over a trip that had a full meal log,
+  // journal notes and unused gear). The live stores — today's consumption
+  // bucket, the live journal, the live checklist — are the NEXT trip's the
+  // moment the finish teardown runs, so a finished trip reads the entry it
+  // archived. Live remains the fallback for a record written before these
+  // snapshots existed.
+  var wrapEntry = null;
+  var wrapReview = null;
+  if (isComplete) {
+    try { wrapEntry = atReadLatestArchivedTrip(); } catch (_) { wrapEntry = null; }
+    try { wrapReview = atArchivedTripReview(wrapEntry); } catch (_) { wrapReview = null; }
+  }
+
   // 1. Gear / Dead Weight status
   var dwCount = 0;
-  try {
-    if (typeof atGetDeadWeightAuditItems === 'function') {
-      var items = atGetDeadWeightAuditItems();
-      dwCount = (items && items.length) ? items.length : 0;
+  var recGear = (wrapReview && Array.isArray(wrapReview.gear)) ? wrapReview.gear : null;
+  if (recGear && recGear.length) {
+    // The RECORD's own unused flags: this trip's pack, with this trip's answers.
+    for (var _gi = 0; _gi < recGear.length; _gi++) {
+      if (recGear[_gi] && recGear[_gi].unused === true) dwCount++;
     }
-  } catch (_) {}
+  } else {
+    try {
+      if (typeof atGetDeadWeightAuditItems === 'function') {
+        var items = atGetDeadWeightAuditItems();
+        dwCount = (items && items.length) ? items.length : 0;
+      }
+    } catch (_) {}
+  }
   var dwReviewed = false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -9806,7 +9829,13 @@ function atHydrateWrapHub(canvas) {
   // many entries + how complete the log is ("3 entries · 62%") instead of
   // the generic "Add trail note" — same status line as the hero chip
   // (atJournalStatusText), so the two surfaces never diverge.
-  var hasNotes = atHasJournalEntry();
+  // The entry's own notes/moments outrank the live journal (the finish teardown
+  // clears it): the card must not claim "No trail notes yet" over a logged trip.
+  var recNotes = wrapEntry ? atArchivedJournalCount(wrapEntry) : 0;
+  var hasNotes = recNotes > 0 ? true : atHasJournalEntry();
+  var journalText = recNotes > 0
+    ? (recNotes === 1 ? _atT('at.journalChip.oneMoment', '1 moment') : _atT('at.journalChip.moments', '{n} moments', { n: recNotes }))
+    : atJournalStatusText();
   var badgeJournal = wrapHub.querySelector('#at-wrap-badge-journal');
   if (journalOn && cardJournal && badgeJournal) {
     if (hasNotes) {
@@ -9820,7 +9849,7 @@ function atHydrateWrapHub(canvas) {
       badgeJournal.textContent = _atT('wrapHub.journal.badge', '✍️ Notes');
     }
   }
-  if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', atJournalStatusText());
+  if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', journalText);
 
   // 3. Milestones & Badges (plugin-gated: hidden + not counted when the
   // achievements plugin is disabled). User request 2026-09: the card must
@@ -9884,6 +9913,18 @@ function atHydrateWrapHub(canvas) {
   var hnpCount = hnpStore ? hnpStore.getConsumptionCount(todayIso) : { consumed: 0, total: 0 };
   var hnpConsumed = hnpCount.consumed || 0;
   var hnpTotal = hnpCount.total || 0;
+  // THE TRIP'S OWN LOG when the record has one: `todayIso` asked about TODAY,
+  // so on any day after the finish (and for every archived trip) the card
+  // counted a bucket the trip never touched.
+  var recHnp = (wrapReview && wrapReview.hnp && typeof wrapReview.hnp === 'object') ? wrapReview.hnp : null;
+  if (recHnp) {
+    var recConsumed = Number(recHnp.consumed) || 0;
+    var recServings = Number(recHnp.servings) || 0;
+    if (recConsumed > 0 || recServings > 0) {
+      hnpConsumed = recConsumed;
+      hnpTotal = recServings;
+    }
+  }
   if (bindHnpCount) {
     bindHnpCount.textContent = hnpTotal > 0
       ? (hnpConsumed + ' / ' + hnpTotal + ' ' + _atT('wrapHub.hnp.count', 'Items logged'))
@@ -16414,6 +16455,36 @@ function atTripReviewFromEntry(entry) {
   if (!entry || typeof entry !== 'object') return null;
   var rev = entry.review;
   return (rev && typeof rev === 'object') ? rev : null;
+}
+
+/** How many journal entries an ARCHIVED trip recorded.
+ *
+ *  The wrap hub's journal card read the LIVE journal (atJournalEntryCount),
+ *  which the finish teardown clears — so a finished trip with notes said "No
+ *  trail notes yet". Counts the record's own shapes: quick notes, each day's
+ *  moments, and a day that carries a written note; `entry.journal` is the raw
+ *  day-state the compose step embeds, `entry.days` the day map. */
+function atArchivedJournalCount(entry) {
+  if (!entry || typeof entry !== 'object') return 0;
+  var n = 0;
+  try {
+    if (Array.isArray(entry.quickNotes)) n += entry.quickNotes.length;
+    var days = (entry.days && typeof entry.days === 'object' && !Array.isArray(entry.days)) ? entry.days
+      : ((entry.journal && entry.journal.days) ? entry.journal.days : null);
+    if (days) {
+      for (var k in days) {
+        if (!Object.prototype.hasOwnProperty.call(days, k)) continue;
+        var d = days[k] || {};
+        if (Array.isArray(d.moments)) n += d.moments.length;
+        if (typeof d.notes === 'string' && d.notes.trim()) n += 1;
+      }
+    }
+    if (!n && entry.journal && typeof entry.journal === 'object') {
+      if (Array.isArray(entry.journal.quickNotes)) n += entry.journal.quickNotes.length;
+      if (typeof entry.journal.notes === 'string' && entry.journal.notes.trim()) n = 1;
+    }
+  } catch (_) { return 0; }
+  return n;
 }
 
 /** The review record for the trip a review surface is asking about.

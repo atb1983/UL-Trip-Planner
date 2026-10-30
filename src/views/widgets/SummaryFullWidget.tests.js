@@ -538,6 +538,70 @@ async function runTests() {
       'weather off: Gear Performance + Trip Stats still render');
   });
 
+  await tester.group('Trip Score breakdown reads the RECORDED deductions, never an invented split', (t) => {
+    // The defect: six per-category /100 rows were derived from the total
+    // (`ded * 0.3`, `* 0.15`, …), so a heat-only trip showed a Gear deduction
+    // that never happened and the table contradicted the PDF, which prints the
+    // record's real rows. The real rows live on the archived entry.
+    const complete = Date.now();
+    const deployed = complete - 3600000;
+    const archived = {
+      title: 'Ciudad Real Loop',
+      activity: 'walk',
+      durationDays: 1,
+      score: 100, // stale total: its own rows add up to 23 (the trip scored 77)
+      deductions: [
+        { icon: '🌙', label: 'Night safety', val: 8 },
+        { icon: '🔦', label: 'No headlamp', val: 10 },
+        { icon: '🕷️', label: 'Tick season', val: 5 },
+      ],
+      missionParams: { title: 'Ciudad Real Loop', activity: 'walk', durationDays: 1 },
+      startTs: deployed,
+      endTs: complete,
+      completedAt: complete,
+    };
+    const ctx = buildSandbox({
+      state: 'complete',
+      archivedTrip: archived,
+      confirmState: { mission_deployed_at: String(deployed), mission_completed_at: String(complete) },
+    });
+    // The real bridge (index-shell loads it) so the card reconciles the stale
+    // total against the rows exactly as the app does.
+    const trSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'trip-record.mjs'), 'utf8');
+    const trSb = { console };
+    trSb.window = {};
+    vm.createContext(trSb);
+    vm.runInContext(trSrc, trSb);
+    ctx.window.TripRecord = trSb.window.TripRecord;
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Night safety') !== -1 && html.indexOf('No headlamp') !== -1 && html.indexOf('Tick season') !== -1,
+      'the recorded rows render');
+    t.assert(html.indexOf('−8') !== -1 && html.indexOf('−10') !== -1 && html.indexOf('−5') !== -1,
+      'each row states its own deduction');
+    t.assert(html.indexOf('−23') !== -1, 'the footer sums the recorded rows');
+    t.assert(html.indexOf('>Weather</span>') === -1 && html.indexOf('>Nutrition</span>') === -1,
+      'no invented Weather/Nutrition split');
+    t.assert(html.indexOf('sf-ring-val">77<') !== -1,
+      'the ring states the number the rows reproduce (100 - 23), not the stale total');
+
+    // No recorded rows → no table at all: an invented split is worse than none.
+    const bare = Object.assign({}, archived, { deductions: [], score: 64 });
+    const ctx2 = buildSandbox({
+      state: 'complete',
+      archivedTrip: bare,
+      confirmState: { mission_deployed_at: String(deployed), mission_completed_at: String(complete) },
+    });
+    ctx2.window.TripRecord = trSb.window.TripRecord;
+    const slot2 = buildMockSlot();
+    ctx2.window.mountSummaryFull(slot2, {});
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('sf-subrow') === -1 && html2.indexOf('sf-ded-total') === -1,
+      'no row table when the record has no deductions');
+    t.assert(html2.indexOf('>64<') !== -1, 'the recorded score still renders');
+  });
+
   await tester.group('Completed trip with no live draft falls back to the newest archived entry', (t) => {
     // User request: when the trip is finished the Trip Stats card must say
     // something about the JUST-finished trip — globalFinishMission clears

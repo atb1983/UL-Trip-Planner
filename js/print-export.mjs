@@ -141,8 +141,36 @@
     return Math.round(n) + ' m';
   }
 
-  /** Normalize a gear list across the several shapes (array, collection map). */
+  /** Normalize a gear list across the several shapes (array, collection map).
+   *
+   *  THE TRIP'S OWN PACK FIRST (`review.gear`): that is what the finish path
+   *  recorded and what Trip Details renders, so the printed page cannot show a
+   *  plan-only list (or nothing) over a trip whose screen lists every carried
+   *  row. `totalList` is a mission PAYLOAD field, not an archive field, which is
+   *  why it answered empty for most finished trips. */
   function _normalizeGear(mission) {
+    var rec = (mission && mission.review && Array.isArray(mission.review.gear)) ? mission.review.gear : null;
+    if (rec && rec.length) {
+      var mapped = [];
+      for (var ri = 0; ri < rec.length; ri++) {
+        var rr = rec[ri] || {};
+        if (!rr.name) continue;
+        var cat = String(rr.cat || rr.category || 'Other');
+        var role = String(rr.role || '');
+        mapped.push({
+          name: String(rr.name),
+          category: cat,
+          cat: cat,
+          // The record stores grams; the renderer's rows are grams too.
+          weight: Number(rr.g) || 0,
+          isWorn: rr.worn === true || role === 'worn',
+          worn: rr.worn === true || role === 'worn',
+          isConsumable: role === 'consumable',
+          unused: rr.unused === true
+        });
+      }
+      if (mapped.length) return mapped;
+    }
     var list = mission && mission.totalList;
     if (Array.isArray(list)) return list;
     // archived missionParams may nest a collection object / packed list

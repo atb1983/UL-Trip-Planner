@@ -2431,9 +2431,20 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var tripNameCoords = _jfCoordLabel(tripNameRaw);
   var tripName = tripNameCoords ? ((trip && trip.activity) ? String(trip.activity) : tripNameCoords) : tripNameRaw;
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
-  var distNum = (trip && _jfwTripKm(trip, null) !== null) ? _jfwTripKm(trip, null) : _formatNumber(dayData.distance);
-  var elevNum = (trip && typeof trip.elevation === 'number') ? trip.elevation : ((trip && typeof trip.elevationGain === 'number') ? trip.elevationGain : _formatNumber(dayData.elevation));
-  var movingNum = (trip && typeof trip.duration === 'number') ? trip.duration : ((trip && typeof trip.movingTime === 'number') ? trip.movingTime : _formatNumber(dayData.movingTime));
+  // DAY rows read the DAY's own numbers first. The trip total used to win here,
+  // so every day of a multi-day archived trip printed the same distance /
+  // elevation / moving time; the trip total is only the fallback for a day the
+  // log never recorded. `tripKmVal` stays separate because the HERO pill states
+  // the trip, not the day.
+  var tripKmVal = (trip && _jfwTripKm(trip, null) !== null) ? _jfwTripKm(trip, null) : null;
+  var distNum = _formatNumber(dayData.distance);
+  if (distNum == null) distNum = tripKmVal;
+  var elevNum = _formatNumber(dayData.elevation);
+  if (elevNum == null) elevNum = (trip && typeof trip.elevation === 'number') ? trip.elevation
+    : ((trip && typeof trip.elevationGain === 'number') ? trip.elevationGain : null);
+  var movingNum = _formatNumber(dayData.movingTime);
+  if (movingNum == null) movingNum = (trip && typeof trip.duration === 'number') ? trip.duration
+    : ((trip && typeof trip.movingTime === 'number') ? trip.movingTime : null);
   var waterNum = _formatNumber(dayData.waterConsumed);
   var electroNum = _formatNumber(dayData.electrolytes);
   var calNum = _formatNumber(dayData.nutritionCalories);
@@ -2547,7 +2558,8 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   // A 0 km pill is not a fact worth a chip (user report: the archived hero read
   // "📏 0 km" over a trip whose route the record never carried): a zero or an
   // unparsable distance now simply omits the chip, like the route chip does.
-  if (distNum != null && distNum !== '' && !isNaN(Number(distNum)) && Number(distNum) > 0) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(distNum)) + ' km</span>';
+  var _heroKm = (tripKmVal != null) ? tripKmVal : distNum;
+  if (_heroKm != null && _heroKm !== '' && !isNaN(Number(_heroKm)) && Number(_heroKm) > 0) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(_heroKm)) + ' km</span>';
   if (_jfDayCount > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + _jfDayCount + (_jfDayCount === 1 ? ' day' : ' days') + '</span>';
   // The score is NOT repeated here: the hero's own badge states it beside the
   // name (user request: "remove duplicated data"). One number, one place.
@@ -3676,7 +3688,10 @@ function _jfPackMission(state, trip) {
     distance: distance,
     ascent: ascent,
     durationDays: days,
-    score: (trip && typeof trip.score === 'number') ? trip.score : null,
+    // The PDF's score comes from the ONE resolver, not from one field name:
+    // `trip.score` alone lost a number stored under `missionParams` or the
+    // finish review, and printed no score where the screen showed one.
+    score: _jfResolveScore(trip, mp),
     totalList: totalList,
     weather: weather,
     pitch: pitchSnap,
