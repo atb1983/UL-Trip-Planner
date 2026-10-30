@@ -2265,6 +2265,22 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var tripNameRaw = (trip && (trip.tripName || trip.name || trip.title || trip.routeName
       || trip.activity || trip.locationName))
     || _mpName || state.tripName || _jfTT('Trip Journal', 'Diario del viaje');
+  // A GENERIC placeholder is not a title (user report: the hero read just
+  // "Trip"). The archive writes 'Trip' when the trip was never named, and a
+  // banner that says "Trip" is worse than naming the place the trip went: fall
+  // through to the plan's destination/origin, then the activity, then the
+  // journal's own name. Only a genuinely nameless record keeps the fallback.
+  var _genericName = /^(trip|trip journal|untitled|unknown|n\/?a|-+|\u2014)$/i;
+  if (!tripNameRaw || _genericName.test(String(tripNameRaw).trim())) {
+    var _mpObj = (trip && trip.missionParams && typeof trip.missionParams === 'object')
+      ? trip.missionParams : {};
+    var _place = _mpObj.destinationName || _mpObj.destination
+      || _mpObj.originName || _mpObj.origin || '';
+    var _act = String(_mpObj.activity || (trip && trip.activity) || '');
+    if (_act) _act = _act.charAt(0).toUpperCase() + _act.slice(1);
+    tripNameRaw = (_act && _place ? _act + ' \u00b7 ' + _place : (_place || _act))
+      || state.tripName || _jfTT('Trip Journal', 'Diario del viaje');
+  }
   var tripNameCoords = _jfCoordLabel(tripNameRaw);
   var tripName = tripNameCoords ? ((trip && trip.activity) ? String(trip.activity) : tripNameCoords) : tripNameRaw;
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
