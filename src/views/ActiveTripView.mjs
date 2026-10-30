@@ -16539,7 +16539,13 @@ function atTripGearSnapshot() {
             cat: String(sr.cat || 'Other'),
             g: Number(sr.g) || 0,
             unused: sr.unused === true || _atPackedKeyHas(unused, srName),
-            worn: sr.worn === true || _atPackedKeyHas(worn, srName)
+            // THE ROLE the pack's own row showed (user report: an archived pack
+            // marked every row "Carried"). The record now states carry / worn /
+            // consumable; `worn` stays as the boolean the older readers ask for.
+            role: (sr.role === 'worn' || sr.role === 'consumable') ? sr.role
+              : ((sr.worn === true || _atPackedKeyHas(worn, srName)) ? 'worn' : 'carry'),
+            worn: sr.worn === true || _atPackedKeyHas(worn, srName),
+            ico: String(sr.ico || '')
           });
         }
       }
@@ -16558,7 +16564,9 @@ function atTripGearSnapshot() {
         cat: String(it.category || it.categoryType || 'Other'),
         g: _atRowWeight(it),
         unused: _atPackedKeyHas(unused, name),
-        worn: _atPackedKeyHas(worn, name)
+        role: _atPackedKeyHas(worn, name) ? 'worn' : 'carry',
+        worn: _atPackedKeyHas(worn, name),
+        ico: String(it.icon || it.emoji || '')
       });
     }
   } catch (_) {}

@@ -8433,6 +8433,17 @@ function _gpRunPackAll(names, opts) {
           if (!key || !_packedKeyHas(packed, name)) continue;
           var cat = '';
           try { cat = _catLabel(_catKey(_catOfItem(it))) || ''; } catch (_) { cat = ''; }
+          // THE PACK'S THREE ROLES, not two (user report: an archived pack
+          // marked every row "Carried"). `_rowCountsAs` takes the NAME and the
+          // item — called with one argument its name slot held the object and it
+          // answered 'carry' for every row, which is exactly what the finished
+          // trip printed. Its answer is recorded as-is, so worn and consumable
+          // rows survive the trip.
+          var role = 'carry';
+          try {
+            var r = _rowCountsAs(name, it);
+            if (r === 'worn' || r === 'consumable') role = r;
+          } catch (_r) { role = 'carry'; }
           out.push({
             name: name,
             cat: cat || String(it.category || 'Other'),
@@ -8440,7 +8451,17 @@ function _gpRunPackAll(names, opts) {
             // Only an EXPLICIT false is dead weight: "no entry" means the item
             // was never classified, which is the common case.
             unused: usedFlags[key] === false,
-            worn: _rowCountsAs(it) === 'worn'
+            role: role,
+            worn: role === 'worn',
+            // The item's OWN glyph, so the archived list shows 🥣 for oats and
+            // not the 🍳 its category happens to use (user report: "make sure
+            // the emojis are correct for the meals").
+            // …and `_thumb` is the last resort, because most rows carry no
+            // `icon` field at all: the pack derives the glyph from the NAME
+            // (that is where the live list's 🥣 for oats comes from), so reading
+            // the field alone recorded nothing and the archived list fell back to
+            // the category's 🍳 for every meal.
+            ico: String(it.emoji || it.icon || it._icon || _thumb(it) || '')
           });
         }
         return out;
