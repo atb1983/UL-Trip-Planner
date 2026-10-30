@@ -1321,7 +1321,15 @@ function packSceneHtml(m, state) {
     '<button type="button" data-view="front" aria-pressed="' + (DEFAULT_VIEW === 'front') + '">' + _esc(_t('widget.gearPack.loadmap.vFront', 'Front')) + '</button>' +
     '<button type="button" data-view="angled" aria-pressed="' + (DEFAULT_VIEW === 'angled') + '">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
     '<button type="button" data-view="side" aria-pressed="' + (DEFAULT_VIEW === 'side') + '">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
-    '</div></div>';
+    '</div>' +
+    /* THE WEIGHT HEAT CUE (audit follow-up: "a weight heatmap toggle on the
+       bands"). A toggle, not a mode: it answers "where is the mass" without
+       changing the packing, so it must be reachable at any angle and easy to
+       leave — `aria-pressed` states which one it is in. */
+    '<button type="button" class="glmpack-heat" data-heat-toggle aria-pressed="false" title="' +
+      _esc(_t('widget.gearPack.loadmap.heatmapTitle', 'Colour the boxes by weight — heaviest is hottest')) + '">' +
+      '<span aria-hidden="true">\uD83D\uDD25</span> ' + _esc(_t('widget.gearPack.loadmap.heatmap', 'Weight heat')) +
+    '</button></div>';
   out += '<div class="glmpack-hud glmpack-hud-bottom">';
   out += '<div class="glmpack-readout" role="status" aria-live="polite" data-readout>' +
     _esc(_t('widget.gearPack.loadmap.readoutIdle', 'Drag the pack to turn it. Nearest you is against your back. Pick an item to see where it goes.')) + '</div>';
@@ -1368,6 +1376,15 @@ function itemHtml(c, state, col) {
   }
   var on = state.row === c.row.name ? '1' : '';
   var lbl = chipAria(c.row.name, c.row.known, weight, c.zone);
+  /* FILL-IN ORDER + HEAT (audit follow-up: "packing order is implied, not
+     shown", and "a weight heatmap toggle"). The delay is the box's own HEIGHT in
+     the bag — the base fills first because the base is packed first — so the
+     reveal teaches the one rule the map could only state in prose. `heat` is a
+     log share of the heaviest sensible item (2 kg): linear grams would make
+     every 40 g headlamp indistinguishable from every 120 g lamp, which is the
+     opposite of a heat cue. */
+  var fillDelay = BODY_H > 0 ? Math.max(0, Math.min(260, Math.round((1 - ((c.y + c.h) / BODY_H)) * 260))) : 0;
+  var heat = Math.max(0, Math.min(1, Math.log1p(Math.max(0, Number(c.row.weightG) || 0)) / Math.log1p(2000)));
   /* THE ITEM IS A BOX, not a card \u2014 and a box has FOUR walls.
      Two left/right faces left every item a shell open at the top and bottom, so
      tilting the bag showed the inside of a trough rather than a solid; measured
@@ -1408,6 +1425,7 @@ function itemHtml(c, state, col) {
     'aria-label="' + _esc(lbl) + '" ' +
     'style="left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px;' +
     '--glm-hit:' + hitPxFor(c.z) + 'px;--glm-thick:' + thick + 'px;' +
+    '--glm-fill-d:' + fillDelay + 'ms;--glm-heat:' + heat.toFixed(2) + ';' +
     /* The side faces take the ZONE's own hue at a higher alpha than the front,
        so a box is one object rather than a coloured card next to a grey slab. */
     '--glm-sideA:' + col + 'C4;--glm-sideB:' + col + '74;' +
@@ -2852,6 +2870,25 @@ function loadMapStylesCss() {
     '.glmpack[data-sel] .glmpack-item.is-on{opacity:1;} ' +
     '.glmpack-hit{position:absolute;left:50%;top:50%;width:var(--glm-hit,44px);height:var(--glm-hit,44px);' +
       'transform:translate(-50%,-50%);} ' +
+    /* FILL-IN + HEAT (audit follow-ups). The reveal animates the PLATE and the
+       LABEL, never the box: the box's transform carries its depth (`translateZ`)
+       and its opacity is the selection dim, so animating either would either
+       drop a box out of 3D or make a dimmed item pop back to full while a
+       sibling is selected. `--glm-fill-d` is the box's own HEIGHT in the bag, so
+       the base appears first — the order the bag is actually packed in. */
+    '.glmpack-plate,.glmpack-in{animation:glm-fill .45s ease both;animation-delay:var(--glm-fill-d,0ms);} ' +
+    '@keyframes glm-fill{from{opacity:0}to{opacity:1}} ' +
+    '@media (prefers-reduced-motion:reduce){.glmpack-plate,.glmpack-in{animation:none;}} ' +
+    /* HEAT: the plate's gradient is stamped inline, so the heat layer states its
+       own background and wins explicitly. OPACITY carries the share (cool and
+       faint \u2192 hot and solid), so two warm boxes still tell two weights apart. */
+    '.glmpack[data-heat="1"] .glmpack-plate{background:linear-gradient(180deg, rgba(56,189,248,.85), rgba(251,191,36,.9) 55%, rgba(239,68,68,.95)) !important;opacity:calc(.25 + .75 * var(--glm-heat,0));} ' +
+    '.glmpack[data-heat="1"] .glmpack-item{border-color:rgba(248,250,252,.55);} ' +
+    '.glmpack-heat{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:34px;padding:0 10px;' +
+      'border:1px solid var(--glm-line,rgba(255,255,255,.12));border-radius:8px;background:rgba(10,14,24,0.72);' +
+      'color:var(--glm-dim,#cbd5e1);font:inherit;font-size:11px;font-weight:600;cursor:pointer;} ' +
+    '.glmpack-heat[aria-pressed="true"]{background:rgba(251,191,36,0.20);border-color:rgba(251,191,36,0.55);color:#fde68a;} ' +
+    '.glmpack-heat:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
     '.glmpack-item .g{overflow-wrap:anywhere;} ' +
     '.glmpack-item .gw{display:block;font-size:.82em;opacity:.72;font-variant-numeric:tabular-nums;} ' +
     /* THE ITEM'S OWN DEPTH. A box with no side face is a CARD: it carries a z
@@ -3484,13 +3521,25 @@ function loadMapPrintBodyHtml(m) {
  * `openGearLoadMap` takes (the Gear Optimizer's projection), so a printed
  * simulator pack and the dialog describe the same bag.
  */
+/* A COMPACT SHEET (audit follow-up: "a compact one-page print variant of the
+   same model"). The dialog pays for orbit chrome, two caveat notes and a
+   scrolling list; paper pays for none of them — the stage keeps one HUD band's
+   worth of height instead of two, the notes drop, and the row list sets in two
+   columns, so the same model and the same geometry come out as a sheet rather
+   than three pages of plates. */
+var LOAD_MAP_COMPACT_CSS =
+  '.glm-print .glmpack-note{display:none;} ' +
+  '.glm-print .glmpack-stage{--glm-hudband:48px;height:auto !important;} ' +
+  '.glm-print .glm-list{columns:2;column-gap:16px;} ' +
+  '.glm-print .glm-card{break-inside:avoid;page-break-inside:avoid;} ';
+
 function loadMapPrintPayload(over) {
   var m = buildModel(over);
   return {
     title: m.packName
       ? _t('widget.gearPack.loadmap.titleWithPack', 'Pack Load Map — {pack}', { pack: m.packName })
       : _t('widget.gearPack.loadmap.title', 'Pack Load Map'),
-    css: loadMapStylesCss() + '\n' + LOAD_MAP_PRINT_CSS,
+    css: loadMapStylesCss() + '\n' + LOAD_MAP_PRINT_CSS + '\n' + LOAD_MAP_COMPACT_CSS,
     html: loadMapPrintBodyHtml(m),
     /* A map with nothing in it is not an export: the caller skips the page
        rather than printing an empty bag. */
@@ -3975,6 +4024,17 @@ function _wire() {
     });
     var reset = root.querySelector('[data-orbit-reset]');
     if (reset) reset.addEventListener('click', resetView);
+    /* The heat toggle is a VIEW state, not a re-render: flipping one attribute
+       repaints every box from the `--glm-heat` each already carries, so it costs
+       no model rebuild and cannot re-order the pack under the reader. */
+    var heatBtn = root.querySelector('[data-heat-toggle]');
+    if (heatBtn) heatBtn.addEventListener('click', function () {
+      var packEl = root.querySelector('.glmpack');
+      if (!packEl) return;
+      var on = packEl.getAttribute('data-heat') === '1';
+      packEl.setAttribute('data-heat', on ? '0' : '1');
+      heatBtn.setAttribute('aria-pressed', String(!on));
+    });
   }
   function applyMode() {
     var stage = root.querySelector('.glm');
