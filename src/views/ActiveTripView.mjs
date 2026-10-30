@@ -7074,13 +7074,19 @@ function atApplyStepWidgetLayout(canvas, step) {
       try { hasRecap = !!(jSlot.querySelector && jSlot.querySelector(':scope > .jf-card')); } catch (_) {}
       if (!hasRecap && typeof window !== 'undefined' && typeof window.mountJournalFull === 'function') {
         try {
-          // The trip this view is on (live draft → newest archived entry), never
-          // the archived one by preference: the same rule the details opener and
-          // the exports follow, so the summary step recaps the trip on screen.
-          // `trip` is also what keeps the card rendering with the journal plugin
-          // OFF — `mountJournalFull` blanks a plugin-gated mount that has no trip
-          // of its own, and the finished step's subject is always a trip.
-          var _jfsTrip = atResolveTripSummaryDraft() || {};
+          // THE FINISHED TRIP IS ITS RECORD, not whatever draft survives.
+          //
+          // This preferred the live draft unconditionally, and on the finished
+          // step that draft is a torn-down shell: the score is not a draft
+          // field at all (it is computed), the pack and the HNP log have been
+          // reset for the next trip, and the advisories are gone. So the
+          // summary re-derived a score from weather alone and painted 100/100
+          // "Well dialed" over a trip whose own archive entry recorded a worse
+          // number (user report: "here it is not showing the real trip score").
+          // The archived entry is the trip's record — the same source the
+          // "View Full Summary" CTA and Trip History open — so it wins when it
+          // exists, and the draft stays the fallback for a trip still in flight.
+          var _jfsTrip = atReadLatestArchivedTrip() || atResolveTripSummaryDraft() || {};
           var _jfsProps = { mode: 'summary', readOnly: true, summary: true, trip: _jfsTrip };
           window.mountJournalFull(jSlot, _jfsProps);
         } catch (_) {}
