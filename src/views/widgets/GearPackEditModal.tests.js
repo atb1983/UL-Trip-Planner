@@ -107,6 +107,26 @@ assert(context.injectGearPackEditModalStyles(styleDoc) === true
   && styleNode.textContent.indexOf('.gp-em-dw-row') !== -1,
   'injects the modal stylesheet, including Dead Weight layout rules');
 
+/* ── SUMMARY MODE (user request: "we need a 'summary' mode where we hide the
+   gp-em-foot (the how to pack is not necessary, and the View summary buttons
+   aren't necessary either)"). A finished trip is a CLOSED pack, so the dialog
+   opens read-only: the write footer is not rendered and the tab is the summary
+   one. The header's two REPORT buttons are dropped by the caller's own builder,
+   which reads the same session flag this asserts. */
+assert(styleNode.textContent.indexOf('.gp-em--summary .gp-em-foot{display:none;}') !== -1,
+  'the stylesheet hides the write footer in summary mode');
+assert(controller.open({ slot: { id: 'summary-card' }, summary: true }) === true
+  && controller.session().summary === true,
+  'a summary session records the flag the header and the footer both read');
+assert(controller.mode() === 'summary',
+  'and it opens on the read-only tab, not on the writer\u2019s Edit Pack tab');
+controller.close();
+assert(controller.open({ slot: { id: 'live-card' } }) === true
+  && controller.session().summary === false
+  && controller.mode() === 'edit',
+  'an ordinary open is NOT summary mode — the live checklist keeps its writers and its Edit Pack tab');
+controller.close();
+
 // Every class this module EMITS must have a RULE in the stylesheet it injects.
 //
 // `.gp-em-dw-tip` shipped for months as a literal `class="gp-em-dw-tip"` with no

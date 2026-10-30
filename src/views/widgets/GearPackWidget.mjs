@@ -3192,7 +3192,40 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // renders the reports: this cluster is the ONE place they live, so they are
   // present in every tab without a per-tab copy. Rebuilt by the host on every
   // refresh, so the disabled state follows the pack.
-  function _gpEditHeadActionsHtml() {
+  /** Is the open edit-pack dialog in READ-ONLY SUMMARY mode? Read from the
+   *  controller's own session, which is the one place the flag is decided, so the
+   *  header, the footer and the body cannot disagree about the mode. */
+  function _gpEditModalSummary() {
+    try {
+      var s = _gearPackEditModalController && typeof _gearPackEditModalController.session === 'function'
+        ? _gearPackEditModalController.session() : null;
+      return !!(s && s.summary);
+    } catch (_) { return false; }
+  }
+
+  /** Has the trip on screen already been finished? Asked through the published
+   *  bridge first (the shell's own rule) and the checklist progress pair second,
+   *  so this never reads the confirm-state key itself. */
+  function _gpTripFinished() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTripIsFinished === 'function') {
+        return !!window.atTripIsFinished();
+      }
+    } catch (_) { /* fall through to the progress pair */ }
+    try {
+      var p = gearPackChecklistProgress();
+      return !!(p && p.confirmState && p.confirmState.tripState === 'complete');
+    } catch (_) { return false; }
+  }
+
+  function _gpEditHeadActionsHtml(opts) {
+    /* READ-ONLY SUMMARY: the two REPORTS are removed (user request: "the how to
+       pack is not necessary, and the View summary buttons aren't necessary
+       either"). Both describe the LIVE pack — How to Pack draws the live
+       checklist, View summary opens the live pack summary — so in a review of a
+       closed trip they are doors onto state this dialog is not showing. The two
+       DESTINATION buttons stay: they are where the user goes next. */
+    var summaryOnly = !!(opts && opts.summary);
     var progress = null;
     try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
     var hasGear = !!(progress && Number(progress.total) > 0);
@@ -3212,8 +3245,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Gear Optimizer');
     var loadLbl = _tGp('widget.gearpack.modal.loadMap', 'How to Pack');
     var sumLbl = _tGp('widget.gearpack.modal.summary', 'View summary');
-    return btn('closet', '\uD83D\uDCE6', closetLbl, closetLbl, '')
-      + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '')
+    var destButtons = btn('closet', '\uD83D\uDCE6', closetLbl, closetLbl, '')
+      + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '');
+    if (summaryOnly) return destButtons;
+    return destButtons
       // Decorative divider between the two destinations and the two reports.
       + '<span class="gp-em-head-sep" aria-hidden="true"></span>'
       // A VIEW icon, not another backpack (user request: "we need a dedicated
@@ -3629,7 +3664,14 @@ function _gpRunPackAll(names, opts) {
   }
 
   function _openEditPackModal(slotEl, props, opener) {
-    return _gearPackEditModalController.open({ slot: slotEl, props: props, opener: opener });
+    /* A FINISHED TRIP OPENS READ-ONLY (user report: "after I finish the trip …
+       all the gear packed or dead weight is gone"). The pack is closed at that
+       point: the finish teardown has already cleared the live checklist, so this
+       dialog would list an empty pack AND offer "Update gear" over a logged trip.
+       Summary mode is the honest surface for it — the edit affordances are not
+       shown, and the read-only record is where the trip's own pack lives. */
+    var readOnly = !!(props && (props.readOnly === true || props.summary === true)) || _gpTripFinished();
+    return _gearPackEditModalController.open({ slot: slotEl, props: props, opener: opener, summary: readOnly });
   }
 
   // Open a row's detail popover — the SAME popover the ⋯ button toggles.
@@ -8183,7 +8225,7 @@ function _gpRunPackAll(names, opts) {
         // (20px + the cyan glow), which the stroked SVG only diluted.
         titleHtml: '<span class="gp-em-ico" aria-hidden="true">\uD83C\uDF92</span>' + _esc(title),
         noteHtml: _esc(_tGp('widget.gearpack.modal.note', 'Toggles save to your pack instantly.')),
-        actionsHtml: _gpEditHeadActionsHtml(),
+        actionsHtml: _gpEditHeadActionsHtml({ summary: _gpEditModalSummary() }),
         closeLabel: _esc(_tGp('widget.gearpack.modal.close', 'Close edit pack')),
         breakdownLabel: _esc(_tGp('widget.gearpack.modal.breakdown', 'Pack breakdown')),
         segmentsHtml: _gpEditSegHtml(_gpEditSegState(_gpTripPhase()))
@@ -8257,8 +8299,12 @@ function _gpRunPackAll(names, opts) {
         }
       };
       _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters, footNeedsForecast);
+      // …and NOT in summary mode: the footer is the pack's write surface, so a
+      // read-only review renders nothing into it (the controller hides it too, and
+      // this is the second half of the same decision — an empty footer with stale
+      // writers would still be focusable).
       var foot = element.querySelector ? element.querySelector('.gp-em-foot') : null;
-      if (foot) {
+      if (foot && !_gpEditModalSummary()) {
         renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
       }
     },

@@ -113,6 +113,14 @@ function injectGearPackEditModalStyles(doc) {
     // now rides along VISUALLY HIDDEN so the dialog's aria-describedby contract
     // (`#gp-em-help`) is unchanged.
     '.gp-em-head-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;} ' +
+    /* SUMMARY MODE (user request: "we need a summary mode where we hide the
+       gp-em-foot") — the footer is the pack's WRITE surface (Pack All / Unpack
+       All / Update gear), so a read-only review does not render it at all rather
+       than leaving it disabled: a control that cannot act is a promise this
+       dialog has no way to keep. The header's two REPORT buttons are dropped by
+       the caller's own builder (`_gpEditHeadActionsHtml`), which is where the
+       note explaining them lives. */
+    '.gp-em--summary .gp-em-foot{display:none;} ' +
     '.gp-em-head-btn{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:44px;padding:0 10px;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);border-radius:9px;background:rgba(255,255,255,0.05);color:var(--text-secondary,#cbd5e1);font-family:inherit;font-size:11.5px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} ' +
     '.gp-em-head-btn:hover{background:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.28);color:var(--text-primary,#f8fafc);} .gp-em-head-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} .gp-em-head-btn:disabled,.gp-em-head-btn[aria-disabled="true"]{opacity:0.45;cursor:not-allowed;} ' +
     '.gp-em-head-ico{font-size:12.5px;line-height:1;flex:0 0 auto;} .gp-em-head-sep{width:1px;align-self:center;min-height:20px;background:rgba(255,255,255,0.18);} ' +
@@ -1548,9 +1556,19 @@ function createGearPackEditModalController(adapter) {
       '<footer class="gp-em-foot"></footer>';
     try { document.body.appendChild(element); } catch (_) { return false; }
     host = element;
+    // The mode is read ONCE here, before the body renders, so every consumer
+    // (header, companions, footer) is asked with the same answer.
+    var isSummary = !!(session && session.summary);
+    if (isSummary) {
+      try { element.classList.add('gp-em--summary'); } catch (_) { /* non-fatal */ }
+    }
     main = element.querySelector ? element.querySelector('[data-gp-em-main]') : null;
     var state = call('modeState', [], null);
     mode = state && state.def ? state.def : 'edit';
+    // A closed pack opens on the read-only tab: "Edit Pack" is the writer's
+    // surface, and defaulting to it would put the user on a tab whose actions
+    // this mode removes.
+    if (isSummary) mode = 'summary';
     lockScroll();
     inertBackground();
     focusTrap = call('createFocusTrap', [element], null);
@@ -1601,7 +1619,11 @@ function createGearPackEditModalController(adapter) {
     session = {
       slot: next.slot,
       props: next.props || {},
-      opener: next.opener || null
+      opener: next.opener || null,
+      // Read-only review of a CLOSED pack: the dialog opens on the summary tab,
+      // with the write footer removed and (through the caller's header builder)
+      // the two report doors gone.
+      summary: next.summary === true
     };
     if (!mount(session)) {
       session = null;
