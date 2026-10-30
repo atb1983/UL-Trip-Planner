@@ -982,6 +982,76 @@ async function runTests() {
       'a re-painted advisory stays collapsed while its numbers update');
   });
 
+  await tester.group('DEAD WEIGHT tab: the advisory card answers THAT tab, not the UL target', async (t) => {
+    // The card renders in all three segments of the Edit Pack modal, and the
+    // Dead Weight segment asks a different question: not "is this pack inside
+    // the 4.5 kg UL target" (a 1.23 kg pack is 3 kg under it, so the verdict
+    // could only ever say "fine") but "what did I carry that earned nothing".
+    // The host hands this tab's OWN figures in, so the assertion is on the
+    // builder's contract: given them, the card re-aims; given the mode alone it
+    // must not print the pack-weight verdict.
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const list = [
+      { name: 'Big Pack', weight: 900, capacityL: 30, comfortWeightG: 9000, category: 'Shelter' },
+      { name: 'Quilt', weight: 1470, category: 'Sleep' },
+    ];
+    const packed = { 'Big Pack': true, Quilt: true };
+
+    const live = sb.sandbox._buildBackpackAdvisory(list, packed);
+    t.assert(live.indexOf('%</b> used') !== -1,
+      'the other segments still get the pack-load verdict (unchanged)');
+
+    const dw = sb.sandbox._buildBackpackAdvisory(list, packed, {
+      mode: 'deadweight',
+      dead: { g: 500, count: 1, packG: 2370, worstName: 'Quilt', worstG: 500 },
+    });
+    t.assert(dw.indexOf('Pack after cleanup') !== -1,
+      'the dead-weight segment captions the pack AFTER cleanup');
+    t.assert(/<b>[^<]*<\/b> · −/.test(dw),
+      'and states both the post-cleanup weight and the saving that produces it');
+    t.assert(dw.indexOf(' used · ') === -1
+      && dw.indexOf('UL target') === -1
+      && dw.indexOf('Ultralight changes nothing here') === -1,
+      'the capacity verdict, the UL target line and the strategy delta stay out of this tab');
+    t.assert(dw.indexOf('Heaviest unused:') !== -1 && dw.indexOf('<em>Quilt</em>') !== -1,
+      'the chip names the heaviest flagged row (the decision), not the category the companion breaks down');
+    t.assert(dw.indexOf('data-gp-bp-advisory="1"') !== -1 && dw.indexOf('gc-card gp-bp-advisory') !== -1,
+      'it is still the one advisory card in its own slot');
+
+    // Nothing flagged: no card. The companion beside it already says so, and a
+    // second "fine" card over an empty audit is the noise this replaces.
+    t.assert(sb.sandbox._buildBackpackAdvisory(list, packed,
+      { mode: 'deadweight', dead: { g: 0, count: 0, packG: 2370 } }) === '',
+      'an empty audit renders no card at all');
+
+    // Flagged rows the pack weighs at 0 g: the sum cannot move, and saying why
+    // is the only way a reader can tell that from a broken total.
+    const weightless = sb.sandbox._buildBackpackAdvisory(list, packed,
+      { mode: 'deadweight', dead: { g: 0, count: 2, packG: 2370, worstName: 'Quilt', worstG: 0 } });
+    t.assert(weightless.indexOf('no recorded weight') !== -1,
+      'weightless flags state that they cannot add to the total');
+
+    // The host could not read the tab's figures: with nothing else to say, the
+    // card stands down entirely rather than print a false "0 g".
+    t.assert(sb.sandbox._buildBackpackAdvisory(list, packed,
+      { mode: 'deadweight', dead: null }) === '',
+      'an unread audit renders no caption card at all');
+    // …but the NOT-IN-CLOSET warning comes from the pack, not from those
+    // figures, so it survives on its own (it is why the tag-to-closet action
+    // beside it skips rows).
+    const sbGhost = buildSandbox({ storage: {
+      td_gear_packed_missing: JSON.stringify({ 'Ghost Tent': { cat: 'Shelter', wt: 900 } }),
+      td_gear_checklist: JSON.stringify({ 'Ghost Tent': true }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sbGhost.sandbox);
+    const blank = sbGhost.sandbox._buildBackpackAdvisory(
+      [{ name: 'Ghost Tent', weight: 900, _ghost: true }], { 'Ghost Tent': true },
+      { mode: 'deadweight', dead: null });
+    t.assert(blank.indexOf('Pack after cleanup') === -1 && blank.indexOf('gw-ghost-warn') !== -1,
+      'an unread audit keeps the NOT-IN-CLOSET warning and drops the caption');
+  });
+
   await tester.group('ULTRALIGHT: the advisory states what the mode actually changed', (t) => {
     // Choosing Ultralight used to change the list silently — the segment said
     // "Ultralight" and the rows got lighter, with nothing stating HOW MUCH or

@@ -2300,6 +2300,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.overTargetHint': 'move non-essential items or swap to lighter alternatives.',
     'widget.gearPack.advisory.baseWeight': 'Base Pack Weight',
     'widget.gearPack.advisory.ofTarget': 'of the 4.5 kg UL target',
+    // The DEAD WEIGHT segment's card. That tab audits weight that earned
+    // nothing, so its caption weighs the pack AFTER the flagged rows are dealt
+    // with and its chips name the row worth deciding about. The Base Pack
+    // Weight / UL-target copy above stays for the other two segments.
+    'widget.gearPack.advisory.dwCaption': 'Pack after cleanup',
+    'widget.gearPack.advisory.dwWorst': 'Heaviest unused:',
+    'widget.gearPack.advisory.dwWorstHint': 'Untick it or mark it Worn and it leaves the pack.',
+    'widget.gearPack.advisory.dwNoWeight': '{n} flagged, no recorded weight',
+    'widget.gearPack.advisory.dwNoWeightHint': 'Flagged rows with no recorded weight cannot add to the dead-weight total — set their weights in the closet.',
     // The ultralight strategy delta, rendered as a chip in the backpack
     // advisory. Both plans come from the engine's own strategyPlan with only
     // the mode differing, so the copy states items and a net weight — the
@@ -10727,6 +10736,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.overTargetHint': 'quita artículos no esenciales o cambia por alternativas más ligeras.',
     'widget.gearPack.advisory.baseWeight': 'Peso base del equipo',
     'widget.gearPack.advisory.ofTarget': 'del objetivo UL de 4,5 kg',
+    'widget.gearPack.advisory.dwCaption': 'Mochila tras la limpieza',
+    'widget.gearPack.advisory.dwWorst': 'Lo más pesado sin usar:',
+    'widget.gearPack.advisory.dwWorstHint': 'Desmárcalo o márcalo como Puesto y sale de la mochila.',
+    'widget.gearPack.advisory.dwNoWeight': '{n} marcados, sin peso registrado',
+    'widget.gearPack.advisory.dwNoWeightHint': 'Los artículos marcados sin peso registrado no pueden sumar al total de peso muerto: define su peso en el armario.',
     'widget.gearPack.delta.title': 'Ultraligero vs Recomendado',
     'widget.gearPack.delta.drops': 'quita',
     'widget.gearPack.delta.adds': 'añade',
