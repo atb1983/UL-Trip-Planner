@@ -21035,6 +21035,24 @@ tester.group('pre-departure checks: one chip over the three optional reviews', f
     'the chevron\u2019s lean-in is off under reduced motion');
 });
 
+tester.group('the finished summary mounts the ARCHIVED trip, not the surviving draft', () => {
+  // The summary step mounted `atResolveTripSummaryDraft()` unconditionally. On
+  // the finished step that draft is a torn-down shell — the score is not a
+  // draft field, the pack and HNP log are reset for the next trip, the
+  // advisories are gone — so Trip Details re-derived a weather-only score and
+  // painted 100/100 over a trip whose archive entry recorded worse (user
+  // report: "here it is not showing the real trip score"). The record wins; the
+  // draft remains the fallback for a trip still in flight.
+  const summarySrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const line = (summarySrc.match(/var _jfsTrip = [^\n]*/) || [''])[0];
+  tester.assert(line.indexOf('atReadLatestArchivedTrip()') !== -1,
+    'the summary step asks the archive first (got: ' + line.trim() + ')');
+  tester.assert(line.indexOf('atReadLatestArchivedTrip()') < line.indexOf('atResolveTripSummaryDraft()'),
+    '…before the live draft, which is only the fallback');
+  tester.assert(/atResolveTripSummaryDraft\(\) \|\| \{\}/.test(line),
+    'and the mount still receives an object when neither source answers');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

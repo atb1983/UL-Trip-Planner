@@ -1028,6 +1028,44 @@ async function runTests() {
     t.assert(slot2._innerHTML.indexOf('jfc-brief-pills') === -1, 'single-day trip shows no day-tab row');
   });
 
+  await tester.group('trip details: the RECORDED score wins over a weather-only derivation', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // The weather block is deliberately benign (no wind, no rain, mild temp), so
+    // `atComputeWeatherScore` would answer 100 — which is how a summary could
+    // read "100/100 · Well dialed" over a trip whose own record carried 64. The
+    // record is the trip's number; the derivation only stands in when the
+    // record states none.
+    const weather = { current: { condition: 'Sunny', temp: 20, wind: 5, rain: 0 } };
+    const recorded = {
+      name: 'Sierra Loop',
+      missionParams: { origin: 'Granada', weather },
+      weather,
+      score: 64,
+      days: { D1: {} },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: recorded, tab: 'briefing' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('64/100') !== -1 && html.indexOf('64/100 · Some caution needed') !== -1,
+      'the Trip Insight row states the recorded score and its verdict');
+    t.assert(html.indexOf('100/100') === -1, 'the derivation cannot outrank the record');
+    t.assert(html.indexOf('🎯 64</span>') !== -1,
+      'the hero badge states the SAME recorded number (one score, two mentions)');
+
+    // A prebuilt JournalView entry keeps the number under missionParams.
+    const nested = {
+      name: 'Capileira Out-and-Back',
+      missionParams: { origin: 'Capileira', weather, score: 71 },
+      weather,
+      days: { D1: {} },
+    };
+    const slot2 = buildMockSlot();
+    sb.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip: nested, tab: 'briefing' });
+    t.assert(slot2._innerHTML.indexOf('71/100') !== -1,
+      'a score recorded inside missionParams is read too (older entry shapes)');
+  });
+
   await tester.group('trip details: archived advisories feed the Trip Insight serious hazards', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);

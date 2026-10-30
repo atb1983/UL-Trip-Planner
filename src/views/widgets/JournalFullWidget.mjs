@@ -804,6 +804,38 @@ function _jfTripScore(mp) {
   return null;
 }
 
+// The score the trip RECORDED, wherever its shape put it.
+//
+// A finished trip's number lives on the archive entry (`score`, written by
+// `atComposeArchiveEntry` while the live draft still existed), and a prebuilt
+// JournalView entry may carry it under `missionParams` or inside the finish
+// review. Reading only `trip.score` therefore fell through to the DERIVED score
+// for every entry whose shape differed — and the derived score is
+// `atComputeWeatherScore`, which knows weather and nothing else. A route that
+// took real deductions for pacing, darkness or water came back 100/100 "Well
+// dialed" in the Trip Insight card while the trip's own record said otherwise
+// (user report: "here it is not showing the real trip score").
+//
+// Returns null when the record states no number at all — callers may then fall
+// back to a derivation, but they must not invent one here.
+function _jfRecordedScore(trip) {
+  if (!trip || typeof trip !== 'object') return null;
+  var candidates = [trip.score, trip.recordedScore, trip.missionScore];
+  if (trip.missionParams && typeof trip.missionParams === 'object') {
+    candidates.push(trip.missionParams.score, trip.missionParams.tripScore);
+  }
+  if (trip.review && typeof trip.review === 'object') candidates.push(trip.review.score);
+  for (var i = 0; i < candidates.length; i++) {
+    var n = candidates[i];
+    if (typeof n === 'number' && isFinite(n)) return Math.max(0, Math.min(100, Math.round(n)));
+    // A persisted string is still a record (some exports round-trip it).
+    if (typeof n === 'string' && n.trim() !== '' && !isNaN(Number(n))) {
+      return Math.max(0, Math.min(100, Math.round(Number(n))));
+    }
+  }
+  return null;
+}
+
 function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   var tabs = [
     { id: 'briefing', icon: '📋', label: 'Briefing' }
@@ -1138,7 +1170,8 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   // archived advisory list (logEntry.advisories — snapshot at finish) is
   // the preferred source; older entries fall back to the weather snapshot.
   if (_briefPluginOn('insights')) {
-    var _insScore = (trip && typeof trip.score === 'number' && isFinite(trip.score)) ? Math.round(trip.score) : score;
+    var _insScore = _jfRecordedScore(trip);
+    if (_insScore == null) _insScore = score;
     var _insBody = '';
     if (_insScore != null) {
       var _verdict = _insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions');
@@ -2360,7 +2393,13 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     if (startDisplay && endDisplay && endDisplay !== startDisplay) dl = startDisplay + ' → ' + endDisplay;
     tripDateLine = '<p class="jfd-hero-date">📅 ' + _esc(dl) + '</p>';
   }
-  var scoreVal = isHistorical ? _jfTripScore(_jfScoreProps(mp, trip)) : null;
+  // The hero badge states the same number the insight card does, from the same
+  // record first: a recorded score outranks a derivation here too, or the badge
+  // and the card could disagree about one trip.
+  var _heroRec = isHistorical ? _jfRecordedScore(trip) : null;
+  var scoreVal = isHistorical
+    ? (_heroRec != null ? _heroRec : _jfTripScore(_jfScoreProps(mp, trip)))
+    : null;
   // Is a trip still RUNNING? A live summary belongs to the trip the user is on,
   // so it must not offer to plan another underneath it (user request: "hide the
   // plan similar trip button if there is an active trip"). The state seam is
