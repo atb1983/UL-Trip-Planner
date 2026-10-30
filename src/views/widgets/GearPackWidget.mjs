@@ -3516,6 +3516,21 @@ function _gpRunPackAll(names, opts) {
           if (mainEl) _renderEditModalDeadWeightForHost(mainEl, _gearPackEditModalController.view ? _gearPackEditModalController.view() : null);
         } catch (_) {}
       },
+      // ── The Dead Weight tab's OK: an ACKNOWLEDGEMENT, not a confirm ───────
+      // That tab audits what earned nothing; its writes are the row flags,
+      // which the toggle performs instantly, so there is nothing left to
+      // confirm by the time the exit is pressed. Routing it through
+      // `globalFinishPacking` re-wrote "packed complete" and toasted "All
+      // recommended gear is packed — you're ready to start!" over a list of
+      // unused items (user report). It closes the review and says what did
+      // happen: the flags are stored.
+      onAcknowledge: function () {
+        if (window.globalShowToast) {
+          window.globalShowToast('\u2705 ' + _tGp('widget.gearpack.modal.deadweight.updated', 'Gear updated'),
+            _tGp('widget.gearpack.modal.deadweight.updatedHint', 'Your pack review is saved.'));
+        }
+        try { _gearPackEditModalController.close({ reason: 'acknowledged' }); } catch (_) {}
+      },
       onConfirm: function () {
         // Confirming the pack is a save the user should HEAR.
         _gpPlaySound('success');

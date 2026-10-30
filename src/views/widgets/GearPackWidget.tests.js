@@ -1052,6 +1052,29 @@ async function runTests() {
       'an unread audit keeps the NOT-IN-CLOSET warning and drops the caption');
   });
 
+  await tester.group('DEAD WEIGHT tab: the OK acknowledges the review, it does not re-confirm the pack', (t) => {
+    // The tab audits what earned nothing; its writes are the row flags, which
+    // the toggle stores instantly. The exit therefore has nothing to confirm —
+    // but it ran `globalFinishPacking`, which re-wrote "packed complete" and
+    // toasted "All recommended gear is packed — you're ready to start!" while
+    // the user was still reviewing unused rows (user report). The host offers
+    // the footer a separate acknowledgement seam instead.
+    const ackBody = (mjsSrc.match(/onAcknowledge: function \(\) \{[\s\S]{0,700}?\n      \},/) || [''])[0];
+    t.assert(ackBody.length > 0, 'the footer context offers an onAcknowledge seam');
+    t.assert(ackBody.indexOf('globalFinishPacking') === -1
+      && ackBody.indexOf('packedComplete') === -1,
+      'it never re-runs the confirm gesture nor writes the confirmed flag');
+    t.assert(/deadweight\.updated/.test(ackBody) && /globalShowToast/.test(ackBody),
+      'it reports the review through a toast, in this tab\'s own words');
+    t.assert(/_gearPackEditModalController\.close\(\{ reason: 'acknowledged' \}\)/.test(ackBody),
+      'and closes the review through the controller (focus restoration included)');
+    // The footer picks the seam, and keeps the confirm as the fallback so a
+    // host without it can still leave the dialog.
+    const modalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mjs'), 'utf8');
+    t.assert(/if \(typeof context\.onAcknowledge === 'function'\) context\.onAcknowledge\(\);\s*\n\s*else if \(typeof context\.onConfirm === 'function'\) context\.onConfirm\(\);/.test(modalSrc),
+      'the deadweight OK prefers onAcknowledge and falls back to onConfirm');
+  });
+
   await tester.group('ULTRALIGHT: the advisory states what the mode actually changed', (t) => {
     // Choosing Ultralight used to change the list silently — the segment said
     // "Ultralight" and the rows got lighter, with nothing stating HOW MUCH or

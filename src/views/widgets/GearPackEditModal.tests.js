@@ -546,6 +546,25 @@ assert(dwConfirmed === 1 && dwPacked === 0,
 // report that fired from THIS footer would be a stale second owner.
 assert(dwSummaryOpened === 0 && dwMapOpened === 0 && dwPacked === 0 && dwConfirmed === 1,
   'the deadweight footer writes nothing and opens no report — reports are the header\'s job now');
+// The OK is an ACKNOWLEDGEMENT in this tab, not the confirm gesture. Pressing it
+// used to run `globalFinishPacking`, which re-wrote "packed complete" and
+// toasted "All recommended gear is packed — you're ready to start!" while the
+// user was reviewing what they never used (user report). A host that offers
+// `onAcknowledge` gets that instead; a host that does not keeps the old wiring,
+// so the control still leaves the dialog.
+const dwAckFooter = makeFooterNode([]);
+let dwAcks = 0;
+let dwAckConfirms = 0;
+context.renderGearPackEditFooter(dwAckFooter, {
+  mode: 'deadweight',
+  progress() { return { packed: 0, total: 0, pct: 0 }; },
+  confirmState() { return { packedComplete: true }; },
+  onAcknowledge() { dwAcks++; },
+  onConfirm() { dwAckConfirms++; },
+});
+dwAckFooter.querySelector('[data-gw-confirm]').fn({ stopPropagation() {} });
+assert(dwAcks === 1 && dwAckConfirms === 0,
+  'the deadweight OK acknowledges the review and never re-confirms the pack');
 // An empty pack still takes the empty-state branch, exactly as the full
 // footer's confirm does — the tab changed the LABEL, not the action.
 const dwEmptyFooter = makeFooterNode([]);

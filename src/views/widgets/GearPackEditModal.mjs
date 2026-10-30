@@ -1137,10 +1137,18 @@ function renderGearPackEditFooter(footEl, context) {
     if (dwConfirm && dwConfirm.addEventListener) {
       dwConfirm.addEventListener('click', function (event) {
         if (event && event.stopPropagation) event.stopPropagation();
-        // Same branch the full footer takes, so the ack is the SAME control —
-        // it just stops reporting the pack's counts. No empty-pack gate: the
-        // pack is optional, so an empty pack confirms too (user request).
-        if (typeof context.onConfirm === 'function') context.onConfirm();
+        // The ack is the SAME control as the checklist's confirm, but NOT the
+        // same act: this tab reviews what earned nothing, so its exit may not
+        // re-run the confirm gesture. That gesture re-writes "packed complete"
+        // and toasts "All recommended gear is packed — you're ready to start!"
+        // over a list of things the user never used (user report: "it seems
+        // when we click here we confirm the gear pack again … it should just
+        // say gear updated"). A host that offers `onAcknowledge` gets exactly
+        // that; one that does not keeps the old wiring, so the control always
+        // leaves the dialog. No empty-pack gate either way: the pack is
+        // optional.
+        if (typeof context.onAcknowledge === 'function') context.onAcknowledge();
+        else if (typeof context.onConfirm === 'function') context.onConfirm();
         if (typeof context.refresh === 'function') {
           try { context.refresh(); } catch (_) {}
         }
