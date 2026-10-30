@@ -7022,8 +7022,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and never through the pack\u2019s — the gear review stays owed (calls: ' + JSON.stringify(at.calls) + ')');
     t.assert(at.calls.indexOf('panel:gear-checklist') !== -1,
       'so the press lands on the gear checklist that review belongs to (calls: ' + JSON.stringify(at.calls) + ')');
-    t.assert(at.calls.indexOf('close') === -1,
-      'instead of only closing the sheet and leaving the errand owed');
+    // …AND the planner is closed on the way, BEFORE the hand-off (user report:
+    // "when I close the gear checklist panel or confirm the gear pack it shows
+    // again the hydration and nutrition planner"). The hand-off used to RETURN
+    // before the close, so the planner stayed mounted behind the gear checklist
+    // and slid back into view the moment that panel was dismissed.
+    t.assert(at.calls.indexOf('close') !== -1,
+      'and the planner is closed on the way out — not left mounted behind the gear panel (calls: '
+        + JSON.stringify(at.calls) + ')');
+    t.assert(at.calls.indexOf('close') < at.calls.indexOf('panel:gear-checklist'),
+      'the close comes FIRST, so the hand-off is the only surface left open (calls: '
+        + JSON.stringify(at.calls) + ')');
     // The other two tabs keep the pack press — their button is labelled for it.
     const panelSrc = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
     t.assert(/\(_activeTab \|\| 'plan'\) === 'plan'\) \{[\s\S]{0,900}?window\.globalConfirmMeals\(\)/.test(panelSrc)

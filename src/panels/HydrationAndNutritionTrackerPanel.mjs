@@ -9823,25 +9823,36 @@ function _packOpenHtml() {
           // statement of the state before this press wrote the flag.
           var wasConfirmedBefore = false;
           try { wasConfirmedBefore = gearConfirmBtn.getAttribute('aria-pressed') === 'true'; } catch (_) { wasConfirmedBefore = false; }
+          // CLOSE THIS SURFACE FIRST — before the hand-off, not instead of it.
+          //
+          // The hand-off used to RETURN here, before the close, so the planner
+          // was never unmounted: it stayed mounted behind the gear checklist and
+          // slid back into view the moment that panel was closed or the pack
+          // confirmed (user report: "when I close the gear checklist panel or
+          // confirm the gear pack it shows again the hydration and nutrition
+          // planner"). One gesture, two halves — and the first half is "this
+          // surface is done", which has to happen whichever branch the press
+          // takes.
+          //
+          // `close()` animates the sheet away, but a planner mounted as a FULL
+          // panel keeps its body until the slot is told to unmount — so both are
+          // needed (user report: "this should close the meals panel too"). The
+          // confirm has already written the plan, so nothing is lost by it.
+          var closePlannerSurface = function () {
+            try {
+              var confirmInsp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+              if (confirmInsp) {
+                try { if (typeof confirmInsp.close === 'function') confirmInsp.close(); } catch (_) { /* guarded */ }
+                try { if (typeof confirmInsp.unmountCurrent === 'function') confirmInsp.unmountCurrent(); } catch (_) { /* guarded */ }
+              }
+            } catch (_) { /* the shell owns the chrome */ }
+          };
+          closePlannerSurface();
           if (!wasConfirmedBefore && !gearReviewed && typeof window.globalShowPanel === 'function') {
             try {
               if (window.globalShowPanel('gear-checklist', { tool: true })) return;
             } catch (_) { /* fall through to the plain close */ }
           }
-          // CLOSE THE PANEL ITSELF, not just its drawer (user report: "this
-          // should close the meals panel too"). `close()` animates the sheet
-          // away, but a planner mounted as a FULL panel keeps its body until
-          // the slot is told to unmount — so the press closed the drawer and
-          // left the meal planner standing behind it. Close first (the leave
-          // guard runs there), then unmount whatever is still active; the
-          // confirm has already written the plan, so nothing is lost by it.
-          try {
-            var confirmInsp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-            if (confirmInsp) {
-              try { if (typeof confirmInsp.close === 'function') confirmInsp.close(); } catch (_) { /* guarded */ }
-              try { if (typeof confirmInsp.unmountCurrent === 'function') confirmInsp.unmountCurrent(); } catch (_) { /* guarded */ }
-            }
-          } catch (_) { /* the shell owns the chrome */ }
           refresh();
           return;
         }
