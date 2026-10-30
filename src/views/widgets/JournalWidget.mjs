@@ -11,7 +11,7 @@
  *   5. Pink (#ec4899)    — Links, GPX & Photos
  *   6. Red (#ef4444)     — Story Narrative & Tags
  *   7. Orange (#f97316)  — Weather: Forecast
- *   8. Amber (#f59e0b)   — Gear: Plan vs Actual Delta
+ *   8. Amber (#f59e0b)   — Gear: Plan
  *   9. Green (#10b981)   — Hydration & Nutrition
  *   10. Slate            — Pitch & Camp Comfort (pitch plugin on)
  *
@@ -72,7 +72,7 @@ var I18N_DICT = {
     sec5Toc: '5. Links & Photos',
     sec6Toc: '6. Story & Notes',
     sec7Toc: '7. Weather Feedback',
-    sec8Toc: '8. Gear Delta',
+    sec8Toc: '8. Gear Plan',
     sec9Toc: '9. Hydration',
     sec10Toc: '10. Pitch & Camp',
     sec1Title: 'Vibe, Energy & Sleep',
@@ -82,7 +82,7 @@ var I18N_DICT = {
     sec5Title: 'Links, GPX & Photos',
     sec6Title: 'Story Narrative & Tags',
     sec7Title: 'Weather: Forecast',
-    sec8Title: 'Gear: Plan vs Actual Delta',
+    sec8Title: 'Gear: Plan',
     sec9Title: 'Hydration & Nutrition',
     sec10Title: 'Pitch & Camp Comfort',
     pitchGroundLbl: 'Ground',
@@ -122,7 +122,7 @@ var I18N_DICT = {
     sec5Toc: '5. Enlaces y Fotos',
     sec6Toc: '6. Narrativa y Notas',
     sec7Toc: '7. Clima: Pronóstico vs Real',
-    sec8Toc: '8. Diferencia de Peso',
+    sec8Toc: '8. Equipo: Plan',
     sec9Toc: '9. Hidratación',
     sec10Toc: '10. Campamento y Confort',
     sec1Title: 'Estado de Ánimo y Sueño',
@@ -132,7 +132,7 @@ var I18N_DICT = {
     sec5Title: 'Enlaces, GPX y Fotos',
     sec6Title: 'Reflexiones y Etiquetas',
     sec7Title: 'Clima: Pronóstico',
-    sec8Title: 'Equipo: Diferencia de Peso',
+    sec8Title: 'Equipo: Plan',
     sec9Title: 'Hidratación y Nutrición',
     sec10Title: 'Campamento y Confort',
     pitchGroundLbl: 'Terreno',
