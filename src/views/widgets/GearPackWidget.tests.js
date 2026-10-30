@@ -17921,6 +17921,38 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(other.indexOf('gp-item-planadded') === -1,
       'and keeps its own frame — the plan treatment is not a general restyle');
 
+    // AUTO SYNC KEEPS IT PACKED, SO THE ROW SAYS SO (user report: "this one is
+    // missing the Auto sync badge. right?"). A plan row that has been written to
+    // the ghost map takes the GHOST branch — which was the one branch of the
+    // badge chain that never asked `autoSynced`. The row read ticked and
+    // disabled (the sync's own read-only tick) while never saying who keeps it
+    // there, so the two facts it states about itself came apart: the plan was
+    // named, the sync was not. Seeded packed, so the sync really does own it.
+    const sSynced = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+        'td_gear_checklist': JSON.stringify({ 'Chia & coconut pudding': true }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Chia & coconut pudding': { cat: 'Cook & Hydration', sub: 'Food', wt: 320 },
+        }),
+        'td_gear_plan_rows': JSON.stringify([{ n: 'chia & coconut pudding', i: '🥣' }]),
+      },
+      gear: [{ name: 'Tent', category: 'Shelter', weight: 900 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sSynced.sandbox);
+    const slotS = buildMockSlot();
+    sSynced.sandbox.window.mountGearPackWidget(slotS);
+    const htmlS = String(slotS._innerHTML);
+    const rowSAt = htmlS.indexOf('data-gp-item="Chia &amp; coconut pudding"');
+    const rowS = rowSAt === -1 ? '' : htmlS.slice(htmlS.lastIndexOf('<div class="gp-item', rowSAt), htmlS.indexOf('class="gp-item', rowSAt + 10));
+    t.assert(rowS.indexOf('gp-cb--synced') !== -1,
+      'precondition: the sync keeps this plan row packed, so it is drawn read-only');
+    t.assert(/gp-badge-sync[^>]*>[^<]*AUTO sync/.test(rowS),
+      'so the row names WHO keeps it packed, next to the plan that set the amount (got '
+        + rowS.slice(0, 420) + ')');
+    t.assert(rowS.indexOf('Hydration / Nutrition') !== -1,
+      'and still names the plan — the sync badge is an addition, never a swap');
+
     // The GLYPH travels through the bridge too, and the module really IMPORTS
     // its reader: the harness injects the Core source as globals, so a missing
     // import is visible to every assertion above and throws only in the browser
