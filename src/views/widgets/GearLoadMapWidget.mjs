@@ -3117,7 +3117,18 @@ function loadMapStylesCss() {
     '.glm-switchrow>.glm-modes{margin-bottom:0;justify-content:flex-start;} ' +
     '.glm-mode-sep{flex:0 0 auto;width:1px;height:20px;border-radius:1px;background:var(--glm-line);} ' +
     '@media (max-width:480px){.glm-switchrow{flex-direction:column;align-items:flex-start;gap:6px;}.glm-mode-sep{display:none;}} ' +
-    '.glm-lay{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 18px;align-items:start;} ' +
+    /* HALF AND HALF (user report: "the human and dog figures are too narrow
+       whereas .glm-lay-main takes almost all the width. it should at least be
+       50/50"). The figure column was `auto` — it took exactly its CONTENT width
+       (~190px: an 84px silhouette, the leader gap, a 92px chip column) while the
+       main column took every remaining pixel of a 900px dialog, so the body that
+       the whole tab is about was the smallest thing on it. Two equal fractions
+       mean the figure's column grows with the dialog instead of being fixed at
+       the width of its own contents, and the layering steps still get half.
+       `minmax(0,1fr)` rather than `1fr` on both: a grid track defaults to
+       min-content, so a long chip name would otherwise widen its column and drag
+       the split off 50/50 — which is the bug this rule exists to fix. */
+    '.glm-lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 18px;align-items:start;} ' +
     /* The person's own width budget, in ONE place: `.glmpack-figure` and its chip
        column read these four, and the figure computes its height into
        `--glm-figh` itself. Supplying them is what lets the SAME figure renderer
@@ -3134,7 +3145,15 @@ function loadMapStylesCss() {
        the worn rows' region count, so it grows with the body — a trip that
        wears torso + legs + feet reads taller than one that wears torso only,
        and a bare body still reads at the corridor width. */
-    '.glm-lay-fig{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:84px;--glm-chipw:92px;' +
+    /* Bigger figures, because the column is no longer content-sized: with half
+       the dialog the block had ~150px of unused gutter to its right while the
+       body stayed 84px and the chips 92px — a wider column that drew the same
+       small picture. 96 / 116 uses the half instead of leaving it empty, and the
+       chip column is where the extra goes: the silhouette's drawn width follows
+       its HEIGHT (a 56:300 viewBox under `meet`), so widening its box makes a
+       bigger empty box, not a bigger person — the names in the chips are what
+       the extra width actually buys. */
+    '.glm-lay-fig{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:96px;--glm-chipw:116px;' +
       'display:flex;flex-direction:column;gap:6px;min-width:0;} ' +
     '.glm-lay-main{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
     '.glm-lay-note{margin:0;font-size:11.5px;line-height:1.5;color:var(--glm-mute,#94a3b8);} ' +
