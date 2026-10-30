@@ -297,6 +297,12 @@ const run = async () => {
     const m = w.buildModel();
     ok(m.rows[0].source === 'default', 'an unknown layer is a default placement');
     ok(m.guessed.length === 1, 'and the model knows it was a guess');
+    // …AND THE CHECK OFFERS THE FIX (user request: turn the guesswork count into
+    // an action that opens the move control). Naming the row and sending the
+    // reader to another surface was a lecture; the button selects that row here,
+    // which is the condition the move control renders under.
+    ok(/data-guess-row="Mystery Tool"/.test(w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' })),
+      'and the guesswork check carries a button that selects that row, so the move control opens here');
     console.log('  ✓ a placement made by guesswork is tracked as such');
   }
 
@@ -2082,6 +2088,33 @@ const run = async () => {
       { name: 'Mystery B', category: 'Other', weight: 0, layer: 'tool' }]);
     ok(/Mystery A/.test(named.html) && /Mystery B/.test(named.html), 'a row the app cannot weigh is NAMED in the check, not just counted');
     ok(/guessedMore/.test(SRC), 'and a long list is capped with an "and N more" tail rather than buried whole');
+
+    /* HEAVY AND HIGH (user request: flag heavy items packed high using the heat
+       value already computed per box). The crown CHECK names the zone; the BOX
+       names the culprit — a reader told "the crown is heavy" otherwise has to
+       hunt the bag for the row that made it so. The floor is PACK_GUIDANCE.heavy,
+       so the mark and the advice cannot disagree about what "heavy" means. */
+    const hw = makeWorld({
+      items: [
+        { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, capacityL: 48 },
+        { name: 'Down Parka', category: 'Clothing', weight: 2000, layer: 'insulation' },
+        { name: 'Rain Shell', category: 'Clothing', weight: 120, layer: 'shell' },
+        { name: 'Tent 2P', category: 'Shelter', weight: 1800, layer: 'tent' },
+      ],
+      packed: { 'Kestrel 48': true, 'Down Parka': true, 'Rain Shell': true, 'Tent 2P': true },
+    });
+    const hb = hw.bodyHtml(hw.buildModel(), { zone: '', row: '', sort: 'zone', mode: 'both' });
+    const itemBtn = function (html, name) {
+      const i = String(html).indexOf('data-row="' + name + '"');
+      if (i === -1) return '';
+      return String(html).slice(String(html).lastIndexOf('<button', i), String(html).indexOf('>', i) + 1);
+    };
+    ok(/data-heavy-high="1"/.test(itemBtn(hb, 'Down Parka')),
+      'a heavy item packed in the crown is MARKED on its own box');
+    ok(/data-heavy-high="0"/.test(itemBtn(hb, 'Rain Shell')),
+      'and a light item in the same zone is not');
+    ok(/Heavy for the crown/.test(itemBtn(hb, 'Down Parka')),
+      '…with the reason as text, not a colour alone');
   }
 
   /* ── 17. every item is a BOX, not a card ────────────────────────────────

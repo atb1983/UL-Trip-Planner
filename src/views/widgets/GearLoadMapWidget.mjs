@@ -1398,6 +1398,17 @@ function itemHtml(c, state, col) {
      opposite of a heat cue. */
   var fillDelay = BODY_H > 0 ? Math.max(0, Math.min(260, Math.round((1 - ((c.y + c.h) / BODY_H)) * 260))) : 0;
   var heat = Math.max(0, Math.min(1, Math.log1p(Math.max(0, Number(c.row.weightG) || 0)) / Math.log1p(2000)));
+  /* HEAVY AND HIGH (user request: "flag heavy items packed high using the heat
+     value already computed per box"). The crown check below the figure already
+     says the crown is over its share; it cannot say WHICH row put it there, and
+     a reader who is told "the crown is heavy" has to hunt the bag for the
+     culprit. This marks the box itself. The floor is `PACK_GUIDANCE.heavy` —
+     the guidance owner's number, not a second opinion here — so the mark and
+     the advice can never disagree about what counts as heavy. */
+  var heavyG = (PACK_GUIDANCE && PACK_GUIDANCE.heavy && PACK_GUIDANCE.heavy.g) || 500;
+  var heavyHigh = (c.zone === 'crown') && (Number(c.row.weightG) || 0) >= heavyG;
+  var itemTitle = chipTitle(c.row.name, weight, c.zone) +
+    (heavyHigh ? ' \u00b7 ' + _t('widget.gearPack.loadmap.heavyHigh', 'Heavy for the crown — move it down to the core or the base.') : '');
   /* THE ITEM IS A BOX, not a card \u2014 and a box has FOUR walls.
      Two left/right faces left every item a shell open at the top and bottom, so
      tilting the bag showed the inside of a trough rather than a solid; measured
@@ -1434,7 +1445,8 @@ function itemHtml(c, state, col) {
     'data-zeroweight="' + (c.row.known ? 0 : 1) + '" data-heavy="' + (c.heavy ? 1 : 0) + '" ' +
     'data-lay="' + (c.lay ? 1 : 0) + '" ' +
     'aria-pressed="' + (on ? 'true' : 'false') + '" ' +
-    'title="' + _esc(chipTitle(c.row.name, weight, c.zone)) + '" ' +
+    'data-heavy-high="' + (heavyHigh ? 1 : 0) + '" ' +
+    'title="' + _esc(itemTitle) + '" ' +
     'aria-label="' + _esc(lbl) + '" ' +
     'style="left:' + c.x + 'px;top:' + c.y + 'px;width:' + c.w + 'px;height:' + c.h + 'px;' +
     '--glm-hit:' + hitPxFor(c.z) + 'px;--glm-thick:' + thick + 'px;' +
@@ -1445,6 +1457,10 @@ function itemHtml(c, state, col) {
     /* The item's OWN background is now the WALL, not the face \u2014 it is only ever
        seen as the rim around the plate and as the ground behind the walls. */
     'background:' + col + '3d;border-color:' + col + 'B0;color:#f8fafc;' +
+    /* The mark itself: a solid amber ring, which is this dialog's existing
+       "worth a look" colour. Inline because the whole style attribute is, and an
+       inline background beats a stylesheet rule (the plate's own lesson). */
+    (heavyHigh ? 'box-shadow:0 0 0 2px #f59e0b,0 0 10px rgba(245,158,11,.45);' : '') +
     'transform:translateZ(' + c.z.toFixed(1) + 'px)">' +
     '<span class="glmpack-side glmpack-side-l" aria-hidden="true"></span>' +
     '<span class="glmpack-side glmpack-side-r" aria-hidden="true"></span>' +
@@ -2321,8 +2337,19 @@ function checksHtml(m) {
       : head;
   };
   if (m.guessed.length) {
+    /* THE GUESS WORK IS AN ACTION, not a lecture (user request: turn the
+       guesswork count into an action that opens the move control). "Set a zone in
+       the gear editor" sent the reader somewhere else to find a row this surface
+       is already drawing; the button selects that row here, which is exactly the
+       condition the move control renders under — so the fix is one tap away and
+       the row is the one the sentence just named. */
+    var guessRow = m.guessed[0] ? String(m.guessed[0].name) : '';
     out.push(['warn', '?', '<b>' + m.guessed.length + ' ' + _esc(_t('widget.gearPack.loadmap.guessedN', 'row(s) placed by guesswork')) + '</b> — ' +
-      _esc(_t('widget.gearPack.loadmap.guessedWhy', 'nothing knows where {names} belong, so the shares above are a starting point. Set a zone on any of them in the gear editor if this is an exception.', { names: nameUpTo(m.guessed) }))]);
+      _esc(_t('widget.gearPack.loadmap.guessedWhy', 'nothing knows where {names} belong, so the shares above are a starting point. Set a zone on any of them in the gear editor if this is an exception.', { names: nameUpTo(m.guessed) })) +
+      (guessRow
+        ? ' <button type="button" class="glm-move-btn" data-guess-row="' + _esc(guessRow) + '">' +
+          _esc(_t('widget.gearPack.loadmap.fixGuess', 'Move {name}', { name: guessRow })) + '</button>'
+        : '')]);
   }
   if (m.unknown.length) {
     out.push(['bad', '!', '<b>' + m.unknown.length + ' ' + _esc(_t('widget.gearPack.loadmap.unknownN', 'row(s) with no known weight')) + '</b> — ' +
@@ -4234,6 +4261,22 @@ function _wire() {
   }
 
   root.addEventListener('click', function (ev) {
+    /* THE GUESS-WORK ACTION: select the row the check named, then repaint, which
+       is what renders the move control for it (the control exists only for the
+       SELECTED row, so selecting is the whole interaction). */
+    var guessBtn = ev.target.closest ? ev.target.closest('[data-guess-row]') : null;
+    if (guessBtn) {
+      var guessName = guessBtn.getAttribute('data-guess-row') || '';
+      if (guessName) {
+        state.row = guessName;
+        try { render(); } catch (_) { /* the next open re-renders anyway */ }
+        var mv = root.querySelector('.glm-move');
+        if (mv && typeof mv.scrollIntoView === 'function') {
+          try { mv.scrollIntoView({ block: 'nearest' }); } catch (_) { mv.scrollIntoView(); }
+        }
+      }
+      return;
+    }
     /* MOVE TO ZONE. The closet owns the write (its vocabulary, its cache), so
        this asks it and then repaints: the box moves to the compartment it was
        sent to, and the zone tab counts follow from the same model. */
