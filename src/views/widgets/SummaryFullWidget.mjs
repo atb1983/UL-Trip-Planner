@@ -176,6 +176,9 @@ function _sfwTripKm(rec, fallback) {
       durationDays: firstVal(['durationDays', 'duration', 'tripDays']),
       totalList: (Array.isArray(entry.totalList) && entry.totalList.length) ? entry.totalList : (Array.isArray(mp.totalList) && mp.totalList.length ? mp.totalList : undefined),
       score: firstVal(['score']),
+      // The itemized rows travel with the total (TripRecord reconciles a stale
+      // total against them, and the score card prints them).
+      deductions: (Array.isArray(entry.deductions) && entry.deductions.length) ? entry.deductions : undefined,
       desc: firstVal(['desc', 'description', 'tripDesc']),
       photoUrl: firstVal(['photoUrl', 'coverPhoto', 'photo']),
       tags: _tags.length ? _tags : undefined,
@@ -521,6 +524,9 @@ function _sfwTripKm(rec, fallback) {
       '.sf-sfill { height:100%;border-radius:99px;transition:width 0.5s ease; }' +
       // Divider
       '.sf-divider { height:1px;background:rgba(255,255,255,0.08);margin:10px 0; }' +
+      // Base − deductions footer: the arithmetic the recorded rows add up to.
+      '.sf-ded-total { display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.07);font-size:9.5px;font-weight:700;letter-spacing:0.2px;color:var(--text-secondary,#94a3b8); }' +
+      '.sf-ded-total b { color:var(--text-primary,#f8fafc);font-weight:800;font-family:var(--font-mono,monospace); }' +
       // Big number
       '.sf-big { text-align:center;padding:10px 0; }' +
       '.sf-big-num { font-family:var(--font-display, "Sora", sans-serif);font-weight:900;font-size:34px;background:linear-gradient(135deg,var(--success,#10b981),var(--accent,#06b6d4));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1; }' +
@@ -598,16 +604,19 @@ function _sfwTripKm(rec, fallback) {
 
   // ── Score helpers ────────────────────────────────────────────────────────
 
-  function _computeSubScores(sc) {
+  // The verdict, the sub-line and the colour for a number — and NOTHING else.
+  //
+  // This used to return six per-category scores as well, all INVENTED from the
+  // total (`ded * 0.3` weather, `* 0.15` gear, …), so a heat-only trip showed a
+  // Gear deduction that never happened, two different trips landing on the same
+  // total got identical breakdowns, and the table contradicted the PDF, which
+  // prints the record's real rows on the next page. The real rows live on the
+  // archived entry (`entry.deductions`, snapshotted at finish);
+  // `_sfRecordDeductions` reads those and the table is hidden when there are
+  // none, because an invented split is worse than no split.
+  function _scoreVerdict(sc) {
     if (sc == null) return null;
-    var ded = Math.max(0, 100 - sc);
     return {
-      weather: Math.max(0, 100 - Math.round(ded * 0.3)),
-      gear: Math.max(0, 100 - Math.round(ded * 0.15)),
-      route: Math.max(0, 100 - Math.round(ded * 0.2)),
-      safety: Math.max(0, 100 - Math.round(ded * 0.15)),
-      hydration: Math.max(0, 100 - Math.round(ded * 0.1)),
-      nutrition: Math.max(0, 100 - Math.round(ded * 0.1)),
       verdict: sc >= 80 ? _t('widget.tripStats.verdictWell', 'Well dialed ✓')
         : (sc >= 60 ? _t('widget.tripStats.verdictCaution', 'Some caution needed')
           : _t('widget.tripStats.verdictChallenging', 'Challenging conditions')),
@@ -618,8 +627,29 @@ function _sfwTripKm(rec, fallback) {
     };
   }
 
+  /** THIS TRIP'S RECORDED deduction rows, or null.
+   *
+   *  `entry.deductions` is the itemized evidence `atComposeArchiveEntry` wrote
+   *  while the live scoring state still existed. Nothing is re-derived here, and
+   *  a trip whose record states no rows gets no table at all. */
+  function _sfRecordDeductions() {
+    try {
+      var entry = _getArchivedTrip();
+      var rows = (entry && Array.isArray(entry.deductions)) ? entry.deductions : null;
+      if (!rows || !rows.length) return null;
+      var out = [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i] || {};
+        var val = Number(r.val);
+        if (!isFinite(val) || val <= 0) continue;
+        out.push({ icon: String(r.icon || '•'), label: String(r.label || ''), val: val });
+      }
+      return out.length ? out : null;
+    } catch (_) { return null; }
+  }
+
   function _buildScoreRingHtml(sc) {
-    var subs = _computeSubScores(sc);
+    var subs = _scoreVerdict(sc);
     if (!subs) {
       return '<div class="sf-card">' +
         '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">🎯</span><span class="sf-head-title">' + _t('widget.tripStats.scoreTitle', 'Trip Score') + '</span></div></div>' +
@@ -627,24 +657,27 @@ function _sfwTripKm(rec, fallback) {
         '</div>';
     }
 
+    // The RECORDED rows, and only when the record has them: `−N` per row, the
+    // same numbers the PDF prints and the score widget showed. No category is
+    // invented, and no denominator (a row is a deduction, not a /100 score).
+    var dedRows = _sfRecordDeductions();
     var subRows = '';
-    var subData = [
-      { icon: '🌤️', label: _t('widget.tripStats.subWeather', 'Weather'), key: 'weather' },
-      { icon: '🎒', label: _t('widget.tripStats.subGear', 'Gear'), key: 'gear' },
-      { icon: '🌍', label: _t('widget.tripStats.subRoute', 'Route'), key: 'route' },
-      { icon: '🛡️', label: _t('widget.tripStats.subSafety', 'Safety'), key: 'safety' },
-      { icon: '💧', label: _t('widget.tripStats.subHydration', 'Hydration'), key: 'hydration' },
-      { icon: '🍽️', label: _t('widget.tripStats.subNutrition', 'Nutrition'), key: 'nutrition' }
-    ];
-    var colorMap = { weather: 'var(--success,#10b981)', gear: 'var(--accent,#06b6d4)', route: 'var(--accent-blue,#3b82f6)', safety: 'var(--success,#10b981)', hydration: 'var(--accent,#06b6d4)', nutrition: 'var(--accent,#06b6d4)' };
-    for (var si = 0; si < subData.length; si++) {
-      var sd = subData[si];
-      var val = subs[sd.key];
-      subRows += '<div class="sf-subrow">' +
-        '<span class="si">' + sd.icon + '</span>' +
-        '<span class="sl">' + sd.label + '</span>' +
-        '<span class="sv" style="color:' + (val >= 80 ? colorMap[sd.key] : val >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#ef4444)') + ';">' + val + '/100</span>' +
-        '<div class="sf-strack"><div class="sf-sfill" style="width:' + val + '%;background:' + colorMap[sd.key] + ';"></div></div>' +
+    if (dedRows) {
+      var dedTotal = 0;
+      for (var si = 0; si < dedRows.length; si++) {
+        var rd = dedRows[si];
+        dedTotal += rd.val;
+        var barW = Math.min(100, Math.round(rd.val * 4));
+        subRows += '<div class="sf-subrow">' +
+          '<span class="si" aria-hidden="true">' + _esc(rd.icon) + '</span>' +
+          '<span class="sl">' + _esc(rd.label) + '</span>' +
+          '<span class="sv" style="color:var(--critical,#ef4444);">−' + rd.val + '</span>' +
+          '<div class="sf-strack"><div class="sf-sfill" style="width:' + barW + '%;background:var(--critical,#ef4444);"></div></div>' +
+          '</div>';
+      }
+      subRows += '<div class="sf-ded-total">' +
+        '<span>' + _t('widget.score.base', 'Base score') + ' <b>' + 100 + '</b></span>' +
+        '<span>' + _t('widget.score.deductions', 'Deductions') + ' <b style="color:var(--critical,#ef4444);">−' + dedTotal + '</b></span>' +
         '</div>';
     }
 
@@ -670,9 +703,7 @@ function _sfwTripKm(rec, fallback) {
           '</div>' +
         '</div>' +
 
-        '<div class="sf-divider"></div>' +
-
-        '<div class="sf-subs">' + subRows + '</div>' +
+        (subRows ? '<div class="sf-divider"></div>' + '<div class="sf-subs">' + subRows + '</div>' : '') +
       '</div>';
   }
 
@@ -729,9 +760,15 @@ function _sfwTripKm(rec, fallback) {
       }
     }
 
-    // Real water consumption from weather data (requires weather plugin)
+    // Water consumed: the trip's own LOG (review.hnp.consumed), not a draft
+    // field nothing writes. The old chain read `draft.waterConsumed`, so a trip
+    // that logged plenty rendered '--'.
     var water = '--';
-    if (_isWeatherPluginEnabled()) {
+    var recHnpStats = _sfRecordHnp();
+    if (recHnpStats && Number(recHnpStats.consumed) > 0) {
+      water = Number(recHnpStats.consumed) + ' ' + _t('wrapHub.hnp.count', 'Items logged');
+    }
+    if (water === '--' && _isWeatherPluginEnabled()) {
       var wx = _getWeatherData();
       // If weather data available and draft has intensity/activity, we could estimate
       // For now, only show if explicitly tracked
@@ -835,8 +872,28 @@ function _sfwTripKm(rec, fallback) {
    * an unavailable config, or a draft with no trip length at all — a summary
    * card must not present a DEFAULT four-hour outing as this trip's plan.
    */
+  /** The trip's HNP half of its review record, or null. */
+  function _sfRecordHnp() {
+    try {
+      var entry = _getArchivedTrip();
+      var hnp = (entry && entry.review && entry.review.hnp) ? entry.review.hnp : null;
+      return (hnp && typeof hnp === 'object') ? hnp : null;
+    } catch (_) { return null; }
+  }
+
   function _consumablesPlan(draft) {
     draft = draft || {};
+    // THE RECORD FIRST. `calculateScenario` re-runs the planner against
+    // TODAY'S config, so a finished trip's litres and kcal moved whenever the
+    // profile, crew or mode changed after it ended — while the Trip Details HNP
+    // tab and the PDF read `review.hnp.scenario` and stayed put. The live
+    // derivation is only for a trip whose record carries no scenario.
+    var recHnp = _sfRecordHnp();
+    if (recHnp && recHnp.scenario && typeof recHnp.scenario === 'object'
+        && Array.isArray(recHnp.scenario.people) && recHnp.scenario.people.length
+        && typeof recHnp.scenario.totalWater === 'number') {
+      return recHnp.scenario;
+    }
     var statesLength = tripDayCount(draft) > 0
       || Number(draft.duration) > 0 || Number(draft.durationHours) > 0;
     if (!statesLength) return null;

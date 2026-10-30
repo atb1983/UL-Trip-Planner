@@ -772,6 +772,36 @@ group('openJournalPdf handles popup block', (t) => {
   assert(t, sawAlert === true, 'alerts on popup block');
 });
 
+// ── The trip's own pack reaches the printed gear page ───────────────────
+group('buildReportHtml: review.gear (the trip record) outranks the plan payload', (t) => {
+  // The defect: the gear page normalized `totalList` / `missionParams.totalList`
+  // — mission PAYLOAD fields the archive does not write — so a finished trip's
+  // PDF printed an empty or plan-only list while Trip Details listed every
+  // carried row from `review.gear`.
+  const mission = {
+    title: 'Ciudad Real Loop',
+    origin: 'A', destination: 'B',
+    totalList: [{ name: 'Planned Tent', category: 'Shelter', weight: 2000 }],
+    review: {
+      gear: [
+        { name: 'Daypack 20-25 L', cat: 'Backpack', g: 450, role: 'carry', unused: false },
+        { name: 'Sun Hoody', cat: 'Clothing', g: 180, role: 'worn', unused: false },
+        { name: 'Overnight oats', cat: 'Cook & Hydration', g: 110, role: 'consumable', unused: false },
+      ],
+    },
+  };
+  const html = PE.buildReportHtml(mission);
+  assert(t, html.indexOf('Daypack 20-25 L') > -1, 'the recorded pack rows print');
+  assert(t, html.indexOf('Planned Tent') === -1, 'the plan payload does not stand in for the record');
+  assert(t, /3 items/.test(html), 'the section counts the recorded rows');
+
+  // A record-less trip keeps the payload path (older entries).
+  const noRec = Object.assign({}, mission);
+  delete noRec.review;
+  assert(t, PE.buildReportHtml(noRec).indexOf('Planned Tent') > -1,
+    'no record → the payload list still prints');
+});
+
 // ── The Travel Helper advice card (user request 2026-10-17) ─────────────
 // ONE tip or emergency card, printed by "Export to PDF" on the card itself.
 // The panel hands over display data; this module owns the document.
