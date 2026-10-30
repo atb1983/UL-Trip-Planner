@@ -863,8 +863,13 @@ function _injectActiveTripStyles() {
     // changes it read as one label. Same 10px the weight badge keeps on the far
     // side, so the row has one rhythm rather than three.
     '.atf-badge-worn, .atf-badge-cons { font-size:9px; font-weight:700; flex:0 0 auto; padding-right:10px; } ' +
-    '.atf-badge-worn { color:#f59e0b; } ' +
-    '.atf-badge-cons { color:#a855f7; } ' +
+    // ROLE COLOURS (user request: "consumable should be amber, and Worn should
+    // be blue"). They were the other way round — worn amber, consumable purple —
+    // and purple is the app's NOT-IN-CLOSET identity, so a consumable wore the
+    // same ink as a placeholder. Blue states what is ON you (the same cool ink
+    // the shell uses for states), amber what you will eat and drink.
+    '.atf-badge-worn { color:#38bdf8; } ' +
+    '.atf-badge-cons { color:#f59e0b; } ' +
     // The item NAME. `.atf-gear-name` used to be this rule and was applied to
     // the ICON by a `div > span` selector (see the injection note), which is how
     // a glyph ended up sitting on a `flex:1` text rule.

@@ -3172,7 +3172,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       + btn('optimizer', '\u2699\uFE0F', optLbl, optLbl, '')
       // Decorative divider between the two destinations and the two reports.
       + '<span class="gp-em-head-sep" aria-hidden="true"></span>'
-      + btn('loadmap', '\uD83C\uDF92', loadLbl,
+      // A VIEW icon, not another backpack (user request: "we need a dedicated
+      // icon for this, some kind of 'view' kind of icon"). The header already
+      // opens on a backpack (the dialog's own title icon), so a second pack glyph
+      // read as "the pack" rather than "look inside it" — an eye is what this
+      // control does.
+      + btn('loadmap', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>', loadLbl,
           _tGp('widget.gearpack.modal.loadMapTitle', 'See how the pack is arranged — where each item goes'), reportsOff)
       + btn('summary', '\uD83C\uDFCA', sumLbl,
           _tGp('widget.gearpack.modal.summaryTitle', 'View pack summary'), reportsOff);
