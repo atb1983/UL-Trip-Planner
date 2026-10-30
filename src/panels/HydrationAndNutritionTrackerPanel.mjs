@@ -2899,6 +2899,12 @@
           '<div class="hnp-menu-sep" role="separator"></div>' +
           item('data-hnp-log-copy', '📋', _t('panel.hydrationNutrition.logCopy', 'Copy log')) +
           item('data-hnp-log-reset', '\u21BA', _t('panel.hydrationNutrition.logClear', 'Clear this day')) +
+          // The export is a MENU row, not a hero button (user request: "move
+          // [Export consumption PDF] to the ⋯ and remove this button, only
+          // [Mark all]"). The hero keeps one action per day + one menu, so a
+          // reader looking for a control finds exactly one home for each.
+          '<div class="hnp-menu-sep" role="separator"></div>' +
+          item('data-hnp-export-consumption-pdf', '🖨️', _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF')) +
         '</div>' +
       '</span>';
   }
@@ -3050,7 +3056,6 @@
       : (remaining === 0
           ? _t('panel.hydrationNutrition.consumeAllDone', 'Everything for this day is logged.')
           : _t('panel.hydrationNutrition.consumeRemaining', '{n} still to log').replace('{n}', String(remaining)));
-    var exportLabel = _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF');
     var allDoneDay = total > 0 && done === total;
     var allLabel = allDoneDay
       ? _t('panel.hydrationNutrition.consumeClearAll', 'Clear all')
@@ -3081,9 +3086,6 @@
       '<div class="hnp-hero-actions">' +
         markAllBtn +
         _logMenuHtml() +
-        '<button type="button" class="hnp-btn hnp-btn--quiet hnp-consume-export" data-hnp-export-consumption-pdf="1"' +
-          ' aria-label="' + _esc(exportLabel) + '" title="' + _esc(exportLabel) + '">' +
-          '<span class="hnp-menu-ico" aria-hidden="true">🖨️</span>' + _esc(exportLabel) + '</button>' +
       '</div>' +
       '</div>';
     return h;
@@ -3396,7 +3398,6 @@
           : _consumeDateLabel(dateISO));
     var prevLabel = _t('panel.hydrationNutrition.consumePrevDay', 'Previous day');
     var nextLabel = _t('panel.hydrationNutrition.consumeNextDay', 'Next day');
-    var exportLabel = _t('panel.hydrationNutrition.exportConsumptionPdf', 'Export consumption PDF');
     // The day's OWN shortcut, beside the export: mark every remaining item in
     // one press, or clear the day once it is complete (the same two-state
     // behaviour the per-group ✓ has, with the same ↺ glyph). It is the one
@@ -7364,9 +7365,15 @@ function _packOpenHtml() {
             ? _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm hydration & nutrition & review gear pack')
             : _t('panel.hydrationNutrition.mealsConfirm', 'Confirm hydration & nutrition'));
     } else {
+      // ONE CTA, three tabs (user report: "the context footer works, but we
+      // didn't update the [Confirm gear packed] button … it should be the same
+      // as Confirm hydration & nutrition & review gear pack … same issue in the
+      // logs tab"). The footer is the panel's single close-out, so its words do
+      // not change with the tab that happens to be open: an unconfirmed pack
+      // states the SAME two jobs here as it does on Meals.
       confirmTxt = confirmed
         ? _t('panel.hydrationNutrition.gearConfirmed', 'Gear packed \u2713')
-        : _t('panel.hydrationNutrition.gearConfirmShort', 'Confirm gear packed');
+        : _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm hydration & nutrition & review gear pack');
     }
     // Each tab's title describes ITS press: the Meals tab records the plan (it
     // no longer touches the pack), the other two still mark the gear list.

@@ -11371,7 +11371,7 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   var sf = focusIds();
   // User request (2026-10): the finished step's card IS the Trip Summary —
   // `slot-journal-at` mounted with `mode:'summary'`, which renders the
-  // `jf-card journal-full-widget jf-summary-view` markup — and it renders
+  // `jf-card journal-full-widget jf-trip-summary` markup — and it renders
   // whether or not the journal plugin is enabled (the card is a read-only recap
   // of the trip on screen, not the journaling tool). The separate Trip Summary
   // ov-card (`slot-debrief-at` → DebriefWidget) is retired from this step: ONE
@@ -11646,12 +11646,12 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   var directMounts = [];
   fallback.sandbox.window.mountJournalFull = function (slotEl) {
     directMounts.push('summary');
-    slotEl.innerHTML = '<div class="jf-card journal-full-widget jf-summary-view">Trip Summary</div>';
+    slotEl.innerHTML = '<div class="jf-card journal-full-widget jf-trip-summary">Trip Summary</div>';
   };
   fallback.sandbox.window.atApplyStepWidgetLayout(fallback.canvas, 'summary');
   tester.assert(directMounts.length === 1,
     'the finished step mounts the summary card itself when the profile did not (got ' + directMounts.length + ')');
-  tester.assert(fallback.slots['slot-journal-at'].innerHTML.indexOf('jf-summary-view') !== -1,
+  tester.assert(fallback.slots['slot-journal-at'].innerHTML.indexOf('jf-trip-summary') !== -1,
     'the direct mount lands in the required slot');
 
   // …and it does NOT re-mount over a card that is already there (the seam is a
@@ -17700,7 +17700,7 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
   // while the journal summary was on screen).
   dom = makeEmptyStateCanvas();
   const jfSlot = dom.makeSlot('slot-journal-at', false, false);
-  const jfCard = dom.makeEl('jf-summary', { style: {}, classList: ['jf-card', 'journal-full-widget', 'jf-summary-view'] });
+  const jfCard = dom.makeEl('jf-summary', { style: {}, classList: ['jf-card', 'journal-full-widget', 'jf-trip-summary'] });
   jfSlot._children = [jfCard];
   dom.focusGrid._children = [jfSlot];
   sync(dom.canvas);

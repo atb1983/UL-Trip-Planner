@@ -2215,14 +2215,39 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   14. RIGHT INSPECTOR DRAWER SUMMARY VIEW (.jf-summary-view)
+   14. RIGHT INSPECTOR DRAWER SUMMARY VIEW (.jf-trip-summary)
    ══════════════════════════════════════════════════════════════════ */
-.jf-summary-view {
+.jf-trip-summary {
   background: var(--surface-card, rgba(10, 15, 30, 0.96));
   border-radius: var(--radius-lg, 16px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+/* ONE strip, TWO tiles: the summary's stats carry only the facts its hero
+   pills do not (user request: remove duplicated data). Scoped to this card so
+   the journal's own four-tile strip is untouched. */
+.jf-trip-summary .jfs-stats-strip--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Hero + action polish (user request: "improve a bit the ui ux … visually
+   stunning"). Scoped, so the journal drawer and the history list keep their
+   own rhythm; this card is now independent of the journal (it was
+   `jf-summary-view`, a name that said it belonged to the journal). */
+.jf-trip-summary .drawer-hero-card {
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
+}
+.jf-trip-summary .jf-actions {
+  gap: 10px;
+  padding-top: 4px;
+}
+.jf-trip-summary .jf-btn {
+  min-height: 40px;
+  border-radius: 12px;
 }
 
 .drawer-chrome-head {
