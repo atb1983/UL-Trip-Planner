@@ -7066,13 +7066,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(packOnly.html.indexOf('hnp-gf-confirm is-done') === -1,
       'and the button does not read as done while the plan is unconfirmed');
     const planOnly = mountWith({ gear: { packed: 0, remaining: 17, confirmed: false, mealsConfirmed: 1, hasRows: true } });
-    t.assert(/hnp-gf-confirm is-done[^]*?Hydration &amp; nutrition confirmed/.test(planOnly.html),
+    // CONFIRMED is a STATE, not a sentence the button repeats back (user
+    // request: "in this case, we could just say 'update'").
+    t.assert(/hnp-gf-confirm is-done[^]*?Update<\/button>/.test(planOnly.html),
       'a confirmed PLAN reads as done on its own tab, pack or no pack (got '
         + (planOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
     t.assert(planOnly.html.indexOf('Confirm hydration &amp; nutrition') === -1,
       'and stops asking for meals it already has');
     const bothConfirmed = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 1, hasRows: true } });
-    t.assert(/hnp-gf-confirm is-done[^]*?Hydration &amp; nutrition confirmed/.test(bothConfirmed.html)
+    t.assert(/hnp-gf-confirm is-done[^]*?Update<\/button>/.test(bothConfirmed.html)
       && bothConfirmed.html.indexOf('Gear packed') === -1,
       'both confirmed \u2192 the Meals tab still speaks only for the plan (got '
         + (bothConfirmed.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');

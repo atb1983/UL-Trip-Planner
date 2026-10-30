@@ -16598,8 +16598,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the copy wiring and its DOM text projection are gone with the button');
     t.assert(!/_printPackSummaryModal|_packSummaryPrintDocumentHtml/.test(renderSrc),
       'the withdrawn per-modal print document builder is still absent');
-    t.assert(/window\.PrintExport\.openGearPdf\(gear, \{ loadMap: true \}\)/.test(renderSrc),
-      'the export is the canonical document builder, asked for the Pack Load Map page');
+    t.assert(/window\.PrintExport\.openGearPdf\(gear, \{[\s\S]{0,140}?loadMap: true[\s\S]{0,100}?deadWeight: \{ names: deadNames \}/.test(renderSrc),
+      'the export is the canonical document builder, asked for the Pack Load Map page and the dead-weight verdict');
     // The Gear Optimizer's simulator summary keeps ITS OWN print path — a
     // separate surface with its own rows, not this modal.
     const gopSrc0 = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'panels', 'GearOptimizerPanel.mjs'), 'utf8');
@@ -16685,8 +16685,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'every row names its item through the class the shared stylesheet owns');
     t.assert(html.indexOf('color:#fff') === -1,
       'no inline white survives on a row - an inline colour is exactly what a stylesheet rule cannot beat');
-    t.assert(/<span class="summary-item-meta">/.test(html),
-      'the caption wears the matching class, so it is themed with the name');
+    // A row with NO caption states none: an empty `()` beside the name was the
+    // plan-derived rows' second fact-less stub (user report: "some of the emojis
+    // are missing" beside `Water Filter ()`). A caption that exists still wears
+    // the shared class, which is what themes it with the name.
+    t.assert(html.indexOf('summary-item-meta">()<') === -1,
+      'a row with no caption states no empty "()"');
     // The ghost's name and its NOT-IN-CLOSET marker are both in the row: a
     // placeholder that shows as a bare badge says nothing about which item it
     // stands for.
@@ -17711,8 +17715,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the filter bar itself never scrolls (no overflow-x → y stays visible)');
     t.assert(/\.gp-category-tabs \{[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip scrolls on the x axis only');
-    t.assert(/\.gp-category-tabs \{[^}]*background:linear-gradient\(180deg, rgba\(255,255,255,0\.[0-9]+\),?(?:\s*rgba\(255,255,255,0\.[0-9]+\))?\)/.test(mjsSrc),
-      'the tab strip carries the layered slate backdrop');
+    // RESKIN (user request: "the bg and border is all wrong, can you redo,
+    // reskin and do it again"). The strip is the ONE surface now — no second
+    // gradient stacked inside the bar's own wash, no border around it — a flat
+    // slate tint with a single inset highlight instead.
+    t.assert(/\.gp-category-tabs \{[^}]*background:rgba\(148,163,184,0\.10\);/.test(mjsSrc),
+      'the tab strip carries the flat slate surface');
     t.assert(!/\.gp-category-tabs \{[^}]*background:rgba\(0,0,0,0\.35\)/.test(mjsSrc),
       'the flat black backdrop is gone');
 

@@ -317,10 +317,25 @@ function _tierWord(which) {
     return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   }
 
-  function _summaryItemVisual(item, catKey) {
+  function _summaryItemVisual(item, catKey, name) {
     // The canonical resolver (GearPackCore._itemVisual) owns this order now;
     // this is its `gop-c-img` class, so the optimizer's stylesheet keeps
     // sizing the image without a second copy of the rule.
+    //
+    // A PLAN-DERIVED row has no closet entry, so its own icon is either absent
+    // or the category's — which made water, electrolyte tabs and three meals all
+    // answer the kitchen's 🍳 (user report: "some of the emojis are missing and
+    // it is showing generic emojis"). The row NAMES its subject, so read it
+    // before falling back to the category.
+    var nm = String(name || (item && (item.name || item.item)) || '');
+    var own = (item && (item.icon || item.emoji)) || '';
+    var catGlyph = '';
+    try { catGlyph = _catIcon(catKey) || ''; } catch (_) { catGlyph = ''; }
+    if (!own || own === catGlyph) {
+      if (/water|fluid|bottle/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83D\uDCA7</span>';
+      if (/electrolyte|salt|tab/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83E\uDDC2</span>';
+      if (catKey === 'Food') return '<span class="gop-c-img" aria-hidden="true">\uD83C\uDF7D\uFE0F</span>';
+    }
     return _itemVisual(item, catKey, { cls: 'gop-c-img' });
   }
 
@@ -441,10 +456,15 @@ function _tierWord(which) {
         // `color:#fff` was correct on the dark modal and untouchable by the app's
         // `@media print` block, which re-themes these two classes for a white
         // sheet — one list, one vocabulary, whatever renders it.
+        // The caption is OPTIONAL: a plan-derived row carries no subcategory, so
+        // the empty parentheses rendered as "()" beside a name with no second
+        // fact to state (user report: "some of the emojis are missing" beside
+        // `Water Filter ()`).
+        var subCap = _subCaption(row.item);
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
-          '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat) + '</span>' +
+          '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat, row.name) + '</span>' +
           '<div><span class="summary-item-name">' + _esc(row.name) + '</span> ' +
-          '<span class="summary-item-meta">(' + _esc(_subCaption(row.item)) + ')</span>' + rowBadges.html + '</div></div>' +
+          (subCap ? '<span class="summary-item-meta">(' + _esc(subCap) + ')</span>' : '') + rowBadges.html + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
           /* THE ROW'S OWN VERDICT, beside its class. A dead-weight TOTAL with no
@@ -617,10 +637,30 @@ function _tierWord(which) {
       // reached through its bridge so this module imports neither the builder nor
       // the Load Map. `loadMap: true` asks the map for its own payload (its
       // renderer, its stylesheet) and an empty pack adds no page at all.
+      // WHICH ROWS ARE DEAD WEIGHT, resolved HERE because this module is the one
+      // that owns the pack's used-state read (`_getUsedState` through Core's
+      // seam). The document is PrintExport's and knows neither the store nor the
+      // rule, so it is handed the verdict rather than reading a key it does not
+      // own (user report: "the export PDF seems to be missing the dead weight
+      // section"). Strictly `false` is unused, exactly as the summary counts it.
+      var deadNames = [];
+      try {
+        var dwUsed = _getUsedState() || {};
+        for (var dwI = 0; dwI < gear.length; dwI++) {
+          var dwRow = gear[dwI];
+          if (!dwRow) continue;
+          var dwName = dwRow.name || (dwRow.item && dwRow.item.name) || dwRow._name || '';
+          if (!dwName) continue;
+          if (dwUsed[_normGearName(dwName)] === false) deadNames.push(dwName);
+        }
+      } catch (_) { deadNames = []; }
       var opened = false;
       try {
         if (typeof window !== 'undefined' && window.PrintExport && typeof window.PrintExport.openGearPdf === 'function') {
-          opened = window.PrintExport.openGearPdf(gear, { loadMap: true });
+          opened = window.PrintExport.openGearPdf(gear, {
+            loadMap: true,
+            deadWeight: { names: deadNames }
+          });
         }
       } catch (_) { /* an export that cannot open must not take the modal down with it */ }
       if (!opened && typeof window !== 'undefined' && typeof window.print === 'function') {
@@ -1097,6 +1137,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       if (!Object.prototype.hasOwnProperty.call(ghostMap, gk)) continue;
       if (!_packedKeyHas(packedKeys, gk)) continue;
       if (real[gk]) continue;
+      // A PLAN-DERIVED placeholder is not something the reader forgot: the meal
+      // planner authored it on purpose (user request: "don't count as ghost
+      // Hydration and nutrition elements coming from the meal planner"). Its
+      // authorship is written on the entry (`src: 'plan'`), so this warning
+      // only speaks about rows the user packed by hand.
+      if ((ghostMap[gk] || {}).src === 'plan') continue;
       ghosts.push(gk);
     }
     var details = [];
