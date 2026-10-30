@@ -3636,7 +3636,23 @@ function loadMapPrintBodyHtml(m) {
    than three pages of plates. */
 var LOAD_MAP_COMPACT_CSS =
   '.glm-print .glmpack-note{display:none;} ' +
-  '.glm-print .glmpack-stage{--glm-hudband:48px;height:auto !important;} ' +
+  /* THE STAGE KEEPS ITS HEIGHT, and this is the bug that made the export
+     unusable (user report: "the export PDF feature is not able to export
+     correctly the backpack with the backpack layout and the elements either").
+     It used to say `height:auto !important`, on the theory that a compact sheet
+     needs no orbit chrome. The scene has NO in-flow content: `.glmpack-rig` and
+     the band sliders are `position:absolute`, so `height:auto` computes the
+     stage's height from nothing and collapses it to its border. Every item is
+     then positioned against a zero-height box — the rig's `top` is
+     `max(bh/2, 46%)` with a `-bh/2` margin, so the bag slides up out of the
+     plate, the bands stack on top of each other and the attachment clusters
+     land on the caption. `!important` beat the print rule above it, so the paper
+     did not look like the dialog at all.
+
+     `LOAD_MAP_PRINT_CSS` already states the one correct height — the bag's own
+     plus the 190px the attachment clusters grow into — so the compact sheet
+     simply STOPS OVERRIDING IT. Compactness here is the dropped notes and the
+     two-column list; the drawing is not something a print variant may shrink. */
   '.glm-print .glm-list{columns:2;column-gap:16px;} ' +
   '.glm-print .glm-card{break-inside:avoid;page-break-inside:avoid;} ';
 
