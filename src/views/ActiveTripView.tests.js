@@ -15275,12 +15275,16 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
       querySelector: function () { return null; },
     };
   }
-  function mkWrapCanvas(button) {
+  function mkWrapCanvas(button, hnpButton) {
     const hub = {
       _attrs: {},
       setAttribute: function (n, v) { this._attrs[n] = String(v); },
       getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
-      querySelector: function (sel) { return sel === '#at-wrap-card-gear' ? button : null; },
+      querySelector: function (sel) {
+        if (sel === '#at-wrap-card-gear') return button;
+        if (sel === '#at-wrap-card-hnp') return hnpButton || null;
+        return null;
+      },
       querySelectorAll: function () { return []; },
     };
     return {
@@ -15320,6 +15324,62 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
   tester.assertEq(sbWindow.localStorage.getItem('td_active_trip_dead_weight_reviewed'), null,
     'and nothing claims the audit was done');
 
+  // ── THE TRIP'S REVIEW RECORD ─────────────────────────────────────────────
+  // User report: from a finished trip's summary, opening Hydration & Nutrition
+  // (and the gear checklist) showed "everything reset — I cannot really review
+  // the trip's data". The per-trip keys ARE cleared at finish by design; what
+  // was missing is the record the finish path now writes. These assertions read
+  // that record through the cards' real wiring.
+  sbWindow.localStorage.setItem('td_trip_review_snapshot', JSON.stringify({
+    finishedAt: 1,
+    gear: [
+      { name: 'Tent', cat: 'Shelter', g: 1800, unused: true, worn: false },
+      { name: 'Buff / Neck Gaiter', cat: 'Clothing', g: 35, unused: false, worn: true },
+      { name: 'Water Filter', cat: 'Cook & Hydration', g: 90, unused: false, worn: false },
+    ],
+    deadWeightKg: 1.8,
+    hnp: {
+      meals: [{ name: 'Overnight oats', icon: '🥣', servings: 2 }],
+      servings: 2,
+      days: [{ date: '2026-08-14', items: ['Oatmeal', 'Water 0.4L'] }],
+      consumed: 2,
+    },
+  }));
+
+  const hnpCard = mkGearCard();
+  sb.window.atWireWrapHub(mkWrapCanvas(null, hnpCard).canvas);
+  tester.assertEq(hnpCard._clicks.length, 1, 'the HNP card is wired');
+  hnpCard._clicks[0]();
+  const hnpModal = modals[modals.length - 1] || {};
+  tester.assertEq(hnpModal.id, 'at-archived-hnp',
+    'the HNP card opens the trip\u2019s REVIEW record, never the live planner');
+  const hnpBody = String(hnpModal.bodyHtml || '');
+  tester.assert(/Overnight oats/.test(hnpBody), 'which names the meals the trip planned');
+  tester.assert(/Oatmeal/.test(hnpBody) && /Water 0\.4L/.test(hnpBody),
+    'and every item logged that day');
+  tester.assert(!/data-gp-cb|role="checkbox"|gp-item/.test(hnpBody),
+    'read-only: the logged record cannot be edited');
+
+  const packCard = mkGearCard();
+  sb.window.atWireWrapHub(mkWrapCanvas(packCard).canvas);
+  packCard._clicks[0]();
+  const packModal = modals[modals.length - 1] || {};
+  tester.assertEq(packModal.id, 'at-archived-pack', 'the Gear card opens the PACK record');
+  const packBody = String(packModal.bodyHtml || '');
+  tester.assert(/Tent/.test(packBody) && /Water Filter/.test(packBody) && /Buff \/ Neck Gaiter/.test(packBody),
+    'every carried item is listed, not only the unused ones');
+  tester.assert(packBody.indexOf('Clothing') < packBody.indexOf('Shelter')
+    && packBody.indexOf('Shelter') < packBody.indexOf('Cook &amp; Hydration'),
+    'grouped in the checklist order (Clothing \u2192 Shelter \u2192 Cook & Hydration)');
+  tester.assert(/1\.8 kg/.test(packBody), 'and the dead weight it carried');
+  tester.assertEq(sbWindow.localStorage.getItem('td_active_trip_dead_weight_reviewed'), '1',
+    'reviewing the pack record claims the audit');
+
+  // …and the finish path writes the record around the teardown, not through it.
+  const atFinishSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/var tripReview = atBuildTripReviewSnapshot\(\);[\s\S]{0,4000}?atClearActiveTripState\(true\)[\s\S]{0,600}?td_trip_review_snapshot/.test(atFinishSrc),
+    'the review record is captured BEFORE the teardown and written after it');
+
   // Mount-time routing (noModal) is untouched: it never navigates the roadmap,
   // so the guard must NOT claim it. The harness has no briefing DOM, so the
   // router declines it exactly as it did before this change — what matters is
@@ -15338,8 +15398,8 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
   const hnpCardSrc = /wireAction\('#at-wrap-card-hnp'[\s\S]*?\n  \}\);/.exec(atSrc) || [];
   tester.assert(/atTripIsFinished\(\)/.test(gearCardSrc[0] || '') && /atShowArchivedDeadWeightAudit\(\)/.test(gearCardSrc[0] || ''),
     'the Gear card routes a finished trip to the ARCHIVED audit');
-  tester.assert(/atTripIsFinished\(\)/.test(hnpCardSrc[0] || '') && /atOpenWrapSummaryDetails\(\)/.test(hnpCardSrc[0] || ''),
-    'the HNP card routes a finished trip to the archived Trip Details');
+  tester.assert(/atTripIsFinished\(\)/.test(hnpCardSrc[0] || '') && /atShowArchivedHnpReview\(\)/.test(hnpCardSrc[0] || ''),
+    'the HNP card routes a finished trip to the archived HNP review record');
   tester.assert(/setItem\('td_active_trip_dead_weight_reviewed', '1'\)/.test(gearCardSrc[0] || '') &&
     gearCardSrc[0].indexOf("'td_active_trip_dead_weight_reviewed'") > gearCardSrc[0].indexOf('atTripIsFinished()'),
     'and the dead-weight flag is claimed after the finish check, so nothing pre-finished marks the audit done');
