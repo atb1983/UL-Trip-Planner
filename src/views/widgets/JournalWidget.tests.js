@@ -249,6 +249,30 @@ async function runTests() {
     t.assert(/'waterConsumed'[\s\S]{0,90}_updateHydDeltas\)/.test(mjsSrc)
       && /'nutritionCalories'[\s\S]{0,90}_updateHydDeltas\)/.test(mjsSrc),
       'both plan-driven sliders pass it as their after-edit hook');
+
+    // THE CREATED TRIP'S BUCKET FIRST (user report: the card said "No meals
+    // picked — choose them in the Hydration & Nutrition planner" over a trip
+    // that HAD a plan). The panel writes picks under `tdReadCreatedDraft`'s key;
+    // the raw designer draft fingerprints differently once a field is edited,
+    // so a card that only asked that bucket read the plan as blank.
+    const sbPick = buildSandbox(store);
+    vm.runInContext(stripEsm(mjsSrc), sbPick);
+    sbPick.window.tdReadCreatedDraft = () => ({ tripId: '42', startDate: '2026-10-30' });
+    sbPick.window.HydrationScenarioCalculator = {
+      tripDraftScenario: (d) => d,
+      calculate: () => ({ totalWater: 3.2 }),
+    };
+    const asked = [];
+    sbPick.window.MealLibrary = {
+      surfaceTripKey: (d) => (d && d.tripId ? 'id:' + d.tripId : 'draft:current'),
+      getSelection: (k) => { asked.push(k); return k === 'id:42' ? { oats: 1 } : {}; },
+      listLibrary: () => [{ id: 'oats', en: { name: 'Overnight Oats' }, icon: '🥣' }],
+    };
+    const slotPick = buildMockSlot();
+    sbPick.window.mountJournalWidget(slotPick, { mode: 'edit' });
+    t.assert(asked[0] === 'id:42', 'the created trip\'s bucket is asked first (got ' + asked.join(', ') + ')');
+    t.assert(/Overnight Oats/.test(slotPick._innerHTML),
+      '…and its picks name the meals, instead of reading the plan as blank');
   });
 
   await tester.group('mountJournalWidget: mode === summary renders compact read-only summary card', (t) => {

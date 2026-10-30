@@ -550,12 +550,32 @@ function _hydrationPlanTargets() {
   try {
     var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
     if (M && typeof M.getSelection === 'function' && typeof M.listLibrary === 'function') {
-      var key = '';
+      // THE BUCKET THE PLANNER WROTE TO (user report: the card said "No meals
+      // picked — choose them in the Hydration & Nutrition planner" over a trip
+      // that HAD a plan). The panel and the rail badge resolve picks through the
+      // CREATED trip draft (`tdReadCreatedDraft`); this card derived the key from
+      // the raw designer draft, whose fingerprint changes the moment a field is
+      // edited, so the lookup landed on an empty bucket and the plan read as
+      // blank. Both are asked, in that order — the first bucket with picks wins,
+      // and a trip with genuinely no picks still says so.
+      var chosen = null;
+      var _drafts = [];
       try {
-        key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(draft)
-          : ((typeof M.mealTripKey === 'function') ? M.mealTripKey(draft) : '');
-      } catch (_k) { key = ''; }
-      var chosen = key ? (M.getSelection(key) || {}) : {};
+        if (typeof window.tdReadCreatedDraft === 'function') _drafts.push(window.tdReadCreatedDraft());
+      } catch (_cd) { /* no created draft on this host */ }
+      _drafts.push(draft);
+      for (var _di = 0; _di < _drafts.length && chosen == null; _di++) {
+        var key = '';
+        try {
+          key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(_drafts[_di] || {})
+            : ((typeof M.mealTripKey === 'function') ? M.mealTripKey(_drafts[_di] || {}) : '');
+        } catch (_k) { key = ''; }
+        if (!key) continue;
+        var _picks = {};
+        try { _picks = M.getSelection(key) || {}; } catch (_g) { _picks = {}; }
+        if (_picks && Object.keys(_picks).length) chosen = _picks;
+      }
+      if (chosen == null) chosen = {};
       var lib = [];
       try { lib = M.listLibrary() || []; } catch (_l) { lib = []; }
       var byId = {};
@@ -2573,7 +2593,10 @@ function mountJournalWidget(slotEl, props) {
 
     // Nutrition (user request): same plan the Hydration & Nutrition widget
     // computes — calories / protein / food weight per day — filled when the
-    // seeding step didn't run (older saved journal, no pristine seeding).
+    // journal's own prefill left a row blank (an old saved journal, or a field
+    // the trip had nothing to seed). A PRISTINE journal is no longer the
+    // precondition: JournalService seeds per field and never rewrites a value
+    // the user wrote.
     if (!dayData.nutritionCalories || !dayData.nutritionProtein || !dayData.nutritionFoodKg) {
       try {
         if (typeof window !== 'undefined' && window.HydrationScenarioCalculator &&
