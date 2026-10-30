@@ -8399,6 +8399,26 @@ function _gpRunPackAll(names, opts) {
     // the function; this is the sanctioned exposure of it, same as the block
     // below (AGENTS.md §8 window bridges).
     window.gearPackResolvedWeight = gearResolvedWeight;
+    // The pack's planned WEIGHT in kg, on the progress bridge that is already
+    // allowlisted (a property, not a second global — AGENTS.md §8). The journal
+    // asks plan vs actual in kg and the plan is the checklist's own total, not
+    // `draft.packWeight`: the designer's Pack Weight control was removed from
+    // Details, so that field is usually 0 while a real plan sits in the pack —
+    // and the seeded "Planned" row then opened empty over a fully packed trip
+    // (user report: "we should have the gear data in kg — that is the planned
+    // one"). Summed through the ONE weight seam over the same rows the list
+    // paints, so this cannot weigh a different pack than the one on screen.
+    window.gearPackChecklistProgress.packWeightKg = function () {
+      try {
+        var vm = _editModalDeadWeightViewModel() || {};
+        var items = Array.isArray(vm.items) ? vm.items : [];
+        var grams = 0;
+        for (var i = 0; i < items.length; i++) {
+          grams += Number(gearResolvedWeight(items[i])) || 0;
+        }
+        return grams > 0 ? (grams / 1000) : 0;
+      } catch (_) { return 0; }
+    };
     // The per-NAME half of the same seam, on the SAME global rather than a
     // second one. `gearPackChecklistProgress` answers "how many of the universe
     // are packed", which no caller can use to decide whether ONE row is packed —

@@ -265,36 +265,6 @@ function migrateJournalState(raw) {
 }
 
 /**
- * True when the stored journal carries no trip identity AND no user data —
- * the only state hydration may seed from the trip draft. A user who has
- * written anything (or set a name/title) keeps their journal untouched.
- * @param {object} state
- * @returns {boolean}
- */
-function _isJournalPristine(state) {
-  if (!state || typeof state !== 'object') return false;
-  if (state.tripName || state.tripDesc || state.tripPhotoUrl) return false;
-  var days = state.days || {};
-  var keys = Object.keys(days);
-  if (keys.length > 1) return false;
-  var day = days[keys[0]];
-  if (!day || typeof day !== 'object') return true;
-  if (day.title || day.rating || day.mood || day.sleep || day.energy ||
-      day.crewMorale || day.crewNotes || day.distance || day.elevation ||
-      day.movingTime || day.avgPace || day.terrain || day.waterConsumed ||
-      day.electrolytes || day.springsFound || day.hydrationNotes ||
-      day.nutritionCalories || day.nutritionProtein || day.nutritionFoodKg ||
-      day.plannedWeight || day.actualWeight || day.gearDelta || day.gearNotes ||
-      day.predictedCondition || day.predictedMinTemp || day.predictedMaxTemp ||
-      day.actualCondition || day.actualMinTemp || day.actualMaxTemp ||
-      day.weatherNotes || day.notes ||
-      (Array.isArray(day.tags) && day.tags.length) ||
-      (Array.isArray(day.links) && day.links.length) ||
-      (Array.isArray(day.moments) && day.moments.length)) return false;
-  return true;
-}
-
-/**
  * Read the canonical trip draft (td_shell_designer_draft — the same key
  * ActiveTripView/designer write). Returns null when absent/malformed.
  * @returns {object|null}
@@ -362,6 +332,29 @@ function _firstNumber(list) {
 }
 
 /**
+ * The gear pack's own planned weight in KG, through the pack's published bridge
+ * (`gearPackChecklistProgress.packWeightKg`, published by GearPackWidget).
+ *
+ * The journal's Gear card asks plan vs actual in kg, and the plan belongs to
+ * the checklist — the designer's `packWeight` field outlived its own control
+ * (the Pack Weight row was removed from Details), so it is usually 0 while a
+ * fully planned pack sits in `td_gear_checklist`. Absent bridge → 0: the
+ * prefill invents nothing.
+ * @returns {number} kg, or 0 when the pack is not readable
+ */
+function _gearPackPlannedKg() {
+  try {
+    if (typeof window === 'undefined') return 0;
+    var bridge = window.gearPackChecklistProgress;
+    if (bridge && typeof bridge.packWeightKg === 'function') {
+      var kg = Number(bridge.packWeightKg());
+      if (isFinite(kg) && kg > 0) return kg;
+    }
+  } catch (_) { /* no pack yet → no seeded weight */ }
+  return 0;
+}
+
+/**
  * The trip's own estimated moving time in HOURS (the journal's unit), from the
  * draft's route record (a routed `duration` is in SECONDS — see
  * RouteUiHelpers.routeDurationDisplay) or an explicit durationHours/duration.
@@ -396,7 +389,14 @@ function _draftDurationHours(draft) {
  */
 function hydrateJournalFromTrip(state) {
   if (!state || typeof state !== 'object') return state;
-  if (!_isJournalPristine(state)) return state;
+  // FILL THE BLANKS, never the user's own values (user report: "we should fill
+  // the journal with the data available — name, distance, elevation…"). This
+  // used to bail out unless the journal was COMPLETELY pristine, which made the
+  // prefill all-or-nothing: one seeded title (or one logged rating) switched it
+  // off for good, and the field log then opened empty over a fully planned trip.
+  // Every seed below already refuses to overwrite a non-empty field, so running
+  // it against a journal the user has started is safe — their numbers stay,
+  // the trip's plan fills the rows they left alone.
   var draft = _readTripDraftForJournal();
   if (!draft) return state;
   try {
@@ -465,6 +465,10 @@ function hydrateJournalFromTrip(state) {
     var totalHours = _draftDurationHours(draft);
     var perKm = (totalKm != null) ? Math.round((totalKm / count) * 10) / 10 : null;
     var perAscent = (totalAscent != null) ? Math.round(totalAscent / count) : null;
+    // The planned pack weight, in kg, read ONCE for every day: the designer's
+    // own field when it carries one, else the gear pack's total.
+    var packKg = (typeof draft.packWeight === 'number' && draft.packWeight > 0)
+      ? draft.packWeight : _gearPackPlannedKg();
     var perHours = (totalHours != null) ? Math.round((totalHours / count) * 10) / 10 : null;
     for (var d = 0; d < count; d++) {
       var key = 'D' + d;
@@ -480,8 +484,8 @@ function hydrateJournalFromTrip(state) {
       // Planned base pack weight (kg — same unit as the journal's slider).
       // Seeded from the plan, so it is marked prefilled: the Gear section
       // asks plan vs ACTUAL, and a plan-only day has not been logged.
-      if (!day.plannedWeight && typeof draft.packWeight === 'number' && draft.packWeight > 0) {
-        day.plannedWeight = String(draft.packWeight);
+      if (!day.plannedWeight && packKg > 0) {
+        day.plannedWeight = String(Math.round(packKg * 100) / 100);
         if (!day.prefilled || typeof day.prefilled !== 'object' || Array.isArray(day.prefilled)) {
           day.prefilled = {};
         }
