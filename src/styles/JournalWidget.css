@@ -2447,6 +2447,27 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 
+/* The trip's own description is PROSE, not one more meta chip: it reads under
+   the dates as a quiet two-line summary of what the trip was for. It keeps the
+   chip reset (no dark pill) and clamps rather than pushing the hero taller
+   than the photo behind it. */
+.drawer-hero-text .jfd-hero-desc {
+  background: none;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
+  white-space: normal;
+  max-width: 46ch;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* Hero meta lines over the photo: plain cyan text was hard to read on
    bright cover images (user report). Both lines now render as dark
    translucent chips with white text so they stay legible on any photo. */

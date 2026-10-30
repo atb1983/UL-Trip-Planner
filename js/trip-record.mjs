@@ -69,6 +69,27 @@
    * review keeps its own copy. Ordered most-specific-first, and a measured 0 is
    * a VALUE (a deprecated trip could legitimately score 0).
    */
+  /**
+   * The total of a record's ITEMIZED deduction rows (`val`), or null.
+   *
+   * The engine's arithmetic is stated on every score surface: base 100, each row
+   * subtracted. So a list of rows is a reproducible statement of the total, not
+   * just a decoration beside it.
+   */
+  function deductionTotal(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var total = 0;
+    var seen = false;
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i] || {};
+      var v = (typeof row.val === 'number') ? row.val : Number(row.val);
+      if (!isFinite(v) || v <= 0) continue;
+      total += v;
+      seen = true;
+    }
+    return seen ? total : null;
+  }
+
   function recordedScore(trip) {
     if (!trip || typeof trip !== 'object') return null;
     var candidates = [trip.score, trip.recordedScore, trip.missionScore];
@@ -76,11 +97,23 @@
       candidates.push(trip.missionParams.score, trip.missionParams.tripScore);
     }
     if (trip.review && typeof trip.review === 'object') candidates.push(trip.review.score);
+    var stored = null;
     for (var i = 0; i < candidates.length; i++) {
       var n = _numOrNull(candidates[i]);
-      if (n != null) return n;
+      if (n != null) { stored = n; break; }
     }
-    return null;
+    // A stored total that its own itemized rows cannot reproduce is STALE, and
+    // the rows are the evidence. Measured on a real entry: `score: 100` stored
+    // next to deductions summing to 23, so every finished-trip surface said
+    // 100/100 over a trip that scored 77. A stored number LOWER than the rows
+    // still wins (the pitch blend and pack penalty move the total without
+    // adding a row), so only the impossible direction is overruled.
+    var itemized = deductionTotal(trip.deductions);
+    if (itemized != null) {
+      var reproduced = _clamp(100 - itemized);
+      if (stored == null || stored > reproduced) return reproduced;
+    }
+    return stored;
   }
 
   /** The ONE three-band scale. Copy thresholds here, never in a renderer. */
@@ -130,6 +163,37 @@
   }
 
   /**
+   * The FULL score the app computes for a subject: weather AND route pacing AND
+   * night safety AND headlamp AND hydration AND seasonal hazards AND pitch AND
+   * pack weight (`atComputeTripScore`). This is the number the score widget
+   * renders, so it is the number every other surface must agree with.
+   *
+   * `weatherScore` answers only the weather half, which is why it returned 100
+   * for a trip whose real deductions were darkness, a missing headlamp and tick
+   * season while the widget beside it read 77.
+   *
+   * An engine that states `score: null` (no captured forecast) is BELIEVED: the
+   * caller renders its empty state rather than a weather-only guess. With no
+   * engine available (HistoryPanel before Active Trip boots) the weather
+   * derivation stands in.
+   */
+  function tripScore(mp, opts) {
+    mp = mp || {};
+    opts = opts || {};
+    var fn = (typeof opts.tripScoreFn === 'function') ? opts.tripScoreFn
+      : ((typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') ? window.atComputeTripScore : null);
+    if (typeof fn === 'function') {
+      try {
+        var res = fn(mp);
+        if (typeof res === 'number' && isFinite(res)) return _clamp(res);
+        if (res && typeof res.score === 'number' && isFinite(res.score)) return _clamp(res.score);
+        if (res && typeof res === 'object') return null;
+      } catch (_) { /* engine threw - fall through to the weather half */ }
+    }
+    return weatherScore(mp, opts);
+  }
+
+  /**
    * THE answer: `{ score, source, band }`.
    *
    * RECORD FIRST. A derivation is a guess about a trip; the record IS the trip.
@@ -148,7 +212,7 @@
       : ((trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : trip);
     var rec = recordedScore(trip);
     if (rec != null) return { score: rec, source: 'record', band: band(rec) };
-    var der = weatherScore(mp, { weatherScoreFn: opts.weatherScoreFn });
+    var der = tripScore(mp, { weatherScoreFn: opts.weatherScoreFn, tripScoreFn: opts.tripScoreFn });
     if (der != null) return { score: der, source: 'derived', band: band(der) };
     return { score: null, source: null, band: null };
   }
@@ -176,6 +240,8 @@
 
   var api = {
     recordedScore: recordedScore,
+    deductionTotal: deductionTotal,
+    tripScore: tripScore,
     weatherScore: weatherScore,
     resolve: resolve,
     band: band,

@@ -15661,11 +15661,24 @@ function atComposeArchiveEntry(draftOrEntry, result) {
     // the user actually saw. Only persisted when it is a real number — the
     // "no forecast" null state stays honest (never a fabricated ring).
     try {
-      var _scoreDraft = (logEntry.missionParams && typeof logEntry.missionParams === 'object')
-        ? logEntry.missionParams : logEntry;
+      // ONE subject for the number and the rows (user report: the record stored
+      // 100 next to itemized deductions summing to 23 — the trip scored 77). The
+      // score was computed over the server RESULT while the deductions were
+      // captured from the DRAFT; the engine reads pack, start time and season
+      // from the draft, so scoring the result asked a different question and
+      // answered 100. The draft is the subject the widget on screen scored.
+      var _scoreDraft = draft || ((logEntry.missionParams && typeof logEntry.missionParams === 'object')
+        ? logEntry.missionParams : logEntry);
       var _sc = atComputeTripScore(_scoreDraft);
       if (_sc && typeof _sc.score === 'number' && isFinite(_sc.score)) {
         logEntry.score = Math.max(0, Math.min(100, Math.round(_sc.score)));
+      }
+      // The rows ride with the number, from the SAME call, so a reader can
+      // reproduce the total instead of trusting it (and `TripRecord` can tell a
+      // stale total from a consistent one).
+      if (_sc && Array.isArray(_sc.deductions) && _sc.deductions.length
+          && (!Array.isArray(logEntry.deductions) || !logEntry.deductions.length)) {
+        logEntry.deductions = _sc.deductions.slice(0, 12);
       }
     } catch (_) { /* score snapshot is best-effort */ }
     // Trip Insight snapshot (user request 2026-09: "trip insight is not
