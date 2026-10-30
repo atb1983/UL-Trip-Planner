@@ -421,6 +421,20 @@ async function runTests() {
       sb.window.mountJournalFull(slot, props || { trip: { id: 't1', origin: 'Sierra' }, tab: 'gear' });
       return slot._innerHTML || '';
     };
+    // The same harness for the Hydration & Nutrition tab, which reads TWO stores
+    // (the meal library's selection and the consumption log). Both are keyed by
+    // the CURRENT planner trip, which is why this tab looked reset on a finished
+    // one — so a test of the fix has to hand it a store that answers with the
+    // WRONG trip and prove the record still wins.
+    const renderHnpTab = (stubs, props) => {
+      const sb = buildSandbox({ localStorage: { plugin_journal: 'true' } });
+      Object.assign(sb, stubs);
+      Object.assign(sb.window, stubs);
+      vm.runInContext(stripEsm(mjsSrc), sb);
+      const slot = buildMockSlot();
+      sb.window.mountJournalFull(slot, props || { trip: { id: 't1', origin: 'Sierra' }, tab: 'hnp' });
+      return slot._innerHTML || '';
+    };
 
     // (a) No record, a filled checklist → the card states the pack.
     const liveHtml = renderGearTab(live);
@@ -518,6 +532,56 @@ async function runTests() {
       '…while a worn row keeps its worn role, so it stays out of the packed weight');
     t.assert(!/Live Only Item/.test(reviewHtml),
       '…and today\'s checklist is never substituted for the record');
+
+    // (c2) THE HNP RECORD (user report: "when I open the hydration and nutrition
+    //      everything seems reset — I cannot review the trip's data"). The meal
+    //      library and the consumption store are keyed by the CURRENT trip, so on
+    //      a finished one they answered with the next trip's empty plan. The
+    //      entry's `review.hnp` holds THIS trip's plan and log, and it must win —
+    //      even with a live store that answers something else entirely.
+    const strayStores = {
+      MealLibrary: {
+        surfaceTripKey: () => 'draft:current',
+        // The NEXT trip's bucket: one meal nothing on this entry ever planned.
+        getSelection: () => ({ 'live-meal': 1 }),
+        listLibrary: () => [{ id: 'live-meal', en: { name: 'Live Meal From Another Trip' }, icon: '🍲' }],
+      },
+      hnpConsumptionStore: {
+        getConsumption: () => ({ 'Live Meal From Another Trip': true }),
+        getConsumptionState: () => ({ '2026-01-01': { 'Live Meal From Another Trip': true } }),
+      },
+    };
+    const hnpRecordHtml = renderHnpTab(strayStores, {
+      trip: {
+        id: 't11',
+        origin: 'Ciudad Real, ES',
+        review: {
+          gear: [],
+          deadWeightKg: 0,
+          hnp: {
+            meals: [{ name: 'Overnight oats & nut butter', icon: '🥣', servings: 2 }],
+            servings: 2,
+            consumed: 1,
+            days: [{ date: '2026-10-30', items: ['Overnight oats & nut butter'] }],
+          },
+        },
+      },
+      tab: 'hnp',
+    });
+    t.assert(/Overnight oats/.test(hnpRecordHtml),
+      'the archived HNP tab lists the meals the finished trip PLANNED');
+    t.assert(!/Live Meal From Another Trip/.test(hnpRecordHtml),
+      '…and never the bucket the live planner has moved on to');
+    t.assert(/1 \/ 1/.test(hnpRecordHtml),
+      '…stating which of them the trip logged, from the record\'s own log');
+    t.assert(/Days logged[\s\S]{0,80}>1</.test(hnpRecordHtml),
+      '…and how many days carry a log, from the record rather than today');
+    t.assert(/jfd-gear-src/.test(hnpRecordHtml),
+      '…labelled as the finish record, so it never reads as a live plan');
+    t.assert(!/No hydration & nutrition data recorded/.test(hnpRecordHtml),
+      '…so the "nothing recorded" card no longer appears over a trip that recorded it');
+    t.assert(/× 2/.test(hnpRecordHtml),
+      '…with the pick\'s servings, which the record carries');
 
     // (c) The row's own VOCABULARY — the audit behind the user report: rows
     //     arrived as bare names with one lumped weight, in first-seen category
