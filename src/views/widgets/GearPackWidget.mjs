@@ -7788,12 +7788,18 @@ function _gpRunPackAll(names, opts) {
       '.strat-btn:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
       '.strat-btn.active { background:rgba(6,182,212,0.18); color:#38bdf8; border:1px solid rgba(6,182,212,0.35); box-shadow:0 0 10px rgba(6,182,212,0.15); } ' +
       '.strat-btn.disabled { opacity:0.4; cursor:not-allowed; pointer-events:none; } ' +
-      // GAP ABOVE EACH CATEGORY CARD (user report: the header "is overlapping
-      // with the filter bar"). The space belongs on the GROUP, not on its
-      // header: `.gp-group-h` carries `border-radius:14px 14px 0 0` and sits
-      // flush on the card's top edge, so a margin on the header would push it
-      // down INSIDE the card and leave the rounded join drawing in mid-air.
-      '.gp-group { margin-top:12px; } ' +
+      // VERTICAL RHYTHM, on ONE unit: 12px.
+      //   · the filter bar carries 12 above and below (it is a section edge);
+      //   · every category card carries 12 above and nothing below, so the gap
+      //     BETWEEN two cards is the next card's own 12 rather than two halves
+      //     that have to be kept in step by hand;
+      //   · the last item inside a card gets 6 at its bottom, so a card's lower
+      //     edge is not a row's edge (the header already pads 10).
+      // The space belongs on the GROUP, not on its header: `.gp-group-h` carries
+      // `border-radius:14px 14px 0 0` and sits flush on the card's top edge, so a
+      // margin on the header would push it down INSIDE the card and leave the
+      // rounded join drawing in mid-air.
+      '.gp-group { margin:12px 0 0; } ' +
       '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:rgba(255,255,255,0.025); border-bottom:1px solid rgba(255,255,255,0.05); border-radius:14px 14px 0 0; cursor:pointer; user-select:none; } ' +
       '.gp-group[data-gp-cat*="Shelter"] .gp-group-h { background: linear-gradient(135deg, rgba(96,165,250,0.14), rgba(96,165,250,0.02)); border-left: 3.5px solid rgba(96,165,250,0.8); } ' +
       '.gp-group[data-gp-cat*="Sleep"] .gp-group-h { background: linear-gradient(135deg, rgba(167,139,250,0.14), rgba(167,139,250,0.02)); border-left: 3.5px solid rgba(167,139,250,0.8); } ' +
@@ -7838,6 +7844,12 @@ function _gpRunPackAll(names, opts) {
       '.gp-sub-chip:hover { background:rgba(16,185,129,0.16); border-style:solid; border-color:rgba(16,185,129,0.55); transform:translateY(-1px); } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
       '.gp-item { display:flex; align-items:center; gap:9px; padding:8px 12px; min-height:40px; margin:2px 4px; border-radius:10px; border:1px solid transparent; cursor:pointer; transition:all 0.15s ease; position:relative; } ' +
+      // The card's lower edge is not a row's edge: without this the last row sat
+      // 2px off the rounded border while the header padded 10px at the top — the
+      // card looked short at the bottom. 6px + the row's own 2px = 8px, between
+      // the header's 10 and the 12 between cards, so the whole column reads as
+      // one scale instead of three.
+      '.gp-item:last-child { margin-bottom:6px; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); transform:translateX(2px); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.08); } ' +
       '.gp-layer-strip { width:3.5px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-layer-color, currentColor); } ' +
