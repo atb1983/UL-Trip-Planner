@@ -560,6 +560,61 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
 // Trip: 📋 Briefing (facts, route/map, weather, links), 🎒 Gear Packed,
 // 📓 Journal (the per-day log). Only http(s) links render (AGENTS.md §3.6).
 
+/** Weight, printed the two-step way every surface in this app reads it. */
+function _jfReviewWt(g) {
+  var n = Math.max(0, Math.round(Number(g) || 0));
+  if (n >= 1000) {
+    var s = (n / 1000).toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    return s + ' kg';
+  }
+  return n + ' g';
+}
+
+/**
+ * The review record captured when the trip was finished (`entry.review`):
+ * what the pack carried and what went unused, plus the HNP plan and log.
+ *
+ * Read-only and EMPTY when the entry has no record (a trip finished before the
+ * record existed), so Trip Details never invents a pack. Every value is the
+ * record's own — this card reports, it does not recompute.
+ */
+function _jfRecordedReviewHtml(trip) {
+  var rev = (trip && trip.review && typeof trip.review === 'object') ? trip.review : null;
+  if (!rev) return '';
+  var gear = Array.isArray(rev.gear) ? rev.gear : [];
+  var hnp = (rev.hnp && typeof rev.hnp === 'object') ? rev.hnp : null;
+  var rows = '';
+  if (gear.length) {
+    var totalG = 0, unusedN = 0;
+    for (var i = 0; i < gear.length; i++) {
+      totalG += Number(gear[i].g) || 0;
+      if (gear[i].unused) unusedN++;
+    }
+    rows += '<div class="jfd-row"><span class="jfd-lbl">🎒 ' + _esc(_jfT('widget.journal.review.pack', 'Pack carried')) +
+      '</span><span class="jfd-val">' + gear.length + ' · ' + _esc(_jfReviewWt(totalG)) + '</span></div>';
+    rows += '<div class="jfd-row"><span class="jfd-lbl">⚖️ ' + _esc(_jfT('widget.journal.review.dead', 'Dead weight')) +
+      '</span><span class="jfd-val">' + (unusedN
+        ? unusedN + ' · ' + _esc(_jfReviewWt(Math.round((Number(rev.deadWeightKg) || 0) * 1000)))
+        : _esc(_jfT('widget.journal.review.none', 'None recorded'))) + '</span></div>';
+  }
+  if (hnp) {
+    var meals = Array.isArray(hnp.meals) ? hnp.meals : [];
+    var days = Array.isArray(hnp.days) ? hnp.days : [];
+    rows += '<div class="jfd-row"><span class="jfd-lbl">🍽️ ' + _esc(_jfT('widget.journal.review.meals', 'Meals planned')) +
+      '</span><span class="jfd-val">' + meals.length + ' · ' + (Number(hnp.servings) || 0) + ' ' +
+      _esc(_jfT('widget.journal.review.servings', 'servings')) + '</span></div>';
+    rows += '<div class="jfd-row"><span class="jfd-lbl">💧 ' + _esc(_jfT('widget.journal.review.logged', 'Items logged')) +
+      '</span><span class="jfd-val">' + (Number(hnp.consumed) || 0) +
+      (days.length ? ' · ' + days.length + ' ' + _esc(_jfT('widget.journal.review.days', 'days')) : '') +
+      '</span></div>';
+  }
+  if (!rows) return '';
+  return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">📋 ' +
+    _esc(_jfT('widget.journal.review.title', 'Recorded at finish')) + '</span>' +
+    '<span class="jfd-chip">' + _esc(_jfT('widget.journal.review.chip', 'This trip')) + '</span></div>' +
+    rows + '</div>';
+}
+
 function _jfSafeUrl(url) {
   var s = String(url || '').trim();
   return /^https?:\/\//i.test(s) ? s : '';
@@ -991,6 +1046,14 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     + '<div class="jfd-row"><span class="jfd-lbl">⛰️ Elevation Gain</span><span class="jfd-val">' + (elev != null ? '+' + elev + ' m' : '—') + '</span></div>'
     + lunarRow
     + '</div>';
+
+  // THE TRIP'S OWN RECORD (per archived entry). The finish path attaches a
+  // `review` to every entry it writes — the pack it carried with its dead
+  // weight, and the HNP plan and consumption log — so Trip Details can show THIS
+  // trip's data after the per-trip stores were cleared. Reading the live stores
+  // here instead (what the cards below do for the live trip) is exactly how an
+  // archived trip showed the next trip's empty pack.
+  html += _jfRecordedReviewHtml(trip);
 
   // Per-day tab facts (user request 2026-09): when the Briefing tab is
   // narrowed to one day, Trip Facts gains a Day Detail card with THAT day's

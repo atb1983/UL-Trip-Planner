@@ -4134,6 +4134,37 @@ async function runTests() {
       && buttons['summary'].getAttribute('aria-disabled') === null,
       'completed trip: Summary rail tab mirrors DONE (green ✓), not active/locked');
 
+    // User request: a FINISHED trip does not navigate BACK into the live
+    // lifecycle. Briefing and On Trail are the two tabs that would reopen it
+    // (Briefing's post-departure detail exception included) — the tap is
+    // refused AND explained, while the summary, where a closed trip lives,
+    // and the optional tools keep working.
+    const toasts = [];
+    sb.window.globalShowToast = function (msg, type) { toasts.push({ msg: msg, type: type }); };
+    // Published through the SAME bridge the rail already reads the pack
+    // confirmation from — the shell never opens the confirm-state key.
+    sb.window.gearPackChecklistProgress = { confirmState: { tripState: 'complete' } };
+    const showLogBeforeFinished = showLog.length;
+    buttons['briefing'].fire('click');
+    buttons['active'].fire('click');
+    t.assert(showLog.length === showLogBeforeFinished,
+      'a finished trip refuses both Briefing and On Trail — nothing mounts behind the summary');
+    t.assert(toasts.length === 2 && toasts.every(function (x) {
+      return /finished/i.test(x.msg) && x.type === 'warning';
+    }), 'and each refused tap says why (one warning toast per tap)');
+    buttons['summary'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'summary',
+      'the summary of a finished trip stays reachable');
+    buttons['gear-checklist'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'gear-checklist',
+      'optional tools still open on a finished trip (the archived pack review)');
+    // The refusal is STATE, not a permanent lock: once the bridge reports a trip
+    // that is no longer complete, the same buttons route again.
+    sb.window.gearPackChecklistProgress = { confirmState: { tripState: 'active' } };
+    buttons['briefing'].fire('click');
+    t.assert(showLog[showLog.length - 1] === 'briefing',
+      'without a completed record Briefing routes again — the guard reads the trip, it does not latch');
+
     // User request: done steps are VISIBLE on the sidebar — rail-done must
     // carry a green icon tile + ✓ corner marker (compact) and a labels-mode
     // glyph-tile treatment, not just an invisible class.
