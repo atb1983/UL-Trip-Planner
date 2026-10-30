@@ -101,13 +101,32 @@ test('only the doors the record supports are offered', () => {
     'and no pack door is invented over a record with no pack');
 });
 
+test('the grid card is no longer a button, so its doors are not nested inside one', () => {
+  // User request: move the card's button role onto an inner CTA. Interactive
+  // content inside `role="button"` is invalid — a screen reader announces the
+  // card and never reaches the doors in its footer — so the card is now a plain
+  // container with the mouse target class, and the keyboard/AT path is the real
+  // "View details" button in that footer.
+  const html = render([WITH_RECORD, WITHOUT_RECORD]);
+  assert.doesNotMatch(html, /class="hist-card[^"]*"[^>]*role="button"/,
+    'the card carries no button role');
+  assert.doesNotMatch(html, /class="hist-card[^"]*"[^>]*tabindex=/,
+    'and is not a tab stop of its own');
+  assert.match(html, /<button type="button" class="hist-card-cta" data-trip-open="1" data-trip-idx="0"/,
+    'the CTA is a real button that names its trip');
+  assert.match(html, /aria-label="View details for Sierra Loop"/,
+    'and it carries the accessible name the card used to hold');
+  assert.match(html, /class="hist-card trip-item-clickable/,
+    'the card keeps the class the mouse handler binds to');
+});
+
 test('the door routes the TAB, so it lands on the record rather than the briefing', () => {
   // The markup above names the tab; this pins that the handler READS it. Together
   // they are the whole contract — a door that names a tab and then drops it opens
   // the same trip on the wrong tab, which is indistinguishable from a broken door.
-  assert.match(SRC, /closest\('\[data-trip-detail-tab\]'\)/,
-    'the delegated handler looks for the door');
-  assert.match(SRC, /_openTripDetailSubpanel\(allTrips\[di\], door\.getAttribute\('data-trip-detail-tab'\)\)/,
+  assert.match(SRC, /closest\('\[data-trip-detail-tab\], \[data-trip-open\]'\)/,
+    'the delegated handler looks for the door (and the card\u2019s own CTA)');
+  assert.match(SRC, /_openTripDetailSubpanel\(allTrips\[di\], door\.getAttribute\('data-trip-detail-tab'\) \|\| undefined\)/,
     'and passes that tab into Trip Details');
   assert.match(SRC, /if \(tab === 'gear' \|\| tab === 'hnp'\) props\.tab = tab;/,
     'which only forwards the two tabs Trip Details can open on a record');
