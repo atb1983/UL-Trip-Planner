@@ -1248,7 +1248,22 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
 
   function _gpGhostDetailsCount() { return _gpGhostDetails.length; }
 
-  function _buildBackpackAdvisory(filtered, packed) {
+  // `opts.mode` re-aims the card at the tab it stands in. The Edit Pack modal's
+  // side column renders in all three segments, and the DEAD WEIGHT segment asks
+  // a different question than the other two: not "how heavy is this pack" and
+  // certainly not "is it inside the 4.5 kg UL target" — the tab is an AUDIT of
+  // weight that earned nothing. Carrying the Base Pack Weight verdict and the
+  // ultralight delta over into it was reported as noise, correctly: a 1.23 kg
+  // pack is already 3 kg under the target, so the caption and the strategy chip
+  // could only ever say "fine" while the rows above listed five things never
+  // used. In `deadweight` the caption instead weighs the pack AFTER the flagged
+  // rows are dealt with — the one number that changes with a decision on this
+  // tab — and the chips name the row worth deciding about. The NOT-IN-CLOSET
+  // warning stays in every mode: it is exactly why the tag-to-closet action
+  // beside it skips rows, so it is more relevant here than anywhere else.
+  function _buildBackpackAdvisory(filtered, packed, opts) {
+    var deadMode = !!(opts && opts.mode === 'deadweight');
+    var dead = (opts && opts.dead) || null;
     var bp = null;
     var bpWt = 0;
     var carriedG = 0;
@@ -1299,14 +1314,61 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // The NOT-IN-CLOSET warning is part of this card now, so a pack with only
     // ghost items and no backpack still gets its card rendered.
     var ghostRow = _ghostWarnRow(filtered, packed);
-    if ((!bp || capacityL == null) && !load.chip && !deltaChip && !ghostRow) return '';
+    // The dead-weight branch draws from the host's OWN summary of this tab (the
+    // same view model and the same `deadWeightSummary` the companion card and
+    // the list read), so the caption's arithmetic cannot disagree with the
+    // bars beside it. A host that could not supply those figures renders
+    // nothing here rather than the pack-weight verdict this tab stopped asking
+    // about — an empty slot is honest, a wrong card is not.
+    if (deadMode) {
+      // No figures: only the ghost warning can still stand, on its own.
+      if (!dead) { if (!ghostRow) return ''; }
+      else if (!ghostRow && !(Number(dead.count) || Number(dead.g))) return '';
+    } else if ((!bp || capacityL == null) && !load.chip && !deltaChip && !ghostRow) {
+      return '';
+    }
 
     var chips = [];
-    if (load.chip) chips.push(load.chip);
-    if (deltaChip) chips.push(deltaChip);
+    // The pack-weight verdict and the strategy delta answer "how heavy / which
+    // plan" — a different question from this tab's, so neither chip crosses over.
+    if (!deadMode) {
+      if (load.chip) chips.push(load.chip);
+      if (deltaChip) chips.push(deltaChip);
+    }
     var capLeft = '';
     var capRight = '';
-    if (bp && capacityL != null) {
+    if (deadMode) {
+      // A host that could not read this tab's figures still shows the ghost
+      // warning (that row comes from the pack itself), but no caption —
+      // "0 g" over a pack of twelve rows would be a false number, and a blank
+      // slot is the honest answer to a figure nobody has.
+      if (dead) {
+        var dwDeadG = Math.max(0, Number(dead.g) || 0);
+        var dwPackG = Math.max(0, Number(dead.packG) || 0);
+        var dwAfterG = Math.max(0, dwPackG - dwDeadG);
+        var dwCount = Math.max(0, Number(dead.count) || 0);
+        var dwWorstG = Math.max(0, Number(dead.worstG) || 0);
+        capLeft = _esc(_tR('widget.gearPack.advisory.dwCaption', 'Pack after cleanup'));
+        // The saving is only stated when there IS one: "−0 g" reads as a broken
+        // control rather than as "nothing flagged".
+        capRight = '<b>' + _fmtWt(dwAfterG) + '</b>' +
+          (dwDeadG > 0 ? ' · −' + _fmtWt(dwDeadG) : '');
+        if (dwDeadG > 0 && dwWorstG > 0 && dead.worstName) {
+          // The heaviest flagged row, not the category the companion already
+          // breaks down — this is the one decision the tab is asking for.
+          chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#9878;&#65039;</span>' +
+            '<span><b>' + _esc(_tR('widget.gearPack.advisory.dwWorst', 'Heaviest unused:')) + '</b> ' +
+            '<em>' + _esc(String(dead.worstName)) + '</em> (' + _fmtWt(dwWorstG) + '). ' +
+            _esc(_tR('widget.gearPack.advisory.dwWorstHint', 'Untick it or mark it Worn and it leaves the pack.')) + '</span></div>');
+        } else if (dwCount > 0) {
+          // Flagged but weightless: the total cannot move, and saying so is the
+          // only way the reader can tell a broken sum from a 0 g record.
+          chips.push('<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
+            '<span><b>' + _esc(_tR('widget.gearPack.advisory.dwNoWeight', '{n} flagged, no recorded weight').replace('{n}', String(dwCount))) + '</b> ' +
+            _esc(_tR('widget.gearPack.advisory.dwNoWeightHint', 'Flagged rows with no recorded weight cannot add to the dead-weight total — set their weights in the closet.')) + '</span></div>');
+        }
+      }
+    } else if (bp && capacityL != null) {
       var totalG = carriedG + bpWt; // the pack itself is carried too
       var capG = capacityL * 1000;
       var utilizationPct = capG > 0 ? (totalG / capG) * 100 : 0;
@@ -1345,7 +1407,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       }
     } else {
       // No packed backpack to measure against: the caption states the load the
-      // advice is about — the Base Pack Weight against its UL target.
+      // advice is about — the Base Pack Weight against its UL target. NOT the
+      // dead-weight branch above: that one has already stated its own caption.
       capLeft = _esc(_tR('widget.gearPack.advisory.baseWeight', 'Base Pack Weight'));
       capRight = '<b>' + _fmtWt(load.carryG) + '</b> ' + _esc(_tR('widget.gearPack.advisory.ofTarget', 'of the ' + (load.targetG / 1000).toFixed(1) + ' kg UL target'));
     }

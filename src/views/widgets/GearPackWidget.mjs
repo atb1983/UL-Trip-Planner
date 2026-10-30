@@ -69,7 +69,7 @@ import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdvi
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
-import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, discoverVisiblePackNames } from '/js/widgets/GearPackEditModal.mjs';
+import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames } from '/js/widgets/GearPackEditModal.mjs';
 // The Load Map is reached from the footer's `onLoadMap` hook, so the widget is
 // an ordinary static dependency here rather than something resolved at call time.
 import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMapWidget.mjs';
@@ -2487,7 +2487,31 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         // packed NOT-IN-CLOSET row was missing from the base weight while the
         // warning under it counted them.
         var listBp = _gpPackRows();
-        var bpHtml = _buildBackpackAdvisory(listBp, packedBp) || '';
+        // …AND IT ANSWERS THE TAB'S QUESTION, not always the pack's total. The
+        // DEAD WEIGHT segment asks what never earned its weight, so the card is
+        // handed that tab's OWN figures — the same view model and the same
+        // `deadWeightSummary` the companion card and the list read, so the
+        // caption's arithmetic cannot disagree with the bars beside it. Any
+        // other mode passes the mode alone and gets today's card unchanged.
+        var advOpts = { mode: activeMode };
+        if (activeMode === 'deadweight') {
+          try {
+            var dwSum = deadWeightSummary(_editModalDeadWeightViewModel(), _editModalDeadWeightCompanionContext(repaint));
+            // The companion sorts `worst` heaviest-first, so [0] is the row the
+            // caption names — never a second sort decided here.
+            var dwWorst = (dwSum && Array.isArray(dwSum.worst) && dwSum.worst.length) ? dwSum.worst[0] : null;
+            advOpts.dead = {
+              g: dwSum.deadG,
+              count: dwSum.unusedCount,
+              packG: dwSum.packTotalG,
+              worstName: dwWorst ? dwWorst.name : '',
+              worstG: dwWorst ? dwWorst.wt : 0
+            };
+          } catch (_) {
+            advOpts.dead = null;
+          }
+        }
+        var bpHtml = _buildBackpackAdvisory(listBp, packedBp, advOpts) || '';
         // ── The advisory is the THIRD surface describing the same pack ──────
         // and this refresh runs on every checklist tick, weight edit, mode
         // switch and click in the modal's main column. Rebuilding it when its
