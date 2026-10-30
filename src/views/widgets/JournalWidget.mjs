@@ -12,7 +12,7 @@
  *   6. Red (#ef4444)     — Story Narrative & Tags
  *   7. Orange (#f97316)  — Weather: Forecast vs Actual
  *   8. Amber (#f59e0b)   — Gear: Plan vs Actual Delta
- *   9. Green (#10b981)   — Hydration & Springs
+ *   9. Green (#10b981)   — Hydration & Nutrition
  *   10. Slate            — Pitch & Camp Comfort (pitch plugin on)
  *
  * Features & AGENTS.md Compliance:
@@ -83,7 +83,7 @@ var I18N_DICT = {
     sec6Title: 'Story Narrative & Tags',
     sec7Title: 'Weather: Forecast vs Actual',
     sec8Title: 'Gear: Plan vs Actual Delta',
-    sec9Title: 'Hydration & Springs',
+    sec9Title: 'Hydration & Nutrition',
     sec10Title: 'Pitch & Camp Comfort',
     pitchGroundLbl: 'Ground',
     pitchWindLbl: 'Wind Shelter',
@@ -133,7 +133,7 @@ var I18N_DICT = {
     sec6Title: 'Reflexiones y Etiquetas',
     sec7Title: 'Clima: Pronóstico vs Real',
     sec8Title: 'Equipo: Diferencia de Peso',
-    sec9Title: 'Hidratación y Fuentes',
+    sec9Title: 'Hidratación y Nutrición',
     sec10Title: 'Campamento y Confort',
     pitchGroundLbl: 'Terreno',
     pitchWindLbl: 'Resguardo',
@@ -507,6 +507,14 @@ function _gearDeltaVal(deltaVal, dict) {
   return deltaVal || '--';
 }
 
+/** The Gear card's "no plan" sentence. Same shape as the Hydration card's, but
+ *  it names THIS plan's owner — the checklist — because that is where the
+ *  planned weight comes from and where the reader has to go to set it. */
+function _gearNoPlanMsg() {
+  return _tt('No planned weight — pack the checklist to set it',
+    'Sin peso planificado — completa la lista de equipo para definirlo');
+}
+
 // ── The Hydration & Nutrition plan, as section 9 needs it ───────────
 //
 // Section 9's rows are not the user's invention: water, electrolytes, calories,
@@ -601,15 +609,20 @@ function _planVsActual(plan, logged, opts) {
   opts = opts || {};
   var unit = opts.unit || '';
   var ints = opts.round === 'int';
+  // `round: 2` is for units the app states to two decimals (kg — the pack's own
+  // weights read "2.63", so a delta that said "2.6" would look like a
+  // different number). Everything else keeps the 1-decimal default.
+  var dp = (opts.round === 2) ? 2 : 1;
+  var scale = Math.pow(10, dp);
   var fmt = function (n) {
-    var v = ints ? Math.round(n) : Math.round(n * 10) / 10;
+    var v = ints ? Math.round(n) : Math.round(n * scale) / scale;
     return String(v) + (unit ? ' ' + unit : '');
   };
   var p = _formatNumber(plan);
   var a = _formatNumber(logged);
   if (p == null) {
     return {
-      msg: _tt('No plan target — set it in the Hydration & Nutrition planner',
+      msg: opts.noPlanMsg || _tt('No plan target — set it in the Hydration & Nutrition planner',
         'Sin objetivo — configúralo en el planificador Hidratación y Nutrición'),
       val: '--',
       dir: ''
@@ -623,7 +636,7 @@ function _planVsActual(plan, logged, opts) {
     };
   }
   var diff = a - p;
-  var abs = Math.abs(ints ? Math.round(diff) : Math.round(diff * 10) / 10);
+  var abs = Math.abs(ints ? Math.round(diff) : Math.round(diff * scale) / scale);
   if (!abs) {
     return { msg: _tt('On plan · ' + fmt(p), 'Según el plan · ' + fmt(p)), val: fmt(0), dir: 'even' };
   }
@@ -726,7 +739,7 @@ function _journalApplyEditorTweaks(slotEl, opts) {
     if (opts.crew === false) hidden.crew = 1;
     if (opts.weather === false) hidden.weather = 1;
     if (opts.gear === false) hidden.gear = 1;
-    // Hydration & Springs IS the Hydration & Nutrition plan's surface: every row
+    // Hydration & Nutrition IS the Hydration & Nutrition plan's surface: every row
     // in it (water, electrolytes, calories, protein, food) is a field that plan
     // seeds and the meal planner explains. With the plugin off there is no plan
     // to compare against, so the section must not render at all (user report).
@@ -1357,6 +1370,11 @@ function mountJournalWidget(slotEl, props) {
   var maxTempNum = _formatNumber(dayData.actualMaxTemp);
   var plannedWeightNum = _formatNumber(dayData.plannedWeight);
   var actualWeightNum = _formatNumber(dayData.actualWeight);
+  // Section 8's plan-vs-actual sentence (one slider + a delta box, like section
+  // 9). The PLAN is `day.plannedWeight` — the pack's own weight, seeded from the
+  // checklist — so it is stated in words here rather than dragged a second time.
+  var gearPlanActual = _planVsActual(dayData.plannedWeight, dayData.actualWeight,
+    { unit: 'kg', round: 2, noPlanMsg: _gearNoPlanMsg() });
   var waterNum = _formatNumber(dayData.waterConsumed);
   var electroNum = _formatNumber(dayData.electrolytes);
   var calNum = _formatNumber(dayData.nutritionCalories);
@@ -1745,19 +1763,21 @@ function mountJournalWidget(slotEl, props) {
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
-            '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.planned) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-planned-weight-slider" min="0" max="15" step="0.1" value="' + (plannedWeightNum != null ? plannedWeightNum : 0) + '" aria-label="Planned kg" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.plannedWeight, 'kg', dict.notSet)) + '</span>' +
-            '</div>' +
+            // ONE SLIDER, like the Hydration card. The PLAN is not a field the
+            // user drags on the day: it is the pack's own weight, seeded from
+            // the checklist into `day.plannedWeight`, so it belongs in the
+            // delta's sentence — a second control for it could disagree with
+            // the pack the trip actually carried, and the card shipped with two
+            // sliders that said the same number twice. Only the ACTUAL carried
+            // weight is the day's own measurement.
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.actual) + '</span>' +
               '<input type="range" class="slider-ctl" id="jw-actual-weight-slider" min="0" max="15" step="0.1" value="' + (actualWeightNum != null ? actualWeightNum : 0) + '" aria-label="Actual kg" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.actualWeight, 'kg', dict.notSet)) + '</span>' +
             '</div>' +
-            '<div class="jw-gear-delta-box">' +
-              '<span id="jw-gear-delta-msg">' + _esc(_gearDeltaMsg(deltaVal, dict)) + '</span>' +
-              '<span class="jw-gear-delta-val" id="jw-gear-delta-badge">' + _esc(_gearDeltaVal(deltaVal, dict)) + '</span>' +
+            '<div class="jw-gear-delta-box jw-hyd-delta">' +
+              '<span id="jw-gear-delta-msg">' + _esc(gearPlanActual.msg) + '</span>' +
+              '<span class="jw-gear-delta-val" id="jw-gear-delta-badge">' + _esc(gearPlanActual.val) + '</span>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n8" title="Add note" aria-label="Add note">+</button>' +
@@ -1766,11 +1786,11 @@ function mountJournalWidget(slotEl, props) {
           '</div>' +
         '</article>' +
 
-        '<!-- ── 9. Green: Hydration & Springs ── -->' +
+        '<!-- ── 9. Green: Hydration & Nutrition ── -->' +
         '<article class="jcard expandable tint-9-green" id="sec-9" data-sec-key="hydration">' +
           '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
             '<div class="jcard-head-left">' +
-              '<span class="sec-num">9</span><span class="icon">💧</span><h3>' + _esc(dict.sec9Title) + '</h3>' +
+              '<span class="sec-num">9</span><span class="icon">🍽️</span><h3>' + _esc(dict.sec9Title) + '</h3>' +
             '</div>' +
             '<span class="badge ' + (secDone.hydration ? 'done' : '') + '" id="jw-hydration-badge">' + (secDone.hydration ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
@@ -2165,28 +2185,20 @@ function mountJournalWidget(slotEl, props) {
   function _updateGearDelta() {
     dayData.gearDelta = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
     var r = _deltaRead(dayData.gearDelta);
+    // The same sentence the render built, recomputed from the day's CURRENT
+    // values: dragging the actual-weight slider moves the delta against the
+    // plan, which never moves (it is the pack's own weight).
+    var pva = _planVsActual(dayData.plannedWeight, dayData.actualWeight,
+      { unit: 'kg', round: 2, noPlanMsg: _gearNoPlanMsg() });
     var msg = slotEl.querySelector('#jw-gear-delta-msg');
-    if (msg) msg.textContent = _gearDeltaMsg(dayData.gearDelta, dict);
+    if (msg) msg.textContent = pva.msg;
     var badge = slotEl.querySelector('#jw-gear-delta-badge');
-    if (badge) badge.textContent = _gearDeltaVal(dayData.gearDelta, dict);
+    if (badge) badge.textContent = pva.val;
     var headBadge = slotEl.querySelector('#jw-gear-delta-badge-head');
     if (headBadge) {
       headBadge.textContent = dayData.gearDelta ? dayData.gearDelta : dict.notSet;
       headBadge.className = 'badge ' + (r.dir === 'over' ? 'warn' : (r.dir ? 'done' : ''));
     }
-  }
-
-  var plannedSlider = slotEl.querySelector('#jw-planned-weight-slider');
-  if (plannedSlider) {
-    plannedSlider.addEventListener('input', function () {
-      dayData.plannedWeight = this.value;
-      _claimField(dayData, 'plannedWeight');
-      _saveState(state);
-      var valEl = this.parentElement.querySelector('.slider-val');
-      if (valEl) valEl.textContent = _formatUnit(this.value, 'kg', dict.notSet);
-      _updateGearDelta();
-      _notifyCompanionUpdate();
-    });
   }
 
   var actualSlider = slotEl.querySelector('#jw-actual-weight-slider');
