@@ -1534,12 +1534,21 @@ const run = async () => {
     /* THE WIDTH BUDGET MOVED TO THE CONTAINER, and this is the subtle half: a
        custom property DECLARED on this element would beat the value
        `.glm-lay-fig` sets on its ancestor, silently rendering a 56px figure in
-       an 84px column. So the layer declares none and the defaults live at the
+       a 96px column. So the layer declares none and the defaults live at the
        points of use. */
     ok(!/\.glmpack-figures\{[^}]*--glm-figw/.test(SRC),
       'the layer declares no width budget of its own — it would beat the panel\u2019s');
-    ok(/\.glm-lay-fig\{[^}]*--glm-figw:84px/.test(SRC),
+    ok(/\.glm-lay-fig\{[^}]*--glm-figw:96px/.test(SRC),
       'the worn-in-body view\u2019s column sets it instead');
+    /* HALF AND HALF (user report: "the human and dog figures are too narrow
+       whereas .glm-lay-main takes almost all the width. it should at least be
+       50/50"). The figure column was `auto` — its own content width — while the
+       main column took every remaining pixel, so the body the tab is about was
+       the smallest thing on it. `minmax(0,1fr)` on BOTH tracks, because a grid
+       track defaults to min-content: one long chip name would otherwise widen
+       its column and pull the split off 50/50 again. */
+    ok(/\.glm-lay\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/.test(SRC),
+      'the Layering tab splits half and half — the figure takes a real share of the width, not its content width');
     ok(/\.glmpack-figsil\{[^}]*width:var\(--glm-figw,56px\)/.test(SRC)
       && /\.glmpack-figchips\{[^}]*width:var\(--glm-chipw,46px\)/.test(SRC),
       'and the parts read it with a fallback, so the two graphisms cannot drift apart');
@@ -2868,7 +2877,7 @@ const run = async () => {
       'the layering chip overrides outrank `.glmpack-bodychip` on specificity, not on source order');
     ok(/\.glm-lay \.glm-lay-chip::after\{display:none;\}/.test(SRC),
       'and the leader line is off: in the stack there is no silhouette to lead back to');
-    ok(/\.glm-lay-fig\{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:84px;--glm-chipw:92px;/.test(SRC),
+    ok(/\.glm-lay-fig\{--glm-rgap:6px;--glm-fgap:6px;--glm-figw:96px;--glm-chipw:116px;/.test(SRC),
       'the Layering tab re-draws the same body figure at a larger scale, with its chips stacked as a row');
     ok(/--glm-rgap:6px;--glm-fgap:6px;/.test(SRC),
       'the shared chip-count scale (6px leader gap, 6px chip gap) is untouched — the figure and its chips still pack the same way');
