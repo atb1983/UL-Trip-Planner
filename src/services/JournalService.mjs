@@ -374,7 +374,10 @@ function _draftDurationHours(draft) {
 }
 
 /**
- * Seeds a pristine journal from the current trip draft (user request):
+ * Seeds a journal from the current trip draft (user request): build the trip's
+ * identity and plan into every field the user has NOT written — a pristine
+ * journal and a half-written one are the same case now, because no seed ever
+ * overwrites a non-empty value:
  * trip name/description/cover, a day entry per planned duration day (D0..Dn)
  * with day + date titles, the trip's own distance / elevation / estimated
  * duration, planned base pack weight, the hydration plan, and the per-day
@@ -662,9 +665,10 @@ function dayDateLabel(dayKey, startRaw, locale) {
 }
 
 /**
- * Reads journal state from storage with safe fallback and migration. A
- * pristine journal is auto-seeded from the trip draft (hydrateJournalFromTrip)
- * so the field log opens pre-filled with the trip's available information.
+ * Reads journal state from storage with safe fallback and migration. The stored
+ * journal is filled from the trip draft (hydrateJournalFromTrip) on EVERY read:
+ * blanks take the trip's plan, the user's own values are left alone, so the
+ * field log opens pre-filled without ever rewriting what was written.
  * @returns {object}
  */
 function readJournalState() {
