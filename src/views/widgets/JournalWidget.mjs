@@ -507,6 +507,144 @@ function _gearDeltaVal(deltaVal, dict) {
   return deltaVal || '--';
 }
 
+// ── The Hydration & Nutrition plan, as section 9 needs it ───────────
+//
+// Section 9's rows are not the user's invention: water, electrolytes, calories,
+// protein and food kg are all seeded from the Hydration & Nutrition plan
+// (JournalService.hydrateJournalFromTrip -> hydPlan). The card therefore has to
+// NAME that plan and compare the day against it, or it is five sliders with no
+// question attached (user request: the section should mention meals and needs
+// the same plan-vs-actual delta as the gear card, and must not appear at all
+// when the plugin is off).
+//
+// The numbers come from the ONE scenario seam the planner itself uses
+// (`HydrationScenarioCalculator.calculate(tripDraftScenario(draft))` — the same
+// call the journal's seeding and the full-panel HNP tab make), never from a
+// second copy of the formula. The meal picks come from the ONE library seam
+// (`MealLibrary.getSelection`), exactly as `_jfHydrationPayload` reads them.
+function _hydrationPlanTargets() {
+  var out = { water: null, electrolytes: null, calories: null, protein: null, foodKg: null, meals: [] };
+  var draft = {};
+  try { draft = _readJournalTripDraft() || {}; } catch (_) { draft = {}; }
+  try {
+    var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (calc && typeof calc.calculate === 'function') {
+      var input = (typeof calc.tripDraftScenario === 'function') ? calc.tripDraftScenario(draft) : draft;
+      var scen = calc.calculate(input) || {};
+      // `warning` is the calculator saying it could not derive a scenario; a
+      // half-filled scenario would put invented numbers beside the day.
+      if (!scen.warning) {
+        out.water = _formatNumber(scen.totalWater);
+        out.electrolytes = _formatNumber(scen.electrolytes);
+        out.calories = _formatNumber(scen.humanCalories != null ? scen.humanCalories : scen.totalCalories);
+        out.protein = _formatNumber(scen.protein);
+        out.foodKg = _formatNumber(scen.foodKg);
+      }
+    }
+  } catch (_) { /* no calculator yet → the targets stay unknown, not zero */ }
+  // The planner's per-day water target is the draft's own field; the scenario
+  // can be unavailable on early boot while the draft already knows it.
+  if (out.water == null && typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
+    out.water = draft.hydrationTarget;
+  }
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    if (M && typeof M.getSelection === 'function' && typeof M.listLibrary === 'function') {
+      var key = '';
+      try {
+        key = (typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(draft)
+          : ((typeof M.mealTripKey === 'function') ? M.mealTripKey(draft) : '');
+      } catch (_k) { key = ''; }
+      var chosen = key ? (M.getSelection(key) || {}) : {};
+      var lib = [];
+      try { lib = M.listLibrary() || []; } catch (_l) { lib = []; }
+      var byId = {};
+      for (var i = 0; i < lib.length; i++) {
+        if (lib[i] && lib[i].id) byId[String(lib[i].id)] = lib[i];
+      }
+      var ids = Object.keys(chosen);
+      for (var n = 0; n < ids.length; n++) {
+        var servings = Number(chosen[ids[n]]) || 0;
+        var entry = byId[String(ids[n])];
+        if (!(servings > 0) || !entry) continue;
+        var nm = String((entry.en && entry.en.name) || entry.name || '');
+        if (!nm) continue;
+        out.meals.push({ name: nm, servings: servings, icon: entry.icon || '🍽️' });
+      }
+    }
+  } catch (_) { out.meals = []; }
+  return out;
+}
+
+/** Plan vs logged for one row of the Hydration card, as { msg, val, dir }. */
+function _planVsActual(plan, logged, opts) {
+  opts = opts || {};
+  var unit = opts.unit || '';
+  var ints = opts.round === 'int';
+  var fmt = function (n) {
+    var v = ints ? Math.round(n) : Math.round(n * 10) / 10;
+    return String(v) + (unit ? ' ' + unit : '');
+  };
+  var p = _formatNumber(plan);
+  var a = _formatNumber(logged);
+  if (p == null) {
+    return {
+      msg: _tt('No plan target — set it in the Hydration & Nutrition planner',
+        'Sin objetivo — configúralo en el planificador Hidratación y Nutrición'),
+      val: '--',
+      dir: ''
+    };
+  }
+  if (a == null) {
+    return {
+      msg: _tt('Plan ' + fmt(p) + ' · nothing logged yet', 'Plan ' + fmt(p) + ' · aún sin registrar'),
+      val: '--',
+      dir: ''
+    };
+  }
+  var diff = a - p;
+  var abs = Math.abs(ints ? Math.round(diff) : Math.round(diff * 10) / 10);
+  if (!abs) {
+    return { msg: _tt('On plan · ' + fmt(p), 'Según el plan · ' + fmt(p)), val: fmt(0), dir: 'even' };
+  }
+  var val = (diff > 0 ? '+' : '\u2212') + fmt(abs);
+  var msg = diff > 0
+    ? _tt('Over plan by ' + fmt(abs) + ' · plan ' + fmt(p), 'Por encima del plan en ' + fmt(abs) + ' · plan ' + fmt(p))
+    : _tt('Under plan by ' + fmt(abs) + ' · plan ' + fmt(p), 'Por debajo del plan en ' + fmt(abs) + ' · plan ' + fmt(p));
+  return { msg: msg, val: val, dir: diff > 0 ? 'over' : 'under' };
+}
+
+/** The Meals block of section 9: the plan's own picks, named. */
+function _hydrationMealsHtml(targets) {
+  var meals = (targets && Array.isArray(targets.meals)) ? targets.meals : [];
+  var countTxt;
+  var chips = '';
+  if (meals.length) {
+    var servings = 0;
+    for (var i = 0; i < meals.length; i++) {
+      var s = Number(meals[i].servings) || 1;
+      servings += s;
+      chips += '<span class="jw-hyd-meal-chip"><span aria-hidden="true">' + _esc(meals[i].icon || '🍽️') + '</span>' +
+        _esc(meals[i].name) + (s > 1 ? ' <b>×' + s + '</b>' : '') + '</span>';
+    }
+    countTxt = _tt(
+      meals.length + (meals.length === 1 ? ' meal' : ' meals') + ' · ' + servings + (servings === 1 ? ' serving' : ' servings'),
+      meals.length + (meals.length === 1 ? ' comida' : ' comidas') + ' · ' + servings + (servings === 1 ? ' ración' : ' raciones'));
+  } else {
+    countTxt = _tt('No meals picked — choose them in the Hydration & Nutrition planner',
+      'Sin comidas elegidas — elígelas en el planificador Hidratación y Nutrición');
+  }
+  var kcal = _formatNumber(targets && targets.calories);
+  if (kcal != null && meals.length) countTxt += ' · ' + Math.round(kcal) + ' kcal';
+  return '<div class="jw-hyd-meals" id="jw-hyd-meals">' +
+    '<div class="jw-hyd-meals-head">' +
+      '<span class="jw-hyd-meals-lbl"><span aria-hidden="true">🍽️</span> ' + _esc(_tt('Meals', 'Comidas')) + '</span>' +
+      '<span class="jw-hyd-meals-val" id="jw-hyd-meals-val">' + _esc(countTxt) + '</span>' +
+    '</div>' +
+    (chips ? '<div class="jw-hyd-meals-list">' + chips + '</div>' : '') +
+  '</div>';
+}
+
 // ── Story tags: contextual suggestions + chip render ────────────────
 function _journalTagSuggestions(dayData, draft) {
   dayData = dayData || {}; draft = draft || {};
@@ -568,6 +706,11 @@ function _journalApplyEditorTweaks(slotEl, opts) {
     if (opts.crew === false) hidden.crew = 1;
     if (opts.weather === false) hidden.weather = 1;
     if (opts.gear === false) hidden.gear = 1;
+    // Hydration & Springs IS the Hydration & Nutrition plan's surface: every row
+    // in it (water, electrolytes, calories, protein, food) is a field that plan
+    // seeds and the meal planner explains. With the plugin off there is no plan
+    // to compare against, so the section must not render at all (user report).
+    if (opts.hydration === false) hidden.hydration = 1;
     if (opts.pitch === false) hidden.pitch = 1;
     var arts = slotEl.querySelectorAll('article.jcard[data-sec-key]');
     for (var i = 0; i < arts.length; i++) {
@@ -1125,6 +1268,11 @@ function mountJournalWidget(slotEl, props) {
   var _weatherOn = _pluginEnabled('weather');
   var _crewOn = _pluginEnabled('adventureTeam');
   var _pitchOn = _pluginEnabled('pitch');
+  // The canonical plugin id (fixtures/plugin-surfaces.json5), NOT 'hydration' —
+  // that is a weather sidebar tab, not a plugin, and gating on it would be
+  // always-true. globalIsPluginEnabled() resolves `requires: ['weather']`
+  // recursively, so turning the forecast off still hides the planner.
+  var _hydrationOn = _pluginEnabled('hydrationNutrition');
   var _sleepOn = !_tripIsDayTrip(_readJournalTripDraft());
   var _collapsedKeys = Array.isArray(dayData.sectionsCollapsed) ? dayData.sectionsCollapsed.slice() : [];
 
@@ -1196,6 +1344,12 @@ function mountJournalWidget(slotEl, props) {
   var foodNum = _formatNumber(dayData.nutritionFoodKg);
 
   var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
+  // Section 9's plan seam, read ONCE so the rendered card and the live delta
+  // handler can never disagree about what the plan said.
+  var hydTargets = _hydrationPlanTargets();
+  var waterDelta = _planVsActual(hydTargets.water, dayData.waterConsumed, { unit: 'L' });
+  var kcalDelta = _planVsActual(hydTargets.calories, dayData.nutritionCalories, { unit: 'kcal', round: 'int' });
+  var hydMealsHtml = _hydrationMealsHtml(hydTargets);
 
   // Progressive TOC sidebar — omitted on the full-panel surface (user
   // request): the modal owns its chrome and the sections stack in one
@@ -1602,6 +1756,7 @@ function mountJournalWidget(slotEl, props) {
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
+            hydMealsHtml +
             '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.water) + '</span>' +
               '<input type="range" class="slider-ctl" id="jw-water-slider" min="0" max="6" step="0.1" value="' + (waterNum != null ? waterNum : 0) + '" aria-label="Water liters" />' +
@@ -1611,6 +1766,12 @@ function mountJournalWidget(slotEl, props) {
               '<span class="picker-lbl">' + _esc(dict.electrolytes) + '</span>' +
               '<input type="range" class="slider-ctl" id="jw-electrolytes-slider" min="0" max="10" step="1" value="' + (electroNum != null ? electroNum : 0) + '" aria-label="Electrolyte tabs" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.electrolytes, 'tabs', dict.notSet)) + '</span>' +
+            '</div>' +
+            // Plan vs logged, the same box the Gear card uses — the plan's water
+            // target against what the day actually recorded.
+            '<div class="jw-gear-delta-box jw-hyd-delta">' +
+              '<span id="jw-hyd-delta-msg">' + _esc(waterDelta.msg) + '</span>' +
+              '<span class="jw-gear-delta-val" id="jw-hyd-delta-badge">' + _esc(waterDelta.val) + '</span>' +
             '</div>' +
             '<div class="jw-nutrition-kicker">' + _esc(_tt('Nutrition', 'Nutrición')) + '</div>' +
             '<div class="picker-row">' +
@@ -1627,6 +1788,14 @@ function mountJournalWidget(slotEl, props) {
               '<span class="picker-lbl">' + _esc(dict.food) + '</span>' +
               '<input type="range" class="slider-ctl" id="jw-food-slider" min="0" max="6" step="0.1" value="' + (foodNum != null ? foodNum : 0) + '" aria-label="Food weight kg" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionFoodKg, 'kg', dict.notSet)) + '</span>' +
+            '</div>' +
+            // …and the same comparison for the day's energy, since calories are
+            // seeded from the plan too (protein and food kg stay un-deltad: the
+            // plan states them, the day records them, and a second percentage
+            // would be a third number to reconcile).
+            '<div class="jw-gear-delta-box jw-hyd-delta">' +
+              '<span id="jw-cal-delta-msg">' + _esc(kcalDelta.msg) + '</span>' +
+              '<span class="jw-gear-delta-val" id="jw-cal-delta-badge">' + _esc(kcalDelta.val) + '</span>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n9" title="Add note" aria-label="Add note">+</button>' +
@@ -1656,6 +1825,7 @@ function mountJournalWidget(slotEl, props) {
   // Apply visibility rules + persisted collapse state to the rendered DOM.
   _journalApplyEditorTweaks(slotEl, {
     gear: _gearOn, weather: _weatherOn, crew: _crewOn, pitch: _pitchOn,
+    hydration: _hydrationOn,
     sleepOn: _sleepOn, collapsedKeys: _collapsedKeys
   });
 
@@ -1946,7 +2116,10 @@ function mountJournalWidget(slotEl, props) {
   }
 
   // Range Sliders
-  function _bindSlider(id, propName, formatFn) {
+  // `afterFn` (optional) runs after the value is written and saved — section 9
+  // uses it to re-render its plan-vs-actual boxes live, so the delta cannot sit
+  // stale beside a slider the user just dragged.
+  function _bindSlider(id, propName, formatFn, afterFn) {
     var slider = slotEl.querySelector(id);
     if (!slider) return;
     slider.addEventListener('input', function () {
@@ -1957,6 +2130,7 @@ function mountJournalWidget(slotEl, props) {
       if (valEl) {
         valEl.textContent = formatFn ? formatFn(this.value) : this.value;
       }
+      if (typeof afterFn === 'function') { try { afterFn(this.value); } catch (_) {} }
       _notifyCompanionUpdate();
     });
   }
@@ -2009,9 +2183,24 @@ function mountJournalWidget(slotEl, props) {
   }
 
   // Section 9: Hydration Sliders
-  _bindSlider('#jw-water-slider', 'waterConsumed', function (v) { return _formatUnit(v, 'L', dict.notSet); });
+  // Plan vs logged is recomputed from `hydTargets` (read at mount) and the day's
+  // CURRENT value, so dragging a slider moves the delta even though the plan's
+  // own number never changes.
+  function _updateHydDeltas() {
+    var w = _planVsActual(hydTargets.water, dayData.waterConsumed, { unit: 'L' });
+    var wm = slotEl.querySelector('#jw-hyd-delta-msg');
+    if (wm) wm.textContent = w.msg;
+    var wb = slotEl.querySelector('#jw-hyd-delta-badge');
+    if (wb) wb.textContent = w.val;
+    var k = _planVsActual(hydTargets.calories, dayData.nutritionCalories, { unit: 'kcal', round: 'int' });
+    var km = slotEl.querySelector('#jw-cal-delta-msg');
+    if (km) km.textContent = k.msg;
+    var kb = slotEl.querySelector('#jw-cal-delta-badge');
+    if (kb) kb.textContent = k.val;
+  }
+  _bindSlider('#jw-water-slider', 'waterConsumed', function (v) { return _formatUnit(v, 'L', dict.notSet); }, _updateHydDeltas);
   _bindSlider('#jw-electrolytes-slider', 'electrolytes', function (v) { return _formatUnit(v, 'tabs', dict.notSet); });
-  _bindSlider('#jw-calories-slider', 'nutritionCalories', function (v) { return _formatUnit(v, 'kcal', dict.notSet); });
+  _bindSlider('#jw-calories-slider', 'nutritionCalories', function (v) { return _formatUnit(v, 'kcal', dict.notSet); }, _updateHydDeltas);
   _bindSlider('#jw-protein-slider', 'nutritionProtein', function (v) { return _formatUnit(v, 'g', dict.notSet); });
   _bindSlider('#jw-food-slider', 'nutritionFoodKg', function (v) { return _formatUnit(v, 'kg', dict.notSet); });
 

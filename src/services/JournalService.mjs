@@ -876,7 +876,12 @@ var JOURNAL_SECTIONS = [
   { key: 'story', label: 'Story', gate: null },
   { key: 'weather', label: 'Weather', gate: 'weather' },
   { key: 'gear', label: 'Gear', gate: 'gearManager' },
-  { key: 'hydration', label: 'Hydration', gate: null },
+  // Hydration & Springs is the Hydration & Nutrition plan's surface: every row
+  // on it is a field that plan seeds (water, electrolytes, calories, protein,
+  // food). With the plugin off the editor removes the card, so the canonical
+  // model must not count it either — a section that is not on screen must never
+  // sit in the denominator, grading a day for fields nobody can fill.
+  { key: 'hydration', label: 'Hydration', gate: 'hydrationNutrition' },
   { key: 'pitch', label: 'Pitch', gate: 'pitch' }
 ];
 
