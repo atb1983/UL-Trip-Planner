@@ -1879,6 +1879,22 @@ async function runTests() {
     t.assert(gearSlot._innerHTML.indexOf('Shelter') !== -1 && gearSlot._innerHTML.indexOf('Clothing') !== -1,
       'gear tab groups items by category');
 
+    // User report: the hero titled a finished trip "Trip" and printed
+    // "📏 0 km" over it. A history entry stores `tripName`, which the hero's
+    // name chain skipped (it read name || title || activity and fell through to
+    // the generic fallback), and a 0 distance is not a fact worth a chip.
+    const namedSlot = buildMockSlot();
+    sb.window.mountJournalFull(namedSlot, {
+      mode: 'summary', readOnly: true,
+      trip: { tripName: 'Ciudad Real Loop', km: 0, durationDays: 1 }
+    });
+    t.assert(namedSlot._innerHTML.indexOf('Ciudad Real Loop') !== -1,
+      'the hero titles the trip from the entry\u2019s own tripName');
+    t.assert(namedSlot._innerHTML.indexOf('📏 0 km') === -1,
+      'a zero distance does not get its own pill');
+    t.assert(namedSlot._innerHTML.indexOf('jfd-hero-kicker') !== -1,
+      'the summary label is a kicker, not one more chip');
+
     // Unsupported link protocol is never rendered (XSS/URL safety).
     const evilTrip = { name: 'X', missionParams: { links: [{ title: 'bad', url: 'javascript:alert(1)' }] } };
     const evilSlot = buildMockSlot();

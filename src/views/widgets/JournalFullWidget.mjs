@@ -2255,7 +2255,16 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   // The fallback is the generic journal title, never a made-up place: a
   // hardcoded 'Sierra High Route' used to title a trip the user never named
   // after a location the user may never have visited (audit C1 / J9).
-  var tripNameRaw = (trip && (trip.name || trip.title || trip.activity || trip.locationName)) || state.tripName || _jfTT('Trip Journal', 'Diario del viaje');
+  // The trip's OWN name first, in every spelling the archived entries use
+  // (user report: the hero titled a finished trip "Trip"). The history entry
+  // stores `tripName`; this chain read `name || title || activity` and skipped
+  // it, so an archived trip fell through to the live journal's name or the
+  // generic fallback while every other surface showed the real title.
+  var _mpName = (trip && trip.missionParams && typeof trip.missionParams === 'object')
+    ? trip.missionParams.tripName : '';
+  var tripNameRaw = (trip && (trip.tripName || trip.name || trip.title || trip.routeName
+      || trip.activity || trip.locationName))
+    || _mpName || state.tripName || _jfTT('Trip Journal', 'Diario del viaje');
   var tripNameCoords = _jfCoordLabel(tripNameRaw);
   var tripName = tripNameCoords ? ((trip && trip.activity) ? String(trip.activity) : tripNameCoords) : tripNameRaw;
   var ratingVal = (trip && trip.rating) ? Number(trip.rating) : (Number(dayData.rating) || 0);
@@ -2359,7 +2368,10 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var _heroRoute = [mp.origin, mp.destination].filter(Boolean).join(' \u2192 ')
     || (trip && (trip.locationName || trip.activity)) || mp.cityInput || '';
   if (_heroRoute) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-route">📍 ' + _esc(String(_heroRoute).slice(0, 30)) + '</span>';
-  if (distNum != null && distNum !== '' && !isNaN(Number(distNum))) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(distNum)) + ' km</span>';
+  // A 0 km pill is not a fact worth a chip (user report: the archived hero read
+  // "📏 0 km" over a trip whose route the record never carried): a zero or an
+  // unparsable distance now simply omits the chip, like the route chip does.
+  if (distNum != null && distNum !== '' && !isNaN(Number(distNum)) && Number(distNum) > 0) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(distNum)) + ' km</span>';
   if (_jfDayCount > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + _jfDayCount + (_jfDayCount === 1 ? ' day' : ' days') + '</span>';
   // The score is NOT repeated here: the hero's own badge states it beside the
   // name (user request: "remove duplicated data"). One number, one place.
@@ -2430,9 +2442,9 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '<div class="drawer-hero-card" style="background-image:url(\'' + _esc(tripPhoto) + '\');">' +
         '<div class="drawer-hero-overlay"></div>' +
         '<div class="drawer-hero-text">' +
-          '<div>' +
+          '<div class="jfd-hero-main">' +
             '<h4>' + _esc(tripName) + '</h4>' +
-            '<p>' + _esc(_jfDayLabel(activeDayKey, dayKeysZeroBased)) + ' · Read-Only Summary</p>' +
+            '<p class="jfd-hero-kicker">' + _esc(_jfDayLabel(activeDayKey, dayKeysZeroBased)) + ' · Read-Only Summary</p>' +
             tripDateLine +
             heroPillsRow +
           '</div>' +
