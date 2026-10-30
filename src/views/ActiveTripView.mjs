@@ -5239,6 +5239,155 @@ function atDeriveAdvisories(draft) {
 // Weather advisory counts for the current draft — shared by the
 // confirm-weather CTA (yellow/red warning icons) and the weather step chip
 // (red-only warning). severity 'high' reads as red, 'med' as yellow.
+// ── The live weather window (hero footer, trip in progress) ────────────
+//
+// Once the trip is live and the advisories are acknowledged, the footer used to
+// keep repeating the acknowledgement — a question the walker already settled.
+// On trail the useful fact is "what is the sky about to do", so the slot
+// carries the ONE window that is happening now or about to, and it expires by
+// itself when that window passes. Deliberately not a timeline and not a second
+// forecast surface (that is what the Forecast/Timeline widgets are for): one
+// line, one action, and the action is the right panel the forecast already
+// lives in.
+var AT_LIVE_WX_THRESH = {
+  RAIN: 60,            // % chance — the advisory floor
+  PRECIP_MM: 1,        // mm in the hour
+  GUST: 40,            // km/h
+  WIND: 35,            // km/h mean
+  STEP_MS: 3 * 3600 * 1000, // OWM hourly blocks are 3 h apart
+  AHEAD_MS: 3 * 3600 * 1000,  // "about to" = within 3 h
+  LOOKBACK_MS: 30 * 60 * 1000 // "happening now" = started in the last 30 min
+};
+
+function _atClockLabel(ms) {
+  try {
+    var d = new Date(ms);
+    var h = d.getHours();
+    var m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  } catch (_) { return ''; }
+}
+
+/*
+ * PURE: the strongest live/approaching window in a list of forecast days.
+ *
+ * Exported as `atLiveWeatherWindowFrom` so the suite can drive it with a
+ * fixture instead of the live weather service (the caller below is the thin
+ * service read). Returns null when nothing crosses a threshold inside the
+ * lookahead — which is the common case, and the reason the footer key stays
+ * quiet on an ordinary day.
+ */
+function atLiveWeatherWindowFrom(days, nowMs, opts) {
+  opts = opts || {};
+  var now = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
+  var ahead = typeof opts.aheadMs === 'number' ? opts.aheadMs : AT_LIVE_WX_THRESH.AHEAD_MS;
+  var back = typeof opts.lookbackMs === 'number' ? opts.lookbackMs : AT_LIVE_WX_THRESH.LOOKBACK_MS;
+  if (!Array.isArray(days)) return null;
+  var T = AT_LIVE_WX_THRESH;
+  var hits = [];
+  for (var di = 0; di < days.length; di++) {
+    var d = days[di];
+    if (!d || !Array.isArray(d.hourly)) continue;
+    for (var hi = 0; hi < d.hourly.length; hi++) {
+      var entry = d.hourly[hi];
+      var slot = (entry && entry.slot && typeof entry.slot === 'object') ? entry.slot : entry;
+      if (!slot || typeof slot !== 'object') continue;
+      // The hourly rows carry `dt` in SECONDS (epoch). Accept a millisecond
+      // stamp too, so a payload that ever changes units cannot drop the row.
+      var raw = Number((entry && entry.dt != null) ? entry.dt : slot.dt);
+      if (!isFinite(raw) || raw <= 0) continue;
+      var ms = raw > 1e12 ? raw : raw * 1000;
+      if (ms < now - back || ms > now + ahead) continue;
+      var rainProb = Number(slot.rain != null ? slot.rain : slot.r);
+      var precip = Number(slot.precipMm);
+      var gust = Number(slot.gust);
+      var wind = Number(slot.wind != null ? slot.wind : slot.g);
+      var kind = '';
+      if ((isFinite(rainProb) && rainProb >= T.RAIN) || (isFinite(precip) && precip >= T.PRECIP_MM)) {
+        kind = 'rain';
+      } else if ((isFinite(gust) && gust >= T.GUST) || (isFinite(wind) && wind >= T.WIND)) {
+        kind = 'wind';
+      }
+      if (!kind) continue;
+      hits.push({
+        ms: ms,
+        kind: kind,
+        weight: kind === 'rain'
+          ? (isFinite(precip) ? precip * 10 : 0) + (isFinite(rainProb) ? rainProb : 0)
+          : (isFinite(gust) ? gust : (isFinite(wind) ? wind : 0)),
+        prob: isFinite(rainProb) ? rainProb : null,
+        precip: isFinite(precip) ? precip : null,
+        wind: (isFinite(gust) ? gust : (isFinite(wind) ? wind : null))
+      });
+    }
+  }
+  if (!hits.length) return null;
+  // What happens FIRST is what the walker needs, so the earliest hit leads;
+  // the window is the contiguous run of 3-hourly blocks from there, and the
+  // reported figures are that run's PEAK (not the first block's), so "rain"
+  // means the heaviest hour of the run rather than its first drizzle.
+  hits.sort(function (a, b) { return a.ms - b.ms; });
+  var first = hits[0];
+  var last = first;
+  for (var i = 1; i < hits.length; i++) {
+    if (hits[i].kind !== first.kind) continue;
+    if (hits[i].ms - last.ms > T.STEP_MS) break;
+    last = hits[i];
+  }
+  var peak = first;
+  for (var p = 0; p < hits.length; p++) {
+    if (hits[p].kind !== first.kind) continue;
+    if (hits[p].ms < first.ms || hits[p].ms > last.ms) continue;
+    if (hits[p].weight > peak.weight) peak = hits[p];
+  }
+  return {
+    kind: first.kind,
+    fromMs: first.ms,
+    toMs: last.ms + T.STEP_MS,
+    now: first.ms <= now,
+    startsInMin: Math.max(0, Math.round((first.ms - now) / 60000)),
+    prob: peak.prob,
+    precip: peak.precip,
+    wind: peak.wind
+  };
+}
+
+/** The live window for THIS trip, read from the weather service the advisories use. */
+function atLiveWeatherWindow() {
+  if (typeof window === 'undefined') return null;
+  try {
+    var ws = window.__tdWeatherService;
+    if (!ws || typeof ws.getWeatherData !== 'function') return null;
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    var origin = '';
+    try {
+      var rawD = atReadRawTripDraft() || {};
+      origin = rawD.origin || rawD.originName || '';
+    } catch (_) { origin = ''; }
+    var wData = ws.getWeatherData(origin || '', false, draft.forecastSource || 'live');
+    if (!wData) return null;
+    if (typeof _atWeatherCoversOrigin === 'function' && !_atWeatherCoversOrigin(wData, origin)) return null;
+    var days = atTripWindowDays((Array.isArray(wData.days) && wData.days.length) ? wData.days : [], draft);
+    return atLiveWeatherWindowFrom(days, Date.now());
+  } catch (_) { return null; }
+}
+
+/** The footer's copy for a live window, in the active locale. */
+function atLiveWeatherHintText(win) {
+  if (!win) return '';
+  var from = _atClockLabel(win.fromMs);
+  var to = _atClockLabel(win.toMs);
+  var inH = Math.max(1, Math.round(win.startsInMin / 60));
+  if (win.kind === 'rain') {
+    return win.now
+      ? _atT('at.hint.liveRainNow', 'Rain {from}\u2013{to} \u2014 now', { from: from, to: to })
+      : _atT('at.hint.liveRainSoon', 'Rain in {n} h \u00b7 {from}\u2013{to}', { n: inH, from: from, to: to });
+  }
+  return win.now
+    ? _atT('at.hint.liveWindNow', 'Strong gusts {from}\u2013{to} \u2014 now', { from: from, to: to })
+    : _atT('at.hint.liveWindSoon', 'Gusts in {n} h \u00b7 {from}\u2013{to}', { n: inH, from: from, to: to });
+}
+
 function atWeatherWarningCounts() {
   try {
     var draft = atReadTripDraft() || atReadRawTripDraft() || {};
@@ -8759,6 +8908,13 @@ function atHydrateDeployBtn(canvas) {
   var hint = canvas.querySelector('#at-footer-hint') || canvas.querySelector('[data-bind="at-footer-hint"]');
   var hintIcon = canvas.querySelector('[data-bind="at-footer-hint-ico"]');
   var warnCounts = atWeatherWarningCounts();
+  // A live trip's footer answers a different question than the pre-departure
+  // one. Once the advisories are acknowledged, repeating them is a fact the
+  // walker already settled; the useful fact is the window that is happening
+  // now or about to, and it carries its own action (the forecast panel).
+  // Read per hydrate, so a window that has passed is simply gone next time.
+  var liveWx = state === 'active' ? atLiveWeatherWindow() : null;
+  var liveWxText = liveWx ? atLiveWeatherHintText(liveWx) : '';
   // Acknowledged-warnings summary (user request): once the hazard gate is
   // satisfied the footer hint carries the acknowledged advisory counts
   // ("Acknowledged 🚩 1 HIGH · ⚠️ 3 MED advisories detected on route")
@@ -8785,7 +8941,7 @@ function atHydrateDeployBtn(canvas) {
       ? _atT('at.hint.cautionOne', '1 caution advisory \u2014 you can start now, or review it first.')
       : _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
     var hintText = state === 'complete' ? _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.')
-      : (state === 'active' ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
+      : (state === 'active' ? (liveWxText || _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.'))
       : (redPending ? _atT('at.hint.redPending', 'Serious hazards require review before you can continue.')
       : (gearHintActive ? (gearCaution.detail + '.')
       : (wxSatisfied
@@ -8799,12 +8955,44 @@ function atHydrateDeployBtn(canvas) {
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
     if (hintTarget) {
-      if (state === 'complete') {
+      if (state === 'active' && liveWx) {
+        // One line, one action: the window itself, tappable into the forecast
+        // panel the app already has. It outranks the location pill (a downpour
+        // in twenty minutes matters more than which waypoint is next), and it
+        // outranks the acknowledged-advisories summary for the same reason the
+        // summary is dead weight on trail — that question is answered.
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn hint-live-btn" id="at-live-wx-hint"></button>';
+        var liveBtn = (typeof hint.querySelector === 'function')
+          ? hint.querySelector('#at-live-wx-hint')
+          : null;
+        if (liveBtn) {
+          liveBtn.textContent = liveWxText;
+          var liveAria = _atT('at.hint.liveWxAria', 'Open the forecast — {what}', { what: liveWxText });
+          if (typeof liveBtn.setAttribute === 'function') {
+            liveBtn.setAttribute('aria-label', liveAria);
+            liveBtn.setAttribute('title', liveAria);
+          }
+          if (liveBtn.getAttribute && liveBtn.getAttribute('data-hint-wired') !== '1') {
+            liveBtn.setAttribute('data-hint-wired', '1');
+            liveBtn.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              // `tool: true` = a tool open, not step navigation: it must not
+              // re-point the roadmap at the weather step or bounce through the
+              // locked-step modal (the trip is past that step).
+              try { atRoutePanelToSideInspector('briefing', { tool: true }); } catch (_) {}
+            });
+          }
+        }
+      } else if (state === 'complete') {
         // Completed trips own the footer hint: the celebratory wrap copy
         // wins over any acknowledged-warnings summary (the icon logic below
         // already checks complete first; the text must agree).
         hintTarget.textContent = hintText;
-      } else if (wxConfirmed && !redPending && ackSummary && !gearHintActive) {
+      } else if (state !== 'active' && wxConfirmed && !redPending && ackSummary && !gearHintActive) {
+        // Pre-departure only: on trail the acknowledgement is a settled
+        // question, so a live trip shows its guidance (or its weather window
+        // above) instead of re-stating advisories the walker already accepted.
         // Acknowledged-warnings state (user request): the footer hint
         // carries the acknowledged advisory summary instead of the old
         // "No major concerns" line, and tapping the summary re-opens the
@@ -8867,12 +9055,13 @@ function atHydrateDeployBtn(canvas) {
       }
       var bandLive = !!(locBandEl && locBandEl.hidden === false && !showWarnNow && !showGearNow);
       var slotIsGuidanceOnly = !redPending && !showWarnNow && !showGearNow
-        && !(wxConfirmed && ackSummary && !gearHintActive);
+        && !(state === 'active' && liveWx)
+        && !(state !== 'active' && wxConfirmed && ackSummary && !gearHintActive);
       hintRow.classList.toggle('has-current-loc', bandLive && slotIsGuidanceOnly);
       hintRow.classList.toggle('has-safety-copy', bandLive && !slotIsGuidanceOnly);
     }
   }
-  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : (gearHintActive ? '🎒' : ((wxConfirmed && ackSummary) ? '✅' : '👉')));
+  if (hintIcon) hintIcon.textContent = state === 'complete' ? '🏆' : (redPending ? '🚩' : (gearHintActive ? '🎒' : ((state === 'active' && liveWx) ? (liveWx.kind === 'rain' ? '🌧️' : '💨') : ((state !== 'active' && wxConfirmed && ackSummary) ? '✅' : '👉'))));
   var warnBtn = canvas.querySelector('#at-footer-warn-btn');
   var showWarn = state === 'pre-deploy' && !wxConfirmed && !redPending && warnCounts.high === 0 && warnCounts.med > 0;
   if (warnBtn) {
@@ -16629,6 +16818,11 @@ if (typeof window !== 'undefined') {
   window.atResolveRouteWaypoints = atResolveRouteWaypoints;
   window.atHydrateCurrentLoc = atHydrateCurrentLoc;
   window.atFooterReviewPending = atFooterReviewPending;
+  // The live-footer weather window (pure seam + its copy), exported so the
+  // suite can drive it with a fixture instead of the live weather service.
+  window.atLiveWeatherWindowFrom = atLiveWeatherWindowFrom;
+  window.atLiveWeatherWindow = atLiveWeatherWindow;
+  window.atLiveWeatherHintText = atLiveWeatherHintText;
   window.atSyncCurrentLocChip = atSyncCurrentLocChip;
   window.globalScrollToCheckIn = globalScrollToCheckIn;
   window.atSyncChipPairs = atSyncChipPairs;

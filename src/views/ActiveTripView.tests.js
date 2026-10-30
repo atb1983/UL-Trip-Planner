@@ -5406,6 +5406,148 @@ tester.group('Group 24-B — atHydrateDeployBtn surfaces warnings on the NEXT bu
     'deploy-btn review state has an orange tint (#f59e0b)');
 });
 
+// User request: on a LIVE trip the footer kept repeating the acknowledgement —
+// a question the walker already answered. It now carries the ONE weather window
+// that is happening now or about to (rain or gusts), tappable into the forecast
+// panel, and the location pill stands aside for it.
+tester.group('Group 24-Y — a live trip footer carries the next weather window, not the acknowledgement', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atLiveWeatherWindowFrom === 'function',
+    'the pure window seam is exposed (atLiveWeatherWindowFrom)');
+
+  // ── the pure seam, with a fixture instead of the weather service ──
+  const now = Date.parse('2026-10-30T14:30:00');
+  const att = (iso, slot) => ({ dt: Math.floor(Date.parse(iso) / 1000), slot: slot });
+  const days = [{ hourly: [
+    att('2026-10-30T12:00:00', { temp: 18, rain: 10 }),
+    att('2026-10-30T15:00:00', { temp: 16, rain: 80, precipMm: 2.4 }),
+    att('2026-10-30T18:00:00', { temp: 15, rain: 70, precipMm: 1.2 }),
+  ] }];
+  const win = sandbox.window.atLiveWeatherWindowFrom(days, now);
+  tester.assert(!!win && win.kind === 'rain', 'a wet block inside the 3 h lookahead is reported as rain');
+  tester.assert(win && win.now === false && win.startsInMin === 30,
+    'a block 30 minutes out reads as "in 30 min", not as happening');
+  tester.assert(win && win.prob === 80 && win.precip === 2.4,
+    'the figures are the run\'s PEAK, not its first block');
+  tester.assert(win && win.toMs - win.fromMs === 3 * 3600 * 1000,
+    'the window covers only in-lookahead blocks (the 18:00 one is 3.5 h out)');
+  const live = sandbox.window.atLiveWeatherWindowFrom(days, Date.parse('2026-10-30T15:10:00'));
+  tester.assert(live && live.now === true, 'a block that already started reads as "now"');
+  tester.assert(live && live.toMs - live.fromMs === 6 * 3600 * 1000,
+    '…and the self-expiring window spans the contiguous 3-hourly run');
+  tester.assert(sandbox.window.atLiveWeatherWindowFrom(days, Date.parse('2026-10-30T09:00:00')) === null,
+    'a window more than 3 h away stays silent');
+  tester.assert(sandbox.window.atLiveWeatherWindowFrom(
+    [{ hourly: [att('2026-10-30T15:00:00', { temp: 16, rain: 20 })] }], now) === null,
+    'an ordinary day says nothing at all');
+  const windy = sandbox.window.atLiveWeatherWindowFrom(
+    [{ hourly: [att('2026-10-30T16:00:00', { gust: 55 })] }], now);
+  tester.assert(windy && windy.kind === 'wind', 'gusts over the threshold report as wind');
+
+  // ── the footer, on a live trip with an acknowledged advisory ──
+  let hintHtml = '';
+  const liveBtn = {
+    _text: '', _attrs: {}, _wired: [],
+    set textContent(v) { this._text = String(v); },
+    get textContent() { return this._text; },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return this._attrs[k]; },
+    addEventListener(type, fn) { this._wired.push(fn); },
+  };
+  // The code sets `.innerHTML` on the [data-bind] SPAN, then queries the button
+  // from the ROW — so the mock has to model both halves honestly.
+  const hintTxt = {
+    _html: '', _text: '',
+    set innerHTML(v) { this._html = String(v); hintHtml = String(v); },
+    get innerHTML() { return this._html; },
+    set textContent(v) { this._text = String(v); },
+    get textContent() { return this._text; },
+    querySelector() { return null; },
+  };
+  const footerHint = {
+    classList: { toggle() {}, add() {}, remove() {} },
+    set innerHTML(v) { hintHtml = String(v); },
+    get innerHTML() { return hintHtml; },
+    querySelector(sel) {
+      if (sel === '#at-live-wx-hint') return liveBtn;
+      if (sel === '[data-bind="at-footer-hint"]') return hintTxt;
+      return null;
+    },
+  };
+  const iconStub = { textContent: '' };
+  const deployBtn = {
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    setAttribute() {}, removeAttribute() {}, style: {},
+    querySelector() { return null; },
+  };
+  const canvas = {
+    querySelector(sel) {
+      if (sel === '#at-deploy-btn') return deployBtn;
+      if (sel === '#at-footer-hint' || sel === '[data-bind="at-footer-hint"]') return footerHint;
+      if (sel === '[data-bind="at-footer-hint-ico"]') return iconStub;
+      return null;
+    },
+  };
+  // NOTE: these are the VM's own top-level bindings, not `window.*`. The view
+  // declares `function atDeriveTripState()` at module scope and calls it BARE,
+  // so it resolves against the sandbox global — assigning `window.atX` would be
+  // shadowed by that global and the test would exercise the real state machine
+  // while looking stubbed.
+  sandbox.atDeriveTripState = function () { return 'active'; };
+  sandbox.tdTripConfirmState = { weatherConfirmed: true, packedComplete: true, tripState: 'active' };
+  sandbox.atLoadConfirmState = function () { return { weatherConfirmed: true, packedComplete: true, tripState: 'active' }; };
+  sandbox.atReadTripDraft = function () { return { origin: 'Sierra', activity: 'hike', durationDays: 2 }; };
+  sandbox.atWeatherStepSatisfied = function () { return true; };
+  sandbox.atHazardsNeedAcknowledgement = function () { return false; };
+  sandbox.atGearPackCautionText = function () { return ''; };
+  sandbox.atFooterReviewPending = function () { return false; };
+  // The advisory IS still there and acknowledged — it must not own the footer.
+  sandbox.atDeriveAdvisories = function () {
+    return [{ icon: '⚠️', title: 'Tick season', sub: 'x', severity: 'med' }];
+  };
+  const winMs = Date.parse('2026-10-30T15:00:00');
+  sandbox.atLiveWeatherWindow = function () {
+    return { kind: 'rain', fromMs: winMs, toMs: winMs + 2 * 3600 * 1000, now: true, startsInMin: 0, prob: 80, precip: 2.4 };
+  };
+  sandbox.window.atHydrateDeployBtn(canvas);
+  tester.assert(hintTxt.innerHTML.indexOf('at-live-wx-hint') !== -1,
+    'the live footer renders the window as a button, not acknowledgement text');
+  tester.assert(liveBtn._text.indexOf('Rain 15:00') !== -1 && liveBtn._text.indexOf('now') !== -1,
+    'the line states the window and that it is happening now: got "' + liveBtn._text + '"');
+  tester.assert(/Open the forecast/.test(liveBtn._attrs['aria-label'] || ''),
+    'the button says what it opens (accessible name)');
+  tester.assert(liveBtn._wired.length === 1, 'the button carries exactly one click handler');
+  tester.assert(iconStub.textContent === '🌧️', 'the row glyph matches the window kind');
+
+  // …and with no window, the live footer keeps its guidance copy untouched.
+  sandbox.atLiveWeatherWindow = function () { return null; };
+  const plainTxt = { textContent: '', innerHTML: '' };
+  const plainHint = {
+    classList: { toggle() {}, add() {}, remove() {} },
+    innerHTML: '',
+    querySelector(sel) {
+      if (sel === '[data-bind="at-footer-hint"]') return plainTxt;
+      if (sel === '#at-live-wx-hint') return null;
+      return null;
+    },
+  };
+  sandbox.window.atHydrateDeployBtn({
+    querySelector(sel) {
+      if (sel === '#at-deploy-btn') return deployBtn;
+      if (sel === '#at-footer-hint' || sel === '[data-bind="at-footer-hint"]') return plainHint;
+      if (sel === '[data-bind="at-footer-hint-ico"]') return iconStub;
+      return null;
+    },
+  });
+  tester.assert(/trip is live/.test(plainTxt.textContent),
+    'no window → the plain "your trip is live" guidance, never an empty button');
+
+  const atMjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/atRoutePanelToSideInspector\('briefing', \{ tool: true \}\)/.test(atMjsSrc),
+    'the action opens the existing forecast panel as a TOOL (no roadmap re-point / locked-step modal)');
+});
+
 // ─── Group 24-W: atDeriveAdvisories is scenario-aware (2026-08) ────────
 // Regression: the LogisticsEvaluator seam used to feed a synthetic
 // intensity-only weather object, so every trip showed the same constant
