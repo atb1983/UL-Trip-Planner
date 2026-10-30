@@ -1364,6 +1364,10 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    line on a wide sheet and one on a phone — the only thing it changes is the
    track, never the row's own internals. */
 .hnp-consumption-list--grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+/* The details pane's Notes reading: paragraphs keep the planner's own line
+   breaks (prep and clean-up guidance is written as separate lines), and sit at
+   the body's secondary colour so they read as prose, not as another stat. */
+.hnp-details-note{white-space:pre-line;margin:0 0 10px;color:var(--text-secondary,#94a3b8);font-size:12px;line-height:1.55}
 @media (max-width:420px){.hnp-consumption-list--grid{grid-template-columns:1fr}}
 .hnp-consumption-item{display:flex;align-items:center;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-consumption-item:hover{background:rgba(255,255,255,.06);border-color:rgba(56,189,248,.28)}

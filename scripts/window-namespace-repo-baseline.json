@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-10-16T18:44:34.954Z",
+  "updated": "2026-10-30T05:51:18.422Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -234,6 +234,12 @@
     "js/views/trip-designer/store.mjs": [
       "__tripDesignerState",
       "tdStateStore"
+    ],
+    "js/views/trip-designer/triggers-conditions.tests.js": [
+      "WeatherHazards",
+      "__tdLastWeatherData",
+      "__tdTripEnvelope",
+      "__tdWeatherService"
     ],
     "js/views/trip-designer/weather.mjs": [
       "__tdWeatherService"
@@ -948,7 +954,11 @@
       "localStorage"
     ],
     "src/panels/_shared-panel.mjs": [
+      "__tdInspirationDraft",
       "_sharedPanel"
+    ],
+    "src/panels/_shared-panel.tests.js": [
+      "__ls"
     ],
     "src/panels/AchievementsPanel.mjs": [
       "AchievementsPanel"
@@ -1039,6 +1049,8 @@
     ],
     "src/panels/HydrationAndNutritionTrackerPanel.mjs": [
       "HydrationAndNutritionTrackerPanel",
+      "__atHeroToolOpener",
+      "hnpAutoFillApply",
       "hnpPrintTripReport"
     ],
     "src/panels/InspirationConfigPanel.mjs": [
@@ -1183,6 +1195,10 @@
     "src/services/JournalService.mjs": [
       "JournalService"
     ],
+    "src/services/MealPlanBrief.tests.js": [
+      "MealLibrary",
+      "MealPlanner"
+    ],
     "src/services/ObservationCatalog.mjs": [
       "ObservationCatalog"
     ],
@@ -1252,11 +1268,13 @@
     "src/shell/shell.tests.js": [
       "ConnectionMonitor",
       "GearRepository",
+      "MealLibrary",
       "Notification",
       "PlannedTrips",
       "PluginEventBus",
       "TripTimeAdvisor",
       "__userIdentity",
+      "addEventListener",
       "document",
       "gearPackChecklistProgress",
       "globalGetAllPlugins",
@@ -1266,9 +1284,12 @@
       "globalLocationStore",
       "globalOpenActiveTripMap",
       "globalRightInspector",
+      "globalShellMode",
       "globalShowPanel",
       "globalShowSharedModal",
-      "globalT"
+      "globalT",
+      "removeEventListener",
+      "tdReadCreatedDraft"
     ],
     "src/shell/TripDialedBridge.mjs": [
       "TripDialed"
@@ -1280,9 +1301,19 @@
     "src/stores/gearClosetStore.mjs": [
       "gearClosetStore"
     ],
+    "src/stores/hnpConsumptionStore.mjs": [
+      "hnpConsumptionStore"
+    ],
+    "src/stores/hnpConsumptionStore.tests.js": [
+      "dispatchEvent"
+    ],
     "src/stores/lastApiResult.mjs": [
       "ApiResults",
       "lastApiResult"
+    ],
+    "src/stores/mealLibraryStore.trips.tests.js": [
+      "globalShellMode",
+      "tdDraftIsCreated"
     ],
     "src/stores/pendingDeletes.mjs": [
       "PendingDeletes"
@@ -1467,6 +1498,7 @@
       "globalShowToast"
     ],
     "src/views/ActiveTripView.3phase.tests.js": [
+      "__tdWeatherService",
       "globalFinishMission",
       "globalIsPluginEnabled"
     ],
@@ -1483,7 +1515,6 @@
       "AT_OV_COLLAPSE_KEY",
       "AT_SECONDARY_GRID_TEMPLATE",
       "CURATED_LOCATIONS",
-      "__atHeroToolOpener",
       "__atListenerRegistered",
       "__tdEditActivePending",
       "__tdForecastFetchTime",
@@ -1541,6 +1572,7 @@
       "atHydrateHeaderFromDraft",
       "atHydrateHeroBpw",
       "atHydrateHeroGearPacked",
+      "atHydrateHeroHydration",
       "atHydrateHeroSos",
       "atHydrateHeroStat",
       "atHydrateHeroTimer",
@@ -1562,6 +1594,8 @@
       "atParseHM",
       "atPitchGuideShown",
       "atPreDeployDeprecated",
+      "atPredepChecksPrefOpen",
+      "atPredepChecksSetOpen",
       "atReadJournalNotes",
       "atReadLatestArchivedTrip",
       "atReadRawTripDraft",
@@ -1602,10 +1636,12 @@
       "atWireCanvasHead",
       "atWireDeployBtn",
       "atWireDeprecatedBanner",
+      "atWireFooterHydrationBtn",
       "atWireFooterWarnBtn",
       "atWireHeaderMore",
       "atWireHeroSosChip",
       "atWireOverviewToggles",
+      "atWirePredepChecksChip",
       "atWireScoreRing",
       "atWireSideCardCollapse",
       "atWireStepper",
@@ -1616,6 +1652,7 @@
       "globalActiveTripOnModeChange",
       "globalArchiveTrip",
       "globalArrangeActiveTripWidgets",
+      "globalConfirmMeals",
       "globalConfirmWeather",
       "globalDeployMission",
       "globalDiscardActiveTrip",
@@ -1640,7 +1677,6 @@
       "API",
       "AppCache",
       "GpsTrail",
-      "JournalService",
       "LocationCoordinator",
       "LogisticsEvaluator",
       "NotificationCenter",
@@ -1790,7 +1826,8 @@
       "globalReapplyI18n",
       "globalSelectLocation",
       "globalStartImportFlow",
-      "globalT"
+      "globalT",
+      "hnpConsumptionStore"
     ],
     "src/views/JournalView.html": [
       "_pendingDeleteIndex",
@@ -1867,6 +1904,7 @@
     "src/views/TripDesignerView.tests.js": [
       "API",
       "AppCache",
+      "CustomEvent",
       "DemoDataDialog",
       "GearKit",
       "InsightsWidgetAdvisories",
@@ -1903,6 +1941,7 @@
       "atDeriveTripState",
       "atWxService",
       "cachedRpc",
+      "dispatchEvent",
       "getComputedStyle",
       "globalApplyPlugins",
       "globalLocationStore",
@@ -2069,6 +2108,12 @@
       "globalExecuteCalendarAdd"
     ],
     "src/views/widgets/GearAdviceWidget.norerefresh.tests.js": [
+      "ApiResults",
+      "MealLibrary",
+      "MealPlanner",
+      "__tdLastWeatherData",
+      "gearPackChecklistProgress",
+      "globalOpenWidgetFullPanel",
       "globalShowToast"
     ],
     "src/views/widgets/GearCategoryFullWidget.mjs": [
@@ -2107,6 +2152,7 @@
       "cachedGearItems"
     ],
     "src/views/widgets/GearPackCore.tests.js": [
+      "MealLibrary",
       "__tdLastWeatherData",
       "__tdTripEnvelope",
       "__tdWeatherService",
@@ -2122,6 +2168,7 @@
       "lastApiResult"
     ],
     "src/views/widgets/GearPackWidget.mjs": [
+      "closeGearPackEditModal",
       "gearPackCheckClosetDrift",
       "gearPackChecklistProgress",
       "gearPackOpenEditModal",
@@ -2135,6 +2182,8 @@
       "API",
       "DemoDataDialog",
       "FocusTrap",
+      "HydrationScenarioCalculator",
+      "MealLibrary",
       "NotificationCenter",
       "PluginKeyAvailability",
       "PrintExport",
@@ -2142,6 +2191,7 @@
       "_gwOpenPackSummary",
       "atDeriveTripState",
       "gearClosetStore",
+      "gearPackChecklistProgress",
       "getComputedStyle",
       "globalAppEventBus",
       "globalFinishPacking",
@@ -2190,9 +2240,12 @@
     "src/views/widgets/HydrationTrackerFullWidget.mjs": [
       "HydrationScenarioCalculator",
       "HydrationTrackerFullTemplate",
-      "__atHeroToolOpener",
       "mountHydrationTrackerFull",
       "unmountHydrationTrackerFull"
+    ],
+    "src/views/widgets/HydrationTrackerFullWidget.tests.js": [
+      "MealLibrary",
+      "__consumeState"
     ],
     "src/views/widgets/HydrationTrackerWidget.mjs": [
       "mountHydrationTrackerWidget",
@@ -2201,6 +2254,8 @@
     "src/views/widgets/HydrationTrackerWidget.tests.js": [
       "AT_DRAFT_KEY",
       "HydrationScenarioCalculator",
+      "MealLibrary",
+      "MealPlanner",
       "NUTRITION_CONFIG",
       "__tdDesignerDraftKey",
       "__tdWeatherService",
@@ -2245,7 +2300,6 @@
     "src/views/widgets/JournalFullWidget.mjs": [
       "JournalFullTemplate",
       "__pendingRegistrations",
-      "__tdInspirationDraft",
       "_jfExportJournalPdf",
       "_jfExportTripPackPdf",
       "_jfJournalPdfPayload",
@@ -2291,6 +2345,10 @@
       "mountMapWidget",
       "refreshMapWidget",
       "unmountMapWidget"
+    ],
+    "src/views/widgets/MealPlanDoorway.tests.js": [
+      "globalRightInspector",
+      "globalShowPanel"
     ],
     "src/views/widgets/NearbyTrailsWidget.mjs": [
       "mountNearbyTrailsWidget",
@@ -2351,6 +2409,7 @@
       "atReadTripDraft",
       "atTripWindowDays",
       "atWxService",
+      "getComputedStyle",
       "globalT",
       "openWidgetSubPanel"
     ],
@@ -2464,14 +2523,6 @@
       "atDeriveTripState",
       "lastApiResult",
       "localStorage"
-    ],
-    "src/views/widgets/TravelHelperFullWidget.mjs": [
-      "mountTravelHelperFull",
-      "unmountTravelHelperFull"
-    ],
-    "src/views/widgets/TravelHelperWidget.mjs": [
-      "mountTravelHelperWidget",
-      "unmountTravelHelperWidget"
     ],
     "src/views/widgets/trip-dialer-facts.mjs": [
       "__tdEditActivePending"

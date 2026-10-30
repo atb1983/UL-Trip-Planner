@@ -768,7 +768,8 @@
         var method = [];
         try { ings = _mealIngredients(mM) || []; } catch (_) { ings = []; }
         try { method = _mealMethod(mM) || []; } catch (_) { method = []; }
-        var notes = String((mM && (mM.notes || mM.note || mM.tips)) || '').trim();
+        var notes = '';
+        try { notes = _mealNotes(mM); } catch (_) { notes = ''; }
         var ingHtml = '';
         for (var gi = 0; gi < ings.length; gi++) {
           ingHtml += '<li>' + _esc(String(ings[gi])) + '</li>';
@@ -872,7 +873,7 @@
       '.recipe{break-inside:avoid;margin:10px 0;padding:10px 12px;border:1px solid #e5e5e5;border-radius:8px}' +
       '.recipe h3{font-size:14px;margin:0 0 6px}h4{font-size:11px;text-transform:uppercase;' +
       'letter-spacing:.06em;color:#666;margin:8px 0 4px}.plain{margin:0;padding-left:16px}' +
-      '.steps{margin:0;padding-left:18px}.notes{color:#444;background:#f7f7f7;padding:6px 8px;border-radius:6px}' +
+      '.steps{margin:0;padding-left:18px}.notes{color:#444;background:#f7f7f7;padding:6px 8px;border-radius:6px;white-space:pre-line}' +
       '@media print{body{margin:0}}';
     var html = '<!doctype html><html lang="' + _esc(_locale() || 'en') + '"><head><meta charset="utf-8" />' +
       '<title>' + _esc(title) + '</title><style>' + css + '</style></head><body>' +
@@ -1277,6 +1278,33 @@
   function _mealMethod(meal) {
     var P = _planner();
     try { return (P ? P.mealText(meal, _locale(), 'steps') : null) || []; } catch (_) { return []; }
+  }
+
+  /**
+   * A meal's own words: its free-text note plus the prep and clean-up guidance
+   * the planner publishes.
+   *
+   * ONE reader, so the details pane's Notes view, the log row's 📝 door and both
+   * printed sheets quote the same sentences. Meals have no simple `notes` field
+   * in the planner, so a reader that looked for one would silently print nothing.
+   */
+  function _mealNotes(meal) {
+    if (!meal) return '';
+    var parts = [];
+    var own = String((meal.notes || meal.note || '') || '').trim();
+    if (own) parts.push(own);
+    try {
+      var P = _planner();
+      if (P && typeof P.mealText === 'function') {
+        var cook = P.mealText(meal, _locale(), 'prep');
+        var clean = P.mealText(meal, _locale(), 'cleanup') || P.mealText(meal, _locale(), 'clean');
+        if (Array.isArray(cook)) cook = cook.filter(Boolean).join(' ');
+        if (Array.isArray(clean)) clean = clean.filter(Boolean).join(' ');
+        if (typeof cook === 'string' && cook.trim()) parts.push(cook.trim());
+        if (typeof clean === 'string' && clean.trim()) parts.push(clean.trim());
+      }
+    } catch (_) { /* no planner on this surface */ }
+    return parts.join('\n');
   }
 
   /** The guide's steps for the meal whose pane is open, and where it is at. */
@@ -1960,7 +1988,7 @@
    * is only offered for a meal that has something to guide: a walkthrough of an
    * empty recipe would be worse than the recipe's own "add ingredients" hint.
    */
-  function _detailViewSegHtml(view, hasGuide) {
+  function _detailViewSegHtml(view, hasGuide, hasNotes) {
     var btn = function (value, label, icon) {
       var on = view === value;
       return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
@@ -1971,6 +1999,11 @@
         _esc(_t('panel.hydrationNutrition.detailViewAria', 'How to read this meal')) + '">' +
       btn('view', _t('panel.hydrationNutrition.detailViewRecipe', 'Recipe'), '📖') +
       (hasGuide ? btn('cook', _t('panel.hydrationNutrition.detailViewCook', 'Step by step'), '👣') : '') +
+      // A third reading: the meal's own notes and BOTH guidance texts at once
+      // (the guide shows only the active mode's). Only for a meal that has
+      // something to read (user request: "the log's tab also needs … the
+      // recipe/notes").
+      (hasNotes ? btn('notes', _t('panel.hydrationNutrition.detailViewNotes', 'Notes'), '📝') : '') +
       '</div>';
   }
 
@@ -2345,7 +2378,14 @@
     // control is not rendered at all, so the recipe's own "add them" hint stays
     // the only thing to do.
     var hasGuide = (ingredients.length > 0 || steps.length > 0);
-    var view = (_detailView === 'cook' && hasGuide) ? 'cook' : 'view';
+    // The pane's THIRD reading: the meal's own note plus the prep and clean-up
+    // guidance, side by side. The guide shows one mode's brief at a time, so
+    // there was no surface that stated both together — and a note the user
+    // wrote had nowhere to appear at all.
+    var ownNotes = String((meal.notes || meal.note || '') || '').trim();
+    var hasNotes = !!(ownNotes || prepText || cleanupText);
+    var view = (_detailView === 'cook' && hasGuide) ? 'cook'
+      : ((_detailView === 'notes' && hasNotes) ? 'notes' : 'view');
     var body = '<div class="hnp-details">' +
       // The sub-panel head already names the meal and carries its icon; this
       // line is the taxonomy the head has no room for.
@@ -2367,7 +2407,7 @@
           : '') +
         detailPantry +
       '</div>' +
-      _detailViewSegHtml(view, hasGuide) +
+      _detailViewSegHtml(view, hasGuide, hasNotes) +
       // ONE section for the walkthrough, and it carries the mode's own brief at
       // its head — what this way of making the meal asks for (a stove and fuel,
       // or a jar and four hours), then the steps it turns into. The brief used to
@@ -2376,6 +2416,22 @@
       // steps are, so the guide reads as one document.
       (view === 'cook'
         ? _cookGuideHtml(meal, ingredients, steps, cookOn, modeBrief)
+        : '') +
+      (view === 'notes'
+        ? '<div class="hnp-details-block hnp-details-notes">' +
+            (ownNotes
+              ? '<div class="hnp-details-label">' + _esc(_t('panel.hydrationNutrition.detailNotesOwn', 'Notes')) + '</div>' +
+                '<p class="hnp-details-note">' + _esc(ownNotes) + '</p>'
+              : '') +
+            (prepText
+              ? '<div class="hnp-details-label">' + _esc(_t('panel.hydrationNutrition.detailNotesCook', 'Cooking')) + '</div>' +
+                '<p class="hnp-details-note">' + _esc(prepText) + '</p>'
+              : '') +
+            (cleanupText
+              ? '<div class="hnp-details-label">' + _esc(_t('panel.hydrationNutrition.detailNotesClean', 'Cold soak & clean-up')) + '</div>' +
+                '<p class="hnp-details-note">' + _esc(cleanupText) + '</p>'
+              : '') +
+          '</div>'
         : '') +
       // One basis per group, stated ONCE. The old grid had two tiles labelled
       // "per serving" and two labelled "this trip" in the same row, so a
@@ -3206,6 +3262,9 @@
             || (_mealMethod(mealObj) || []).length));
         } catch (_) { hasSteps = false; }
         var stepsLabel = _t('panel.hydrationNutrition.consumeStepsAria', 'Show the step-by-step for {name}').replace('{name}', name);
+        var notesLabel = _t('panel.hydrationNutrition.consumeNotesAria', 'Show the notes for {name}').replace('{name}', name);
+        var mealNotes = '';
+        try { mealNotes = _mealNotes(mealObj); } catch (_) { mealNotes = ''; }
         rowActs = '<button type="button" class="hnp-consume-detail" data-hnp-consume-meal="' + _esc(name) + '"' +
             ' aria-label="' + _esc(detailLabel) + '" title="' + _esc(detailLabel) + '">' +
             '<span aria-hidden="true">›</span></button>' +
@@ -3213,6 +3272,11 @@
             ? '<button type="button" class="hnp-consume-steps" data-hnp-consume-cook="' + _esc(name) + '"' +
                 ' aria-label="' + _esc(stepsLabel) + '" title="' + _esc(stepsLabel) + '">' +
                 '<span aria-hidden="true">👣</span></button>'
+            : '') +
+          (mealNotes
+            ? '<button type="button" class="hnp-consume-steps" data-hnp-consume-notes="' + _esc(name) + '"' +
+                ' aria-label="' + _esc(notesLabel) + '" title="' + _esc(notesLabel) + '">' +
+                '<span aria-hidden="true">📝</span></button>'
             : '');
       } else {
         var packLabel = _t('panel.hydrationNutrition.consumePackAria', 'Show {name} in the gear pack').replace('{name}', name);
@@ -3415,7 +3479,8 @@
       var method = [];
       try { ings = _mealIngredients(meal) || []; } catch (_) { ings = []; }
       try { method = _mealMethod(meal) || []; } catch (_) { method = []; }
-      var notes = String((meal && (meal.notes || meal.note || meal.tips)) || '').trim();
+      var notes = '';
+      try { notes = _mealNotes(meal); } catch (_) { notes = ''; }
       var ingHtml = '';
       for (var g = 0; g < ings.length; g++) {
         var have = ownedLine(ings[g]);
@@ -3539,7 +3604,7 @@
       '.pill{margin-left:auto;font:700 10px/1 Inter,system-ui,sans-serif;color:#444;background:#f1f1f1;' +
       'border-radius:999px;padding:3px 7px;white-space:nowrap}' +
       '.card{break-inside:avoid;margin:10px 0;padding:11px 13px;border:1px solid #e5e5e5;border-radius:10px;background:#fcfcfc}' +
-      '.steps{margin:0;padding-left:18px}.notes{color:#444;background:#f4f4f4;padding:6px 8px;border-radius:6px}' +
+      '.steps{margin:0;padding-left:18px}.notes{color:#444;background:#f4f4f4;padding:6px 8px;border-radius:6px;white-space:pre-line}' +
       '@media print{body{margin:0}.card{background:#fff}}';
     var html = '<!doctype html><html lang="' + _esc(_locale() || 'en') + '"><head><meta charset="utf-8" />' +
       '<title>' + _esc(title) + '</title><style>' + css + '</style></head><body>' +
@@ -8772,7 +8837,8 @@ function _packOpenHtml() {
       // progress map — the guide is one document with one position in it.
       var viewBtn = target.closest('[data-hnp-detail-view]');
       if (viewBtn) {
-        _detailView = viewBtn.getAttribute('data-hnp-detail-view') === 'cook' ? 'cook' : 'view';
+        var nextDetailView = viewBtn.getAttribute('data-hnp-detail-view');
+        _detailView = nextDetailView === 'cook' ? 'cook' : (nextDetailView === 'notes' ? 'notes' : 'view');
         paintDetail();
         return;
       }
@@ -9180,6 +9246,16 @@ function _packOpenHtml() {
       // A meal row carries two: the recipe (›) and the step-by-step (👣). Each
       // sets the view it promises BEFORE opening, so the pane never lands on the
       // reading the user did not press (the view is remembered across meals).
+      // The log row's 📝: the same pane, opened on its Notes reading.
+      var notesTap = target.closest ? target.closest('[data-hnp-consume-notes]') : null;
+      if (notesTap) {
+        var notesMealName = notesTap.getAttribute('data-hnp-consume-notes');
+        if (notesMealName) {
+          _detailView = 'notes';
+          _openMealDetailByName(notesMealName);
+          return;
+        }
+      }
       var cookTap = target.closest('[data-hnp-consume-cook]');
       if (cookTap) {
         var cookMealName = cookTap.getAttribute('data-hnp-consume-cook');
