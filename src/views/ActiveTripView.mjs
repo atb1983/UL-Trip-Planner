@@ -16448,6 +16448,18 @@ function atGearCategoryOrder() {
  *  day-keyed and therefore already the per-day history the review needs. */
 function atTripHnpSnapshot() {
   var out = { meals: [], servings: 0, days: [], consumed: 0 };
+  // THE PLAN'S OWN NUMBERS travel with the record (user request: "make sure the
+  // export PDF … exports the meals, and hydration and nutrition new data"). The
+  // calculator is read HERE, while the trip's draft still exists: the printable
+  // page needs a scenario, and after the teardown the only way to get one would
+  // be to derive it from the NEXT trip.
+  try {
+    var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (calc && typeof calc.calculate === 'function' && typeof calc.tripDraftScenario === 'function') {
+      var scen = calc.calculate(calc.tripDraftScenario(atReadRawTripDraft() || {}));
+      if (scen && !scen.warning) out.scenario = scen;
+    }
+  } catch (_) { /* no planner on this host → the record carries meals only */ }
   try {
     var M = (typeof window !== 'undefined' && window.MealLibrary) ? window.MealLibrary : null;
     var key = (M && typeof M.surfaceTripKey === 'function') ? M.surfaceTripKey(atReadRawTripDraft() || {}) : null;
@@ -16463,7 +16475,11 @@ function atTripHnpSnapshot() {
       out.meals.push({
         name: String(meal ? ((meal.en && meal.en.name) || meal.name || id) : id),
         icon: String((meal && meal.icon) || '\uD83C\uDF7D\uFE0F'),
-        servings: n
+        servings: n,
+        // The planner's own per-serving figures, so the printed page can state
+        // the energy the picks cover instead of a bare serving count.
+        kcal: Number(meal && meal.kcal) || 0,
+        grams: Number(meal && meal.grams) || 0
       });
       out.servings += n;
     }
