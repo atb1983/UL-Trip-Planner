@@ -523,6 +523,14 @@ function _sfwTripKm(rec, fallback) {
       '.sf-tag-green { background:rgba(16,185,129,0.15);color:var(--success,#10b981);border:1px solid rgba(16,185,129,0.35); }' +
       '.sf-tag-blue { background:rgba(59,130,246,0.15);color:var(--accent-blue,#3b82f6);border:1px solid rgba(59,130,246,0.35); }' +
       '.sf-tag-amber { background:rgba(245,158,11,0.15);color:var(--warning,#f59e0b);border:1px solid rgba(245,158,11,0.35); }' +
+      // Gear Performance: category bands + per-row weight. The band is the
+      // checklist's grouping made visible, so the card's rows read in the same
+      // order as the pack they came from.
+      '.sf-gear-cat { display:flex;align-items:center;gap:6px;margin-top:9px;padding-top:7px;border-top:1px solid rgba(255,255,255,0.07);font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b); }' +
+      '.sf-gear-cat-ico { font-size:11px;line-height:1;flex:none; }' +
+      '.sf-gear-cat-name { flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }' +
+      '.sf-gear-cat-meta { flex:none;font-family:var(--font-mono,monospace);font-size:8.5px;font-weight:700;color:var(--text-tertiary,#64748b);white-space:nowrap; }' +
+      '.sf-wt { font-family:var(--font-mono,monospace);font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);margin-right:6px;white-space:nowrap; }' +
       // Tip
       '.sf-tip { margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.22);font-size:10.5px;line-height:1.45;display:flex;gap:8px; }' +
       '.sf-tip-i { font-size:13px;flex-shrink:0;margin-top:1px; }' +
@@ -917,7 +925,6 @@ function _sfwTripKm(rec, fallback) {
     var isPackedItem = function (item) {
       return _packedKeyHas(packedKeys, (item && (item.name || item.item)) || '') || (item && item.packed === true);
     };
-    var usedCount = 0;
 
     // Calculate dead weight across the complete pack before limiting the
     // visible performance rows to seven items.
@@ -928,60 +935,79 @@ function _sfwTripKm(rec, fallback) {
       if (isUnused(dwName)) deadWt += _sfRowWeight(dwItem);
     }
 
-    // Group by category and show a few key items
+    // GROUP BY CATEGORY, IN THE CHECKLIST'S ORDER, AND SHOW EVERY ROW.
+    //
+    // This walked its own six-name list ('Nutrition' is not a category, and
+    // Clothing led it) and capped itself at SEVEN rows — so a 16-item pack
+    // listed the seven clothing rows and silently dropped nine items, and every
+    // row wore its CATEGORY's glyph (seven 🧥 for seven different garments).
+    // Both are the report this fixes ("this is missing some elements, emojis
+    // etc. … make sure it shows the correct data and in the right order").
+    //
+    // The order is GearTaxonomy.ORDER — the same Backpack → … → Other sequence
+    // the gear checklist, the pack summary and the load map use — read through
+    // the taxonomy bridge with a literal fallback for a pre-boot render. There
+    // is NO cap: the summary is where the whole pack is reviewed.
     var cats = {};
+    var catW = {};
+    var catDead = {};
     for (var gi = 0; gi < gearList.length; gi++) {
       var g = gearList[gi];
       if (!g) continue;
       var cat = (g && g.category) || _t('widget.tripStats.uncategorized', 'Uncategorized');
-      if (!cats[cat]) cats[cat] = [];
+      if (!cats[cat]) { cats[cat] = []; catW[cat] = 0; catDead[cat] = 0; }
+      var gWt = _sfRowWeight(g);
       cats[cat].push(g);
-      totalWt += _sfRowWeight(g);
+      catW[cat] += gWt;
+      totalWt += gWt;
+      var gName = g.name || g.item || '';
+      if (isUnused(gName)) catDead[cat] += gWt;
     }
 
-    var catOrder = ['Clothing', 'Companion', 'Sleep', 'Nutrition', 'Essentials', 'Other'];
-    var shown = 0;
-    for (var ci = 0; ci < catOrder.length && shown < 7; ci++) {
-      var cn = catOrder[ci];
-      var items = cats[cn] || cats[cn.toLowerCase()] || null;
-      if (!items) continue;
-      for (var ii = 0; ii < items.length && shown < 7; ii++) {
-        var item = items[ii];
-        if (!item) continue;
-        var isPacked = isPackedItem(item);
-        var itemUnused = isPacked && isUnused(item.name);
-        if (isPacked && !itemUnused) usedCount++;
-        if (itemUnused) unusedItems.push(item.name);
+    var catOrder = _sfGearCategoryOrder();
+    var orderedCats = [];
+    for (var co = 0; co < catOrder.length; co++) {
+      if (cats[catOrder[co]]) orderedCats.push(catOrder[co]);
+    }
+    // A category the taxonomy has no word for is still this user's pack: it
+    // follows the known ones in name order rather than being dropped.
+    var leftovers = [];
+    for (var cname in cats) {
+      if (!Object.prototype.hasOwnProperty.call(cats, cname)) continue;
+      if (orderedCats.indexOf(cname) === -1) leftovers.push(cname);
+    }
+    leftovers.sort(function (a, b) { return String(a).localeCompare(String(b)); });
+    orderedCats = orderedCats.concat(leftovers);
 
+    for (var oi = 0; oi < orderedCats.length; oi++) {
+      var catKey = orderedCats[oi];
+      var catItems = cats[catKey] || [];
+      // The category header states its own count and load, and calls out the dead
+      // weight it carries — that is the question the card exists to answer.
+      gearRows += '<div class="sf-gear-cat">' +
+        '<span class="sf-gear-cat-ico" aria-hidden="true">' + _sfCatIcon(catKey) + '</span>' +
+        '<span class="sf-gear-cat-name">' + _esc(catKey) + '</span>' +
+        '<span class="sf-gear-cat-meta">' + catItems.length +
+          ' · ' + _esc(_sfWtLabel(catW[catKey])) +
+          (catDead[catKey] > 0 ? ' · ⚖️ ' + _esc(_sfWtLabel(catDead[catKey])) : '') +
+        '</span></div>';
+      for (var ii = 0; ii < catItems.length; ii++) {
+        var item = catItems[ii];
+        if (!item) continue;
+        var itemName = item.name || item.item || '';
+        var isPacked = isPackedItem(item);
+        var itemUnused = isPacked && isUnused(itemName);
+        if (itemUnused) unusedItems.push(itemName);
         var tagClass = 'sf-tag-amber';
         var tagText = _t('widget.tripStats.notPacked', 'Not packed');
         if (isPacked && !itemUnused) { tagClass = 'sf-tag-green'; tagText = '✓ ' + _t('widget.tripStats.used', 'Used'); }
         else if (itemUnused) { tagClass = 'sf-tag-amber'; tagText = '✗ ' + _t('widget.tripStats.unused', 'Unused'); }
-
         gearRows += '<div class="sf-row">' +
-          '<span class="k">' + _getItemIcon(cn) + ' ' + _esc(item.name.substring(0, 22)) + '</span>' +
-          '<span class="v"><span class="sf-tag ' + tagClass + '">' + tagText + '</span></span>' +
+          '<span class="k">' + _sfItemGlyph(itemName, catKey) + ' ' +
+            _esc(String(itemName).substring(0, 22)) + '</span>' +
+          '<span class="v"><span class="sf-wt">' + _esc(_sfWtLabel(_sfRowWeight(item))) + '</span>' +
+            '<span class="sf-tag ' + tagClass + '">' + tagText + '</span></span>' +
           '</div>';
-        shown++;
-      }
-    }
-
-    // If showing all items didn't reach 7, show remaining
-    if (shown < 7) {
-      for (var catName in cats) {
-        if (catOrder.indexOf(catName) >= 0 || catOrder.indexOf(catName.toLowerCase()) >= 0) continue;
-        var remaining = cats[catName];
-        for (var ri = 0; ri < remaining.length && shown < 7; ri++) {
-          var rItem = remaining[ri];
-          if (!rItem) continue;
-          var rPacked = isPackedItem(rItem);
-          var rUnused = rPacked && isUnused(rItem.name);
-          if (rPacked && !rUnused) usedCount++;
-          if (rUnused) unusedItems.push(rItem.name);
-          var rTag = rUnused ? '<span class="sf-tag sf-tag-amber">✗ ' + _t('widget.tripStats.unused', 'Unused') + '</span>' : (rPacked ? '<span class="sf-tag sf-tag-green">✓ ' + _t('widget.tripStats.used', 'Used') + '</span>' : '<span class="sf-tag sf-tag-amber">' + _t('widget.tripStats.notPacked', 'Not packed') + '</span>');
-          gearRows += '<div class="sf-row"><span class="k">📦 ' + _esc(rItem.name.substring(0, 22)) + '</span><span class="v">' + rTag + '</span></div>';
-          shown++;
-        }
       }
     }
 
@@ -1027,8 +1053,49 @@ function _sfwTripKm(rec, fallback) {
   var ITEM_ICONS = {
     'shelter': '⛺', 'sleep': '🛌', 'pack': '🎒', 'clothing': '🧥',
     'cook': '🍳', 'hydration': '💧', 'essentials': '🩹', 'electronics': '🔋',
-    'tools': '🔧', 'navigation': '🧭'
+    'tools': '🔧', 'navigation': '🧭', 'companion': '🐕', 'dog': '🐕',
+    'food': '🥣', 'water': '💧'
   };
+
+  /** The CHECKLIST's category order, from GearTaxonomy (the one owner of the
+   *  vocabulary) through its documented bridge — with a literal fallback for a
+   *  render that happens before that module attaches. The fallback mirrors
+   *  `GearTaxonomy.ORDER`; it is a boot guard, not a second source of truth. */
+  function _sfGearCategoryOrder() {
+    try {
+      var tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+      if (tax && Array.isArray(tax.ORDER) && tax.ORDER.length) return tax.ORDER.slice();
+    } catch (_) {}
+    return ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'];
+  }
+
+  function _sfCatIcon(cat) {
+    try {
+      var tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+      if (tax && typeof tax.icon === 'function') {
+        var ic = tax.icon(cat);
+        if (ic) return ic;
+      }
+    } catch (_) {}
+    return _getItemIcon(cat);
+  }
+
+  /** A row's glyph is its OWN, falling back to its category's. `_getItemIcon` is
+   *  a keyword map, so 'Buff / Neck Gaiter' finds nothing and the category's 🧥
+   *  is the honest answer — while 'Sleeping Quilt' finds 'sleep' instead of
+   *  pretending to be a jacket (the report: every clothing row wore the same 🧥). */
+  function _sfItemGlyph(name, cat) {
+    var own = _getItemIcon(name);
+    return own === '📦' ? _sfCatIcon(cat) : own;
+  }
+
+  /** Grams under a kilo, kilos above it — the same two-step every weight surface
+   *  in this app reads, so a printed 2.5 kg is the number the pack reports. */
+  function _sfWtLabel(g) {
+    var n = Math.max(0, Math.round(Number(g) || 0));
+    if (n >= 1000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 2) + ' kg';
+    return n + ' g';
+  }
 
   function _getItemIcon(cat) {
     var lower = (cat || '').toLowerCase();
@@ -1249,8 +1316,19 @@ function _sfwTripKm(rec, fallback) {
     // is the hydration panel's one implementation (meals + recipes, the pack's
     // verdict, the shopping split and every logged day), so the two surfaces
     // can never print two different trips.
+    // HNP-OWNED, so it is gated on that plugin (user request: a plugin's
+    // surfaces must not appear with the plugin off) — with Hydration &
+    // Nutrition disabled there is no plan to print.
+    //
+    // The bridge is NOT a render gate any more: `hnpPrintTripReport` is installed
+    // when the HNP panel's module evaluates, which can happen after this summary
+    // mounts, and gating on it left the button permanently absent (user report:
+    // the "Print food & water sheet" button did nothing / never appeared). The
+    // card always renders for an enabled plugin; the click resolves the bridge.
     if (typeof document !== 'undefined' && document.createElement
-      && typeof window.hnpPrintTripReport === 'function'
+      && _pluginEnabled('hydrationNutrition')
+      && typeof panel.appendChild === 'function'
+      && typeof panel.querySelector === 'function'
       && !panel.querySelector('#sf-print-sheet')) {
       var sheetCard = document.createElement('div');
       sheetCard.className = 'sf-card';
@@ -1261,7 +1339,30 @@ function _sfwTripKm(rec, fallback) {
       var sheetBtn = sheetCard.querySelector('#sf-print-sheet');
       if (sheetBtn) {
         sheetBtn.addEventListener('click', function () {
-          try { window.hnpPrintTripReport(); } catch (_) { /* the panel reports its own failures */ }
+          try {
+            if (typeof window.hnpPrintTripReport !== 'function') {
+              // Late/partial boot: say so instead of a silent no-op.
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast(
+                  '\uD83C\uDF7D\uFE0F ' + _t('widget.tripStats.printSheet', 'Print food & water sheet'),
+                  _t('widget.tripStats.printSheetNotReady',
+                    'Hydration & Nutrition is still loading \u2014 open the plan once, then print.'));
+              }
+              return;
+            }
+            // THE SUMMARY'S TRIP, not whatever the live plan currently points at
+            // (user report: printing from a finished trip produced an empty
+            // sheet). `surfaceTripKey` is the meal store's OWN key reader, so the
+            // summary never invents a storage key of its own; an unknown surface
+            // resolves to the draft key, i.e. the previous behaviour.
+            var sheetKey = null;
+            try {
+              if (window.MealLibrary && typeof window.MealLibrary.surfaceTripKey === 'function') {
+                sheetKey = window.MealLibrary.surfaceTripKey(draft || {});
+              }
+            } catch (_) { sheetKey = null; }
+            window.hnpPrintTripReport(sheetKey || undefined);
+          } catch (_) { /* the panel reports its own failures */ }
         });
       }
     }

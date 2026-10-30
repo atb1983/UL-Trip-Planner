@@ -15238,6 +15238,10 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
   sbWindow.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
     tripState: 'complete', isComplete: true, weatherConfirmed: true, packedComplete: true,
   }));
+  // The dead-weight SNAPSHOT the finish path persists (globalFinishMission).
+  sbWindow.localStorage.setItem('td_active_trip_dead_weight_audit', JSON.stringify({
+    items: ['Puffy Jacket', 'Trekking Poles'], deadWeightKg: 0.63,
+  }));
   const sb = runOrchestratorInSandbox(sbWindow);
 
   tester.assertEq(sb.window.atDeriveTripState(), 'complete',
@@ -15255,27 +15259,90 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
   tester.assert(/wrap-up/i.test(toasts[0].body || ''),
     'and points at the wrap-up, which is where the record now lives');
 
+  // …and the AUDIT works against the ARCHIVED pack (user request: "let the
+  // dead-weight audit work against an archived trip's pack, not just the live
+  // one"). Driven through the card's REAL wiring: the snapshot the finish path
+  // persists is the record, so that — never the live checklist — is what opens,
+  // and it is read-only because a logged trip cannot be re-packed.
+  function mkGearCard() {
+    return {
+      _clicks: [],
+      classList: { add: function () {}, remove: function () {} },
+      style: {},
+      setAttribute: function () {},
+      getAttribute: function () { return null; },
+      addEventListener: function (t, fn) { if (t === 'click') this._clicks.push(fn); },
+      querySelector: function () { return null; },
+    };
+  }
+  function mkWrapCanvas(button) {
+    const hub = {
+      _attrs: {},
+      setAttribute: function (n, v) { this._attrs[n] = String(v); },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+      querySelector: function (sel) { return sel === '#at-wrap-card-gear' ? button : null; },
+      querySelectorAll: function () { return []; },
+    };
+    return {
+      hub: hub,
+      canvas: { querySelector: function (sel) { return sel === '#at-wrap-hub' ? hub : null; } },
+    };
+  }
+  tester.assert(typeof sb.window.atWireWrapHub === 'function',
+    'the wrap hub wiring is reachable to drive the card');
+
+  const gearCard = mkGearCard();
+  sb.window.atWireWrapHub(mkWrapCanvas(gearCard).canvas);
+  tester.assertEq(gearCard._clicks.length, 1, 'the Gear card is wired exactly once (got ' + gearCard._clicks.length + ')');
+  gearCard._clicks[0]();
+  const auditModal = modals[modals.length - 1] || {};
+  tester.assertEq(auditModal.id, 'at-archived-dead-weight',
+    'Audit Gear on a finished trip opens the ARCHIVED audit — never the live checklist');
+  const auditBody = String(auditModal.bodyHtml || '');
+  tester.assert(/Puffy Jacket/.test(auditBody) && /Trekking Poles/.test(auditBody),
+    'naming the items the snapshot recorded');
+  tester.assert(/630 g/.test(auditBody), 'and the dead weight total it recorded');
+  tester.assert(!/data-atf-dw-toggle|data-gp-cb|role="checkbox"/.test(auditBody),
+    'read-only: no used/unused control can edit a logged trip');
+  tester.assertEq(sbWindow.localStorage.getItem('td_active_trip_dead_weight_reviewed'), '1',
+    'and the review itself is recorded, so the card can stop asking');
+
+  // No snapshot (a trip finished before the audit was written) → no archived
+  // audit is invented; the card falls through to the archived Trip Details.
+  sbWindow.localStorage.removeItem('td_active_trip_dead_weight_audit');
+  sbWindow.localStorage.removeItem('td_active_trip_dead_weight_reviewed');
+  const before = modals.length;
+  const gearCard2 = mkGearCard();
+  sb.window.atWireWrapHub(mkWrapCanvas(gearCard2).canvas);
+  gearCard2._clicks[0]();
+  tester.assert(!modals.slice(before).some(function (m) { return m && m.id === 'at-archived-dead-weight'; }),
+    'no snapshot → no archived audit modal is invented');
+  tester.assertEq(sbWindow.localStorage.getItem('td_active_trip_dead_weight_reviewed'), null,
+    'and nothing claims the audit was done');
+
   // Mount-time routing (noModal) is untouched: it never navigates the roadmap,
   // so the guard must NOT claim it. The harness has no briefing DOM, so the
   // router declines it exactly as it did before this change — what matters is
   // that the REFUSAL path did not fire and no modal opened.
+  const toastsBeforeNoModal = toasts.length;
+  const modalsBeforeNoModal = modals.length;
   sb.window.atRoutePanelToSideInspector('briefing', { noModal: true });
-  tester.assertEq(toasts.length, 2, 'noModal mount-time routing raises no refusal toast');
-  tester.assertEq(modals.length, 0, 'and still opens no locked-step modal');
+  tester.assertEq(toasts.length, toastsBeforeNoModal, 'noModal mount-time routing raises no refusal toast');
+  tester.assertEq(modals.length, modalsBeforeNoModal, 'and still opens no locked-step modal');
 
   // The wrap's own two cards must read the ARCHIVED trip, so each checks the
   // finish seam BEFORE opening a live surface (user report: opening them from
   // the summary showed "everything reset").
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  const gearCard = /wireAction\('#at-wrap-card-gear'[\s\S]*?\n  \}\);/.exec(atSrc) || [];
-  const hnpCard = /wireAction\('#at-wrap-card-hnp'[\s\S]*?\n  \}\);/.exec(atSrc) || [];
-  tester.assert(/atTripIsFinished\(\)/.test(gearCard[0] || '') && /atOpenWrapSummaryDetails\(\)/.test(gearCard[0] || ''),
-    'the Gear card routes a finished trip to the archived Trip Details');
-  tester.assert(/atTripIsFinished\(\)/.test(hnpCard[0] || '') && /atOpenWrapSummaryDetails\(\)/.test(hnpCard[0] || ''),
+  const gearCardSrc = /wireAction\('#at-wrap-card-gear'[\s\S]*?\n  \}\);/.exec(atSrc) || [];
+  const hnpCardSrc = /wireAction\('#at-wrap-card-hnp'[\s\S]*?\n  \}\);/.exec(atSrc) || [];
+  tester.assert(/atTripIsFinished\(\)/.test(gearCardSrc[0] || '') && /atShowArchivedDeadWeightAudit\(\)/.test(gearCardSrc[0] || ''),
+    'the Gear card routes a finished trip to the ARCHIVED audit');
+  tester.assert(/atTripIsFinished\(\)/.test(hnpCardSrc[0] || '') && /atOpenWrapSummaryDetails\(\)/.test(hnpCardSrc[0] || ''),
     'the HNP card routes a finished trip to the archived Trip Details');
-  tester.assert(/setItem\('td_active_trip_dead_weight_reviewed', '1'\)/.test(gearCard[0] || '') &&
-    gearCard[0].indexOf("'td_active_trip_dead_weight_reviewed'") > gearCard[0].indexOf('atTripIsFinished()'),
-    'and the dead-weight flag is claimed after the finish check, so a read-only open never marks the audit done');
+  tester.assert(/setItem\('td_active_trip_dead_weight_reviewed', '1'\)/.test(gearCardSrc[0] || '') &&
+    gearCardSrc[0].indexOf("'td_active_trip_dead_weight_reviewed'") > gearCardSrc[0].indexOf('atTripIsFinished()'),
+    'and the dead-weight flag is claimed after the finish check, so nothing pre-finished marks the audit done');
 });
 
 // ─── Group 38-D: Trip Advice routes to the full modal, not inline ──────

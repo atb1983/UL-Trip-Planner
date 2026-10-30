@@ -9944,7 +9944,32 @@ function atWireWrapHub(canvas) {
       // read-only record is not an audit, and stamping it here is what made the
       // card say "Audited" without the user having reviewed anything.
       if (atTripIsFinished()) {
+        // THE ARCHIVED AUDIT FIRST (user request: "let the dead-weight audit
+        // work against an archived trip's pack, not just the live one"). The
+        // snapshot taken at finish is the record of what went unused, so it is
+        // what the review shows — opening it IS the review, which is why the
+        // card's flag is claimed here. Trip Details is the fallback for a trip
+        // finished before the snapshot existed.
+        if (atShowArchivedDeadWeightAudit()) {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
+          }
+          atHydrateWrapHub(canvas);
+          return;
+        }
         if (atOpenWrapSummaryDetails()) { atHydrateWrapHub(canvas); return; }
+        // A FINISHED TRIP HAS NO LIVE PACK TO AUDIT. Falling through here used
+        // to open the live checklist AND claim the review, which is how a closed
+        // trip could report "Audited" for a pack it never showed. Say so and
+        // leave the card asking.
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('\u2696\uFE0F ' + _atT('wrapHub.gear.auditTitle', 'Dead weight audit'),
+              _atT('wrapHub.gear.auditNoRecord', 'No dead-weight record was saved for this trip.'));
+          }
+        } catch (_) {}
+        atHydrateWrapHub(canvas);
+        return;
       }
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
@@ -16351,6 +16376,81 @@ function atRunClosetDriftCheck(delayMs) {
 // seam instead of testing the `mission_completed_at` key itself.
 function atTripIsFinished() {
   try { return atDeriveTripState() === 'complete'; } catch (_) { return false; }
+}
+
+// THE ARCHIVED DEAD-WEIGHT AUDIT (user request: "let the dead-weight audit work
+// against an archived trip's pack, not just the live one").
+//
+// `atDeadWeightSnapshot` is captured at finish and persisted under
+// `td_active_trip_dead_weight_audit` (see globalFinishMission) for exactly this
+// reason: once the trip is closed the live checklist and the live used-state map
+// belong to the NEXT trip, so re-deriving from them answered about a different
+// pack. This reader is that document and nothing else — the names the audit
+// recorded plus its kg total.
+function atArchivedDeadWeightAudit() {
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('td_active_trip_dead_weight_audit');
+    if (!raw) return null;
+    var doc = JSON.parse(raw);
+    if (!doc || typeof doc !== 'object') return null;
+    var items = [];
+    if (Array.isArray(doc.items)) {
+      for (var i = 0; i < doc.items.length; i++) {
+        if (doc.items[i] != null && String(doc.items[i]) !== '') items.push(String(doc.items[i]));
+      }
+    }
+    // Both spellings are accepted on read and only the unit-suffixed one is
+    // written (same rule as atDeadWeightSnapshot): documents left by the
+    // previous build hold `deadWeight`.
+    var kg = Number(doc.deadWeightKg != null ? doc.deadWeightKg : doc.deadWeight);
+    return { items: items, deadWeightKg: isFinite(kg) ? kg : 0 };
+  } catch (_) { return null; }
+}
+
+/** Grams under a kilo, kilos above it — the same two-step every weight surface
+ *  here reads, stated once because the audit prints it in one line. */
+function atDwWeightLabel(kg) {
+  var g = Math.round((Number(kg) || 0) * 1000);
+  if (g >= 1000) return (g / 1000).toFixed(g % 1000 === 0 ? 0 : 2) + ' kg';
+  return g + ' g';
+}
+
+/** The READ-ONLY audit of a finished trip's pack, as a full modal.
+ *
+ * Read-only is the honest shape: the trip is logged, so marking an item
+ * used/unused now would edit a record rather than a pack. What the review owes
+ * is the question it asked during the trip — "what did I carry and never use?" —
+ * and that is answerable from the snapshot alone. Both the names and the total
+ * are the snapshot's, so this cannot disagree with the wrap card that links here. */
+function atShowArchivedDeadWeightAudit() {
+  var audit = atArchivedDeadWeightAudit();
+  if (!audit) return false;
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var rows = '';
+  for (var i = 0; i < audit.items.length; i++) {
+    rows += '<li class="at-dw-audit-row">' +
+      '<span class="at-dw-audit-ico" aria-hidden="true">\u2696\uFE0F</span>' +
+      '<span class="at-dw-audit-name">' + atFinishEsc(audit.items[i]) + '</span></li>';
+  }
+  var body = '<div class="at-dw-audit">' +
+    '<p class="at-dw-audit-lead">' +
+      '<b>' + audit.items.length + '</b> ' + _atT('wrapHub.gear.auditItems', 'items carried and never used') +
+      ' \u00b7 <b>' + atDwWeightLabel(audit.deadWeightKg) + '</b>' +
+    '</p>' +
+    '<p class="at-dw-audit-note">' +
+      _atT('wrapHub.gear.auditNote', 'Recorded when you finished this trip — the pack is closed, so this is the review, not a re-pack.') +
+    '</p>' +
+    (rows
+      ? '<ul class="at-dw-audit-list">' + rows + '</ul>'
+      : '<p class="at-dw-audit-empty">' + _atT('wrapHub.gear.auditEmpty', 'Nothing was marked unused on this trip.') + '</p>') +
+    '</div>';
+  window.globalShowSharedModal({
+    id: 'at-archived-dead-weight',
+    icon: '\u2696\uFE0F',
+    title: _atT('wrapHub.gear.auditTitle', 'Dead weight audit'),
+    bodyHtml: body
+  });
+  return true;
 }
 
 function atRoutePanelToSideInspector(panelName, options) {

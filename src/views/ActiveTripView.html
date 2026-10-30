@@ -7199,6 +7199,67 @@
     font-size: 10px;
     font-weight: 700;
   }
+  /* THE ARCHIVED DEAD-WEIGHT AUDIT — the wrap card's Gear action on a finished
+     trip. Read-only rows on purpose: the trip is logged, so the list states the
+     record the finish path captured instead of offering a used/unused toggle
+     that would edit history. Scoped to `.at-dw-audit*` classes (no bare element
+     rules), so nothing here can leak into another partial's cascade. */
+  .at-dw-audit {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-dw-audit-lead {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--text-secondary, #cbd5e1);
+  }
+  .at-dw-audit-lead b {
+    font-family: var(--font-mono, monospace);
+    font-size: 17px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-dw-audit-note {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-tertiary, #94a3b8);
+  }
+  .at-dw-audit-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .at-dw-audit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.10);
+    border: 1px solid rgba(239, 68, 68, 0.28);
+  }
+  .at-dw-audit-ico {
+    font-size: 14px;
+    flex: none;
+  }
+  .at-dw-audit-name {
+    font-size: 13px;
+    font-weight: 600;
+    word-break: break-word;
+  }
+  .at-dw-audit-empty {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-secondary, #cbd5e1);
+  }
   .at-wrap-card-footer {
     display: flex;
     align-items: center;
