@@ -2842,6 +2842,34 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   border: 1px solid rgba(16, 185, 129, 0.45);
 }
 
+/* Plan vs carried, in kg, under the Gear Packed card's own header. A quiet row
+   rather than another chip: the per-item grams are the detail, this is the
+   verdict, and it must not compete with the item count beside it. */
+.jfd-gear-kg {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  margin: 0 0 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary, #cbd5e1);
+  font-variant-numeric: tabular-nums;
+}
+.jfd-gear-kg-ico { flex: 0 0 auto; font-size: 12px; line-height: 1; }
+.jfd-gear-kg-txt { min-width: 0; }
+.jfd-gear-kg-delta {
+  margin-left: auto;
+  font-weight: 800;
+  color: var(--success, #34d399);
+}
+.jfd-gear-kg-delta.is-over { color: var(--warning, #f59e0b); }
+.jfd-gear-kg-delta.is-under { color: var(--accent, #06b6d4); }
+
 .jfd-tabs {
   display: flex;
   gap: 4px;

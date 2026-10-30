@@ -16553,10 +16553,21 @@ function atBuildTripReviewSnapshot() {
   var gear = atTripGearSnapshot();
   var deadG = 0;
   for (var i = 0; i < gear.length; i++) if (gear[i].unused) deadG += Number(gear[i].g) || 0;
+  // THE PLAN'S WEIGHT, in kg, captured while the pack still exists (user
+  // request: "planned vs actual pack weights in the archived gear tab, in kg").
+  // The plan is the checklist's own total, read through the pack's published
+  // bridge; by the time this record is DISPLAYED the teardown has cleared the
+  // pack, so a later read could only be a guess about the next trip.
+  var planKg = 0;
+  try {
+    var pw = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (pw && typeof pw.packWeightKg === 'function') planKg = Number(pw.packWeightKg()) || 0;
+  } catch (_) { planKg = 0; }
   return {
     finishedAt: Date.now(),
     gear: gear,
     deadWeightKg: deadG / 1000,
+    packKg: planKg,
     hnp: atTripHnpSnapshot()
   };
 }

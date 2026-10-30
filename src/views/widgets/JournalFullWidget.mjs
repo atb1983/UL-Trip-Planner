@@ -1685,9 +1685,40 @@ function _jfBuildGearTab(trip, mp) {
   if (wornWt > 0) {
     wtTxt += ' · ' + _jfTF('widget.journal.gear.wornWt', '{wt} worn', { wt: Math.round(wornWt) + ' g' });
   }
+  // PLAN vs CARRIED, IN KILOGRAMS (user request: "we should have the gear data
+  // in kg — that is the planned one"). The record captures the pack's planned
+  // weight at finish (`review.packKg`); the rows above already sum what the trip
+  // actually carried, split into the bag and the body. The plan half is shown
+  // only when the record knows it — an older record has no such fact, and a
+  // made-up denominator would be worse than no line at all.
+  var planKg = Number(trip && trip.review && trip.review.packKg) || 0;
+  var carriedKg = Math.round(carriedWt) / 1000;
+  var wornKg = Math.round(wornWt) / 1000;
+  var kgLine = '';
+  if (carriedKg > 0 || wornKg > 0) {
+    var actualKg = Math.round((carriedWt + wornWt) / 1000 * 100) / 100;
+    if (planKg > 0) {
+      var dKg = Math.round((actualKg - planKg) * 100) / 100;
+      var dTxt = (dKg > 0 ? '+' : (dKg < 0 ? '\u2212' : '')) + Math.abs(dKg).toFixed(2) + ' kg';
+      kgLine = '<div class="jfd-gear-kg">'
+        + '<span class="jfd-gear-kg-ico" aria-hidden="true">\u2696\uFE0F</span>'
+        + '<span class="jfd-gear-kg-txt">' + _esc(_jfTF('widget.journal.gear.kgPlan',
+          'Plan {plan} kg \u00b7 carried {carried} kg',
+          { plan: planKg.toFixed(2), carried: actualKg.toFixed(2) })) + '</span>'
+        + '<span class="jfd-gear-kg-delta' + (dKg > 0 ? ' is-over' : (dKg < 0 ? ' is-under' : '')) + '">'
+        + _esc(dTxt) + '</span>'
+        + '</div>';
+    } else {
+      kgLine = '<div class="jfd-gear-kg">'
+        + '<span class="jfd-gear-kg-ico" aria-hidden="true">\u2696\uFE0F</span>'
+        + '<span class="jfd-gear-kg-txt">' + _esc(_jfTF('widget.journal.gear.kgCarried',
+          'Carried {carried} kg', { carried: actualKg.toFixed(2) })) + '</span>'
+        + '</div>';
+    }
+  }
   var html = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">'
     + _esc(_jfT('widget.journal.gear.title', '🎒 Gear Packed')) + '</span>'
-    + '<span class="jfd-chip">' + _esc(countTxt + wtTxt) + '</span></div>';
+    + '<span class="jfd-chip">' + _esc(countTxt + wtTxt) + '</span></div>' + kgLine;
   // The line is shown ONLY when the state has something to say: an untouched
   // audit is not a fact, it is an absence of one. Every counted item is also
   // marked in the list below, so the user sees WHICH row is dead rather than a

@@ -511,11 +511,22 @@ async function runTests() {
             { name: 'Puffy Jacket', cat: 'Clothing', g: 630, used: false, worn: false },
           ],
           deadWeightKg: 0.63,
+          packKg: 1.2,
           hnp: { meals: [], servings: 0, consumed: 0, days: [] },
         },
       },
       tab: 'gear',
     });
+    // PLAN vs CARRIED, IN KG (user request: "show the planned-vs-actual pack
+    // weights in the archived gear tab in kg, not just per-item grams"). The
+    // plan is captured at finish; carried = the record's own row weights
+    // (450 + 630 in the bag) plus the worn 180 g, i.e. 1.26 kg against 1.20.
+    t.assert(/jfd-gear-kg/.test(reviewHtml),
+      'the archived gear tab states the pack weight in kg, not only as gram rows');
+    t.assert(/Plan 1\.20 kg · carried 1\.26 kg/.test(reviewHtml),
+      '…naming the plan and what the trip actually carried');
+    t.assert(/jfd-gear-kg-delta[^>]*>\+0\.06 kg/.test(reviewHtml),
+      '…with the delta that answers the question the card exists for');
     t.assert(!/No gear list recorded/.test(reviewHtml),
       'a finished trip with a review record no longer shows the empty gear card');
     t.assert(/Daypack/.test(reviewHtml) && /Puffy Jacket/.test(reviewHtml),
