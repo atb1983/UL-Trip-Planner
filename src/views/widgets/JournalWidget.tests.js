@@ -184,6 +184,33 @@ async function runTests() {
   // plan-vs-actual delta although section 8 does. It IS that plan's surface, so
   // it is gated on that plugin id (not 'hydration', which is a weather sidebar
   // tab and would be always-true), and the plan's own numbers are stated.
+  // User request: section 7 (Weather: Forecast vs Actual) got the same amber
+  // plan-vs-actual box the Gear and Hydration cards use, so the two temperature
+  // sliders say how far the day landed from the forecast.
+  await tester.group('section 7: forecast vs actual gets the shared plan-vs-actual box', (t) => {
+    t.assert(/function _weatherPlanVsActual\(dd, d\)/.test(mjsSrc),
+      'the sentence and the deviation come from one seam');
+    t.assert(/predictedMinTemp/.test(mjsSrc) && /predictedMaxTemp/.test(mjsSrc),
+      '…which compares the planner-seeded forecast, not a second reading');
+    t.assert(/_tt\('No forecast recorded/.test(mjsSrc),
+      'a day with no forecast states that instead of inventing a delta');
+    t.assert(/function _updateWeatherDelta\(\)/.test(mjsSrc),
+      'the box is recomputed on input, not only at mount');
+    t.assert(/'actualMinTemp'[\s\S]{0,120}_updateWeatherDelta\)/.test(mjsSrc)
+      && /'actualMaxTemp'[\s\S]{0,120}_updateWeatherDelta\)/.test(mjsSrc),
+      'both temperature sliders pass it as their after-edit hook');
+
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('jw-weather-delta-msg') !== -1 && html.indexOf('jw-weather-delta-badge') !== -1,
+      'the weather card renders the shared delta box');
+    t.assert(/jw-gear-delta-box jw-hyd-delta">\s*<span id="jw-weather-delta-msg"/.test(html),
+      '…inside the same box class the gear card uses');
+  });
+
   await tester.group('section 9: gated on the Hydration & Nutrition plugin, and states the plan it belongs to', (t) => {
     t.assert(/_pluginEnabled\('hydrationNutrition'\)/.test(mjsSrc),
       'the section is gated on the canonical hydrationNutrition plugin id');

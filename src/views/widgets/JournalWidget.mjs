@@ -1375,6 +1375,12 @@ function mountJournalWidget(slotEl, props) {
   // checklist — so it is stated in words here rather than dragged a second time.
   var gearPlanActual = _planVsActual(dayData.plannedWeight, dayData.actualWeight,
     { unit: 'kg', round: 2, noPlanMsg: _gearNoPlanMsg() });
+  // Section 7's plan-vs-actual, in the same amber box: the FORECAST the planner
+  // seeded against the temperatures the day recorded. Every plan-vs-actual
+  // question on this panel now answers in one shape, and the box is what keeps
+  // the two temperature sliders honest — a slider cannot say "warmer than
+  // forecast" by itself.
+  var weatherPlanActual = _weatherPlanVsActual(dayData, dict);
   var waterNum = _formatNumber(dayData.waterConsumed);
   var electroNum = _formatNumber(dayData.electrolytes);
   var calNum = _formatNumber(dayData.nutritionCalories);
@@ -1745,6 +1751,10 @@ function mountJournalWidget(slotEl, props) {
               '<span class="picker-lbl">Max Temp</span>' +
               '<input type="range" class="slider-ctl" id="jw-max-temp-slider" min="0" max="45" step="1" value="' + (maxTempNum != null ? maxTempNum : 0) + '" aria-label="Max temp" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.actualMaxTemp, '°C', dict.notSet)) + '</span>' +
+            '</div>' +
+            '<div class="jw-gear-delta-box jw-hyd-delta">' +
+              '<span id="jw-weather-delta-msg">' + _esc(weatherPlanActual.msg) + '</span>' +
+              '<span class="jw-gear-delta-val" id="jw-weather-delta-badge">' + _esc(weatherPlanActual.val) + '</span>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="note-toggle-btn" data-note="n7" title="Add note" aria-label="Add note">+</button>' +
@@ -2180,6 +2190,56 @@ function mountJournalWidget(slotEl, props) {
   _bindSlider('#jw-distance-slider', 'distance', function (v) { return _formatUnit(v, 'km', dict.notSet); });
   _bindSlider('#jw-elevation-slider', 'elevation', function (v) { return _formatElevation(v, dict.notSet); });
   _bindSlider('#jw-moving-slider', 'movingTime', function (v) { return _formatTime(v, dict.notSet); });
+
+  /** The FORECAST (the planner's own `predicted*` seed) against the day's
+   *  recorded temperatures, phrased like every other plan-vs-actual box on the
+   *  panel: a sentence plus one deviation number. Within 2°C of the seed reads
+   *  "On plan"; a missing forecast or a missing reading states which one is
+   *  missing instead of inventing a delta. */
+  function _weatherPlanVsActual(dd, d) {
+    dd = dd || {};
+    d = d || {};
+    function num(v) {
+      if (v == null || v === '') return null;
+      var n = Number(v);
+      return isFinite(n) ? n : null;
+    }
+    function temp(v) {
+      if (v == null) return '';
+      var n = Math.round(v);
+      return (n > 0 ? '+' : '') + n + '\u00B0C';
+    }
+    function range(lo, hi) {
+      if (lo != null && hi != null) return temp(lo) + '\u2026' + temp(hi);
+      return temp(lo != null ? lo : hi);
+    }
+    var pMin = num(dd.predictedMinTemp);
+    var pMax = num(dd.predictedMaxTemp);
+    var aMin = num(dd.actualMinTemp);
+    var aMax = num(dd.actualMaxTemp);
+    var noPlan = _tt('No forecast recorded \u00B7 log what the day did', 'Sin previsi\u00F3n \u00B7 registra lo que hizo el d\u00EDa');
+    if (pMin == null && pMax == null) {
+      return { msg: noPlan, val: d.notSet };
+    }
+    var planStr = _tt('Forecast', 'Previsi\u00F3n') + ' ' + range(pMin, pMax);
+    if (aMin == null && aMax == null) {
+      return { msg: planStr, val: d.notSet };
+    }
+    var dMin = (pMin != null && aMin != null) ? (aMin - pMin) : null;
+    var dMax = (pMax != null && aMax != null) ? (aMax - pMax) : null;
+    var worst = 0;
+    if (dMin != null && Math.abs(dMin) > Math.abs(worst)) worst = dMin;
+    if (dMax != null && Math.abs(dMax) > Math.abs(worst)) worst = dMax;
+    var onPlan = Math.abs(worst) <= 2;
+    var head = onPlan
+      ? _tt('On plan', 'Seg\u00FAn el plan')
+      : (worst < 0 ? _tt('Colder than forecast', 'M\u00E1s fr\u00EDo que la previsi\u00F3n')
+        : _tt('Warmer than forecast', 'M\u00E1s c\u00E1lido que la previsi\u00F3n'));
+    return {
+      msg: head + ' \u00B7 ' + planStr + ' \u2192 ' + range(aMin, aMax),
+      val: (worst > 0 ? '+' : '') + Math.round(worst) + '\u00B0C'
+    };
+  }
 
   // Section 8: Gear Weight Sliders & Delta
   function _updateGearDelta() {
@@ -2708,8 +2768,15 @@ function mountJournalWidget(slotEl, props) {
   }
 
   // Section 7: Weather Sliders & Pills
-  _bindSlider('#jw-min-temp-slider', 'actualMinTemp', function (v) { return _formatUnit(v, '°C', dict.notSet); });
-  _bindSlider('#jw-max-temp-slider', 'actualMaxTemp', function (v) { return _formatUnit(v, '°C', dict.notSet); });
+  function _updateWeatherDelta() {
+    var pva = _weatherPlanVsActual(dayData, dict);
+    var m = slotEl.querySelector('#jw-weather-delta-msg');
+    if (m) m.textContent = pva.msg;
+    var b = slotEl.querySelector('#jw-weather-delta-badge');
+    if (b) b.textContent = pva.val;
+  }
+  _bindSlider('#jw-min-temp-slider', 'actualMinTemp', function (v) { return _formatUnit(v, '°C', dict.notSet); }, _updateWeatherDelta);
+  _bindSlider('#jw-max-temp-slider', 'actualMaxTemp', function (v) { return _formatUnit(v, '°C', dict.notSet); }, _updateWeatherDelta);
 
   var weatherGrid = slotEl.querySelector('#jw-weather-grid');
   if (weatherGrid) {
