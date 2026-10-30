@@ -17613,8 +17613,12 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // Trip Details drawer the summary's Export PDF button uses — one export
   // implementation; with no archived trip the legacy
   // globalDownloadTripSummary fires (the CTA never dead-ends).
+  // The card's CTA opens the export options in a DIALOG (user request: "Export
+  // Pack → should show the export pack in a dialog"). The mock returns an
+  // overlay whose rows dispatch their export, exactly like the shared modal
+  // does, so these assertions drive the real wiring — the dialog is opened once
+  // here so a flow can dispatch an item without re-clicking the card.
   function makeExportHubMocks(sb) {
-    // Card + popover + items mock so atWireWrapHub wires the menu flow.
     var exportClicks = [];
     var exportCardEl = {
       addEventListener: function (t, fn) { if (t === 'click') exportClicks.push(fn); },
@@ -17622,29 +17626,33 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
       contains: function () { return false; },
     };
     var itemClicks = {};
-    function itemEl(kind) {
+    var modals = [];
+    var closes = [];
+    sb.window.globalShowSharedModal = function (opts) {
+      modals.push(opts);
       return {
-        getAttribute: function () { return kind; },
-        addEventListener: function (t, fn) { itemClicks[kind] = fn; },
+        querySelectorAll: function () {
+          return ['pdf', 'gpx', 'trail', 'card'].map(function (kind) {
+            return {
+              getAttribute: function (n) { return n === 'data-at-wrap-export' ? kind : null; },
+              addEventListener: function (t, fn) { if (t === 'click') itemClicks[kind] = fn; },
+            };
+          });
+        },
       };
-    }
-    var exportPopoverEl = {
-      hidden: true,
-      querySelector: function () { return null; },
-      querySelectorAll: function () { return [itemEl('pdf'), itemEl('gpx'), itemEl('trail'), itemEl('card')]; },
-      contains: function () { return false; },
     };
+    sb.window.globalCloseSharedModal = function (id) { closes.push(id); };
     var wireHub = {
       getAttribute: function () { return null; },
       setAttribute: function () {},
       querySelector: function (sel) {
         if (sel === '#at-wrap-card-export') return exportCardEl;
-        if (sel === '#at-wrap-export-popover') return exportPopoverEl;
         return null;
       },
     };
     sb.window.atWireWrapHub({ querySelector: function (sel) { if (sel === '#at-wrap-hub') return wireHub; return null; } });
-    return { exportClicks: exportClicks, itemClicks: itemClicks, popover: exportPopoverEl };
+    if (exportClicks.length) exportClicks[0]({ target: null, stopPropagation: function () {} });
+    return { exportClicks: exportClicks, itemClicks: itemClicks, modals: modals, closes: closes };
   }
 
   sb2.window.localStorage.setItem('td_shell_designer_draft',
@@ -17654,14 +17662,19 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   const exp1 = makeExportHubMocks(sb2);
   tester.assert(exp1.exportClicks.length >= 1, 'export card click handler wired');
   const fakeEv = { target: exp1.exportClicks.length ? null : null, preventDefault: function () {} };
-  // Card click OPENS the menu (does not export directly).
+  // Card click OPENS the dialog (does not export directly).
   exp1.exportClicks[0](fakeEv);
-  tester.assert(exp1.popover.hidden === false, 'export card click opens the export menu (not straight to PDF)');
+  tester.assert(exp1.modals.length >= 1 && exp1.modals[0].id === 'at-export-dialog',
+    'export card click opens the export DIALOG (not straight to PDF, not an in-card popover)');
+  tester.assert(/data-at-wrap-export="pdf"/.test(exp1.modals[0].bodyHtml)
+    && /data-at-wrap-export="card"/.test(exp1.modals[0].bodyHtml),
+    'the dialog lists PDF and the Social Card');
   // Choose PDF → no archived trip → legacy PDF fallback fires.
   exp1.itemClicks['pdf']({ target: null, preventDefault: function () {} });
   tester.assert(pdfArgs.length === 1 && pdfArgs[0].draft && pdfArgs[0].draft.origin === 'Sierra',
     'PDF item with no archived trip falls back to globalDownloadTripSummary(ev, draft)');
-  tester.assert(exp1.popover.hidden === true, 'choosing an export closes the menu');
+  tester.assert(exp1.closes.indexOf('at-export-dialog') !== -1,
+    'choosing an export closes the dialog first (no download racing a modal teardown)');
 
   // With an ARCHIVED trip + inspector, the PDF item opens the journal
   // summary subpanel (drawer mount = the print-isolated summary) and only
@@ -17748,36 +17761,42 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // The item is a CAPABILITY, not a task: it stays hidden until a trail has
   // actually been recorded (td_gps_breadcrumbs), so the hub never offers an
   // export with nothing in it.
+  // The rows are decided WHEN THE DIALOG OPENS, not when the hub hydrated, so a
+  // trail recorded later still appears and a trail-less trip never offers an
+  // export with nothing in it.
   const sbTrailOff = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  const offTrailCards = mkWrapCards();
+  const offModals = [];
+  sbTrailOff.window.globalShowSharedModal = function (opts) { offModals.push(opts); return null; };
   sbTrailOff.window.atClearActiveTripState();
   sbTrailOff.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
-  sbTrailOff.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(offTrailCards), {}));
-  tester.assert(offTrailCards.trail.classList.contains('at-wrap-export-item-hidden'),
-    'no recorded trail → the Recorded Track item is hidden');
+  sbTrailOff.window.atOpenWrapExportDialog({});
+  tester.assert(offModals.length === 1 && !/data-at-wrap-export="trail"/.test(offModals[0].bodyHtml),
+    'no recorded trail → the dialog omits Recorded Track');
 
   const sbTrailOn = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   sbTrailOn.window.GpsTrail = { getFixes: function () { return [{ t: 1, lat: 40.0, lon: -3.0, accuracy: 5 }]; } };
-  const onTrailCards = mkWrapCards();
+  const onModals = [];
+  sbTrailOn.window.globalShowSharedModal = function (opts) { onModals.push(opts); return null; };
   sbTrailOn.window.atClearActiveTripState();
   sbTrailOn.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
-  sbTrailOn.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(onTrailCards), {}));
-  tester.assert(!onTrailCards.trail.classList.contains('at-wrap-export-item-hidden'),
-    'a recorded trail reveals the Recorded Track item');
+  sbTrailOn.window.atOpenWrapExportDialog({});
+  tester.assert(onModals.length === 1 && /data-at-wrap-export="trail"/.test(onModals[0].bodyHtml),
+    'a recorded trail adds Recorded Track when the dialog opens');
 
   const atSrcTrail = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(atSrcTrail.indexOf('data-at-wrap-export="trail"') !== -1
-    && atSrcTrail.indexOf('id="at-wrap-export-trail"') !== -1,
-    'the export popover carries the Recorded Track item');
+  tester.assert(/data-at-wrap-export="' \+ kind \+ '"/.test(atSrcTrail)
+    && /row\('trail'/.test(atSrcTrail)
+    && atSrcTrail.indexOf("id: 'at-export-dialog'") !== -1,
+    'the export dialog carries the Recorded Track item');
   tester.assert(/function atRecordedTrailCount\s*\(/.test(atSrcTrail)
     && /window\.GpsTrail\.getFixes\(\)/.test(atSrcTrail),
     'the hub asks the GpsTrail store whether a trail exists (no second reader of the key)');
   tester.assert(/gt\.exportTrackGpx\(\{ name: trip\.name/.test(atSrcTrail),
     'the trail export goes through the GpsTrail engine, not a view-local GPX writer');
-  tester.assert(/else if \(kind === 'trail'\) _wrapExportTrail\(\);/.test(atSrcTrail),
-    'the popover dispatch routes the trail item to _wrapExportTrail');
+  tester.assert(/trail: _wrapExportTrail/.test(atSrcTrail),
+    'the dialog dispatch routes the trail item to _wrapExportTrail');
 
   // Social Card item draws a canvas and downloads a PNG (canvas stubbed).
   // NOTE: the orchestrator sandbox reads document via __document__, so the

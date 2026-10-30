@@ -1415,6 +1415,38 @@ function _jfBuildGearTab(trip, mp) {
   }
   var list = mp.totalList || trip.totalList || null;
   var fromArchive = Array.isArray(list) && list.length > 0;
+  // THE FINISH SNAPSHOT FIRST (user report: "here the gear pack shows empty. we
+  // are not able to display it correctly when we finish the trip"). `totalList`
+  // is a field of the mission PAYLOAD and is absent from most entries, so this
+  // tab fell through to the LIVE checklist — which the finish teardown has
+  // already emptied, leaving "No gear list recorded" over a pack the user had
+  // filled in. `trip.review` is the record the finish path writes onto the entry
+  // itself (atBuildTripReviewSnapshot): every packed row with its category, its
+  // resolved weight, and whether it was ever used. That is this trip's pack, so
+  // it wins over every live read.
+  var recordRows = (trip && trip.review && Array.isArray(trip.review.gear)) ? trip.review.gear : null;
+  if (recordRows && recordRows.length) {
+    var recList = [];
+    for (var _ri = 0; _ri < recordRows.length; _ri++) {
+      var _rr = recordRows[_ri] || {};
+      if (!_rr.name) continue;
+      // The row keeps the record's OWN facts: `used`/`worn` are what the trip
+      // says (never today's used-state map), and `g` is the weight the pack
+      // resolved at finish — already worn/consumable aware.
+      recList.push({
+        name: _rr.name,
+        category: _rr.cat,
+        weight: _rr.g,
+        _recUsed: _rr.used !== false,
+        _recWorn: !!_rr.worn,
+        _fromRecord: true
+      });
+    }
+    if (recList.length) {
+      list = recList;
+      fromArchive = true;
+    }
+  }
   if (!fromArchive) {
     // THE ARCHIVE IS NOT THE ONLY RECORD OF WHAT WAS PACKED, and it is not the
     // record this card should be reading either: `totalList` is a field of the
@@ -1588,7 +1620,8 @@ function _jfBuildGearTab(trip, mp) {
     var nm = it._name || it.name || ('Item ' + (i + 1));
     var wt = _formatNumber(it.weight);
     var dk = _normName(nm);
-    var isDead = !!(dk && deadKeys[dk]);
+    // A record row answers for itself; a live row reads the live used-state.
+    var isDead = it._fromRecord ? (it._recUsed === false) : !!(dk && deadKeys[dk]);
     if (isDead) {
       deadNames.push(nm);
       var dwt = wt != null ? wt : _formatNumber(_gpGearRowWeight(it));
@@ -1599,8 +1632,8 @@ function _jfBuildGearTab(trip, mp) {
       name: nm,
       wt: wt,
       dead: isDead,
-      used: !!(dk && usedKeys[dk]),
-      role: _gearRowRole(nm, it),
+      used: it._fromRecord ? (it._recUsed === true) : !!(dk && usedKeys[dk]),
+      role: it._fromRecord ? (it._recWorn ? 'worn' : 'carry') : _gearRowRole(nm, it),
       catKey: catKey,
       rank: _gearRowCatRank(catKey),
       subRank: _gearRowSubRank(it),
