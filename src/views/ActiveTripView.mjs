@@ -1407,7 +1407,33 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
     <div class="at-wrap-actions-grid">
-      <!-- 1. Gear & Dead Weight -->
+      <!-- 1. Hydration & Nutrition (user request: the hydration wrap comes
+           BEFORE Gear & Audit — water and food are the items a walker runs out
+           of first, and the card is the one that says how much of the plan was
+           actually consumed). -->
+      <button type="button" class="at-wrap-card status-hnp" id="at-wrap-card-hnp" data-at-wrap-action="hnp" aria-label="Review Hydration and Nutrition">
+        <div class="at-wrap-card-top">
+          <div class="at-wrap-card-title-group">
+            <span class="at-wrap-card-icon" aria-hidden="true">💧</span>
+            <div class="at-wrap-card-titles">
+              <span class="at-wrap-card-name" data-i18n="wrapHub.hnp.name">Hydration &amp; Nutrition</span>
+              <span class="at-wrap-card-sub" data-i18n="wrapHub.hnp.sub">Consumption review</span>
+            </div>
+          </div>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-hnp" data-i18n="wrapHub.hnp.badge">⚠️ Review</span>
+        </div>
+        <div class="at-wrap-card-body">
+          <div class="at-wrap-card-pill">
+            <span data-i18n="wrapHub.hnp.pillLabel">Consumed:</span>
+            <strong data-bind="at-wrap-hnp-count" data-i18n="wrapHub.hnp.count">Items logged</strong>
+          </div>
+        </div>
+        <div class="at-wrap-card-footer">
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.hnp.cta">Review HNP →</span>
+        </div>
+      </button>
+
+      <!-- 2. Gear & Dead Weight -->
       <button type="button" class="at-wrap-card status-attention" id="at-wrap-card-gear" data-at-wrap-action="gear" aria-label="Audit Gear and Dead Weight">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
@@ -1503,28 +1529,6 @@ var AT_HERO_TEMPLATE = `
         </div>
       </button>
 
-      <!-- 5. Hydration & Nutrition -->
-      <button type="button" class="at-wrap-card status-hnp" id="at-wrap-card-hnp" data-at-wrap-action="hnp" aria-label="Review Hydration and Nutrition">
-        <div class="at-wrap-card-top">
-          <div class="at-wrap-card-title-group">
-            <span class="at-wrap-card-icon" aria-hidden="true">💧</span>
-            <div class="at-wrap-card-titles">
-              <span class="at-wrap-card-name" data-i18n="wrapHub.hnp.name">Hydration &amp; Nutrition</span>
-              <span class="at-wrap-card-sub" data-i18n="wrapHub.hnp.sub">Consumption review</span>
-            </div>
-          </div>
-          <span class="at-wrap-card-badge amber" id="at-wrap-badge-hnp" data-i18n="wrapHub.hnp.badge">⚠️ Review</span>
-        </div>
-        <div class="at-wrap-card-body">
-          <div class="at-wrap-card-pill">
-            <span data-i18n="wrapHub.hnp.pillLabel">Consumed:</span>
-            <strong data-bind="at-wrap-hnp-count" data-i18n="wrapHub.hnp.count">Items logged</strong>
-          </div>
-        </div>
-        <div class="at-wrap-card-footer">
-          <span class="at-wrap-card-cta" data-i18n="wrapHub.hnp.cta">Review HNP →</span>
-        </div>
-      </button>
       <div class="at-wrap-export-popover" id="at-wrap-export-popover" role="menu" aria-label="Export trip data" hidden>
         <button type="button" class="at-wrap-export-item" data-at-wrap-export="pdf" role="menuitem">
           <span class="at-wrap-export-ico" aria-hidden="true">📄</span>
@@ -9777,7 +9781,11 @@ function atHydrateWrapHub(canvas) {
 
   var badgeGear = wrapHub.querySelector('#at-wrap-badge-gear');
   if (gearOn && cardGear && badgeGear) {
-    if (dwReviewed || dwCount === 0) {
+    // AUDITED is a user action, not a count (user report: the card read
+    // "✓ Audited" before anyone audited anything — a pack with no unused items
+    // simply had nothing to find). The flag is the only source of truth; the
+    // count can only describe the review the user still owes.
+    if (dwReviewed) {
       cardGear.className = 'at-wrap-card status-done';
       badgeGear.className = 'at-wrap-card-badge emerald';
       badgeGear.textContent = _atT('wrapHub.gear.done', '✓ Audited');
@@ -9788,7 +9796,7 @@ function atHydrateWrapHub(canvas) {
       badgeGear.textContent = '⚠️ ' + dwCount + ' ' + _atT('wrapHub.gear.unused', 'Unused');
     }
   }
-  if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', (dwReviewed || dwCount === 0) ? _atT('wrapHub.gear.verified', 'Verified ✓') : (dwCount > 0 ? (dwCount + ' ' + _atT('wrapHub.gear.unusedItems', 'unused items')) : _atT('wrapHub.gear.review', 'Review dead weight')));
+  if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', dwReviewed ? _atT('wrapHub.gear.verified', 'Verified ✓') : (dwCount > 0 ? (dwCount + ' ' + _atT('wrapHub.gear.unusedItems', 'unused items')) : _atT('wrapHub.gear.review', 'Review dead weight')));
 
   // 2. Journal status (user request 2026-09): the card body must say how
   // many entries + how complete the log is ("3 entries · 62%") instead of
@@ -9941,6 +9949,20 @@ function atWireWrapHub(canvas) {
   // Trip Details opener as View Full Summary) so the entries the user
   // logged during the trip are actually shown.
   wireAction('#at-wrap-card-journal', function () {
+    // The JOURNAL MODAL, on the finished trip (user report: the card "doesn't
+    // open the journal full modal panel" — it fell through to the LIVE journal
+    // surface, which is blank after the finish archived it, or to the Trip
+    // Details drawer, which is a different surface). `journalOpenEditModal` is
+    // the shared opener the journal rail tab uses; it is handed the archived
+    // trip so the entries logged during the trip are the ones on screen.
+    try {
+      var jTarget = document.getElementById('at-canvas-inspector-journal');
+      var jTrip = null;
+      try { jTrip = atResolveTripSummaryDraft() || null; } catch (_) { jTrip = null; }
+      if (jTarget && typeof window.journalOpenEditModal === 'function') {
+        if (window.journalOpenEditModal(jTarget, jTrip ? { trip: jTrip } : {})) return;
+      }
+    } catch (_) { /* fall through to the archived summary */ }
     try {
       if (atOpenWrapSummaryDetails()) return;
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
@@ -10192,7 +10214,11 @@ function atWireWrapHub(canvas) {
   // dashboard and Active Trip use for per-day consumption tracking).
   wireAction('#at-wrap-card-hnp', function () {
     try {
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration-nutrition');
+      // The REGISTERED panel id (src/views/index-shell.html, fixtures/plugin-
+      // surfaces.json5). This read `hydration-nutrition` — a name no panel is
+      // registered under — so the CTA silently did nothing (user report: "this
+      // should open the hydration and nutrition full panel").
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration-and-nutrition');
       atHydrateWrapHub(canvas);
     } catch (_) {}
   });

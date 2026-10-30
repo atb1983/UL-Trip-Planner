@@ -17319,10 +17319,12 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     && !achCards.journal.classList.contains('at-wrap-card-hidden')
     && !achCards.export.classList.contains('at-wrap-card-hidden'),
     'achievements off → gear, journal, export cards stay visible');
-  // 4 visible cards, of which gear (0 dead weight → audited) and export are
-  // done; journal shows "✍️ Notes" until an entry exists and the core HNP card
-  // has nothing logged in the sandbox → 2 / 4.
-  tester.assertEq(achBinds['at-wrap-progress-text'], '2 / 4 tasks done',
+  // 4 visible cards, of which only export is ready: the Gear & Audit card is
+  // NOT pre-audited (user report: "we are marking this as audited by default, it
+  // should do when the user clicks on Audit Gear"), journal shows "✍️ Notes"
+  // until an entry exists and the core HNP card has nothing logged in the
+  // sandbox → 1 / 4.
+  tester.assertEq(achBinds['at-wrap-progress-text'], '1 / 4 tasks done',
     'achievements off → Milestones dropped from the total; done counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
 
   // ── The Gear & Audit card reads the DEAD WEIGHT, not a dead function ─────
@@ -17395,18 +17397,20 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assertEq(dwBinds['at-wrap-progress-text'], '2 / 5 tasks done',
     'reviewing the audit hands its progress slot back (got "' + dwBinds['at-wrap-progress-text'] + '")');
 
-  // A genuinely clean trail still reads Audited with no review and no flags —
-  // the fix must not make every trip look outstanding.
+  // A clean trail with NO flags still owes the review (user report: "we are
+  // marking this as audited by default, it should do when the user clicks on
+  // Audit Gear"). Audited is a USER ACTION; an empty dead-weight list is a pack
+  // with nothing to find, not a review the walker performed.
   const cleanSb = makeCompleteSandbox();
   cleanSb.window.localStorage.setItem('td_active_trip_dead_weight_audit',
     JSON.stringify({ items: [], deadWeightKg: 0 }));
   const cleanCards = mkWrapCards();
   const cleanBinds = {};
   cleanSb.window.atHydrateWrapHub(makeWrapCanvas(mkWrapHub(cleanCards), cleanBinds));
-  tester.assertEq(cleanCards.badgeGear.textContent, '✓ Audited',
-    'a clean trail is Audited without the user having reviewed anything (got "' + cleanCards.badgeGear.textContent + '")');
-  tester.assertEq(cleanBinds['at-wrap-gear-weight'], 'Verified ✓',
-    'and the pill says verified (got "' + cleanBinds['at-wrap-gear-weight'] + '")');
+  tester.assertEq(cleanCards.badgeGear.textContent, '⚠️ 0 Unused',
+    'a clean trail still asks for the audit — Audited is a click, not a count (got "' + cleanCards.badgeGear.textContent + '")');
+  tester.assertEq(cleanBinds['at-wrap-gear-weight'], 'Review dead weight',
+    '…and the pill invites the review instead of claiming it (got "' + cleanBinds['at-wrap-gear-weight'] + '")');
 
   // The name the card calls has to EXIST, and that is the whole defect: a
   // `typeof x === 'function'` guard is a promise that x is somewhere, and this
