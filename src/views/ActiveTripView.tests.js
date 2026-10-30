@@ -15220,6 +15220,64 @@ tester.group('Group 38-C — atRoutePanelToSideInspector honors noModal for lock
     'noModal briefing routing stays modal-free even with a stale session override');
 });
 
+// ─── Group 38-C2: a finished trip is a RECORD ─────────────────────────
+// User request: "if trip is finished, don't allow to go back to Briefing or
+// Active". Those two rail tabs used to run the back-lock path, which opened the
+// locked-step modal and re-pointed the step machine at a phase whose CTAs are
+// meaningless once the trip is logged. The guard refuses both, says why, and
+// leaves the wrap-up as the only workspace; tool opens and mount-time routing
+// still pass, because neither navigates the roadmap.
+tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail tabs', function () {
+  const sbWindow = makeDefaultSandboxWindow();
+  const toasts = [];
+  const modals = [];
+  sbWindow.globalShowToast = function (title, body) { toasts.push({ title: title, body: body }); };
+  sbWindow.globalShowSharedModal = function (o) { modals.push(o); return null; };
+  sbWindow.isMissionCompleted = true;
+  sbWindow.localStorage.setItem('mission_completed_at', String(Date.now()));
+  sbWindow.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    tripState: 'complete', isComplete: true, weatherConfirmed: true, packedComplete: true,
+  }));
+  const sb = runOrchestratorInSandbox(sbWindow);
+
+  tester.assertEq(sb.window.atDeriveTripState(), 'complete',
+    'precondition: the trip state machine says complete');
+
+  tester.assertEq(sb.window.atRoutePanelToSideInspector('briefing'), true,
+    'the Conditions (Briefing) tab is refused — handled, and NOT navigated');
+  tester.assertEq(sb.window.atRoutePanelToSideInspector('active'), true,
+    'the Active tab is refused the same way');
+  tester.assertEq(modals.length, 0,
+    'and neither opens the locked-step modal it used to');
+  tester.assert(toasts.length === 2, 'each refusal explains itself (' + toasts.length + ' toasts)');
+  tester.assert(/finished/i.test(toasts[0].title || ''),
+    'the toast names the state ("Trip finished", never the phase-locked copy)');
+  tester.assert(/wrap-up/i.test(toasts[0].body || ''),
+    'and points at the wrap-up, which is where the record now lives');
+
+  // Mount-time routing (noModal) is untouched: it never navigates the roadmap,
+  // so the guard must NOT claim it. The harness has no briefing DOM, so the
+  // router declines it exactly as it did before this change — what matters is
+  // that the REFUSAL path did not fire and no modal opened.
+  sb.window.atRoutePanelToSideInspector('briefing', { noModal: true });
+  tester.assertEq(toasts.length, 2, 'noModal mount-time routing raises no refusal toast');
+  tester.assertEq(modals.length, 0, 'and still opens no locked-step modal');
+
+  // The wrap's own two cards must read the ARCHIVED trip, so each checks the
+  // finish seam BEFORE opening a live surface (user report: opening them from
+  // the summary showed "everything reset").
+  const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const gearCard = /wireAction\('#at-wrap-card-gear'[\s\S]*?\n  \}\);/.exec(atSrc) || [];
+  const hnpCard = /wireAction\('#at-wrap-card-hnp'[\s\S]*?\n  \}\);/.exec(atSrc) || [];
+  tester.assert(/atTripIsFinished\(\)/.test(gearCard[0] || '') && /atOpenWrapSummaryDetails\(\)/.test(gearCard[0] || ''),
+    'the Gear card routes a finished trip to the archived Trip Details');
+  tester.assert(/atTripIsFinished\(\)/.test(hnpCard[0] || '') && /atOpenWrapSummaryDetails\(\)/.test(hnpCard[0] || ''),
+    'the HNP card routes a finished trip to the archived Trip Details');
+  tester.assert(/setItem\('td_active_trip_dead_weight_reviewed', '1'\)/.test(gearCard[0] || '') &&
+    gearCard[0].indexOf("'td_active_trip_dead_weight_reviewed'") > gearCard[0].indexOf('atTripIsFinished()'),
+    'and the dead-weight flag is claimed after the finish check, so a read-only open never marks the audit done');
+});
+
 // ─── Group 38-D: Trip Advice routes to the full modal, not inline ──────
 // User report: clicking 💡 Trip Advice on the Active Trip painted the
 // TravelHelperPanel's own markup (`class="tvh-wrap"`) inline inside the AT

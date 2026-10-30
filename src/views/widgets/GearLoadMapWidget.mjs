@@ -1854,12 +1854,35 @@ function dogBlockH(groups) {
    drawn TWICE (the two side pockets, one zone): rows alternate between the two
    anchors by weight rank, so the heaviest bottle is drawn in the left pocket and
    the next in the right rather than all of them claiming one edge. */
+/* INSIDE THE BAG, NOT BESIDE IT (user report 2026-10: "the elements that are
+   supposed to be placed in the lid look all in boxes outside the backpack, same
+   with the side elements … those elements are part of the backpack").
+
+   The previous anchors hung every cluster OFF the silhouette: the lid grew
+   upward from y11%, the belt downward from y92%, and both side pockets outward
+   from 8%/92% — so the drawn compartment panels floated outside the pack they
+   claimed to be part of. The old comment justified those numbers by what fits in
+   a 342px stage; that was answering the wrong question, because a pocket that
+   does not overlap the bag is not a pocket.
+
+   The numbers below are the PARTS' own geometry, in the same 0-300 units the
+   shell art is drawn in (y18-50 collar/lid, y106-255 front panel, y146-238 side
+   pockets, y270-285 hip belt):
+     · lid      — head under the collar at 14%, items flow DOWN into the body;
+     · outside  — front panel, head at 66% so a lid cluster cannot land on it;
+     · side     — one per pocket at 20% / 80%, head at 52%, flowing down over the
+                  pocket the shell draws at x20-44 / x196-220;
+     · belt     — head at 88%, items flow UP, so they sit on the belt band rather
+                  than below the base.
+   Only `edge: 'down'` and `edge: 'up'` remain: every cluster now grows into the
+   silhouette instead of away from it. The two `side` anchors still mirror about
+   50%, so they cannot disagree about which pocket they are. */
 var ATTACH_KEYS = [
-  { zone: 'lid', edge: 'up', left: 50, top: 11 },
-  { zone: 'outside', edge: 'left', left: 17, top: 30 },
-  { zone: 'side', edge: 'left', left: 8, top: 56, half: 0 },
-  { zone: 'side', edge: 'right', left: 92, top: 56, half: 1 },
-  { zone: 'belt', edge: 'down', left: 50, top: 92 }
+  { zone: 'lid', edge: 'down', left: 50, top: 14 },
+  { zone: 'outside', edge: 'down', left: 50, top: 66 },
+  { zone: 'side', edge: 'down', left: 20, top: 52, half: 0 },
+  { zone: 'side', edge: 'down', left: 80, top: 52, half: 1 },
+  { zone: 'belt', edge: 'up', left: 50, top: 88 }
 ];
 
 /**
@@ -1919,8 +1942,13 @@ function attachFigureHtml(m, state) {
     /* BOTH are plain text: a text attribute is TEXT, never markup, so the names
        and the numbers are joined here rather than escaped into a fragment. */
     var title = zoneLabel(z) + ' \u00b7 ' + sum + ' \u00b7 ' + why;
+    /* The edge is the ANCHOR's, for both halves. It used to be forced to `right`
+       for the second side pocket, because a right-hand pocket's chips hung off
+       it rightward; with the anchors inside the silhouette both pockets grow
+       DOWN over the pocket they name, so a hard-coded side would send one of
+       them back out of the bag. */
     out += '<div class="glmpack-attfig-cl" data-att="' + z + '" data-edge="' +
-      (a.half === 1 ? 'right' : a.edge) + '" ' +
+      a.edge + '" ' +
       'style="left:' + a.left + '%;top:' + a.top + '%;--glm-zc:' + col + '">';
     out += '<button type="button" class="glmpack-att-head glmpack-zkey' + (on ? ' is-on' : '') + '"' +
       ' data-zone="' + z + '" data-att-key="1" aria-pressed="' + on + '"' +

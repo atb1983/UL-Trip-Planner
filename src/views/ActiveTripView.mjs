@@ -9934,6 +9934,18 @@ function atWireWrapHub(canvas) {
 
   wireAction('#at-wrap-card-gear', function () {
     try {
+      // THE CHECKLIST BELONGS TO THE LIVE TRIP (user report: "in the summary
+      // … same with the gear checklist — everything seems reset").
+      // `gear-checklist` mounts with the live pack, so on a finished trip it
+      // opened an empty/unchecked checklist and the audited trip's gear was
+      // unreachable from the wrap. Route a finished trip to its archived Trip
+      // Details instead — the read-only surface that still has that pack.
+      // The dead-weight flag is only claimed by the LIVE branch: opening a
+      // read-only record is not an audit, and stamping it here is what made the
+      // card say "Audited" without the user having reviewed anything.
+      if (atTripIsFinished()) {
+        if (atOpenWrapSummaryDetails()) { atHydrateWrapHub(canvas); return; }
+      }
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
       }
@@ -10218,6 +10230,17 @@ function atWireWrapHub(canvas) {
       // surfaces.json5). This read `hydration-nutrition` — a name no panel is
       // registered under — so the CTA silently did nothing (user report: "this
       // should open the hydration and nutrition full panel").
+      //
+      // ON A FINISHED TRIP it goes to the archived record instead (user report:
+      // opening it from the summary "everything seems 'reset' — I cannot really
+      // review the trip's hydration and nutrition data"). The HNP panel is a
+      // live LOGGING surface: it mounts against the current plan and today's
+      // consumption store, so for a logged trip it is the next trip's empty
+      // counter. Trip Details carries that trip's own days (water, calories,
+      // food) and is read-only.
+      if (atTripIsFinished()) {
+        if (atOpenWrapSummaryDetails()) { atHydrateWrapHub(canvas); return; }
+      }
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration-and-nutrition');
       atHydrateWrapHub(canvas);
     } catch (_) {}
@@ -16322,6 +16345,14 @@ function atRunClosetDriftCheck(delayMs) {
   return null;
 }
 
+// A FINISHED TRIP IS A RECORD, NOT A WORKSPACE. `atDeriveTripState` is the
+// canonical state machine (complete state is set by atCompleteTrip), so every
+// guard that has to care about "the trip is over" reads it through this one
+// seam instead of testing the `mission_completed_at` key itself.
+function atTripIsFinished() {
+  try { return atDeriveTripState() === 'complete'; } catch (_) { return false; }
+}
+
 function atRoutePanelToSideInspector(panelName, options) {
   if (typeof window === 'undefined') return false;
   var gearPanel = document.getElementById('at-side-gear-panel');
@@ -16340,6 +16371,28 @@ function atRoutePanelToSideInspector(panelName, options) {
   // stepper chip). Programmatic opens always target the current step, so
   // only user clicks on passed steps land here.
   var sideStep = TAB_TO_STEP[panelName];
+  // A FINISHED TRIP HAS NO EARLIER PHASE TO GO BACK TO (user request: "if trip
+  // is finished, don't allow to go back to Briefing or Active"). Before this,
+  // tapping those two rail tabs on a completed trip opened the locked-step
+  // modal (Conditions Briefing / Active Trip) and re-pointed the step machine at
+  // a phase whose CTAs are meaningless once the trip is logged. The guard sits
+  // BEFORE the back-lock below so a completed trip gets the explanation instead
+  // of a modal. `tool` opens (the step's own panel, e.g. the forecast opened
+  // from the hero footer) and `noModal` mount-time routing still pass, because
+  // neither navigates the roadmap.
+  if (sideStep && sideStep !== 'summary'
+      && !(options && (options.noModal || options.tool || options.allowAfterFinish))
+      && atTripIsFinished()) {
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(
+          '\uD83C\uDFC1 ' + _atT('at.step.tripFinishedTitle', 'Trip finished'),
+          _atT('at.step.tripFinishedBody',
+            'This trip is logged. Briefing and Active are read-only history now — review them in the wrap-up.'));
+      }
+    } catch (_) {}
+    return true;
+  }
   // The mount-time default panel routes with { noModal: true } so opening
   // the Active Trip never pops a full-screen modal (same contract as the
   // gear-checklist/journal noModal rules). Only USER-initiated opens (rail
