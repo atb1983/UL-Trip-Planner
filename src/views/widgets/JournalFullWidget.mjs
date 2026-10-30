@@ -1432,12 +1432,14 @@ function _jfBuildGearTab(trip, mp) {
       if (!_rr.name) continue;
       // The row keeps the record's OWN facts: `used`/`worn` are what the trip
       // says (never today's used-state map), and `g` is the weight the pack
-      // resolved at finish — already worn/consumable aware.
+      // resolved at finish — already worn/consumable aware. The finish snapshot
+      // writes `unused` (the dead-weight flag), so that is read first; `used` is
+      // accepted too, so either shape of record answers the same question.
       recList.push({
         name: _rr.name,
         category: _rr.cat,
         weight: _rr.g,
-        _recUsed: _rr.used !== false,
+        _recUsed: _rr.unused === true ? false : (_rr.used !== false),
         _recWorn: !!_rr.worn,
         _fromRecord: true
       });
