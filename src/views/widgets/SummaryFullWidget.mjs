@@ -369,17 +369,32 @@ function _sfwTripKm(rec, fallback) {
     return {};
   }
 
-  // Get waypoint check-in data for real pace calculation
-  function _getWaypointCheckins() {
+  // Real pace, from the trip's OWN check-ins — read through the owner's seam.
+  //
+  // This used to read storage directly, and got two things wrong at once: the
+  // key was `td_waypoint_checkins`, which NOTHING writes (the store is
+  // `td_wp_checkins`, owned by WaypointCheckins), and it assumed a bare array
+  // while the store's records are route-scoped objects. So the pace row read
+  // '--' on every trip that had check-ins, and would have mixed two routes if
+  // the key had existed. `loadCheckins` is the owner's own read — it validates,
+  // sorts by time and filters to this trip's route bucket — i.e. exactly the
+  // call the hero's current-location band and the check-in surface make, so the
+  // summary can never disagree with them about where the user has been.
+  function _getWaypointCheckins(draft) {
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var raw = window.localStorage.getItem('td_waypoint_checkins');
-        if (raw) {
-          var data = JSON.parse(raw);
-          return Array.isArray(data) ? data : [];
+      var W = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!W || typeof W.loadCheckins !== 'function' || !window.localStorage) return [];
+      var routeKey = 'default';
+      try {
+        if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+          routeKey = window.RouteUiHelpers.activeRouteKey(draft || {});
+        } else if (draft && draft.routeId) {
+          routeKey = draft.routeId;
         }
-      }
-    } catch (_) {}
+      } catch (_) { routeKey = (draft && draft.routeId) ? draft.routeId : 'default'; }
+      var list = W.loadCheckins(window.localStorage, String(routeKey || 'default'));
+      return Array.isArray(list) ? list : [];
+    } catch (_) { /* no store / no seam → an honest '--' */ }
     return [];
   }
 
@@ -690,7 +705,7 @@ function _sfwTripKm(rec, fallback) {
     var camps = typeof duration === 'number' ? Math.max(0, duration - 1) + _t('widget.tripStats.nightsUnit', ' nights') : '--';
 
     // Real avg pace from waypoint check-ins (not estimated)
-    var checkins = _getWaypointCheckins();
+    var checkins = _getWaypointCheckins(draft);
     var pace = '--';
     if (checkins.length >= 2 && typeof dist === 'number' && dist > 0) {
       var first = checkins[0];
