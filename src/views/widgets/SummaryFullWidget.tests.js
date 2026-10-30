@@ -365,6 +365,47 @@ async function runTests() {
     t.assert(html.indexOf('Down Parka') === -1,
       'an unpacked closet item is NOT described as carried — that is the closet-as-pack bug this closes');
 
+    // ── A FINISHED TRIP READS ITS OWN RECORD, NOT LIVE PACK STATE ──────────
+    // The card built from the LIVE checklist, which the finish teardown empties,
+    // and then fell back to the closet — so a finished trip could describe the
+    // next trip's pack, and its dead weight could read "None" over a trip that
+    // had plenty. `review.gear` is the trip's own pack.
+    const recordCtx = buildSandbox({
+      draft: DRAFT,
+      state: 'complete',
+      archivedTrip: {
+        review: {
+          gear: [
+            { name: 'Daypack 20-25 L', cat: 'Backpack', g: 450, unused: false, worn: false },
+            { name: 'Sun Hoody', cat: 'Clothing', g: 180, unused: false, worn: true },
+            { name: 'Puffy Jacket', cat: 'Clothing', g: 630, unused: true, worn: false },
+          ],
+          hnp: { meals: [], days: [] },
+        },
+      },
+      // The live pack state still says something else entirely (the NEXT trip).
+      storage: {
+        td_gear_closet: JSON.stringify(closet),
+        td_gear_checklist: JSON.stringify(packed),
+        td_gear_used_state: JSON.stringify({ Ridgeline: false }),
+      },
+    });
+    const slotR = buildMockSlot();
+    recordCtx.window.mountSummaryFull(slotR, { draft: DRAFT });
+    const recHtml = slotR._innerHTML;
+    t.assert(recHtml.indexOf('Daypack 20-25 L') !== -1 && recHtml.indexOf('Puffy Jacket') !== -1,
+      'a finished trip\u2019s card lists the pack its record carries');
+    t.assert(recHtml.indexOf('Ridgeline') === -1,
+      '\u2026and never the live checklist\u2019s rows, which belong to the next trip');
+    t.assert(recHtml.indexOf('630 g') !== -1,
+      '\u2026with the dead weight the record states, not "None"');
+    t.assert(recHtml.indexOf('1.1 kg') !== -1 && recHtml.indexOf('180 g') !== -1,
+      '\u2026and the worn layer counted on the body, not into the bag (450 + 630)');
+    t.assert(/Recorded when you finished this trip/.test(recHtml),
+      '\u2026saying the rows are the finish record');
+    t.assert(recHtml.indexOf('sf-tag-unused-closet') === -1,
+      '\u2026and offering no live closet edit over a logged trip');
+
     // A trip with no pack at all still gets the honest empty card rather than a
     // fabricated list.
     const emptyHtml = render({ storage: { td_gear_closet: JSON.stringify([]) } });

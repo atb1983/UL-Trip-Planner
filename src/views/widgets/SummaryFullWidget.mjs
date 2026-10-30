@@ -912,7 +912,44 @@ function _sfwTripKm(rec, fallback) {
 
   // ── Build gear performance ───────────────────────────────────────────────
 
-  function _buildGearHtml(gearList) {
+  /** THIS TRIP'S RECORDED PACK, for a finished trip.
+   *
+   *  `review.gear` is what the finish path writes onto the archived entry:
+   *  every packed row with its category, the weight the pack resolved at
+   *  finish, and whether it was ever used / worn. Rows are mapped to the shape
+   *  the card already renders, carrying their own facts (`_fromRecord`), so
+   *  nothing here reads the live checklist or the live used-state map — both of
+   *  which the finish teardown has already reset for the NEXT trip.
+   *
+   *  Returns null when the entry has no record (a trip finished before the
+   *  record existed): the caller keeps its live fallbacks, which is the honest
+   *  answer when there is nothing recorded to show. */
+  function _sfRecordGearRows() {
+    try {
+      var entry = _getArchivedTrip();
+      var gear = (entry && entry.review && Array.isArray(entry.review.gear)) ? entry.review.gear : null;
+      if (!gear || !gear.length) return null;
+      var rows = [];
+      for (var i = 0; i < gear.length; i++) {
+        var r = gear[i] || {};
+        if (!r.name) continue;
+        rows.push({
+          name: String(r.name),
+          category: String(r.cat || r.category || ''),
+          weight: Number(r.g) || 0,
+          // The record states `unused`; `used` is accepted too so a record
+          // written by either shape answers the same question.
+          _recUsed: r.unused === true ? false : (r.used !== false),
+          _recWorn: !!r.worn,
+          _fromRecord: true,
+        });
+      }
+      return rows.length ? rows : null;
+    } catch (_) { return null; }
+  }
+
+  function _buildGearHtml(gearList, opts) {
+    var fromRecord = !!(opts && opts.fromRecord);
     if (!gearList || !gearList.length) {
       return '<div class="sf-card">' +
         '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">⚙️</span><span class="sf-head-title">' + _t('widget.tripStats.gearTitle', 'Gear Performance') + '</span><span class="sf-badge">' + _t('widget.tripStats.itemsCount', '{n} items').replace('{n}', '0') + '</span></div></div>' +
@@ -921,6 +958,7 @@ function _sfwTripKm(rec, fallback) {
     }
 
     var totalWt = 0;
+    var wornWt = 0;
     var deadWt = 0;
     var gearRows = '';
     var unusedItems = [];
@@ -934,10 +972,14 @@ function _sfwTripKm(rec, fallback) {
     // cannot disagree either.
     var packedKeys = _sfPackedKeys();
     var usedByName = _flagMapByName(usedState);
-    var isUnused = function (name) {
+    var isUnused = function (name, item) {
+      // A record row answers for itself: its own `unused` flag IS the fact, and
+      // today's used-state map (reset at finish) must never overwrite it.
+      if (item && item._fromRecord) return item._recUsed === false;
       return _packedKeyHas(packedKeys, name) && usedByName[_normGearName(name)] === false;
     };
     var isPackedItem = function (item) {
+      if (item && item._fromRecord) return true;
       return _packedKeyHas(packedKeys, (item && (item.name || item.item)) || '') || (item && item.packed === true);
     };
 
@@ -947,7 +989,7 @@ function _sfwTripKm(rec, fallback) {
       var dwItem = gearList[dw];
       if (!dwItem) continue;
       var dwName = dwItem.name || dwItem.item || '';
-      if (isUnused(dwName)) deadWt += _sfRowWeight(dwItem);
+      if (isUnused(dwName, dwItem) && !dwItem._recWorn) deadWt += _sfRowWeight(dwItem);
     }
 
     // GROUP BY CATEGORY, IN THE CHECKLIST'S ORDER, AND SHOW EVERY ROW.
@@ -973,10 +1015,13 @@ function _sfwTripKm(rec, fallback) {
       if (!cats[cat]) { cats[cat] = []; catW[cat] = 0; catDead[cat] = 0; }
       var gWt = _sfRowWeight(g);
       cats[cat].push(g);
-      catW[cat] += gWt;
-      totalWt += gWt;
+      /* WEIGHT, SPLIT BY ROLE. A worn layer is ON the body, so it is not part of
+         what the bag held — the same rule the pack, the Trip Details tab and the
+         archived audit follow. Consumables DO count: food and water are carried. */
+      if (g && g._recWorn) wornWt += gWt; else catW[cat] += gWt;
+      if (!(g && g._recWorn)) totalWt += gWt;
       var gName = g.name || g.item || '';
-      if (isUnused(gName)) catDead[cat] += gWt;
+      if (isUnused(gName, g)) catDead[cat] += gWt;
     }
 
     var catOrder = _sfGearCategoryOrder();
@@ -1011,7 +1056,7 @@ function _sfwTripKm(rec, fallback) {
         if (!item) continue;
         var itemName = item.name || item.item || '';
         var isPacked = isPackedItem(item);
-        var itemUnused = isPacked && isUnused(itemName);
+        var itemUnused = isPacked && isUnused(itemName, item);
         if (itemUnused) unusedItems.push(itemName);
         var tagClass = 'sf-tag-amber';
         var tagText = _t('widget.tripStats.notPacked', 'Not packed');
@@ -1028,7 +1073,7 @@ function _sfwTripKm(rec, fallback) {
 
     var wtStr = totalWt > 0 ? (totalWt >= 1000 ? (totalWt / 1000).toFixed(1) + ' kg' : totalWt + ' g') : '--';
     var tipHtml = '';
-    if (unusedItems.length > 0) {
+    if (unusedItems.length > 0 && !fromRecord) {
       var tipItems = _esc(unusedItems.slice(0, 2).join(' ' + _t('widget.tripStats.and', 'and') + ' '));
       tipHtml = '<div class="sf-tip" style="flex-direction:column; gap:8px;">' +
         '<div style="display:flex; gap:8px; align-items:flex-start;">' +
@@ -1058,9 +1103,16 @@ function _sfwTripKm(rec, fallback) {
           '</div>' +
         '</div>' +
         '<div class="sf-row"><span class="k">🎒 ' + _t('widget.tripStats.totalPackWeight', 'Total pack weight') + '</span><span class="v">' + wtStr + '</span></div>' +
+        (wornWt > 0
+          ? '<div class="sf-row"><span class="k">👕 ' + _t('widget.tripStats.wornOnBody', 'Worn on body') + '</span><span class="v">' + (wornWt >= 1000 ? (wornWt / 1000).toFixed(2) + ' kg' : wornWt + ' g') + '</span></div>'
+          : '') +
         '<div class="sf-row"><span class="k">⚖️ ' + _t('widget.tripStats.deadWeight', 'Dead weight') + '</span><span class="v">' + (deadWt > 0 ? (deadWt >= 1000 ? (deadWt / 1000).toFixed(2) + ' kg' : deadWt + ' g') : _t('widget.tripStats.none', 'None')) + '</span></div>' +
         gearRows +
-        '<div style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px;">' + _t('widget.tripStats.deadWeightHint', 'Only packed items can be marked as dead weight.') + '</div>' +
+        '<div style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px;">' +
+          (fromRecord
+            ? _t('widget.tripStats.gearRecordHint', 'Recorded when you finished this trip — this is the pack that trip carried.')
+            : _t('widget.tripStats.deadWeightHint', 'Only packed items can be marked as dead weight.')) +
+        '</div>' +
         tipHtml +
       '</div>';
   }
@@ -1241,6 +1293,13 @@ function _sfwTripKm(rec, fallback) {
     }
     // Real per-trip gear, and the subject is the PACK.
     //
+    // THE FINISH RECORD FIRST (user report: the summary described a pack the trip
+    // did not carry). `_sfPackedRows` reads the LIVE checklist, which the finish
+    // teardown empties, then falls back to the closet — so a finished trip could
+    // show the next trip's pack, or the closet as if it were carried, and its
+    // dead weight could read "None" over a trip that had plenty. The entry's
+    // `review.gear` is this trip's own pack, with its own used/worn facts.
+    //
     // It was `draft.totalList` when the draft carried one and the user's full
     // gear CLOSET otherwise — and `totalList` is a field of the mission payload,
     // so a trip whose record does not carry one fell through to the closet and,
@@ -1264,8 +1323,10 @@ function _sfwTripKm(rec, fallback) {
     //      only `appDataStore` left the card empty whenever that store was not
     //      the seam that held the closet, which is the "always says no gear
     //      items loaded" report.
-    var gearList = _sfPackedRows();
-    if (!gearList.length && draft && Array.isArray(draft.totalList) && draft.totalList.length) {
+    var gearRecord = (state === 'complete') ? _sfRecordGearRows() : null;
+    var gearFromRecord = !!(gearRecord && gearRecord.length);
+    var gearList = gearFromRecord ? gearRecord : _sfPackedRows();
+    if (!gearFromRecord && !gearList.length && draft && Array.isArray(draft.totalList) && draft.totalList.length) {
       gearList = draft.totalList;
     }
     if (!gearList.length) {
@@ -1306,7 +1367,7 @@ function _sfwTripKm(rec, fallback) {
     // animal) — derived from the trip length + effort like every other surface,
     // not from a draft field nothing writes.
     var consumablesHtml = _buildConsumablesHtml(draft);
-    var gearHtml = gearOn ? _buildGearHtml(gearList) : '';
+    var gearHtml = gearOn ? _buildGearHtml(gearList, { fromRecord: gearFromRecord }) : '';
     var headerHtml = _buildHeaderHtml(draft);
 
     slotEl.innerHTML = '<div class="sf-panel" id="sf-panel">' +
@@ -1383,7 +1444,9 @@ function _sfwTripKm(rec, fallback) {
     }
 
     _wireGearCard(panel);
-    _bindUsedStateLiveSync(slotEl, gearList);
+    // A record cannot be live-synced: its rows are history, so a used-state
+    // announcement from the Gear Pack modal must not repaint them.
+    if (!gearFromRecord) _bindUsedStateLiveSync(slotEl, gearList);
   }
 
   // The card's own "Tag Low Utilization" action. Extracted so the live-sync
