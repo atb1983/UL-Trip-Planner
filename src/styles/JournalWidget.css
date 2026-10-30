@@ -2999,6 +2999,57 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 .jfd-gear-cat:first-of-type { border-top: none; }
 
+/* ── Section 9: the Hydration & Nutrition plan, stated on the card ─────
+   The meals block names the plan's own picks above the water/nutrition rows,
+   because those rows are seeded FROM that plan (user report: the section never
+   said where the numbers came from or that meals existed at all). */
+.jw-hyd-meals {
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  background: rgba(56, 189, 248, 0.08);
+  border-radius: 9px;
+  padding: 7px 9px;
+  margin: 0 0 10px;
+}
+.jw-hyd-meals-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.jw-hyd-meals-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: var(--text-primary, #f8fafc);
+}
+.jw-hyd-meals-val {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+}
+.jw-hyd-meals-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.jw-hyd-meal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: var(--text-secondary, #94a3b8);
+}
+.jw-hyd-meal-chip b { color: var(--text-primary, #f8fafc); }
+/* The plan-vs-logged boxes reuse the gear card's box (`.jw-gear-delta-box`) so
+   one surface has one delta look; this rule only stops the two stacked boxes
+   from touching. */
+.jw-hyd-delta { margin: 6px 0 2px; }
+
 /* The journal's Gear Packed card. Three additions, all scoped here so the card
    keeps one owner: the honest empty state (it was an inline `style` attribute,
    which no stylesheet can restyle or translate), the dead-weight line, and the

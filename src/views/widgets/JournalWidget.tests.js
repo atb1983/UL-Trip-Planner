@@ -179,6 +179,78 @@ async function runTests() {
       'hydration card renders the nutrition rows');
   });
 
+  // User report: section 9 rendered with the Hydration & Nutrition plugin OFF,
+  // never mentioned the meals those sliders are seeded from, and had no
+  // plan-vs-actual delta although section 8 does. It IS that plan's surface, so
+  // it is gated on that plugin id (not 'hydration', which is a weather sidebar
+  // tab and would be always-true), and the plan's own numbers are stated.
+  await tester.group('section 9: gated on the Hydration & Nutrition plugin, and states the plan it belongs to', (t) => {
+    t.assert(/_pluginEnabled\('hydrationNutrition'\)/.test(mjsSrc),
+      'the section is gated on the canonical hydrationNutrition plugin id');
+    t.assert(!/_pluginEnabled\('hydration'\)/.test(mjsSrc),
+      '…and not on "hydration", which is a sidebar tab, not a plugin');
+    t.assert(/hydration: _hydrationOn/.test(mjsSrc),
+      'the gate reaches the editor\'s visibility pass');
+    t.assert(/if \(opts\.hydration === false\) hidden\.hydration = 1;/.test(mjsSrc),
+      '…which removes the card when the plugin is off');
+    t.assert(/function _hydrationPlanTargets\(\)/.test(mjsSrc),
+      'the plan\'s numbers come from one seam (_hydrationPlanTargets)');
+    t.assert(/HydrationScenarioCalculator/.test(mjsSrc) && /MealLibrary/.test(mjsSrc),
+      '…read through the scenario + meal-library seams, not a private copy');
+
+    // The canonical model must agree: a card that is not on screen cannot be
+    // part of the completeness denominator.
+    const sbModel = buildSandbox({});
+    vm.runInContext(stripEsm(serviceSrc), sbModel);
+    const S = sbModel.window.JournalService || sbModel.JournalService || null;
+    t.assert(!!S && typeof S.sectionStatusForDay === 'function', 'JournalService is reachable in the sandbox');
+    if (S) {
+      const off = S.sectionStatusForDay({}, (id) => id !== 'hydrationNutrition');
+      t.assert(off.sections.filter((s) => s.key === 'hydration').length === 0,
+        'with the plugin off the Hydration section leaves the canonical model');
+      t.assert(off.total === 9, '…and the denominator drops with it (9, not 10)');
+      const on = S.sectionStatusForDay({}, () => true);
+      const hyd = on.sections.filter((s) => s.key === 'hydration')[0];
+      t.assert(!!hyd && hyd.num === 9, 'with the plugin on it still anchors at #sec-9');
+    }
+
+    // Real output, with the plan seams stubbed: the meals block names the
+    // picks and the delta states plan vs logged.
+    const store = {
+      td_shell_designer_draft: JSON.stringify({ activity: 'backpacking', durationDays: 2, hydrationTarget: 3.2 }),
+    };
+    const sb = buildSandbox(store);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.HydrationScenarioCalculator = {
+      tripDraftScenario: (d) => d,
+      calculate: () => ({ totalWater: 3.2, electrolytes: 3, humanCalories: 2400, protein: 80, foodKg: 1.2 }),
+    };
+    sb.window.MealLibrary = {
+      surfaceTripKey: () => 'trip:1',
+      getSelection: () => ({ oats: 2 }),
+      listLibrary: () => [{ id: 'oats', en: { name: 'Overnight Oats' }, icon: '🥣', kcal: 400, grams: 120 }],
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('jw-hyd-meals') !== -1 && /Overnight Oats/.test(html),
+      'the card names the meals the plan picked');
+    t.assert(/1 meal · 2 servings · 2400 kcal/.test(html),
+      '…with the plan\'s own servings and energy');
+    t.assert(html.indexOf('jw-hyd-delta-msg') !== -1
+      && /Plan 3\.2 L · nothing logged yet/.test(html),
+      'the water delta states the plan before the day is logged');
+    t.assert(html.indexOf('jw-cal-delta-msg') !== -1 && /2400 kcal/.test(html),
+      'and the energy delta states the plan\'s kcal target');
+    t.assert(/jw-gear-delta-val/.test(html), 'both use the gear card\'s delta box');
+    // Live: the delta handler exists and both plan sliders are wired to it.
+    t.assert(/function _updateHydDeltas\(\)/.test(mjsSrc),
+      'the delta is recomputed on input, not only at mount');
+    t.assert(/'waterConsumed'[\s\S]{0,90}_updateHydDeltas\)/.test(mjsSrc)
+      && /'nutritionCalories'[\s\S]{0,90}_updateHydDeltas\)/.test(mjsSrc),
+      'both plan-driven sliders pass it as their after-edit hook');
+  });
+
   await tester.group('mountJournalWidget: mode === summary renders compact read-only summary card', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);
