@@ -479,6 +479,46 @@ async function runTests() {
     t.assert(!/jfd-gear-src/.test(recordHtml),
       '…without claiming the rows came from the live checklist');
 
+    // (c) THE FINISH SNAPSHOT (user report: "here the gear pack shows empty. we
+    //     are not able to display it correctly when we finish the trip"). The
+    //     entry carries `review.gear` — what the finish path writes onto the
+    //     archive — so the card reads THAT pack, with its own used/worn facts and
+    //     its own resolved weights. The live checklist is empty after the
+    //     teardown, which is exactly why the empty card appeared over a trip that
+    //     had a full pack.
+    const reviewHtml = renderGearTab(archivedRecord, {
+      trip: {
+        id: 't10',
+        origin: 'Ciudad Real, ES',
+        review: {
+          gear: [
+            { name: 'Daypack 20-25 L', cat: 'Backpack', g: 450, used: true, worn: false },
+            { name: 'Sun Hoody', cat: 'Clothing', g: 180, used: true, worn: true },
+            { name: 'Puffy Jacket', cat: 'Clothing', g: 630, used: false, worn: false },
+          ],
+          deadWeightKg: 0.63,
+          hnp: { meals: [], servings: 0, consumed: 0, days: [] },
+        },
+      },
+      tab: 'gear',
+    });
+    t.assert(!/No gear list recorded/.test(reviewHtml),
+      'a finished trip with a review record no longer shows the empty gear card');
+    t.assert(/Daypack/.test(reviewHtml) && /Puffy Jacket/.test(reviewHtml),
+      '…the record\'s own rows are listed');
+    t.assert(/3 items/.test(reviewHtml),
+      '…and the chip counts the record, not the emptied checklist');
+    t.assert(/450 g/.test(rowFor(reviewHtml, 'Daypack 20-25 L')),
+      '…each row keeps the weight the pack resolved at finish');
+    t.assert(/jfd-gear-dw-tag/.test(rowFor(reviewHtml, 'Puffy Jacket')),
+      '…the unused row is the dead weight, from the record\'s own used flag');
+    t.assert(!/jfd-gear-dw-tag/.test(rowFor(reviewHtml, 'Sun Hoody')),
+      '…and a used row is not marked');
+    t.assert(/data-role="worn"/.test(rowFor(reviewHtml, 'Sun Hoody')),
+      '…while a worn row keeps its worn role, so it stays out of the packed weight');
+    t.assert(!/Live Only Item/.test(reviewHtml),
+      '…and today\'s checklist is never substituted for the record');
+
     // (c) The row's own VOCABULARY — the audit behind the user report: rows
     //     arrived as bare names with one lumped weight, in first-seen category
     //     order, and a worn item counted into the pack. These assertions read the

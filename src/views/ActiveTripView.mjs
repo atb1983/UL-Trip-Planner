@@ -1513,7 +1513,7 @@ var AT_HERO_TEMPLATE = `
            GPX Track (only when the trip has a loaded route) and a shareable
            Social Card image. Previously PDF "didn't work" because the card
            was the only affordance and GPX/Card were listed but never wired. -->
-      <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip" aria-haspopup="menu" aria-expanded="false">
+      <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" aria-label="Share and Export Trip" aria-haspopup="dialog">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📤</span>
@@ -1535,28 +1535,15 @@ var AT_HERO_TEMPLATE = `
         </div>
       </button>
 
-      <div class="at-wrap-export-popover" id="at-wrap-export-popover" role="menu" aria-label="Export trip data" hidden>
-        <button type="button" class="at-wrap-export-item" data-at-wrap-export="pdf" role="menuitem">
-          <span class="at-wrap-export-ico" aria-hidden="true">📄</span>
-          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.pdf">PDF Report</span>
-          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.pdfSub">Full summary · Print → Save as PDF</em>
-        </button>
-        <button type="button" class="at-wrap-export-item at-wrap-export-item-hidden" data-at-wrap-export="gpx" role="menuitem" id="at-wrap-export-gpx">
-          <span class="at-wrap-export-ico" aria-hidden="true">📍</span>
-          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.gpx">GPX Track</span>
-          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.gpxSub">Route waypoints for GPS / navigation</em>
-        </button>
-        <button type="button" class="at-wrap-export-item at-wrap-export-item-hidden" data-at-wrap-export="trail" role="menuitem" id="at-wrap-export-trail">
-          <span class="at-wrap-export-ico" aria-hidden="true">🥾</span>
-          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.trail">Recorded Track</span>
-          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.trailSub">Your recorded GPS breadcrumb as GPX</em>
-        </button>
-        <button type="button" class="at-wrap-export-item" data-at-wrap-export="card" role="menuitem">
-          <span class="at-wrap-export-ico" aria-hidden="true">🖼️</span>
-          <span class="at-wrap-export-txt" data-i18n="wrapHub.export.card">Social Card</span>
-          <em class="at-wrap-export-sub" data-i18n="wrapHub.export.cardSub">Shareable trip summary image</em>
-        </button>
-      </div>
+      <!-- The export options are a DIALOG, not a popover anchored inside the
+           card (user request: "Export Pack → should show the export pack in a
+           dialog"). The popover had three problems a dialog does not: it was
+           clipped by the hub's own stacking context on a narrow canvas, its
+           capability rows (GPX / Recorded Track) were decided at HYDRATE time
+           rather than when opened — so a route added later never appeared — and
+           it put a menu inside a card whose whole surface is already a button.
+           atOpenWrapExportDialog (ActiveTripView.mjs) builds the rows when the
+           dialog opens and mounts them in the shared modal. -->
     </div>
 
     <!-- Bottom Wrap Hub Footer (user request: the duplicate "View Full
@@ -7648,10 +7635,6 @@ function atShowSocialShareCard() {
 }
 
 var _atMoreDocHandler = null;
-// Wrap-hub export menu document listeners (outside-click + Esc), removed in
-// globalUnmountActiveTripView so a view switch never leaks them.
-var _atWrapExportDocHandler = null;
-var _atWrapExportEscHandler = null;
 var _atPluginToggledUnsub = null;
 var _atNotesListenerWired = false; // notes:changed listener registered once (see atHydrateBriefingNotes)
 function atWireHeaderMore(canvas) {
@@ -10043,7 +10026,6 @@ function atWireWrapHub(canvas) {
   // Report, GPX Track (route only), and a Social Card image. Previously the
   // card went straight to PDF and GPX/Card were listed but never wired.
   var exportCard = wrapHub.querySelector('#at-wrap-card-export');
-  var exportPopover = wrapHub.querySelector('#at-wrap-export-popover');
 
   // PDF Report — the SAME print-isolated summary PDF the Trip Details
   // drawer's Export PDF button produces (one way to present/export the
@@ -10203,65 +10185,28 @@ function atWireWrapHub(canvas) {
     }
   }
 
-  // ── Export menu open / close ──
-  function _closeWrapExportMenu() {
-    if (!exportPopover) return;
-    exportPopover.hidden = true;
-    if (exportCard) exportCard.setAttribute('aria-expanded', 'false');
-  }
-  function _openWrapExportMenu() {
-    if (!exportPopover) return;
-    exportPopover.hidden = false;
-    if (exportCard) exportCard.setAttribute('aria-expanded', 'true');
-    if (typeof exportPopover.querySelectorAll === 'function') {
-      var first = exportPopover.querySelector('[data-at-wrap-export]:not([style*="display: none"])');
-      if (first && typeof first.focus === 'function') { try { first.focus(); } catch (_) {} }
-    }
-  }
-  function _toggleWrapExportMenu(ev) {
-    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-    if (!exportPopover) return;
-    if (exportPopover.hidden) _openWrapExportMenu(); else _closeWrapExportMenu();
-  }
-
-  if (exportCard && exportPopover) {
-    exportCard.addEventListener('click', _toggleWrapExportMenu);
-    exportCard.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _toggleWrapExportMenu(ev); }
+  // ── Export DIALOG (one door, four builders) ──
+  // The options are mounted in the shared modal (atOpenWrapExportDialog), not a
+  // menu anchored inside the card: the hub's own stacking context clipped the
+  // popover on a narrow canvas, and the capability rows it held (GPX / Recorded
+  // Track) were decided at hydrate time, so a route added afterwards never
+  // appeared. The dialog builds them when it OPENS, and owns the focus trap and
+  // Escape handling the popover had to re-implement here.
+  var _wrapExportActions = {
+    pdf: _wrapExportPdf,
+    gpx: _wrapExportGpx,
+    trail: _wrapExportTrail,
+    card: _wrapExportCard
+  };
+  if (exportCard) {
+    // A real <button>: Enter/Space already dispatch click, so there is no
+    // keydown twin to double-fire the dialog.
+    exportCard.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      // No modal surface (headless / partial boot): PDF is the primary export,
+      // so the card still does the one thing it can rather than dead-ending.
+      if (!atOpenWrapExportDialog(_wrapExportActions)) _wrapExportPdf(ev);
     });
-    // Menu items dispatch their export action.
-    if (typeof exportPopover.querySelectorAll === 'function') {
-      var exportItems = exportPopover.querySelectorAll('[data-at-wrap-export]');
-      for (var ei = 0; ei < exportItems.length; ei++) {
-        (function (item) {
-          item.addEventListener('click', function (ev) {
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            _closeWrapExportMenu();
-            var kind = item.getAttribute('data-at-wrap-export');
-            if (kind === 'pdf') _wrapExportPdf(ev);
-            else if (kind === 'gpx') _wrapExportGpx();
-            else if (kind === 'trail') _wrapExportTrail();
-            else if (kind === 'card') _wrapExportCard();
-          });
-        })(exportItems[ei]);
-      }
-    }
-    // Outside click + Esc close (cleaned up in globalUnmountActiveTripView).
-    var _atWrapExportOutside = function (e) {
-      if (!exportPopover || exportPopover.hidden) return;
-      if (exportCard && exportCard.contains(e.target)) return;
-      if (exportPopover.contains(e.target)) return;
-      _closeWrapExportMenu();
-    };
-    var _atWrapExportEsc = function (e) {
-      if (e.key === 'Escape' && exportPopover && !exportPopover.hidden) _closeWrapExportMenu();
-    };
-    if (typeof document !== 'undefined' && document.addEventListener) {
-      document.addEventListener('click', _atWrapExportOutside);
-      document.addEventListener('keydown', _atWrapExportEsc);
-      _atWrapExportDocHandler = _atWrapExportOutside;
-      _atWrapExportEscHandler = _atWrapExportEsc;
-    }
   }
 
   // HNP card → open the Hydration & Nutrition panel (same surface the
@@ -13889,15 +13834,6 @@ function globalUnmountActiveTripView() {
     document.removeEventListener('click', _atMoreDocHandler);
     _atMoreDocHandler = null;
   }
-  // Remove the wrap-hub export menu document listeners (outside-click/Esc).
-  if (_atWrapExportDocHandler) {
-    document.removeEventListener('click', _atWrapExportDocHandler);
-    _atWrapExportDocHandler = null;
-  }
-  if (_atWrapExportEscHandler) {
-    document.removeEventListener('keydown', _atWrapExportEscHandler);
-    _atWrapExportEscHandler = null;
-  }
   // Unregister the plugin:toggled listener to avoid leaking across view transitions.
   if (_atPluginToggledUnsub) {
     try { _atPluginToggledUnsub(); } catch (_) {}
@@ -16715,6 +16651,85 @@ function atShowArchivedHnpReview(entry) {
   return true;
 }
 
+/**
+ * THE EXPORT DIALOG (user request: "Export Pack → should show the export pack
+ * in a dialog" — it used to expand a popover inside the card).
+ *
+ * One row per export the trip can actually produce, decided WHEN IT OPENS:
+ * PDF and the social card always, GPX only with a route, Recorded Track only
+ * with a breadcrumb. That is the whole capability rule — a row that exists is a
+ * row that works, so the dialog never lists an export with nothing in it.
+ *
+ * `actions` is the caller's handler map (the wrap hub passes its four
+ * builders). Each row closes the dialog first and then runs its builder, so the
+ * print dialog / download is not racing a modal teardown.
+ *
+ * Returns false when no modal surface exists, which is the caller's cue to fall
+ * back to the primary export instead of silently doing nothing.
+ */
+function atOpenWrapExportDialog(actions) {
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var handlers = (actions && typeof actions === 'object') ? actions : {};
+  function row(kind, ico, titleKey, titleFallback, subKey, subFallback) {
+    var title = _atT(titleKey, titleFallback);
+    return '<button type="button" class="at-wrap-export-item" data-at-wrap-export="' + kind + '"' +
+      ' aria-label="' + atFinishEsc(title) + '">' +
+      '<span class="at-wrap-export-ico" aria-hidden="true">' + ico + '</span>' +
+      '<span class="at-export-dialog-txt">' +
+        '<span class="at-wrap-export-txt">' + atFinishEsc(title) + '</span>' +
+        '<em class="at-wrap-export-sub">' + atFinishEsc(_atT(subKey, subFallback)) + '</em>' +
+      '</span>' +
+      '<span class="at-export-dialog-go" aria-hidden="true">\u203A</span>' +
+      '</button>';
+  }
+  var rows = '' +
+    row('pdf', '\uD83D\uDCC4', 'wrapHub.export.pdf', 'PDF Report',
+      'wrapHub.export.pdfSub', 'Full summary · Print → Save as PDF') +
+    (atWrapHasRoute()
+      ? row('gpx', '\uD83D\uDCCD', 'wrapHub.export.gpx', 'GPX Track',
+        'wrapHub.export.gpxSub', 'Route waypoints for GPS / navigation')
+      : '') +
+    (atRecordedTrailCount() > 0
+      ? row('trail', '\uD83E\uDD7E', 'wrapHub.export.trail', 'Recorded Track',
+        'wrapHub.export.trailSub', 'Your recorded GPS breadcrumb as GPX')
+      : '') +
+    row('card', '\uD83D\uDDBC\uFE0F', 'wrapHub.export.card', 'Social Card',
+      'wrapHub.export.cardSub', 'Shareable trip summary image');
+  var body = '<div class="at-export-dialog">' +
+    '<p class="at-export-dialog-lead">' +
+      atFinishEsc(_atT('wrapHub.export.dialogLead', 'Everything here exports the trip shown above — one file each.')) +
+    '</p>' +
+    '<div class="at-export-dialog-list" role="group" aria-label="' +
+      atFinishEsc(_atT('wrapHub.export.dialogListAria', 'Export formats')) + '">' + rows + '</div>' +
+    '<p class="at-export-dialog-note">' +
+      atFinishEsc(_atT('wrapHub.export.dialogNote', 'PDF opens your browser\u2019s print dialog — choose “Save as PDF”.')) +
+    '</p>' +
+    '</div>';
+  var overlay = window.globalShowSharedModal({
+    id: 'at-export-dialog',
+    icon: '\uD83D\uDCE4',
+    title: _atT('wrapHub.export.dialogTitle', 'Export this trip'),
+    bodyHtml: body
+  });
+  if (overlay && typeof overlay.querySelectorAll === 'function') {
+    var btns = overlay.querySelectorAll('[data-at-wrap-export]');
+    for (var i = 0; i < btns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var kind = btn.getAttribute('data-at-wrap-export');
+          try {
+            if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-export-dialog');
+          } catch (_) { /* already gone */ }
+          var fn = handlers[kind];
+          if (typeof fn === 'function') { try { fn(ev); } catch (_) {} }
+        });
+      })(btns[i]);
+    }
+  }
+  return true;
+}
+
 function atArchivedDeadWeightAudit() {
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_active_trip_dead_weight_audit');
@@ -17612,6 +17627,10 @@ if (typeof window !== 'undefined') {
   window.atPredepChecksPrefOpen = atPredepChecksPrefOpen;
   window.atHydrateWrapHub = atHydrateWrapHub;
   window.atWireWrapHub = atWireWrapHub;
+  // The wrap hub's Share & Export dialog: the card's ONE door to PDF / GPX /
+  // Recorded Track / Social Card. Exposed so the surface is drivable in tests
+  // (and so a future entry point opens the SAME list instead of a copy).
+  window.atOpenWrapExportDialog = atOpenWrapExportDialog;
   // Finished-trip "Trip Details" opener (user request): the wrap-up View
   // Full Summary CTA + the Active Trip panel's Open Trip Summary shortcut.
   window.atOpenWrapSummaryDetails = atOpenWrapSummaryDetails;

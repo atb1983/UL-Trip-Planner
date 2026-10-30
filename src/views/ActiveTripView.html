@@ -6835,7 +6835,7 @@
     flex-direction: column;
     gap: 10px;
     margin-top: 10px;
-    position: relative; /* anchors the export popover under the export card */
+    position: relative; /* anchors the hub's own decorations, not a popover */
     animation: atWrapFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
   /* The wrap hub is a flex container, so the UA default [hidden]{display:none}
@@ -6845,20 +6845,45 @@
   .at-wrap-hub[hidden] {
     display: none;
   }
-  /* Share & Export menu (user request 2026-09): PDF / GPX / Social Card.
-     Positioned under the export card; each row carries an icon, a title,
-     and a muted hint so the user knows what each export produces. */
-  .at-wrap-export-popover {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 60;
-    min-width: 300px;
+  /* Share & Export DIALOG (user request: the card's CTA opens the export pack
+     in a dialog instead of expanding a popover inside the card). The shared
+     modal supplies the surface, focus trap, Escape and scroll behaviour; this
+     block owns only the list's own rhythm. */
+  .at-export-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .at-export-dialog-lead,
+  .at-export-dialog-note {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-export-dialog-note {
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-export-dialog-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     padding: 6px;
     background: var(--surface-2, #0f1624);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 11px;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+  }
+  .at-export-dialog-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .at-export-dialog-go {
+    flex: 0 0 auto;
+    font-size: 14px;
+    color: var(--text-tertiary, #64748b);
   }
   .at-wrap-export-item {
     display: flex;
