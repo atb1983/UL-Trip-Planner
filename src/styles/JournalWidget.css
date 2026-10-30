@@ -2366,10 +2366,48 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 .drawer-hero-text h4 {
   font-family: var(--font-display, "Sora", sans-serif);
-  font-size: 13.5px;
+  /* The title is the one thing on this card that must read at a glance, so it
+     is sized to the card, not to the meta chips: it used to sit at 13.5px, the
+     same weight as the date line beside it, and a long trip name then wrapped
+     into the pills. Two lines maximum, with the ellipsis doing the rest. */
+  font-size: clamp(15px, 2.6vw, 19px);
   font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.2px;
   color: #fff;
   margin: 0;
+  max-width: 26ch;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6), 0 1px 2px rgba(0, 0, 0, 0.5);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The hero's own column: name, kicker, dates and pills stacked with one rhythm
+   instead of each line deciding its own spacing. */
+.jfd-hero-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* The "Day 1 · Read-Only Summary" line is a LABEL, not a fact, so it stops
+   being one more dark chip in a row of three: it reads as a quiet kicker above
+   the name's baseline (and loses the chip chrome the `p` rule below gives it). */
+.drawer-hero-text .jfd-hero-kicker {
+  background: none;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 
 /* Hero meta lines over the photo: plain cyan text was hard to read on
