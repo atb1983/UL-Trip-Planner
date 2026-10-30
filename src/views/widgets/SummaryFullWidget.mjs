@@ -1243,6 +1243,29 @@ function _sfwTripKm(rec, fallback) {
       });
     }
 
+    // ── The trip's food & water sheet ──────────────────────────────────────
+    // The summary is where a trip is reviewed, so the sharable report's door
+    // lives here. The RENDERER is not duplicated: `window.hnpPrintTripReport`
+    // is the hydration panel's one implementation (meals + recipes, the pack's
+    // verdict, the shopping split and every logged day), so the two surfaces
+    // can never print two different trips.
+    if (typeof document !== 'undefined' && document.createElement
+      && typeof window.hnpPrintTripReport === 'function'
+      && !panel.querySelector('#sf-print-sheet')) {
+      var sheetCard = document.createElement('div');
+      sheetCard.className = 'sf-card';
+      sheetCard.innerHTML = '<button type="button" class="panel-open-full-btn" id="sf-print-sheet">' +
+        '<span aria-hidden="true">🖨️</span> ' +
+        _esc(_t('widget.tripStats.printSheet', 'Print food & water sheet')) + '</button>';
+      panel.appendChild(sheetCard);
+      var sheetBtn = sheetCard.querySelector('#sf-print-sheet');
+      if (sheetBtn) {
+        sheetBtn.addEventListener('click', function () {
+          try { window.hnpPrintTripReport(); } catch (_) { /* the panel reports its own failures */ }
+        });
+      }
+    }
+
     _wireGearCard(panel);
     _bindUsedStateLiveSync(slotEl, gearList);
   }

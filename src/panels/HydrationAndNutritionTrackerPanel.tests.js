@@ -892,6 +892,10 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
       + (body.match(/hnp-hero-stats-label[^]{0,80}/) || ['none'])[0] + ')');
   t.assert(typeof slot.__hnpCleanup === 'function', 'and the panel leaves a cleanup seam');
   t.assert(win.HydrationAndNutritionTrackerPanel === api, 'mount and getContent come from the same published panel');
+  // The SHAREABLE export: the Trip Summary prints this panel's sheet rather
+  // than a second renderer, so the global is part of the panel's contract.
+  t.assert(typeof win.hnpPrintTripReport === 'function',
+    'and the shareable trip sheet is published for the Trip Summary');
   // Which surface it opens on is the CALLER'S decision (AGENTS.md §4.4): the
   // dashboard rail mounts it in the right column like the Gear Closet, and the
   // Active Trip's `globalShowPanel` branch passes `{ fullscreen: true }` for the
