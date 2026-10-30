@@ -777,6 +777,28 @@
   gap: 7px;
 }
 
+/* The CTA is a REAL button (the card itself is no longer role="button"), so it
+   needs the chrome reset — a control that keeps the span's look. Scoped to the
+   class, not the element: an unscoped `button` rule would repaint every button
+   inside the panel. */
+button.hist-card-cta {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+button.hist-card-cta:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    TABLE VIEW
    ═══════════════════════════════════════════════════════════════════ */

@@ -9088,7 +9088,12 @@ async function runTests() {
 
     t.assert(/openSubPanel\('journal', \{[^}]*title: S && S\.t \? S\.t\('widget\.trip\.detailsTitle', 'Trip Details'\)/.test(panelSrc),
       'trip details open via openSubPanel(journal) with the translated title so the history panel stays mounted');
-    t.assert(/props: \{ mode: 'summary', readOnly: true, trip: tripObj \}/.test(panelSrc),
+    // The props are built once and passed on, because a per-trip review door
+    // adds a `tab` to them (the pack / water & food doors open the sub-panel on
+    // that tab). The contract asserted here is unchanged: the canonical summary
+    // props, with THIS trip.
+    t.assert(/var props = \{ mode: 'summary', readOnly: true, trip: tripObj \};/.test(panelSrc)
+      && /props: props/.test(panelSrc),
       'the sub-panel mounts the canonical journal summary with the trip object');
     const ospIdx = panelSrc.indexOf("openSubPanel('journal'");
     const mpIdx = panelSrc.indexOf("insp.mountPanel('journal'");

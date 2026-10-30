@@ -674,7 +674,15 @@ function _historyPanelBuildBodyHtml(props, trips) {
          + '<span class="hist-card-cover-emoji" aria-hidden="true">' + rf.emoji + '</span>';
      }
 
-     var cardHtml = '<div class="hist-card trip-item-clickable' + (hasPhoto ? ' hist-card--has-photo' : '') + '" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" data-year-month="' + _escH(ymKey) + '"' + (actsEnabled ? ' data-activity="' + _escH(String(rf.activity || '').trim().toLowerCase()) + '"' : '') + ' role="button" tabindex="0" aria-label="' + _escH(S.t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', rf.name)) + '">'
+     /* THE CARD IS NOT A BUTTON ANY MORE (a11y). It carried `role="button"`,
+        `tabindex` and its accessible name while also holding the review doors —
+        and interactive content nested inside a button role is invalid: screen
+        readers announce the card and swallow the doors inside it. The CARD stays
+        the mouse target (`.trip-item-clickable` is what wireCardClicks binds), and
+        the keyboard/AT path is the real "View details" button in the footer,
+        which is where a control that opens the trip belongs. The compact preview
+        cards keep their role: they contain no nested control. */
+     var cardHtml = '<div class="hist-card trip-item-clickable' + (hasPhoto ? ' hist-card--has-photo' : '') + '" data-idx="' + j + '" data-trip-idx="' + j + '" data-year="' + _escH(String(yrVal)) + '" data-year-month="' + _escH(ymKey) + '"' + (actsEnabled ? ' data-activity="' + _escH(String(rf.activity || '').trim().toLowerCase()) + '"' : '') + '>'
        +   '<div class="hist-card-cover' + (hasPhoto ? ' has-photo' : '') + '"' + coverStyle + '>'
        +     '<div class="hist-card-cover-shade"></div>'
        +     stageContent
@@ -692,7 +700,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
        +   '</div>'
        +   '<div class="hist-card-tiles">' + tiles + '</div>'
        +   '<div class="hist-card-footer">'
-        +     '<span class="hist-card-cta">' + S.t('panel.history.viewDetails', 'View details →') + '</span>'
+        +     '<button type="button" class="hist-card-cta" data-trip-open="1" data-trip-idx="' + j + '" aria-label="' + _escH(S.t('widget.trip.viewDetails', 'View details for {name}').replace('{name}', rf.name)) + '">' + S.t('panel.history.viewDetails', 'View details →') + '</button>'
        +     _histReviewDoors(trips[j], j)
        +   '</div>'
        + '</div>';
@@ -870,13 +878,17 @@ function historyPanelMount(slotEl, props) {
      would die with the nodes it was bound to. */
   if (typeof slotEl.addEventListener === 'function') {
     slotEl.addEventListener('click', function (e) {
-      var door = e.target && e.target.closest ? e.target.closest('[data-trip-detail-tab]') : null;
+      // Two controls, one handler: the review DOORS (which name a tab) and the
+      // card's own "View details" button (which opens the default tab). Both are
+      // real buttons in this panel, both carry the trip's index.
+      var door = e.target && e.target.closest
+        ? e.target.closest('[data-trip-detail-tab], [data-trip-open]') : null;
       if (!door) return;
       if (typeof e.preventDefault === 'function') e.preventDefault();
       if (typeof e.stopPropagation === 'function') e.stopPropagation();
       var di = parseInt(door.getAttribute('data-trip-idx'), 10);
       if (isNaN(di) || !allTrips[di]) return;
-      _openTripDetailSubpanel(allTrips[di], door.getAttribute('data-trip-detail-tab'));
+      _openTripDetailSubpanel(allTrips[di], door.getAttribute('data-trip-detail-tab') || undefined);
     });
   }
 
