@@ -3028,6 +3028,21 @@ const run = async () => {
       'their layer rides a plane in FRONT of the loose front panel, so no chip can cover them');
     ok(!/\.glmpack\[data-mode="both"\][^{]*\.glmpack-attfig\{[^}]*display:none/.test(SRC),
       'and `Both` no longer has to hide them');
+    /* INSIDE THE BAG, NOT BESIDE IT (user report 2026-10: the lid and side
+       elements "look all in boxes outside the backpack"). Every cluster now
+       grows INTO the silhouette — down into the lid / front panel / pocket, up
+       onto the belt — so none of them hangs off the pack's own edge. This is
+       the assertion the old outboard anchors (`up`, `left`, `right`) fail. */
+    const attEdges = (packHtml.match(/class="glmpack-attfig-cl" data-att="[a-z]+" data-edge="([a-z]+)"/g) || [])
+      .map((s) => /data-edge="([a-z]+)"/.exec(s)[1]);
+    ok(attEdges.length === 5, 'all five anchors state the direction their items grow (' + attEdges.length + ')');
+    ok(attEdges.every((e) => e === 'down' || e === 'up'),
+      'and every one grows inside the silhouette, never out of a side (' + attEdges.join('/') + ')');
+    const attPos = (packHtml.match(/class="glmpack-attfig-cl"[^>]*style="left:\d+%;top:\d+%/g) || []);
+    ok(attPos.length === 5, 'each is placed on its own part of the bag (' + attPos.length + ')');
+    ok(/data-att="side" data-edge="down" style="left:20%;top:52%/.test(packHtml)
+      && /data-att="side" data-edge="down" style="left:80%;top:52%/.test(packHtml),
+      'the two side pockets mirror about the middle, over the pockets the shell draws');
     const zkey = (zone) => new RegExp('class="[^"]*glmpack-att-head[^"]*"[^>]*data-zone="' + zone + '"').exec(packHtml) || [];
     ['lid', 'belt', 'side', 'outside'].forEach((z) => {
       ok(zkey(z).length > 0, 'the `' + z + '` zone is drawn on the bag (' + z + ')');
