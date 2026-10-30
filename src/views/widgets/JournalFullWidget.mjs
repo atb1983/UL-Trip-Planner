@@ -770,6 +770,21 @@ function _jfScoreProps(mp, trip) {
 // than to a blank card.
 function _jfTripScore(mp) {
   mp = mp || {};
+  // The FULL engine first (weather + route pacing + night safety + headlamp +
+  // hydration + seasonal + pitch + pack weight). `atComputeWeatherScore` answers
+  // the weather question only, so a trip whose real deductions were darkness, a
+  // missing headlamp and tick season came back 100 from it while the score
+  // widget beside it read 77 (user report: "the score is 77" — Trip Insight
+  // still read 100/100). An engine that states `score: null` (no captured
+  // forecast) is believed, not overruled by a weather-only guess.
+  try {
+    if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
+      var full = window.atComputeTripScore(mp);
+      if (typeof full === 'number' && isFinite(full)) return Math.max(0, Math.min(100, Math.round(full)));
+      if (full && typeof full.score === 'number' && isFinite(full.score)) return Math.max(0, Math.min(100, Math.round(full.score)));
+      if (full && typeof full === 'object') return null;
+    }
+  } catch (_) { /* no engine (HistoryPanel before Active Trip boots) — keep going */ }
   try {
     if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.weatherScore === 'function') {
       return window.TripRecord.weatherScore(mp);
@@ -861,7 +876,8 @@ function _jfResolveScore(trip, mp) {
     if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.resolve === 'function') {
       var r = window.TripRecord.resolve(trip, {
         missionParams: mp,
-        weatherScoreFn: (typeof window.atComputeWeatherScore === 'function') ? window.atComputeWeatherScore : null
+        weatherScoreFn: (typeof window.atComputeWeatherScore === 'function') ? window.atComputeWeatherScore : null,
+        tripScoreFn: (typeof window.atComputeTripScore === 'function') ? window.atComputeTripScore : null
       });
       if (r && r.score != null) return r.score;
       // A record-less, forecast-less trip is honestly unscored: say so rather
@@ -2442,6 +2458,16 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     if (startDisplay && endDisplay && endDisplay !== startDisplay) dl = startDisplay + ' → ' + endDisplay;
     tripDateLine = '<p class="jfd-hero-date">📅 ' + _esc(dl) + '</p>';
   }
+  // The trip's DESCRIPTION (user report: the Trip Details hero showed the name,
+  // the dates and the pills but never the story the user wrote). The archived
+  // entry carries it as `desc`/`description` (atComposeArchiveEntry copies the
+  // journal's `tripDesc`), the plan snapshot as `desc`.
+  var tripDescRaw = (trip && (trip.desc || trip.description))
+    || mp.desc || mp.description || state.tripDesc || '';
+  tripDescRaw = String(tripDescRaw || '').trim();
+  var tripDescHtml = tripDescRaw
+    ? '<p class="jfd-hero-desc">' + _esc(tripDescRaw) + '</p>'
+    : '';
   // The hero badge states the same number the insight card does, from the same
   // record first: a recorded score outranks a derivation here too, or the badge
   // and the card could disagree about one trip.
@@ -2596,6 +2622,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
             '<h4>' + _esc(tripName) + '</h4>' +
             '<p class="jfd-hero-kicker">' + _esc(_jfDayLabel(activeDayKey, dayKeysZeroBased)) + ' · Read-Only Summary</p>' +
             tripDateLine +
+            tripDescHtml +
             heroPillsRow +
           '</div>' +
           '<div class="drawer-hero-badges">' +

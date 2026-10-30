@@ -1087,6 +1087,87 @@ async function runTests() {
     t.assert(html.indexOf('Isolated storms') === -1, 'med-severity advisory is not shown as serious');
   });
 
+  await tester.group('trip details: the score comes from the FULL engine, and a stale total loses to its own rows', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // index-shell loads `js/trip-record.mjs`; load it here so the sandbox uses
+    // the same bridge the app does rather than the bootstrap fallback.
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../../js/trip-record.mjs'), 'utf8'), sb);
+    // The reported trip: base 100, with real deductions for darkness, a missing
+    // headlamp and tick season. The archive stored 100; the widget read 77.
+    const rows = [
+      { icon: '🌙', label: 'Night safety', val: 8, pct: 40 },
+      { icon: '🔦', label: 'No headlamp', val: 10, pct: 50 },
+      { icon: '🕷️', label: 'Tick season', val: 5, pct: 25 },
+    ];
+    const trip = {
+      name: 'Ciudad Real Loop',
+      missionParams: { origin: 'Ciudad Real' },
+      weather: { current: { condition: 'Clear', temp: 21, wind: 4, rain: 0 } },
+      score: 100,
+      deductions: rows,
+      days: { D1: {} },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'briefing' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('77/100') !== -1, 'Trip Insight states the number the rows reproduce');
+    t.assert(html.indexOf('100/100') === -1, 'the stale stored total is not shown anywhere');
+    t.assert(html.indexOf('🎯 77</span>') !== -1, 'the hero badge agrees with the card');
+
+    // No record at all: the FULL engine answers (it knows darkness and gear),
+    // where the weather half would have said 100.
+    sb.window.atComputeTripScore = function () {
+      return { score: 77, deductions: rows };
+    };
+    const trip2 = {
+      name: 'Ciudad Real Loop',
+      missionParams: { origin: 'Ciudad Real' },
+      weather: { current: { condition: 'Clear', temp: 21, wind: 4, rain: 0 } },
+      days: { D1: {} },
+    };
+    const slot2 = buildMockSlot();
+    sb.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip: trip2, tab: 'briefing' });
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('77/100') !== -1, 'an unrecorded trip reads the full engine, not the weather half');
+    t.assert(html2.indexOf('100/100') === -1, 'the weather-only 100 is never painted');
+  });
+
+  await tester.group('trip details: the trip description reaches the hero', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const trip = {
+      name: 'Sierra Loop',
+      desc: 'Two easy days along the ridge with a night at the tarn.',
+      missionParams: { origin: 'Granada' },
+      days: { D1: {} },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('jfd-hero-desc') !== -1, 'the hero has a description line');
+    t.assert(html.indexOf('night at the tarn') !== -1, 'and it carries the trip description');
+
+    // A description stored on the plan snapshot is read too.
+    const trip2 = {
+      name: 'Sierra Loop',
+      missionParams: { origin: 'Granada', description: 'Ridge traverse via the tarn.' },
+      days: { D1: {} },
+    };
+    const slot2 = buildMockSlot();
+    sb.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip: trip2, tab: 'journal' });
+    t.assert(slot2._innerHTML.indexOf('Ridge traverse via the tarn') !== -1,
+      'missionParams.description is a description source');
+
+    // Absent → no empty line, and nothing fabricated.
+    const slot3 = buildMockSlot();
+    sb.window.mountJournalFull(slot3, {
+      mode: 'summary', readOnly: true, trip: { name: 'Plain', missionParams: {}, days: { D1: {} } }, tab: 'journal',
+    });
+    t.assert(slot3._innerHTML.indexOf('jfd-hero-desc') === -1,
+      'no description → no empty line');
+  });
+
   await tester.group('trip details: past hazards render when archived (never fabricated)', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);

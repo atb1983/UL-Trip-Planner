@@ -162,6 +162,50 @@ group('hazards: archived advisories win, and only HIGH is serious', (t) => {
   t.assertEq(TR.hazards(null, undefined).all.length, 0, 'no trip → an empty list');
 });
 
+// ── 7. A record cannot disagree with its own itemized rows ──────────────────
+group('recordedScore: itemized deductions outrank a stale stored total', (t) => {
+  const TR = loadTripRecord({});
+  const rows = [
+    { icon: 'X', label: 'Night safety', val: 8 },
+    { icon: 'X', label: 'No headlamp', val: 10 },
+    { icon: 'X', label: 'Tick season', val: 5 },
+  ];
+  // The measured shape: base 100 stored next to rows summing to 23, so the
+  // summary said 100/100 while the score widget read 77.
+  t.assertEq(TR.deductionTotal(rows), 23, 'the rows total 23');
+  t.assertEq(TR.recordedScore({ score: 100, deductions: rows }), 77,
+    'a stored 100 its own rows cannot reproduce is overruled by the rows');
+  // A total BELOW the rows is legitimate (pitch blend / pack penalty move it
+  // without adding a row), so that direction is never overruled.
+  t.assertEq(TR.recordedScore({ score: 71, deductions: rows }), 71,
+    'a stored number lower than the rows is kept');
+  t.assertEq(TR.recordedScore({ deductions: rows }), 77,
+    'rows alone answer when no total was stored');
+  t.assertEq(TR.recordedScore({ score: 100, deductions: [] }), 100,
+    'no rows to reproduce - the stored number stands');
+  t.assertEq(TR.recordedScore({ score: 100, deductions: [{ label: 'x', val: 0 }] }), 100,
+    'zero-valued rows are not evidence');
+});
+
+// ── 8. The FULL engine answers, not the weather half ────────────────────────
+group('tripScore: the engine the widget renders is the one every surface asks', (t) => {
+  const TR = loadTripRecord({});
+  const engine = () => ({ score: 77, deductions: [{ val: 8 }, { val: 10 }, { val: 5 }] });
+  t.assertEq(TR.tripScore({ weather: { current: { temp: 20 } } }, { tripScoreFn: engine }), 77,
+    'the full engine number is used');
+  t.assertEq(TR.tripScore({ weather: { current: { temp: 20 } } }, { tripScoreFn: () => ({ score: null }) }),
+    null, 'a null engine answer is not replaced by a weather-only guess');
+  const fell = TR.tripScore({ intensity: 'mod', weather: { current: { temp: 39, wind: 0, rain: 0 } } });
+  t.assert(fell != null && fell < 82, 'the weather derivation stands in without an engine (got ' + fell + ')');
+  const r = TR.resolve({ missionParams: { weather: { current: { temp: 20 } } } },
+    { tripScoreFn: engine, weatherScoreFn: () => 100 });
+  t.assertEq(r.score, 77, 'resolve() derives through the full engine');
+  t.assertEq(r.source, 'derived', 'and still labels it a derivation');
+  const rec = TR.resolve({ score: 64, missionParams: { weather: { current: { temp: 20 } } } },
+    { tripScoreFn: engine });
+  t.assertEq(rec.score, 64, 'the record still wins over the engine');
+});
+
 // ── Report ───────────────────────────────────────────────────────────────────
 if (failures.length) {
   console.error('\n' + failures.length + ' failure(s):');
