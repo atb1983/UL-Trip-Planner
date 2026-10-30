@@ -3605,6 +3605,9 @@ tester.group('duplicate keeps the Spanish side and the meal metadata', (t) => {
 tester.group('meals export AS CSV only, and that file imports back', (t) => {
   const meals = [Object.assign({}, USER_MEAL, {
     tags: ['quick'], temps: ['cold'],
+    // A NOTE the round trip must keep: the export writes the meal's own note
+    // plus its guidance, and the importer reads it back.
+    notes: 'Pack the spices separately',
     en: { name: 'My curry', desc: 'One pot, no fuss', ingredients: ['Rice', 'Curry paste'], steps: ['Boil rice'] },
     es: { name: 'Mi curry', desc: 'Una olla, sin l\u00edos', ingredients: ['Arroz'], steps: ['Hervir'] },
   })];
@@ -3685,10 +3688,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
   t.assert(files.length === 1 && files[0].name === 'my-meals.csv',
     'Export writes a CSV file, whatever the library holds');
   t.assert(String(files.__lastType).indexOf('text/csv') === 0, 'and declares text/csv, so a sheet opens it');
-  t.assert(exported.split('\r\n')[0] === 'name,name_es,slot,kind,kcal,grams,portions,icon,desc,desc_es,temps,tags,ingredients,steps',
-    'the header is the column contract the importer reads');
+  t.assert(exported.split('\r\n')[0] === 'name,name_es,slot,kind,kcal,grams,portions,icon,desc,desc_es,temps,tags,ingredients,steps,notes',
+    'the header is the column contract the importer reads (notes appended last)');
   t.assert(exported.indexOf('My curry') !== -1 && exported.indexOf('Mi curry') !== -1,
     'both languages travel');
+  t.assert(exported.indexOf('Pack the spices separately') !== -1,
+    'and the notes ride in their own appended column');
 
   // THE ROUND TRIP: the file the export just wrote goes back through the same
   // file input the button opens. This is the whole reason the columns carry the
@@ -3707,6 +3712,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     'the traits (tags, storage temperatures) survive too');
   t.assert(back && back.en.ingredients.length === 2 && back.en.steps[0] === 'Boil rice',
     'and the recipe cells are split back into lines');
+  t.assert(back && back.notes === 'Pack the spices separately',
+    'and the notes survive the round trip too (got ' + JSON.stringify(back && back.notes) + ')');
 
   // A hand-written sheet still works: the columns are matched by name, so a
   // foreign CSV that only has the required ones imports without the extras.

@@ -635,8 +635,14 @@
    * `_csvLines` splits, so an ingredient list stays one cell.
    */
   function _mealsCsv(meals) {
+    // `notes` is APPENDED, never inserted: importers read this file by header
+    // name, and a column added at the end keeps every existing index stable for
+    // anything that does not. It carries the meal's own note plus its prep and
+    // clean-up guidance — the "any notes" half of "print and export the recipe,
+    // and any notes" (user request). Newlines are folded to the ` | ` list
+    // separator the other cells use, so the CSV stays one row per meal.
     var cols = ['name', 'name_es', 'slot', 'kind', 'kcal', 'grams', 'portions', 'icon',
-      'desc', 'desc_es', 'temps', 'tags', 'ingredients', 'steps'];
+      'desc', 'desc_es', 'temps', 'tags', 'ingredients', 'steps', 'notes'];
     var cell = function (v) {
       var s = String(v == null ? '' : v);
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -663,6 +669,8 @@
         strs(m.tags),
         strs(en.ingredients),
         strs(en.steps),
+        String(_mealNotes(m) || '').split(/\r?\n/).map(function (s) { return s.trim(); })
+          .filter(Boolean).join(' | '),
       ].map(cell).join(','));
     }
     return lines.join('\r\n') + '\r\n';
@@ -7924,6 +7932,9 @@ function _packOpenHtml() {
     var iIcon = col('icon', 'icono');
     var iIng = col('ingredients', 'ingredientes');
     var iSteps = col('steps', 'method', 'pasos');
+    // Notes are the LAST column the export appends; a hand-written sheet that
+    // leaves them out still imports (the column simply is not there).
+    var iNotes = col('notes', 'notas', 'note', 'nota');
     if (iName === -1) return [];
     var out = [];
     for (var i = 1; i < rows.length && out.length < 200; i++) {
@@ -7948,6 +7959,8 @@ function _packOpenHtml() {
           steps: iSteps === -1 ? [] : _csvLines(r[iSteps]),
         },
       };
+      var notesText = iNotes === -1 ? '' : String(r[iNotes] || '').trim();
+      if (notesText) payload.notes = notesText;
       var nameEs = iNameEs === -1 ? '' : String(r[iNameEs] || '').trim();
       var descEs = iDescEs === -1 ? '' : String(r[iDescEs] || '').trim();
       if (nameEs || descEs) payload.es = { name: nameEs, desc: descEs };
