@@ -392,22 +392,33 @@ function _historyPanelReadTrips() {
   return trips;
 }
 
-function _openTripDetailSubpanel(tripObj) {
+/**
+ * Open ONE archived trip's details.
+ *
+ * `tab` is how a per-trip door lands on the record it names: Trip Details is
+ * one surface with four tabs, and its `gear` / `hnp` tabs read the entry's own
+ * finish record (`trip.review`). Passing the tab means the Pack button opens
+ * THIS trip's pack rather than the Briefing tab the user would then have to
+ * find. No tab = the surface's default, i.e. every existing caller unchanged.
+ */
+function _openTripDetailSubpanel(tripObj, tab) {
   if (!tripObj || typeof window === 'undefined') return;
+  var props = { mode: 'summary', readOnly: true, trip: tripObj };
+  if (tab === 'gear' || tab === 'hnp') props.tab = tab;
   var insp = window.globalRightInspector;
   if (insp && typeof insp.openSubPanel === 'function') {
     try {
       var opened = insp.openSubPanel('journal', {
         title: S && S.t ? S.t('widget.trip.detailsTitle', 'Trip Details') : 'Trip Details',
         icon: '📓',
-        props: { mode: 'summary', readOnly: true, trip: tripObj }
+        props: props
       });
       if (opened) return;
     } catch (_) {}
   }
   if (insp && typeof insp.mountPanel === 'function') {
     try {
-      insp.mountPanel('journal', { mode: 'summary', readOnly: true, trip: tripObj });
+      insp.mountPanel('journal', props);
       return;
     } catch (_) {}
   }
@@ -416,6 +427,39 @@ function _openTripDetailSubpanel(tripObj) {
     return;
   }
   console.warn('[HistoryPanel] Shared trip-detail view unavailable');
+}
+
+/**
+ * THE PER-TRIP REVIEW DOORS (user request: "give Trip History a per-trip pack
+ * and HNP review door so older trips can show their own record").
+ *
+ * The record lives ON the entry (`entry.review`, written at finish), so a row
+ * can say whether this trip has one before anything is opened — and a trip that
+ * does NOT has no door at all. That is deliberate: a button that opens an empty
+ * card teaches the user the feature is broken, while its absence says honestly
+ * that this trip was finished before the record existed.
+ *
+ * Each door routes into Trip Details' own `gear` / `hnp` tab for THAT entry, so
+ * the review is the same surface the wrap-up uses — not a second renderer of the
+ * pack that could disagree with it.
+ */
+function _histReviewDoors(trip, idx) {
+  var rev = (trip && trip.review && typeof trip.review === 'object') ? trip.review : null;
+  if (!rev) return '';
+  var hasGear = Array.isArray(rev.gear) && rev.gear.length > 0;
+  var hnp = rev.hnp && typeof rev.hnp === 'object' ? rev.hnp : null;
+  var hasHnp = !!(hnp && ((Array.isArray(hnp.meals) && hnp.meals.length) || (Array.isArray(hnp.days) && hnp.days.length) || (Number(hnp.consumed) || 0) > 0));
+  if (!hasGear && !hasHnp) return '';
+  var out = '';
+  if (hasGear) {
+    out += '<button type="button" class="btn hist-door-btn" data-trip-detail-tab="gear" data-trip-idx="' + idx + '">'
+      + '🎒 ' + (S && S.t ? S.t('panel.history.packDoor', 'Pack') : 'Pack') + '</button>';
+  }
+  if (hasHnp) {
+    out += '<button type="button" class="btn hist-door-btn" data-trip-detail-tab="hnp" data-trip-idx="' + idx + '">'
+      + '💧 ' + (S && S.t ? S.t('panel.history.hnpDoor', 'Water & food') : 'Water & food') + '</button>';
+  }
+  return '<span class="hist-doors">' + out + '</span>';
 }
 
 /** Build the panel body HTML string. */
@@ -649,6 +693,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
        +   '<div class="hist-card-tiles">' + tiles + '</div>'
        +   '<div class="hist-card-footer">'
         +     '<span class="hist-card-cta">' + S.t('panel.history.viewDetails', 'View details →') + '</span>'
+       +     _histReviewDoors(trips[j], j)
        +   '</div>'
        + '</div>';
      if (!byYearMonth[ymKey]) byYearMonth[ymKey] = [];
@@ -701,7 +746,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
       + '<td class="hist-td-name">' + _escH(tr.name) + '</td>'
       + '<td class="hist-td-sub">' + _escH(tr.sub) + '</td>'
       + '<td class="hist-td-stats">' + _escH(tr.stats) + '</td>'
-        + '<td class="hist-td-action"><button type="button" class="btn" data-trip-idx="' + tRows[k].idx + '">' + S.t('panel.history.inspect', 'Inspect') + '</button></td>'
+        + '<td class="hist-td-action"><button type="button" class="btn" data-trip-idx="' + tRows[k].idx + '">' + S.t('panel.history.inspect', 'Inspect') + '</button>' + _histReviewDoors(tRows[k].trip, tRows[k].idx) + '</td>'
       + '</tr>';
   }
   html += '</tbody></table></div>';
@@ -805,13 +850,33 @@ function historyPanelMount(slotEl, props) {
   var histTableWrap = slotEl.querySelector('#hist-view-table-container');
   if (histTableWrap && typeof histTableWrap.addEventListener === 'function') {
     histTableWrap.addEventListener('click', function (e) {
-      var t = e && e.target;
-      var b = t && t.tagName === 'BUTTON' ? t : (t && t.closest ? t.closest('button') : null);
+      var t = e && e.target;      var b = t && t.tagName === 'BUTTON' ? t : (t && t.closest ? t.closest('button') : null);
+
       if (!b) return;
+      /* The review doors are buttons in this cell too, and each names a TAB. Left
+         to this handler they would open the same trip on the default tab, so the
+         user would tap "Pack" and land on the briefing. They are the delegated
+         handler's below. */
+      if (b.hasAttribute && b.hasAttribute('data-trip-detail-tab')) return;
       var bidx = parseInt(b.getAttribute && b.getAttribute('data-trip-idx'), 10);
       if (!isNaN(bidx) && allTrips[bidx]) {
         _openTripDetailSubpanel(allTrips[bidx]);
       }
+    });
+  }
+
+  /* Per-trip review doors: one delegated listener on the panel, because the
+     list is rebuilt on every sort/filter/view change and a per-button listener
+     would die with the nodes it was bound to. */
+  if (typeof slotEl.addEventListener === 'function') {
+    slotEl.addEventListener('click', function (e) {
+      var door = e.target && e.target.closest ? e.target.closest('[data-trip-detail-tab]') : null;
+      if (!door) return;
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      var di = parseInt(door.getAttribute('data-trip-idx'), 10);
+      if (isNaN(di) || !allTrips[di]) return;
+      _openTripDetailSubpanel(allTrips[di], door.getAttribute('data-trip-detail-tab'));
     });
   }
 
