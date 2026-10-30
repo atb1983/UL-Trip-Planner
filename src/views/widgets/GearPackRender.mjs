@@ -334,6 +334,14 @@ function _tierWord(which) {
     if (!own || own === catGlyph) {
       if (/water|fluid|bottle/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83D\uDCA7</span>';
       if (/electrolyte|salt|tab/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83E\uDDC2</span>';
+      // PLAN MEALS all fell through to the kitchen's 🍳 (user report: "some of
+      // the emojis are missing and it is showing generic emojis" — three
+      // different meals, one wok). A meal's NAME says what it is, so read it:
+      // breakfast-shaped, snack-shaped, then cooked-dish-shaped, in that order
+      // (overnight oats is breakfast before it is a bowl).
+      if (/oat|porridge|pudding|granola|muesli|yogurt|cereal/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83E\uDD63</span>';
+      if (/bar\b|snack|jerky|nut|trail mix|chocolate|biscuit|cookie/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83C\uDF6B</span>';
+      if (/meal|dinner|lunch|breakfast|rice|pasta|noodle|soup|stew|curry/i.test(nm)) return '<span class="gop-c-img" aria-hidden="true">\uD83C\uDF72</span>';
       if (catKey === 'Food') return '<span class="gop-c-img" aria-hidden="true">\uD83C\uDF7D\uFE0F</span>';
     }
     return _itemVisual(item, catKey, { cls: 'gop-c-img' });
