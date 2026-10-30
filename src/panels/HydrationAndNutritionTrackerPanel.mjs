@@ -9828,9 +9828,19 @@ function _packOpenHtml() {
               if (window.globalShowPanel('gear-checklist', { tool: true })) return;
             } catch (_) { /* fall through to the plain close */ }
           }
+          // CLOSE THE PANEL ITSELF, not just its drawer (user report: "this
+          // should close the meals panel too"). `close()` animates the sheet
+          // away, but a planner mounted as a FULL panel keeps its body until
+          // the slot is told to unmount — so the press closed the drawer and
+          // left the meal planner standing behind it. Close first (the leave
+          // guard runs there), then unmount whatever is still active; the
+          // confirm has already written the plan, so nothing is lost by it.
           try {
             var confirmInsp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-            if (confirmInsp && typeof confirmInsp.close === 'function') confirmInsp.close();
+            if (confirmInsp) {
+              try { if (typeof confirmInsp.close === 'function') confirmInsp.close(); } catch (_) { /* guarded */ }
+              try { if (typeof confirmInsp.unmountCurrent === 'function') confirmInsp.unmountCurrent(); } catch (_) { /* guarded */ }
+            }
           } catch (_) { /* the shell owns the chrome */ }
           refresh();
           return;
