@@ -1363,7 +1363,23 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 /* The log's GRID view (the ⋯ menu's second layout): the same rows, two to a
    line on a wide sheet and one on a phone — the only thing it changes is the
    track, never the row's own internals. */
-.hnp-consumption-list--grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.hnp-consumption-list--grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+/* Grid is a CARD WALL, not a squeezed row (user request: "the Grid item should
+   be almost like a card; make it pretty"). Each tile stacks its glyph over its
+   name, keeps the tick in the corner it already reads at, and lets a long name
+   wrap to two lines instead of ellipsing away — the row layout stays the row
+   layout, so the two views now differ by more than a column count. */
+.hnp-consumption-list--grid .hnp-consumption-item{position:relative;display:block;padding:10px 10px 9px;border-radius:14px;min-height:104px}
+.hnp-consumption-list--grid .hnp-consumption-item.is-done{border-color:rgba(52,211,153,.45);background:linear-gradient(180deg,rgba(52,211,153,.16),rgba(52,211,153,.05))}
+.hnp-consumption-list--grid .hnp-consumption-toggle{flex-direction:column;align-items:flex-start;gap:7px;min-height:0;width:100%;padding:0 0 0 2px}
+.hnp-consumption-list--grid .hnp-consume-emoji{font-size:26px;line-height:1.1}
+.hnp-consumption-list--grid .hnp-consume-label{flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;width:100%;overflow:hidden;white-space:normal;font-size:11.5px;line-height:1.3}
+.hnp-consumption-list--grid .hnp-consume-check{position:absolute;top:9px;right:9px;width:17px;height:17px}
+.hnp-consumption-list--grid .hnp-consume-state{position:absolute;left:10px;bottom:9px;margin:0}
+.hnp-consumption-list--grid .hnp-consume-detail,
+.hnp-consumption-list--grid .hnp-consume-steps{position:absolute;bottom:4px;width:34px;height:34px}
+.hnp-consumption-list--grid .hnp-consume-detail{right:6px;margin:0}
+.hnp-consumption-list--grid .hnp-consume-steps{right:42px}
 /* The details pane's Notes reading: paragraphs keep the planner's own line
    breaks (prep and clean-up guidance is written as separate lines), and sit at
    the body's secondary colour so they read as prose, not as another stat. */

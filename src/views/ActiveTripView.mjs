@@ -5562,7 +5562,17 @@ function atGearPackedRatio() {
 function atGearPackPending(cs) {
   cs = cs || tdTripConfirmState || atLoadConfirmState();
   try {
-    if (!cs || cs.tripState !== 'pre-deploy') return false;
+    if (!cs) return false;
+    // The STATE may be DERIVED rather than stored. A trip that was just created
+    // has no `tripState` in its confirm document yet — the state is computed
+    // from the draft's dates — so demanding the stored field made the gear
+    // review vanish on a brand-new trip (user report: "just create a new trip
+    // but the gear review here seems to be missing, why?"). The stored value
+    // stays first (it is what the start dialog and the stamps read); the
+    // derived state is the fallback, not a replacement.
+    var tripState = cs.tripState
+      || (typeof atDeriveTripState === 'function' ? atDeriveTripState() : '');
+    if (tripState !== 'pre-deploy') return false;
     if (!atIsPluginEnabled('gearManager')) return false;
     if (cs.packedComplete) return false;
     return atHasRealGearPack();
@@ -6171,7 +6181,7 @@ function atSlotPluginHidden(slotId, vis) {
   // RETIRED SLOT: the separate Trip Summary ov-card (`slot-debrief-at`) left the
   // Active Trip when the trip summary card itself took over the finished step's
   // recap (user requests 2026-10: the `jf-card journal-full-widget
-  // jf-summary-view` card in the focus canvas "even if the journal plugin is
+  // jf-trip-summary` card in the focus canvas "even if the journal plugin is
   // disabled", and "remove <div id=slot-debrief-at …>"). It is `true` here —
   // forced hidden in EVERY pass — because the layout pass is not the only writer:
   // a persisted Customize toggle (`td_widget_visibility['slot-debrief-at'] ===
@@ -6409,7 +6419,7 @@ var AT_STEP_FOCUS_SLOTS = {
   // User request (2026-09): on the finished Summary step the Focus section
   // shows the trip's RECAP. User request (2026-10): that recap is the Trip
   // Summary card itself — `slot-journal-at` mounted with `mode:'summary'`,
-  // which renders the `jf-card journal-full-widget jf-summary-view` markup —
+  // which renders the `jf-card journal-full-widget jf-trip-summary` markup —
   // and it must render "even if the journal plugin is disabled": the card is a
   // READ-ONLY recap of the trip on screen, not the journaling tool, so the
   // plugin's enabled flag does not decide whether the finished step has a card.
@@ -6802,8 +6812,8 @@ function atApplyStepWidgetLayout(canvas, step) {
   // 5. The finished trip's recap (user requests 2026-09 + 2026-10). The step's
   //    REQUIRED card is the Trip Summary (`slot-journal-at` mounted with
   //    `mode:'summary'`), which renders the `jf-card journal-full-widget
-  //    jf-summary-view` markup — user request: "we need class="jf-card
-  //    journal-full-widget jf-summary-view" in the active trip → focus canvas
+  //    jf-trip-summary` markup — user request: "we need class="jf-card
+  //    journal-full-widget jf-trip-summary" in the active trip → focus canvas
   //    when the trip is finished, EVEN IF THE JOURNAL PLUGIN IS DISABLED". So
   //    the plugin's enabled flag is deliberately NOT consulted here: the recap
   //    is a read-only statement about the trip on screen, not the journaling

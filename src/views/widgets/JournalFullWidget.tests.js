@@ -507,7 +507,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbOff);
     const slot = buildMockSlot();
     sbOff.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip });
-    t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1,
+    t.assert(slot._innerHTML.indexOf('jf-trip-summary') !== -1,
       'plugin off: historical Trip Details still render');
     t.assert(slot._innerHTML.indexOf('jfd-tabs') !== -1
       && slot._innerHTML.indexOf('data-jfd-tab="briefing"') !== -1
@@ -540,7 +540,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbStore);
     const slotStore = buildMockSlot();
     sbStore.window.mountJournalFull(slotStore, { mode: 'summary', readOnly: true, trip });
-    t.assert(slotStore._innerHTML.indexOf('jf-summary-view') !== -1
+    t.assert(slotStore._innerHTML.indexOf('jf-trip-summary') !== -1
       && slotStore._innerHTML.indexOf('data-jfd-tab="briefing"') !== -1,
       'plugin off (storage fallback): Trip Details still render with Briefing');
     t.assert(slotStore._innerHTML.indexOf('data-jfd-tab="journal"') === -1
@@ -573,7 +573,7 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.window.mountJournalFull(slot, { mode: 'summary' });
 
-    t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1, 'renders summary view container');
+    t.assert(slot._innerHTML.indexOf('jf-trip-summary') !== -1, 'renders summary view container');
     t.assert(slot._innerHTML.indexOf('drawer-hero-card') !== -1, 'renders hero photo card');
     t.assert(slot._innerHTML.indexOf('jfs-day-pills') !== -1, 'renders day pills');
     // User request: live days are stored D0-first but shown 1-based — the
@@ -594,9 +594,12 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Weather Reality') !== -1, 'renders Weather Reality section');
     // User request: the footer's second Copy CTA (the drawer header already
     // copies the same text) is replaced by "Plan similar trip".
-    t.assert(slot._innerHTML.indexOf('data-jfs-action="plan-similar"') !== -1
-      && slot._innerHTML.indexOf('Plan similar trip') !== -1,
-      'renders the Plan similar trip CTA (replaces the duplicate footer Copy)');
+    // A LIVE summary belongs to the trip the user is on, so it must not offer
+    // to plan another underneath it (user request). The CTA on a past trip is
+    // covered by the historical-trip groups ("Plan similar trip: seeds …").
+    t.assert(slot._innerHTML.indexOf('data-jfs-action="plan-similar"') === -1
+      && slot._innerHTML.indexOf('Plan similar trip') === -1,
+      'a live summary hides the Plan similar trip CTA');
     t.assert(slot._innerHTML.indexOf('data-jfs-action="copy-summary"') === -1,
       'the duplicate footer Copy CTA is retired (the drawer header still copies)');
     t.assert(slot._innerHTML.indexOf('Edit Trip Log') !== -1 || slot._innerHTML.indexOf('Edit') !== -1, 'renders Edit Trip CTA button');
@@ -757,7 +760,10 @@ async function runTests() {
     t.assert(html.indexOf('Granada → Capileira') !== -1, 'hero pill shows the route start → destination');
     t.assert(html.indexOf('42 km') !== -1, 'hero pill shows the distance');
     t.assert(html.indexOf('2 days') !== -1, 'hero pill shows the day count');
-    t.assert(html.indexOf('jfd-hero-pill-score') !== -1, 'hero pill shows the trip score');
+    // ONE score, one place (user request: "remove duplicated data"): the hero's
+    // badge states it, and the pill row no longer repeats the same number.
+    t.assert(html.indexOf('jfd-hero-score') !== -1 && html.indexOf('jfd-hero-pill-score') === -1,
+      'the trip score is stated once, in the hero badge');
     // Trip Insight: score verdict + serious (high) hazard only.
     t.assert(html.indexOf('Trip Insight') !== -1, 'insights section renders');
     t.assert(html.indexOf('78/100') !== -1, 'trip insight shows the score');
@@ -1093,7 +1099,7 @@ async function runTests() {
     };
     registrations['journal'].mount(slot, { mode: 'summary', readOnly: true, trip: mockTrip });
 
-    t.assert(slot._innerHTML.indexOf('jf-summary-view') !== -1, 'registers a summary-mode trip-details view');
+    t.assert(slot._innerHTML.indexOf('jf-trip-summary') !== -1, 'registers a summary-mode trip-details view');
     t.assert(slot._innerHTML.indexOf('Lakes Loop') !== -1, 'trip-details view renders the trip name');
     // User request: Trip Details now has tabs (Briefing / Gear Packed /
     // Journal) mirroring the Active Trip — briefing is the default tab.
@@ -1626,7 +1632,7 @@ async function runTests() {
 
     const slot = buildMockSlot();
     registered['journal'].mount(slot, { mode: 'summary', readOnly: true, trip: { name: 'Queued Trip', km: 8 } });
-    t.assert(slot._innerHTML.indexOf('Queued Trip') !== -1 && slot._innerHTML.indexOf('jf-summary-view') !== -1,
+    t.assert(slot._innerHTML.indexOf('Queued Trip') !== -1 && slot._innerHTML.indexOf('jf-trip-summary') !== -1,
       'drained panel mounts the summary trip-details view');
   });
 

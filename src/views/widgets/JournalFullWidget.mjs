@@ -317,7 +317,7 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
 
   function _numVal(v) { return v != null ? v : ''; }
 
-  var html = '<div class="jf-card journal-full-widget jf-summary-view jfs-edit-mode">' +
+  var html = '<div class="jf-card journal-full-widget jf-trip-summary jfs-edit-mode">' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
         '<span class="icon">✏️</span>' +
@@ -677,10 +677,36 @@ function _jfFormatDateTime(val, withTime) {
   return base + ' · ' + hh12 + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (hh < 12 ? 'AM' : 'PM');
 }
 
+/* The props a score reads: the mount's own, plus the trip's ARCHIVED snapshot
+ * when the mount carries none. The score is a statement about conditions the
+ * trip actually met, so the snapshot is the input even when the mount props
+ * only carry the route.
+ */
+function _jfScoreProps(mp, trip) {
+  mp = mp || {};
+  if (mp.weather && mp.weather.current) return mp;
+  var wx = (trip && trip.weather) || null;
+  if (!wx) return mp;
+  var merged = {};
+  for (var k in mp) {
+    if (Object.prototype.hasOwnProperty.call(mp, k)) merged[k] = mp[k];
+  }
+  merged.weather = wx;
+  return merged;
+}
+
 function _jfTripScore(mp) {
+  mp = mp || {};
   try {
-    if (typeof window !== 'undefined' && typeof window.atComputeWeatherScore === 'function') {
-      var sc = window.atComputeWeatherScore(mp || {});
+    // A SCORE NEEDS A FORECAST (user report: "the trip score seems to be always
+    // 100"). `atComputeWeatherScore` answers 100 when it has no weather to
+    // deduct from (`hasLive` false), so asking it about a trip whose snapshot
+    // never arrived painted a perfect score on every summary. With no forecast
+    // this falls through to null — the chips stand down, the same rule the
+    // fallback below already keeps.
+    var hasForecast = !!(mp.weather && mp.weather.current);
+    if (hasForecast && typeof window !== 'undefined' && typeof window.atComputeWeatherScore === 'function') {
+      var sc = window.atComputeWeatherScore(mp);
       if (typeof sc === 'number' && !isNaN(sc)) return Math.max(0, Math.min(100, Math.round(sc)));
     }
   } catch (_) {}
@@ -714,6 +740,13 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   var tabs = [
     { id: 'briefing', icon: '📋', label: 'Briefing' }
   ];
+  // Hydration & Nutrition sits IMMEDIATELY after Briefing (user report: "its
+  // order is incorrect, it should be shown after the briefing"). The order is
+  // the SUBJECT order the Active Trip footer and the hydration panel already
+  // run — conditions, then food and water, then the pack, then the journal —
+  // so a reader moving between surfaces reads the same sequence twice. It used
+  // to be appended last, after Gear and Journal.
+  tabs.push({ id: 'hnp', icon: '💧', label: _jfT('widget.journal.hnp.title', 'Hydration & Nutrition') });
   // User request: with the Gear Manager plugin disabled the Gear Packed
   // tab is omitted from Trip Details entirely (same rule as the Journal
   // tab below).
@@ -725,9 +758,6 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   if (includeJournal !== false) {
     tabs.push({ id: 'journal', icon: '📓', label: 'Journal' });
   }
-  // Hydration & Nutrition tab — always offered when HNP data exists for the
-  // trip (consumption state, per-day water/calories/etc., or plan targets).
-  tabs.push({ id: 'hnp', icon: '💧', label: _jfT('widget.journal.hnp.title', 'Hydration & Nutrition') });
   var html = '<div class="jfd-tabs" role="tablist" aria-label="Trip details">';
   for (var i = 0; i < tabs.length; i++) {
     var tb = tabs[i];
@@ -833,7 +863,7 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     duration = days < 1 ? Math.round(days * 24) + 'h' : days + 'd';
   }
 
-  var score = _jfTripScore(mp);
+  var score = _jfTripScore(_jfScoreProps(mp, trip));
 
   // Archived weather snapshot + advisories (fall back to a light derivation
   // mirroring BriefingPanel so a bare trip still gets a weather card).
@@ -1476,6 +1506,18 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
   var foodNum = _formatNumber(dayData.nutritionFoodKg);
   var notes = dayData.hydrationNotes || '';
   var hasData = (waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || notes !== '');
+  // The PLAN's own numbers, through the seam the PDF page already uses: an
+  // archived day with nothing logged used to hide this whole tab even though
+  // the trip has a water/food requirement.
+  var _hnpPayload = null;
+  try { _hnpPayload = _jfHydrationPayload(trip); } catch (_) { _hnpPayload = null; }
+  var _hnpScen = (_hnpPayload && _hnpPayload.scenario) ? _hnpPayload.scenario : null;
+  var _hnpMeals = (_hnpPayload && _hnpPayload.meals) || [];
+  if (waterNum == null && _hnpScen) waterNum = _formatNumber(_hnpScen.totalWater);
+  if (electroNum == null && _hnpScen) electroNum = _formatNumber(_hnpScen.electrolytes);
+  if (calNum == null && _hnpScen) calNum = _formatNumber(_hnpScen.totalCalories);
+  if (foodNum == null && _hnpScen) foodNum = _formatNumber(_hnpScen.foodKg);
+  hasData = (waterNum != null || electroNum != null || calNum != null || protNum != null || foodNum != null || notes !== '');
 
   // ── Meals (consumption status from the HNP store) ─────────────────────
   // Reads the same selection the planner/w panel writes, then checks each
@@ -1537,7 +1579,117 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
     }
   }
 
-  if (!hasData && !mealRows) {
+  // ── Meal fallback: the PAYLOAD's picks ──────────────────────────────
+  // The store read above needs a key that resolves for THIS surface; an
+  // archived trip or a summary mounted outside the planner can answer empty
+  // while the trip still has a plan (user report: "meals seem to be missing").
+  // The payload reads through the store's own `surfaceTripKey` rule, so it is
+  // the same bucket when the bucket exists and a real answer when it does not.
+  if (!mealRows && _hnpMeals.length) {
+    var _pState = {};
+    try {
+      var _pConsume = (typeof window !== 'undefined' && window.hnpConsumptionStore) ? window.hnpConsumptionStore : null;
+      _pState = (_pConsume && hnpDateIso) ? (_pConsume.getConsumption(hnpDateIso) || {}) : {};
+    } catch (_) { _pState = {}; }
+    var _pItems = '';
+    var _pDone = 0;
+    for (var _pi = 0; _pi < _hnpMeals.length; _pi++) {
+      var _pm = _hnpMeals[_pi];
+      var _pAte = _pState[_pm.name] === true;
+      if (_pAte) _pDone++;
+      _pItems += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_pm.icon || '🍽️') + ' ' + _esc(_pm.name) +
+        (_pm.servings > 1 ? ' <span class="jfd-chip">× ' + _esc(String(_pm.servings)) + '</span>' : '') +
+        '</span><span class="jfd-val">' + _esc(_pAte
+          ? _jfT('widget.journal.hnp.mealConsumed', 'Consumed')
+          : _jfT('widget.journal.hnp.mealNotConsumed', 'Not consumed')) + '</span></div>';
+    }
+    mealRows = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' +
+      _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span><span class="jfd-chip">' +
+      _pDone + ' / ' + _hnpMeals.length + '</span></div>' + _pItems + '</div>';
+  }
+
+  // ── Shopping list (user request: "we need the shopping list … section") ─
+  // Derived from the picks' own ingredient lines, minus the shelf, so this tab
+  // and the planner's list answer with one rule. Only what is STILL TO BUY is
+  // listed: a summary is not a shopping trip.
+  var _shopHtml = '';
+  try {
+    var _shopList = [];
+    var _seenShop = {};
+    var _pantry = {};
+    var _MA = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    if (_MA && typeof _MA.getPantry === 'function' && typeof _MA.surfaceTripKey === 'function') {
+      var _pKey = '';
+      try { _pKey = _MA.surfaceTripKey(trip || {}); } catch (_) { _pKey = ''; }
+      if (_pKey) _pantry = _MA.getPantry(_pKey) || {};
+    }
+    for (var _si = 0; _si < _hnpMeals.length; _si++) {
+      var _ings = _hnpMeals[_si].ingredients || [];
+      for (var _ii = 0; _ii < _ings.length; _ii++) {
+        var _line = String(_ings[_ii] || '').trim();
+        if (!_line) continue;
+        var _norm = _line.toLowerCase();
+        try {
+          if (_MA && typeof _MA.normalizeItemKey === 'function') _norm = _MA.normalizeItemKey(_line);
+        } catch (_) { _norm = _line.toLowerCase(); }
+        if (_pantry[_norm] || _seenShop[_norm]) continue;
+        _seenShop[_norm] = true;
+        _shopList.push(_line);
+      }
+    }
+    if (_shopList.length) {
+      var _shopItems = '';
+      for (var _sq = 0; _sq < _shopList.length && _sq < 8; _sq++) {
+        _shopItems += '<div class="jfd-row"><span class="jfd-lbl">🛒 ' + _esc(_shopList[_sq]) + '</span></div>';
+      }
+      _shopHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🛒 ' +
+        _esc(_jfT('widget.journal.hnp.shopping', 'Shopping list')) + '</span><span class="jfd-chip">' +
+        _shopList.length + ' ' + _esc(_jfT('widget.journal.hnp.toBuy', 'to buy')) + '</span></div>' +
+        _shopItems + '</div>';
+    }
+  } catch (_) { _shopHtml = ''; }
+
+  // ── Consumption log (user request: "the logs (consumption) section") ────
+  // What the day actually LOGGED, plus how many days of the trip carry a log.
+  var _consumeHtml = '';
+  try {
+    var _C = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+    if (_C) {
+      var _dayState = hnpDateIso ? (_C.getConsumption(hnpDateIso) || {}) : {};
+      var _consumedNames = [];
+      for (var _ck in _dayState) {
+        if (!Object.prototype.hasOwnProperty.call(_dayState, _ck)) continue;
+        if (_dayState[_ck] === true) _consumedNames.push(_ck);
+      }
+      var _allState = (typeof _C.getConsumptionState === 'function') ? (_C.getConsumptionState() || {}) : {};
+      var _loggedDays = 0;
+      for (var _dk in _allState) {
+        if (!Object.prototype.hasOwnProperty.call(_allState, _dk)) continue;
+        var _ds = _allState[_dk] || {};
+        for (var _dk2 in _ds) {
+          if (_ds[_dk2] === true) { _loggedDays++; break; }
+        }
+      }
+      if (_consumedNames.length || _loggedDays) {
+        var _cRows = '';
+        for (var _cn = 0; _cn < _consumedNames.length && _cn < 10; _cn++) {
+          var _cname = _consumedNames[_cn];
+          var _cico = /water/i.test(_cname) ? '💧' : (/tab|electro/i.test(_cname) ? '🧂' : '🍽️');
+          _cRows += '<div class="jfd-row"><span class="jfd-lbl">' + _cico + ' ' + _esc(_cname) +
+            '</span><span class="jfd-val">✓</span></div>';
+        }
+        _consumeHtml = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">✅ ' +
+          _esc(_jfT('widget.journal.hnp.consumption', 'Consumption')) + '</span><span class="jfd-chip">' +
+          _consumedNames.length + ' ' + _esc(_jfT('widget.journal.hnp.loggedToday', 'logged today')) +
+          '</span></div>' + (_cRows ||
+          '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.nothingLogged', 'Nothing logged for this day.')) + '</div>') +
+          '<div class="jfd-row"><span class="jfd-lbl">📅 ' + _esc(_jfT('widget.journal.hnp.daysLogged', 'Days logged')) +
+          '</span><span class="jfd-val">' + _loggedDays + '</span></div></div>';
+      }
+    }
+  } catch (_) { _consumeHtml = ''; }
+
+  if (!hasData && !mealRows && !_shopHtml && !_consumeHtml) {
     return '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">' + _esc(_jfT('widget.journal.hnp.title', 'Hydration & Nutrition')) + '</span></div>'
       + '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.empty', 'No hydration & nutrition data recorded for this trip.')) + '</div></div>';
   }
@@ -1556,6 +1708,7 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
     html += '</div>';
   }
   if (mealRows) html += mealRows;
+  html += _shopHtml + _consumeHtml;
   if (!mealRows && hasData) {
     html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🍽️ ' + _esc(_jfT('widget.journal.hnp.meals', 'Meals')) + '</span></div>'
       + '<div class="jfd-empty">' + _esc(_jfT('widget.journal.hnp.mealsNone', 'No meals planned')) + '</div></div>';
@@ -1786,7 +1939,19 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     if (startDisplay && endDisplay && endDisplay !== startDisplay) dl = startDisplay + ' → ' + endDisplay;
     tripDateLine = '<p class="jfd-hero-date">📅 ' + _esc(dl) + '</p>';
   }
-  var scoreVal = isHistorical ? _jfTripScore(mp) : null;
+  var scoreVal = isHistorical ? _jfTripScore(_jfScoreProps(mp, trip)) : null;
+  // Is a trip still RUNNING? A live summary belongs to the trip the user is on,
+  // so it must not offer to plan another underneath it (user request: "hide the
+  // plan similar trip button if there is an active trip"). The state seam is
+  // the Active Trip's own; without it a non-historical summary is live by
+  // definition.
+  var _activeTripRunning = !isHistorical;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      var _tripStateNow = String(window.atDeriveTripState() || '');
+      _activeTripRunning = !!_tripStateNow && _tripStateNow !== 'complete';
+    }
+  } catch (_) { /* no state seam → the isHistorical test stands */ }
   // User request: with the Journal plugin disabled the Trip Details tab bar
   // must NOT show a Journal tab — fall back to the Briefing tab if the
   // session was on the journal tab, and never render the per-day journal
@@ -1849,7 +2014,9 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   if (_heroRoute) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-route">📍 ' + _esc(String(_heroRoute).slice(0, 30)) + '</span>';
   if (distNum != null && distNum !== '' && !isNaN(Number(distNum))) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(distNum)) + ' km</span>';
   if (_jfDayCount > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + _jfDayCount + (_jfDayCount === 1 ? ' day' : ' days') + '</span>';
-  if (scoreVal != null) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-score">🎯 ' + _esc(String(scoreVal)) + '</span>';
+  // The score is NOT repeated here: the hero's own badge states it beside the
+  // name (user request: "remove duplicated data"). One number, one place.
+
   if (_heroPills) heroPillsRow = '<div class="drawer-hero-pills">' + _heroPills + '</div>';
 
   var dayPillsHtml = '<div class="jfs-day-pills">';
@@ -1897,7 +2064,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   }
 
   var html = '<style>' + JF_PRINT_CSS + '</style>' +
-    '<div class="jf-card journal-full-widget jf-summary-view">' +
+    '<div class="jf-card journal-full-widget jf-trip-summary">' +
     '<!-- Drawer Header -->' +
     '<div class="drawer-chrome-head">' +
       '<div class="drawer-title-group">' +
@@ -1948,11 +2115,13 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // Stats strip (user request): a compact at-a-glance row above the day
       // sections so a multi-day summary doesn't lead with a wall of cards.
       // Uses the SAME per-day numbers the Movement card shows below.
-      '<div class="jfs-stats-strip">' +
-        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">📏</span><span class="jfs-stat-val">' + (distNum != null ? distNum + ' km' : '--') + '</span><span class="jfs-stat-lbl">Distance</span></div>' +
+      // ONLY the two numbers the hero does not already state (user request:
+      // "remove duplicated data and crammed components"). Distance and Days
+      // were printed here AND as hero pills four lines above, so the strip is
+      // the two facts that exist nowhere else.
+      '<div class="jfs-stats-strip jfs-stats-strip--pair">' +
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="jfs-stat-val">' + (elevNum != null ? '+' + elevNum + ' m' : '--') + '</span><span class="jfs-stat-lbl">Ascent</span></div>' +
         '<div class="jfs-stat-tile"><span class="jfs-stat-ico">⏱️</span><span class="jfs-stat-val">' + (distNum && movingNum ? (distNum / movingNum).toFixed(1) + ' km/h' : '--') + '</span><span class="jfs-stat-lbl">Pace</span></div>' +
-        '<div class="jfs-stat-tile"><span class="jfs-stat-ico">🗓️</span><span class="jfs-stat-val">' + _jfDayCount + '</span><span class="jfs-stat-lbl">Days</span></div>' +
       '</div>' +
 
       '<!-- Section: Highlights & Moments -->' +
@@ -2101,7 +2270,11 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         // Plan similar trip (user request — replaces the footer's duplicate
         // Copy CTA; the drawer header still copies the same text). Opens the
         // Trip Designer seeded from the trip this summary describes.
-        '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="plan-similar">🔁 ' + _esc(_jfT('widget.journal.planSimilar', 'Plan similar trip')) + '</button>' +
+        // …and only once the trip is OVER: a running trip owns this summary, so
+        // offering to plan another one under it is a second, competing action.
+        (!_activeTripRunning
+          ? '<button type="button" class="jf-btn jf-btn-secondary" data-jfs-action="plan-similar">🔁 ' + _esc(_jfT('widget.journal.planSimilar', 'Plan similar trip')) + '</button>'
+          : '') +
         // Export PDF works for EVERY summary state (user request: the same
         // export affordance the archived trip had now applies to live
         // summaries + the finish preview). Delete stays history-only.
@@ -2876,7 +3049,15 @@ function _jfHydrationPayload(trip) {
         // The planner's own per-serving fields (`_kcalOf` / `_gramsOf`), so the
         // printed kcal is the kcal the plan was ranked on.
         kcal: Number(entry.kcal) || 0,
-        grams: Number(entry.grams) || 0
+        grams: Number(entry.grams) || 0,
+        // The icon, the id and the ingredient lines travel with the pick so the
+        // summary's HNP tab can list the meal and derive its shopping lines
+        // from THIS read rather than a second, separately-keyed store lookup.
+        id: String(ids[n]),
+        icon: entry.icon || '',
+        ingredients: (entry.en && Array.isArray(entry.en.ingredients))
+          ? entry.en.ingredients.slice()
+          : (Array.isArray(entry.ingredients) ? entry.ingredients.slice() : [])
       });
     }
   }
