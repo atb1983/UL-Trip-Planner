@@ -21053,6 +21053,70 @@ tester.group('the finished summary mounts the ARCHIVED trip, not the surviving d
     'and the mount still receives an object when neither source answers');
 });
 
+tester.group('the wrap reviews read, and render, the trip\u2019s own record', () => {
+  // The pack review listed bare names (user report: "missing the emojis of the
+  // elements") and printed the used/unused verdict BEFORE the worn role, so the
+  // row\u2019s last word was the role tag (user request: "the USED badge should be
+  // last and justify right"). And the journal card still opened the live
+  // editor over a finished trip (user request: "instead of open journal, lets
+  // have another audit journal … show a dialog … with the content of the
+  // journal").
+  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const cssText = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const dictText = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+
+  // 1. The archived pack row: glyph, name, weight, role, verdict (in that order).
+  const packFn = /function atShowArchivedPackReview[\s\S]*?\n}/.exec(viewSrc) || [''];
+  const row = /var rowIco =[\s\S]*?'<\/li>';/.exec(packFn[0]) || [''];
+  const body = row[0] || '';
+  tester.assert(body.indexOf('atDwCategoryIcon(catKey)') !== -1,
+    'a row with no recorded glyph falls back to its category\u2019s');
+  const iIco = body.indexOf('at-dw-audit-ico');
+  const iName = body.indexOf('at-dw-audit-name');
+  const iWorn = body.indexOf('is-worn');
+  const iVerdict = body.indexOf('is-ok');
+  tester.assert(iIco !== -1 && iIco < iName, 'the item\u2019s glyph leads the row');
+  tester.assert(iWorn !== -1 && iVerdict !== -1 && iWorn < iVerdict,
+    'the worn ROLE comes before the used/unused verdict');
+  tester.assert(/function atDwCategoryIcon\(cat\)[\s\S]*?'other': '\\uD83D\\uDCE6'[\s\S]*?return map\[key\] \|\| '\\uD83D\\uDCE6';/.test(viewSrc),
+    'the category fallback map is complete and has an 📦 last resort');
+
+  // 2. …and the verdict pins to the right edge, with the role hugging the weight.
+  tester.assert(/\.at-dw-audit-tag\.is-worn \{[\s\S]*?margin-left: 0;/.test(cssText),
+    'the worn tag no longer competes for the free space');
+  tester.assert(/\.at-dw-audit-row \.at-dw-audit-tag:last-child \{\s*margin-left: auto;/.test(cssText),
+    'the LAST tag in a row is the one that justifies right');
+
+  // 3. The journal card audits the record on a finished trip.
+  const cardFn = /wireAction\('#at-wrap-card-journal'[\s\S]*?\n  }\);/.exec(viewSrc) || [''];
+  const cardSrc = cardFn[0] || '';
+  tester.assert(/atTripIsFinished\(\) && atShowArchivedJournalReview\(\)/.test(cardSrc),
+    'a finished trip opens the journal RECORD, not the live editor');
+  tester.assert(cardSrc.indexOf('atShowArchivedJournalReview()') < cardSrc.indexOf('journalOpenEditModal'),
+    'and the record is asked before the editor fallback');
+
+  // 4. The record dialog reads what was logged, and names itself.
+  const jFn = /function atShowArchivedJournalReview\(entry\)[\s\S]*?\n}/.exec(viewSrc) || [''];
+  const jSrc = jFn[0] || '';
+  tester.assert(jSrc.indexOf('quickNotes') !== -1 && jSrc.indexOf('day.moments') !== -1,
+    'it reads quick notes and each day\u2019s moments');
+  tester.assert(jSrc.indexOf("id: 'at-archived-journal'") !== -1
+    && jSrc.indexOf('globalShowSharedModal') !== -1,
+    'and it mounts in the shared modal the pack/HNP reviews already use');
+  tester.assert(jSrc.indexOf('atFinishEsc(') !== -1, 'every recorded value is escaped at the boundary');
+
+  // 5. The CTA says what it does, in both locales.
+  tester.assert(/<span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Audit Journal →<\/span>/.test(viewSrc),
+    'the card reads "Audit Journal →"');
+  tester.assert(dictText.indexOf("'wrapHub.journal.cta': 'Audit Journal →'") !== -1
+    && dictText.indexOf("'wrapHub.journal.cta': 'Auditar Diario →'") !== -1,
+    'and both locales follow the new verb');
+  ['reviewTitle', 'reviewCount', 'reviewNote', 'reviewNotes', 'reviewDays', 'reviewEmpty', 'moments'].forEach(function (k) {
+    const hits = (dictText.match(new RegExp("'wrapHub\\.journal\\." + k + "':", 'g')) || []).length;
+    tester.assert(hits === 2, 'wrapHub.journal.' + k + ' exists in EN + ES (got ' + hits + ')');
+  });
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
