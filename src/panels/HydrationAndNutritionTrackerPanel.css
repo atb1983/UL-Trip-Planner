@@ -186,7 +186,7 @@
 /* Meal icon + pantry cart badge sit between the checkbox and the name, as one
    left-aligned group. Same vertical centre as the row. */
 .hnp-idea-ico{grid-column:2;grid-row:1 / span 2;align-self:center;font-size:15px;line-height:1;flex-shrink:0}
-.hnp-idea-cart{position:relative;grid-column:3;grid-row:1 / span 2;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b);
+.hnp-idea-cart{position:relative;margin:0;border:0;background:transparent;font:inherit;cursor:pointer;grid-column:3;grid-row:1 / span 2;align-self:center;font-size:11px;line-height:1;opacity:.45;color:var(--text-tertiary,#64748b);
   /* Side inset so the cart is not pinned flush against the meal icon on its
      left and the meal name on its right: the row's grid gap is 1px, and the
      glyph sat directly on the column edges (user request: "add some left and
@@ -1360,6 +1360,11 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-consumption-group.is-electrolytes .hnp-consume-track-fill{background:linear-gradient(90deg,#a78bfa,#e9d5ff)}
 
 .hnp-consumption-list{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+/* The log's GRID view (the ⋯ menu's second layout): the same rows, two to a
+   line on a wide sheet and one on a phone — the only thing it changes is the
+   track, never the row's own internals. */
+.hnp-consumption-list--grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+@media (max-width:420px){.hnp-consumption-list--grid{grid-template-columns:1fr}}
 .hnp-consumption-item{display:flex;align-items:center;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-consumption-item:hover{background:rgba(255,255,255,.06);border-color:rgba(56,189,248,.28)}
 .hnp-consumption-item.is-done{border-color:rgba(52,211,153,.32);background:rgba(52,211,153,.09)}
