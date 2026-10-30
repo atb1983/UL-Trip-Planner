@@ -9839,11 +9839,46 @@ function _packOpenHtml() {
           // needed (user report: "this should close the meals panel too"). The
           // confirm has already written the plan, so nothing is lost by it.
           var closePlannerSurface = function () {
+            // EVERY inspector instance, not just the shell's (user report: the
+            // planner came back when the gear checklist was closed). The planner
+            // can be hosted by the shell sheet OR by the Active Trip's side
+            // column (`#at-canvas-inspector`), and `globalRightInspector` only
+            // owns the first — so closing it left the planner mounted in the AT
+            // column, which the gear sheet then covered and closing it revealed.
+            var inspects = [];
             try {
-              var confirmInsp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
-              if (confirmInsp) {
-                try { if (typeof confirmInsp.close === 'function') confirmInsp.close(); } catch (_) { /* guarded */ }
-                try { if (typeof confirmInsp.unmountCurrent === 'function') confirmInsp.unmountCurrent(); } catch (_) { /* guarded */ }
+              var w = (typeof window !== 'undefined') ? window : null;
+              if (w && w.globalRightInspector) inspects.push(w.globalRightInspector);
+              if (w && w.atRightInspector) inspects.push(w.atRightInspector);
+              if (w) {
+                for (var ik in w) {
+                  if (!Object.prototype.hasOwnProperty.call(w, ik)) continue;
+                  if (ik.toLowerCase().indexOf('inspector') === -1) continue;
+                  var cand = null;
+                  try { cand = w[ik]; } catch (_) { continue; }
+                  if (!cand || typeof cand !== 'object' || typeof cand.close !== 'function') continue;
+                  if (inspects.indexOf(cand) === -1) inspects.push(cand);
+                }
+              }
+            } catch (_) { /* no window — nothing to close */ }
+            for (var ii = 0; ii < inspects.length; ii++) {
+              try { if (typeof inspects[ii].close === 'function') inspects[ii].close(); } catch (_) { /* guarded */ }
+              try { if (typeof inspects[ii].unmountCurrent === 'function') inspects[ii].unmountCurrent(); } catch (_) { /* guarded */ }
+            }
+            // The DOM is the last word: a planner root still standing in any
+            // shell container would be revealed by the next surface that
+            // closes, so the transient sheets carrying it are dismissed and a
+            // bare root (the AT side column) is removed itself.
+            try {
+              if (typeof document !== 'undefined' && document.querySelectorAll) {
+                var roots = document.querySelectorAll('[data-hnp]');
+                for (var ri = 0; ri < roots.length; ri++) {
+                  var host = roots[ri].closest
+                    ? roots[ri].closest('.rail-sheet-wrapper, .insp-subpanel-overlay, .shared-modal-overlay')
+                    : null;
+                  var target = host || roots[ri];
+                  if (target && target.parentNode) target.parentNode.removeChild(target);
+                }
               }
             } catch (_) { /* the shell owns the chrome */ }
           };
