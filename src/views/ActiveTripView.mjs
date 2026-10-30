@@ -8592,8 +8592,29 @@ function atFooterMealPlanPillShown(state, cs) {
 function atFooterGearPillShown(state, cs) {
   try {
     if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
-    if (!atGearPackCautionText()) return false;
+    /* THE ROW DOES NOT NEED A PACK TO EXIST YET (user report: "I don't see the
+       gear review not confirmed warning, why? can you add it?"). It used to ask
+       `atGearPackCautionText()`, which first asks `atGearPackPending()` →
+       `atHasRealGearPack()` — a resolvable trip list or rows already in
+       `td_gear_checklist`. So on a trip whose closet is empty and whose
+       checklist has never been filled the review simply did not exist: the one
+       state where "nothing is packed" is most true was the one state that
+       stayed silent.
+
+       Its two siblings never asked that question. The meals row appears on an
+       EMPTY plan and says "Nothing planned yet"; the warnings row appears on
+       whatever hazards exist. A pack that is not confirmed is owed a review
+       because it is unconfirmed, not because it is full — and the row's copy
+       already has an honest line for the empty case ("Nothing packed yet"),
+       plus the panel behind it is where gear gets chosen in the first place.
+       So the gate is now what it means: the gear surfaces must exist
+       (plugin on), the trip must be pre-deploy, and the pack must not be
+       confirmed. The pack CAUTION (`atGearPackPending`) keeps its old, narrower
+       question — it feeds the hint and the milestone, where "no gear context,
+       stay quiet" is still the right answer. */
+    if (!atIsPluginEnabled('gearManager')) return false;
     cs = cs || tdTripConfirmState || atLoadConfirmState();
+    if (cs && cs.packedComplete) return false;
     // The hazard review owns the row; the red CTA is the one instruction and
     // the pack is not what blocks. The hero Gear chip returns for the pack in
     // that state (it reads this same predicate).
@@ -8920,10 +8941,16 @@ function atHydrateDeployBtn(canvas) {
       if (typeof gearLabel.textContent !== 'undefined') {
         gearLabel.textContent = _atT('at.footer.gearRowLabel', 'Gear pack');
       }
-      var gearSubText = gearCaution.packed === 0
+      /* `gearCaution` is only owed when a REAL pack exists (see
+         atGearPackPending), while the ROW is shown for any unconfirmed pack —
+         including the empty one. So the copy falls back to the empty reading
+         rather than reaching into a null: the row must be able to say
+         "Nothing packed yet" precisely because that is the case it is for. */
+      var gc = gearCaution || { packed: 0, total: 0 };
+      var gearSubText = gc.packed === 0
         ? _atT('at.footer.checkGearSubNone', 'Nothing packed yet')
         : _atT('at.footer.checkGearSubState', '{p} of {t} packed \u2014 not confirmed',
-            { p: gearCaution.packed, t: gearCaution.total });
+            { p: gc.packed, t: gc.total });
       var gearSub = (typeof gearBtn.querySelector === 'function')
         ? gearBtn.querySelector('.predep-checks-row-sub')
         : null;

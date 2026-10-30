@@ -18604,9 +18604,27 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   tester.assert(manualPack.gearBtn.style.display === '' && !manualPack.gearBtn._hidden,
     'scenario 1d: a checklist-only (MANUAL) pack still gets the Review gear pack pill (got display "'
       + manualPack.gearBtn.style.display + '")');
+  // Scenario 1e (user report: "I don't see the gear review not confirmed
+  // warning. why? can you add it?"). The row used to require a REAL pack — a
+  // resolvable list or rows already in the checklist — so an empty closet with
+  // an empty checklist, the state where "nothing is packed" is literally true,
+  // was the one state that got no review at all. Its two siblings never asked
+  // that question (the meals row appears on an empty plan and says "Nothing
+  // planned yet"), so the gear row now does the same and states the empty case
+  // in its own second line.
   const noPack = runDeployRow(w, { intensity: 'low', closet: null });
-  tester.assert(noPack.gearBtn.style.display === 'none',
-    'scenario 1d: with no closet AND no checklist there is no pack, so the pill stays down');
+  tester.assert(noPack.gearBtn.style.display === '' && !noPack.gearBtn._hidden,
+    'scenario 1e: an unconfirmed pack is reviewed even when nothing is in it yet (got display "'
+      + noPack.gearBtn.style.display + '")');
+  tester.assert(String(noPack.gearBtn._attrs['aria-label']).indexOf('Nothing packed yet') !== -1,
+    'scenario 1e: and the row says so instead of claiming a pack it cannot see (got "'
+      + noPack.gearBtn._attrs['aria-label'] + '")');
+  const noPackConfirmed = runDeployRow(w, {
+    intensity: 'low', closet: null,
+    confirmState: { weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' },
+  });
+  tester.assert(noPackConfirmed.gearBtn.style.display === 'none',
+    'scenario 1e: the row is about CONFIRMING the pack, so a confirmed pack still hides it — even an empty one');
 
   // Scenario 1b (user report): an ACKNOWLEDGED serious advisory must not keep a
   // footer action red, and it must not hide the green start either. The weather
