@@ -2250,6 +2250,10 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // Live NOT-IN-CLOSET summary modal ref (teleported to <body>). Lives here with
   // the advisory row it opens — it used to belong to the Weight card.
   var _gpGhostOv = null;
+  /* The row signature the open modal currently shows. The closet re-read on
+     open (see `_gpGhostRefreshFromCloset`) repaints only when this changes, so a
+     refresh that confirms what is already on screen never churns the dialog. */
+  var _gpGhostPainted = '';
   // Ghost items captured at the last advisory paint (the modal's content).
   var _gpGhostNow = [];
   // Rows confirmed INTO THE CLOSET this session (normalized name → row facts).
@@ -2672,8 +2676,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // innerHTML drops the focused node to <body> (a11y: focus never escapes an
   // open dialog).
   function _gpGhostPaint(rows) {
-    if (!_gpGhostOv) return;
-    var wasFocused = false;
+    if (!_gpGhostOv) return;    var wasFocused = false;
     try {
       wasFocused = !!(typeof document !== 'undefined' && document.activeElement
         && _gpGhostOv.contains && _gpGhostOv.contains(document.activeElement));
@@ -2682,14 +2685,14 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       canCreateCloset: _gpCanCreateCloset(),
       t: _tGp,
     });
+    _gpGhostPainted = _gpGhostRowsSig(rows);
     if (wasFocused) {
       var cb = _gpGhostOv.querySelector ? _gpGhostOv.querySelector('[data-gp-ghost-close]') : null;
       if (cb && cb.focus) { try { cb.focus(); } catch (_) { /* best-effort */ } }
     }
   }
 
-  function _openGhostSummary() {
-    _closeGhostSummary();
+  function _openGhostSummary() {    _closeGhostSummary();
     var rows = _gpGhostRowsForSummary();
     if (!rows.length) return;
     try {
@@ -2727,6 +2730,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var closeBtn = ov.querySelector('[data-gp-ghost-close]');
       if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
     } catch (_) { /* modal is best-effort — the warning row itself never blocks */ }
+    _gpGhostRefreshFromCloset();
   }
 
   function _closeGhostSummary() {
@@ -2769,6 +2773,46 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var key = _normGearName(name || '');
     if (key) _gpGhostSaved[key] = { name: name || '', cat: cat || '', wt: Number(wt) || 0 };
     try { _openGhostSummary(); } catch (_) { /* best-effort */ }
+  }
+
+  /** The identity of what the modal is showing: one row per item, with whether
+   *  it reads as owned. Only a CHANGE in this is worth a repaint. */
+  function _gpGhostRowsSig(rows) {
+    return (rows || []).map(function (r) {
+      return _normGearName((r && r.name) || '') + (r && r.saved ? ':s' : ':n');
+    }).join('|');
+  }
+
+  /** ASK THE CLOSET EVERY TIME THE MODAL OPENS (user report: "if I create or
+   *  save the new item, the modal should update so we can see if the new item is
+   *  now in our closet, instead of keeping showing Add to Closet").
+   *
+   *  `_gpGhostRowsForSummary` marks a row ✓ Saved when `_gpOwnedTwinOf` finds the
+   *  item — but that reads the pack's cached closet. The save callbacks refresh
+   *  it (`_gpRepaintAfterClosetWrite`), so a modal opened DURING the write, or a
+   *  fresh mount reading a cache that predates the write, still offers a create
+   *  the closet would now refuse: the row was added, and the button says it was
+   *  not. The cache is not wrong, it is just older than the answer.
+   *
+   *  So the open paints from cache first (nothing waits on the network) and then
+   *  re-reads through `gearClosetStore.refresh()` — the ONE seam the save path
+   *  already uses, so this costs no new read pattern. The repaint is guarded on
+   *  the overlay still being the OPEN one (a closed or re-opened modal is not
+   *  this dialog) and on the rows actually changing, so a confirmation that
+   *  agrees with what is on screen costs nothing visible. */
+  function _gpGhostRefreshFromCloset() {
+    var ov = _gpGhostOv;
+    if (!ov) return;
+    var st = null;
+    try { st = (typeof window !== 'undefined') ? window.gearClosetStore : null; } catch (_) { st = null; }
+    if (!st || typeof st.refresh !== 'function') return;
+    var apply = function () {
+      if (!_gpGhostOv || _gpGhostOv !== ov) return;
+      var rowsNow = _gpGhostRowsForSummary();
+      if (!rowsNow.length) { _closeGhostSummary(); return; }
+      if (_gpGhostRowsSig(rowsNow) !== _gpGhostPainted) _gpGhostPaint(rowsNow);
+    };
+    try { st.refresh().then(apply, apply); } catch (_) { /* no transport on this host */ }
   }
 
   // Dead Weight data stays in the shared Gear Pack engine. The modal module
@@ -7744,6 +7788,12 @@ function _gpRunPackAll(names, opts) {
       '.strat-btn:hover { color:#fff; background:rgba(255,255,255,0.05); } ' +
       '.strat-btn.active { background:rgba(6,182,212,0.18); color:#38bdf8; border:1px solid rgba(6,182,212,0.35); box-shadow:0 0 10px rgba(6,182,212,0.15); } ' +
       '.strat-btn.disabled { opacity:0.4; cursor:not-allowed; pointer-events:none; } ' +
+      // GAP ABOVE EACH CATEGORY CARD (user report: the header "is overlapping
+      // with the filter bar"). The space belongs on the GROUP, not on its
+      // header: `.gp-group-h` carries `border-radius:14px 14px 0 0` and sits
+      // flush on the card's top edge, so a margin on the header would push it
+      // down INSIDE the card and leave the rounded join drawing in mid-air.
+      '.gp-group { margin-top:12px; } ' +
       '.gp-group-h { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:rgba(255,255,255,0.025); border-bottom:1px solid rgba(255,255,255,0.05); border-radius:14px 14px 0 0; cursor:pointer; user-select:none; } ' +
       '.gp-group[data-gp-cat*="Shelter"] .gp-group-h { background: linear-gradient(135deg, rgba(96,165,250,0.14), rgba(96,165,250,0.02)); border-left: 3.5px solid rgba(96,165,250,0.8); } ' +
       '.gp-group[data-gp-cat*="Sleep"] .gp-group-h { background: linear-gradient(135deg, rgba(167,139,250,0.14), rgba(167,139,250,0.02)); border-left: 3.5px solid rgba(167,139,250,0.8); } ' +

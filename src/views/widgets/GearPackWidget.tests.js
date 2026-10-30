@@ -6473,7 +6473,7 @@ async function runTests() {
       'the ✓ Saved status carries its own green rule');
   });
 
-  await tester.group('Ghost modal: a repaint REFRESHES the open modal (✓ Saved survives it)', (t) => {
+  await tester.group('Ghost modal: a repaint REFRESHES the open modal (✓ Saved survives it)', async (t) => {
     // Regression — real-browser repro (e2e/gear-ghost-add-closet.spec.mjs):
     // saving FROM this modal re-opened it with ✓ Saved, and the next advisory
     // repaint (the ghost rows leaving the pack) closed it again within the same
@@ -6555,6 +6555,63 @@ async function runTests() {
     t.assert(afterHtml.indexOf('gw-ghost-item-act') === -1,
       'the add action stays replaced by the saved status');
 
+    // ── A modal opened LATER believes the CLOSET, not the cache ────────────
+    // User report: "if I create or save the new item, the modal should update so
+    // we can see if the new item is now in our closet, instead of keeping
+    // showing Add to Closet". The rows read the pack's cached closet, and a
+    // write made in the closet dialog (or a fresh mount whose cache predates
+    // it) left the row offering a create the closet would now refuse. Opening
+    // now re-reads through `gearClosetStore.refresh()` and repaints only when a
+    // row actually changed.
+    const storage3 = {
+      'td_gear_checklist': JSON.stringify({ 'Daypack 20–25 L': true }),
+      'td_gear_packed_missing': JSON.stringify({ 'Daypack 20–25 L': { cat: 'Backpack', wt: 450 } }),
+      'td_gear_pack_strategy': 'manual',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+    };
+    const sb3 = buildSandbox({ gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }], storage: storage3 });
+    const md3 = buildModalDoc();
+    sb3.sandbox.document = md3.document;
+    let refreshes = 0;
+    let resolveRefresh = null;
+    sb3.sandbox.window.gearClosetStore = {
+      refresh: function () {
+        refreshes += 1;
+        return new Promise(function (res) { resolveRefresh = res; });
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    const bp3 = {
+      innerHTML: '', _gpAdvSig: null,
+      querySelector: function (sel) { return sel === '[data-gp-ghost-view]' ? { addEventListener() {} } : null; },
+    };
+    sb3.sandbox._refreshEditModalCompanion({ querySelector: function (sel) { return sel === '[data-gp-em-advisory]' ? bp3 : null; } }, 'edit');
+    sb3.sandbox._openGhostSummary();
+    t.assert(refreshes === 1,
+      'opening the ghost modal asks the closet for the authoritative list (got ' + refreshes + ' refresh call(s))');
+    t.assert(String(md3.bodyChildren[0].innerHTML).indexOf('gw-ghost-item-act') !== -1,
+      'the cached (older) closet still offers + Add to Closet at first paint');
+
+    // The closet now HAS the item — what a save from the dialog would produce.
+    storage3['td_gear_closet'] = JSON.stringify([{ name: 'Daypack 20–25 L', category: 'Backpack', weight: 450 }]);
+    resolveRefresh();
+    await new Promise(function (r) { setTimeout(r, 0); });
+    t.assert(md3.bodyChildren.length === 1,
+      'the confirmation repaints the SAME open modal rather than stacking another');
+    const adopted = String(md3.bodyChildren[0].innerHTML);
+    t.assert(adopted.indexOf('gw-ghost-item-saved') !== -1,
+      'the row now reads ✓ Saved — the closet, not the stale cache, decides');
+    t.assert(adopted.indexOf('gw-ghost-item-act') === -1,
+      'and + Add to Closet is gone for an item the closet already holds');
+
+    // Nothing changed → the refresh must not churn the dialog's markup.
+    const paintedOnce = String(md3.bodyChildren[0].innerHTML);
+    sb3.sandbox._gpGhostRefreshFromCloset();
+    resolveRefresh();
+    await new Promise(function (r) { setTimeout(r, 0); });
+    t.assert(String(md3.bodyChildren[0].innerHTML) === paintedOnce,
+      'a refresh that confirms what is on screen repaints nothing');
+
     // Source pins for the contract the behavioural path above depends on.
     t.assert(/if \(_gpGhostOv\) \{\s*var rowsNow = _gpGhostRowsForSummary\(\);\s*if \(rowsNow\.length\) _gpGhostPaint\(rowsNow\);\s*else _closeGhostSummary\(\);/.test(mjsSrc),
       'the advisory refresh refreshes an open modal and only closes an empty one');
@@ -6565,6 +6622,11 @@ async function runTests() {
       'one painter owns the modal markup (open + repaint share it)');
     t.assert(/add-to-closet launch failed/.test(mjsSrc),
       'a swallowed add-to-closet launch failure is logged instead of dying silently');
+    t.assert(/_gpGhostRefreshFromCloset\(\);\s*\n\s*\}/.test(mjsSrc)
+      && /function _gpGhostRefreshFromCloset\(\)/.test(mjsSrc),
+      'every open of the ghost modal re-reads the closet (one seam, called from _openGhostSummary)');
+    t.assert(/st\.refresh\(\)\.then\(apply, apply\)/.test(mjsSrc),
+      'the re-read goes through gearClosetStore.refresh() — the same seam the save path uses');
   });
 
   await tester.group('Pack Summary button + modal (quick summary of packed items)', (t) => {
