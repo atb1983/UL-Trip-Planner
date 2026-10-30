@@ -15742,6 +15742,14 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         if (_advOut.length) logEntry.advisories = _advOut;
       }
     } catch (_) { /* advisory snapshot is best-effort */ }
+      // PER-TRIP REVIEW RECORD: attached while the live per-trip stores still
+      // describe THIS trip (the teardown runs after this compose), so the
+      // archived entry — and therefore Trip History — can show the pack it
+      // carried and the HNP plan/log it had. Skipped for a PRE-BUILT entry
+      // (the legacy JournalView path), whose contract is "use it verbatim".
+      if (!isPrebuiltEntry && logEntry && !logEntry.review) {
+        try { logEntry.review = atBuildTripReviewSnapshot(); } catch (_) { /* best effort */ }
+      }
       return logEntry;
     } catch (_) { /* compose is best-effort — a failed preview/archive falls back */ }
     return null;
@@ -15882,10 +15890,9 @@ function globalFinishMission() {
   // missing facts (title falls back to activity/'Trip', stats are absent).
   atArchiveCompletedTrip(atReadRawTripDraft(), window.lastApiResult || null);
   var deadWeightAudit = atDeadWeightSnapshot();
-  // The trip's REVIEW RECORD, captured while the per-trip stores still describe
-  // THIS trip (they are removed by the teardown a few lines down). Written after
-  // the clear, like the dead-weight audit above, so the clear cannot delete it.
-  var tripReview = atBuildTripReviewSnapshot();
+  // The trip's REVIEW RECORD now travels ON the archived entry (attached by
+  // atComposeArchiveEntry the line above), which is what lets Trip History show
+  // each trip's own pack and HNP data — not just the last one.
   // 2. Set the complete marker, then clear active-trip state. ORDER MATTERS:
   //    atSaveConfirmState() below dispatches `at:confirm-state-changed`
   //    SYNCHRONOUSLY, and the dashboard dialer/briefing listeners re-derive
@@ -15902,7 +15909,9 @@ function globalFinishMission() {
   tdTripConfirmState.tripState = 'complete';
   atClearActiveTripState(true);
   try { window.localStorage.setItem('td_active_trip_dead_weight_audit', JSON.stringify(deadWeightAudit)); } catch (_) {}
-  try { window.localStorage.setItem('td_trip_review_snapshot', JSON.stringify(tripReview)); } catch (_) {}
+  // MIGRATION: the record lives on the archived entry now. Drop the single-key
+  // copy the previous build wrote so it can never be read as THIS trip's data.
+  try { window.localStorage.removeItem('td_trip_review_snapshot'); } catch (_) {}
   atSaveConfirmState();
   // 3. Mark completed AFTER the teardown (is_mission_completed is part of
   //    AT_ACTIVE_TRIP_KEYS — set it last so it persists as the
@@ -16437,11 +16446,42 @@ function atTripIsFinished() {
    One key, for the ONE trip the wrap-up is about. Trip History keeps its own
    archive for older trips; this is the summary's record, and a new finish
    overwrites it while a discard clears it. */
-function atArchivedTripReview() {
+function atTripReviewFromEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  var rev = entry.review;
+  return (rev && typeof rev === 'object') ? rev : null;
+}
+
+/** The review record for the trip a review surface is asking about.
+ *
+ *  RESOLUTION ORDER, and each step has a job:
+ *   1. an explicit ENTRY — Trip History already holds the trip, so it passes it
+ *      and cannot be answered about a different one;
+ *   2. the NEWEST archived entry, which is what the wrap-up is about (the finish
+ *      path composes the record onto that entry — see atComposeArchiveEntry);
+ *   3. the single-key `td_trip_review_snapshot` the previous build wrote. This is
+ *      a MIGRATION SOURCE, not a second store: nothing writes it any more, and
+ *      the finish path deletes it, so it can only ever answer for a trip that was
+ *      finished before the record moved onto the entry. Removal target: the next
+ *      archive cleanup once no such trips remain. */
+function atArchivedTripReview(entry) {
+  var explicit = atTripReviewFromEntry(entry);
+  if (explicit) return explicit;
   try {
-    var raw = window.localStorage && window.localStorage.getItem('td_trip_review_snapshot');
-    if (!raw) return null;
-    var doc = JSON.parse(raw);
+    var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+    var raw = ls ? (ls.getItem('mission_history_logs') || ls.getItem('trip_dialed_pastLogs_cache')) : null;
+    if (raw) {
+      var logs = JSON.parse(raw);
+      if (Array.isArray(logs) && logs.length) {
+        var newest = atTripReviewFromEntry(logs[0]);
+        if (newest) return newest;
+      }
+    }
+  } catch (_) {}
+  try {
+    var legacyRaw = window.localStorage && window.localStorage.getItem('td_trip_review_snapshot');
+    if (!legacyRaw) return null;
+    var doc = JSON.parse(legacyRaw);
     return (doc && typeof doc === 'object') ? doc : null;
   } catch (_) { return null; }
 }
@@ -16546,8 +16586,8 @@ function atBuildTripReviewSnapshot() {
  *  own category order, each with its weight and whether it was ever used, plus
  *  the category's dead weight. Toggles are deliberately absent — the trip is
  *  logged, so "mark unused" here would edit history rather than a pack. */
-function atShowArchivedPackReview() {
-  var review = atArchivedTripReview();
+function atShowArchivedPackReview(entry) {
+  var review = atArchivedTripReview(entry);
   if (!review || !Array.isArray(review.gear) || !review.gear.length) return false;
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
   var order = atGearCategoryOrder();
@@ -16620,8 +16660,8 @@ function atShowArchivedPackReview() {
  *  of what was consumed. This is the surface that answers the "reset" report —
  *  the live planner has moved on to the next trip, but THIS trip's plan and log
  *  are in the record. */
-function atShowArchivedHnpReview() {
-  var review = atArchivedTripReview();
+function atShowArchivedHnpReview(entry) {
+  var review = atArchivedTripReview(entry);
   var h = review && review.hnp;
   if (!h || typeof h !== 'object') return false;
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;

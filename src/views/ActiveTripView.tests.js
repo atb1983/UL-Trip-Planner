@@ -15375,10 +15375,13 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
   tester.assertEq(sbWindow.localStorage.getItem('td_active_trip_dead_weight_reviewed'), '1',
     'reviewing the pack record claims the audit');
 
-  // …and the finish path writes the record around the teardown, not through it.
+  // …and the record travels ON the archived entry, which is what lets Trip
+  // History show each trip's own pack and HNP data (not just the last one).
   const atFinishSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  tester.assert(/var tripReview = atBuildTripReviewSnapshot\(\);[\s\S]{0,4000}?atClearActiveTripState\(true\)[\s\S]{0,600}?td_trip_review_snapshot/.test(atFinishSrc),
-    'the review record is captured BEFORE the teardown and written after it');
+  tester.assert(/logEntry\.review = atBuildTripReviewSnapshot\(\);/.test(atFinishSrc),
+    'every composed archive entry carries the trip\u2019s review record');
+  tester.assert(/removeItem\('td_trip_review_snapshot'\)/.test(atFinishSrc),
+    'and the old single-key copy is dropped at finish, so it cannot answer for this trip');
 
   // Mount-time routing (noModal) is untouched: it never navigates the roadmap,
   // so the guard must NOT claim it. The harness has no briefing DOM, so the

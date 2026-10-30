@@ -716,6 +716,37 @@ function removeRailTabTooltips(container) {
 let _deployedStepStates = null;
 let _mountedRailContainer = null;
 
+/**
+ * Has this trip been FINISHED?
+ *
+ * A finished trip is a record, not a workspace: its briefing and its trail are
+ * closed, so the two tabs that used to open them must stop navigating back into
+ * a lifecycle the user already ended (user request: "if trip is finished, don't
+ * allow to go back to Briefing or Active"). The summary is the destination.
+ *
+ * Reads the app's own completion signals and nothing else: the Active Trip
+ * view's `atTripIsFinished()` when the workspace is mounted, otherwise the
+ * PUBLISHED bridge (`gearPackChecklistProgress.confirmState.tripState`) — the
+ * same seam this file already reads the pack confirmation through. The shell is
+ * not a second reader of the trip confirm state machine (see shell.tests.js
+ * 24a.5), so the raw storage key is never opened here.
+ * No new key, no cached flag: a reload, a fresh mount and a re-render all answer
+ * the same way.
+ */
+function _tripIsFinished() {
+  var w = (typeof window !== 'undefined') ? window : null;
+  if (!w) return false;
+  try {
+    if (typeof w.atTripIsFinished === 'function') return !!w.atTripIsFinished();
+  } catch (_) { /* probe threw → fall through to the bridge */ }
+  try {
+    var progress = w.gearPackChecklistProgress;
+    var cs = progress && progress.confirmState;
+    if (cs && typeof cs === 'object' && cs.tripState === 'complete') return true;
+  } catch (_) { /* seam threw / not published = not finished */ }
+  return false;
+}
+
 function _findRailContainer() {
   if (_mountedRailContainer) return _mountedRailContainer;
   if (typeof document === 'undefined') return null;
@@ -1341,6 +1372,23 @@ function globalMountRail(container) {
         if (!btn) continue;
         btn.addEventListener('click', function (t, btn) {
           return function () {
+            // A FINISHED trip does not go back. Briefing and On Trail are the
+            // two tabs that reopen a live lifecycle — after the finish they
+            // would mount a workspace whose state the teardown deliberately
+            // cleared (and, worse, the next trip's pack). The summary below is
+            // where a closed trip lives, so the tap is refused with a reason
+            // rather than silently swallowed.
+            if ((t.id === 'briefing' || t.id === 'active') && _tripIsFinished()) {
+              if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+                try {
+                  window.globalShowToast(
+                    _railT('sidebar.rail.finishedTap', 'This trip is finished — review it in the summary.'),
+                    'warning'
+                  );
+                } catch (_) { /* toast is best-effort */ }
+              }
+              return;
+            }
             // Locked journey tabs normally do not navigate. Briefing is the
             // deliberate exception: after departure it opens the read-only
             // Forecast Detail + Trip Insights & Warnings modal through the
