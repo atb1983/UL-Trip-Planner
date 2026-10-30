@@ -1463,7 +1463,7 @@ var AT_HERO_TEMPLATE = `
       </button>
 
       <!-- 2. Trail Journal -->
-      <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" aria-label="Open Trail Journal">
+      <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" aria-label="Audit Trail Journal">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">📓</span>
@@ -1481,7 +1481,7 @@ var AT_HERO_TEMPLATE = `
           </div>
         </div>
         <div class="at-wrap-card-footer">
-          <span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Open Journal →</span>
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Audit Journal →</span>
         </div>
       </button>
 
@@ -9905,6 +9905,16 @@ function atHydrateWrapHub(canvas) {
   //    so the badge reflects real consumption state.
   var badgeHnp = wrapHub.querySelector('#at-wrap-badge-hnp');
   var bindHnpCount = wrapHub.querySelector('[data-bind="at-wrap-hnp-count"]');
+  // REVIEWED is a user action, like the gear audit: a trip whose log is empty
+  // but which the user has opened and read is settled, and the card must say so
+  // instead of keeping the amber "Review" (user request: "tapping … should mark
+  // this as reviewed"). The flag is claimed by the card's own press.
+  var hnpReviewed = false;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      hnpReviewed = window.localStorage.getItem('td_active_trip_hnp_reviewed') === '1';
+    }
+  } catch (_) {}
   var todayIso = (function () {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -9935,6 +9945,12 @@ function atHydrateWrapHub(canvas) {
       cardHnp.className = 'at-wrap-card status-done';
       badgeHnp.className = 'at-wrap-card-badge emerald';
       badgeHnp.textContent = _atT('wrapHub.hnp.done', '✓ Logged');
+      readyCount++;
+    } else if (hnpReviewed) {
+      // Opened and read, with nothing logged: the review is done, not owed.
+      cardHnp.className = 'at-wrap-card status-done';
+      badgeHnp.className = 'at-wrap-card-badge emerald';
+      badgeHnp.textContent = _atT('wrapHub.hnp.reviewed', '✓ Reviewed');
       readyCount++;
     } else {
       cardHnp.className = 'at-wrap-card status-hnp';
@@ -10038,16 +10054,24 @@ function atWireWrapHub(canvas) {
   // Journal card (finished trip): the LIVE journal surface has already
   // been archived at finish, so globalShowPanel('journal') renders blank
   // (user report: "after I completed the trip … the journal appears blank,
-  // all data lost"). Route the card to the archived trip's journal (same
-  // Trip Details opener as View Full Summary) so the entries the user
-  // logged during the trip are actually shown.
+  // all data lost").
+  //
+  // A FINISHED TRIP NOW REVIEWS ITS RECORD (user request: "instead of open
+  // journal, lets have another audit journal … show a dialog as we do here but
+  // this time with the content of the journal"). The earlier fix opened the
+  // journal editor handed the archived trip, but that is still the WRITE
+  // surface — this card is the wrap-up, so it shows what was logged: quick
+  // notes and the day-by-day moments, read-only, in the same shared modal the
+  // pack and HNP reviews use.
   wireAction('#at-wrap-card-journal', function () {
-    // The JOURNAL MODAL, on the finished trip (user report: the card "doesn't
-    // open the journal full modal panel" — it fell through to the LIVE journal
-    // surface, which is blank after the finish archived it, or to the Trip
-    // Details drawer, which is a different surface). `journalOpenEditModal` is
-    // the shared opener the journal rail tab uses; it is handed the archived
-    // trip so the entries logged during the trip are the ones on screen.
+    try {
+      if (atTripIsFinished() && atShowArchivedJournalReview()) {
+        atHydrateWrapHub(canvas);
+        return;
+      }
+    } catch (_) { /* no record / no modal surface — fall through to the editor */ }
+    // Live trip (or a record written before the journal snapshot): the journal
+    // editor, handed the trip so its entries are the ones on screen.
     try {
       var jTarget = document.getElementById('at-canvas-inspector-journal');
       var jTrip = null;
@@ -10281,14 +10305,27 @@ function atWireWrapHub(canvas) {
       // consumption store, so for a logged trip it is the next trip's empty
       // counter. Trip Details carries that trip's own days (water, calories,
       // food) and is read-only.
+      // MARK REVIEWED once a surface actually opened — the press is the review.
+      var markReviewed = function () {
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            window.localStorage.setItem('td_active_trip_hnp_reviewed', '1');
+          }
+        } catch (_) { /* storage is best-effort; the badge still repaints */ }
+        atHydrateWrapHub(canvas);
+      };
       if (atTripIsFinished()) {
         // The trip's own plan and consumption log, from the finish snapshot —
         // the live panel resolves its bucket from a draft the teardown removed,
         // which is why it looked "reset".
-        if (atShowArchivedHnpReview()) { atHydrateWrapHub(canvas); return; }
-        if (atOpenWrapSummaryDetails()) { atHydrateWrapHub(canvas); return; }
+        if (atShowArchivedHnpReview()) { markReviewed(); return; }
+        if (atOpenWrapSummaryDetails()) { markReviewed(); return; }
       }
-      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration-and-nutrition');
+      if (typeof window.globalShowPanel === 'function') {
+        try { window.globalShowPanel('hydration-and-nutrition'); } catch (_) { /* the panel owns its own mount */ }
+        markReviewed();
+        return;
+      }
       atHydrateWrapHub(canvas);
     } catch (_) {}
   });
@@ -16457,6 +16494,33 @@ function atTripReviewFromEntry(entry) {
   return (rev && typeof rev === 'object') ? rev : null;
 }
 
+/** The category glyph the archived pack review falls back to when a row
+ *  carries no `ico` of its own — the same family the checklist's group headers
+ *  draw. Keyed by the category label the snapshot stores (GearTaxonomy.ORDER),
+ *  lowercased so a spelling variant still matches. */
+function atDwCategoryIcon(cat) {
+  var key = String(cat || '').trim().toLowerCase();
+  var map = {
+    'backpack': '\uD83C\uDF92',
+    'clothing': '\uD83E\uDDE5',
+    'companion': '\uD83D\uDC15',
+    'sleep': '\uD83D\uDECC',
+    'shelter': '\u26FA',
+    'cook & hydration': '\uD83C\uDF73',
+    'cook and hydration': '\uD83C\uDF73',
+    'essentials': '\uD83E\uDDED',
+    'food': '\uD83C\uDF7D\uFE0F',
+    'water': '\uD83D\uDCA7',
+    'safety': '\uD83E\uDE79',
+    'electronics': '\uD83D\uDD0C',
+    'navigation': '\uD83E\uDDED',
+    'hygiene': '\uD83E\uDDF4',
+    'repair': '\uD83D\uDD27',
+    'other': '\uD83D\uDCE6'
+  };
+  return map[key] || '\uD83D\uDCE6';
+}
+
 /** How many journal entries an ARCHIVED trip recorded.
  *
  *  The wrap hub's journal card read the LIVE journal (atJournalEntryCount),
@@ -16738,19 +16802,30 @@ function atShowArchivedPackReview(entry) {
       var rowG = Number(it.g) || 0;
       if (it.unused) { unusedG += rowG; unusedN++; }
       if (it.worn) { wornG += rowG; wornN++; } else carriedG += rowG;
+      // The item's OWN glyph, with the category's as the fallback: a record
+      // written before the pack recorded `ico` carries no glyph at all, and
+      // the review listed bare names (user report: "missing the emojis of the
+      // elements"). The category glyph is the same family the checklist's
+      // group headers draw, so the fallback reads as a category, never a guess
+      // at the item.
+      var rowIco = String(it.ico || '') || atDwCategoryIcon(catKey);
       rows += '<li class="at-dw-audit-row is-neutral" data-pack-role="' + (it.worn ? 'worn' : 'carry') + '">' +
+        '<span class="at-dw-audit-ico" aria-hidden="true">' + atFinishEsc(rowIco) + '</span>' +
         '<span class="at-dw-audit-name">' + atFinishEsc(it.name) + '</span>' +
         '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(atDwWeightLabel(rowG / 1000)) + '</span>' +
-        (it.unused
-          ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
-          : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>') +
         // The ROLE is its own fact and its own tag: a worn jacket can still be
         // "used" or "never used", and those answer different questions (was it
         // worth carrying / was it worth wearing). Blue, which is the worn colour
-        // this app already uses in the pack's role badges.
+        // this app already uses in the pack's role badges. It sits BEFORE the
+        // verdict — the used/unused answer is the row's last word and pins to
+        // the right edge (user request: "the USED badge should be last and
+        // justify right").
         (it.worn
           ? '<span class="at-dw-audit-tag is-worn">\uD83D\uDC55 ' + _atT('wrapHub.gear.packWorn', 'Worn') + '</span>'
           : '') +
+        (it.unused
+          ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
+          : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>') +
         '</li>';
     }
   }
@@ -16832,6 +16907,127 @@ function atShowArchivedHnpReview(entry) {
     id: 'at-archived-hnp',
     icon: '\uD83C\uDF7D\uFE0F',
     title: _atT('wrapHub.hnp.reviewTitle', 'Hydration & nutrition review'),
+    bodyHtml: body
+  });
+  return true;
+}
+
+/** THE TRIP'S OWN JOURNAL, read-only, in a dialog (user request: the wrap
+ *  card's "Open Journal →" opened the live editor, which is the NEXT trip's
+ *  surface once the finish teardown has archived this one — so the card now
+ *  AUDITS the record instead, the way the pack card audits its pack).
+ *
+ *  Reads the archived entry itself, not the review snapshot: quick notes and
+ *  the per-day log (moments, written note) are journal-level facts the snapshot
+ *  does not copy. Returns false when there is no archived entry to read, which
+ *  is the caller's cue to fall back to the live journal surface. */
+function atShowArchivedJournalReview(entry) {
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var rec = (entry && typeof entry === 'object') ? entry : null;
+  if (!rec) {
+    try { rec = atReadLatestArchivedTrip(); } catch (_) { rec = null; }
+  }
+  if (!rec) return false;
+
+  var journal = (rec.journal && typeof rec.journal === 'object' && !Array.isArray(rec.journal)) ? rec.journal : {};
+  var notes = Array.isArray(rec.quickNotes) ? rec.quickNotes
+    : (Array.isArray(journal.quickNotes) ? journal.quickNotes : []);
+  var dayMap = (rec.days && typeof rec.days === 'object' && !Array.isArray(rec.days)) ? rec.days
+    : ((journal.days && typeof journal.days === 'object' && !Array.isArray(journal.days)) ? journal.days : {});
+
+  // A quick note may be a plain string (the canonical key stores a list) or the
+  // `{ text, ts }` shape a later writer could have used — read both, never
+  // print an object.
+  function noteText(n) {
+    if (n == null) return '';
+    if (typeof n === 'string') return n;
+    if (typeof n === 'object') return String(n.text || n.note || n.label || n.value || '');
+    return String(n);
+  }
+  // Day keys are ISO dates; a readable label is nicer but the raw key is always
+  // a truthful fallback (a malformed key must not blank the section).
+  function dayLabel(key) {
+    var raw = String(key || '');
+    try {
+      var dt = new Date(raw.length <= 10 ? raw + 'T12:00:00' : raw);
+      if (!isNaN(dt.getTime())) {
+        return dt.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short' });
+      }
+    } catch (_) { /* fall through to the key */ }
+    return raw;
+  }
+  function row(ico, name, tag, tagCls) {
+    return '<li class="at-dw-audit-row is-neutral">' +
+      '<span class="at-dw-audit-ico" aria-hidden="true">' + ico + '</span>' +
+      '<span class="at-dw-audit-name">' + atFinishEsc(name) + '</span>' +
+      (tag ? '<span class="at-dw-audit-tag ' + (tagCls || 'is-wt') + '">' + atFinishEsc(tag) + '</span>' : '') +
+      '</li>';
+  }
+
+  var total = 0;
+  var noteRows = '';
+  for (var i = 0; i < notes.length; i++) {
+    var txt = String(noteText(notes[i]) || '').trim();
+    if (!txt) continue;
+    total++;
+    noteRows += row('\uD83D\uDCDD', txt, '');
+  }
+  var dayRows = '';
+  var keys = [];
+  for (var k in dayMap) if (Object.prototype.hasOwnProperty.call(dayMap, k)) keys.push(k);
+  keys.sort();
+  for (var d = 0; d < keys.length; d++) {
+    var day = dayMap[keys[d]] || {};
+    var moments = Array.isArray(day.moments) ? day.moments : [];
+    var dayNote = (typeof day.notes === 'string') ? day.notes.trim() : '';
+    if (!moments.length && !dayNote) continue;
+    var dayLis = '';
+    for (var m = 0; m < moments.length; m++) {
+      var mom = moments[m];
+      var mText = (mom && typeof mom === 'object') ? String(mom.text || '') : String(mom || '');
+      if (!mText.trim()) continue;
+      total++;
+      var mIco = (mom && typeof mom === 'object' && mom.icon) ? String(mom.icon) : '\uD83D\uDCCD';
+      var mTime = (mom && typeof mom === 'object' && mom.time) ? String(mom.time) : '';
+      dayLis += row(atFinishEsc(mIco), mText, mTime, 'is-wt');
+    }
+    if (dayNote) {
+      total++;
+      dayLis += row('\uD83D\uDCDD', dayNote, '');
+    }
+    dayRows += '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+      atFinishEsc(dayLabel(keys[d])) + '</span>' +
+      (moments.length
+        ? '<span class="at-dw-audit-cat-meta">' + moments.length + ' \u00b7 ' +
+          atFinishEsc(_atT('wrapHub.journal.moments', 'moments')) + '</span>'
+        : '') +
+      '</p>' +
+      '<ul class="at-dw-audit-list">' + dayLis + '</ul>';
+  }
+
+  var body = '<div class="at-dw-audit">' +
+    '<p class="at-dw-audit-lead">' +
+      '<b>' + total + '</b> ' + _atT('wrapHub.journal.reviewCount', 'entries recorded with this trip') +
+    '</p>' +
+    '<p class="at-dw-audit-note">' +
+      _atT('wrapHub.journal.reviewNote', 'Recorded when you finished this trip — the live journal has moved on, so this is the trip\u2019s own log.') +
+    '</p>' +
+    (noteRows
+      ? '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+        _atT('wrapHub.journal.reviewNotes', 'Quick notes') + '</span></p>' +
+        '<ul class="at-dw-audit-list">' + noteRows + '</ul>'
+      : '') +
+    (dayRows
+      ? '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+        _atT('wrapHub.journal.reviewDays', 'Day by day') + '</span></p>' + dayRows
+      : '') +
+    ((noteRows || dayRows) ? ''
+      : '<p class="at-dw-audit-empty">' + _atT('wrapHub.journal.reviewEmpty', 'No journal entries were recorded for this trip.') + '</p>') +
+    '</div>';
+  window.globalShowSharedModal({
+    id: 'at-archived-journal',
+    icon: '\uD83D\uDCD3',
+    title: _atT('wrapHub.journal.reviewTitle', 'Trail journal review'),
     bodyHtml: body
   });
   return true;

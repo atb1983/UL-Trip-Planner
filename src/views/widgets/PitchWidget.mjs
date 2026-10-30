@@ -253,20 +253,50 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       // case, so the dialog is a real, visible layer whenever the click lands.
       // Only acts on a MEASURED missing layer: when computed style is not
       // available (vm harnesses, exotic embeddings) nothing is touched.
-      if (typeof document.getElementById === 'function' &&
-          typeof document.createElement === 'function' &&
-          typeof window.getComputedStyle === 'function' &&
-          !document.getElementById('cc-modal-css')) {
+      // THE LAYER IS GUARANTEED, not hoped for. The dialog's rules ride the
+      // <style> block this widget writes into its own slot, so any render path
+      // that rewrites the slot takes the rules with it; `.cc-modal-backdrop` then
+      // never applies, the dialog mounts as plain text at the end of <body>
+      // behind the fixed shell, and the button reads as dead even though the
+      // click ran (user report: "it should show a dialog with the camp
+      // checklist"). Three steps, cheapest first: make sure the sheet exists,
+      // then MEASURE it, and give the backdrop the geometry inline when the
+      // measurement says the rule is missing — inline styles survive a wiped or
+      // overridden stylesheet, so no missing rule can hide the dialog again.
+      if (typeof document.createElement === 'function') {
         try {
-          var ccLayer = container.querySelector('#cc-modal-backdrop');
-          if (ccLayer && window.getComputedStyle(ccLayer).position !== 'fixed') {
+          // Never the BODY: a body-level <style> lands in the same sink as the
+          // dialog container (test harnesses and a detached-body host alike), and
+          // the head/element pair always exists in a real document.
+          var ccHead = document.head || document.documentElement;
+          if (!document.getElementById('cc-modal-css') && ccHead && typeof ccHead.appendChild === 'function') {
             var ccStyle = document.createElement('style');
             ccStyle.id = 'cc-modal-css';
             ccStyle.textContent = PITCH_CSS;
-            var ccHead = document.head || document.body || document.documentElement;
-            if (ccHead && typeof ccHead.appendChild === 'function') ccHead.appendChild(ccStyle);
+            ccHead.appendChild(ccStyle);
+          }
+          var ccLayer = container.querySelector('#cc-modal-backdrop');
+          if (ccLayer) {
+            var ccPos = '';
+            try { ccPos = window.getComputedStyle(ccLayer).position; } catch (_) { ccPos = ''; }
+            if (ccPos !== 'fixed') {
+              ccLayer.style.position = 'fixed';
+              ccLayer.style.inset = '0';
+              ccLayer.style.display = 'flex';
+              ccLayer.style.alignItems = 'center';
+              ccLayer.style.justifyContent = 'center';
+              ccLayer.style.zIndex = '100039';
+              ccLayer.style.background = 'rgba(0,0,0,0.6)';
+              ccLayer.style.padding = '16px';
+            }
           }
         } catch (_) { /* the dialog still mounts — only its layer styling is at risk */ }
+      }
+      // A container that never reached the document is not a dialog: a host that
+      // refuses the body append (a detached body during a shell swap) is retried
+      // on the document element before anything is reported as broken.
+      if (!container.parentNode) {
+        try { (document.documentElement || document.body).appendChild(container); } catch (_) {}
       }
 
     var backdrop = container.querySelector('#cc-modal-backdrop');
