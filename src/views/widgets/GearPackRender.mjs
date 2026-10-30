@@ -1750,7 +1750,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           // `_packedRowBadges`, which exists because the two drifted apart and
           // the summary ended up printing half a rule.
           var packedBadges = _packedRowBadges(g);
-          badgeHtml = packedBadges.html;
+          /* …AND WHO KEEPS IT PACKED (user report: a plan-added meal row read
+             ticked, disabled and badged "Hydration / Nutrition", with no AUTO
+             sync badge beside it). The ghost branch was the ONE branch of this
+             chain that never asked `autoSynced`: a plan row written to the ghost
+             map takes the ghost branch (`gp-item-missing gp-item-planadded`),
+             so the two facts the row states about itself came apart — the
+             AMOUNT's author was named, the STATE's keeper was not, and the tick
+             that the sync refuses to give back looked like an ordinary packed
+             row. Every other branch (derived, plan-owned) already appends it. */
+          badgeHtml = packedBadges.html + (autoSynced ? _syncBadgeHtml() : '');
           tierCls = packedBadges.cls;
         }
         // A PLAN's row that is NOT a placeholder (a meal still unticked, so no
