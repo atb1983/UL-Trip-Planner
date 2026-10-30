@@ -16494,11 +16494,45 @@ function atTripHnpSnapshot() {
 function atTripGearSnapshot() {
   var rows = [];
   try {
-    var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
-      ? window.lastApiResult.totalList : [];
     var packed = _atPackedKeys();
     var unused = _atUnusedKeySet();
     var worn = _atWornKeys();
+    /* THE CHECKLIST IS THE ROW SET, and the payload's item list only ENRICHES
+       it (user report: an archived pack listed ONE item — a meal row — after a
+       fully packed trip). This walked `lastApiResult.totalList` and kept the
+       rows it happened to name, so gear the user ticked from the closet was
+       never recorded: that list is the generator's output, and after an HNP
+       sync it is reduced to the plan's meal rows. The checklist is cleared by
+       the teardown seconds later, so the omission was permanent.
+
+       The pack's own bridge answers with the rows the checklist paints — names
+       in the user's spelling, real category, resolved weight and the
+       used/worn states — so the record equals the pack the trip carried. It is
+       a property on the already-allowlisted progress bridge (the convention
+       for this inlined include, which cannot import the pack module). */
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.snapshotRows === 'function') {
+      var snap = bridge.snapshotRows();
+      if (Array.isArray(snap)) {
+        for (var s = 0; s < snap.length; s++) {
+          var sr = snap[s] || {};
+          var srName = sr.name || '';
+          if (!srName || !_atPackedKeyHas(packed, srName)) continue;
+          rows.push({
+            name: String(srName),
+            cat: String(sr.cat || 'Other'),
+            g: Number(sr.g) || 0,
+            unused: sr.unused === true || _atPackedKeyHas(unused, srName),
+            worn: sr.worn === true || _atPackedKeyHas(worn, srName)
+          });
+        }
+      }
+    }
+    if (rows.length) return rows;
+    // No pack bridge (early boot, a host that has not mounted the pack): the
+    // payload's list is the only row set available, so it is still the fallback.
+    var list = (window.lastApiResult && Array.isArray(window.lastApiResult.totalList))
+      ? window.lastApiResult.totalList : [];
     for (var i = 0; i < list.length; i++) {
       var it = list[i] || {};
       var name = it.name || it.item || '';

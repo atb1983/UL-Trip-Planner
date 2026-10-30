@@ -8408,6 +8408,44 @@ function _gpRunPackAll(names, opts) {
     // (user report: "we should have the gear data in kg — that is the planned
     // one"). Summed through the ONE weight seam over the same rows the list
     // paints, so this cannot weigh a different pack than the one on screen.
+    // The ROWS a finished-trip record is made of (user report: the archived
+    // Trip Details pack listed ONE item after a fully packed trip). The finish
+    // path builds its record from `lastApiResult.totalList` ∩ packed, and that
+    // payload only names the items the generator produced — after an HNP sync
+    // it can be the meal rows alone — so every closet item the user ticked was
+    // dropped at capture time, and the checklist is cleared immediately after.
+    // These are the checklist's own rows (`_gpDrawRows`, the same set the list
+    // and the Dead Weight tab paint, derived hydration rows included), with the
+    // user's spelling, the real category, the resolved weight and the three
+    // states — which is what a closed-trip record is a record OF.
+    window.gearPackChecklistProgress.snapshotRows = function () {
+      try {
+        var vm = _editModalDeadWeightViewModel() || {};
+        var items = Array.isArray(vm.items) ? vm.items : [];
+        var packed = vm.packedKeys || {};
+        var usedFlags = vm.usedKeys || {};
+        var out = [];
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i] || {};
+          var name = it.name || it.item || it._name || '';
+          if (!name) continue;
+          var key = _normGearName(name);
+          if (!key || !_packedKeyHas(packed, name)) continue;
+          var cat = '';
+          try { cat = _catLabel(_catKey(_catOfItem(it))) || ''; } catch (_) { cat = ''; }
+          out.push({
+            name: name,
+            cat: cat || String(it.category || 'Other'),
+            g: Number(gearResolvedWeight(it)) || 0,
+            // Only an EXPLICIT false is dead weight: "no entry" means the item
+            // was never classified, which is the common case.
+            unused: usedFlags[key] === false,
+            worn: _rowCountsAs(it) === 'worn'
+          });
+        }
+        return out;
+      } catch (_) { return []; }
+    };
     window.gearPackChecklistProgress.packWeightKg = function () {
       try {
         var vm = _editModalDeadWeightViewModel() || {};
