@@ -3368,6 +3368,33 @@ const run = async () => {
       'and pays for one HUD band of height instead of two');
   }
 
+  /* ── MOVE TO ZONE: a door onto the closet's write ─────────────────────────
+     The map cannot perform this move itself — the closet owns the item's FULL
+     edit vocabulary (the sheets mirror writes what it is handed) and the cached
+     list both surfaces read. So the control is GATED on that seam and asks it,
+     and a row the closet does not hold gets no offer at all. */
+  {
+    const w = makeWorld({
+      items: [{ name: 'Tent', category: 'Shelter', weight: 1800, layer: 'shelter' }],
+      packed: { 'Tent': true }
+    });
+    const m = w.buildModel();
+    const sel = { zone: '', row: 'Tent', sort: 'zone', mode: 'both' };
+    ok(w.bodyHtml(m, sel).indexOf('data-move-zone') === -1,
+      'no move control while the closet seam is absent');
+    w.window.GearClosetPanel = { setPackZone: function () { return true; } };
+    const withBridge = w.bodyHtml(m, sel);
+    ok(withBridge.indexOf('data-move-zone') !== -1
+      && withBridge.indexOf('data-move-row="Tent"') !== -1,
+      'and one button per other zone once the closet can perform the move');
+    ok(m.rows.length === 1 && withBridge.indexOf('data-move-zone="' + m.rows[0].zone + '"') === -1,
+      'the zone the row is already in is not offered as a destination');
+    ok(/window\.GearClosetPanel\.setPackZone/.test(SRC),
+      'the map asks the closet for the write it does not own');
+    ok(dictEn('widget.gearPack.loadmap.moveTo'),
+      'and the control is worded from the dictionary, not inline');
+  }
+
   done('GearLoadMapWidget.tests.js');
 };
 

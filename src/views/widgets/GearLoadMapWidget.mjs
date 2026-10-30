@@ -1458,7 +1458,34 @@ function itemHtml(c, state, col) {
 }
 
 /* ── the rest of the dialog ─────────────────────────────────────────────── */
-function subHtml(m) {
+/* WHERE THE SELECTED ROW COULD GO INSTEAD — the audit's "move to" control.
+ *
+ * The WRITE belongs to the closet, which owns the item's full edit vocabulary
+ * and the cached list this map reads, so this is a control over that seam and
+ * not a second writer: with no bridge the block renders nothing at all, and a
+ * row the closet does not hold (a plan-derived placeholder) is not offered a
+ * move it cannot make. The block is part of the facts strip, which is rebuilt
+ * on every render, so a completed move repaints with the new zone. */
+function moveHtml(m, state) {
+  var bridge = (typeof window !== 'undefined' && window.GearClosetPanel
+    && typeof window.GearClosetPanel.setPackZone === 'function') ? window.GearClosetPanel : null;
+  var row = state && state.row;
+  if (!bridge || !row) return '';
+  var mine = null;
+  (m.rows || []).forEach(function (r) { if (r.name === row) mine = r; });
+  if (!mine || mine.ghost) return '';
+  var cur = mine.zone;
+  var out = '<div class="glm-move" data-move="' + _esc(row) + '">' +
+    '<span class="glm-move-lbl">' + _esc(_t('widget.gearPack.loadmap.moveTo', 'Move to')) + '</span>';
+  PACK_ZONES.forEach(function (z) {
+    if (z.id === cur) return;
+    out += '<button type="button" class="glm-move-btn" data-move-row="' + _esc(row) + '" data-move-zone="' + z.id + '">' +
+      '<span class="glm-move-dot" style="background:' + COLORS[z.id] + '"></span>' + _esc(zoneLabel(z.id)) + '</button>';
+  });
+  return out + '</div>';
+}
+
+function subHtml(m, state) {
   /* Every INTERPOLATED value (a kg, a pack name) sits OUTSIDE a translated
      string. A translated node is rewritten to textContent, so anything
      interpolated inside one is destroyed by the first language switch — which is
@@ -1534,6 +1561,9 @@ function subHtml(m) {
     if (cogAdvice) out += ' <span class="glm-cog-advice">' + _esc(cogAdvice) + '</span>';
     out += '</span>';
   }
+  /* …and, once a row is PICKED, where it could go instead. Its own block so it
+     never sits inside a translated node (that would be rewritten to text). */
+  out += moveHtml(m, state);
   /* The on-the-move tier, measured, with no invented target. */
   if (m.totalG > 0) {
     var reachG = kgOfZone(m, 'crown') + kgOfZone(m, 'lid') + kgOfZone(m, 'belt');
@@ -2415,7 +2445,7 @@ function bodyHtml(m, state) {
      is rebuilt on selection, but the ORBIT ANGLE is UI state that lives
      outside the markup (see `_wire`), so a tap never resets the turn. */
   var packView = scene;
-  return '<div class="glm">' + subHtml(m) + emptyStateHtml(m) +
+  return '<div class="glm">' + subHtml(m, state) + emptyStateHtml(m) +
     '<div class="glm-body">' +
       '<div class="glm-col is-full">' +
         card('td_glm_pack_expanded',
@@ -2860,6 +2890,19 @@ function loadMapStylesCss() {
       'letter-spacing:.04em;text-transform:uppercase;vertical-align:middle;} ' +
     /* The load centre's advice, after the fact it explains. */
     '.glm-cog-advice{color:#bae6fd;font-weight:600;} ' +
+    /* WHERE THE PICKED ROW COULD GO INSTEAD — a dashed invitation beside the
+       facts, never a permanent row of controls: it exists only while an item is
+       selected, because "move" without a subject is a button with no meaning. */
+    '.glm-move{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;padding:8px 10px;' +
+      'border:1px dashed rgba(56,189,248,.38);border-radius:10px;background:rgba(56,189,248,.07);} ' +
+    '.glm-move-lbl{font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;' +
+      'color:#7dd3fc;margin-right:2px;} ' +
+    '.glm-move-btn{display:inline-flex;align-items:center;gap:5px;margin:0;min-height:32px;padding:0 9px;' +
+      'border:1px solid rgba(255,255,255,.14);border-radius:8px;background:rgba(255,255,255,.05);' +
+      'color:var(--glm-fg,#f8fafc);font:inherit;font-size:11px;font-weight:600;cursor:pointer;} ' +
+    '.glm-move-btn:hover{filter:brightness(1.3);} ' +
+    '.glm-move-btn:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glm-move-dot{width:8px;height:8px;border-radius:50%;flex:none;} ' +
     /* the ITEMS. The painted box is sized by the cube root; the TAP target is
        `--glm-hit`, a child the painted box does not clip (overflow:visible),
        floored at 44 and divided by the item's own projection (see hitPxFor) so a
@@ -3530,7 +3573,7 @@ function loadMapPrintBodyHtml(m) {
      `.glm-print` is the print subtraction below. */
   var packPlate = '<section class="glm-plate">' +
     '<p class="glm-plate-cap">' + _esc(_t('widget.gearPack.loadmap.onBack', 'On your back')) + '</p>' +
-    '<div class="glm glm-print">' + subHtml(m) + emptyStateHtml(m) +
+    '<div class="glm glm-print">' + subHtml(m, state) + emptyStateHtml(m) +
       _printCard(_t('widget.gearPack.loadmap.onBack', 'On your back'), scene) +
       _printCard(_t('widget.gearPack.loadmap.inside', 'Inside the bag'), listHtml(m, state) + checksHtml(m)) +
     '</div></section>';
@@ -4120,6 +4163,26 @@ function _wire() {
   }
 
   root.addEventListener('click', function (ev) {
+    /* MOVE TO ZONE. The closet owns the write (its vocabulary, its cache), so
+       this asks it and then repaints: the box moves to the compartment it was
+       sent to, and the zone tab counts follow from the same model. */
+    var mvBtn = ev.target.closest ? ev.target.closest('[data-move-zone]') : null;
+    if (mvBtn) {
+      var mvRow = mvBtn.getAttribute('data-move-row') || '';
+      var mvZone = mvBtn.getAttribute('data-move-zone') || '';
+      var movedOk = false;
+      try {
+        movedOk = !!(typeof window !== 'undefined' && window.GearClosetPanel
+          && typeof window.GearClosetPanel.setPackZone === 'function'
+          && window.GearClosetPanel.setPackZone(mvRow, mvZone) !== false);
+      } catch (_) { movedOk = false; }
+      if (movedOk) {
+        var mvStatus = root.querySelector('[data-orbit-status]');
+        if (mvStatus) mvStatus.textContent = mvRow + ' \u2192 ' + zoneLabel(mvZone);
+        try { render(); } catch (_) { /* the next open reads the new zone */ }
+      }
+      return;
+    }
     /* The PDF control FIRST, and by its own attribute rather than by class: it is
        the one control in the facts strip, which is REBUILT on every render, so a
        per-element listener would be lost the first time anything is selected.

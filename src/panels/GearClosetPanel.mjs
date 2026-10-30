@@ -4759,6 +4759,45 @@
     _computeGroups: _computeGroups,
     _recoFindFilter: _recoFindFilter,
     _recoFocusSection: _recoFocusSection,
+    /* MOVE A ROW TO A PACK ZONE (the Pack Load Map's "Move to" control).
+     *
+     * It lives HERE because this panel owns both halves of that write: the item's
+     * FULL edit vocabulary and the cached list the closet and the map read. A
+     * caller that built its own payload could blank columns it never sees — the
+     * sheets mirror writes the row it is handed — so the map asks for the move
+     * rather than performing it. Returns false when the row is not in the closet
+     * (a plan-derived placeholder) or no transport is available. */
+    setPackZone: function (name, zone) {
+      try {
+        var items = _readItems();
+        if (!items || !items.length) return false;
+        var idx = -1;
+        for (var i = 0; i < items.length; i++) {
+          var nm = String((items[i] && (items[i].name || items[i].item)) || '');
+          if (nm === String(name)) { idx = i; break; }
+        }
+        if (idx === -1) return false;
+        var it = items[idx];
+        var vocab = _itemToEditVocabulary(it);
+        var z = String(zone == null ? '' : zone).trim().toLowerCase();
+        // Empty means "no opinion": the map derives the zone from the layer again.
+        vocab.packZone = z || undefined;
+        it.packZone = vocab.packZone;
+        items[idx] = it;
+        window.cachedGearItems = items;
+        _persistCloset(items);
+        _notifyGearChanged();
+        var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
+        if (slotEl && typeof mount === 'function') mount(slotEl);
+        if (window.API && typeof window.API.rpc === 'function') {
+          window.API.rpc('editGearItemServer', String(name), vocab).catch(function () {
+            /* best-effort, like every other closet write: the local cache is
+               already correct and the next fetch reconciles. */
+          });
+        }
+        return true;
+      } catch (_) { return false; }
+    },
     unmount: function (slotEl) {
       // Detach the active-slot reference so the module-level listeners stop
       // acting on a removed slot (they are registered once per page load).
