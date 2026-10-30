@@ -17718,6 +17718,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //     pill, not the flat black wash.
     t.assert(!/\.gp-filter-bar \{[^}]*overflow-x:auto/.test(mjsSrc),
       'the filter bar itself never scrolls (no overflow-x → y stays visible)');
+    // 3b-ii. Breathing room above AND below the strip (user request: "add some
+    //       top and bottom gap"). Asserted as the BAR's margin because the
+    //       strip's -14px port-growth margin would swallow padding on the bar —
+    //       the gap has to be outside the thing that overhangs.
+    t.assert(/\.gp-filter-bar \{[^}]*margin:12px 0;/.test(mjsSrc),
+      'the filter bar is spaced above and below (margin, not padding — the strip overhangs it)');
     t.assert(/\.gp-category-tabs \{[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip scrolls on the x axis only');
     // RESKIN (user request: "the bg and border is all wrong, can you redo,

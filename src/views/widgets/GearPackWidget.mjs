@@ -7220,7 +7220,14 @@ function _gpRunPackAll(names, opts) {
       // one control, a dark halo around a pill that was already a surface, and a
       // border on neither. The bar is now layout only; the STRIP is the single
       // surface, with one hairline border and the slate the panels use.
-      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:0 0 12px; background:none; border:0; } ' +
+      // GAP ABOVE AND BELOW (user request: "add some top and bottom gap"). The
+      // spacing is the BAR's margin, not its padding, on purpose: the strip
+      // inside it is grown by 14px top and bottom (its `margin:-14px 0` scroll
+      // port, which is what keeps the 44px tap expander unclipped). Padding here
+      // would be eaten by that overhang — the strip would paint straight over it
+      // and the visible gap would be 14px smaller than declared. An outer margin
+      // is unaffected by anything the child does.
+      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:12px 0; background:none; border:0; } ' +
       //  The strip SCROLLS, and a scroll container clips hit testing: the 44px tap
       //  expander on `.cat-tab` was cut back to the ~34px scroll port, so the larger
       //  target existed in the CSS and not in the browser. `overflow-x:auto` cannot be
