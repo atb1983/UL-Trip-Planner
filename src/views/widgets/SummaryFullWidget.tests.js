@@ -248,6 +248,14 @@ async function runTests() {
       'a real persisted score (0-100) is the only score shown for a completed trip');
     t.assert(/\.sf-recap /.test(mjsSrc),
       'the finished-trip recap strip is styled (.sf-recap)');
+    // The pace read was aimed at a key NOTHING writes (`td_waypoint_checkins`;
+    // the store is `td_wp_checkins`, owned by WaypointCheckins) and assumed a
+    // bare array over route-scoped records — so pace was always '--'. It now
+    // goes through the owner's own read.
+    t.assert(mjsSrc.indexOf("'td_waypoint_checkins'") === -1,
+      'the summary no longer names a check-in key of its own');
+    t.assert(/window\.WaypointCheckins/.test(mjsSrc) && /loadCheckins\(/.test(mjsSrc),
+      'pace reads the trip check-ins through the WaypointCheckins owner');
   });
 
   const DRAFT = { origin: 'Sierra', activity: 'hike', durationDays: 3, distance: 42 };
@@ -271,6 +279,46 @@ async function runTests() {
     t.assert(html.indexOf('⏳ Elapsed') !== -1, 'Elapsed row present');
     t.assert(html.indexOf('2d 5h 0m') !== -1,
       'elapsed is the REAL start→finish gap (got ' + html.slice(html.indexOf('⏳ Elapsed'), html.indexOf('⏳ Elapsed') + 60) + ')');
+  });
+
+  await tester.group('Trip Stats pace reads THIS trip\u2019s own check-ins', (t) => {
+    // 42 km covered between two check-ins 2h apart \u2192 21.0 km/h, read from the
+    // route-scoped list under the key the writers actually use.
+    const ctx = buildSandbox({
+      draft: DRAFT,
+      state: 'complete',
+      storage: {
+        td_wp_checkins: JSON.stringify([
+          { wpId: 'wp-1', routeKey: 'r-42', timestamp: 1000 },
+          { wpId: 'wp-2', routeKey: 'r-42', timestamp: 1000 + 2 * 3600000 },
+          // ANOTHER route: it must not contribute to this trip's pace.
+          { wpId: 'wp-9', routeKey: 'r-99', timestamp: 1 },
+        ]),
+      },
+    });
+    // On `window` itself: the widget reaches both seams as `window.<X>`, so a
+    // sandbox-global stub would be invisible to the very read under test.
+    ctx.window.WaypointCheckins = {
+      loadCheckins: function (store, routeKey) {
+        var raw = store ? store.getItem('td_wp_checkins') : null;
+        var list = raw ? JSON.parse(raw) : [];
+        return list.filter(function (e) { return e.routeKey === routeKey; });
+      },
+    };
+    ctx.window.RouteUiHelpers = { activeRouteKey: function () { return 'r-42'; } };
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, { draft: DRAFT });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('21.0 km/h') !== -1,
+      'the pace row states the real pace from the check-ins (got: '
+        + (html.match(/[\d.]+ km\/h|--/) || ['none'])[0] + ')');
+
+    // No check-ins at all → an honest '--', never a made-up pace.
+    const empty = buildSandbox({ draft: DRAFT, state: 'complete' });
+    const slot2 = buildMockSlot();
+    empty.window.mountSummaryFull(slot2, { draft: DRAFT });
+    t.assert(slot2._innerHTML.indexOf('21.0 km/h') === -1,
+      'a trip with no check-ins states no pace');
   });
 
   await tester.group('Gear Performance card describes the PACK, not the closet', (t) => {
