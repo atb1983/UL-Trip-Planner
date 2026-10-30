@@ -73,6 +73,19 @@ const IMPORT_STUBS = {
   _gpGearRowWeight: function () { return 0; },
   _gpGetUsedState: function () { return {}; },
   _gpMergeGhostRows: function () {},
+  /* The taxonomy + role seams, answering AS THE ROW SAYS by default (rank 0 = keep
+     the harness order) so a group can override only the one behaviour it asserts.
+     They are stubbed rather than left undefined because an unstubbed seam is
+     undefined at runtime, the caller's guard swallows it, and the suite stays
+     green while the feature is dead — the failure mode this map exists to stop. */
+  _gpCatOfItem: function (it) { return (it && it.category) || 'Other'; },
+  _gpCatKey: function (c) { return String(c || 'Other'); },
+  _gpCatLabel: function (c) { return String(c || 'Other'); },
+  _gpCatIcon: function () { return '📦'; },
+  _gpCatRank: function () { return 0; },
+  _gpChecklistSubRank: function () { return 0; },
+  _gpCountsAs: function () { return 'carry'; },
+  _gpItemVisual: function () { return '📦'; },
 };
 
 /** Every local name the source imports — the ALIAS wherever one is declared. */
@@ -465,6 +478,52 @@ async function runTests() {
       '…and never today\'s checklist over a finished trip\'s record');
     t.assert(!/jfd-gear-src/.test(recordHtml),
       '…without claiming the rows came from the live checklist');
+
+    // (c) The row's own VOCABULARY — the audit behind the user report: rows
+    //     arrived as bare names with one lumped weight, in first-seen category
+    //     order, and a worn item counted into the pack. These assertions read the
+    //     OUTPUT through stubs that answer the checklist's own seams, so deleting
+    //     a seam's use turns one of them red instead of leaving source text green.
+    const vocab = {
+      _gpCatKey: (c) => String(c || 'Other'),
+      _gpCatOfItem: (it) => (it && it.category) || 'Other',
+      _gpCatLabel: (c) => String(c || 'Other'),
+      _gpCatIcon: (c) => (c === 'Backpack' ? '🎒' : (c === 'Cook & Hydration' ? '🍳' : '📦')),
+      _gpCatRank: (c) => (c === 'Backpack' ? -1 : (c === 'Cook & Hydration' ? 4 : 9)),
+      _gpChecklistSubRank: () => 0,
+      _gpCountsAs: (name) => (name === 'Worn Jacket' ? 'worn' : (name === 'Trail Snack' ? 'consumable' : 'carry')),
+      _gpItemVisual: (it) => (it && it.emoji) || '📦',
+      _gpGearRowWeight: (it) => Number(it && it.weight) || 0,
+      _gpGetPackedState: () => ({}),
+      _gpPackedKeySet: (map) => packedKeys(map),
+      _gpGetUsedState: () => ({}),
+    };
+    const vocabList = [
+      { name: 'Packed Filter', category: 'Cook & Hydration', weight: 90, emoji: '💧' },
+      { name: 'Trail Snack', category: 'Cook & Hydration', weight: 60, emoji: '🍫' },
+      { name: 'Worn Jacket', category: 'Backpack', weight: 300, emoji: '🧥' },
+    ];
+    const vocabHtml = renderGearTab(vocab, {
+      trip: { id: 't7', totalList: vocabList, missionParams: { totalList: vocabList } },
+      tab: 'gear',
+    });
+    t.assert(vocabHtml.indexOf('Backpack') !== -1
+      && vocabHtml.indexOf('Backpack') < vocabHtml.indexOf('Cook &amp; Hydration'),
+      'categories come out in the CHECKLIST\'s order (Backpack first), not first-seen order');
+    t.assert(/jfd-gear-role--worn/.test(rowFor(vocabHtml, 'Worn Jacket')),
+      'a worn row states it is worn — the checklist\'s own Carry/Worn/Consumable badge');
+    t.assert(/jfd-gear-role--cons/.test(rowFor(vocabHtml, 'Trail Snack')),
+      '…a consumable row states that');
+    t.assert(/jfd-gear-role--carry/.test(rowFor(vocabHtml, 'Packed Filter')),
+      '…and an ordinary row names carry, so all three states are always said in words');
+    t.assert(/150 g packed/.test(vocabHtml) && /300 g worn/.test(vocabHtml),
+      'the chip splits carried from worn — worn gear is ON you, not in the bag');
+    t.assert(!/450 g/.test(vocabHtml),
+      '…and never adds the two back into the old single total');
+    t.assert(/🧥/.test(rowFor(vocabHtml, 'Worn Jacket')),
+      'each row carries the item glyph the checklist draws');
+    t.assert(/jfd-gear-cat-ico/.test(vocabHtml),
+      '…and each category header carries its taxonomy glyph');
   });
 
   await tester.group('journal plugin disabled → companion renders nothing', (t) => {
