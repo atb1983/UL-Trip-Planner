@@ -1368,6 +1368,24 @@ function mountJournalWidget(slotEl, props) {
   var movingNum = _formatNumber(dayData.movingTime);
   var minTempNum = _formatNumber(dayData.actualMinTemp);
   var maxTempNum = _formatNumber(dayData.actualMaxTemp);
+  // PREFILL FROM THE FORECAST (user request: "prefill the forecast data if
+  // available (min and max temp and the condition (rainy, gust etc)"). The
+  // planner already knows what the day was forecast to do, so the card opens
+  // with that reading rather than four empty controls. The forecast's OWN
+  // wording ("Rainy", "Sunny", "Partly cloudy") is mapped onto the card's four
+  // tokens — the pills used to light only on an exact canonical match, which is
+  // why a seeded "Rainy" left every pill dark.
+  var fcCondRaw = dayData.actualCondition || dayData.predictedCondition || '';
+  var fcPill = _weatherPillFrom(fcCondRaw);
+  var fcMin = (dayData.actualMinTemp != null && dayData.actualMinTemp !== '')
+    ? dayData.actualMinTemp : dayData.predictedMinTemp;
+  var fcMax = (dayData.actualMaxTemp != null && dayData.actualMaxTemp !== '')
+    ? dayData.actualMaxTemp : dayData.predictedMaxTemp;
+  var fcMinNum = _formatNumber(fcMin);
+  var fcMaxNum = _formatNumber(fcMax);
+  // A prefill is NOT a log: the badge says so until the user records anything.
+  var weatherPrefilled = !dayData.actualCondition && !dayData.actualMinTemp && !dayData.actualMaxTemp
+    && !!(dayData.predictedCondition || dayData.predictedMinTemp != null || dayData.predictedMaxTemp != null);
   var plannedWeightNum = _formatNumber(dayData.plannedWeight);
   var actualWeightNum = _formatNumber(dayData.actualWeight);
   // Section 8's plan-vs-actual sentence (one slider + a delta box, like section
@@ -1732,25 +1750,25 @@ function mountJournalWidget(slotEl, props) {
             '<div class="jcard-head-left">' +
               '<span class="sec-num">7</span><span class="icon">⛅</span><h3>' + _esc(dict.sec7Title) + '</h3>' +
             '</div>' +
-            '<span class="badge ' + (secDone.weather ? 'done' : '') + '" id="jw-weather-badge">' + (secDone.weather ? _esc(dict.done) : _esc(dict.notSet)) + '</span>' +
+            '<span class="badge ' + (secDone.weather ? 'done' : '') + '" id="jw-weather-badge">' + (secDone.weather ? _esc(dict.done) : (weatherPrefilled ? _esc(_tt('Forecast', 'Previsi\u00F3n')) : _esc(dict.notSet))) + '</span>' +
             '<span class="chevron" aria-hidden="true">▾</span>' +
           '</div>' +
           '<div class="jcard-body">' +
             '<div class="pill-grid" id="jw-weather-grid">' +
-              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="pill-emo">☀️</span>Clear</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="pill-emo">⛅</span>Mixed</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>Rain</button>' +
-              '<button type="button" class="pill-btn ' + (dayData.actualCondition === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>Gusts</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Clear' ? 'active' : '') + '" data-actual-weather="Clear"><span class="pill-emo">☀️</span>Clear</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Mixed' ? 'active' : '') + '" data-actual-weather="Mixed"><span class="pill-emo">⛅</span>Mixed</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Rain' ? 'active' : '') + '" data-actual-weather="Rain"><span class="pill-emo">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span>Rain</button>' +
+              '<button type="button" class="pill-btn ' + (fcPill === 'Gusts' ? 'active' : '') + '" data-actual-weather="Gusts"><span class="pill-emo">💨</span>Gusts</button>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">Min Temp</span>' +
-              '<input type="range" class="slider-ctl" id="jw-min-temp-slider" min="-10" max="30" step="1" value="' + (minTempNum != null ? minTempNum : 0) + '" aria-label="Min temp" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.actualMinTemp, '°C', dict.notSet)) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-min-temp-slider" min="-10" max="30" step="1" value="' + (fcMinNum != null ? fcMinNum : 0) + '" aria-label="Min temp" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(fcMin, '°C', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row">' +
               '<span class="picker-lbl">Max Temp</span>' +
-              '<input type="range" class="slider-ctl" id="jw-max-temp-slider" min="0" max="45" step="1" value="' + (maxTempNum != null ? maxTempNum : 0) + '" aria-label="Max temp" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.actualMaxTemp, '°C', dict.notSet)) + '</span>' +
+              '<input type="range" class="slider-ctl" id="jw-max-temp-slider" min="0" max="45" step="1" value="' + (fcMaxNum != null ? fcMaxNum : 0) + '" aria-label="Max temp" />' +
+              '<span class="slider-val">' + _esc(_formatUnit(fcMax, '°C', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="jw-gear-delta-box jw-hyd-delta">' +
               '<span id="jw-weather-delta-msg">' + _esc(weatherPlanActual.msg) + '</span>' +
@@ -2190,6 +2208,20 @@ function mountJournalWidget(slotEl, props) {
   _bindSlider('#jw-distance-slider', 'distance', function (v) { return _formatUnit(v, 'km', dict.notSet); });
   _bindSlider('#jw-elevation-slider', 'elevation', function (v) { return _formatElevation(v, dict.notSet); });
   _bindSlider('#jw-moving-slider', 'movingTime', function (v) { return _formatTime(v, dict.notSet); });
+
+  /** A forecast's own wording onto the card's four pill tokens.
+   *  "Rainy" / "Sunny" / "Partly cloudy" are the strings the planner stores; the
+   *  pills only ever light on Clear / Mixed / Rain / Gusts, so an unmapped
+   *  forecast left every pill dark while the stored value was correct. */
+  function _weatherPillFrom(cond) {
+    var c = String(cond || '').toLowerCase();
+    if (!c) return '';
+    if (/rain|shower|drizzle|storm|thunder|snow|sleet|hail/.test(c)) return 'Rain';
+    if (/gust|wind|gale|squall/.test(c)) return 'Gusts';
+    if (/clear|sun|bright|fair/.test(c)) return 'Clear';
+    if (/mixed|partly|cloud|overcast|fog|haze|mist/.test(c)) return 'Mixed';
+    return '';
+  }
 
   /** The FORECAST (the planner's own `predicted*` seed) against the day's
    *  recorded temperatures, phrased like every other plan-vs-actual box on the

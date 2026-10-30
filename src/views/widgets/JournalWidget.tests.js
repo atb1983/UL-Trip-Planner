@@ -184,6 +184,32 @@ async function runTests() {
   // plan-vs-actual delta although section 8 does. It IS that plan's surface, so
   // it is gated on that plugin id (not 'hydration', which is a weather sidebar
   // tab and would be always-true), and the plan's own numbers are stated.
+  // User request: "prefill the forecast data if available (min and max temp and
+  // the condition (rainy, gust etc))". The card used to open with four empty
+  // controls over a day the planner had already forecast.
+  await tester.group('section 7: opens prefilled from the forecast', (t) => {
+    const sb = buildSandbox({
+      td_active_trip_journal: JSON.stringify({
+        version: 1, activeDay: 'D0',
+        days: { D0: { predictedCondition: 'Rainy', predictedMinTemp: '6', predictedMaxTemp: '17' } },
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    t.assert(/class="pill-btn active" data-actual-weather="Rain"/.test(html),
+      'the forecast condition lights its pill (Rainy → Rain)');
+    t.assert(/class="pill-btn active" data-actual-weather="(Clear|Mixed|Gusts)"/.test(html) === false,
+      'and no other pill is lit');
+    t.assert(/id="jw-min-temp-slider"[^>]*value="6"/.test(html),
+      'the forecast low prefills the slider');
+    t.assert(/id="jw-max-temp-slider"[^>]*value="17"/.test(html),
+      'the forecast high prefills the slider');
+    t.assert(/jw-weather-badge">Forecast</.test(html),
+      'the badge says Forecast — a prefill is not a log, so it never reads Done');
+  });
+
   // User request: section 7 (Weather: Forecast vs Actual) got the same amber
   // plan-vs-actual box the Gear and Hydration cards use, so the two temperature
   // sliders say how far the day landed from the forecast.
