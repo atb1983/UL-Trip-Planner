@@ -15594,8 +15594,11 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //    still holds for every control the user did NOT ask to change, which is
     //    what the three per-segment assertions below check.
     const live = setup();
-    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 3,
-      'all three segments draw a shared .ul-ico-svg each (got '
+    // FOUR SVGs: one per segment, plus the How-to-Pack action's view icon (user
+    // request: "we need a dedicated icon for this, some kind of 'view' kind of
+    // icon"). The other three actions keep their emoji.
+    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 4,
+      'every segment and the How-to-Pack action draw a shared .ul-ico-svg (got '
         + (live.head.match(/ul-ico-svg/g) || []).length + ')');
     // The title's glyph is the CATALOGUE's pack icon, read from the catalogue
     // rather than hardcoded here — so if the app's gear-pack mark ever changes,
@@ -15619,8 +15622,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(headBtnCount === 4 && headSepCount === 1,
       'the header action cluster is 2 buttons · separator · 2 buttons (got '
         + headBtnCount + ' buttons, ' + headSepCount + ' separator)');
-    t.assert(headEmoji.length === 1 + headBtnCount && headEmoji.indexOf(packIcon) !== -1,
-      'the head chrome draws the title glyph plus the four action glyphs (got: ' + headEmoji.join(' ') + ')');
+    // The title's glyph plus the THREE actions that still use emoji: How to Pack
+    // is the view SVG above, so it contributes none.
+    t.assert(headEmoji.length === headBtnCount && headEmoji.indexOf(packIcon) !== -1,
+      'the head chrome draws the title glyph plus the three emoji action glyphs (got: ' + headEmoji.join(' ') + ')');
     ['edit', 'deadweight', 'summary'].forEach(function (mode) {
       const at = live.head.indexOf('data-gp-em-mode="' + mode + '"');
       const btn = at === -1 ? '' : live.head.slice(live.head.lastIndexOf('<button', at), live.head.indexOf('</button>', at));

@@ -2654,7 +2654,28 @@ function loadMapStylesCss() {
        the size the figure can carry: 68 \u00d7 44 painted, which is also the 44px
        touch floor — the one control in this dialog that is both a picture of the
        item and its tap target. */
-    '.glmpack-attfig .glmpack-att-grid{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;} ' +
+    /* A COMPARTMENT, NOT A FLOATING CLUSTER (user report: "the elements that
+       are supposed to be placed in the lid look all in boxes outside the
+       backpack, same with the side elements … the backpack could have a lid,
+       belt or pockets to the side but those elements are part of the
+       backpack"). The chips keep their anchors and their controls — what
+       changes is that they now sit INSIDE a drawn panel tinted with the part's
+       own colour, with the face nearest the bag squared off so the panel reads
+       as hinged to the shell rather than parked next to it, and an inset shadow
+       that says "inside a pocket". The head pill is the pocket's tab. */
+    '.glmpack-attfig .glmpack-att-grid{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;' +
+      'padding:5px;border-radius:12px;background:linear-gradient(180deg, rgba(9,13,22,0.72), rgba(9,13,22,0.88));' +
+      'border:1px solid color-mix(in srgb, var(--glm-zc,#64748b) 55%, transparent);' +
+      'box-shadow:inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -12px 20px rgba(0,0,0,0.42), 0 4px 14px rgba(0,0,0,0.35);} ' +
+    /* The face nearest the bag stays tight to it: a lid hangs off the top, a
+       pocket off its own side, so only the outward corners round. */
+    '.glmpack-attfig-cl[data-edge="up"] .glmpack-att-grid{border-radius:12px 12px 4px 4px;} ' +
+    '.glmpack-attfig-cl[data-edge="down"] .glmpack-att-grid{border-radius:4px 4px 12px 12px;} ' +
+    '.glmpack-attfig-cl[data-edge="left"] .glmpack-att-grid{border-radius:12px 4px 4px 12px;} ' +
+    '.glmpack-attfig-cl[data-edge="right"] .glmpack-att-grid{border-radius:4px 12px 12px 4px;} ' +
+    /* The panel's tab: the zone pill becomes the flap handle it names. */
+    '.glmpack-attfig-cl .glmpack-zkey{background:linear-gradient(180deg, rgba(15,23,42,0.96), rgba(8,12,20,0.96));' +
+      'border-color:color-mix(in srgb, var(--glm-zc,#64748b) 75%, transparent);} ' +
     /* THE CAP IS PER EDGE, and it is the bag's width that sets it rather than the
        viewport: a stack that grows out of the TOP or the BOTTOM of the bag has the
        stage's width to use (a roll-top lid is five or six pockets wide), while one
