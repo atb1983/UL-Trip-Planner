@@ -3379,8 +3379,18 @@ const run = async () => {
       'the printed sheet drops the caveat notes');
     ok(payload && /\.glm-print \.glm-list\{columns:2/.test(payload.css),
       'and sets the row list in two columns');
-    ok(payload && /\.glm-print \.glmpack-stage\{--glm-hudband:48px/.test(payload.css),
-      'and pays for one HUD band of height instead of two');
+    /* THE STAGE KEEPS ITS HEIGHT — the regression that made the export useless
+       (user report: "the export PDF feature is not able to export correctly the
+       backpack with the backpack layout and the elements either"). The compact
+       sheet used to say `height:auto !important` on the stage; the scene has no
+       in-flow content (`.glmpack-rig` and the band slabs are absolute), so that
+       collapsed the box to its border and placed every item against a
+       zero-height stage. Pinned as an ABSENCE plus the presence of the real
+       formula, because the failure is a rule somebody will "simplify" again. */
+    ok(payload && !/\.glmpack-stage\{[^}]*height:auto/.test(payload.css),
+      'the printed stage never collapses to height:auto — its contents are absolutely positioned');
+    ok(payload && /\.glm-print \.glmpack-stage\{[^}]*height:calc\(var\(--glm-bh,300px\) \+ 190px\)/.test(payload.css),
+      'and it keeps the bag-plus-attachments height the print sheet states');
   }
 
   /* ── MOVE TO ZONE: a door onto the closet's write ─────────────────────────
