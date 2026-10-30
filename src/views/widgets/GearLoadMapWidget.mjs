@@ -3186,6 +3186,14 @@ function loadMapStylesCss() {
       'align-items:center;justify-content:flex-start;text-align:left;font-size:10px;padding:4px 8px;' +
       'gap:6px;height:44px;} ' +
     '.glm-lay .glm-lay-chip::after{display:none;} ' +
+    /* The FIGURE's chips are read here, not just hovered: the layer column is
+       the only place a worn item's name is printed beside the body, and it was
+       set at the stage's 8px — the size a chip takes when it is a marker on a
+       240px bag. At 116px wide in a half-width column the same name has room for
+       9px, which is where it crosses out of "label on a diagram" into "text".
+       Two classes, so it outranks `.glmpack-bodychip` wherever either rule sits
+       (the same source-order trap the chip override above documents). */
+    '.glm-lay .glmpack-bodychip{font-size:9px;line-height:1.2;} ' +
     /* The chip column itself stops at 92px (the chip column); outside it the
        step chips already stack, so only the figure's chips scroll, and only
        when the body is taller than the card. */
