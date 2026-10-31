@@ -951,16 +951,28 @@ function _registerDashboardProfiles() {
   window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
   window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
   window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
-}  // ── Default widget state (product default, user spec) ────────────────
+}
+
+  // ── Default widget state (product default, user spec) ────────────────
   // The Focus section renders EXPANDED by default; the "Everything else"
   // section renders COLLAPSED (mini) — ALL of them, including Support
   // (user request: every Everything-else widget starts collapsed).
   // Per-widget entries in td_widget_state always win; this default only
   // fills gaps for widgets the user has never toggled. Once the user
-  // expands/collapses a widget via its ⋯ menu, that choice persists and is
-  // respected.
+  // expands/collapses a widget via its ⋯ menu (or its header, which toggles
+  // too), that choice persists and is respected.
+  //
+  // Focus returns 'expanded', NOT `undefined`, and the difference is the whole
+  // point: the caller treats a value as an instruction and `undefined` as "leave
+  // the slot alone". Returning `undefined` meant the documented default was
+  // never applied to anything — a Focus slot that mounted or re-rendered mini
+  // (an async widget re-rendering its own DOM, a slot carried over already
+  // collapsed) stayed mini on a first visit, with no user preference involved
+  // and nothing driving it back (user report: "elements in focus canvas by
+  // default the first time we open the app should be expanded"). A default that
+  // is stated but never applied is not a default.
   function _defaultWidgetState(widgetName, inFocus) {
-    return inFocus ? undefined : 'mini';  // Focus expanded, Everything else mini
+    return inFocus ? 'expanded' : 'mini';
   }
 
 // Helper: true when the slot has a rendered, visible widget card.
