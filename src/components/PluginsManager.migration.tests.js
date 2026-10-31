@@ -119,6 +119,62 @@ function runHydrationMigration(values) {
   return store;
 }
 
+// First-run default for the Trip Dialer (user request 2026-10): a BASIC account
+// with no stored choice for `plugin_tripDialer` starts ON. The seed is driven
+// with the account's own server preferences, exactly as globalSyncUserPreferences
+// calls it after the restore loop.
+// It is a LOCAL function (no window bridge — nothing outside PluginsManager
+// needs it), so it is extracted by brace matching rather than a statement end.
+const TD_START = 'function _seedBasicTripDialerDefault(';
+const tdStartIdx = source.indexOf(TD_START);
+if (tdStartIdx < 0) {
+  console.error('FAIL: _seedBasicTripDialerDefault not found in PluginsManager.html');
+  process.exit(2);
+}
+function braceMatchedSource(text, from) {
+  const open = text.indexOf('{', from);
+  if (open < 0) return null;
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return text.slice(from, i + 1);
+    }
+  }
+  return null;
+}
+const tdSource = braceMatchedSource(source, tdStartIdx);
+if (!tdSource) {
+  console.error('FAIL: could not isolate _seedBasicTripDialerDefault body');
+  process.exit(2);
+}
+
+function runTripDialerSeed(localValues, serverPreferences, tier) {
+  const store = Object.assign({}, localValues);
+  const localStorage = {
+    getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+    setItem(key, value) { store[key] = String(value); },
+    removeItem(key) { delete store[key]; },
+  };
+  const sandbox = {
+    localStorage,
+    window: { globalGetUserTier() { return tier; } },
+    console: { log() {}, warn() {}, error() {} },
+  };
+  vm.createContext(sandbox);
+  // A function DECLARATION, so evaluating it in the context binds the name
+  // there rather than on `window`.
+  vm.runInContext(tdSource, sandbox);
+  const fn = sandbox._seedBasicTripDialerDefault;
+  if (typeof fn !== 'function') {
+    throw new Error('extracted Trip Dialer seed is not a function');
+  }
+  const wrote = fn.call(sandbox.window, serverPreferences);
+  return { store, wrote };
+}
+
 const tester = new Tester();
 
 (async () => {
@@ -188,6 +244,42 @@ const tester = new Tester();
     const store = runHydrationMigration({ plugin_nutrition: 'false' });
     tester.assert(store.plugin_nutrition === 'false',
       'the legacy key is left in place (no silent rename of user data)');
+  }
+
+  // ── Trip Dialer first-run default (2026-10) ────────────────────────────
+  // A 'false' left on the device by a previous account is not this basic
+  // account's decision — the server record has no value for the plugin — so it
+  // must not cost a brand-new user the card that leads the Focus grid.
+  {
+    const r = runTripDialerSeed({ plugin_tripDialer: 'false' }, {}, 'basic');
+    tester.assert(r.store.plugin_tripDialer === 'true',
+      'inherited plugin_tripDialer=false is normalized ON for a basic account');
+    tester.assert(r.wrote === true, 'the seed reports the write it made');
+  }
+  // A fresh browser: the key is absent (already default-on) but the basic
+  // account now gets the explicit value the plugin docs describe.
+  {
+    const r = runTripDialerSeed({}, {}, 'basic');
+    tester.assert(r.store.plugin_tripDialer === 'true',
+      'a first-time basic account gets plugin_tripDialer=true');
+  }
+  // A REAL choice lives on the server and is honoured — the seed never
+  // overrides a plugin the account switched off itself.
+  {
+    const r = runTripDialerSeed({ plugin_tripDialer: 'false' }, { plugin_tripDialer: 'false' }, 'basic');
+    tester.assert(r.store.plugin_tripDialer === 'false',
+      'an explicit off stored on the server survives the seed');
+    tester.assert(r.wrote === false, 'nothing is written when the account chose');
+  }
+  {
+    const r = runTripDialerSeed({ plugin_tripDialer: 'false' }, {}, 'pro');
+    tester.assert(r.store.plugin_tripDialer === 'false',
+      'Pro accounts are left alone (the default is scoped to basic)');
+  }
+  {
+    const r = runTripDialerSeed({ plugin_tripDialer: 'true' }, {}, 'basic');
+    tester.assert(r.store.plugin_tripDialer === 'true' && r.wrote === false,
+      'the seed is idempotent');
   }
 
   if (tester.report()) {
