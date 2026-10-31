@@ -602,6 +602,27 @@
     display: none !important;
   }
 
+  /* The "No trips yet" prompt is the one chip that is NOT inside a chip ROW:
+     it is a direct child of .dashboard-hero-meta, whose children all share ONE
+     grid cell (`grid-area: 1 / 1`) so the teaser hint and the chip rows can
+     crossfade in place. As a grid item it therefore took the default
+     `justify-self: stretch` and drew as a full-width band instead of a pill
+     (user request: "fit to content"). `justify-self: start` is the property a
+     grid parent listens to (`align-self` would move the block axis, i.e. the
+     height); `width: fit-content` states the same intent for any host that lays
+     the strip out without grid.
+
+     It stays on ONE line on purpose: at >=901px .dashboard-hero-meta is a fixed
+     22px-tall `overflow: hidden` strip with a single reserved line, so wrapping
+     this sentence would clip it. `max-width: 100%` keeps the pill inside the
+     column instead of letting the copy size the hero. */
+  .dashboard-newuser-chip {
+    justify-self: start;
+    align-self: start;
+    width: fit-content;
+    max-width: 100%;
+  }
+
   /* ── Widget zone (Focus + Everything else sections) ──────────────────
      Mirrors ActiveTripView's overview section pattern: two grids with
      section headers + count badges. Widgets move between focus and
