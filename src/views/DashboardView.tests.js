@@ -1569,11 +1569,14 @@ async function runTests() {
   // menu (and whole-card → Full panel clicks silently died too).
   await tester.group('dashboard arrange with collapsed Everything-else applies the state + reaches WAM attach (secWrap regression)', async (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    // Seed the canonical collapse key BEFORE the module runs: `_loadDwCollapse`
+    // reads it once at module load, so a seed written afterwards is simply never
+    // seen (this test used to rely on the module's own first-visit default of
+    // collapsed, which is now expanded — the persisted value is what this group
+    // is about, so it has to be the seed that drives it).
+    sb.sandbox.window.localStorage.setItem('td_dw_section_collapse', JSON.stringify({ focus: false, secondary: true }));
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     try {
-      // Seed the canonical collapse key: secondary section collapsed, focus
-      // expanded — the default first-visit layout (P5.13).
-      sb.sandbox.window.localStorage.setItem('td_dw_section_collapse', JSON.stringify({ focus: false, secondary: true }));
       sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
       // Arrange applies the persisted collapse state at the END of the pass;
       // before the fix the undecilared `secWrap` threw there, so this class
@@ -1593,6 +1596,31 @@ async function runTests() {
       t.assert(true, 'arrange completed without aborting before the WAM attach loop');
       t.assert(/var secWrap\s*=\s*document\.getElementById\('dw-secondary-wrap'\);/.test(mjsSrc),
         'secWrap is declared (mirrors focusWrap) so the collapse block can never throw');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  // ─── First-visit default: "Everything else" section is OPEN ──────────────
+  // User request: the section header should be expanded by default, not hiding
+  // the whole secondary grid behind a chevron nobody thinks to click.
+  await tester.group('Everything-else section starts EXPANDED when no preference is stored', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      try { sb.sandbox.window.globalArrangeDashboardWidgets(); }
+      catch (_) { /* arrange coverage lives in the group above */ }
+      const secWrap = sb.sandbox.document.getElementById('dw-secondary-wrap');
+      t.assert(secWrap !== null, 'secondary wrap element resolves after mount');
+      t.assert(!secWrap.classList.contains('collapsed'),
+        'a first visit leaves the Everything-else section expanded');
+      t.assert(secWrap.getAttribute('aria-expanded') === 'true',
+        'aria-expanded=true, so assistive tech agrees with the visible state (got '
+          + secWrap.getAttribute('aria-expanded') + ')');
+      // The default must stay a DEFAULT: writing it to storage would freeze
+      // today's choice into every returning browser and make a later change to
+      // this default unreachable (only an explicit user toggle is persisted).
+      t.assert(sb.sandbox.window.localStorage.getItem('td_dw_section_collapse') === null,
+        'the first-visit default is not persisted');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
