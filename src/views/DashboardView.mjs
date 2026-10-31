@@ -879,13 +879,18 @@ var _dashPluginToggledUnsub = null;
       if (raw) _dwCollapsed = JSON.parse(raw) || {};
     }
   } catch (_) {}
-  // P5.13 — Default the "Everything else" (secondary) section to COLLAPSED
-  // on first visit. Returning users who have already expanded or collapsed
-  // the section have an explicit `secondary` key persisted in localStorage
-  // and we preserve that preference. Only when `secondary` is genuinely
-  // unset does this default kick in (distinguished from explicit `false`).
+  // Default the "Everything else" (secondary) section to EXPANDED on first
+  // visit (user request: the section header should be open by default). It
+  // used to default to collapsed, which hid the whole secondary grid behind a
+  // chevron the reader had no reason to look for.
+  //
+  // Returning users keep whatever they chose: `_saveDwCollapse` runs only from
+  // the section click handlers, so a persisted `secondary: true` is an actual
+  // collapse, not leftover defaults. Only a genuinely unset key takes this
+  // default — which is why the check is `hasOwnProperty`, not a truthiness
+  // test (explicit `false` must survive).
   if (!Object.prototype.hasOwnProperty.call(_dwCollapsed, 'secondary')) {
-    _dwCollapsed.secondary = true;
+    _dwCollapsed.secondary = false;
   }
 })();
 function _saveDwCollapse() {
@@ -1455,11 +1460,11 @@ function globalArrangeDashboardWidgets() {
     focusWrap.classList.add('collapsed');
     focusWrap.setAttribute('aria-expanded', 'false');
   }
-  // secWrap mirrors focusWrap (dw-secondary-wrap) — it was referenced but
-  // never declared, so with _dwCollapsed.secondary defaulting to true the
-  // `&& secWrap` evaluated an undeclared identifier every arrange, threw a
+  // secWrap mirrors focusWrap (dw-secondary-wrap). It must be DECLARED before
+  // use: while it was referenced but never declared, the `&& secWrap` below
+  // evaluated an undeclared identifier on every arrange, threw a
   // ReferenceError, and aborted the function BEFORE the WAM ⋯ attach loop
-  // below — leaving every dashboard widget without its action menu.
+  // further down — leaving every dashboard widget without its action menu.
   var secWrap = document.getElementById('dw-secondary-wrap');
   if (_dwCollapsed.secondary && secWrap) {
     secWrap.classList.add('collapsed');
