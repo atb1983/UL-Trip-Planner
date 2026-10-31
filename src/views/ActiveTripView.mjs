@@ -2182,7 +2182,11 @@ var AT_CANVAS_TEMPLATE =
           '<div id="at-side-hydration-content"></div>' +
         '</div>' +      '</div>' +
     '</aside>' +
-    '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
+    // The visible label names the panel the reader lands on, and it is REWRITTEN
+    // per panel by atSetSideTabLabel (`data-at-side-tab-label` is the stable hook
+    // — the i18n attribute is deleted on the first override, so it cannot be the
+    // selector). The dict key here is the before-any-panel-switch value.
+    '<button type="button" class="at-side-expand-tab" id="at-side-expand-tab" aria-controls="at-canvas-side" aria-label="Expand sidebar" title="Expand sidebar" data-i18n-aria-label="at.sidebar.expand" data-i18n-title="at.sidebar.expand" hidden><span class="at-side-expand-arrow" aria-hidden="true">‹</span> <span data-at-side-tab-label data-i18n="at.sidebar.previewTab">Briefing</span></button>' +
   '</div>' +
   '</div>';
 
@@ -6187,7 +6191,35 @@ function atWireJournalSidebar() {
 // The right sidebar (Briefing / Active Trip / Journal / Gear) can be
 // collapsed to a 1-column layout. State is persisted in localStorage
 // so the user's preference survives reloads. Default: expanded.
-var AT_SIDE_COLLAPSE_KEY = 'td_at_side_collapsed';function atWireSideCollapse(canvas) {
+var AT_SIDE_COLLAPSE_KEY = 'td_at_side_collapsed';
+
+// Name the collapsed sidebar's expand tab after the panel the reader will land
+// on (user request: "if the side head says Summary, the tab should say Summary"
+// — it was pinned to the dict's Briefing entry whatever the column held).
+//
+// The `data-i18n` attribute is DELETED before the write: the locale walker would
+// otherwise restore the static string on its next pass, which is the same
+// unbinding rule the hero sub-quote rotation follows (§9.7). Localized through
+// the panel's own `at.sidebar.<panel>` key when the dict has one, so a Spanish
+// sidebar reads "Resumen" rather than an English panel id title-cased.
+function atSetSideTabLabel(canvas, panelName) {
+  if (!canvas || !panelName) return;
+  var span = canvas.querySelector('#at-side-expand-tab [data-at-side-tab-label]');
+  if (!span) return;
+  var label = null;
+  try {
+    if (typeof window !== 'undefined' && window.i18nDict
+        && typeof window.i18nDict['at.sidebar.' + panelName] === 'string') {
+      label = window.i18nDict['at.sidebar.' + panelName];
+    }
+  } catch (_) { /* no dict — the readable fallback below still names the panel */ }
+  if (!label) label = String(panelName).replace(/-/g, ' ');
+  label = label.charAt(0).toUpperCase() + label.slice(1);
+  try { span.removeAttribute('data-i18n'); } catch (_) {}
+  span.textContent = label;
+}
+
+function atWireSideCollapse(canvas) {
   if (!canvas) return;
   var grid = canvas.querySelector('#at-canvas-grid');
   var collapseBtn = canvas.querySelector('#at-side-collapse-btn');
@@ -17478,6 +17510,15 @@ function atRoutePanelToSideInspector(panelName, options) {
       if (titleText) titleText.textContent = ' ' + panelName.charAt(0).toUpperCase() + panelName.slice(1).replace(/-/g, ' ');
     }
   }
+  // …and the COLLAPSED sidebar's tab says the same thing (user request: "if the
+  // side head says Summary, the tab should say Summary"). It is the only
+  // affordance visible while the column is down, so it was telling a reader who
+  // had just opened the Summary that reopening would show them the Briefing.
+  try {
+    var atSideCanvas = (typeof target.closest === 'function' && target.closest('#at-canvas-grid'))
+      || (typeof document !== 'undefined' ? document : null);
+    atSetSideTabLabel(atSideCanvas, panelName);
+  } catch (_) { /* cosmetic label — never break a panel mount */ }
 
   // Mount panel content into target with enter animation.
   target.innerHTML = '';

@@ -2553,10 +2553,14 @@
     position: relative;
   }
   /* ── Sidebar collapse toggle ─────────────────────────────── */
-  /* Justified RIGHT (user request): the control sits at the sidebar's outer
-     right edge, mirroring where the column ends — the expand tab that
-     replaces it is also pinned right, so collapse/expand stay in place
-     instead of jumping across the workspace. */
+  /* LEFT edge, level with the trip-summary card (user request: "the trip
+     designer button should look like the Active Trip one … also place it to the
+     left of the .td-summary-card … so it matches the active trip's position").
+     The Active Trip column places its toggle at `top: 60px; left: -16px`, i.e.
+     outside the column's left edge beside the first card; this column now does
+     the same, so the two workspaces cannot put the same control in two places.
+     The expand tab stays pinned RIGHT — that is a viewport edge, not a column
+     edge, and both surfaces agree on it. */
   /* 28px, NOT the 44px touch minimum, and this is the documented exception
      (AGENTS §5.2): the control is DESKTOP-ONLY pointer chrome. Below 1180px
      this rule's media query sets `display: none !important` (both it and the
@@ -2568,8 +2572,8 @@
      out of line on desktop. */
   .td-side-collapse-btn {
     position: absolute;
-    top: 0;
-    right: -16px;
+    top: 60px;
+    left: -16px;
     width: 28px;
     height: 28px;
     border-radius: 8px;
@@ -2585,6 +2589,10 @@
     font-weight: 700;
     z-index: 10;
     transition: background 0.15s, color 0.15s;
+    /* The legacy unscoped button margin from _forms.css stacks onto the
+       absolute top and shoves the chevron down the card — the same reset the
+       Active Trip toggle carries, so the two chevrons sit on one line. */
+    margin: 0;
     padding: 0;
     line-height: 1;
   }

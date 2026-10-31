@@ -7499,6 +7499,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.sidebar.collapse': 'Collapse sidebar',
     'at.sidebar.briefing': 'Briefing',
     'at.sidebar.previewTab': 'Briefing',
+    // The collapsed sidebar's expand tab names the panel it will reveal; this is
+    // the Summary panel's own name for it (the tab was hardcoded to Briefing).
+    'at.sidebar.summary': 'Summary',
     'at.nav.tripStarted': '🔒 Trip started',
     'at.nav.tripStartedTitle': 'Trip has started — the itinerary is locked',
     'at.nav.tripStartedAria': 'Trip has started — editing is locked',
@@ -15283,6 +15286,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.sidebar.collapse': 'Contraer barra lateral',
     'at.sidebar.briefing': 'Informe',
     'at.sidebar.previewTab': 'Informe',
+    'at.sidebar.summary': 'Resumen',
     'at.nav.tripStarted': '🔒 Viaje iniciado',
     'at.nav.tripStartedTitle': 'El viaje ha comenzado — el itinerario está bloqueado',
     'at.nav.tripStartedAria': 'El viaje ha comenzado — la edición está bloqueada',

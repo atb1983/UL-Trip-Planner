@@ -21129,6 +21129,42 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
   });
 });
 
+// The collapsed sidebar is a single pill, so it must name the panel it will
+// reveal (user request: "if the side head says Summary, the tab should say
+// Summary"). It was pinned to the dict's Briefing entry whatever the column
+// held, which told a reader who had just opened the Summary that reopening would
+// show them the Briefing.
+tester.group('Group 45-C — the collapsed sidebar tab names the panel it reveals', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const tpl = sb.window.AT_CANVAS_TEMPLATE;
+  tester.assertContains(tpl, 'data-at-side-tab-label',
+    'the expand tab ships a stable label hook (the i18n attribute cannot be the selector — it is deleted on override)');
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/function atSetSideTabLabel\(canvas, panelName\)/.test(src),
+    'atSetSideTabLabel is the one writer of that label');
+  tester.assert(src.indexOf('atSetSideTabLabel(atSideCanvas, panelName)') !== -1,
+    'the side-panel routing feeds it the panel it just mounted');
+  tester.assert(/span\.removeAttribute\('data-i18n'\)/.test(src),
+    'it deletes data-i18n so the locale walker cannot restore the static Briefing');
+
+  // The writer itself, read from the source (a module-scope function is not a
+  // window global, so this file cannot call it directly): it resolves the tab
+  // through the stable hook, asks the dict for the panel it is about to reveal,
+  // drops the i18n attribute and only then writes the label.
+  const fnSrc = (/function atSetSideTabLabel\(canvas, panelName\)[\s\S]*?\n}/.exec(src) || [''])[0];
+  tester.assert(fnSrc.indexOf('[data-at-side-tab-label]') !== -1,
+    'it resolves the tab through the stable hook');
+  tester.assert(fnSrc.indexOf("'at.sidebar.' + panelName") !== -1,
+    'it asks the dict for the panel it is about to reveal');
+  tester.assert(fnSrc.indexOf('removeAttribute') !== -1 && fnSrc.indexOf('textContent') !== -1,
+    'it drops data-i18n and then writes the label');
+  // …and the Summary panel has a name in BOTH locales, so a Spanish sidebar reads
+  // "Resumen" rather than an English panel id title-cased.
+  const sideDictText = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+  const summaryHits = (sideDictText.match(/'at\.sidebar\.summary':/g) || []).length;
+  tester.assert(summaryHits === 2, 'at.sidebar.summary exists in EN + ES (got ' + summaryHits + ')');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
