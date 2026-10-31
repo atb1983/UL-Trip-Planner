@@ -320,7 +320,18 @@ async function cacheFirst(request, cacheName) {
     // OpaqueResponseBlocking blocked them on every later load (repeated
     // identical ORB errors for the same tile URLs). Verified-image entries
     // only.
-    const corsReq = new Request(request.url, { mode: 'cors' });
+    //
+    // `credentials: 'omit'` + `referrerPolicy: 'origin'` are the same pair the
+    // page-side warm sends (js/components/map-leaflet/tile-cache.mjs): OSM's
+    // tile usage policy requires a valid Referer and answers a request without
+    // one with 403, and a worker-initiated fetch has no document referrer of its
+    // own. Without the policy the probe was refused, the fallback below met the
+    // same answer, and the map reported a dead tile for a host that serves it.
+    const corsReq = new Request(request.url, {
+      mode: 'cors',
+      credentials: 'omit',
+      referrerPolicy: 'origin',
+    });
     const res = await fetch(corsReq);
     if (!res.ok || !isImageContentType(res.headers.get('content-type'))) {
       // A non-image answer is an error page (over-zoom, rate limit, a dead

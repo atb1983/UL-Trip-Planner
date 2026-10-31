@@ -471,8 +471,16 @@ function bodyText(res) {
   console.log('\n4. Source contracts (the fix must not be edited away)');
 
   await t('the tile path verifies images, rebuilds the response, and never stores opaque data', () => {
-    assert.ok(/new Request\(request\.url, \{ mode: 'cors' \}\)/.test(SW_SRC),
+    // The probe's options are pinned, not just its mode: OSM answers a tile
+    // request with no Referer with 403, and a worker-initiated fetch has no
+    // document referrer of its own — so `referrerPolicy: 'origin'` and
+    // `credentials: 'omit'` (the pair the page-side warm already sent) are part
+    // of the contract, not decoration.
+    assert.ok(/new Request\(request\.url, \{[^}]*mode: 'cors'[^}]*\}\)/.test(SW_SRC),
       'tiles are still verified through a CORS re-fetch');
+    assert.ok(/new Request\(request\.url, \{[^}]*referrerPolicy: 'origin'[^}]*\}\)/.test(SW_SRC)
+      && /new Request\(request\.url, \{[^}]*credentials: 'omit'[^}]*\}\)/.test(SW_SRC),
+      '...sending an origin Referer and no credentials to the tile host');
     assert.ok(/isImageContentType\(res\.headers\.get\('content-type'\)\)/.test(SW_SRC),
       '...with the tested image content-type helper');
     assert.ok(/new Response\(await res\.arrayBuffer\(\)/.test(SW_SRC),
