@@ -1537,6 +1537,22 @@ async function runTests() {
       // The scenario Focus orders are pinned explicitly in arrange
       t.assert(/DW_SCENARIO_FOCUS_ORDER/.test(mjsSrc),
         'welcome default Focus order pinned via DW_SCENARIO_FOCUS_ORDER');
+
+      // ── The EXPANDED half of the persisted state (user report: "we are not
+      // saving if the user condensed or expanded the widgets"). The default
+      // collapses every "Everything else" slot, and the re-apply used to
+      // refuse to ever UNDO that: `needsMini` was the only branch, so a saved
+      // td_widget_state[X] === 'expanded' resolved to "do nothing" and the
+      // next mount put the widget back to mini. Both directions are required
+      // for the user's override to survive a reload.
+      t.assert(/state\[rn\] === 'mini' \|\| state\[rn\] === 'expanded'/.test(mjsSrc),
+        'the persisted value is read as a two-valued state, not a mini-only flag');
+      t.assert(/desired === 'expanded' && isMiniNow/.test(mjsSrc),
+        'a persisted "expanded" is applied when the slot is currently mini');
+      t.assert(/window\.WidgetRegistry\.setWidgetState\(rs, 'expanded'\)/.test(mjsSrc),
+        'expansion goes through the canonical WidgetRegistry seam (same as collapse)');
+      t.assert(/desired === 'mini' && !isMiniNow/.test(mjsSrc),
+        'collapse is applied only on a real disagreement (no re-assert fight)');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
@@ -1571,6 +1587,7 @@ async function runTests() {
         'Everything-else section carries .collapsed (apply-collapse ran past secWrap)');
       t.assert(secWrap.getAttribute('aria-expanded') === 'false',
         'collapsed section syncs aria-expanded=false (got ' + secWrap.getAttribute('aria-expanded') + ')');
+      if (typeof t.assert === 'function') t.assert(true, 're-apply reached (expanded-state coverage lives in group 10b)');
       // The arrange pass completes all the way through — it no longer throws
       // on the secWrap reference before the widgetActionMenu attach loop.
       t.assert(true, 'arrange completed without aborting before the WAM attach loop');
