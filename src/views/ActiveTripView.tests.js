@@ -17647,10 +17647,11 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
 
   // Share & Export card (user request 2026-09): tapping the card now opens
   // a small export MENU (PDF Report / GPX Track / Social Card) instead of
-  // going straight to PDF. The PDF item routes to the SAME print-isolated
-  // Trip Details drawer the summary's Export PDF button uses — one export
-  // implementation; with no archived trip the legacy
-  // globalDownloadTripSummary fires (the CTA never dead-ends).
+  // going straight to PDF. The PDF item routes to the SAME composed trip-pack
+  // document the summary's Export PDF button produces — one export
+  // implementation, and no right-panel mount (that mount printed blank); with
+  // no export seam at all the legacy globalDownloadTripSummary fires (the CTA
+  // never dead-ends).
   // The card's CTA opens the export options in a DIALOG (user request: "Export
   // Pack → should show the export pack in a dialog"). The mock returns an
   // overlay whose rows dispatch their export, exactly like the shared modal
@@ -17714,9 +17715,12 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assert(exp1.closes.indexOf('at-export-dialog') !== -1,
     'choosing an export closes the dialog first (no download racing a modal teardown)');
 
-  // With an ARCHIVED trip + inspector, the PDF item opens the journal
-  // summary subpanel (drawer mount = the print-isolated summary) and only
-  // then prints — globalDownloadTripSummary must NOT be invoked.
+  // With an ARCHIVED trip + inspector, the PDF item exports the trip's own
+  // composed document through the journal module, and it must NOT open the
+  // right panel first (user report: the row "opened the trip summary card in
+  // the right panel and then exported a blank PDF" — the summary mounts inside
+  // `.at-side-panel`, which the summary's own JF_PRINT_CSS hides for print, so
+  // printing the mounted card can only ever be blank).
   const exportWin = makeDefaultSandboxWindow();
   exportWin.localStorage.setItem('trip_dialed_pastLogs_cache',
     JSON.stringify([{ title: 'Ridge Run', missionParams: {}, timestamp: 1, distance: 9.5 }]));
@@ -17725,18 +17729,22 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     openSubPanel: function (id, opts) { subPanelCalls.push({ id: id, opts: opts }); return true; },
   };
   const sb4 = runOrchestratorInSandbox(exportWin);
-  sb4.window.print = function () {};
+  let printCalls2 = 0;
+  sb4.window.print = function () { printCalls2++; };
+  const packArgs = [];
+  sb4.window._jfExportTripPackPdfFor = function (trip) { packArgs.push(trip); return true; };
   const pdfArgs2 = [];
   sb4.window.globalDownloadTripSummary = function () { pdfArgs2.push(1); };
   const exp2 = makeExportHubMocks(sb4);
   exp2.exportClicks[0]({ target: null, preventDefault: function () {} });
   exp2.itemClicks['pdf']({ target: null, preventDefault: function () {} });
-  tester.assert(subPanelCalls.length === 1 && subPanelCalls[0].id === 'journal'
-    && subPanelCalls[0].opts && subPanelCalls[0].opts.props
-    && subPanelCalls[0].opts.props.mode === 'summary'
-    && subPanelCalls[0].opts.props.readOnly === true,
-    'PDF item opens the Trip Details drawer (journal summary subpanel) — one export implementation');
-  tester.assert(pdfArgs2.length === 0, 'drawer opened → legacy PDF service is NOT called');
+  tester.assert(packArgs.length === 1 && packArgs[0] != null,
+    'PDF item exports through the shared trip-pack document, handed the trip');
+  tester.assert(subPanelCalls.length === 0,
+    'PDF item does NOT open the right panel (that mount was what printed blank)');
+  tester.assert(printCalls2 === 0,
+    'PDF item does not print the shell itself — the export document is its own window');
+  tester.assert(pdfArgs2.length === 0, 'shared export handled it → legacy PDF service is NOT called');
 
   // GPX item is gated on a loaded route: without one it calls the shared
   // builder's guarded path and no download fires; with route waypoints in
@@ -17867,15 +17875,17 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assert(anchorClicks.length === 1 && /live-ridge-walk-card/.test(String(anchorClicks[0].download))
     && !/old-glacier/.test(String(anchorClicks[0].download)),
     'Social Card is named after the ACTIVE trip, not the newest archived one (got ' + (anchorClicks[0] && anchorClicks[0].download) + ')');
-  // The print itself fires on a short timer (after the subpanel paints), so
-  // assert the handler schedules window.print() statically: the export path
-  // must route to the same print-isolated summary the drawer's Export PDF
-  // button uses (one export implementation).
+  // Pinned at the source too: the export must route to the shared composed
+  // trip-pack document and must NOT mount the summary in the right panel or
+  // print the shell (that pair is exactly the blank-PDF bug).
   const atSrcNow = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  const wrapExport = atSrcNow.slice(atSrcNow.indexOf('function _wrapExportPdf'));
-  tester.assert(wrapExport.indexOf('atOpenWrapSummaryDetails()') !== -1
-    && wrapExport.indexOf('window.print()') !== -1,
-    'export card routes to the drawer then window.print() (the print-isolated summary PDF)');
+  const wrapExportStart = atSrcNow.indexOf('function _wrapExportPdf');
+  const wrapExport = atSrcNow.slice(wrapExportStart, atSrcNow.indexOf('function _wrapExportGpx', wrapExportStart));
+  tester.assert(wrapExport.indexOf('_jfExportTripPackPdfFor') !== -1,
+    'export card routes to the shared trip-pack PDF builder');
+  tester.assert(wrapExport.indexOf('atOpenWrapSummaryDetails') === -1
+    && wrapExport.indexOf('window.print()') === -1,
+    'export card neither opens the right panel nor prints the shell (the blank-PDF path)');
 
   // Milestones & Badges card (user request): opens the ACHIEVEMENTS full
   // panel (globalOpenWidgetFullPanel('Achievements') — same ladder the
