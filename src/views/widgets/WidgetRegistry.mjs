@@ -730,6 +730,21 @@
     // value + the onStateChange notification depend on a real change.
     slotEl.setAttribute('data-widget-state', newState);
 
+    // Persist the widget state to localStorage so it survives page reloads.
+    // The key td_widget_state is the canonical per-widget mini/expanded state.
+    // Only persist when the state actually changes to avoid unnecessary writes.
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var stateObj = {};
+        stateObj[slotEl.getAttribute('data-widget')] = newState;
+        var existing = JSON.parse(window.localStorage.getItem('td_widget_state') || '{}');
+        existing = existing || {};
+        // Merge: the new entry wins over any existing entry for this widget.
+        existing[slotEl.getAttribute('data-widget')] = newState;
+        window.localStorage.setItem('td_widget_state', JSON.stringify(existing));
+      }
+    } catch (_) { /* best-effort */ }
+
     // ── Robust DOM-based mini state ──────────────────────────
     // Find the widget wrapper (.widget class div) — all widgets wrap
     // content in a .widget div with .w-h as a direct child.

@@ -896,6 +896,26 @@ function _saveDwCollapse() {
   } catch (_) {}
 }
 
+// ── Dashboard widget mini/expanded state persistence ─────────────────────
+var DW_WIDGET_STATE_KEY = 'td_dw_widget_mini_state';
+var _dwWidgetStates = {};
+// Load persisted widget mini-states on init.
+(function _loadDwWidgetStates() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem(DW_WIDGET_STATE_KEY);
+      if (raw) _dwWidgetStates = JSON.parse(raw) || {};
+    }
+  } catch (_) {}
+})();
+function _saveDwWidgetStates() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(DW_WIDGET_STATE_KEY, JSON.stringify(_dwWidgetStates));
+    }
+  } catch (_) {}
+}
+
 function _registerDashboardProfiles() {
   if (typeof window.WidgetRegistry !== 'object' ||
       typeof window.WidgetRegistry.setProfile !== 'function') return;
