@@ -4155,15 +4155,33 @@ async function runTests() {
     buttons['summary'].fire('click');
     t.assert(showLog[showLog.length - 1] === 'summary',
       'the summary of a finished trip stays reachable');
-    buttons['gear-checklist'].fire('click');
-    t.assert(showLog[showLog.length - 1] === 'gear-checklist',
-      'optional tools still open on a finished trip (the archived pack review)');
+    // User request: a FINISHED trip stops OFFERING the four live tools
+    // (Hydration & Nutrition / Gear Pack / Journal / Pitch). Nothing behind them
+    // still holds this trip's data — the finish teardown clears the pack
+    // checklist, the meal picks and the live day log — so the button would
+    // reopen an editor onto an empty trip; what it carried is on the archived
+    // record. The tab assembler is where that decision lives, so this asserts
+    // the tab SET (the ⋯ menu reads the same list).
+    const finishedIds = sb.window.buildDeployedTabs().map(function (tab) { return tab.id; });
+    ['hydration-and-nutrition', 'gear-checklist', 'journal', 'pitch'].forEach(function (id) {
+      t.assert(finishedIds.indexOf(id) === -1,
+        'a finished trip stops offering the ' + id + ' rail tab');
+    });
+    t.assert(finishedIds.indexOf('summary') !== -1 && finishedIds.indexOf('map') !== -1
+      && finishedIds.indexOf('travelHelper') !== -1,
+      'the summary, the map and the Travel Helper stay on a finished trip');
     // The refusal is STATE, not a permanent lock: once the bridge reports a trip
     // that is no longer complete, the same buttons route again.
     sb.window.gearPackChecklistProgress = { confirmState: { tripState: 'active' } };
     buttons['briefing'].fire('click');
     t.assert(showLog[showLog.length - 1] === 'briefing',
       'without a completed record Briefing routes again — the guard reads the trip, it does not latch');
+    // Hiding is STATE too, not a one-way removal: the tools come back the moment
+    // the bridge reports a trip that is no longer complete.
+    const liveIds = sb.window.buildDeployedTabs().map(function (tab) { return tab.id; });
+    t.assert(liveIds.indexOf('gear-checklist') !== -1 && liveIds.indexOf('journal') !== -1
+      && liveIds.indexOf('hydration-and-nutrition') !== -1,
+      'the live tools return once the trip is not finished (state, not a latch)');
 
     // User request: done steps are VISIBLE on the sidebar — rail-done must
     // carry a green icon tile + ✓ corner marker (compact) and a labels-mode

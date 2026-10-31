@@ -1175,6 +1175,43 @@ async function runTests() {
       'an unavailable config omits the card instead of publishing zeros');
   });
 
+  // User request: on a FINISHED trip the summary stops showing the live-plan
+  // Water & Food card and the score's "View breakdown" link. Both belong to a
+  // trip that is still happening: the plan is the planner's CURRENT pick list
+  // (the record's own half lives behind the archived HNP review door), and the
+  // breakdown link opens the LIVE Score panel, which has nothing left to
+  // measure once the trip is closed. The recorded score and Trip Stats stay.
+  await tester.group('a finished trip hides the live-plan card and the breakdown link', (t) => {
+    const trip = { origin: 'Sierra', activity: 'hike', durationDays: 3, distance: 42, score: 88 };
+    const closed = buildSandbox({
+      draft: trip,
+      state: 'complete',
+      score: 88,
+      confirmState: { mission_deployed_at: '1', mission_completed_at: '2' },
+    });
+    const slot = buildMockSlot();
+    closed.window.mountSummaryFull(slot, { draft: trip });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Water & Food') === -1,
+      'no Water & Food card on a finished trip');
+    t.assert(html.indexOf('sf-detail-btn') === -1 && html.indexOf('View breakdown') === -1,
+      'no "View breakdown" link — the live Score panel has nothing left to measure');
+    t.assert(html.indexOf('Trip Score') !== -1 && html.indexOf('88/100') !== -1,
+      'the RECORDED score itself still renders');
+    t.assert(html.indexOf('Trip Stats') !== -1, 'and Trip Stats is untouched');
+
+    // The live trip keeps both — this is a property of the trip being over, not
+    // a permanent removal from the widget.
+    const live = buildSandbox({ draft: trip, state: 'active', score: 88 });
+    const liveSlot = buildMockSlot();
+    live.window.mountSummaryFull(liveSlot, { draft: trip });
+    const liveHtml = liveSlot._innerHTML;
+    t.assert(liveHtml.indexOf('Water & Food') !== -1,
+      'a live trip still states its water & food plan');
+    t.assert(liveHtml.indexOf('sf-detail-btn') !== -1,
+      'and still offers the score breakdown');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }

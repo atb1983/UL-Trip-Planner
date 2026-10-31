@@ -648,7 +648,7 @@ function _sfwTripKm(rec, fallback) {
     } catch (_) { return null; }
   }
 
-  function _buildScoreRingHtml(sc) {
+  function _buildScoreRingHtml(sc, opts) {
     var subs = _scoreVerdict(sc);
     if (!subs) {
       return '<div class="sf-card">' +
@@ -688,7 +688,13 @@ function _sfwTripKm(rec, fallback) {
             '<span class="sf-head-title">' + _t('widget.tripStats.scoreTitle', 'Trip Score') + '</span>' +
             '<span class="sf-badge sf-badge-green">' + sc + '/100</span>' +
           '</div>' +
-          '<span class="sf-ic sf-ic-corr" id="sf-detail-btn">' + _t('widget.tripStats.viewBreakdown', 'View breakdown') + '</span>' +
+          // "View breakdown" opens the LIVE Score panel (globalShowPanel('score')),
+          // which on a closed trip has nothing left to measure — the recorded
+          // ring above IS its reading, and the record's own deduction rows are
+          // printed under it when the entry has them. So a finished trip drops
+          // the link rather than sending the user to a live editor (user
+          // request: "if the trip is finished … also hide … View breakdown").
+          ((opts && opts.finished) ? '' : '<span class="sf-ic sf-ic-corr" id="sf-detail-btn">' + _t('widget.tripStats.viewBreakdown', 'View breakdown') + '</span>') +
         '</div>' +
 
         '<div class="sf-ring-wrap">' +
@@ -1349,6 +1355,12 @@ function _sfwTripKm(rec, fallback) {
     _injectCSS();
 
     var state = _getTripState();
+    // A FINISHED trip's summary is a review, not a live plan. The two surfaces
+    // below are the live half of that distinction (see their call sites): the
+    // Water & Food plan belongs to the planner's current picks, and the score's
+    // breakdown link opens the live Score panel. Neither has anything to say
+    // about a trip that is over, and both were reported as noise on the recap.
+    var finished = state === 'complete';
     var draft = props.draft || _getDraft();
     // Finished-trip data source (user request): after globalFinishMission
     // the live draft key is cleared, so a COMPLETED trip re-sources its
@@ -1431,7 +1443,7 @@ function _sfwTripKm(rec, fallback) {
             : ((draft && typeof draft.score === 'number') ? draft.score : null);
         } catch (_) { _finalRecorded = (draft && typeof draft.score === 'number') ? draft.score : null; }
         var finalScore = _validScore(_finalRecorded);
-        if (finalScore != null) scoreHtml = _buildScoreRingHtml(finalScore);
+        if (finalScore != null) scoreHtml = _buildScoreRingHtml(finalScore, { finished: true });
       } else {
         var sc = _getScore(draft);
         scoreHtml = _buildScoreRingHtml(sc);
@@ -1442,7 +1454,12 @@ function _sfwTripKm(rec, fallback) {
     // or multi-day trip needs belongs on the trip's summary, per person and per
     // animal) — derived from the trip length + effort like every other surface,
     // not from a draft field nothing writes.
-    var consumablesHtml = _buildConsumablesHtml(draft);
+    // Hidden on a finished trip (user request). The plan this card prints is the
+    // PLANNER's current pick list for the current crew and mode, so on a closed
+    // trip it either restates the archived HNP record or has already moved with
+    // today's config — and the recorded half is reachable through the trip's own
+    // HNP review door. Nothing is deleted: the record still carries `review.hnp`.
+    var consumablesHtml = finished ? '' : _buildConsumablesHtml(draft);
     var gearHtml = gearOn ? _buildGearHtml(gearList, { fromRecord: gearFromRecord }) : '';
     var headerHtml = _buildHeaderHtml(draft);
 
