@@ -2631,7 +2631,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<div class="drawer-hero-overlay"></div>' +
         '<div class="drawer-hero-text">' +
           '<div class="jfd-hero-main">' +
-            '<h4>' + _esc(tripName) + '</h4>' +
+            '<h4>' + _esc(tripName || _jfTT('Trip', 'Viaje')) + '</h4>' +
             '<p class="jfd-hero-kicker">' + _esc(_jfDayLabel(activeDayKey, dayKeysZeroBased)) + ' · Read-Only Summary</p>' +
             tripDateLine +
             tripDescHtml +
