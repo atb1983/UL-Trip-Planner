@@ -1556,7 +1556,7 @@ const run = async () => {
     ok(/\.glm-lay\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/.test(SRC),
       'the Layering tab splits half and half — the figure takes a real share of the width, not its content width');
     ok(/\.glmpack-figsil\{[^}]*width:var\(--glm-figw,56px\)/.test(SRC)
-      && /\.glmpack-figchips\{[^}]*width:var\(--glm-chipw,46px\)/.test(SRC),
+      && /\.glmpack-figchips\{[^}]*min-width:var\(--glm-chipw,46px\)/.test(SRC),
       'and the parts read it with a fallback, so the two graphisms cannot drift apart');
     /* THE ZOOM still rides the STAGE, and now serves ONE thing: the pack. The
        figures used to read it too (`scale(var(--glm-zoom,1))`), which is why it

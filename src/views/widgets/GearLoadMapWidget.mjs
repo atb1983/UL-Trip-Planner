@@ -3378,7 +3378,7 @@ function loadMapStylesCss() {
        is what the chips are anchored TO. The height is the JS-computed
        `--glm-figh`, capped by the band so the chips column scrolls instead of
        the figure growing into the HUD. */
-    '.glmpack-figure{display:flex;flex-direction:row;align-items:stretch;flex:0 1 auto;' +
+    '.glmpack-figure{display:flex;flex-direction:row;align-items:stretch;flex:1 1 auto;min-width:0;' +
       'height:var(--glm-figh,250px);max-height:100%;min-height:0;} ' +
     /* THE DOG'S OWN BOX, and it is what stops it reading as a person. The person
        is a FIXED 56px column because a standing body is tall and 56 is the width
@@ -3403,16 +3403,21 @@ function loadMapStylesCss() {
        chips scroll vertically, and setting ONE overflow side makes the other
        compute to `auto` too, so the leader is kept inside the padding box and
        cannot be clipped away. */
-    '.glmpack-figchips{flex:0 0 var(--glm-chipw,46px);width:var(--glm-chipw,46px);padding-left:var(--glm-fgap);' +
+    /* THE COLUMN TAKES THE ROOM IT IS GIVEN (user report: "the figure … is too
+       narrow, it doesn't take advantage of the available width"). `--glm-chipw`
+       is now a MINIMUM, not a fixed budget: the chips grow with the layer, which
+       is where a longer item name is actually readable. */
+    '.glmpack-figchips{flex:1 1 var(--glm-chipw,46px);width:auto;min-width:var(--glm-chipw,46px);padding-left:var(--glm-fgap);' +
       'display:flex;flex-direction:column;justify-content:space-between;gap:var(--glm-rgap);min-height:0;overflow-y:auto;' +
       'position:relative;} ' +
-    '.glmpack-bregion{display:flex;flex-direction:column;gap:3px;position:absolute;left:0;right:0;' +
-      'align-items:center;} ' +
-    '.glmpack-bregion[data-body="head"]{top:8%;} ' +
-    '.glmpack-bregion[data-body="torso"]{top:32%;} ' +
-    '.glmpack-bregion[data-body="hands"]{top:51%;} ' +
-    '.glmpack-bregion[data-body="legs"]{top:72%;} ' +
-    '.glmpack-bregion[data-body="feet"]{top:96%;} ' +
+    /* REGIONS FLOW, they are not pinned to percentages (user report: "same
+       elements are overlapping"). The five `top:` offsets assumed one chip per
+       body part, so a torso wearing four layers started at 32% and ran straight
+       through the hands and legs regions laid over it. In source order —
+       head → torso → hands → legs → feet — they cannot collide at any chip
+       count, and the column scrolls when the stack is taller than the figure. */
+    '.glmpack-bregion{display:flex;flex-direction:column;gap:3px;position:static;min-width:0;' +
+      'align-items:stretch;} ' +
     '.glmpack-bodychip{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;' +
       'width:100%;min-height:44px;padding:3px 4px;overflow:hidden;font:inherit;font-size:8px;font-weight:700;line-height:1.15;' +
       'text-align:center;color:#ede9fe;background:rgba(167,139,250,0.14);border:1px solid rgba(167,139,250,0.5);' +
