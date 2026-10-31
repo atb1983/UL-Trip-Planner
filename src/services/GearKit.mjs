@@ -3139,7 +3139,15 @@ var SUGGEST = {
     // The bands are contiguous and non-overlapping, so exactly one row answers
     // `bag` at every band (which is what `LAYER_SELECTION_POLICY` allows).
     { name: 'Down Sleeping Bag', icon: '😴', layer: 'bag', wt: '1200 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'], recommended: true },
+    // THE STANDARD PAIR BESIDE THE UL ONE (user request: "lets have a normal
+    // sleeping bag and the ultra light version (but more expensive)"). Down is
+    // the expensive, light answer; these are the budget rows a starter closet
+    // seeds, and `pick` keeps choosing the UL row in Recommended and Ultralight
+    // (ranked / lightest) — so the catalog is honest about cost without moving
+    // the recommendation.
+    { name: 'Synthetic Sleeping Bag', icon: '😴', layer: 'bag', wt: '1500 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'] },
     { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'], recommended: true },
+    { name: 'Synthetic Quilt', icon: '😴', layer: 'bag', wt: '900 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'] },
     { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range15_18', 'gt18'], act: ['any'], recommended: true },
     { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'] },
     // 2–5 °C had a required `top` role and NOTHING to answer it (a hole the
@@ -3174,6 +3182,13 @@ var SUGGEST = {
   // shelter accessories stay available at every band.
   'Shelter': [
     { name: 'UL Trekking Pole Tent', icon: '⛺', layer: 'tent', wt: '980 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['any'], recommended: true },
+    // The BUDGET SHELTER beside the ultralight one (user request: "general tent
+    // 1.5 kg … because we have the ultra light version"). One `tent` group, so
+    // `pick` still admits exactly one — Recommended keeps the UL row it ranks
+    // first, Ultralight keeps the lightest, and the standard tent is the honest
+    // alternative a cost-conscious trip can choose (and the row a starter closet
+    // seeds).
+    { name: 'General Tent', icon: '⛺', layer: 'tent', wt: '1500 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['any'] },
     { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['range15_18'], act: ['any'] },
     { name: 'Bivy Sack',        icon: '🛏️', layer: 'bivy', wt: '310 g', temp: ['gt18'], act: ['any'] },
     { name: 'Groundsheet',      icon: '🧶', layer: 'ground', wt: '120 g', temp: ['any'], act: ['any'] },

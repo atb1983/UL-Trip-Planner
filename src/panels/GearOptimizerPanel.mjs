@@ -266,8 +266,10 @@
       // never reinterpreted.
       var nd = ls.getItem(STORAGE_PREFIX + 'noted');
       if (nd === '1' || nd === 'true') _modeNoteDismissed = true;
-      var st = ls.getItem(STORAGE_PREFIX + 'sorttemp');
-      if (st === 'asc' || st === 'desc') _sortTempDir = st;
+      // Distinct name from the temperature read above, which re-declared `st`
+      // in this same scope (harmless to `var`, confusing to a reader).
+      var stSort = ls.getItem(STORAGE_PREFIX + 'sorttemp');
+      if (stSort === 'asc' || stSort === 'desc') _sortTempDir = stSort;
       var sa = ls.getItem(STORAGE_PREFIX + 'sortact');
       if (sa === 'order' || sa === 'asc' || sa === 'desc') _sortActDir = sa;
     } catch (_) { }
@@ -349,13 +351,29 @@
     _focusTraps = {};
   }
 
+  // The trip draft's key has ONE reader (`tdDraftKey`, js/views/trip-designer/
+  // mount.mjs). Three reads in this panel used the literal instead, which is
+  // exactly what the seam exists to prevent (AGENTS.md §9.1/§9.3): a renamed
+  // draft key would have left the optimizer planning a trip nobody else sees.
+  function _draftStorageKey() {
+    return (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+      ? window.tdDraftKey() : 'td_shell_designer_draft';
+  }
+  // The live draft, from the shell's published global when it exists and from
+  // the seam's key otherwise — ONE reader for every call site below.
+  function _readTripDraft() {
+    try {
+      if (typeof window === 'undefined') return null;
+      if (window.draftTripData) return window.draftTripData;
+      if (!window.localStorage) return null;
+      var raw = window.localStorage.getItem(_draftStorageKey());
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  }
+
   function _getTripWeather() {
     try {
-      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
-      if (!d && typeof window !== 'undefined' && window.localStorage) {
-        var raw = window.localStorage.getItem('td_shell_designer_draft');
-        if (raw) d = JSON.parse(raw);
-      }
+      var d = _readTripDraft();
       if (d && (d.temperature != null || d.lowTemp != null || d.temp != null || d.weatherCondition || d.weather)) {
         var temp = d.lowTemp != null ? Number(d.lowTemp) : d.temperature != null ? Number(d.temperature) : d.temp != null ? Number(d.temp) : 10;
         var cond = String(d.weatherCondition || d.weather || 'clear').toLowerCase();
@@ -3573,7 +3591,11 @@
     // covered+gaps alone — the partial count is what makes the score legible.
     // ◐ matches the ring's own amber "partial" segment.
     var stats = '<div class="gop-cond-stats">' +
-      '<span class="gop-cond-stat">🔥 <strong>' + digest.score + '%</strong> ' + _t('panel.gearOptimizer.coverage', 'coverage') + '</span>' +
+      // The SCOPE rides on the number (audit finding: the digest and the
+      // simulator both said "coverage" over different denominators — every band
+      // × every activity here, one band in the drawer).
+      '<span class="gop-cond-stat">🔥 <strong>' + digest.score + '%</strong> ' + _t('panel.gearOptimizer.coverage', 'coverage') +
+        ' <em class="gop-cond-scope">' + _t('panel.gearOptimizer.digestScope', 'all bands · all activities') + '</em></span>' +
       '<span class="gop-cond-stat">✓ <strong>' + digest.covered + '</strong> ' + _t('panel.gearOptimizer.covered', 'covered') + '</span>' +
       '<span class="gop-cond-stat">◐ <strong>' + digest.partial + '</strong> ' + _t('panel.gearOptimizer.partial', 'partial') + '</span>' +
       '<span class="gop-cond-stat">⚠️ <strong>' + digest.gap + '</strong> ' + _t('panel.gearOptimizer.gap', 'gap') + (digest.gap === 1 ? '' : 's') + '</span>' +
@@ -3860,11 +3882,7 @@
   function _simConsumables(closetFoodG) {
     var tripDays = 1;
     try {
-      var d = (typeof window !== 'undefined' && window.draftTripData) || null;
-      if (!d && typeof window !== 'undefined' && window.localStorage) {
-        var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
-        if (rawDraft) d = JSON.parse(rawDraft);
-      }
+      var d = _readTripDraft();
       if (d && d.durationDays) tripDays = Math.max(1, Number(d.durationDays));
     } catch (_) { }
     // No engine → a stated conservative load plus ONE warning. Not silence: a
@@ -3961,12 +3979,27 @@
       total: 0, covered: 0, partial: 0, gaps: 0, reuseLayers: 0,
       points: 0, score: 100, entries: []
     };
-    var spec = _requiredLayers('Clothing', temp.key);
-    var layerTotal = Math.max(1, spec.req.length + spec.anyOf.length);
+    /* EVERY category this trip plans, not Clothing alone (audit finding: the
+       dial read "All required layers covered" over an overnight trip with no
+       bag, pad or tent, while the condensed digest two views away scored all
+       eight categories — two dials, one word). The membership is
+       `_catInShape(catKey, true)`, the same set `_simWeightTotals` packs from,
+       so the verdict and the pack it describes cannot be about different trips. */
+    var cats = [];
+    for (var ci = 0; ci < TAXONOMY.ORDER.length; ci++) {
+      if (_catInShape(TAXONOMY.ORDER[ci], true)) cats.push(TAXONOMY.ORDER[ci]);
+    }
     for (var a = 0; a < actsToCheck.length; a++) {
       var actKey = actsToCheck[a].key;
       var missing = [];
       var reuseHere = 0;
+      // ROLE-level accounting for this activity: `requiredHere` is the number of
+      // roles every in-shape category asks for at this band, `coveredHere` the
+      // ones actually owned. The score is that fraction — not "one point per
+      // activity", which made a clothing-complete pack read a flat 50% (one
+      // activity, some category missing, always "partial").
+      var requiredHere = 0;
+      var coveredHere = 0;
       var ri;
       // `cov.ok` is TRUE for a GHOST (a catalog suggestion the user does not
       // own) — the split `_layerCoverage` documents, where the STATE asks "does
@@ -3978,31 +4011,52 @@
       // no missing layer at all. `_coverageFraction` already excludes ghosts for
       // exactly this reason (the reported symptom: the dial read 100% for a
       // closet holding nothing) — the fix never reached this function.
-      for (ri = 0; ri < spec.req.length; ri++) {
-        var cov = _layerCoverage('Clothing', spec.req[ri], temp.key, actKey);
-        if (!cov.ok || cov.ghost) {
-          missing.push(_layerLabel('Clothing', spec.req[ri]));
-        } else if (cov.reuse && _mode === 'recommended') {
-          reuseHere++;
+      for (var c = 0; c < cats.length; c++) {
+        var catKey = cats[c];
+        /* A kit category is a checklist with ONE state, and its own gap answer is
+           `_kitMissing` — the list the coverage strip's "add missing kit" line
+           names. Counting it here is what stops a shelter-less overnight trip
+           from scoring full readiness. */
+        if (_isKit(catKey)) {
+          // A kit counts as ONE role, covered when none of its roles is missing.
+          requiredHere += 1;
+          var kitGaps = _kitMissing(catKey);
+          if (!kitGaps.length) coveredHere += 1;
+          for (var kg = 0; kg < kitGaps.length; kg++) missing.push(kitGaps[kg]);
+          continue;
         }
-      }
-      for (var gi = 0; gi < spec.anyOf.length; gi++) {
-        var group = spec.anyOf[gi] || [];
-        var groupHasItem = false;
-        for (var mi = 0; mi < group.length; mi++) {
-          var gcov = _layerCoverage('Clothing', group[mi], temp.key, actKey);
-          if (gcov.ok && !gcov.ghost) {
-            groupHasItem = true;
-            if (gcov.reuse && _mode === 'recommended') reuseHere++;
-            break;
+        var spec = _requiredLayers(catKey, temp.key);
+        for (ri = 0; ri < spec.req.length; ri++) {
+          requiredHere += 1;
+          var cov = _layerCoverage(catKey, spec.req[ri], temp.key, actKey);
+          if (!cov.ok || cov.ghost) {
+            missing.push(_layerLabel(catKey, spec.req[ri]));
+          } else {
+            coveredHere += 1;
+            if (cov.reuse && _mode === 'recommended') reuseHere++;
           }
         }
-        if (!groupHasItem) {
-          var groupLabels = [];
-          for (var li = 0; li < group.length; li++) {
-            groupLabels.push(_layerLabel('Clothing', group[li]));
+        for (var gi = 0; gi < spec.anyOf.length; gi++) {
+          var group = spec.anyOf[gi] || [];
+          var groupHasItem = false;
+          for (var mi = 0; mi < group.length; mi++) {
+            var gcov = _layerCoverage(catKey, group[mi], temp.key, actKey);
+            if (gcov.ok && !gcov.ghost) {
+              groupHasItem = true;
+              if (gcov.reuse && _mode === 'recommended') reuseHere++;
+              break;
+            }
           }
-          if (groupLabels.length) missing.push(groupLabels.join(' / '));
+          requiredHere += 1;
+          if (!groupHasItem) {
+            var groupLabels = [];
+            for (var li = 0; li < group.length; li++) {
+              groupLabels.push(_layerLabel(catKey, group[li]));
+            }
+            if (groupLabels.length) missing.push(groupLabels.join(' / '));
+          } else {
+            coveredHere += 1;
+          }
         }
       }
 
@@ -4012,27 +4066,11 @@
       // `_coverageState` (which counts a ghost as an answer, by design). Two
       // questions, one dial: the badge beside the matrix may say "the engine
       // answers this", the dial must say "you own this".
-      var state = missing.length === 0 ? 'covered'
-        : (missing.length < layerTotal ? 'partial' : 'gap');
-      if (state === 'covered') {
-        model.covered++;
-        // Reuse earns PARTIAL credit, so a pack built from off-band gear
-        // tops out below 100% and the gauge can never claim "Dialed" while
-        // the cells are showing reuse warnings. The score is the fraction of
-        // required layers covered, weighted by how honestly each is covered.
-        model.points += 1 - (reuseHere ? REUSE_CREDIT_PENALTY * (reuseHere / layerTotal) : 0);
-      } else if (state === 'partial') {
-        model.partial++;
-        model.points += 0.5;
-        model.entries.push({
-          tempLabel: temp.label,
-          tempIcon: temp.icon,
-          actLabel: actKey === 'any' ? _t('panel.gearOptimizer.anyActivity', 'Any activity') : _actDisplay(actKey),
-          state: state,
-          missing: missing
-        });
-      } else {
-        model.gaps++;
+      var state = missing.length === 0 ? 'covered' : (coveredHere > 0 ? 'partial' : 'gap');
+      if (state === 'covered') model.covered++;
+      else if (state === 'partial') model.partial++;
+      else model.gaps++;
+      if (missing.length) {
         model.entries.push({
           tempLabel: temp.label,
           tempIcon: temp.icon,
@@ -4041,6 +4079,13 @@
           missing: missing
         });
       }
+      // Reuse earns PARTIAL credit, so a pack built from off-band gear tops out
+      // below 100% and the gauge can never claim "Dialed" while the cells are
+      // showing reuse warnings. The fraction is per ROLE, so one reused layer of
+      // twenty moves the number by one twentieth — visible without dominating.
+      var roleFraction = requiredHere ? (coveredHere / requiredHere) : 1;
+      var reusePenalty = reuseHere ? REUSE_CREDIT_PENALTY * (reuseHere / Math.max(1, requiredHere)) : 0;
+      model.points += Math.max(0, roleFraction - reusePenalty);
     }
     model.score = model.total > 0 ? Math.round((model.points / model.total) * 100) : 100;
     return model;
@@ -4569,6 +4614,9 @@
                 + ' title="' + _escAttr(_t('panel.gearOptimizer.extraSummaryHint', 'See what the weather and trip style add')) + '">' + _esc(readinessMessage) + '</button>'
               : '<span class="sim-readiness-summary-text">' + _esc(readinessMessage) + '</span>') +
             '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.simReadinessHint', 'Change the scenario above to explore other conditions.') + '</span>' +
+            // WHAT the dial counts, stated: it scores every category this trip
+            // plans, a different denominator from the digest's.
+            '<span class="sim-readiness-summary-hint">' + _t('panel.gearOptimizer.dialScope', 'Counts every category this trip plans.') + '</span>' +
             (darkLine ? '<span class="sim-readiness-summary-hint">' + _esc(darkLine) + '</span>' : '') +
             extraWhyHtml + hideHtml +
           '</div>' +
@@ -4663,8 +4711,20 @@
   // the global mode while rendering. The comparison remains available when
   // the simulator drawer is closed; its persisted temperature/activity still
   // describe the strategy being compared.
+  // manual → recommended → ultralight → manual: the hero chip's one-step order.
+  var _modeOrder = ['manual', 'recommended', 'ultralight'];
+  function _nextMode() {
+    var i = _modeOrder.indexOf(_mode);
+    return _modeOrder[(i + 1) % _modeOrder.length];
+  }
+
   function _ultralightSavingsHtml() {
     if (_mode !== 'ultralight') return '';
+    // ONLY with the live simulator showing (user request). The line weighs two
+    // strategies under the drawer's scenario; with the simulator off there is no
+    // live trip to compare and the claim would be about a scenario that is not
+    // on screen.
+    if (!_simEnabled) return '';
     var ultra = _simWeightTotals('ultralight');
     var recommended = _simWeightTotals('recommended');
     if (!ultra.knownWeights || !recommended.knownWeights) {
@@ -5602,7 +5662,7 @@
   // long pack. A dedicated document removes that layout constraint and makes
   // the PDF contain the same complete projection as the summary body.
   function _packSummaryPrintDocumentHtml() {
-    var overlay = _renderPackSummaryModal().replace(' id="pack-summary-modal" hidden>', ' id="pack-summary-modal">');
+    var overlay = _renderPackSummaryModal({ visible: true });
     /* THE PACK LOAD MAP, appended as its own pages (user request 2026-10: the
        map "needs to be exportable to PDF … i.e. … when we export the gear summary
        pdf"). The payload comes from the map's OWN module through the
@@ -5737,7 +5797,12 @@
     }
   }
 
-  function _renderPackSummaryModal() {
+  function _renderPackSummaryModal(opts) {
+    // `visible` exists because the PRINT document needs this same markup without
+    // the live overlay's `hidden` attribute. It used to achieve that with a
+    // string replace on this function's output, which would silently produce a
+    // hidden (blank) page the day the attribute order changed.
+    var visible = !!(opts && opts.visible);
     // The pack list follows the LIVE simulator temperature, not the anatomy
     // band — otherwise the badge (simTemp) and the listed items disagree.
     var effStyle = _tripStyle();
@@ -5760,17 +5825,13 @@
     // (only the label needs it here; the weight math lives in the helper).
     var multiDays = 4;
     try {
-      var dLbl = (typeof window !== 'undefined' && window.draftTripData) || null;
-      if (!dLbl && typeof window !== 'undefined' && window.localStorage) {
-        var rawLbl = window.localStorage.getItem('td_shell_designer_draft');
-        if (rawLbl) dLbl = JSON.parse(rawLbl);
-      }
+      var dLbl = _readTripDraft();
       if (dLbl && dLbl.durationDays) multiDays = Math.max(2, Number(dLbl.durationDays));
     } catch (_) { }
     var consLabel = effStyle === 'multi' ? '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables') + ' (' + multiDays + 'd)' : '💧 ' + _t('panel.gearOptimizer.consumables', 'Consumables');
     var totalWt = packedWt + wornWt + consWt;
 
-    return '<div class="gop-pack-summary-overlay" id="pack-summary-modal" hidden>' +
+    return '<div class="gop-pack-summary-overlay" id="pack-summary-modal"' + (visible ? '' : ' hidden') + '>' +
       '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="Simulated Trip Pack Summary">' +
         '<div class="summary-modal-header">' +
           '<div class="summary-modal-title">' +
@@ -5960,6 +6021,16 @@
       '</div>' +
     '</div>';
 
+    // The hero chip's ROTATION (user request: "allow to change the strategy
+    // tapping here … rotate the strategies"). Labels come from the same dict
+    // keys the ⋯ popover's buttons use, so a rotate and a direct pick name the
+    // strategy identically.
+    var _nextModeKey = _nextMode();
+    var _nextModeLabel = _t('panel.gearOptimizer.mode' + _nextModeKey.charAt(0).toUpperCase() + _nextModeKey.slice(1), _nextModeKey);
+    var _strategyChipAria = _t('panel.gearOptimizer.strategyRotateAria', 'Change the strategy. Currently {current} — switch to {next}.')
+      .replace('{current}', activeModeOption.label).replace('{next}', _nextModeLabel);
+    var _strategyChipHint = _t('panel.gearOptimizer.strategyRotateHint', 'Tap to switch to {next}').replace('{next}', _nextModeLabel);
+
     var html = '<div class="gop-hero-zone">' +
       '<div class="gop-hero panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-hero-top">' +
@@ -5968,13 +6039,16 @@
             '<div class="gop-hero-title-group">' +
               '<div class="gop-hero-title">' + _t('panel.gearOptimizer.title', 'Gear Optimizer') + '</div>' +
               '<div class="gop-hero-subtitle">' + _t('panel.gearOptimizer.subtitle', 'Multi-season layering matrix &amp; adaptive gap solver') + '</div>' +
-              // Which strategy is in force, always visible. Plain text, not a
-              // control: the three real buttons stay in the ⋯ popover, so this
-              // states state instead of pretending to be a switch.
-              '<div class="gop-hero-strategy gop-hero-strategy--' + _escAttr(activeModeOption.key) + '" id="gop-hero-strategy" data-gop-strategy="' + _escAttr(activeModeOption.key) + '">' +
+              // Which strategy is in force, AND a control that changes it (user
+              // request). A real <button>: Enter/Space already dispatch click, so
+              // there is no keydown twin to double-fire. It rotates manual →
+              // recommended → ultralight → manual; the three explicit buttons
+              // stay in the ⋯ popover for a direct pick.
+              '<button type="button" class="gop-hero-strategy gop-hero-strategy--' + _escAttr(activeModeOption.key) + '" id="gop-hero-strategy" data-gop-strategy="' + _escAttr(activeModeOption.key) + '"' +
+                ' aria-label="' + _escAttr(_strategyChipAria) + '" title="' + _escAttr(_strategyChipHint) + '">' +
                 activeModeOption.icon + ' ' +
                 _t('panel.gearOptimizer.strategyUsed', 'Strategy: {mode}').replace('{mode}', _esc(activeModeOption.label)) +
-              '</div>' +
+              '</button>' +
             '</div>' +
           '</div>' +
           '<div class="gop-hero-actions">' +
@@ -7401,6 +7475,19 @@
           });
         })(modeBtns[mb]);
       }
+      // The hero strategy chip ROTATES the strategy (user request). It performs
+      // the SAME writes the three popover buttons do, so a tap and a direct pick
+      // cannot diverge.
+      var heroStrategyBtn = container.querySelector('#gop-hero-strategy');
+      if (heroStrategyBtn) {
+        heroStrategyBtn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          _mode = _nextMode();
+          if (_mode === 'manual') _clearManualViewFilters();
+          _saveState();
+          _softRefreshAll();
+        });
+      }
       // The simulator entry point is visible in the primary toolbar. Keeping
       // the lookup on the container also means the old id remains a stable
       // seam for the simulator's existing state readers.
@@ -8090,10 +8177,14 @@
 
   // ═══ Refresh / Mount / Unmount / GetContent ═════════════════════════════
   function _updateGearBadge() {
+    // Counted from the SAME list the panel renders (the closet), not from the
+    // app store's own copy: two owners of one count let the badge say 31 over a
+    // 29-row list.
     var count = 0;
-    if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
-      try { var list = window.appDataStore.getGearList(); count = Array.isArray(list) ? list.length : 0; } catch (_) { }
-    }
+    try {
+      var items = _readClosetItems();
+      count = Array.isArray(items) ? items.length : 0;
+    } catch (_) { count = 0; }
     if (typeof window !== 'undefined' && window.globalAppEventBus &&
       typeof window.globalAppEventBus.emit === 'function') {
       try {
@@ -8140,19 +8231,27 @@
     }
   }
 
+  // `_closetFetchDone` records a SUCCESS, not an attempt. It used to be set to
+  // true BEFORE the RPC, so a first fetch that failed (offline, expired session)
+  // marked the closet loaded forever: the panel stayed empty for the rest of the
+  // session with no retry and nothing said. `unmount` clears it as well, so a
+  // remount — including after an account switch — asks again. A closet already
+  // in hand still short-circuits, so a remount costs no RPC.
   var _closetFetchDone = false;
+  var _closetFetchInFlight = false;
   function _ensureClosetLoaded(slotEl, props) {
-    if (_closetFetchDone) return;
+    if (_closetFetchDone || _closetFetchInFlight) return;
     var items = _readClosetItems();
     if (items && items.length) { _closetFetchDone = true; return; }
-    _closetFetchDone = true;
     if (!window.API || typeof window.API.rpc !== 'function') return;
+    _closetFetchInFlight = true;
     // Same epoch guard and same single-writer rule as the refresh above: a
     // fetch that a mutation overtook is dropped, and a fetch that survives
     // writes through the store instead of the raw global.
     var closetToken2 = (window.gearClosetStore && typeof window.gearClosetStore.mutationToken === 'function')
       ? window.gearClosetStore.mutationToken() : null;
     window.API.rpc('getGearLibraryFull').then(function (data) {
+      _closetFetchInFlight = false;
       if (Array.isArray(data) && data.length) {
         if (closetToken2 !== null && window.gearClosetStore &&
             typeof window.gearClosetStore.isTokenCurrent === 'function' &&
@@ -8162,9 +8261,14 @@
         } else {
           try { window.cachedGearItems = data; } catch (_) { }
         }
+        _closetFetchDone = true;
         if (_mountedSlot) _softRefreshAll();
       }
-    }).catch(function () { });
+    }).catch(function () {
+      // Stay UNLATCHED: the next mount retries instead of the panel reporting an
+      // empty closet it never managed to read.
+      _closetFetchInFlight = false;
+    });
   }
 
   function mount(slotEl, props) {
@@ -8185,6 +8289,10 @@
     window.__gopSlotEl = null;
     window.__gopProps = null;
     _mountedSlot = null;
+    // The next mount re-asks (a closet in hand still short-circuits, so this is
+    // free) — a failed fetch or a different session must not inherit the last
+    // mount's latch.
+    _closetFetchDone = false;
     _chipPopClose();
     _trapReset();
   }
