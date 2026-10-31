@@ -2426,9 +2426,21 @@ function run() {
           const rec = new Set(names('Clothing', band, act, 'recommended', 'day', weather));
           const ultra = names('Clothing', band, act, 'ultralight', 'day', weather);
           subsetChecked++;
-          const extra = ultra.filter((n) => !rec.has(n));
+          // AMENDED (user request: "let's have a few more elements that are
+          // ultralight … a more expensive and lighter version of some elements we
+          // have"). The subset rule now admits the mode's OWN rows — a row that
+          // declares `strategies: ['ultralight']`, which is how the catalog has
+          // always carried UL Storm Pants / UL Storm Boots / the cold-soak jar.
+          // Everything else must still be a row Recommended already offers, so a
+          // stray un-gated addition remains a failure. The UL rows' weight
+          // relationship — the only reason they exist — is pinned just below.
+          const isUlOwnRow = (n) => {
+            const st = rowByName[n] && rowByName[n].strategies;
+            return Array.isArray(st) && st.indexOf('ultralight') !== -1;
+          };
+          const extra = ultra.filter((n) => !rec.has(n) && !isUlOwnRow(n));
           assert.equal(extra.length, 0,
-            `ultralight adds nothing recommended does not offer (${act} ${band} ${weather}: ${JSON.stringify(extra)})`);
+            `ultralight offers nothing Recommended does not, beyond its own UL rows (${act} ${band} ${weather}: ${JSON.stringify(extra)})`);
           const leaked = ultra.filter((n) => gatedToRecommended.indexOf(n) !== -1);
           leakChecked++;
           assert.equal(leaked.length, 0,
@@ -2436,6 +2448,21 @@ function run() {
         }
       }
     }
+    // …and every UL-only row is LIGHTER than the ordinary row it sits beside.
+    // That is the whole point of the pair the user asked for ("a more expensive
+    // and lighter version of some elements we have"): if a UL variant ever came
+    // out heavier than the garment it replaces, the mode would be lying about
+    // what it buys.
+    const wtOf = (r) => parseFloat(String((r && r.wt) || ''));
+    [['UL Softshell', 'Softshell'], ['UL Rain Shell', 'Rain Shell'],
+      ['UL Down Jacket', 'Down Jacket'], ['UL Insulated Pants', 'Insulated Pants']].forEach((pair) => {
+      const ul = rowByName[pair[0]];
+      const std = rowByName[pair[1]];
+      assert.ok(ul && std, 'the UL row and the ordinary row it improves on both exist (' + pair[0] + ')');
+      assert.ok(Number.isFinite(wtOf(ul)) && Number.isFinite(wtOf(std)) && wtOf(ul) < wtOf(std),
+        pair[0] + ' is lighter than ' + pair[1] + ' (' + (ul && ul.wt) + ' vs ' + (std && std.wt) + ')');
+    });
+
     assert.equal(subsetChecked, activityIds.length * k.TEMPS.length * 4,
       `the ultralight floor was measured across ${subsetChecked} activity × band × weather combinations`);
     assert.equal(leakChecked, subsetChecked,

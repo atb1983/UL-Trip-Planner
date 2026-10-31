@@ -2876,7 +2876,9 @@ var SUGGEST = {
     // softshell over the wet leg — the one layer a hardshell shells the shell
     // for (user: "recommendations more clever — in rain I want the waterproof
     // version").
-    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '120 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
+    // Same audit as the Softshell: 120 g is a base layer's number, not a pair of
+    // insulated trousers'. Apex/Primaloft hiking pants land near 280 g.
+    { name: 'Insulated Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
     { name: 'Softshell Pants',      icon: '👖', layer: 'bottom', wt: '280 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true },
     { name: 'Trail Pants / Shorts', icon: '🩳', layer: 'bottom', wt: '220 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'], replaceOnSevere: true },
     // Running's own bottoms. The hiking `Trail Pants / Shorts` row covers two
@@ -2986,12 +2988,29 @@ var SUGGEST = {
     { name: 'UL Storm Boots',       icon: '👟', layer: 'shoes',  wt: '300 g', temp: ['any'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true, strategies: ['ultralight'] },
     // shell — softshell deep cold, rain shell mild/wet (foot activities);
     // cycling windbreaker mild-hot, softshell deep cold (cycling)
-    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '210 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '450 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
+    // WEIGHT AUDIT (user request: "a softshell 210 gr is definitely wrong … the
+    // recommendations items should be normal or budget friendly elements"). A
+    // recommended row is the ORDINARY garment somebody buys, so its number has to
+    // be the ordinary garment's: a real softshell is a 400–600 g piece, and 210 g
+    // described a wind-shirt wearing a softshell's name. The lighter, dearer kit
+    // is its own UL row below, gated to that mode, so the two never blur.
+    { name: 'Softshell',            icon: '🧥', layer: 'shell',  wt: '480 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true },    { name: 'Rain Shell',           icon: '🧥', layer: 'shell',  wt: '450 g',  temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true },    { name: 'Windbreaker',          icon: '🌬️', layer: 'shell',  wt: '180 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true },
     // The two entries above are the ORDINARY answers, and the two fixtures
     // rules that name a storm-grade one (`rain.critical.shell`,
     // `wind.advisory.shell`'s critical pickNameBy) are implemented by this
     // entry instead of by a second requirement — see `weatherSeverity`.
     { name: 'Full Technical Shell', icon: '🧥', layer: 'shell',  wt: '450 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true },
+    // ── ULTRALIGHT counterparts (user request: "a few more elements that are
+    // ultralight … a more expensive and lighter version of some elements we
+    // have"). Same bands, same roles, `strategies: ['ultralight']` so the mode is
+    // the only caller that ever sees them; the ordinary row above each one stays
+    // un-gated and therefore remains the fallback for every other mode (the
+    // Light-Rain-Shell lesson: a mode-gated answer to a REQUIRED role empties the
+    // column for everyone else). The weights are the lighter commercial class,
+    // not fantasy numbers — a 320 g softshell and a 220 g 3-layer shell exist and
+    // cost considerably more than the ordinary rows they sit beside.
+    { name: 'UL Softshell',         icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true, strategies: ['ultralight'] },
+    { name: 'UL Rain Shell',        icon: '🧥', layer: 'shell',  wt: '220 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true, strategies: ['ultralight'] },
     // `preferWind` (not `weather`) on the CYCLING windbreaker on purpose: it is
     // a long-standing catalog pick that must stay visible in an ordinary
     // weather-blind lookup — scoping it to wind deleted it from the
@@ -3044,6 +3063,12 @@ var SUGGEST = {
     // catalog — and the retired spelling lives in CATALOG_NAME_ALIASES, so a
     // user's own parka keeps the name they gave it AND keeps this row's 450 g.
     { name: 'Down Jacket',          icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
+    // The UL static layer: a 310 g down jacket is the same warmth class as the
+    // 450 g row at a fraction of the packed bulk, and the UL counterpart the
+    // Recommendations/Ultralight pair was missing for the cold bands.
+    { name: 'UL Down Jacket',       icon: '🧥', layer: 'static', wt: '310 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true, strategies: ['ultralight'] },
+    // …and the cold-band bottoms' UL answer (see the Insulated Pants audit above).
+    { name: 'UL Insulated Pants',   icon: '👖', layer: 'bottom', wt: '170 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true, strategies: ['ultralight'] },
     { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
     { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
