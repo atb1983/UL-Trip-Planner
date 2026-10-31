@@ -1518,25 +1518,38 @@ function globalArrangeDashboardWidgets() {
         // happens to be unavailable at re-apply time.
         if (typeof window.WidgetRegistry === 'object' &&
             typeof window.WidgetRegistry.setWidgetState === 'function') {
-          var needsMini;
-          if (Object.prototype.hasOwnProperty.call(state, rn)) {
-            needsMini = state[rn] === 'mini';
-          } else {
-            // Product default (user spec): Focus widgets render EXPANDED,
-            // "Everything else" widgets render COLLAPSED (mini) — all of
-            // them. Section membership comes from the LIVE grid placement
-            // (arrange already moved each slot into its final grid before
-            // this re-applies state), so the default adapts to every
-            // profile.
-            needsMini = _defaultWidgetState(rn, rs.parentNode === focusGridEl) === 'mini';
-          }
-          if (needsMini) {
-            var wrapper = rs.querySelector(':scope > .widget');
-            var needsApply = wrapper && !wrapper.hasAttribute('data-widget-state');
-            if (needsApply) {
-              rs.removeAttribute('data-widget-state');
-              window.WidgetRegistry.setWidgetState(rs, 'mini');
-            }
+          // Desired state, BOTH DIRECTIONS. A persisted entry is the user's own
+          // answer and wins either way; the product default (Focus expanded,
+          // "Everything else" collapsed) only fills a slot the user never
+          // touched. Section membership comes from the LIVE grid placement
+          // (arrange already moved each slot into its final grid before this
+          // re-applies state), so the default adapts to every profile.
+          var desired = Object.prototype.hasOwnProperty.call(state, rn) &&
+            (state[rn] === 'mini' || state[rn] === 'expanded')
+            ? state[rn]
+            : _defaultWidgetState(rn, rs.parentNode === focusGridEl);
+
+          // Only a real disagreement is applied: writing the state back on
+          // every pass would fight the slot's MutationObserver re-assert
+          // (WidgetRegistry re-collapses a mini slot whose children are
+          // replaced) and the async widget re-renders.
+          var wrapper = rs.querySelector(':scope > .widget');
+          var currentState = (wrapper && wrapper.getAttribute('data-widget-state')) ||
+            rs.getAttribute('data-widget-state');
+          var isMiniNow = currentState === 'mini' ||
+            !!(wrapper && wrapper.classList && wrapper.classList.contains('widget-mini'));
+
+          // The EXPANDED half is what was missing: a user who expanded a
+          // widget that "Everything else" collapses by default had
+          // td_widget_state[rn] === 'expanded' honoured nowhere — this pass
+          // only ever collapsed — so the next reload (or the very next async
+          // re-render, which re-mounts the slot at its default) put it back to
+          // mini. That is the reported "we are not saving the expanded state".
+          if (desired === 'mini' && !isMiniNow) {
+            rs.removeAttribute('data-widget-state');
+            window.WidgetRegistry.setWidgetState(rs, 'mini');
+          } else if (desired === 'expanded' && isMiniNow) {
+            window.WidgetRegistry.setWidgetState(rs, 'expanded');
           }
         }
 
