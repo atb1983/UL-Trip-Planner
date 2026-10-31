@@ -2911,7 +2911,11 @@
                 </div>
               </div>
 
-              <input type="text" class="std-input" id="edit-gear-name" placeholder="Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)" value="${currentName.replace(/"/g, '&quot;')}" required>
+              <!-- Ampersand FIRST: escaping only the quote let a name typed as
+                   an entity (the text of an HTML quote entity) decode INTO a
+                   quote and end the attribute — attribute injection through a
+                   text field. Escaped in the order an attribute parser reads. -->
+              <input type="text" class="std-input" id="edit-gear-name" placeholder="Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)" value="${currentName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}" required>
 
               <button type="button" class="magic-wand-btn" id="magic-wand-trigger" title="Auto-detect specs from name">
                 <span class="magic-wand-txt"><img class="magic-wand-img" src="assets/svg/robot.svg" alt="" aria-hidden="true" draggable="false"> Auto-Fill</span>

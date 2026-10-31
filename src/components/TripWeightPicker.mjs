@@ -36,6 +36,16 @@
  *   the display unit) plus a keyboard hint — opt-in so trip pickers keep
  *   their compact layout.
  *
+ * The hero readout is an editable `<input type="text" inputmode="decimal">`
+ * (user request: "allow to type the number directly"), so typing 240 g is
+ * one gesture instead of 20 clicks. Typing commits on every keystroke
+ * (onChange fires live) and normalizes/clamps on blur or Enter. The − / +
+ * steppers are FINE-TUNE (user request: "the − and + button shouldn't jump
+ * too much"): 1 g / 0.1 oz in gear mode, 0.1 kg / 0.5 lb in trip mode —
+ * 0.5 lb is the finest lb step that survives the 0.1 kg storage
+ * resolution (≈0.22 lb), so a smaller step would round away and the button
+ * would look dead.
+ *
  * UNITS COME FROM PREFERENCES ONLY (user request): there is no inline
  * kg/lb or g/oz toggle. The display unit resolves from the user's stored
  * weight-unit preference (Storage.agm.getWeightUnit, falling back to the
@@ -145,6 +155,18 @@
     return (unitSystem === 'g' && unit === 'oz') ? 0.1 : 1;
   }
 
+  /** Plain text → attribute-safe text. A text attribute is TEXT, never markup. */
+  function _escAttr(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /** The hero readout's accessible name (plain text; the caller escapes it). */
+  function _wtAriaTxt(r) {
+    return (r.isGear ? 'Item weight' : 'Pack weight') + ' in ' + r.unit;
+  }
+
   function _resolveOpts(opts) {
     opts = opts || {};
     var unitSystem = opts.unitSystem === 'g' ? 'g' : 'kg';
@@ -222,8 +244,11 @@
         + '</button>';
     }).join('');
 
-    var displayHtml = '<div class="twt-display" aria-live="polite">'
-      + '<span class="twt-value" id="' + id('display-val') + '">' + _round(displayVal, r.unitSystem, r.unit) + '</span>'
+    var displayHtml = '<div class="twt-display">'
+      + '<input type="text" class="twt-value twt-value-input" id="' + id('display-val') + '"'
+      + ' value="' + _round(displayVal, r.unitSystem, r.unit) + '"'
+      + ' inputmode="decimal" autocomplete="off" spellcheck="false"'
+      + ' aria-label="' + _escAttr(_wtAriaTxt(r)) + '">'
       + '<span class="twt-unit" id="' + id('display-unit') + '">' + r.unit + '</span>'
     + '</div>';
     if (opts.steppers !== false) {
@@ -288,7 +313,9 @@
       var valEl = rootDoc.getElementById(id('display-val'));
       var unitEl = rootDoc.getElementById(id('display-unit'));
       var rangeEl = rootDoc.getElementById(id('range'));
-      if (valEl) valEl.textContent = String(_round(value, unitSystem, unit));
+      // Never clobber what the user is typing: the field is rewritten only
+      // while it is unfocused (typed input normalizes on blur/Enter).
+      if (valEl && rootDoc.activeElement !== valEl) valEl.value = String(_round(value, unitSystem, unit));
       if (unitEl) unitEl.textContent = unit;
       if (rangeEl) {
         var b = displayBounds();
@@ -321,11 +348,21 @@
       if (changed && emit !== false && callbacks.onChange) callbacks.onChange(internalOf());
     }
 
-    /** Small nudge for the − / + steppers (display-unit step, rounded to
-     *  the picker's display resolution so the readout stays tidy). */
+    /** Fine-tune step for the − / + steppers, in DISPLAY units (user
+     *  request: "the − and + button shouldn't jump too much"). Kept at or
+     *  above the picker's display resolution so a click always moves the
+     *  readout: 0.5 lb is the finest step the 0.1 kg storage resolution
+     *  can show; 0.1 g would round away in the 1-decimal g readout. */
     function stepSize() {
-      if (unitSystem === 'g') return (unit === 'oz') ? 1 : 10;
-      return (unit === 'lb') ? 0.5 : 1;
+      if (unitSystem === 'g') return (unit === 'oz') ? 0.1 : 1;
+      return (unit === 'lb') ? 0.5 : 0.1;
+    }
+
+    /** Parse a typed display value ('240', ' 7,05 ', '240 g') → number. */
+    function parseTyped(raw) {
+      var s = String(raw == null ? '' : raw).replace(/,/g, '.').replace(/[^0-9.\-]/g, '');
+      var n = parseFloat(s);
+      return isFinite(n) ? n : NaN;
     }
 
     function bind() {
@@ -350,6 +387,36 @@
       if (rangeEl) on(rangeEl, 'input', function () {
         setInternal(_toInternal(Number(rangeEl.value), unit, unitSystem));
       });
+
+      // Typed hero readout (user request): commit live while typing, then
+      // normalize + clamp the field on blur / Enter.
+      var valEl = rootDoc.getElementById(id('display-val'));
+      if (valEl) {
+        on(valEl, 'focus', function () {
+          try { if (typeof valEl.select === 'function') valEl.select(); } catch (_) {}
+        });
+        on(valEl, 'input', function () {
+          var typed = parseTyped(valEl.value);
+          if (isNaN(typed)) return;
+          setInternal(_toInternal(typed, unit, unitSystem));
+        });
+        var commitTyped = function () {
+          var typed = parseTyped(valEl.value);
+          if (!isNaN(typed)) setInternal(_toInternal(typed, unit, unitSystem));
+          // Re-write the field from the model: normalizes decimals and shows
+          // the clamped value after an out-of-range entry.
+          if (valEl) valEl.value = String(_round(value, unitSystem, unit));
+        };
+        on(valEl, 'blur', commitTyped);
+        on(valEl, 'change', commitTyped);
+        on(valEl, 'keydown', function (ev) {
+          var key = ev && (ev.key || ev.keyCode);
+          if (key === 'Enter' || key === 13) {
+            commitTyped();
+            try { if (typeof valEl.blur === 'function') valEl.blur(); } catch (_) {}
+          }
+        });
+      }
 
       var minusEl = rootDoc.getElementById(id('step-minus'));
       if (minusEl) on(minusEl, 'click', function () {

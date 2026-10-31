@@ -289,7 +289,9 @@ async function runTests() {
     t.assert(html.indexOf('id="gw-display-unit">g<') !== -1, 'explicit unit g renders the g display unit');
     t.assert(html.indexOf('min="0"') !== -1 && html.indexOf('max="10000"') !== -1,
       'slider 0–10000 g so small items are reachable');
-    t.assert(html.indexOf('>200<') !== -1, '200 g initial value in the hero readout');
+    t.assert(html.indexOf('value="200"') !== -1, '200 g initial value in the hero readout (typable input)');
+    t.assert(html.indexOf('id="gw-display-val"') !== -1 && html.indexOf('inputmode="decimal"') !== -1,
+      'hero readout is a typable decimal input (user request: type the number)');
     t.assert(html.indexOf('twt-footer') === -1, 'hideFooter omits the footer');
     // − / + steppers (user request): fine-tune buttons flank the readout by
     // default and can be opted out.
@@ -309,26 +311,38 @@ async function runTests() {
     t.assert(api.getValue() === 5, 'small item: slider 5 → 5 g (got ' + api.getValue() + ')');
     t.assert(changes[changes.length - 1] === 5, 'onChange emits 5 g');
 
-    // Stepper nudges: − and + adjust by the fine-tune step (10 g in grams
-    // mode) and stay clamped to [min, max]. Nudge from a grid-aligned
-    // value (the slider's arbitrary 5 g above is off-grid for the 10 g
-    // stepper; 10/20/0 are on it).
+    // Stepper nudges: − and + are FINE-TUNE — 1 g in grams mode (user
+    // request: "the − and + button shouldn't jump too much") — and stay
+    // clamped to [min, max].
     const minusEl = sb.doc.getElementById('gw2-step-minus');
     const plusEl = sb.doc.getElementById('gw2-step-plus');
     t.assert(minusEl && plusEl, 'stepper buttons are wired in the DOM');
     rangeEl.value = '10';
     (rangeEl._clickHandlers.input || []).forEach((fn) => fn());
     (plusEl._clickHandlers.click || []).forEach((fn) => fn());
-    t.assert(api.getValue() === 20, 'plus nudges +10 g (10 → 20)');
+    t.assert(api.getValue() === 11, 'plus nudges +1 g (10 → 11, got ' + api.getValue() + ')');
     (minusEl._clickHandlers.click || []).forEach((fn) => fn());
     (minusEl._clickHandlers.click || []).forEach((fn) => fn());
-    t.assert(api.getValue() === 0, 'minus nudges −10 g twice (20 → 0)');
+    t.assert(api.getValue() === 9, 'minus nudges −1 g twice (11 → 9, got ' + api.getValue() + ')');
     // Clamp: nudging below the 0 default min floors at 0.
-    (minusEl._clickHandlers.click || []).forEach((fn) => fn());
+    for (let i = 0; i < 20; i++) (minusEl._clickHandlers.click || []).forEach((fn) => fn());
     t.assert(api.getValue() === 0, 'minus clamps at min 0 g');
-    // And back up: + from 0 lands on the grid.
     (plusEl._clickHandlers.click || []).forEach((fn) => fn());
-    t.assert(api.getValue() === 10, 'plus from 0 lands on the 10 g grid');
+    t.assert(api.getValue() === 1, 'plus from 0 steps to 1 g');
+
+    // Typed readout (user request): typing commits through onChange, and a
+    // typed out-of-range number clamps to [min, max] on commit.
+    const valEl2 = sb.doc.getElementById('gw2-display-val');
+    valEl2.value = '240';
+    (valEl2._clickHandlers.input || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 240, 'typing 240 commits 240 g (got ' + api.getValue() + ')');
+    valEl2.value = '7,5';
+    (valEl2._clickHandlers.input || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 7.5, 'a comma decimal is parsed as a point (got ' + api.getValue() + ' g)');
+    valEl2.value = '99999';
+    (valEl2._clickHandlers.blur || []).forEach((fn) => fn());
+    t.assert(api.getValue() === 10000, 'typed 99999 clamps to the 10000 g max (got ' + api.getValue() + ')');
+    t.assert(valEl2.value === '10000', 'blur rewrites the field from the model (got ' + valEl2.value + ')');
 
     // min/max clamp in GRAMS (a 200 g item must be expressible; a 300 g cap
     // must hold).
@@ -344,7 +358,7 @@ async function runTests() {
     const apiOZ = w.globalInitTripWeightPicker('gw3', {}, { initial: 200, unitSystem: 'g', unit: 'oz' });
     t.assert(Math.abs(apiOZ.getValue() - 200) < 1, 'oz display keeps the grams API (got ' + apiOZ.getValue() + ')');
     const valEl = sb.doc.getElementById('gw3-display-val');
-    t.assert(valEl.textContent === '7.05', '200 g hero shows 7.05 oz (got ' + valEl.textContent + ')');
+    t.assert(valEl.value === '7.05', '200 g hero shows 7.05 oz (got ' + valEl.value + ')');
     apiOZ.destroy();
 
     // Units come from PREFERENCES (no inline toggle — user request): with
@@ -360,7 +374,7 @@ async function runTests() {
     const prefVal = sb.doc.getElementById('gwtp-display-val');
     const prefUnit = sb.doc.getElementById('gwtp-display-unit');
     t.assert(prefUnit.textContent === 'oz', 'pref oz → display unit oz (got ' + prefUnit.textContent + ')');
-    t.assert(prefVal.textContent === '7.05', '200 g hero shows 7.05 oz (got ' + prefVal.textContent + ')');
+    t.assert(prefVal.value === '7.05', '200 g hero shows 7.05 oz (got ' + prefVal.value + ')');
     apiPref.destroy();
 
     // Legacy pref_unit seam WITHOUT Storage.agm (UnitsPanel writes both, but
@@ -434,7 +448,7 @@ async function runTests() {
     sb.doc._html = html;
     const api = w.globalInitTripWeightPicker('twp', {}, { initial: 10 });
     const valEl = sb.doc.getElementById('twp-display-val');
-    t.assert(valEl.textContent === '22', '10 kg shows 22 lb (got ' + valEl.textContent + ')');
+    t.assert(valEl.value === '22', '10 kg shows 22 lb (got ' + valEl.value + ')');
     t.assert(Math.abs(api.getValue() - 10) < 0.01, 'API stays kg in trip mode (got ' + api.getValue() + ')');
     api.destroy();
   });
