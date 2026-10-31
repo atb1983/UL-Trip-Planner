@@ -1908,12 +1908,34 @@
       var locations = _triageSortedByLabel(api.HELPER_TRIAGE, function (loc) {
         return _t('travelHelper.triage.loc.' + loc.id, loc.id);
       });
+      // Is a companion pet on THIS trip? Asked of the catalogue (it owns every
+      // spelling of the flag: draft, mission result, briefing group) and only
+      // when the question is on screen, so the digest views never pay for it.
+      var petOnTrip = false;
+      try {
+        var tripCtx = api.resolveHelperContext ? api.resolveHelperContext() : null;
+        petOnTrip = !!(tripCtx && tripCtx.dogComing);
+      } catch (_) { /* a blocked read must not hide the other questions */ }
+
       for (var i = 0; i < locations.length; i++) {
         var loc = locations[i];
         // A location nothing on this trip can answer is not offered: the first
         // question must not be able to lead to a dead end (no dog on this trip →
         // no "Dog" button, rather than a button that says "nothing covers this").
-        if (!api.triageLocationAnswers || api.triageLocationAnswers(records, loc.id)) {
+        //
+        // The PET branch is the exception, because the gate was hiding it on
+        // exactly the trip it exists for (user report 2026-10-31: "we are still
+        // missing the pet triage options"). Two facts make the old rule wrong
+        // here: the flag is on the trip (the catalogue says a pet is coming, so
+        // the question is true even when today's digest never surfaced a pet
+        // record), and the ANSWER no longer depends on that digest — 
+        // `_triageAnswer` falls back to the catalogue's own records for a leaf
+        // the trip list could not fill. So the button leads to advice, never to
+        // a dead end, and leaving it out meant a reader travelling with a dog
+        // could not say so.
+        var answerable = !api.triageLocationAnswers || api.triageLocationAnswers(records, loc.id);
+        if (!answerable && petOnTrip && loc.id === 'companionPet') answerable = true;
+        if (answerable) {
           options += _triageOptionHtml('data-tvh-triage-loc', loc.id, _emojiGlyph(loc.emoji),
             _t('travelHelper.triage.loc.' + loc.id, loc.id));
         }

@@ -2070,6 +2070,29 @@ function dictTranslator(dict, locale) {
       'and a location nothing on this trip can answer (no pet here) is NOT offered');
     tester.assert(step1.indexOf('data-tvh-triage-loc="bike"') < 0,
       'nor the BIKE location — every one of its leaves is bike-gated, and this trip is not a cycling trip');
+
+    // ── the PET branch on a trip that HAS a dog but whose digest never
+    // surfaced a pet record (user report 2026-10-31: "we are still missing the
+    // pet triage options"). The location gate reads the TRIP's records, so a
+    // dog-carrying trip whose tips happened to skip the pet records lost the
+    // only question that describes them. The flag is enough: the answer falls
+    // back to the catalogue's own records, so the button never dead-ends.
+    const dogNoTip = triageHost(catalogOver([CUT, SHORTAGE, CHAFING], [SOS_REC], true));
+    dogNoTip.start();
+    const dogStep1 = dogNoTip.view.innerHTML;
+    tester.assert(dogStep1.indexOf('data-tvh-triage-loc="companionPet"') >= 0,
+      'a trip WITH a dog offers the PET branch even when no pet record reached the digest');
+    const dogStep2 = dogNoTip.press({ 'data-tvh-triage-loc': 'companionPet' });
+    tester.assert(dogStep2.indexOf('data-tvh-triage-sym="vomit"') >= 0,
+      'and it asks the pet\u2019s own symptoms (gut first)');
+    const dogAnswer = dogNoTip.press({ 'data-tvh-triage-sym': 'vomit' });
+    // `companionPet/vomit` declares severities, so this press advances to the
+    // severity question rather than to a card — the point here is that the flow
+    // stays usable (exit + SOS intact) instead of dead-ending on an empty list.
+    tester.assert(dogAnswer.indexOf('data-tvh-triage-exit') >= 0,
+      'pressing a pet symptom advances the flow instead of dead-ending');
+    tester.assert(dogStep1.indexOf('data-tvh-triage-loc="bike"') < 0,
+      'and the pet exception did not open unrelated branches (bike stays hidden)');
     tester.assert(step1.indexOf('data-tvh-sos') >= 0,
       'the SOS action is on step 1 too \u2014 the hero that carries it is replaced');
     tester.assert(host.view.focused === true,
