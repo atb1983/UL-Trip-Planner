@@ -34,6 +34,14 @@
       font-display: swap;
     }
   </style>
+  <!--
+    Is the human check enforced on THIS server? The serve-time replace writes
+    '1' when TURNSTILE_SECRET_KEY is configured (the same condition
+    `verifyTurnstileToken` checks) and '0' when it is not, so a dev box without
+    Cloudflare keys does not demand a token it can never receive. Left as the
+    token, the page falls back to "required" (fail closed).
+  -->
+  <meta name="turnstile-required" content="__TURNSTILE_REQUIRED__">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <link
     rel="stylesheet">
@@ -706,6 +714,21 @@
       border-radius: 10px;
       overflow: hidden;
     }
+    /* The human check is off on this server: no widget to show, and a short
+       line saying so instead of an empty gap the user reads as "broken". */
+    .turnstile-host[hidden] {
+      display: none;
+    }
+    .turnstile-note {
+      margin: 8px 0 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--color-text-muted);
+      text-align: center;
+    }
+    .turnstile-note[hidden] {
+      display: none;
+    }
     .checkbox-row {
       display: flex;
       align-items: flex-start;
@@ -1183,6 +1206,7 @@
             <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-callback="onTurnstileSuccess"
               data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
           </div>
+          <p class="turnstile-note" data-turnstile-note hidden data-i18n="auth.captcha.notRequired">Human check is off on this server.</p>
           <input type="hidden" id="login-turnstile-token" name="cf-turnstile-response">
           <button type="submit" class="auth-btn" data-i18n-loading="auth.signin.loading"><span data-i18n="auth.signin.cta">Sign In</span></button>
         </form>
@@ -1238,6 +1262,7 @@
             <div class="cf-turnstile" data-sitekey="__TURNSTILE_SITE_KEY__" data-callback="onTurnstileSuccess"
               data-error-callback="onTurnstileError" data-expired-callback="onTurnstileExpired"></div>
           </div>
+          <p class="turnstile-note" data-turnstile-note hidden data-i18n="auth.captcha.notRequired">Human check is off on this server.</p>
           <input type="hidden" id="register-turnstile-token" name="cf-turnstile-response">
           <div class="checkbox-row">
             <input type="checkbox" id="register-terms" required>
@@ -1313,6 +1338,8 @@
         'auth.terms.muted': 'Terms',
         'auth.forgot.link': 'Forgot password?',
         'auth.divider': 'or',
+        'auth.captcha.notRequired': 'Human check is off on this server.',
+        'auth.captcha.unavailable': 'The human check could not load. Reload the page and try again.',
         'auth.google.cta': 'Continue with Google',
         'auth.unverified': 'Your email is not verified.',
         'locale.current': 'English',
@@ -1372,6 +1399,8 @@
         'auth.terms.muted': 'Términos',
         'auth.forgot.link': '¿Olvidaste tu contraseña?',
         'auth.divider': 'o',
+        'auth.captcha.notRequired': 'La verificación humana está desactivada en este servidor.',
+        'auth.captcha.unavailable': 'No se pudo cargar la verificación humana. Recarga la página e inténtalo de nuevo.',
         'auth.google.cta': 'Continuar con Google',
         'auth.unverified': 'Tu email no está verificado.',
         'locale.current': 'Español',
@@ -1478,6 +1507,41 @@
     // inputs (login + register) on success so either form can submit
     // without a stale tab-switch bug leaving the other form's input empty.
     let activeTurnstileToken = null;
+    // ── Is the human check enforced HERE? ────────────────────────────────────
+    // Read from the serve-time meta tag. The server substitutes '1' only when
+    // it has a secret to verify a token with; without one it accepts requests
+    // without a token, and this page used to refuse them anyway — an invisible
+    // dead end (no widget, "please complete the human verification check" on
+    // every attempt). Fail closed when the token was not substituted.
+    function captchaRequired() {
+      const meta = document.querySelector('meta[name="turnstile-required"]');
+      const v = meta ? String(meta.getAttribute('content') || '').trim() : '';
+      return v !== '0';
+    }
+    function applyCaptchaAvailability() {
+      if (captchaRequired()) return;
+      document.querySelectorAll('.turnstile-host').forEach((el) => { el.hidden = true; });
+      document.querySelectorAll('[data-turnstile-note]').forEach((el) => { el.hidden = false; });
+    }
+    applyCaptchaAvailability();
+    // When the check IS required, make a failed LOAD visible. The script is
+    // async and a blocked request (offline, an extension, a corp proxy) fires
+    // no callback at all, so the form sat there refusing to submit with an
+    // empty gap where the widget should be — the same invisible dead end the
+    // meta flag fixes for an unconfigured server. If no widget existed after a
+    // few seconds, say so once, in the error strip, where the reader is already
+    // looking (user report).
+    if (captchaRequired()) {
+      setTimeout(function () {
+        try {
+          if (document.querySelector('.cf-turnstile iframe')) return;
+          const errorDiv = document.getElementById('error-message');
+          if (!errorDiv || !errorDiv.classList.contains('hidden')) return;
+          errorDiv.textContent = i18n.t('auth.captcha.unavailable');
+          errorDiv.classList.remove('hidden');
+        } catch (_) { /* never break the form over a notice */ }
+      }, 6000);
+    }
     // ── Turnstile callbacks ───────────────────────────────────────────────
     function onTurnstileSuccess(token) {
       activeTurnstileToken = token;
@@ -1836,7 +1900,7 @@
         const email = document.getElementById('login-email').value;
         const password = document.getElementById('login-password').value;
         const captchaToken = document.getElementById('login-turnstile-token').value;
-        if (!captchaToken) {
+        if (captchaRequired() && !captchaToken) {
           const errorDiv = document.getElementById('error-message');
           errorDiv.textContent = 'Please complete the human verification check.';
           errorDiv.classList.remove('hidden');
@@ -1864,7 +1928,7 @@
           errorDiv.classList.remove('hidden');
           return;
         }
-        if (!captchaToken) {
+        if (captchaRequired() && !captchaToken) {
           const errorDiv = document.getElementById('error-message');
           errorDiv.textContent = 'Please complete the human verification check.';
           errorDiv.classList.remove('hidden');
