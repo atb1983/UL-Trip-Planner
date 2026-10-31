@@ -530,7 +530,8 @@
   var ROLE_COLS = {
     // `after` is the column key it belongs beside: the two sun-protection
     // roles read as a pair, sunscreen then eyes.
-    Essentials: [{ key: 'eyewear', ico: '🕶️', label: 'Eyewear', after: 'sun' }]
+    // Note: eyewear role removed — sunglasses file under Clothing > Accessories
+    // (layer acc) and are handled there. No separate eyewear column needed.
   };
   
 
