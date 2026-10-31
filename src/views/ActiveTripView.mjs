@@ -2306,6 +2306,47 @@ function atReadLatestArchivedTrip() {
 // trip-detail panel), so the trip always reads like history;
 // globalShowPanel('summary') remains only as the last-resort fallback when no
 // trip-details surface is available.
+// ONE trip-PDF export for every entry point on this surface (user request):
+// the wrap hub's Export dialog and the hero's ⋯ menu held two different
+// ladders — the hub built the composed trip-pack document, the menu fell back
+// to the legacy summary service, so one trip could produce two different
+// reports from two buttons. The composed document is
+// `PrintExport.openTripPackPdf` through the journal module (summary page plus
+// one page per plugin the trip used); the legacy helpers stay ONLY as the
+// fallback for a boot without that module, so the CTA never dead-ends.
+//
+// The CALLER owns which trip is being exported (the hub resolves the recorded
+// trip, the hero hands in the active draft); this helper owns how it renders.
+// It returns true when something actually ran.
+function atExportTripPdf(ev, trip) {
+  var subject = trip || null;
+  if (!subject) { try { subject = atReadTripDraft() || null; } catch (_) { subject = null; } }
+  // The wrap hub holds no journal state, so it asks the journal module for the
+  // document rather than assembling a payload here (that bridge reads the same
+  // state the editor writes).
+  try {
+    if (typeof window._jfExportTripPackPdfFor === 'function' && window._jfExportTripPackPdfFor(subject)) return true;
+  } catch (_) { /* fall through to the payload-level bridge */ }
+  try {
+    if (typeof window._jfExportTripPackPdf === 'function' && window._jfExportTripPackPdf(null, subject)) return true;
+  } catch (_) { /* fall through to the legacy builders */ }
+  try {
+    if (typeof window.globalDownloadTripSummary === 'function') {
+      window.globalDownloadTripSummary(ev, subject || atReadTripDraft());
+      return true;
+    }
+    if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
+      window.globalDownloadJournalOnlyPdf(ev, subject || atReadTripDraft());
+      return true;
+    }
+    if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
+      window.Global_PDF_Service.exportPdf();
+      return true;
+    }
+  } catch (_) { /* a throwing legacy helper must not break the CTA */ }
+  return false;
+}
+
 function atOpenWrapSummaryDetails() {
   try {
     if (typeof window === 'undefined') return false;
@@ -7736,18 +7777,12 @@ function atWireHeaderMore(canvas) {
         } catch (_) {}
       } else if (action === 'export-pdf') {
         try {
-          // Pass the click event + the active trip draft so the shared PDF
-          // utilities can find their button and have data to export (user
-          // request: Export PDF did nothing — the old bare call crashed on
-          // event.target). The server RPCs are Phase-32 stubs for now, so
-          // the flow lands on the graceful "use the Print dialog" toast.
-          if (typeof window.globalDownloadTripSummary === 'function') {
-            window.globalDownloadTripSummary(ev, atReadTripDraft());
-          } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
-            window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
-          } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
-            window.Global_PDF_Service.exportPdf();
-          }
+          // THE SAME document the wrap hub's PDF Report row and the Trip Details
+          // drawer produce (user request: "route the hero's ⋯ Export PDF item
+          // through the same shared trip-pack export"). This item used to fall
+          // back to the legacy summary service on its own ladder, so the hero
+          // could export a different report than the card one click away.
+          atExportTripPdf(ev, atReadTripDraft());
         } catch (_) {}
       } else if (action === 'discard') {
         // Destructive: confirm through the shared dialog (ModalsController)
@@ -10154,24 +10189,10 @@ function atWireWrapHub(canvas) {
   function _wrapExportPdf(ev) {
     var pdfTrip = null;
     try { pdfTrip = atResolveTripSummaryDraft() || atReadTripDraft() || null; } catch (_) { pdfTrip = null; }
-    // The wrap hub holds no journal state, so it asks the journal module for the
-    // document rather than assembling a payload here (that bridge reads the same
-    // state the editor writes).
-    try {
-      if (typeof window._jfExportTripPackPdfFor === 'function' && window._jfExportTripPackPdfFor(pdfTrip)) return;
-    } catch (_) { /* fall through to the payload-level bridge */ }
-    try {
-      if (typeof window._jfExportTripPackPdf === 'function' && window._jfExportTripPackPdf(null, pdfTrip)) return;
-    } catch (_) { /* fall through to the legacy builders */ }
-    try {
-      if (typeof window.globalDownloadTripSummary === 'function') {
-        window.globalDownloadTripSummary(ev, atReadTripDraft());
-      } else if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
-        window.globalDownloadJournalOnlyPdf(ev, atReadTripDraft());
-      } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
-        window.Global_PDF_Service.exportPdf();
-      }
-    } catch (_) {}
+    // HOW it renders lives in ONE helper (atExportTripPdf) — the hero's ⋯
+    // Export PDF item calls the same one, so the two entry points cannot drift
+    // into two different documents.
+    atExportTripPdf(ev, pdfTrip);
   }
 
   // GPX Track — only reachable when the trip has a loaded route. Builds the

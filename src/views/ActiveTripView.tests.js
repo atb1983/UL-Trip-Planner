@@ -13964,8 +13964,15 @@ tester.group('Group 35-E — hero ⋯ menu: Export PDF + Social Share Card actua
   // helper that only that item called went with it.
   tester.assert(!/atShareActiveTrip/.test(src), 'the removed Share item takes its Web Share helper with it');
   tester.assert(!/data-at-action="share"/.test(src), 'the ⋯ menu declares no plain Share item');
-  tester.assert(/globalDownloadTripSummary\(ev, atReadTripDraft\(\)\)/.test(src),
-    'Export PDF passes the click event + the active trip draft');
+  // Export PDF is the SAME document every other export on this surface builds
+  // (user request): the ⋯ item hands the active draft to the one shared helper,
+  // so the hero can no longer export a different report from the wrap hub or
+  // the Trip Details drawer.
+  tester.assert(/atExportTripPdf\(ev, atReadTripDraft\(\)\)/.test(src),
+    'Export PDF routes the ⋯ item through the one shared trip-pack export');
+  tester.assert(/function atExportTripPdf\s*\(/.test(src)
+    && /window\._jfExportTripPackPdfFor\(/.test(src),
+    'the shared export prefers the composed trip-pack document');
   tester.assert(/function atShowSocialShareCard\s*\(/.test(src)
     && /API\.rpc\(['"]generateSocialShareHtml['"]/.test(src),
     'Social Share Card action renders via the generateSocialShareHtml RPC');
@@ -17881,8 +17888,12 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   const atSrcNow = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const wrapExportStart = atSrcNow.indexOf('function _wrapExportPdf');
   const wrapExport = atSrcNow.slice(wrapExportStart, atSrcNow.indexOf('function _wrapExportGpx', wrapExportStart));
-  tester.assert(wrapExport.indexOf('_jfExportTripPackPdfFor') !== -1,
-    'export card routes to the shared trip-pack PDF builder');
+  tester.assert(wrapExport.indexOf('atExportTripPdf(') !== -1,
+    'export card delegates to the ONE shared trip-pack export');
+  const sharedStart = atSrcNow.indexOf('function atExportTripPdf');
+  const sharedExport = atSrcNow.slice(sharedStart, atSrcNow.indexOf('function atOpenWrapSummaryDetails', sharedStart));
+  tester.assert(sharedExport.indexOf('_jfExportTripPackPdfFor') !== -1,
+    'the shared export prefers the composed trip-pack document');
   tester.assert(wrapExport.indexOf('atOpenWrapSummaryDetails') === -1
     && wrapExport.indexOf('window.print()') === -1,
     'export card neither opens the right panel nor prints the shell (the blank-PDF path)');
