@@ -31,15 +31,19 @@
  * head-on, so the first thing drawn IS the flat diagram, and turning it is a
  * rotation of the ONE object rather than a switch to a second one.
  *
- * The scene draws all SEVEN zones: the three body bands inside the bag (each
- * NAMED with its own weight and share, and drawn even when empty) plus the four
- * attachment zones, which are drawn ON THE PARTS THEY NAME, WITH THEIR ITEMS
- * (`attachFigureHtml`): a pill on the lid, the pockets and the hip belt states
- * that part's load and filters to it, and the zone's own chips hang off it in the
- * direction that part faces. The bag's WALL is drawn as a loft of its own
- * silhouette (`packLoftHtml`), so turning it shows a solid rather than two flat
- * cards. Nothing carried is invisible here, and nothing carried is reported
- * somewhere else.
+ * The scene draws all SEVEN zones, as ONE stack of bands (`SECTION_BANDS`): the
+ * bag's body thirds plus its four compartments — the lid over the load, the side
+ * pockets and the lash panel down the middle, the hip belt at the base — each
+ * NAMED with its own weight and share and drawn even when empty. A compartment
+ * used to be a cluster hung off the part it named, on a plane in front of the
+ * load, which covered the interior and pushed the edge clusters past the
+ * silhouette (user report: the lid and pocket items "look all in boxes OUTSIDE
+ * the backpack … those elements are part of the backpack"). Every item is now a
+ * box INSIDE the bag, laid out by the same engine as the body, in the band that
+ * names its compartment. The bag's WALL is drawn as a loft of its own silhouette
+ * (`packLoftHtml`), so turning it shows a solid rather than two flat cards.
+ * Nothing carried is invisible here, and nothing carried is reported somewhere
+ * else.
  *
  * Two rules the old 2D figure could not state, and the scene now enforces:
  *  · PACKING SHAPE, not shelves of boxes. `assignPackShape` (the zone module's
@@ -89,7 +93,39 @@ var COLORS = {
   base: '#34d399', core: '#22d3ee', crown: '#a78bfa',
   lid: '#94a3b8', belt: '#c4b5fd', side: '#fbbf24', outside: '#64748b'
 };
-var BODY_ZONES = ['crown', 'core', 'base'];   /* top-down, matching PACK_BANDS */
+/* THE SECTION — one band per compartment, top to bottom.
+
+   User report, twice: the lid's and the pockets' items "look all in boxes
+   OUTSIDE the backpack" … "ideally we should have a representation of a 3d
+   model backpack with the elements placed in the right compartments but still
+   in the backpack". They were drawn as clusters hung off the part they named,
+   on a plane in front of the load: a pill on the lid, a pill on each pocket,
+   and the chips beneath them. Every one of those clusters therefore covered
+   the interior — the CORE caption, the boxes under it, the aim tag — and the
+   ones anchored near an edge pushed their own pill past the silhouette.
+
+   So the seven zones are ONE stack now: the four compartments are bands in the
+   same layout as crown/core/base, in the order a section through a packed bag
+   meets them — the lid over the top of the load, the body below it, the side
+   pockets and the lash panel down the middle, the base of the bag and the hip
+   belt at the bottom. There is no second placement engine and no second plane,
+   so a chip can no longer be drawn where the bag is not: every box is laid out
+   inside the bag's own 240px wall, and the bag grows to contain what is packed
+   in it.
+
+   THE THREE BODY FRACTIONS STAY THE MODULE'S (`PACK_BANDS`). The four strips
+   are this figure's own geometry — a share of the bag's height for a
+   compartment the zone module has no opinion about the SIZE of — so they are
+   declared here, and a band is still a FLOOR: it grows when its contents need
+   the room. */
+var ATTACH_STRIP = { lid: 0.10, side: 0.10, outside: 0.08, belt: 0.08 };
+var SECTION_ORDER = ['lid', 'crown', 'core', 'side', 'outside', 'base', 'belt'];
+var SECTION_BANDS = SECTION_ORDER.map(function (z) {
+  var frac = 0;
+  (PACK_BANDS || []).forEach(function (b) { if (b.zone === z) frac = b.fraction; });
+  return { zone: z, fraction: frac || ATTACH_STRIP[z] || 0.08 };
+});
+var SECTION_ZONES = SECTION_ORDER.slice();
 /* The four zones that hang off the body, from the module that DECLARES them —
    this list used to be a literal here as well, which is a second owner of the
    seven-zone vocabulary the header promises lives in one place. The order is the
@@ -115,6 +151,11 @@ function derivableZones() {
   ATTACH_ZONES.forEach(function (z) { all[z] = true; });
   return all;
 }
+
+/* Is this one of the four compartments that hang off the bag's body? The four
+   strips are the only bands that can be empty for a reason worth a sentence
+   (see the empty note in the band loop). */
+function isAttachStrip(zone) { return ATTACH_ZONES.indexOf(zone) !== -1; }
 
 function _t(key, fallback, vars) { return resolveText(key, fallback, vars); }
 
@@ -658,12 +699,14 @@ function placeBand(plan, areaTop, areaH) {
  * its contents need the room. The scene is then sized from the RESULT, so a bag
  * taller than the scene scrolls rather than being silently clipped by it.
  */
-function bandLayout(plans) {
+function bandLayout(plans, bandList) {
   var y = 0;
-  /* The band LIST is `PACK_BANDS`, not a local array: the zone module owns both
-     the order and the fractions, and a hand-written list here is a second thing
-     that can drift from it. */
-  return (PACK_BANDS || []).map(function (b) {
+  /* The band LIST is passed in — `SECTION_BANDS` — and the THREE BODY fractions
+     in it are still `PACK_BANDS`'s own: the zone module owns the order and the
+     fractions of the bag's body, and this file only inserts the four
+     compartment strips between them (see `SECTION_BANDS`). A hand-written copy
+     of the body fractions here would be a second thing that can drift. */
+  return (bandList || PACK_BANDS || []).map(function (b) {
     var plan = plans[b.zone];
     var want = plan ? plan.contentH + CAP_H + 2 + V_PAD : 0;
     /* THE BAG GROWS TO CONTAIN WHAT IS PACKED IN IT. `BAND_MAX` used to cap a
@@ -896,7 +939,7 @@ var PACK_SIL = 'M50,18 C54,2 186,2 190,18 C206,54 212,110 212,152 C212,200 206,2
 /** The zone controls: the distribution tabs, the seg buttons, the aside heads,
  *  and the four keys drawn ON the bag. One list, two readers (the click
  *  delegation and the `aria-pressed` pass). */
-var THE_ZONE_CONTROLS = '.glm-tab[data-zone], .glm-seg[data-zone], .glmpack-att-head[data-zone], .glmpack-zkey[data-zone]';
+var THE_ZONE_CONTROLS = '.glm-tab[data-zone], .glm-seg[data-zone]';
 
 /** THE VIEW THE MAP OPENS ON, and the angle `Reset view` returns to. Named at
  *  module scope because THREE places have to agree about it: the HUD's own
@@ -954,8 +997,11 @@ function packSceneHtml(m, state) {
   m.rows.forEach(function (r) { if (r.weightG > maxG) maxG = r.weightG; });
   var innerW = BODY_W - H_PAD * 2;
   var plans = {};
-  BODY_ZONES.forEach(function (z) { plans[z] = planBand((m.byZone[z] || {}).rows || [], innerW, maxG, z); });
-  var bands = bandLayout(plans);
+  /* EVERY zone is planned for the same stack — see `SECTION_BANDS`: a side
+     pocket's bottle is laid out by the same engine as a quilt in the base, so
+     it cannot be drawn anywhere the bag is not. */
+  SECTION_ZONES.forEach(function (z) { plans[z] = planBand((m.byZone[z] || {}).rows || [], innerW, maxG, z); });
+  var bands = bandLayout(plans, SECTION_BANDS);
   var bodyH = Math.max(bands.reduce(function (a, b) { return a + b.h; }, 0), 120);
   BODY_H = bodyH;
 
@@ -1163,12 +1209,6 @@ function packSceneHtml(m, state) {
      the faces were deleted for). It rides `.glmpack-shell`, not the shellart
      plane, so it spans the DEPTH instead of moving with the mode. */
   out += packLoftHtml(state);
-  /* THE FOUR ATTACHMENT ZONES, ON THE BAG, WITH THEIR ITEMS (see
-     `attachFigureHtml`). They ride their OWN plane in front of everything — a
-     lid pocket, a hip-belt pocket and a side pocket are on the OUTSIDE of the
-     bag, so they are nearer the viewer than the load in every mode, and a zone
-     drawn at the shell's plane would be half behind a parka in `Both`. */
-  out += attachFigureHtml(m, state);
   /* The spine panel \u2014 the face the pack is against, plus the shoulder straps,
      which live here because a shoulder strap is on the BACK of a pack. It is at
      `-pd/2` in every mode, so it is behind the items in `Both` and cannot cross a
@@ -1206,6 +1246,7 @@ function packSceneHtml(m, state) {
      with its own weight and share, and drawn even when empty: an unlabelled
      empty zone is a zone the reader never learns exists. */
   CHIP_LAYOUT = [];
+  var derivable = derivableZones();
   var bandsOut = '<div class="glmpack-bands only-inside" data-part="inside">';
   /* ONE loop, because the caption needs the band's own DEPTHS before it can be
      placed. The slab, the caption and the items are one decision per band. */
@@ -1287,6 +1328,20 @@ function packSceneHtml(m, state) {
       CHIP_LAYOUT.push(c);
       bandsOut += itemHtml(c, state, col);
     });
+    /* TWO KINDS OF EMPTY, stated in the band that is empty. A compartment the
+       taxonomy CAN fill (`lid`, `side`, `outside`) is empty because nothing
+       landed there; the `belt` is empty because nothing EVER will — it is a
+       pocket the user fills by hand — and telling that user "nothing packed in
+       this zone" blames them for a zone the app never fills either way. This is
+       the note the aside column used to print, moved onto the part it is about:
+       it rides the four attachment STRIPS only, because the body bands are the
+       bag's own thirds and an empty crown is already stated by its weight. */
+    if (isAttachStrip(b.zone) && !bucket.n) {
+      bandsOut += '<p class="glmpack-band-empty">' + _esc(derivable[b.zone]
+        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
+        : _t('widget.gearPack.loadmap.attManual',
+          'Nothing here — set a Pack zone on an item to use this pocket.')) + '</p>';
+    }
   });
   /* The aim tag rides WITH the items, in front of them, because it has to be
      readable at the orientation the band exists for. It is RIGHT-aligned: the
@@ -1356,13 +1411,14 @@ function packSceneHtml(m, state) {
   out += '</div></div>';
   out += '</div>';
 
-  /* THE FOUR ATTACHMENT ZONES ARE DRAWN ON THE BAG NOW — with their items.
-     There was an aside column beside the stage that listed them (user request:
-     "so if we have items added to the belt, I want to see them in the 3d
-     backpack representation"): a side pocket is not a column, and a belt pocket
-     full of snacks sat 480px away from the belt it belongs to. The zones are
-     `attachFigureHtml`'s now, drawn on the parts they name, on a plane in front
-     of the load — see that builder for the anchor table and the depth rule. */
+  /* THE FOUR ATTACHMENT ZONES HAVE NO BUILDER OF THEIR OWN any more. They were
+     an aside column, then a set of clusters hung off the parts they named on a
+     plane in front of the load; both put a belt pocket's contents somewhere other
+     than in the bag (user reports: "I want to see them in the 3d backpack
+     representation", then "those elements are part of the backpack"). They are
+     four more bands in `SECTION_BANDS` now, drawn by the same loop above — so
+     there is ONE placement engine and no cluster that can be drawn where the bag
+     is not. */
 
   out += '<p class="sr-only" role="status" aria-live="polite" data-orbit-status></p>';
   /* The note is OUTSIDE the scene box, so it can never be the thing a label or a
@@ -1818,188 +1874,6 @@ var FIG_DOG_DRAW_H = 68, FIG_DOG_CHIPS_MAX = 150;
  *  block and the drawing cannot disagree. */
 function dogBlockH(groups) {
   return Math.max(FIG_DOG_DRAW_H, Math.min(chipsNeed(groups), FIG_DOG_CHIPS_MAX));
-}
-
-/* ── THE FOUR ATTACHMENT ZONES, ON THE BAG ──────────────────────────────────
-   The aside column LISTS lid / belt / side / outside; these draw the same four
-   zones ANCHORED to the place on the pack they name (user request: "in the pack
-   tab we have a side card with the lid, belt side elements but also in the
-   backpack figure we still need to show the lid, belt, and side and outside
-   elements represented in the 3d figure").
-
-   THEY ARE THE ZONE, NOT AN ITEM. A side pocket is edge-on in a head-on view,
-   and this scene's placement contract already refuses to invent a coordinate for
-   a row that is not in a band — so each key names its zone, prints the SAME
-   number the aside column prints for it (kg · count, or an em dash when empty),
-   and taps through to the same `data-zone` filter. No item is drawn at a made-up
-   position, and nothing here states a weight or a place the model did not.
-
-   THE ANCHORS ARE THE ZONE'S OWN PLACE on a pack, expressed as a percentage of
-   the shell box so they track `--glm-bw`/`--glm-bh` at every contents height:
-   the lid band at the top, the hip belt at the base, a pocket either side, and
-   the front panel's lash points for `outside` (which the profile draws as the
-   daisy chain above). Two keys carry `side` because a side pocket is on both
-   sides and one chip on one edge would be a claim about which.
-
-   INTERACTION: `pointer-events:auto` is explicit because `.glmpack-rig` is
-   `pointer-events:none` and the value INHERITS; the hit area is expanded past the
-   painted pill by `::after` (see the stylesheet) so the target is 44px without a
-   44px pill sitting on the bag. The aside column's 44px zone heads remain the
-   primary control — this is the figure saying WHERE, not a second way to say
-   WHAT. */
-/* THE ANCHORS ARE MEASURED, not chosen. A key is wider than the pocket it
-   names — a label plus a kg is ~100px against a 240px bag — so the two that
-   straddle the pack's EDGES have to be inboard enough that the stage's
-   `overflow-x:hidden` cannot cut them, and the stage is not always the 482px the
-   760px modal leaves it: it is `0.54 * stageW - 138` to the right of the pack's
-   axis. `side` was 5%/95% and the LEFT key clipped 8px at a 342px stage (the
-   narrowest one this card is still a two-column layout at); 8%/92% holds it
-   inside down to ~330px and still straddles the silhouette, which is where a
-   side pocket is. The pair is mirrored about 50%, so the two cannot disagree
-   about which edge they are on. */
-/* AND THE TOPS ARE THE PARTS' OWN, in the same 0-300 units the profile draws
-   them in (the shell is stretched to the bag's height, so the fractions hold at
-   every contents height): the lid seam is at y50 (17%), the lash loops run
-   y132-210, the side pockets y146-238, the hip belt y270-285. Each key sits ON
-   its part rather than near it, because a key that points at the wrong place is
-   worse than no key \u2014 and the four are 21 points apart at the closest, which is
-   well clear of the 44px target. */
-/* `edge` is the direction the zone's items HANG off its part — up from the lid,
-   down from the hip belt, out of a pocket — and it is the only thing that
-   differs between the four anchors' layouts. `half` splits a zone whose part is
-   drawn TWICE (the two side pockets, one zone): rows alternate between the two
-   anchors by weight rank, so the heaviest bottle is drawn in the left pocket and
-   the next in the right rather than all of them claiming one edge. */
-/* INSIDE THE BAG, NOT BESIDE IT (user report 2026-10: "the elements that are
-   supposed to be placed in the lid look all in boxes outside the backpack, same
-   with the side elements … those elements are part of the backpack").
-
-   The previous anchors hung every cluster OFF the silhouette: the lid grew
-   upward from y11%, the belt downward from y92%, and both side pockets outward
-   from 8%/92% — so the drawn compartment panels floated outside the pack they
-   claimed to be part of. The old comment justified those numbers by what fits in
-   a 342px stage; that was answering the wrong question, because a pocket that
-   does not overlap the bag is not a pocket.
-
-   The numbers below are the PARTS' own geometry, in the same 0-300 units the
-   shell art is drawn in (y18-50 collar/lid, y106-255 front panel, y146-238 side
-   pockets, y270-285 hip belt):
-     · lid      — head under the collar at 14%, items flow DOWN into the body;
-     · outside  — front panel, head at 66% so a lid cluster cannot land on it;
-     · side     — one per pocket at 20% / 80%, head at 52%, flowing down over the
-                  pocket the shell draws at x20-44 / x196-220;
-     · belt     — head at 88%, items flow UP, so they sit on the belt band rather
-                  than below the base.
-   Only `edge: 'down'` and `edge: 'up'` remain: every cluster now grows into the
-   silhouette instead of away from it. The two `side` anchors still mirror about
-   50%, so they cannot disagree about which pocket they are. */
-var ATTACH_KEYS = [
-  { zone: 'lid', edge: 'down', left: 50, top: 14 },
-  { zone: 'outside', edge: 'down', left: 50, top: 66 },
-  { zone: 'side', edge: 'down', left: 20, top: 52, half: 0 },
-  { zone: 'side', edge: 'down', left: 80, top: 52, half: 1 },
-  { zone: 'belt', edge: 'up', left: 50, top: 88 }
-];
-
-/**
- * THE FOUR ATTACHMENT ZONES, ON THE BAG, WITH THEIR ITEMS.
- *
- * The zones had two homes: a column BESIDE the stage (`.glmpack-attach`, the
- * chips with names and grams) and these keys drawn on the bag. Both were there
- * for a reason — the column was the primary 44px control, the keys said WHERE —
- * but the split put a belt pocket's contents 480px from the belt (user request:
- * "so if we have items added to the belt, I want to see them in the 3d backpack
- * representation"), and a figure whose parts are labelled somewhere else is a
- * diagram with a legend, not a picture of a packed bag.
- *
- * So each anchor now carries BOTH: the pill (the zone's name, its load and its
- * filter — the same control it was) and the zone's own item chips, hung in that
- * zone's `edge` direction. Every chip is the SAME button the column drew — same
- * class, same `data-row`, same name/zone/weight accessible name — so selecting a
- * chip, scrolling it in the list and printing it are unchanged; only the place
- * is.
- *
- * THE PLANE IS IN FRONT OF THE LOAD, and that is a physical claim rather than a
- * z-index convenience: a lid pocket, a hip-belt pocket and a side pocket are on
- * the OUTSIDE of the bag, so they are nearer the viewer than the contents in
- * every mode. Riding the shell plane (as the keys did) put them behind a parka in
- * `Both` — measured, the lid key sat under the shell chip — which is why they
- * were hidden in that mode and why the column existed at all. On their own plane
- * they can be shown in `Both` without covering anything, and `Inside` still
- * hides them with the rest of the outside (`only-outside`, one rule, one owner).
- */
-function attachFigureHtml(m, state) {
-  var derivable = derivableZones();
-  var out = '<div class="glmpack-attfig only-outside" data-part="outside">';
-  ATTACH_KEYS.forEach(function (a) {
-    var z = a.zone;
-    var bucket = (m.byZone && m.byZone[z]) || { g: 0, n: 0, rows: [] };
-    var col = COLORS[z];
-    var on = !!(state && state.zone === z);
-    /* Heaviest first, which is the order the list and the distribution card read
-       in — ONE order for one set of rows, whichever surface draws them. */
-    var ranked = bucket.rows.slice().sort(function (r1, r2) {
-      return (r2.weightG - r1.weightG) || String(r1.name).localeCompare(String(r2.name));
-    });
-    var mine = (a.half === undefined)
-      ? ranked
-      : ranked.filter(function (r, i) { return (i % 2) === a.half; });
-    var g = 0, n = 0;
-    mine.forEach(function (r) { g += r.weightG; n += 1; });
-    /* The number is the ASIDE COLUMN'S OWN figure (weight · count), computed from
-       this anchor's rows: a side pocket states what is in THAT pocket, so the two
-       pockets add up to the zone instead of both claiming all of it. */
-    var sum = n ? (fmtKg(g) + ' \u00b7 ' + n) : '\u2014';
-    var names = ranked.map(function (r) { return r.name; }).join(', ');
-    var why = bucket.n ? names
-      : (derivable[z]
-        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
-        : _t('widget.gearPack.loadmap.attManual', 'Nothing here \u2014 set a Pack zone on an item to use this pocket.'));
-    /* BOTH are plain text: a text attribute is TEXT, never markup, so the names
-       and the numbers are joined here rather than escaped into a fragment. */
-    var title = zoneLabel(z) + ' \u00b7 ' + sum + ' \u00b7 ' + why;
-    /* The edge is the ANCHOR's, for both halves. It used to be forced to `right`
-       for the second side pocket, because a right-hand pocket's chips hung off
-       it rightward; with the anchors inside the silhouette both pockets grow
-       DOWN over the pocket they name, so a hard-coded side would send one of
-       them back out of the bag. */
-    out += '<div class="glmpack-attfig-cl" data-att="' + z + '" data-edge="' +
-      a.edge + '" ' +
-      'style="left:' + a.left + '%;top:' + a.top + '%;--glm-zc:' + col + '">';
-    out += '<button type="button" class="glmpack-att-head glmpack-zkey' + (on ? ' is-on' : '') + '"' +
-      ' data-zone="' + z + '" data-att-key="1" aria-pressed="' + on + '"' +
-      ' title="' + _esc(title) + '"' +
-      ' aria-label="' + _esc(title) + '">' +
-      '<span class="glmpack-zkey-d" aria-hidden="true"></span>' +
-      '<span class="glmpack-att-lbl glmpack-zkey-l">' + _esc(zoneLabel(z)) + '</span>' +
-      '<span class="glmpack-att-sum glmpack-zkey-s">' + _esc(sum) + '</span></button>';
-    if (mine.length) {
-      out += '<div class="glmpack-att-grid">';
-      mine.forEach(function (r) {
-        var isOn = state && state.row === r.name ? '1' : '';
-        var w = r.known ? fmtKg(r.weightG) : '0 g';
-        out += '<button type="button" class="glmpack-chip' + (isOn ? ' is-on' : '') + '" data-row="' + _esc(r.name) +
-          '" data-zone="' + z + '" data-zeroweight="' + (r.known ? 0 : 1) + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" ' +
-          'title="' + _esc(chipTitle(r.name, w, z)) + '" ' +
-          'aria-label="' + _esc(chipAria(r.name, r.known, w, z)) + '">' +
-          '<span class="g">' + _esc(r.name) + '<span class="gw">' + _esc(w) + '</span></span></button>';
-      });
-      out += '</div>';
-    } else if (!bucket.n && a.half !== 1) {
-      /* TWO KINDS OF EMPTY, and one place to say it. `belt` is not reachable from
-         an item's type at all, so "Nothing packed in this zone." told the user
-         their pack was missing something the app would never put there either way
-         (user report: "we don't seem to pack anything to the belt, lid, outside").
-         The note rides the zone's FIRST anchor only — a half-empty side pocket
-         would otherwise print an emptiness the other pocket contradicts. */
-      out += '<p class="glmpack-att-note">' + _esc(derivable[z]
-        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
-        : _t('widget.gearPack.loadmap.attManual',
-          'Nothing here \u2014 set a Pack zone on an item to use this pocket.')) + '</p>';
-    }
-    out += '</div>';
-  });
-  return out + '</div>';
 }
 
 /* ── THE BAG'S WALL ─────────────────────────────────────────────────────────
@@ -2735,110 +2609,14 @@ function loadMapStylesCss() {
     '.glmpack-loft{position:absolute;inset:0;} ' +
     '.glmpack-loft-f{position:absolute;inset:0;} ' +
     '.glmpack-loft-f svg{display:block;width:100%;height:100%;} ' +
-    /* ── THE FOUR ATTACHMENT ZONES ON THE BAG, WITH THEIR ITEMS
-       HTML, not SVG: the drawing is stretched by `preserveAspectRatio="none"`,
-       which would distort every label, and these are CONTROLS.
-
-       THE PLANE IS IN FRONT OF THE LOAD (`+PACK_D/2`, past the loose front panel
-       the slack is drawn on) because the parts are: a lid pocket, a hip-belt
-       pocket and a side pocket hang on the outside of the bag, so in `Both` they
-       read over the gear the way the real flap does. That is also what lets them
-       be shown in EVERY mode — the keys were hidden in `Both` because they rode
-       the shell's back plane, where a parka chip sat over the lid label.
-
-       `pointer-events:auto` is explicit: `.glmpack-rig` sets `none` and the value
-       INHERITS, so without it the zones would be decoration. The LAYER is
-       `pointer-events:none` so the space between two clusters cannot swallow a
-       drag that is meant to orbit the pack. */
-    '.glmpack-attfig{position:absolute;inset:0;pointer-events:none;' +
-      'transform:translateZ(calc(var(--glm-pd,118px) / 2 + 2px));} ' +
-    /* THE CLUSTER IS ANCHORED BY ITS HEAD. The wrapper is placed at the part's
-       own percentage and the transform moves it so the HEAD lands there and the
-       CHIPS grow away from the bag — which is the only difference between the
-       four edges, so the direction lives in one property per edge rather than in
-       four hand-placed blocks. DOM order is head-then-chips for every edge; the
-       direction is CSS. */
-    /* `width:max-content` IS LOAD-BEARING. An absolutely positioned box shrinks to
-       fit the space left of it in its containing block — the BAG, 240px — so
-       `left:50%` left 120px of room, the chips wrapped one per row, and a
-       five-item lid became a five-tall column that ran off the top of the stage
-       (measured: 2 of 5 lid chips visible, the rest above the scroll origin).
-       Sized to its content, the cluster lays its items out in a row and the
-       per-edge `max-width` cap decides where it wraps instead. */
-    '.glmpack-attfig-cl{position:absolute;display:flex;align-items:center;gap:5px;width:max-content;} ' +
-    '.glmpack-attfig-cl[data-edge="up"]{flex-direction:column-reverse;transform:translate(-50%,-100%);} ' +
-    '.glmpack-attfig-cl[data-edge="down"]{flex-direction:column;transform:translate(-50%,0);} ' +
-    '.glmpack-attfig-cl[data-edge="left"]{flex-direction:row-reverse;transform:translate(-100%,-50%);} ' +
-    '.glmpack-attfig-cl[data-edge="right"]{flex-direction:row;transform:translate(0,-50%);} ' +
-    /* THE PILL IS SMALL AND THE TARGET IS NOT. A 44px-tall control drawn on a
-       240px-wide bag would cover the very thing it labels, so the painted head
-       stays compact and `::after` expands the hit box to 44px — the same
-       "painted size vs target size" split the item boxes make with `--glm-hit`.
-       The expansion is VERTICAL ONLY: these anchors are a few points apart, and a
-       horizontal one would let two neighbouring pills fight over a tap. */
-    '.glmpack-zkey{position:relative;display:inline-flex;align-items:center;gap:4px;pointer-events:auto;' +
-      'font:inherit;font-size:8.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;' +
-      'color:#f8fafc;background:rgba(10,14,24,0.90);border:1px solid var(--glm-zc,#64748b);' +
-      'border-radius:999px;padding:3px 7px;white-space:nowrap;cursor:pointer;line-height:1;} ' +
-    /* 18px painted + 2 \u00d7 13px = a 44px target, and no wider. */
-    '.glmpack-zkey::after{content:"";position:absolute;left:-5px;right:-5px;top:-13px;bottom:-13px;} ' +
-    /* THE ZONE'S ITEMS, hung off its pill in the edge's direction. The chips are
-       the SAME control the aside column drew (same class, same `data-row`), at
-       the size the figure can carry: 68 \u00d7 44 painted, which is also the 44px
-       touch floor — the one control in this dialog that is both a picture of the
-       item and its tap target. */
-    /* A COMPARTMENT, NOT A FLOATING CLUSTER (user report: "the elements that
-       are supposed to be placed in the lid look all in boxes outside the
-       backpack, same with the side elements … the backpack could have a lid,
-       belt or pockets to the side but those elements are part of the
-       backpack"). The chips keep their anchors and their controls — what
-       changes is that they now sit INSIDE a drawn panel tinted with the part's
-       own colour, with the face nearest the bag squared off so the panel reads
-       as hinged to the shell rather than parked next to it, and an inset shadow
-       that says "inside a pocket". The head pill is the pocket's tab. */
-    '.glmpack-attfig .glmpack-att-grid{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;' +
-      'padding:5px;border-radius:12px;background:linear-gradient(180deg, rgba(9,13,22,0.72), rgba(9,13,22,0.88));' +
-      'border:1px solid color-mix(in srgb, var(--glm-zc,#64748b) 55%, transparent);' +
-      'box-shadow:inset 0 1px 0 rgba(255,255,255,0.07), inset 0 -12px 20px rgba(0,0,0,0.42), 0 4px 14px rgba(0,0,0,0.35);} ' +
-    /* The face nearest the bag stays tight to it: a lid hangs off the top, a
-       pocket off its own side, so only the outward corners round. */
-    '.glmpack-attfig-cl[data-edge="up"] .glmpack-att-grid{border-radius:12px 12px 4px 4px;} ' +
-    '.glmpack-attfig-cl[data-edge="down"] .glmpack-att-grid{border-radius:4px 4px 12px 12px;} ' +
-    '.glmpack-attfig-cl[data-edge="left"] .glmpack-att-grid{border-radius:12px 4px 4px 12px;} ' +
-    '.glmpack-attfig-cl[data-edge="right"] .glmpack-att-grid{border-radius:4px 12px 12px 4px;} ' +
-    /* The panel's tab: the zone pill becomes the flap handle it names. */
-    '.glmpack-attfig-cl .glmpack-zkey{background:linear-gradient(180deg, rgba(15,23,42,0.96), rgba(8,12,20,0.96));' +
-      'border-color:color-mix(in srgb, var(--glm-zc,#64748b) 75%, transparent);} ' +
-    /* THE CAP IS PER EDGE, and it is the bag's width that sets it rather than the
-       viewport: a stack that grows out of the TOP or the BOTTOM of the bag has the
-       stage's width to use (a roll-top lid is five or six pockets wide), while one
-       that grows out of a SIDE would run over the neighbouring cluster on the same
-       edge — so the side caps stay near the pocket's own width. Measured headroom
-       above the bag at rest is ~72px, which is one 44px chip row plus its pill. */
-    '.glmpack-attfig-cl[data-edge="up"] .glmpack-att-grid,' +
-    '.glmpack-attfig-cl[data-edge="down"] .glmpack-att-grid{max-width:min(440px,calc(var(--glm-bw,240px) + 200px));} ' +
-    '.glmpack-attfig-cl[data-edge="left"] .glmpack-att-grid,' +
-    '.glmpack-attfig-cl[data-edge="right"] .glmpack-att-grid{max-width:150px;} ' +
-    '.glmpack-attfig .glmpack-chip{flex:0 0 auto;width:68px;min-height:44px;font-family:inherit;} ' +
-    /* The empty sentence, where the empty part is: capped so it reads as a note
-       beside its pill rather than as a paragraph across the bag. */
-    '.glmpack-attfig .glmpack-att-note{margin:0;max-width:104px;font-size:9px;line-height:1.3;' +
-      'color:var(--glm-mute,#94a3b8);text-transform:none;letter-spacing:0;font-weight:500;} ' +
-    /* The pill's own parts. Two classes on the head (`.glmpack-att-head` for the
-       zone-control list, `.glmpack-zkey` for the look) and one class on each of
-       its three children, so a reader querying either vocabulary finds it. */
-    '.glmpack-att-head{align-items:center;} ' +
-    '.glmpack-zkey-d{width:7px;height:7px;border-radius:50%;flex:none;background:var(--glm-zc,#64748b);' +
-      'box-shadow:0 0 6px var(--glm-zc,#64748b);} ' +
-    '.glmpack-zkey-s{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:0;' +
-      'text-transform:none;color:var(--glm-zc,#94a3b8);} ' +
-    '.glmpack-zkey:hover{filter:brightness(1.35);} ' +
-    '.glmpack-zkey:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
-    '.glmpack-zkey[aria-pressed="true"]{background:rgba(6,182,212,0.35);border-color:#7dd3fc;color:#e0f2fe;} ' +
+    /* THE EMPTY COMPARTMENT'S SENTENCE, inside the band that is empty (see the
+       band loop). Small and muted: it is a reason, not a control. */
+    '.glmpack-band-empty{position:absolute;left:8px;right:8px;top:20px;margin:0;font-size:9px;line-height:1.3;' +
+      'color:var(--glm-mute,#94a3b8);text-align:center;pointer-events:none;} ' +
     /* What you are looking at, orthogonal to HOW you turned it. `only-outside` is
-       the pack itself — its wall, its parts and the four attachment zones with
-       their items (those are worn on the outside too); `only-inside` is what is in
-       the bag. */
+       the pack itself — its shell, its wall and its lid, pockets and belt;
+       `only-inside` is the SECTION through it (one band per compartment, with
+       the items in them). */
     '.glmpack[data-mode="inside"] .only-outside{display:none;} ' +
     '.glmpack[data-mode="outside"] .only-inside{display:none;} ' +
     /* The guides are a BACKDROP: `translateZ` BEHIND the back face is what buys
@@ -3117,20 +2895,7 @@ function loadMapStylesCss() {
     '.glmpack-hint{position:absolute;left:10px;top:10px;margin:0;font-size:10.5px;color:var(--glm-mute,#94a3b8);' +
       'background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 10px;' +
       'pointer-events:none;} ' +
-    /* the attachment column: worn on the OUTSIDE, so it does not orbit. */
-    /* The chip is the attachment figure's own control now (see `.glmpack-attfig`
-       above): the class is unchanged so the selection, the list scroll and the
-       printed page keep working, and the SIZE lives with the figure's rules. */
-    '.glmpack-chip{ font-family:inherit;display:flex;' +
-      'flex-direction:column;align-items:center;justify-content:center;padding:2px 3px;overflow:hidden;' +
-      'font:inherit;font-size:6.5px;line-height:1.15;text-align:center;color:#f8fafc;pointer-events:auto;' +
-      'background:rgba(255,255,255,0.05);border:1px solid currentColor;border-radius:6px;cursor:pointer;} ' +
-    '.glmpack-chip .g{max-width:100%;overflow-wrap:anywhere;} ' +
-    '.glmpack-chip .gw{display:block;opacity:.75;font-variant-numeric:tabular-nums;} ' +
-    '.glmpack-chip:hover{filter:brightness(1.3);} ' +
-    '.glmpack-chip.is-on{background:rgba(6,182,212,0.5);border-color:#7dd3fc;} ' +
-    '.glmpack-chip:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
-    '.glmpack-chip[data-zeroweight="1"]{border-color:rgba(245,158,11,0.8);} ' +
+    
     /* the one honest sentence about what the boxes mean. */
     '.glmpack-note{margin:10px 0 0;font-size:10.5px;line-height:1.45;color:var(--glm-mute,#94a3b8);} ' +
     '.glmpack .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;' +
@@ -3508,9 +3273,7 @@ function loadMapStylesCss() {
        is only a little wider than the bag, so a chip shortens and a cluster wraps
        tighter rather than pushing the figure off its own box. The extra stage
        height is for the two stacks that grow out of the bag's top and bottom. */
-    '@media (max-width:720px),(pointer:coarse){.glmpack-attfig .glmpack-chip{width:56px;font-size:6px;font-family:inherit;}' +
-      '.glmpack-attfig .glmpack-att-note{max-width:84px;}' +
-      '.glmpack-stage{height:calc(var(--glm-bh,300px) + 210px);}} ' +
+    '@media (max-width:720px),(pointer:coarse){.glmpack-stage{height:calc(var(--glm-bh,300px) + 190px);}} ' +
     /* Below this the figure can no longer hold a 44px hit box per chip, so the
        drawing stops being the primary control and the 44px list rows are. */
     '@media (max-width:620px){.glm-col.is-full{grid-column:auto;}} ' +
@@ -3519,7 +3282,7 @@ function loadMapStylesCss() {
     /* Motion is decoration here, so it goes when the reader asks for none. */
     '@media (prefers-reduced-motion:reduce){.glmpack-item{transition:none;}.glmpack-rig{transition:none;}} ' +
     /* The touch floor for every control the orbit view owns. */
-    '@media (max-width:720px),(pointer:coarse){.glmpack-seg button,.glmpack-reset,.glmpack-chip{min-height:44px;min-width:44px;}}'
+    '@media (max-width:720px),(pointer:coarse){.glmpack-seg button,.glmpack-reset{min-height:44px;min-width:44px;}}'
   );
 }
 
@@ -4178,11 +3941,11 @@ function _wire() {
     /* The readout follows the pointer, and falls back to the SELECTION when the
        pointer leaves, so a keyboard user gets the same sentence a hover gives. */
     pad.addEventListener('pointerover', function (e) {
-      var c = e.target.closest ? e.target.closest('.glmpack-item, .glmpack-chip') : null;
+      var c = e.target.closest ? e.target.closest('.glmpack-item') : null;
       if (c) renderReadout(c.dataset.row);
     });
     pad.addEventListener('pointerout', function (e) {
-      if (e.target.closest && !e.target.closest('.glmpack-item, .glmpack-chip')) return;
+      if (e.target.closest && !e.target.closest('.glmpack-item')) return;
       renderReadout(state.row);
     });
     pad.addEventListener('keydown', function (e) {
@@ -4310,7 +4073,7 @@ function _wire() {
     var exp = ev.target.closest ? ev.target.closest('[data-glm-export-pdf]') : null;
     if (exp) { if (!exp.disabled) exportGearLoadMapPdf(_activeOverride); return; }
     /* A pack item and an attachment chip are the same selection, so they both go
-       through `selectRow` — one selection across the scene and the list. */      var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-chip, .glmpack-bodychip') : null;
+       through `selectRow` — one selection across the scene and the list. */      var chip = ev.target.closest ? ev.target.closest('.glmpack-item, .glmpack-bodychip') : null;
     if (chip) { selectRow(chip.dataset.row); return; }
     var row = ev.target.closest ? ev.target.closest('.glm-row') : null;
     if (row) { selectRow(row.dataset.row); return; }

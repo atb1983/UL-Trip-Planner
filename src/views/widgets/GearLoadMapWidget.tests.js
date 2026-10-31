@@ -643,20 +643,27 @@ const run = async () => {
       'the scene draws EVERY row — ' + itemsDrawn + ' in the bag + ' + chipsDrawn + ' attachments');
 
     const bands = html.match(/class="glmpack-band-h"[^>]*>[A-Z]+ <b>[^<]+<\/b> <i>[0-9]+%/g) || [];
-    ok(bands.length === 3, 'the three body bands are each named with a weight and a share (' + bands.length + ')');
+    /* SEVEN, not three: the four compartments of the pack (lid, belt, the two
+       side pockets, the lash points) are bands of the body too, so every one
+       of them states its own weight and share in the same caption format. */
+    ok(bands.length === 7, 'every compartment is named with a weight and a share (' + bands.length + ')');
     /* Every attachment zone is NAMED, and named through `zoneLabel` \u2014 the
        translated lookup \u2014 so the header, the list group and the figure cannot
        print three different words for one zone. The sandbox's `resolveText` is
        the interpolation stand-in, so the fallback it returns is the zone id. */
+    /* ONE SURFACE, NAMED. A compartment is a band with a caption, so the check
+       reads the caption INSIDE that band rather than accepting the word anywhere
+       on the page — a label that drifted out of its own band would pass a bare
+       text search while pointing at the wrong part of the bag. */
+    const captionOf = (h, z) => {
+      const at = h.indexOf('data-zone-band="' + z + '"');
+      if (at === -1) return '';
+      const mm = /class="glmpack-band-h"[^>]*>\s*([A-Z]+)/.exec(h.slice(at, at + 400));
+      return mm ? mm[1] : '';
+    };
     ['lid', 'belt', 'side', 'outside'].forEach((z) => {
-      /* The head is ONE button carrying both vocabularies (the zone-control list's
-         class and the pill's), so the check accepts either order rather than a
-         literal attribute prefix — the same reason the zone-key assertion below
-         is a regex. */
-      ok(new RegExp('<button type="button" class="[^"]*glmpack-att-head[^"]*"[^>]*data-zone="' + z + '"').test(html),
-        'the ' + z + ' attachment zone is named even when empty');
-      ok(new RegExp('class="[^"]*glmpack-att-lbl[^"]*"[^>]*>' + z + '<').test(html),
-        'the ' + z + ' attachment zone carries a visible label');
+      ok(captionOf(html, z) === z.toUpperCase(),
+        'the ' + z + ' compartment is a band on the bag, captioned even when empty (' + captionOf(html, z) + ')');
     });
 
     /* TWO KINDS OF EMPTY \u2014 the fix for the user report. Lid, Belt and Outside
@@ -676,23 +683,26 @@ const run = async () => {
     /* The card's OWN slice, not a lazy span to the next note \u2014 a `[\s\S]*` from
        an EMPTY lid would happily return the belt's note and pass while the lid
        printed nothing wrong. */
-    const cardOf = (h, z) => {
-      const start = h.indexOf('data-att="' + z + '"');
+    /* Sliced to the band's OWN slice, not a lazy span to the next note — a
+       greedy match from an EMPTY lid would happily return the belt's note and
+       pass while the lid printed nothing wrong. */
+    const bandOf = (h, z) => {
+      const start = h.indexOf('data-zone-band="' + z + '"');
       if (start === -1) return '';
-      const rest = h.slice(start);
-      const next = rest.indexOf('data-att="', 10);
+      const rest = h.slice(start + 1);
+      const next = rest.indexOf('data-zone-band="');
       return next === -1 ? rest : rest.slice(0, next);
     };
     const noteOf = (h, z) => {
-      const mm = /<p class="glmpack-att-note">([^<]*)<\/p>/.exec(cardOf(h, z));
+      const mm = /<p class="glmpack-band-empty">([^<]*)<\/p>/.exec(bandOf(h, z));
       return mm ? mm[1] : null;
     };
     ok(emptyM.rows.filter(r => r.zone === 'lid').length === 2,
       'a map and a headlamp both derive to the LID from their TYPE alone');
     ok(noteOf(emptyHtml, 'lid') === null, 'so the lid prints no empty note at all');
-    ok(/glmpack-chip" data-row="Map &amp; Compass" data-zone="lid"/.test(emptyHtml),
-      'the map is a chip in the lid, not a slab box');
-    ok(noteOf(emptyHtml, 'belt') !== null, 'while the belt IS empty \u2014 nothing derives to it');
+    ok(/class="glmpack-item[^"]*" data-row="Map &amp; Compass" data-zone="lid"/.test(emptyHtml),
+      'the map is a box drawn IN the lid band, like every other row');
+    ok(noteOf(emptyHtml, 'belt') !== null, 'while the belt IS empty — nothing derives to it');
     ok(/set a Pack zone/.test(noteOf(emptyHtml, 'belt') || ''),
       'and it says what to do about that');
     ok(!/Nothing packed in this zone/.test(noteOf(emptyHtml, 'belt') || ''),
@@ -902,7 +912,7 @@ const run = async () => {
     /* The band caption rides that SAME plane, which is what stops it covering an
        item as the pack turns \u2014 at the same z the two cannot converge. */
     const caps = (html.match(/--glm-cap-z:(-?[0-9.]+)px/g) || []).map((s) => parseFloat(s.slice(12)));
-    ok(caps.length === 3 && caps.every((z) => Math.abs(z - z0) < 0.2),
+    ok(caps.length === 7 && caps.every((z) => Math.abs(z - z0) < 0.2),
       'and each band caption rides that one plane, so it cannot converge on an item (' + caps.join(', ') + ')');
     /* THE COMPRESSED FRONT. One depth for the items is the honest packing truth,
        but it leaves the front of the band empty (user report: "everything is now
@@ -918,7 +928,7 @@ const run = async () => {
     ok(cinchZ > z0, 'and the band front is AHEAD of the gear, not behind it (' + cinchZ + ' > ' + z0.toFixed(1) + ')');
     ok(cinchZ <= 118 / 2, 'while still inside the bag (' + cinchZ + ' <= ' + (118 / 2) + ')');
     const slacks = (html.match(/class="glmpack-slack"/g) || []).length;
-    ok(slacks === 3, 'every body band draws the slack it gives up, so the dead space is shown not deleted (' + slacks + ')');
+    ok(slacks === 7, 'every band draws the slack it gives up, so the dead space is shown not deleted (' + slacks + ')');
     /* THE HEAVIEST IS STILL MARKED, and by WEIGHT rather than by position: the
        mark used to be "index 0 of this band's boxes", which stopped meaning
        "heaviest" the moment the base began laying its blocks across the bottom
@@ -1083,8 +1093,8 @@ const run = async () => {
     /* ONE element per band now, with the far face as its `::after`: the pair was
        byte-identical apart from `data-face`, so every band re-stated its
        position, height, colour and gradient twice (6 slabs for 3 zones). */
-    ok((html.match(/class="glmpack-slab"/g) || []).length === 3,
-      'one slab element per body band \u2014 the far face is its pseudo, not a twin');
+    ok((html.match(/class="glmpack-slab"/g) || []).length === 7,
+      'one slab element per band \u2014 the far face is its pseudo, not a twin');
     ok(html.indexOf('data-face=') === -1,
       'nothing carries data-face any more: one band, two faces, one owner');
     /* The far face is still on the FAR plane, not a duplicate on the near one:
@@ -1416,7 +1426,7 @@ const run = async () => {
     ok(/class="glmpack-bodychip[^"]*"[^>]*data-zeroweight="0"/.test(html), 'carrying whether its weight is known');
     ok(/class="glmpack-bodychip[^"]*"[^>]*data-body="/.test(html),
       'and the PART of the body it is worn on — the fact the whole figure is drawn to state');
-    ok(/closest\('\.glmpack-item, \.glmpack-chip, \.glmpack-bodychip'\)/.test(SRC),
+    ok(/closest\('\.glmpack-item, \.glmpack-bodychip'\)/.test(SRC),
       'and a body chip goes through the ONE click delegation, not a second handler');
     /* SELECTION DOES NOT REBUILD THE SCENE, and this is the performance
        contract. `selectRow` used to call `render()`, which replaced the whole
@@ -2032,8 +2042,8 @@ const run = async () => {
     ok(ffh.indexOf('data-figure="companion"') === -1,
       'a row whose NAME contains "dog" does not put it on the dog figure');
     const ffp = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both' });
-    ok(/class="glmpack-chip[^"]*"[^>]*data-row="Dogwood Trekking Poles"[^>]*data-zone="side"/.test(ffp),
-      'it is an ordinary bag chip, drawn in its own zone beside the pack');
+    ok(/class="glmpack-item[^"]*" data-row="Dogwood Trekking Poles" data-zone="side"/.test(ffp),
+      'it is an ordinary box in the SIDE band, inside the pack');
     ok(/data-figure="human"[\s\S]*Dogwood Storm Jacket/.test(ffh), 'and the worn jacket is a worn chip on the person');
 
     console.log('  ✓ the body figure: head-to-feet regions, a spoken region, and a dog only when a pet is coming');
@@ -2176,10 +2186,10 @@ const run = async () => {
     const lidM = lidW.buildModel();
     ok(lidM.rows.find(r => r.name === 'Map').zone === 'lid', 'a map derives to the LID, not the crown');
     const lidHtml = lidW.bodyHtml(lidM, { zone: '', row: '', sort: 'zone', mode: 'both' });
-    ok(lidHtml.indexOf('data-row="Map" data-zone="lid" data-shape') === -1,
-      'and it is NOT drawn as a body box \u2014 the lid is a pocket, not a band');
-    ok(/class="glmpack-chip" data-row="Map" data-zone="lid"/.test(lidHtml),
-      'it is drawn as a chip in the attachment list instead');
+    ok(/class="glmpack-item[^"]*" data-row="Map" data-zone="lid" data-shape/.test(lidHtml),
+      'and it IS drawn as a box in the lid band, inside the bag');
+    ok(lidHtml.indexOf('glmpack-chip') === -1,
+      'with no second, floating chip of the same row anywhere in the figure');
     /* A CLOSED BOX, not a shell. Two left/right faces left every item open at the
        top and bottom, so tilting the bag showed the inside of a trough. Measured
        on the served app, every row reported 2 of 4 faces at every angle; the
@@ -3036,158 +3046,67 @@ const run = async () => {
     ok(/class="glmpack-figcap">' .* /.test('') || /class="glmpack-figcap"/.test(layHtml),
       'with the companion still captioned, so it cannot read as a second person');
 
-    /* ── the FOUR ATTACHMENT ZONES, ON THE BAG, WITH THEIR ITEMS ────────
-       User request: "so if we have items added to the belt, I want to see them
-       in the 3d backpack representation … remove the aside". The zones used to
-       live in a column BESIDE the stage — the pills on the bag and the chips in
-       the column — so a belt pocket's contents sat 480px from the belt. Each
-       anchor now carries BOTH its pill and its own items, hung in that zone's
-       direction; the column and its copy are gone. */
-    ok(packHtml.indexOf('glmpack-attach') === -1 && packHtml.indexOf('glmpack-attlist') === -1,
-      'there is no attachment COLUMN any more: the zones are on the bag');
+    /* ── THE SEVEN BANDS, DRAWN INSIDE THE BAG ───────────────────────────
+       User request (2026-10-31): "the lid and sides … look all in boxes OUTSIDE
+       the backpack. Ideally … a 3D model backpack with the elements placed in
+       the right compartments but still IN the backpack." The floating anchor
+       layer (`glmpack-attfig`, its clusters and its `glmpack-chip`s) is GONE:
+       every compartment is a BAND of the pack's own body, and its rows are the
+       same `glmpack-item` boxes the rest of the bag uses. */
+    ok(packHtml.indexOf('glmpack-attfig') === -1 && packHtml.indexOf('glmpack-att-head') === -1
+      && packHtml.indexOf('glmpack-chip') === -1,
+      'no floating anchor, cluster or chip survives \u2014 a compartment is a band of the bag');
     ok(packHtml.indexOf('On the outside') === -1 && packHtml.indexOf('Tap one to filter') === -1,
-      'and neither is its copy, which described a sidebar that no longer exists');
-    const figAt = packHtml.indexOf('class="glmpack-attfig');
+      'and neither is the copy that described the column');
+    const rigAt = packHtml.indexOf('class="glmpack-rig"');
     const bandsAt = packHtml.indexOf('class="glmpack-bands');
-    ok(figAt !== -1 && bandsAt !== -1 && figAt < bandsAt,
-      'the zones are emitted INSIDE the rig (they orbit with the bag), before the load');
-    /* THE PLANE IS IN FRONT OF THE LOAD, which is why they can be shown in every
-       mode at once: a lid pocket, a hip-belt pocket and a side pocket are on the
-       OUTSIDE of the bag, so they are nearer the viewer than the gear. Riding the
-       shell's plane (as the keys did) put them behind the contents in `Both` —
-       measured, the lid key sat under the parka's box — and hiding them there was
-       the workaround this replaces. */
-    ok(/\.glmpack-attfig\{position:absolute;inset:0;pointer-events:none;' \+[\s\S]{0,90}?translateZ\(calc\(var\(--glm-pd,118px\) \/ 2 \+ 2px\)\);?\}/.test(SRC),
-      'their layer rides a plane in FRONT of the loose front panel, so no chip can cover them');
-    ok(!/\.glmpack\[data-mode="both"\][^{]*\.glmpack-attfig\{[^}]*display:none/.test(SRC),
-      'and `Both` no longer has to hide them');
-    /* INSIDE THE BAG, NOT BESIDE IT (user report 2026-10: the lid and side
-       elements "look all in boxes outside the backpack"). Every cluster now
-       grows INTO the silhouette — down into the lid / front panel / pocket, up
-       onto the belt — so none of them hangs off the pack's own edge. This is
-       the assertion the old outboard anchors (`up`, `left`, `right`) fail. */
-    const attEdges = (packHtml.match(/class="glmpack-attfig-cl" data-att="[a-z]+" data-edge="([a-z]+)"/g) || [])
-      .map((s) => /data-edge="([a-z]+)"/.exec(s)[1]);
-    ok(attEdges.length === 5, 'all five anchors state the direction their items grow (' + attEdges.length + ')');
-    ok(attEdges.every((e) => e === 'down' || e === 'up'),
-      'and every one grows inside the silhouette, never out of a side (' + attEdges.join('/') + ')');
-    const attPos = (packHtml.match(/class="glmpack-attfig-cl"[^>]*style="left:\d+%;top:\d+%/g) || []);
-    ok(attPos.length === 5, 'each is placed on its own part of the bag (' + attPos.length + ')');
-    ok(/data-att="side" data-edge="down" style="left:20%;top:52%/.test(packHtml)
-      && /data-att="side" data-edge="down" style="left:80%;top:52%/.test(packHtml),
-      'the two side pockets mirror about the middle, over the pockets the shell draws');
-    const zkey = (zone) => new RegExp('class="[^"]*glmpack-att-head[^"]*"[^>]*data-zone="' + zone + '"').exec(packHtml) || [];
+    ok(rigAt !== -1 && bandsAt !== -1 && rigAt < bandsAt,
+      'the bands are emitted INSIDE the rig, so they orbit with the pack instead of sitting beside it');
+    const bandCountOf = (html) => (html.match(/data-zone-band="/g) || []).length;
+    ok(bandCountOf(packHtml) === 7,
+      'all seven compartments are bands of the body (' + bandCountOf(packHtml) + ')');
     ['lid', 'belt', 'side', 'outside'].forEach((z) => {
-      ok(zkey(z).length > 0, 'the `' + z + '` zone is drawn on the bag (' + z + ')');
+      ok(new RegExp('data-zone-band="' + z + '"').test(packHtml),
+        'the `' + z + '` compartment is drawn on the bag (' + z + ')');
     });
-    /* The BUTTON, not its parts: each head also carries `-d`, `-l` and `-s` child
-       spans, and a bare `glmpack-att-head` counts four elements per pill. */
-    const keyCount = (html) => (html.match(/<button type="button" class="[^"]*glmpack-att-head/g) || []).length;
-    ok(keyCount(packHtml) === 5,
-      'five anchors for four zones \u2014 a side pocket is on BOTH sides (' + keyCount(packHtml) + ')');
-    ok((packHtml.match(/<button type="button" class="[^"]*glmpack-att-head[^"]*"[^>]*data-zone="side"/g) || []).length === 2,
-      'and `side` is the one drawn twice, because one edge would claim a side');
-    /* ── THE ITEMS ARE AT THE PART, which is the whole request. Each cluster is
-       sliced by its OWN `data-att` and the chips inside it must be that zone's
-       rows — the assertion the column could not make (it was a list somewhere
-       else) and the one a wrong anchor would fail. */
-    const clusterOf = (h, z, half) => {
-      /* `data-att` appears once per anchor: the FIRST is the zone's left/only
-         anchor, the second (side only) is the right pocket's. */
-      const all = [];
-      let from = 0;
-      for (;;) {
-        const at = h.indexOf('data-att="' + z + '"', from);
-        if (at === -1) break;
-        const rest = h.slice(at);
-        const next = rest.indexOf('data-att="', 10);
-        all.push(next === -1 ? rest : rest.slice(0, next));
-        from = at + 10;
-      }
-      return half === undefined ? (all[0] || '') : (all[half] || '');
+    /* EVERY ROW IS A BOX IN ITS OWN BAND \u2014 the assertion the anchor could not
+       make (its items lived in a cluster hung off the pack) and the one a
+       mis-placed band fails. Sliced to the band's own slice, so a row leaking
+       into the neighbouring compartment is caught rather than averaged away. */
+    const bandOf = (h, z) => {
+      const start = h.indexOf('data-zone-band="' + z + '"');
+      if (start === -1) return '';
+      const rest = h.slice(start + 1);
+      const next = rest.indexOf('data-zone-band="');
+      return next === -1 ? rest : rest.slice(0, next);
     };
-    const chipNames = (slice) => (slice.match(/class="[^"]*glmpack-chip[^"]*"[^>]*data-row="([^"]*)"/g) || [])
-      .map((s) => /data-row="([^"]*)"/.exec(s)[1]);
-    /* The rendered name is ESCAPED (`_esc`), which is what a `data-row` attribute
-       carries — so the expected set is escaped the same way rather than compared
-       against the raw fixture strings. */
+    const rowNames = (slice) => (slice.match(/class="glmpack-item[^"]*" data-row="([^"]*)"/g) || [])
+      .map((s2) => /data-row="([^"]*)"/.exec(s2)[1]);
+    /* The rendered name is ESCAPED (`_esc`), which is what a `data-row`
+       attribute carries \u2014 so the expected set is escaped the same way. */
     const escAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const zoneRows = (z) => m.byZone[z].rows.map((r) => escAttr(r.name)).sort();
-    ['lid', 'belt', 'outside'].forEach((z) => {
-      const slice = clusterOf(packHtml, z);
-      ok(chipNames(slice).slice().sort().join('|') === zoneRows(z).join('|'),
-        'the ' + z + " zone's OWN items are drawn in its cluster, on the bag (" + chipNames(slice).length + ' chips)');
-      ok(new RegExp('data-att="' + z + '" data-edge="(up|down|left|right)"').test(slice),
-        'and its cluster states which way it hangs, so the direction is data and not a hand-placed block');
+    ['lid', 'belt', 'side', 'outside'].forEach((z) => {
+      const got = rowNames(bandOf(packHtml, z)).slice().sort();
+      ok(got.join('|') === zoneRows(z).join('|'),
+        'the ' + z + " zone's OWN rows are boxes in its band, inside the pack (" + got.length + ')');
     });
-    /* The two side anchors SPLIT the zone — a bottle is in EITHER pocket — so the
-       union of the two must be the zone's rows, with nothing drawn twice. */
-    const sideL = chipNames(clusterOf(packHtml, 'side', 0));
-    const sideR = chipNames(clusterOf(packHtml, 'side', 1));
-    ok(sideL.concat(sideR).sort().join('|') === zoneRows('side').join('|'),
-      'the two side pockets carry the side rows BETWEEN them (' + sideL.length + ' + ' + sideR.length + ')');
-    ok(sideL.every((n) => sideR.indexOf(n) === -1),
-      'and no side item is drawn in both pockets');
-    /* THE NUMBER IS THAT ANCHOR'S OWN LOAD, from the same bucket and formatter the
-       column used: a pocket states what is in IT, so the two add up to the zone
-       instead of both claiming all of it. */
-    const headSum = (z, half) => {
-      const head = new RegExp('data-zone="' + z + '"[^>]*>[\\s\\S]{0,220}?glmpack-att-sum[^"]*">([^<]*)<').exec(clusterOf(packHtml, z, half)) || [];
-      return head[1] || '';
-    };
-    ['lid', 'belt', 'outside'].forEach((z) => {
-      ok(headSum(z) === fmtStub(m.byZone[z].g) + ' \u00b7 ' + m.byZone[z].n,
-        'the `' + z + '` head prints that zone\'s own weight and count (' + headSum(z) + ')');
-    });
-    ok(headSum('side', 0) === fmtStub(m.byZone.side.rows[0].weightG) + ' \u00b7 1'
-      && headSum('side', 1) === '\u2014',
-      'each side pocket states ITS half, and the empty one says so without a note');
-    ok(clusterOf(packHtml, 'side', 1).indexOf('glmpack-att-note') === -1,
-      'a half-empty side pocket prints no "nothing here" note \u2014 the other pocket contradicts it');
-    /* EMPTY IS STATED, NOT BLANK, and WHY it is empty is the same distinction as
-       before: `belt` cannot be derived from a layer, so telling the reader
-       "nothing packed" would blame them for a zone the app never fills. The note
-       now rides the part itself. */
-    const bare = makeWorld({ items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true }], packed: { 'Kestrel 48': true }, dict: true });
-    const bm = bare.buildModel();
-    const bh = bare.bodyHtml(bm, Object.assign({}, base, { tab: 'pack' }));
-    ok((bh.match(/glmpack-att-sum[^"]*">\u2014</g) || []).length === 5,
-      'with nothing in them every anchor states the em dash rather than a bare 0 g (' + (bh.match(/glmpack-att-sum[^"]*">\u2014</g) || []).length + ')');
-    const keyTitle = (html, z) => (new RegExp('data-zone="' + z + '"[^>]*title="([^"]*)"').exec(html) || [])[1] || '';
-    ok(keyTitle(bh, 'belt').indexOf(T('attManual')) !== -1,
-      'and the belt says it is a MANUAL pocket, because no layer can land there (' + keyTitle(bh, 'belt') + ')');
-    ok(keyTitle(bh, 'lid').indexOf(T('attEmpty')) !== -1,
-      'while the lid \u2014 which the taxonomy CAN fill \u2014 says there is simply nothing in it');
-    ok(/<p class="glmpack-att-note">/.test(bh) && (bh.match(/glmpack-att-note/g) || []).length <= 4,
-      'and the empty note is printed at the part, once per empty zone');
-    /* A head is a real toggle, addressed by the SAME `data-zone` the filter
-       already understands, and it is in the ONE control list \u2014 so a tap on it
-       narrows the bag instead of doing nothing, and `aria-pressed` follows. */
-    ok(/data-zone="lid"[^>]*aria-pressed="false"/.test(packHtml),
-      'a zone head is a real pressed control, not a label');
-    ok(/THE_ZONE_CONTROLS/.test(SRC)
-      && /var THE_ZONE_CONTROLS = [^;]*glmpack-att-head\[data-zone\]/.test(SRC),
-      'and it is in the ONE zone-control list, so it filters AND announces');
-    ok((SRC.match(/THE_ZONE_CONTROLS/g) || []).length === 3,
-      'which is used by both readers and declared once');
-    /* `Inside` hides the whole outside \u2014 the shell, the wall and the zones with
-       their items \u2014 through the one `only-outside` rule the dialog already had. */
+    ok((packHtml.match(/data-zone-slack="/g) || []).length === 7,
+      'and each band draws the slack its straps close, inside the same silhouette');
+    /* EMITTED IN EVERY MODE; `Inside` is the mode they belong to and `Outside`
+       is the one that hides them \u2014 through the ONE `only-inside` rule the
+       dialog already owns, not a per-element switch. */
     const insideHtml = w.bodyHtml(m, Object.assign({}, base, { mode: 'inside', tab: 'pack' }));
-    ok(/class="glmpack-attfig only-outside" data-part="outside"/.test(insideHtml),
-      'the zones are `only-outside`, so `Inside` hides them with no extra rule');
+    const outsideHtml = w.bodyHtml(m, Object.assign({}, base, { mode: 'outside', tab: 'pack' }));
+    ok(bandCountOf(insideHtml) === 7 && bandCountOf(outsideHtml) === 7,
+      'the bands are emitted in every mode \u2014 visibility is the mode\'s decision, not the markup\'s');
+    ok(/\.glmpack\[data-mode="outside"\] \.only-inside\{display:none;\}/.test(SRC),
+      'and `.only-inside` is the ONE owner of "the outside view does not draw the section"');
     ok(/\.glmpack\[data-mode="inside"\] \.only-outside\{display:none;\}/.test(SRC),
-      'and that rule is the ONE owner of "inside means the outside is not drawn"');
-    ok(!/\.glmpack-attfig\{[^}]*position:absolute;left:/.test(SRC)
-      && !/\.glmpack-attfig\{[^}]*pointer-events:auto/.test(SRC),
-      'the layer itself takes no pointer events, so the space between two clusters cannot swallow a drag');
-    const bothHtml = w.bodyHtml(m, Object.assign({}, base, { mode: 'both', tab: 'pack' }));
-    ok(keyCount(bothHtml) === 5 && keyCount(insideHtml) === 5,
-      'the anchors are EMITTED in every mode \u2014 visibility is the mode\'s decision, not the markup\'s');
-    ok(chipNames(clusterOf(bothHtml, 'belt')).length === chipNames(clusterOf(packHtml, 'belt')).length,
-      'and their items are drawn in `Both` too, where the old column was the only place they existed');
+      'with its mirror for the shell the inside view drops');
 
-    console.log('  \u2713 the tabs and the bag: two counts, one name, and the four attachment zones on the figure');
+    console.log('  \u2713 the tabs and the bag: two counts, one name, and the seven compartments inside the bag');
   }
 
   /* ── 22. the PDF payload: the map, minus the interaction ──────────────────
@@ -3227,8 +3146,8 @@ const run = async () => {
     ok(/style="left:[\d.]+(px|%);top:[\d.]+(px|%);/.test(payload.html)
       && payload.html.indexOf('glmpack-item') !== -1,
       'the bag is the SAME renderer: items keep the inline geometry the scene computed');
-    ok(payload.html.indexOf('glmpack-att-head') !== -1,
-      'and the four attachment zones are on the page, not only in the dialog');
+    ok(payload.html.indexOf('data-zone-band="lid"') !== -1,
+      'and the four compartments are on the page, not only in the dialog');
 
     /* THE INTERACTION IS THE ONLY THING REMOVED. */
     ok(payload.css.indexOf('.glm-print .glmpack-hud') !== -1
