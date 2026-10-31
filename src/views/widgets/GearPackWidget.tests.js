@@ -1154,11 +1154,20 @@ async function runTests() {
     // (`_tripPlan` reads `wxCtx.tempLow/tempHigh` and nothing else), so a
     // sandbox with no live weather plans at the 18 °C DEFAULT no matter what
     // temps the fixture's draft carries — which is the hot band below.
+    // AMENDED (user request: "a few more elements that are ultralight … a more
+    // expensive and lighter version of some elements we have"): a mild day trip
+    // is no longer an agreement case, because Ultralight now has its own lighter
+    // shell to swap in — that IS the pair the user asked for. So the invariant
+    // asserted here is the one that cannot rot with the catalog: the delta's
+    // NUMBER and its NAMED rows are one statement (identical ⇔ zero drops,
+    // zero adds, zero grams), and a genuine agreement still renders NO line at
+    // all (the recommended-baseline case above).
     const mildDelta = sb_delta(6, 12, 'day');
-    t.assert(mildDelta && mildDelta.identical && mildDelta.dropped.length === 0 && mildDelta.added.length === 0,
-      'a day trip in mild weather says the modes agree');
-    t.assert(mildDelta.dwG === 0,
-      '…and the net saving it does not state is genuinely zero');
+    t.assert(mildDelta && typeof mildDelta.dwG === 'number',
+      'a mild day trip produces a comparable delta');
+    t.assert(!!mildDelta.identical === (mildDelta.dwG === 0
+        && (mildDelta.dropped || []).length === 0 && (mildDelta.added || []).length === 0),
+      'agreement and a zero delta are the same statement, never two');
 
     // The case the windbreaker CREATED: with no live weather this advisory plans
     // at the 18 °C DEFAULT band, where Recommended is offered the
@@ -5338,7 +5347,11 @@ async function runTests() {
       'the stated readings print one unit each (' + advSlice.slice(advSlice.indexOf('gp-wx-manual-triggers'), advSlice.indexOf('gp-wx-manual-triggers') + 120) + ')');
     t.assert(advSlice.indexOf('°C°C') === -1 && advSlice.indexOf('%%') === -1 && advSlice.indexOf('km/h km/h') === -1,
       'no chip doubles its unit');
-    t.assert(advSlice.indexOf('Gusts (--)') !== -1,
+    // "Wind", not "Gusts": `ctx.wind` is the payload's CURRENT WIND and has never
+    // carried a gust, so the old label named a reading this chip does not have
+    // (user report: the chip said "Gusts (6 km/h)" while the card beside it
+    // stated Wind 8 / Gusts 19).
+    t.assert(advSlice.indexOf('Wind (--)') !== -1,
       'a reading the payload does not state stays bare (no invented unit)');
     t.assert(advSlice.indexOf('Precip (0%)') !== -1 && advSlice.indexOf('DRY') !== -1,
       'precip prints its own % and keeps its state badge');
@@ -5428,7 +5441,7 @@ async function runTests() {
     t.assert(stormy.indexOf('wind 34 km/h → wind-blocking layer') !== -1,
       '...and the wind, in the same breath — the old `else if` chain could only name one');
     t.assert(stormy.indexOf('RAIN') !== -1 && stormy.indexOf('GUSTY') !== -1,
-      'and the rule chips below carry the matching Rain / Gusts verdicts');
+      'and the rule chips below carry the matching Rain / Wind verdicts');
     // A real ordering check: 'rain' must actually be PRESENT and must come
     // first. Asserting a bare '<' over two indexOf results would pass on -1 < n,
     // which is a vacuous assertion the moment the copy changes.

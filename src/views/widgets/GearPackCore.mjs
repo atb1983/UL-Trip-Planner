@@ -6257,7 +6257,13 @@ function _scanTripTemps(dayArr, draft) {
           : (chipSun ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature')) + '</span></div>'
       + '</div>'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Gusts (' + windVal + ')</span><span class="card-badge ' + (chipWind ? 'amber' : 'green') + '">' + (chipWind ? 'GUSTY' : 'CALM') + '</span></div>'
+        // "Wind", not "Gusts" (user report: this chip said "Gusts (6 km/h)"
+        // while the card beside it stated Wind 8 / Gusts 19). `windVal` is
+        // `ctx.wind`, which `_getWeather` fills from the payload's CURRENT WIND —
+        // it has never carried a gust, so the old label named a reading this
+        // chip does not have. The gust figure stays on the Conditions card,
+        // where the provider actually states it.
+        + '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Wind (' + windVal + ')</span><span class="card-badge ' + (chipWind ? 'amber' : 'green') + '">' + (chipWind ? 'GUSTY' : 'CALM') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (chipWind ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>'
       + '</div>'
       + '<div class="wx-rule-chip">'

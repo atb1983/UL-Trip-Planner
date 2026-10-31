@@ -264,12 +264,18 @@ globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks, canv
 
   var gearOn = (typeof tdIsPluginEnabled === 'function') && tdIsPluginEnabled('gearManager');
   var packed = gearOn ? _tdTriggersPackedCount() : 0;
-  out.push({
-    icon: '🎒',
-    label: gearOn
-      ? tdI18nFmt('designer.triggers.gearOn', 'Gear pack on · {n} items', { n: packed })
-      : tdI18nText('designer.triggers.gearOff', 'Gear pack off'),
-  });
+  // USER REQUEST: hide "Gear pack on · 0 items" from this strip. An EMPTY pack is
+  // not a fact about the trip — it is the absence of one — so the row only says
+  // something once there is something to say. `Gear pack off` still renders: that
+  // is a toggle the user deliberately set, which the strip has to report.
+  if (!gearOn || packed > 0) {
+    out.push({
+      icon: '🎒',
+      label: gearOn
+        ? tdI18nFmt('designer.triggers.gearOn', 'Gear pack on · {n} items', { n: packed })
+        : tdI18nText('designer.triggers.gearOff', 'Gear pack off'),
+    });
+  }
   var journalOn = (typeof tdIsPluginEnabled === 'function') && tdIsPluginEnabled('journal');
   out.push({
     icon: '📓',
