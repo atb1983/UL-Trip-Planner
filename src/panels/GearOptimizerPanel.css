@@ -196,6 +196,16 @@
   font-size: 11px; font-weight: 700; letter-spacing: 0.1px;
   border: 1px solid rgba(34,211,238,0.42); background: var(--gop-cyan-soft); color: var(--accent, #22d3ee);
 }
+/* The hero strategy chip is a CONTROL now (tap to rotate strategies): reset the
+   button chrome the browser adds, keep the chip's look, and give it a visible
+   focus ring. Compact 30px is a documented desktop exception — the hero strip is
+   pointer-dense, and the same switch is a full-size button in the ⋯ popover. */
+button.gop-hero-strategy {
+  font-family: inherit; cursor: pointer; min-height: 30px; padding: 6px 12px;
+  transition: filter 0.15s ease, border-color 0.15s ease;
+}
+button.gop-hero-strategy:hover { filter: brightness(1.14); }
+button.gop-hero-strategy:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .gop-hero-strategy--recommended { border-color: rgba(167,139,250,0.48); background: rgba(167,139,250,0.14); color: #c4b5fd; }
 .gop-hero-strategy--ultralight { border-color: rgba(52,211,153,0.48); background: rgba(52,211,153,0.14); color: #6ee7b7; }
 .gop-hero-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 36px; }
@@ -1344,6 +1354,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .sim-readiness-summary-btn:hover { color: var(--accent, #22d3ee); }
 .sim-readiness-summary-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
 .sim-readiness-summary-hint { font-size: 10px; line-height: 1.4; color: var(--text-secondary, #94a3b8); }
+/* The digest's denominator, stated beside its number (the simulator's dial is a
+   different scope: one band, one activity). */
+.gop-cond-scope { font-style: normal; font-weight: 600; font-size: 9.5px; color: var(--text-tertiary, #64748b); }
 /* WHY the scenario asks for more than the temperature does. Sits UNDER the
    coverage verdict, because it qualifies it: a kit can be 100% covered and
    still carry a shell the temperature never asked for. Renders ONLY when the

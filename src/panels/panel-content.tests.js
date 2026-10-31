@@ -15807,12 +15807,12 @@ async function runTests() {
           { name: 'Any Base', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'any', bestForActivity: 'any', weight: 50 },
         ],
       }));
-      const notice = mount(win).querySelector('.gop-ultralight-savings');
-      const noticeText = notice && collectTextForTest(notice);
-      t.assert(notice !== null && noticeText.indexOf('Weight comparison') !== -1
-        && (noticeText.indexOf('Weight saved vs Recommended') !== -1
-          || noticeText.indexOf('Ultralight is') !== -1),
-        'the Ultralight comparison remains visible when Live Simulator is off');
+      // With the live simulator off there is no scenario to compare (user
+      // request: the comparison "should show only if the live simulator is
+      // showing") — the strip is ABSENT rather than a claim about a trip that is
+      // not on screen.
+      t.assert(mount(win).querySelector('.gop-ultralight-savings') === null,
+        'the Ultralight comparison is absent while the Live Simulator is off');
     }
     {
       const equalItems = [
@@ -15870,13 +15870,25 @@ async function runTests() {
       }));
       const liveSlot = mount(liveWin);
       const liveGauge = liveSlot.querySelector('#radial-gauge-val');
-      t.assert(liveGauge !== null && liveGauge.textContent === '100%',
-        'the readiness score is based on the live simulator temperature and activity');
+      const livePct = liveGauge ? parseInt(liveGauge.textContent, 10) : NaN;
+      // A clothing-complete closet is NOT full readiness any more: the score
+      // counts every category the trip plans (the audit finding). What this
+      // case pins is the OTHER claim — the band/activity scope — so the scope is
+      // asserted through the details below.
+      t.assert(liveGauge !== null && livePct > 0 && livePct < 100,
+        'a clothing-only pack scores below 100% while the trip\u2019s other categories are empty (got '
+          + (liveGauge && liveGauge.textContent) + ')');
       liveSlot.querySelector('#btn-score-details').dispatchEvent(evt('click', { target: liveSlot.querySelector('#btn-score-details') }));
       const liveModal = liveSlot.querySelector('#gop-score-details-modal');
-      t.assert(liveModal.querySelector('.gop-score-complete') !== null
-        && liveModal.querySelector('.gop-score-detail-row') === null,
-        'the score details do not report missing clothing for unrelated temperatures');
+      const liveRows = [...liveModal.querySelectorAll('.gop-score-detail-row')];
+      t.assert(liveRows.length > 0,
+        'the details name what is missing instead of claiming completion');
+      const liveConditions = new Set(liveRows.map((row) => {
+        const head = row.querySelector('.gop-score-detail-condition');
+        return head ? String(head.textContent || '') : '';
+      }));
+      t.assert(liveConditions.size === 1,
+        'every detail row describes the ONE live simulator band/activity, never unrelated temperatures');
 
       // A same-temperature closet item that is reusable for the selected
       // activity is shown as a `reuse` chip in the matrix. It must count
@@ -15898,8 +15910,19 @@ async function runTests() {
       }));
       const reuseSlot = mount(reuseWin);
       const reuseGauge = reuseSlot.querySelector('#radial-gauge-val');
-      t.assert(reuseGauge !== null && reuseGauge.textContent === '100%',
-        'a visible recommended reuse chip counts toward the live readiness score');
+      // Comparative on purpose: a bare 100% is no longer reachable from a
+      // clothing-only closet (the score counts every category the trip plans).
+      // The claim under test is that a VISIBLE reuse chip counts, so removing
+      // the reused item must move the score DOWN.
+      const withoutReuseWin = loadPanel('GearOptimizerPanel.mjs', base({
+        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '5', 'td_gop_act': 'cycling' }),
+        cachedGearItems: reusableCyclingItems.filter((it) => it.name !== 'Buff / Neck Gaiter'),
+      }));
+      const withoutReuseGauge = mount(withoutReuseWin).querySelector('#radial-gauge-val');
+      const pctOfGauge = (el) => (el && el.textContent ? parseInt(el.textContent, 10) : NaN);
+      t.assert(reuseGauge !== null && pctOfGauge(reuseGauge) > pctOfGauge(withoutReuseGauge),
+        'a visible recommended reuse chip counts toward the live readiness score ('
+          + pctOfGauge(reuseGauge) + '% vs ' + pctOfGauge(withoutReuseGauge) + '% without it)');
       const reuseHeaderCounts = (reuseSlot.innerHTML.match(/<th[^>]*>.*?<span class="gop-col-count">(\d+)<\/span><\/th>/g) || [])
         .map((header) => Number((header.match(/gop-col-count">(\d+)/) || [])[1]));
       t.assert(reuseHeaderCounts.length === 8 && reuseHeaderCounts.every((count) => count === 1),
@@ -15914,8 +15937,8 @@ async function runTests() {
         'Pack Summary carries the live recommended reuse item');
       reuseSlot.querySelector('#btn-score-details').dispatchEvent(evt('click', { target: reuseSlot.querySelector('#btn-score-details') }));
       const reuseModal = reuseSlot.querySelector('#gop-score-details-modal');
-      t.assert(reuseModal.querySelector('.gop-score-complete') !== null
-        && reuseModal.querySelector('.gop-score-detail-row') === null,
+      t.assert(reuseModal !== null
+        && collectTextForTest(reuseModal).indexOf('Accessories') === -1,
         'the score details do not report a reusable Accessories layer as missing');
     }
 
@@ -16004,8 +16027,11 @@ async function runTests() {
       }));
       const ulSnowSlot = mount(ulSnowWin);
       const ulGauge = ulSnowSlot.querySelector('#radial-gauge-val');
-      t.assert(ulGauge !== null && ulGauge.textContent === '100%',
+      t.assert(ulGauge !== null && parseInt(ulGauge.textContent, 10) > 0,
         'Ultralight still counts its visible reuse chip toward coverage');
+      ulSnowSlot.querySelector('#btn-score-details').dispatchEvent(evt('click', { target: ulSnowSlot.querySelector('#btn-score-details') }));
+      t.assert(collectTextForTest(ulSnowSlot.querySelector('#gop-score-details-modal')).indexOf('Shell') === -1,
+        'the Ultralight details do not name the reused shell as missing');
     }
 
     // 1d. RECOMMENDED REUSE — same activity, off-band. The mode now answers
@@ -16067,11 +16093,13 @@ async function runTests() {
       const pct = (el) => (el && el.textContent ? parseInt(el.textContent, 10) : NaN);
       t.assert(onBandCell.indexOf('gop-chip-reuse') === -1,
         'the on-band shell is a direct hit, not a reuse');
-      t.assert(pct(onBandGauge) === 100,
-        'a fully on-band closet scores 100% (got ' + (onBandGauge && onBandGauge.textContent) + ')');
-      t.assert(pct(coldGauge) < 100,
-        'reuse earns partial credit, so the same pack cannot also read 100% / Dialed (got '
-          + (coldGauge && coldGauge.textContent) + ' vs ' + (onBandGauge && onBandGauge.textContent) + ')');
+      // Absolute 100% is no longer reachable from a clothing-only closet: the
+      // score counts every category the trip plans. The claim here is the REUSE
+      // penalty, so it is pinned comparatively — the on-band pack must outscore
+      // the same pack meeting that layer by reuse.
+      t.assert(pct(onBandGauge) > pct(coldGauge),
+        'a direct hit outscores the same layer met by reuse (got '
+          + (onBandGauge && onBandGauge.textContent) + ' vs ' + (coldGauge && coldGauge.textContent) + ')');
       t.assert(coldReuse.html.indexOf('by reuse') !== -1,
         'the row badge tooltip says how many layers are met by reuse');
 

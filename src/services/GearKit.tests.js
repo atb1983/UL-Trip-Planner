@@ -401,11 +401,21 @@ function run() {
     range15_18: 'Summer Quilt',
     gt18: 'Summer Quilt'
   };
+  // The BUDGET rows sit beside the ultralight one (user request: "lets have a
+  // normal sleeping bag and the ultra light version"). The invariant that
+  // matters is that ONE row is the band ANSWER — `LAYER_SELECTION_POLICY` admits
+  // one pick per layer — so the pin is the first (ranked) row plus an allowlist
+  // for the standard-weight alternatives, not "one row in the whole catalog".
+  const BUDGET_SLEEP_BAGS = ['Synthetic Sleeping Bag', 'Synthetic Quilt'];
   for (const band of k.TEMPS.map((t) => t.key)) {
     const bags = k.suggestFor('Sleep', band, 'any', 'recommended', 'overnight')
       .filter((s) => s.layer === 'bag').map((s) => s.name);
-    assert.equal(JSON.stringify(bags), JSON.stringify([SLEEP_BAG_BY_BAND[band]]),
-      `${band} sleep bag is the expected one, and only one (got ${JSON.stringify(bags)})`);
+    assert.equal(bags[0], SLEEP_BAG_BY_BAND[band],
+      `${band} sleep bag is the expected band answer, ranked first (got ${JSON.stringify(bags)})`);
+    for (const extra of bags.slice(1)) {
+      assert.ok(BUDGET_SLEEP_BAGS.indexOf(extra) !== -1,
+        `${band}: ${extra} is a documented budget alternative, not a second band answer`);
+    }
   }
   // The weights must keep descending with the warmth, or the ladder is decorative.
   const bagWeight = (name) => parseInt(String(
