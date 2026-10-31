@@ -103,6 +103,23 @@ const CONNECT_HOSTS = [
   'https://www.google.com',
   'https://www.gstatic.com',
   'https://www.openstreetmap.org',
+  // ── Raster basemaps ──
+  // These are here for the SERVICE WORKER as much as for the page. /sw.js is
+  // served WITH this policy, and a service worker inherits the CSP of its own
+  // script response — so `connect-src` governs the widget's tile fetch, not the
+  // page's `img-src`. Missing hosts produced no warning at all: the worker's
+  // `fetch` threw, its handler fell through to a cache miss, and every tile
+  // came back as "504 Offline (tile not cached)" on a machine that was online
+  // (user report).
+  //
+  // `{s}` basemaps expand to a/b/c.tile…, hence the leading wildcard. Keep this
+  // list in step with TILE_HOST_PATTERNS in js/offline-cache.mjs, which is what
+  // the worker is allowed to CACHE — this is what it is allowed to FETCH.
+  'https://*.tile.openstreetmap.org',
+  'https://*.tile.opentopomap.org',
+  'https://server.arcgisonline.com',
+  'https://openmeteo.s3.amazonaws.com',
+  'https://*.tilecache.rainviewer.com',
 ];
 
 // Scripts loaded cross-origin. Google's script hosts, Mapbox's API and the
