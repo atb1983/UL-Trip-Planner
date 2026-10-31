@@ -3401,6 +3401,16 @@ function _scanTripTemps(dayArr, draft) {
           out[nm] = { name: nm, cat: k, wt: _parseGrams(s.wt), layer: s.layer || '' };
         }
       }
+      // NOT deduped by layer here, deliberately. The obvious fix for "the
+      // Ultralight trade lists UL Softshell AND UL Rain Shell, two shells for
+      // one layer" is a per-layer filter in this projection — and it was tried
+      // and reverted: the same projection carries the mode GATE's own answer, so
+      // collapsing a layer here also erased the windbreaker a hot day's
+      // Recommended list declines, and the delta stopped naming it
+      // (`GearAdviceWidget` + `GearPackWidget` delta groups both caught it).
+      // Two rows for one layer is a CATALOG question — which entry owns the
+      // shell role at a given band and forecast — so it belongs in
+      // `GearKit.suggestFor`, not in a diff that also answers mode gating.
       return out;
     };
     var a = picksOf(planRec);
