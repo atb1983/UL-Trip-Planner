@@ -1546,6 +1546,36 @@ var AT_HERO_TEMPLATE = `
            dialog opens and mounts them in the shared modal. -->
     </div>
 
+    <!-- THE TWO DOORS OUT OF A LOGGED TRIP (user decision: a finished trip is
+         read-only by default — the journal, the dead-weight audit and the meal
+         log ARE the record — but freezing it with no way back is the wrong end
+         of that rule). Not an editable summary: the summary is the record, and
+         making it editable would hide the correction inside the one view where
+         the user cannot tell what changed. Instead two explicit, labelled
+         actions, each stamped on the record it touches:
+           📝 Add a note      — append-only, timestamped, no arithmetic moves
+           🔓 Reopen pack audit — deliberate unlock of the used/unused answers
+         Both doors write through js/trip-record-edit.mjs and re-render here;
+         the stamp below says when the record was last changed after the trip. -->
+    <div class="at-wrap-record" id="at-wrap-record" hidden>
+      <div class="at-wrap-record-head">
+        <span class="at-wrap-record-ico" aria-hidden="true">🔒</span>
+        <div class="at-wrap-record-txt">
+          <span class="at-wrap-record-title" data-i18n="wrapHub.record.title">This trip is logged</span>
+          <span class="at-wrap-record-sub" data-i18n="wrapHub.record.sub">The summary, journal and stats are the record. Add a note, or reopen the pack audit if you missed it.</span>
+        </div>
+      </div>
+      <div class="at-wrap-record-actions">
+        <button type="button" class="at-wrap-record-btn" id="at-wrap-record-note">
+          <span aria-hidden="true">📝</span> <span data-i18n="wrapHub.record.noteCta">Add a note</span>
+        </button>
+        <button type="button" class="at-wrap-record-btn" id="at-wrap-record-reopen">
+          <span aria-hidden="true">🔓</span> <span data-i18n="wrapHub.record.reopenCta">Reopen pack audit</span>
+        </button>
+        <span class="at-wrap-record-stamp" id="at-wrap-record-stamp" hidden></span>
+      </div>
+    </div>
+
     <!-- Bottom Wrap Hub Footer (user request: the duplicate "View Full
          Summary" secondary CTA is removed — every wrap card + the
          per-card actions already open their detail surface, and the
@@ -10040,6 +10070,11 @@ function atHydrateWrapHub(canvas) {
     var pct = Math.round((readyCount / totalCount) * 100);
     progressBar.setAttribute('aria-valuenow', String(pct));
   }
+
+  // The record doors last: they describe the RECORD this hub belongs to, so
+  // they are hydrated from the same newest-archived entry every card above
+  // reads, and they are hidden when no record exists to edit.
+  atHydrateWrapRecord(canvas);
 }
 
 function atWireWrapHub(canvas) {
@@ -10166,6 +10201,37 @@ function atWireWrapHub(canvas) {
     } catch (_) {}
     try {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
+    } catch (_) {}
+  });
+
+  // THE TWO DOORS out of a logged trip (user decision). Both resolve the
+  // record themselves — the hub mounts before any card is pressed, and the
+  // newest archived entry is the trip this wrap-up is about — and both
+  // re-hydrate the hub on save so the card counts and the "edited after the
+  // trip" stamp move with the edit.
+  wireAction('#at-wrap-record-note', function () {
+    try {
+      var rec = atCurrentRecordEntry();
+      if (!rec) return;
+      if (!atOpenPostTripNoteDialog(rec, function () { atHydrateWrapHub(canvas); })) {
+        // No modal surface: say so rather than swallowing the press.
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('\uD83D\uDCDD ' + _atT('wrapHub.record.noteTitle', 'Add a note to this trip'),
+            _atT('wrapHub.record.noteUnavailable', 'The note dialog is not available right now.'));
+        }
+      }
+    } catch (_) {}
+  });
+  wireAction('#at-wrap-record-reopen', function () {
+    try {
+      var rec = atCurrentRecordEntry();
+      if (!rec) return;
+      if (!atReopenArchivedPackAudit(rec, function () { atHydrateWrapHub(canvas); })) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('\uD83D\uDD13 ' + _atT('wrapHub.record.reopenTitle', 'Reopen this trip’s pack audit?'),
+            _atT('wrapHub.record.reopenUnavailable', 'There is no pack record to reopen for this trip.'));
+        }
+      }
     } catch (_) {}
   });
 
@@ -15920,6 +15986,268 @@ function atComposeArchiveEntry(draftOrEntry, result) {
   } catch (_) { /* archival is best-effort — never block completion */ }
 }
 
+// ── The two doors out of a LOGGED trip (js/trip-record-edit.mjs) ───────────
+//
+// Everything above FREEZES a finished trip: atArchiveCompletedTrip writes the
+// record, then the live stores move on to the next trip. That default is right
+// — the journal, the dead-weight audit and the meal log ARE the record. But a
+// record you cannot add the one sentence you remembered on the drive home to
+// is a record the user stops trusting with the ones that matter, so a logged
+// trip keeps exactly two doors, both explicit and both stamped.
+//
+// The RULES live in js/trip-record-edit.mjs (what may change, what may not —
+// score / stats / journal / meal log never move, a note is append-only, an
+// audit never invents a row). These helpers are the storage seam and the two
+// dialogs; the wrap hub is only the surface.
+
+function atRecordEditModule() {
+  try {
+    var M = (typeof window !== 'undefined') ? window.TripRecordEdit : null;
+    return (M && typeof M.appendNote === 'function' && typeof M.setUnused === 'function') ? M : null;
+  } catch (_) { return null; }
+}
+
+/** The archived entry this view is about: the newest one — the trip the
+ *  wrap-up is showing (atArchiveCompletedTrip unshifts it at finish). */
+function atCurrentRecordEntry() {
+  try { return atReadLatestArchivedTrip(); } catch (_) { return null; }
+}
+
+/** Write an edited entry back over the one it came from, in BOTH history
+ *  stores atArchiveCompletedTrip wrote — the journal panel reads
+ *  `mission_history_logs`, the shell history widgets read
+ *  `trip_dialed_pastLogs_cache`, and an edit that reached only one of them
+ *  would show a corrected record in one surface and the old one in the other.
+ *
+ *  Identity is the record's own `timestamp`, set once at compose. Replacing IN
+ *  PLACE — never unshifting — is the point: the trip keeps its position in
+ *  history and cannot appear twice. When no entry matches, nothing is written;
+ *  a blind append would duplicate the trip, which is worse than a failed edit.
+ *  Returns how many stores were updated, so the caller can refuse to claim a
+ *  save that did not land. */
+function atUpdateArchivedTrip(next, prev) {
+  if (!next || typeof next !== 'object') return 0;
+  var key = (next.timestamp != null) ? next.timestamp
+    : ((prev && prev.timestamp != null) ? prev.timestamp : null);
+  var before = (prev && typeof prev === 'object') ? JSON.stringify(prev) : null;
+  function swap(list) {
+    if (!Array.isArray(list)) return false;
+    for (var i = 0; i < list.length; i++) {
+      var cur = list[i];
+      if (!cur || typeof cur !== 'object') continue;
+      if (key != null && cur.timestamp === key) { list[i] = next; return true; }
+      // A record written before the composer stamped its identity still matches
+      // by content, so an old trip can be corrected instead of locked forever.
+      if (key == null && before && JSON.stringify(cur) === before) { list[i] = next; return true; }
+    }
+    return false;
+  }
+  var wrote = 0;
+  var keys = ['mission_history_logs', 'trip_dialed_pastLogs_cache'];
+  for (var ki = 0; ki < keys.length; ki++) {
+    try {
+      var ls = window.localStorage;
+      if (!ls) continue;
+      var raw = ls.getItem(keys[ki]);
+      if (!raw) continue;
+      var list = JSON.parse(raw);
+      if (!swap(list)) continue;
+      ls.setItem(keys[ki], JSON.stringify(list));
+      wrote++;
+    } catch (_) { /* malformed store — leave it alone rather than rebuild it */ }
+  }
+  return wrote;
+}
+
+/** "Add a note" — append-only, timestamped, added AFTER the trip. It never
+ *  joins the journal's day entries, so no count derived from them moves (see
+ *  the module header for why that matters). */
+function atOpenPostTripNoteDialog(entry, onSaved) {
+  var M = atRecordEditModule();
+  var rec = entry || atCurrentRecordEntry();
+  if (!M || !rec) return false;
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+
+  var body = '<div class="at-record-dialog">' +
+    '<p class="at-record-lead">' +
+      atFinishEsc(_atT('wrapHub.record.noteLead', 'Written after the trip, so it is added as a separate, timestamped note — your day-by-day log, the score and the stats stay exactly as recorded.')) +
+    '</p>' +
+    '<label class="at-record-lbl" for="at-record-note-input">' +
+      atFinishEsc(_atT('wrapHub.record.noteLabel', 'Your note')) + '</label>' +
+    '<textarea id="at-record-note-input" class="at-record-input" rows="4" maxlength="' + M.MAX_NOTE_CHARS + '"' +
+      ' placeholder="' +
+        atFinishEsc(_atT('wrapHub.record.notePlaceholder', 'The thing you remembered on the drive home…')) + '"></textarea>' +
+    '<p class="at-record-err" id="at-record-note-err" role="alert" hidden></p>' +
+    '<div class="at-record-foot">' +
+      '<button type="button" class="at-record-btn is-ghost" id="at-record-note-cancel">' +
+        atFinishEsc(_atT('wrapHub.record.cancel', 'Cancel')) + '</button>' +
+      '<button type="button" class="at-record-btn is-primary" id="at-record-note-save">' +
+        atFinishEsc(_atT('wrapHub.record.noteSave', 'Save note')) + '</button>' +
+    '</div>' +
+    '</div>';
+
+  var overlay = window.globalShowSharedModal({
+    id: 'at-record-note',
+    icon: '\uD83D\uDCDD',
+    title: _atT('wrapHub.record.noteTitle', 'Add a note to this trip'),
+    bodyHtml: body
+  });
+  if (!overlay || typeof overlay.querySelector !== 'function') return false;
+
+  var input = overlay.querySelector('#at-record-note-input');
+  var err = overlay.querySelector('#at-record-note-err');
+  var saveBtn = overlay.querySelector('#at-record-note-save');
+  var cancelBtn = overlay.querySelector('#at-record-note-cancel');
+  var saving = false;
+
+  function close() {
+    try {
+      if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-record-note');
+    } catch (_) { /* already gone */ }
+  }
+  function fail(msg) {
+    if (!err) return;
+    err.textContent = String(msg || '');
+    err.removeAttribute('hidden');
+  }
+  function submit() {
+    if (saving) return;
+    var body2 = input ? String(input.value || '') : '';
+    var res = null;
+    try { res = M.appendNote(rec, body2); } catch (_) { res = null; }
+    if (!res) {
+      // Both refusals are said out loud: an empty body, or a trip already at
+      // the note cap. Never a silent no-op on a Save button.
+      fail(M.notes(rec).length >= M.MAX_NOTES
+        ? _atT('wrapHub.record.noteFull', 'This trip already has the maximum number of notes — nothing was added.')
+        : _atT('wrapHub.record.noteEmpty', 'Write something first — an empty note is not saved.'));
+      return;
+    }
+    var wrote = atUpdateArchivedTrip(res.entry, rec);
+    if (!wrote) {
+      fail(_atT('wrapHub.record.saveFailed', 'This trip could not be saved — its record was not found. Nothing was changed.'));
+      return;
+    }
+    saving = true;
+    close();
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('\uD83D\uDCDD ' + _atT('wrapHub.record.noteSavedTitle', 'Note added'),
+          _atT('wrapHub.record.noteSaved', 'Saved to this trip’s record and marked as written after the trip.'));
+      }
+    } catch (_) {}
+    if (typeof onSaved === 'function') { try { onSaved(res.entry); } catch (_) {} }
+  }
+
+  if (saveBtn) saveBtn.addEventListener('click', submit);
+  if (cancelBtn) cancelBtn.addEventListener('click', close);
+  if (input) {
+    input.addEventListener('keydown', function (ev) {
+      // ⌘/Ctrl+Enter saves — a note is written in one breath and should not
+      // require reaching for the mouse inside a dialog.
+      if (ev && ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) {
+        ev.preventDefault();
+        submit();
+      }
+    });
+    try { input.focus(); } catch (_) {}
+  }
+  return true;
+}
+
+/** "Reopen pack audit" — the deliberate door. It states what it unlocks and
+ *  what it cannot touch BEFORE unlocking, because the price of the unlock is
+ *  that the record is then stamped edited after the trip. */
+function atReopenArchivedPackAudit(entry, onSaved) {
+  var rec = entry || atCurrentRecordEntry();
+  if (!rec) return false;
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  if (!atArchivedTripReview(rec)) return false;
+
+  function line(txt) { return '<li>' + atFinishEsc(txt) + '</li>'; }
+  var body = '<div class="at-record-dialog">' +
+    '<p class="at-record-lead">' +
+      atFinishEsc(_atT('wrapHub.record.reopenLead', 'Reopening makes the used / never-used answer editable for the items this trip carried, so the dead-weight total reflects what you know now.')) +
+    '</p>' +
+    '<ul class="at-record-list">' +
+      line(_atT('wrapHub.record.reopenOk', 'The pack’s verdicts become editable.')) +
+      line(_atT('wrapHub.record.reopenStamp', 'Every change stamps this trip as “edited after the trip”, and the wrap-up shows it.')) +
+      line(_atT('wrapHub.record.reopenNoTouch', 'The score, the trip stats, the journal and the meal log stay exactly as recorded.')) +
+    '</ul>' +
+    '<div class="at-record-foot">' +
+      '<button type="button" class="at-record-btn is-ghost" id="at-record-reopen-cancel">' +
+        atFinishEsc(_atT('wrapHub.record.cancel', 'Cancel')) + '</button>' +
+      '<button type="button" class="at-record-btn is-primary" id="at-record-reopen-go">' +
+        atFinishEsc(_atT('wrapHub.record.reopenGo', 'Reopen audit')) + '</button>' +
+    '</div>' +
+    '</div>';
+
+  var overlay = window.globalShowSharedModal({
+    id: 'at-record-reopen',
+    icon: '\uD83D\uDD13',
+    title: _atT('wrapHub.record.reopenTitle', 'Reopen this trip’s pack audit?'),
+    bodyHtml: body
+  });
+  if (!overlay || typeof overlay.querySelector !== 'function') return false;
+
+  var cancelBtn = overlay.querySelector('#at-record-reopen-cancel');
+  var goBtn = overlay.querySelector('#at-record-reopen-go');
+  if (cancelBtn) cancelBtn.addEventListener('click', function () {
+    try {
+      if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-record-reopen');
+    } catch (_) { /* already gone */ }
+  });
+  if (goBtn) goBtn.addEventListener('click', function () {
+    try {
+      if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-record-reopen');
+    } catch (_) { /* already gone */ }
+    atShowArchivedPackReview(rec, { editable: true, onSaved: onSaved });
+  });
+  return true;
+}
+
+/** The wrap hub's record doors. Shown only when there IS a record to edit — a
+ *  trip finished before the archive wrote a review snapshot has nothing to
+ *  stamp, so the doors stay hidden rather than offering a dead action. */
+function atHydrateWrapRecord(canvas) {
+  var hub = (canvas && typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-wrap-hub') : null;
+  var wrap = hub ? hub.querySelector('#at-wrap-record') : null;
+  if (!wrap) return;
+  var M = atRecordEditModule();
+  var rec = M ? atCurrentRecordEntry() : null;
+  if (!M || !rec || !atArchivedTripReview(rec)) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  var stamp = wrap.querySelector('#at-wrap-record-stamp');
+  if (!stamp) return;
+  var at = M.editedAt(rec);
+  var notes = M.notes(rec);
+  if (!at) {
+    stamp.textContent = '';
+    stamp.setAttribute('hidden', '');
+    return;
+  }
+  var when = '';
+  try {
+    when = new Date(at).toLocaleString(undefined,
+      { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  } catch (_) { when = ''; }
+  // One line, three facts: it was edited, how many notes were added after the
+  // fact, and when the last change landed. A number that changed must never be
+  // silently different from what the user saw on the hill.
+  var bits = [_atT('wrapHub.record.edited', 'Edited after the trip')];
+  if (notes.length) {
+    bits.push(notes.length + ' ' + (notes.length === 1
+      ? _atT('wrapHub.record.oneNote', 'note added')
+      : _atT('wrapHub.record.notesAdded', 'notes added')));
+  }
+  if (when) bits.push(when);
+  stamp.textContent = '\u270E ' + bits.join(' \u00b7 ');
+  stamp.removeAttribute('hidden');
+}
+
 // Remove every persisted key that makes up an in-flight trip (see
 // AT_ACTIVE_TRIP_KEYS) and null the module + window trip state. Optional
 // `keepConfirmState` preserves the confirm-state marker (used by finish so
@@ -16821,10 +17149,25 @@ function atBuildTripReviewSnapshot() {
  *  own category order, each with its weight and whether it was ever used, plus
  *  the category's dead weight. Toggles are deliberately absent — the trip is
  *  logged, so "mark unused" here would edit history rather than a pack. */
-function atShowArchivedPackReview(entry) {
+/** `opts.editable` is the REOPENED audit (user decision: a logged trip stays
+ *  read-only until the user deliberately unlocks the pack). Editable mode is
+ *  the same renderer, with each row's verdict turned into a toggle — one view,
+ *  so the totals and the stamp can never disagree with the rows they describe.
+ *  Every toggle writes through js/trip-record-edit.mjs and re-renders this
+ *  modal on the edited record. */
+function atShowArchivedPackReview(entry, opts) {
+  var options = (opts && typeof opts === 'object') ? opts : {};
   var review = atArchivedTripReview(entry);
   if (!review || !Array.isArray(review.gear) || !review.gear.length) return false;
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var M = atRecordEditModule();
+  // The entry the audit is ABOUT: the one handed in, else the newest archived
+  // trip — the same fallback atArchivedTripReview uses, so the rows and the
+  // document they are written back to are always the same record.
+  var rec = entry || atCurrentRecordEntry();
+  // Editable without the module (or without the entry to write back to) would
+  // paint toggles that cannot save — fail closed to the read-only review.
+  var editable = options.editable === true && !!M && !!rec;
   var order = atGearCategoryOrder();
   var byCat = {};
   for (var i = 0; i < review.gear.length; i++) {
@@ -16890,9 +17233,24 @@ function atShowArchivedPackReview(entry) {
         (it.worn
           ? '<span class="at-dw-audit-tag is-worn">\uD83D\uDC55 ' + _atT('wrapHub.gear.packWorn', 'Worn') + '</span>'
           : '') +
-        (it.unused
-          ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
-          : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>') +
+        // The verdict is the row's last word and pins right. In the REOPENED
+        // audit it is a toggle, because that is the one thing the unlock
+        // exists for — and it stays the last word after the toggle too.
+        (editable
+          ? '<button type="button" class="at-dw-audit-toggle' +
+              (it.unused ? ' is-bad' : ' is-ok') + '"' +
+              ' data-at-pack-toggle="' + atFinishEsc(it.name) + '"' +
+              ' data-at-pack-unused="' + (it.unused ? '1' : '0') + '"' +
+              ' aria-pressed="' + (it.unused ? 'true' : 'false') + '"' +
+              ' title="' +
+                atFinishEsc(_atT('wrapHub.record.toggleTitle', 'Change the answer: used \u2194 never used')) + '">' +
+              (it.unused
+                ? '\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused')
+                : '\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used')) +
+            '</button>'
+          : (it.unused
+            ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
+            : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>')) +
         '</li>';
     }
   }
@@ -16907,16 +17265,55 @@ function atShowArchivedPackReview(entry) {
       (unusedG > 0 ? ' \u00b7 <b>' + atFinishEsc(atDwWeightLabel(unusedG / 1000)) + '</b>' : '') +
     '</p>' +
     '<p class="at-dw-audit-note">' +
-      _atT('wrapHub.gear.packNote', 'Recorded when you finished this trip — the pack is closed, so this is the review, not a re-pack.') +
+      (editable
+        // The unlocked audit says what it is: the answers are editable NOW,
+        // every change is stamped, and nothing else in the record moves.
+        ? atFinishEsc(_atT('wrapHub.record.auditOpenNote', 'Reopened — tap a verdict to change it. Every change is stamped as edited after the trip; the score, journal, meals and stats are not touched.'))
+        : _atT('wrapHub.gear.packNote', 'Recorded when you finished this trip — the pack is closed, so this is the review, not a re-pack.')) +
     '</p>' +
     '<ul class="at-dw-audit-list">' + rows + '</ul>' +
     '</div>';
-  window.globalShowSharedModal({
+  var overlay = window.globalShowSharedModal({
     id: 'at-archived-pack',
     icon: '\uD83C\uDF92',
     title: _atT('wrapHub.gear.packTitle', 'Packed gear review'),
     bodyHtml: body
   });
+  if (!editable || !overlay || typeof overlay.querySelectorAll !== 'function') return true;
+  var toggles = overlay.querySelectorAll('[data-at-pack-toggle]');
+  for (var ti = 0; ti < toggles.length; ti++) {
+    (function (btn) {
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (btn.disabled) return;
+        btn.disabled = true;
+        var name = btn.getAttribute('data-at-pack-toggle') || '';
+        var wantUnused = btn.getAttribute('data-at-pack-unused') !== '1';
+        var next = null;
+        try { next = M.setUnused(rec, name, wantUnused); } catch (_) { next = null; }
+        var wrote = next ? atUpdateArchivedTrip(next, rec) : 0;
+        if (!next || !wrote) {
+          // Fail closed and SAY SO: a toggle that silently flips back reads as
+          // a broken button rather than as an unsaved record.
+          btn.disabled = false;
+          try {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('\u26A0\uFE0F ' + _atT('wrapHub.record.auditFailedTitle', 'Could not save'),
+                _atT('wrapHub.record.auditFailed', 'This trip’s record was not found — nothing was changed.'));
+            }
+          } catch (_) {}
+          return;
+        }
+        // Re-render on the EDITED entry: the totals, the never-used count and
+        // the stamp all move together, because they are one document.
+        try {
+          if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-archived-pack');
+        } catch (_) { /* already gone */ }
+        atShowArchivedPackReview(next, { editable: true, onSaved: options.onSaved });
+        if (typeof options.onSaved === 'function') { try { options.onSaved(next); } catch (_) {} }
+      });
+    })(toggles[ti]);
+  }
   return true;
 }
 
@@ -17072,6 +17469,31 @@ function atShowArchivedJournalReview(entry) {
       '<ul class="at-dw-audit-list">' + dayLis + '</ul>';
   }
 
+  // NOTES ADDED AFTER THE TRIP get their own section, deliberately outside the
+  // count above: the count is what was logged ON the trail, and a note written
+  // on the drive home must not inflate the record it was added to. They are
+  // still part of this trip's log, so they are shown here rather than hidden
+  // behind the wrap-up's stamp.
+  var postNotes = '';
+  var postCount = 0;
+  try {
+    var EditM = atRecordEditModule();
+    if (EditM && rec) {
+      var added = EditM.notes(rec);
+      for (var pn = 0; pn < added.length; pn++) {
+        postCount++;
+        var when = '';
+        try {
+          when = added[pn].at
+            ? new Date(added[pn].at).toLocaleString(undefined,
+              { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+            : '';
+        } catch (_) { when = ''; }
+        postNotes += row('\uD83D\uDCDD', added[pn].text, when, 'is-wt');
+      }
+    }
+  } catch (_) { postNotes = ''; postCount = 0; }
+
   var body = '<div class="at-dw-audit">' +
     '<p class="at-dw-audit-lead">' +
       '<b>' + total + '</b> ' + _atT('wrapHub.journal.reviewCount', 'entries recorded with this trip') +
@@ -17088,7 +17510,13 @@ function atShowArchivedJournalReview(entry) {
       ? '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
         _atT('wrapHub.journal.reviewDays', 'Day by day') + '</span></p>' + dayRows
       : '') +
-    ((noteRows || dayRows) ? ''
+    (postNotes
+      ? '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+        _atT('wrapHub.journal.afterNotes', 'Added after the trip') + '</span>' +
+        '<span class="at-dw-audit-cat-meta">' + postCount + '</span></p>' +
+        '<ul class="at-dw-audit-list">' + postNotes + '</ul>'
+      : '') +
+    ((noteRows || dayRows || postNotes) ? ''
       : '<p class="at-dw-audit-empty">' + _atT('wrapHub.journal.reviewEmpty', 'No journal entries were recorded for this trip.') + '</p>') +
     '</div>';
   window.globalShowSharedModal({

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-10-30T05:51:18.422Z",
+  "updated": "2026-10-31T20:29:21.174Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -148,6 +148,12 @@
     ],
     "js/trip-distance.mjs": [
       "TripDistance"
+    ],
+    "js/trip-record-edit.mjs": [
+      "TripRecordEdit"
+    ],
+    "js/trip-record.mjs": [
+      "TripRecord"
     ],
     "js/units.mjs": [
       "Units"
@@ -1195,6 +1201,9 @@
     "src/services/JournalService.mjs": [
       "JournalService"
     ],
+    "src/services/JournalService.tests.js": [
+      "gearPackChecklistProgress"
+    ],
     "src/services/MealPlanBrief.tests.js": [
       "MealLibrary",
       "MealPlanner"
@@ -1287,6 +1296,7 @@
       "globalShellMode",
       "globalShowPanel",
       "globalShowSharedModal",
+      "globalShowToast",
       "globalT",
       "removeEventListener",
       "tdReadCreatedDraft"
@@ -1585,10 +1595,14 @@
       "atIsOvernightTrip",
       "atIsPluginEnabled",
       "atIsStepBackLocked",
+      "atLiveWeatherHintText",
+      "atLiveWeatherWindow",
+      "atLiveWeatherWindowFrom",
       "atLoadConfirmState",
       "atLoadTrailLaunched",
       "atMarkPitchGuideShown",
       "atOpenLockedStepModal",
+      "atOpenWrapExportDialog",
       "atOpenWrapSummaryDetails",
       "atParseDeployStamp",
       "atParseHM",
@@ -1687,6 +1701,7 @@
       "__tdTripEnvelope",
       "__tdWeatherService",
       "_computePitchScore",
+      "_jfExportTripPackPdfFor",
       "appDataStore",
       "atComputeLunarPhase",
       "atDeriveAdvisories",
@@ -1700,6 +1715,7 @@
       "gearPackOpenEditModal",
       "gearPackSurfaceDriftToasts",
       "globalChangeStep",
+      "globalCloseSharedModal",
       "globalCloseTopmostModal",
       "globalCreateConfetti",
       "globalDeployMission",
@@ -2147,6 +2163,9 @@
     "src/views/widgets/GearLoadMapWidget.mjs": [
       "GearLoadMap"
     ],
+    "src/views/widgets/GearLoadMapWidget.tests.js": [
+      "GearClosetPanel"
+    ],
     "src/views/widgets/GearPackCore.mjs": [
       "__tdTripShapeFacts",
       "cachedGearItems"
@@ -2188,6 +2207,7 @@
       "PluginKeyAvailability",
       "PrintExport",
       "UL_ICONS",
+      "__tdWeatherService",
       "_gwOpenPackSummary",
       "atDeriveTripState",
       "gearClosetStore",
@@ -2302,6 +2322,7 @@
       "__pendingRegistrations",
       "_jfExportJournalPdf",
       "_jfExportTripPackPdf",
+      "_jfExportTripPackPdfFor",
       "_jfJournalPdfPayload",
       "_jfPackMission",
       "journalOpenEditModal",
@@ -2314,6 +2335,7 @@
       "__proceed",
       "addEventListener",
       "appDataStore",
+      "atComputeTripScore",
       "globalRightInspector",
       "mountJournalWidget",
       "removeEventListener"
@@ -2321,6 +2343,11 @@
     "src/views/widgets/JournalWidget.mjs": [
       "mountJournalWidget",
       "unmountJournalWidget"
+    ],
+    "src/views/widgets/JournalWidget.tests.js": [
+      "HydrationScenarioCalculator",
+      "MealLibrary",
+      "tdReadCreatedDraft"
     ],
     "src/views/widgets/LifetimeStatsWidget.mjs": [
       "mountLifetimeStatsWidget",
@@ -2439,6 +2466,7 @@
       "__tdWeatherService",
       "atComputeTripScore",
       "atComputeWeatherScore",
+      "atDeriveTripState",
       "globalT"
     ],
     "src/views/widgets/SkylineFullWidget.mjs": [
@@ -2467,6 +2495,9 @@
       "unmountSummaryFull"
     ],
     "src/views/widgets/SummaryFullWidget.tests.js": [
+      "RouteUiHelpers",
+      "TripRecord",
+      "WaypointCheckins",
       "appDataStore",
       "lastApiResult",
       "localStorage"
