@@ -3225,7 +3225,24 @@ function globalMountDashboardView(canvasEl, props) {
     } catch (_) { /* best-effort — designer entry must still proceed */ }
   }
 
-  function startNewTrip() {
+  // One sound per action, through the app's ONE sound surface (the
+  // NotificationCenter facade that owns the AudioContext and the master
+  // toggle). Best-effort: a host without Web Audio just hears nothing, and a
+  // muted user is respected by playSound itself.
+  function _playSfx(type) {
+    try {
+      if (typeof window !== 'undefined' && window.NotificationCenter &&
+          typeof window.NotificationCenter.playSound === 'function') {
+        return window.NotificationCenter.playSound(type);
+      }
+    } catch (_) { /* sound is decoration — never break the entry flow */ }
+    return false;
+  }
+
+  // `opts.sfx` lets a caller that DISCARDED something on the way hear that
+  // instead of the create sound — two sounds at once read as noise, and the
+  // discard is the event the user just confirmed.
+  function startNewTrip(opts) {
     clearCompletedTripBeforeNewTrip();
     var changed = false;
     if (typeof window !== 'undefined' && window.globalShellMode &&
@@ -3240,6 +3257,7 @@ function globalMountDashboardView(canvasEl, props) {
         typeof window.globalMountTripDesignerView === 'function') {
       window.globalMountTripDesignerView(canvasEl);
     }
+    _playSfx((opts && opts.sfx) || 'create');
   }
 
   // Discard the in-progress trip before starting a fresh one. Clears the
@@ -3323,7 +3341,9 @@ function globalMountDashboardView(canvasEl, props) {
               bodyText,
               _dialogT('dashboard.dialog.newTrip.continue', 'Continue anyway'),
               _dialogT('dashboard.dialog.newTrip.cancel', 'Cancel'),
-              function () { discardActiveTrip(); startNewTrip(); }
+              // The reader confirmed a DISCARD here, so that is the sound —
+              // startNewTrip would otherwise layer the create pair on top.
+              function () { discardActiveTrip(); startNewTrip({ sfx: 'discard' }); }
             );
             return;
           }
