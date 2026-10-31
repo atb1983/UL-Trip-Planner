@@ -2002,6 +2002,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.ultralight': 'Show Ultralight',
     'widget.gearpack.strategy.ultralightHint': 'One lightest pick per layer, band-agnostic.',
     'widget.gearpack.strategy.needsForecast': 'Needs a forecast',
+    // Per-mode weight line in the strategy menu (user request: show carry +
+    // consumables so the two lists can be compared before switching).
+    'widget.gearpack.strategy.weightLine': '≈ {carry} carried · {cons} consumables',
+    'widget.gearpack.strategy.lighterLine': ' · {delta} lighter than Recommendations',
+    'widget.gearpack.strategy.heavierNote': 'Recommendations can weigh more — it is the safer, more comfortable list.',
     // The mode's name as a NOUN, for sentences that are ABOUT the mode rather
     // than offering it. The `strategy.*` labels above are what the strategy
     // popover's choices SAY ("Show Recommendations" — a verb aimed at a
@@ -10496,6 +10501,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.ultralight': 'Mostrar ultraliviana',
     'widget.gearpack.strategy.ultralightHint': 'La opción más ligera por capa, sin importar la banda.',
     'widget.gearpack.strategy.needsForecast': 'Necesita un pronóstico',
+    'widget.gearpack.strategy.weightLine': '≈ {carry} a la espalda · {cons} consumibles',
+    'widget.gearpack.strategy.lighterLine': ' · {delta} más ligero que Recomendaciones',
+    'widget.gearpack.strategy.heavierNote': 'Recomendaciones puede pesar más — es la lista más segura y cómoda.',
     'widget.gearpack.mode.manual': 'Tu mochila',
     'widget.gearpack.mode.recommended': 'Recomendaciones',
     'widget.gearpack.mode.ultralight': 'Ultraligero',

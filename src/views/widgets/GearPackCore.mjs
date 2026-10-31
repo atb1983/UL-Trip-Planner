@@ -3382,11 +3382,43 @@ function _scanTripTemps(dayArr, draft) {
     var planRec = _tripPlan(wxCtx, draft, from);
     if (!planUltra || !planRec || !planUltra.categories || !planRec.categories) return null;
 
-    // The catalog pick per item, across the categories this trip's SHAPE plans
-    // at all. `inShape` is the engine's own verdict (a day trip has no Sleep
-    // and no Shelter plan), so both sides are cut on the same rule.
-    var picksOf = function (plan) {
+    // The PICK per (category, layer), across the categories this trip's SHAPE
+    // plans at all. `inShape` is the engine's own verdict (a day trip has no
+    // Sleep and no Shelter plan), so both sides are cut on the same rule.
+    //
+    // One pick per layer is what makes the trade a trade: a category's
+    // `suggestions` array lists every CANDIDATE for its layers, so projecting
+    // them all reported "Switching to Ultralight would add 540 g — adds UL
+    // Softshell 320 g, UL Rain Shell 220 g" (user report: "why is it
+    // suggesting to add 2 elements for the same sub category than furthermore
+    // it would add more weight?"). Ultralight keeps the un-scoped Softshell as
+    // its fallback AND is offered the two lighter UL shells, and every one of
+    // them was counted.
+    //
+    // The collapse MUST be the engine's own ranking, not a filter: a plain
+    // "first per layer" strip was tried and reverted, because it also erased
+    // the windbreaker a hot day's Recommended list declines and the delta
+    // stopped naming it. `suggestSelections().pick()` is the ranking that
+    // already decides what a suggestion list turns into — lightest in
+    // `ultralight`, the `recommended: true` row (else lightest) otherwise —
+    // so using it here keeps the delta and the checklist answering the same
+    // way, and every row the delta names is a row that would really be
+    // carried.
+    var pickOfLayer = function (group, mode) {
+      var lighter = null;
+      for (var gi = 0; gi < group.length; gi++) {
+        if (!lighter || _parseGrams(group[gi].wt) < _parseGrams(lighter.wt)) lighter = group[gi];
+      }
+      if (mode === 'ultralight') return lighter;
+      for (var fi = 0; fi < group.length; fi++) {
+        if (group[fi].recommended === true) return group[fi];
+      }
+      return lighter;
+    };
+    var picksOf = function (plan, mode) {
       var out = {};
+      var byLayer = {};
+      var layerOrder = [];
       var cats = plan.categories;
       for (var k in cats) {
         if (!Object.prototype.hasOwnProperty.call(cats, k)) continue;
@@ -3396,25 +3428,24 @@ function _scanTripTemps(dayArr, draft) {
         for (var i = 0; i < sugg.length; i++) {
           var s = sugg[i];
           if (!s) continue;
-          var nm = String(s.name || '');
-          if (!nm || out[nm]) continue;
-          out[nm] = { name: nm, cat: k, wt: _parseGrams(s.wt), layer: s.layer || '' };
+          var nm0 = String(s.name || '');
+          if (!nm0) continue;
+          var lk = k + '::' + (s.layer || nm0);
+          if (!byLayer[lk]) { byLayer[lk] = []; layerOrder.push(lk); }
+          byLayer[lk].push(s);
         }
       }
-      // NOT deduped by layer here, deliberately. The obvious fix for "the
-      // Ultralight trade lists UL Softshell AND UL Rain Shell, two shells for
-      // one layer" is a per-layer filter in this projection — and it was tried
-      // and reverted: the same projection carries the mode GATE's own answer, so
-      // collapsing a layer here also erased the windbreaker a hot day's
-      // Recommended list declines, and the delta stopped naming it
-      // (`GearAdviceWidget` + `GearPackWidget` delta groups both caught it).
-      // Two rows for one layer is a CATALOG question — which entry owns the
-      // shell role at a given band and forecast — so it belongs in
-      // `GearKit.suggestFor`, not in a diff that also answers mode gating.
+      for (var li = 0; li < layerOrder.length; li++) {
+        var pick = pickOfLayer(byLayer[layerOrder[li]], mode);
+        if (!pick) continue;
+        var nm = String(pick.name || '');
+        if (!nm || out[nm]) continue;
+        out[nm] = { name: nm, cat: String(layerOrder[li]).split('::')[0], wt: _parseGrams(pick.wt), layer: pick.layer || '' };
+      }
       return out;
     };
-    var a = picksOf(planRec);
-    var b = picksOf(planUltra);
+    var a = picksOf(planRec, from);
+    var b = picksOf(planUltra, m);
     var dropped = [];
     var added = [];
     var dwG = 0;
@@ -3458,6 +3489,138 @@ function _scanTripTemps(dayArr, draft) {
       // here, not a zero-weight saving dressed as a result.
       identical: dropped.length === 0 && added.length === 0
     };
+  }
+
+  // ── "What would the OTHER mode weigh?" ─────────────────────────────────
+  //
+  // The strategy menu asks the user to choose between three lists and says
+  // nothing about what the choice COSTS (user request: "is it possible to
+  // include the weight (carry + consumables) if the user selects
+  // Recommendations or Ultralight? so the user can compare at a glance if the
+  // user would save some weight"). Without a figure, "Ultralight" is a promise
+  // and "Recommendations" is its opposite, with no way to see whether the
+  // difference is 60 g or 900 g.
+  //
+  // Both halves come from the ENGINE, never from a heuristic: the carried mass
+  // is the sum of that mode's own PICKS, and the consumables are
+  // `GearKit.consumableLoad` for the same trip — the food + water figures the
+  // pack's plan rows already carry, and the one part that deliberately does
+  // NOT move with the mode.
+  //
+  // A pick is the entry the engine flags `recommended: true`. That distinction
+  // is the whole measurement: a category's `suggestions` array lists every
+  // CANDIDATE for its layers (Softshell, UL Softshell AND Rain Shell all appear
+  // under Clothing), so summing the array counted alternatives the pack never
+  // carries — measured on a 2–9 °C rainy overnight it reported Ultralight as
+  // 270 g HEAVIER than Recommended, which is precisely backwards.
+  //
+  // `manual` is absent on purpose: "your pack" has no planned mass, and a
+  // 0 kg row would read as "this trip weighs nothing" rather than "not
+  // planned yet".
+  function _strategyModePlanWeights(mode, wxCtx, draft, consumG) {
+    var plan = _tripPlan(wxCtx, draft, mode);
+    if (!plan || !plan.categories) return null;
+    var cats = plan.categories;
+    // ONE pick per (category, layer) — the cardinality the engine's own
+    // `suggestSelections().pick()` applies, because a category's `suggestions`
+    // array lists every CANDIDATE for its layers (Softshell, UL Softshell AND
+    // Rain Shell all appear under Clothing). Summing the array counted
+    // alternatives the pack never carries, and measured Ultralight 270 g
+    // HEAVIER than Recommended on a 2–9 °C rainy overnight — precisely
+    // backwards.
+    //
+    // The per-mode rule is the engine's: `ultralight` takes the LIGHTEST entry
+    // in the layer, every other mode takes the `recommended: true` entry
+    // (falling back to the lightest when a layer flags none). Re-deriving that
+    // ranking here would be a second opinion the checklist could contradict.
+    var byLayer = {};
+    var layerOrder = [];
+    for (var k in cats) {
+      if (!Object.prototype.hasOwnProperty.call(cats, k)) continue;
+      var c = cats[k];
+      if (!c || c.inShape === false) continue;
+      var sugg = c.suggestions || [];
+      for (var i = 0; i < sugg.length; i++) {
+        var s = sugg[i];
+        if (!s) continue;
+        var nm = String(s.name || '');
+        if (!nm) continue;
+        var lk = k + '::' + (s.layer || nm);
+        if (!byLayer[lk]) { byLayer[lk] = []; layerOrder.push(lk); }
+        byLayer[lk].push(s);
+      }
+    }
+    var seen = {};
+    var carryG = 0;
+    var lighterOf = function (group) {
+      var best = null;
+      for (var gi = 0; gi < group.length; gi++) {
+        if (!best || _parseGrams(group[gi].wt) < _parseGrams(best.wt)) best = group[gi];
+      }
+      return best;
+    };
+    for (var li = 0; li < layerOrder.length; li++) {
+      var layerGroup = byLayer[layerOrder[li]];
+      var pick = null;
+      if (mode === 'ultralight') {
+        pick = lighterOf(layerGroup);
+      } else {
+        for (var fi = 0; fi < layerGroup.length; fi++) {
+          if (layerGroup[fi].recommended === true) { pick = layerGroup[fi]; break; }
+        }
+        if (!pick) pick = lighterOf(layerGroup);
+      }
+      if (!pick) continue;
+      var pnm = String(pick.name || '');
+      if (!pnm || seen[pnm]) continue;
+      seen[pnm] = true;
+      carryG += _parseGrams(pick.wt);
+    }
+    return {
+      mode: mode,
+      carryG: carryG,
+      consumG: Number(consumG) || 0,
+      totalG: carryG + (Number(consumG) || 0),
+      items: Object.keys(seen).length
+    };
+  }
+
+  /**
+   * Carry + consumables per engine mode, for the strategy menu.
+   * Returns `{ recommended: {carryG, consumG, totalG, items, days}, ultralight: {...} }`
+   * or null when the engine is unavailable (no GearKit include).
+   */
+  function _strategyModeWeights(wxCtx, draft) {
+    var gk = _gk();
+    if (!gk || typeof gk.strategyPlan !== 'function') return null;
+    if (!wxCtx) { try { wxCtx = _getWeather(); } catch (_) {} }
+    if (!draft) { try { draft = _readDraft(); } catch (_) {} }
+    // One plan per mode, then one consumable load for both: food and water are
+    // a function of the TRIP (length, band), not of the list strategy.
+    var recPlan = _tripPlan(wxCtx, draft, 'recommended');
+    var consumG = 0;
+    var days = null;
+    try {
+      if (recPlan && typeof gk.consumableLoad === 'function') {
+        var facts = _tripShapeFacts(draft);
+        // Trip LENGTH in days, from the same calendar count the forecast is
+        // read over (nights + 1); `consumableLoad` floors it per shape, so an
+        // unknown 0 still yields the model's own minimum rather than no food.
+        days = _tripForecastDayCount(draft) || null;
+        var load = gk.consumableLoad({
+          tempKey: recPlan.bandKey || recPlan.band || '',
+          shape: facts.shape,
+          days: days
+        });
+        if (load && isFinite(load.totalG)) consumG = load.totalG;
+      }
+    } catch (_) { consumG = 0; }
+    var rec = _strategyModePlanWeights('recommended', wxCtx, draft, consumG);
+    var ultra = _strategyModePlanWeights('ultralight', wxCtx, draft, consumG);
+    if (!rec && !ultra) return null;
+    if (rec) rec.days = days;
+    if (ultra) ultra.days = days;
+    return { recommended: rec, ultralight: ultra };
   }
 
   /* The same trade, in the pack's own rows.
@@ -7111,4 +7274,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
+export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
