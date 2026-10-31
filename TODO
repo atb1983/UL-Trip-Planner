@@ -48,12 +48,16 @@ Trip Dialed — open requests (user asks, 2026-10-31)
    compartments still state WHY (manual pocket vs nothing landed there) inside the band. Tests rewritten
    to the band contract (648 assertions pass, incl. a `+ +` I introduced and this file's own `NaN` guard
    caught).
+✅ ArcGIS / OSM map tiles: diagnosed and fixed. The tile URL itself answers 200 (image/jpeg, ACAO *), so the
+   fault was ours: an INSTALLED service worker keeps the CSP of the /sw.js response it installed with, and the
+   browser only installs a new script when its bytes change — so adding the basemap hosts to `connect-src`
+   fixed the page and left every existing worker unable to fetch a tile (both fetches threw before a socket
+   opened → `504 Offline (tile not cached)` in 0 ms). `CACHE_VERSION` bumped to `2026-10-31a` so sw.js's
+   bytes change and the worker reinstalls under the current policy; the coupling is documented at both ends
+   (security-baseline.js + offline-cache.mjs). Verified in a real browser: module worker activates, Esri and
+   OSM tiles load as 256px images and land in `td-tiles-2026-10-31a`.
 
 === OPEN ===
-
-❌ ArcGIS satellite tiles erroring
-   (server.arcgisonline.com/…/World_Imagery/MapServer/tile/13/3131/4006) — not diagnosed yet; the map falls
-   back, so it is an annoyance rather than a break. Needs a look at the offline tile cache + the provider URL.
 
 ❌ Gear closet → "Add new item" dialog: deeper audit (only the two reported defects were fixed — stale
    empty state, entity-typed quotes breaking the name attribute).
