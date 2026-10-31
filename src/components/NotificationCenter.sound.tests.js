@@ -134,7 +134,9 @@ async function run() {
     assert(typeof NC.soundEnabled === 'function', 'NotificationCenter.soundEnabled is published');
     assert(typeof NC.setSoundEnabled === 'function', 'NotificationCenter.setSoundEnabled is published');
     const types = NC.soundTypes();
-    ['chime', 'fanfare', 'click', 'success', 'warning'].forEach((name) => {
+    // 'create' / 'discard' are the trip-lifecycle pair (user request: a few
+    // more sounds, e.g. creating, deleting or discarding a trip).
+    ['chime', 'fanfare', 'click', 'success', 'warning', 'create', 'discard'].forEach((name) => {
       assert(types.indexOf(name) !== -1, 'sound type "' + name + '" exists (got ' + JSON.stringify(types) + ')');
     });
     assert(NC.soundEnabled() === true,
@@ -187,7 +189,7 @@ async function run() {
     assert(ctx.oscillators.length === before, '…and schedules nothing');
 
     // Every named sound is playable, not just the chime.
-    ['fanfare', 'click', 'success', 'warning'].forEach((name) => {
+    ['fanfare', 'click', 'success', 'warning', 'create', 'discard'].forEach((name) => {
       const n = ctx.oscillators.length;
       assert(NC.playSound(name) === true && ctx.oscillators.length > n,
         'sound "' + name + '" schedules its own tones');

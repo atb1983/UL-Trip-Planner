@@ -3141,6 +3141,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.strongWindsSub': 'Wind-blocking layers recommended. Secure tent with extra stakes.',
     'widget.insights.adv.breezy': 'Breezy {n} km/h',
     'widget.insights.adv.breezySub': 'Mild wind. Comfortable for hiking but bring a wind shell.',
+    // Says which number is the PEAK, so a gusty slot never reads as a constant
+    // wind (user request: the card states steady wind + gusts; the advisory
+    // named only the worst value).
+    'widget.insights.adv.windSteadyNote': 'Steady wind is {m} km/h.',
     'widget.insights.adv.freezing': 'Freezing conditions — feels like {n}°C',
     'widget.insights.adv.freezingSub': 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.',
     'widget.insights.adv.cold': 'Cold temperatures — feels like {n}°C',
@@ -11428,6 +11432,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.strongWindsSub': 'Se recomiendan capas cortavientos. Asegura la tienda con estacas extra.',
     'widget.insights.adv.breezy': 'Ventoso {n} km/h',
     'widget.insights.adv.breezySub': 'Viento suave. Cómodo para caminar, pero lleva una capa cortavientos.',
+    'widget.insights.adv.windSteadyNote': 'El viento constante es de {m} km/h.',
     'widget.insights.adv.freezing': 'Condiciones de congelación: sensación de {n}°C',
     'widget.insights.adv.freezingSub': 'Riesgo de pérdida rápida de energía e hipotermia. Lleva capas aislantes y gorro de abrigo.',
     'widget.insights.adv.cold': 'Temperaturas frías: sensación de {n}°C',

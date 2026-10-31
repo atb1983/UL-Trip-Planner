@@ -290,7 +290,13 @@
     // Gear confirmed / saved: two quick rising notes.
     success: [{ t: 0,    f: 659.25, d: 0.10 }, { t: 0.09, f: 987.77, d: 0.22 }],
     // Overdue / attention: a descending pair, deliberately not pretty.
-    warning: [{ t: 0,    f: 440,    d: 0.16 }, { t: 0.14, f: 349.23, d: 0.30 }]
+    warning: [{ t: 0,    f: 440,    d: 0.16 }, { t: 0.14, f: 349.23, d: 0.30 }],
+    // A NEW TRIP opened: a bright rising pair (G5 → C6). The mirror of
+    // `warning` on purpose — an opening, not a caution.
+    create:  [{ t: 0,    f: 783.99, d: 0.12 }, { t: 0.11, f: 1046.50, d: 0.26 }],
+    // A trip discarded or deleted for good: a low, short, settled pair. It is
+    // final rather than alarming — the confirm dialog already asked.
+    discard: [{ t: 0,    f: 392.00, d: 0.14 }, { t: 0.12, f: 311.13, d: 0.26 }]
   };
   var _audioCtx = null;
   var _audioUnlockArmed = false;
@@ -1691,7 +1697,8 @@
 
   // ── Sound effects API ───────────────────────────────────────────────────
   // `playSound(type)`: one of SOUND_RECIPES' names ('chime' | 'fanfare' |
-  // 'click' | 'success' | 'warning'). `soundEnabled()` / `setSoundEnabled(bool)`
+  // 'click' | 'success' | 'warning' | 'create' | 'discard').
+  // `soundEnabled()` / `setSoundEnabled(bool)`
   // are the master toggle's read/write pair, persisted as `td_sound_enabled`
   // ('0' = off; any other state, including absent, = on). Everything is a
   // best-effort no-op when the toggle is off or Web Audio is missing.

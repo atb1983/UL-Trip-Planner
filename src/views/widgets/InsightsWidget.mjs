@@ -305,6 +305,20 @@ import {
     return m ? (m[1].length === 1 ? '0' : '') + m[1] + ':00' : '';
   }
 
+  /** The steady-vs-peak sentence, or '' when there is nothing to clarify.
+   *
+   *  `peak` is the wind window's worst slot (what the advisory title names),
+   *  `steady` the reading the window starts at. Only a MEANINGFUL gap (4 km/h+)
+   *  earns a sentence: repeating two near-identical numbers is noise, and a row
+   *  that says "stead 19" under "19 km/h" would be worse than saying nothing. */
+  function _windSteadyNote(peak, steady) {
+    var p = Number(peak);
+    var s = Number(steady);
+    if (!isFinite(p) || !isFinite(s)) return '';
+    if (s <= 0 || p - s < 4) return '';
+    return ' ' + _t('widget.insights.adv.windSteadyNote', 'Steady wind is {m} km/h.', { m: Math.round(s) });
+  }
+
   function deriveAdvisories(draft, wData) {
     draft = draft || {};
     var advisories = [];
@@ -315,6 +329,12 @@ import {
     if (hasLive) {
       var cur = wData.current;
       var wind = cur.wind != null ? parseInt(cur.wind, 10) : 0;
+      // The START-of-window reading, kept before `wind` is folded up to the
+      // window's worst slot below. A peak must never read as a constant (user
+      // report: the card states "Wind 8 km/h · Gusts 19 km/h" while this list
+      // says "Breezy 19 km/h" — "we think that the wind is 19 km/h all the
+      // time"). `_windSteadyNote` says so in its own sentence.
+      var windNow = wind;
       var temp = cur.temp != null ? Math.round(cur.temp) : null;
       var feel = window.parseFeel ? window.parseFeel(cur.feel, temp) : temp;
       var tempMin = cur.tempMin != null ? Math.round(cur.tempMin) : null;
@@ -449,11 +469,11 @@ import {
 
       // Wind advisories
       if (wind >= 40) {
-        advisories.push({ icon: '🚩', title: _t('widget.insights.adv.gale', 'Gale-force winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.galeSub', 'Expect stability issues. Avoid exposed ridges and secure all gear.') });
+        advisories.push({ icon: '🚩', title: _t('widget.insights.adv.gale', 'Gale-force winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.galeSub', 'Expect stability issues. Avoid exposed ridges and secure all gear.') + _windSteadyNote(wind, windNow) });
       } else if (wind >= 25) {
-        advisories.push({ icon: '🌬️', title: _t('widget.insights.adv.strongWinds', 'Strong winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.strongWindsSub', 'Wind-blocking layers recommended. Secure tent with extra stakes.') });
+        advisories.push({ icon: '🌬️', title: _t('widget.insights.adv.strongWinds', 'Strong winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.strongWindsSub', 'Wind-blocking layers recommended. Secure tent with extra stakes.') + _windSteadyNote(wind, windNow) });
       } else if (wind >= 15) {
-        advisories.push({ icon: '🍃', title: _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: wind }), sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') });
+        advisories.push({ icon: '🍃', title: _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: wind }), sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') + _windSteadyNote(wind, windNow) });
       }
 
       // Cold temperature advisories

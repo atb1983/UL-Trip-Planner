@@ -2999,6 +2999,15 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     delBtn.addEventListener('click', function () {
       var doDelete = function () {
         _jfDeleteHistoricalTrip(trip);
+        // A deleted trip is gone for good, so it gets the settling low pair
+        // (user request: "when deleting or discarding a trip"). Best-effort and
+        // respectful of the master toggle — playSound is a no-op when sound is
+        // off. Appended AFTER the deletion, so it never sounds over a throw.
+        try {
+          if (window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+            window.NotificationCenter.playSound('discard');
+          }
+        } catch (_) { /* no sound surface — the toast still confirms */ }
         try {
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast('🗑️ Trip deleted from history.', 'success');
