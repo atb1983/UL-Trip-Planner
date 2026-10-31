@@ -50,18 +50,24 @@
 // caches on the SW's activate sweep. Exposed to page context through the
 // window.OfflineCache bridge so warm/check helpers can open the real tile
 // cache by name (offline-map proposal §0.4).
-var CACHE_VERSION = '2026-10-23f';    // bump: the picks card is now ONE card with two sections
-                                      // (meals + the consumables the pack carries), so the
-                                      // served shell has to be re-fetched rather than replayed
-                                      // from stale-while-revalidate under an older name — the
-                                      // same "I don't see your changes" report. 'f' carries the
-                                      // AUTO/MANUAL chip on the card head and the pet steppers
-                                      // (prior: 'e' the two-section card, 'd' the panel rewrite
-                                      // and the closet-cache refresh).
-                                      // (Prior bumps: Packed Items card removal + missing-
-                                      // import fixes; tile REBUILT response shape; gear
-                                      // exporter — js/gear-exporter.mjs + panel.gear.export.*
-                                      // — served stale.)
+// A VERSION BUMP IS ALSO HOW A POLICY FIX REACHES AN INSTALLED WORKER. An
+// installed service worker keeps the Content-Security-Policy of the /sw.js
+// RESPONSE IT INSTALLED WITH, and the browser only installs a new script when
+// these bytes change. So the patch that added the basemap hosts to
+// `connect-src` (`server/security-baseline.js`) was invisible to every browser
+// that already had a worker: its tile `fetch` threw before a socket opened, and
+// the map got `504 Offline (tile not cached)` in 0 ms for a URL that answers 200
+// (user report: "we are getting … server.arcgisonline.com/… error"). This bump
+// changes sw.js's bytes — it imports this constant — so the corrected policy is
+// picked up. RULE: any edit to the tile/connect hosts that the worker fetches
+// needs a bump here.
+var CACHE_VERSION = '2026-10-31a';    // bump: the worker reinstalls under the corrected
+                                      // tile policy (see above). Prior: '2026-10-23f', the
+                                      // picks card as ONE card of meals + carried consumables
+                                      // ('e' its two-section form, 'd' the panel rewrite and the
+                                      // closet-cache refresh). Before that: the Packed Items card
+                                      // removal, the tile response rebuild, and the stale gear
+                                      // exporter.
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
 
 // Tile hosts (the base layers declared in src/utils/Config.mjs MAP_CONFIG.tiles

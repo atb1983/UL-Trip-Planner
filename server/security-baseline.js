@@ -115,6 +115,15 @@ const CONNECT_HOSTS = [
   // `{s}` basemaps expand to a/b/c.tile…, hence the leading wildcard. Keep this
   // list in step with TILE_HOST_PATTERNS in js/offline-cache.mjs, which is what
   // the worker is allowed to CACHE — this is what it is allowed to FETCH.
+  //
+  // AND BUMP CACHE_VERSION (js/offline-cache.mjs) WHEN YOU EDIT THIS LIST. A
+  // response header is re-read on every navigation, but an INSTALLED worker
+  // keeps the policy of the /sw.js response it installed with — and the browser
+  // only installs a new script when its bytes change. So a host added here fixes
+  // the page and leaves every existing worker unable to fetch that host: its
+  // tile request throws before a socket opens and the map reports
+  // `504 Offline (tile not cached)` in 0 ms for a URL that answers 200. sw.js
+  // imports CACHE_VERSION, so bumping it is what changes the bytes.
   'https://*.tile.openstreetmap.org',
   'https://*.tile.opentopomap.org',
   'https://server.arcgisonline.com',
