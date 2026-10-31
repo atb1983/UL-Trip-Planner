@@ -153,8 +153,15 @@ for (const [label, csp] of [['production', prod], ['development', dev]]) {
   assert.equal(sources(csp, 'form-action').join(' '), "'self'", label + ': forms post same-origin only');
   assert.equal(sources(csp, 'frame-ancestors').join(' '), "'none'", label + ': cannot be framed');
   assert.equal(sources(csp, 'default-src').join(' '), "'self'", label + ': default is same-origin');
-  assert.equal(sources(csp, 'frame-src').join(' '), "'self'",
-    label + ": every frame this app creates is a same-origin srcdoc document");
+  // `'self'` only would block the Turnstile challenge iframe, and the login
+  // form then refuses every submit with nothing visible in the widget host.
+  assert.equal(sources(csp, 'frame-src').join(' '),
+    "'self' https://challenges.cloudflare.com",
+    label + ': same-origin frames plus the Cloudflare Turnstile challenge iframe');
+  assert.ok(sources(csp, 'script-src').includes('https://challenges.cloudflare.com'),
+    label + ': the Turnstile api.js loader is allowed, or the widget never draws');
+  assert.ok(sources(csp, 'connect-src').includes('https://challenges.cloudflare.com'),
+    label + ': the widget can post its token back to Cloudflare');
 
   // Every source-list directive must carry 'self' WITH ITS QUOTES. A bare
   // `self` is not a host-source at all: the browser reads it as a hostname,
@@ -178,8 +185,15 @@ assert.equal(directive(dev, 'script-src').includes("'unsafe-eval'"), true,
   'development keeps it for the dev server');
 assert.match(directive(dev, 'connect-src'), /http:\/\/localhost:\*/,
   'development may reach the loopback dev server');
+// connect-src governs WebSockets too. Vite's HMR client opens ws://localhost:
+// <hmr-port> and the header listed only http://, so every dev page logged a
+// blocked HMR connection.
+assert.match(directive(dev, 'connect-src'), /ws:\/\/127\.0\.0\.1:\*/,
+  'development may open the Vite HMR WebSocket');
 assert.equal(directive(prod, 'connect-src').includes('localhost'), false,
   'production does not');
+assert.equal(directive(prod, 'connect-src').includes('ws://'), false,
+  'production carries no ws:// origin, and no loopback one either');
 
 assert.match(prod, /block-all-mixed-content/, 'production blocks mixed content');
 assert.equal(dev.includes('block-all-mixed-content'), false,

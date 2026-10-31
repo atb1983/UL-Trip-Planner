@@ -5,9 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   DEMO_TURNSTILE_SITE_KEY,
+  TEST_TURNSTILE_SECRET_KEY,
   applyTurnstileSiteKey,
   resolveTurnstileSiteKey,
   resolveTurnstileRequired,
+  turnstileConfigWarning,
 } = require('./turnstile-site-key');
 
 // Login.html ships the token, not the demo key.
@@ -114,6 +116,36 @@ assert.ok(
 assert.ok(
   /applyCaptchaAvailability\(\);/.test(loginHtml),
   'the page hides the widget host and states the check is off when it is not enforced'
+);
+
+// ── The half-configured pair ────────────────────────────────────────────────
+// A SECRET without a SITE KEY demands a token the page can only mint with the
+// demo site key, and a demo token is accepted ONLY by the test secret. The
+// server therefore rejects a correct password with "captcha verification
+// failed" and nothing in the response names the cause — so boot says it.
+const halfConfigured = turnstileConfigWarning({ NODE_ENV: 'development', TURNSTILE_SECRET_KEY: 'real-secret' });
+assert.equal(typeof halfConfigured, 'string',
+  'a secret with no site key is reported: that pair can never verify a sign-in');
+assert.match(halfConfigured, /TURNSTILE_SITE_KEY/, 'the message names the missing variable');
+assert.equal(
+  turnstileConfigWarning({ NODE_ENV: 'development', TURNSTILE_SECRET_KEY: 'real-secret', TURNSTILE_SITE_KEY: 'real-site-key' }),
+  null,
+  'a complete pair says nothing'
+);
+assert.equal(
+  turnstileConfigWarning({ NODE_ENV: 'development', TURNSTILE_SITE_KEY: 'real-site-key' }),
+  null,
+  'a site key alone is fine: the check is simply off, and the server skips it'
+);
+assert.equal(
+  turnstileConfigWarning({ NODE_ENV: 'development', TURNSTILE_SECRET_KEY: TEST_TURNSTILE_SECRET_KEY }),
+  null,
+  'the Cloudflare TEST secret verifies demo-key tokens, so it is not a trap'
+);
+assert.equal(
+  turnstileConfigWarning({ NODE_ENV: 'production', TURNSTILE_SECRET_KEY: 'real-secret' }),
+  null,
+  'production never gets here — env-contract fails the boot on either missing value'
 );
 
 console.log('turnstile-site-key.tests.js: all assertions passed');

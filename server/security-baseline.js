@@ -69,10 +69,25 @@
 // real edit easy to get wrong: adding a host to one copy and not the others
 // looks done and changes nothing.
 
+// ── Cloudflare Turnstile ────────────────────────────────────────────────────
+// The human check on /login.html. It needs THREE allowances, not one, and
+// omitting any of them is why the login page refused to submit with an empty
+// gap where the widget should be (user report: "I don't see the captcha"):
+//
+//   • script-src — `turnstile/v0/api.js` is loaded cross-origin. Without it the
+//     browser logs "blocked a script (script-src-elem) at
+//     https://challenges.cloudflare.com/…" and draws nothing.
+//   • frame-src  — the challenge itself is rendered by the VENDOR inside an
+//     iframe that `api.js` creates; a bare `frame-src 'self'` blocks it just as
+//     effectively, with no console line that mentions the login form.
+//   • connect-src — the widget posts its token/telemetry from the browser.
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
 // fetch/XHR/WebSocket. Every host the app calls out to; `telemetry` and
 // `report-uri` are intentionally absent — this policy sends nothing to a
 // third-party collector.
 const CONNECT_HOSTS = [
+  TURNSTILE_ORIGIN,
   'https://api.mapbox.com',
   'https://api.open-meteo.com',
   'https://api.openstreetmap.org',
@@ -90,9 +105,11 @@ const CONNECT_HOSTS = [
   'https://www.openstreetmap.org',
 ];
 
-// Scripts loaded cross-origin. Google's script hosts and Mapbox's API are the
-// only ones; everything else the app serves is same-origin.
+// Scripts loaded cross-origin. Google's script hosts, Mapbox's API and the
+// Turnstile widget loader are the only ones; everything else the app serves is
+// same-origin.
 const SCRIPT_HOSTS = [
+  TURNSTILE_ORIGIN,
   'https://api.mapbox.com',
   'https://apis.google.com',
   'https://maps.googleapis.com',
@@ -139,7 +156,12 @@ function buildCspDirectives(production) {
     // The dev server serves the app from the loopback interface and Vite's HMR
     // client evaluates code, so development alone needs 'unsafe-eval' and the
     // localhost origins. Neither belongs in a production header.
-    connect.push('http://localhost:*', 'http://127.0.0.1:*');
+    // BOTH http:// and ws://: Vite's HMR client opens a WebSocket, and
+    // `connect-src` governs WebSocket too. Listing only `http://` left the
+    // socket refused ("blocked the loading of a resource (connect-src) at
+    // ws://127.0.0.1:…"), so every dev edit logged a failed HMR connection
+    // while the page itself looked fine.
+    connect.push('http://localhost:*', 'http://127.0.0.1:*', 'ws://localhost:*', 'ws://127.0.0.1:*');
     script.push('ws://localhost:*', 'ws://127.0.0.1:*', "'unsafe-eval'");
     return [
       "default-src 'self'",
@@ -152,7 +174,8 @@ function buildCspDirectives(production) {
       'font-src ' + font.join(' '),
       "img-src 'self' data: https: blob:",
       'connect-src ' + connect.join(' '),
-      "frame-src 'self'",
+      // The one third-party frame the app allows: the Turnstile challenge.
+      "frame-src 'self' " + TURNSTILE_ORIGIN,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -168,11 +191,11 @@ function buildCspDirectives(production) {
     'font-src ' + font.join(' '),
     "img-src 'self' data: https: blob:",
     'connect-src ' + connect.join(' '),
-    // Every frame this app creates is a same-origin `srcdoc`/`about:blank`
-    // document (shared-modal, the journal and export print views). Nothing
-    // frames a third party, so `'self'` states that rather than leaving it to
-    // `default-src`.
-    "frame-src 'self'",
+    // Every frame this app CREATES is a same-origin `srcdoc`/`about:blank`
+    // document (shared-modal, the journal and export print views). The one
+    // third party is the Turnstile challenge iframe on the login page, which
+    // `api.js` injects — without it the human check cannot render.
+    "frame-src 'self' " + TURNSTILE_ORIGIN,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
