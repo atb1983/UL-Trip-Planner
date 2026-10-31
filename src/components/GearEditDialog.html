@@ -795,11 +795,18 @@
   .edit-modal-card .emc-img-preview[hidden] {
     display: none;
   }
+  /* Fit to CONTENT (user request): `width:100%; height:132px; object-fit:cover`
+     stretched a small photo to the popover's full width AND cropped it, so a
+     200 px image was blown up and cut. The box now caps the height and lets the
+     image keep its own aspect ratio at its natural width, centred. */
   .edit-modal-card .emc-img-preview img {
-    width: 100%;
-    height: 132px;
-    object-fit: cover;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 180px;
+    object-fit: contain;
     display: block;
+    margin: 0 auto;
   }
   .edit-modal-card .emc-img-preview img[hidden] {
     display: none;
@@ -3081,15 +3088,15 @@
             <div class="field-group" id="best-temp-group">
               <div class="field-label">Best For Temp <span style="font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-tertiary, #64748b);">· select all that apply</span></div>
               <div class="temp-pills-grid" role="group" aria-label="Best for temperature">
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18º</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}">☀️ 15–18°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}">🍃 12–15°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}">🌤️ 8–12°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}">🥶 5–8°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}">❄️ 2–5°C</button>
-                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}">🧊 0–2°C</button>
                 <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'active' : ''}" data-temp="range_lt0" data-multi-val="range_lt0" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'true' : 'false'}">🏔️ &lt;0°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}">🧊 0–2°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}">❄️ 2–5°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}">🥶 5–8°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}">🌤️ 8–12°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}">🍃 12–15°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}">☀️ 15–18°C</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18º</button>
+                <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>
               </div>
             </div>
 

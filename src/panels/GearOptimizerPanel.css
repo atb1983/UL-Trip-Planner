@@ -1617,10 +1617,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-compare-cat { display: block; font-size: 9px; color: var(--text-tertiary, #64748b); }
 .gop-compare-item { display: block; }
 .gop-compare-item--buy { color: #fcd34d; }
+/* "Not in closet" (user request; the tag used to read "not owned" in amber,
+   which reads as a purchase warning). Purple is the panel's own not-in-closet
+   colour — the suggestion chip badge uses it too — so one idea, one hue. */
 .gop-compare-tag {
   display: inline-block; margin-left: 3px; padding: 1px 5px; border-radius: 99px;
-  font-size: 8.5px; font-weight: 800; color: #fcd34d;
-  background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.40);
+  font-size: 8.5px; font-weight: 800; color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.16); border: 1px solid rgba(167, 139, 250, 0.45);
 }
 .gop-compare-wt { color: var(--text-tertiary, #64748b); font-size: 9.5px; }
 .gop-compare-empty, .gop-compare-none { color: var(--text-tertiary, #64748b); font-style: italic; }
