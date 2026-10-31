@@ -7,6 +7,7 @@ const {
   DEMO_TURNSTILE_SITE_KEY,
   applyTurnstileSiteKey,
   resolveTurnstileSiteKey,
+  resolveTurnstileRequired,
 } = require('./turnstile-site-key');
 
 // Login.html ships the token, not the demo key.
@@ -65,6 +66,54 @@ assert.equal(
   applyTurnstileSiteKey('k="__TURNSTILE_SITE_KEY__"', { NODE_ENV: 'production' }),
   'k=""',
   'production serve with no env site key emits an empty attribute (contract already failed boot)'
+);
+
+// ── Is the check enforced? ONE rule, read by the page and the server ──────
+// The login form refuses to submit without a token, so it must ask the same
+// question `verifyTurnstileToken` answers — otherwise a dev box with no
+// Cloudflare keys shows no widget and refuses every sign-in with "please
+// complete the human verification check" (the reported bug).
+assert.equal(
+  resolveTurnstileRequired({ NODE_ENV: 'development' }),
+  false,
+  'development without a secret: the server skips verification, so the page must not demand a token'
+);
+assert.equal(
+  resolveTurnstileRequired({ NODE_ENV: 'development', TURNSTILE_SECRET_KEY: '  s3cret  ' }),
+  true,
+  'a configured secret means the server verifies, so the page requires the check'
+);
+assert.equal(
+  resolveTurnstileRequired({ NODE_ENV: 'production' }),
+  false,
+  'production without a secret is a boot failure (env-contract), not an open door'
+);
+
+// The page carries the flag, and it is substituted alongside the site key.
+assert.equal(
+  (loginHtml.match(/__TURNSTILE_REQUIRED__/g) || []).length,
+  1,
+  'Login.html ships exactly one serve-time required-flag token'
+);
+assert.equal(
+  applyTurnstileSiteKey('r=__TURNSTILE_REQUIRED__', { NODE_ENV: 'development' }),
+  'r=0',
+  'no secret: the page is told the check is off'
+);
+assert.equal(
+  applyTurnstileSiteKey('r=__TURNSTILE_REQUIRED__', { TURNSTILE_SECRET_KEY: 's' }),
+  'r=1',
+  'a secret: the page is told the check is on'
+);
+// The client reads the flag and gates both submits on it.
+assert.ok(
+  /function captchaRequired\(\)/.test(loginHtml)
+  && (loginHtml.match(/captchaRequired\(\) && !captchaToken/g) || []).length === 2,
+  'both submit handlers require a token ONLY when the server does'
+);
+assert.ok(
+  /applyCaptchaAvailability\(\);/.test(loginHtml),
+  'the page hides the widget host and states the check is off when it is not enforced'
 );
 
 console.log('turnstile-site-key.tests.js: all assertions passed');

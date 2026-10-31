@@ -33,13 +33,35 @@ function resolveTurnstileSiteKey(env = process.env) {
   return production ? '' : DEMO_TURNSTILE_SITE_KEY;
 }
 
+/**
+ * Will the SERVER actually verify a Turnstile token in this environment?
+ *
+ * `verifyTurnstileToken` skips verification when TURNSTILE_SECRET_KEY is
+ * absent (development only — production fails closed at startup). The login
+ * page needs the SAME answer, because it refuses to submit without a token:
+ * with no secret the server would accept an empty token while the client
+ * demanded one, so a dev box with no Cloudflare keys showed no widget and
+ * refused every sign-in with "please complete the human verification check"
+ * (user report). One rule, read by both sides.
+ */
+function resolveTurnstileRequired(env = process.env) {
+  const secret = typeof env.TURNSTILE_SECRET_KEY === 'string' ? env.TURNSTILE_SECRET_KEY.trim() : '';
+  return !!secret;
+}
+
 function applyTurnstileSiteKey(html, env = process.env) {
   const key = resolveTurnstileSiteKey(env);
-  return String(html).split('__TURNSTILE_SITE_KEY__').join(escapeHtmlAttr(key));
+  const required = resolveTurnstileRequired(env) ? '1' : '0';
+  return String(html)
+    .split('__TURNSTILE_SITE_KEY__').join(escapeHtmlAttr(key))
+    // The page's own gate reads this flag: '0' means the server will not check a
+    // token, so the form must not require one.
+    .split('__TURNSTILE_REQUIRED__').join(required);
 }
 
 module.exports = {
   DEMO_TURNSTILE_SITE_KEY,
   applyTurnstileSiteKey,
   resolveTurnstileSiteKey,
+  resolveTurnstileRequired,
 };
