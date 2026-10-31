@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const {
   SESSION_MAX_AGE_MS,
   applyPrivateCacheHeaders,
@@ -213,5 +215,67 @@ assert.deepEqual(
   [directive(prod, 'font-src')],
   'exactly ONE font-src line (the old policy emitted two, the second overriding the first)'
 );
+
+// ── The tile-host mirror ────────────────────────────────────────────────────
+// `connect-src` is what lets the service worker FETCH a map tile.
+// /sw.js is served with this policy, a service worker inherits the CSP of its
+// own script response, and its tile fetches are cross-origin — so an omitted
+// basemap host does not "degrade"; the worker's `fetch` throws before a socket
+// is opened, its handler falls through to the cache miss, and every tile comes
+// back as `504 Offline (tile not cached)` on a machine that is perfectly
+// online, in 0 ms. That is exactly what the Esri satellite layer reported
+// (user report: "we are getting … server.arcgisonline.com/… error"), and the
+// list below is the half that has to stay in step with it.
+//
+// The comparison is against the CACHE allowlist (TILE_HOST_PATTERNS in
+// js/offline-cache.mjs), which is the reviewed list of hosts the worker may
+// cache: a host the worker is allowed to store but not to fetch is a tile that
+// can never be cached, and a host it can fetch but not store is a tile that
+// works online and dies offline. Same list, both directions.
+function tileHostsFromWorkerPolicy() {
+  const source = readFileSync(path.join(__dirname, '..', 'js', 'offline-cache.mjs'), 'utf8');
+  const start = source.indexOf('var TILE_HOST_PATTERNS = [');
+  assert.notEqual(start, -1, 'js/offline-cache.mjs still declares TILE_HOST_PATTERNS');
+  const block = source.slice(start, source.indexOf('];', start));
+  const literals = block.split('\n')
+    .map((line) => line.trim().replace(/,$/, ''))
+    .filter((line) => line.startsWith('/'))
+    // `/(^|\.)host\.tld$/i` → `(^|\.)host\.tld$` (drop the closing slash
+    // and any flags)…
+    .map((line) => line.replace(/\/[a-z]*$/, '').replace(/^\//, ''));
+  return literals.map((literal) => literal
+    // …then `(^|\.)` is the host-or-subdomain anchor and `^` the
+    // exact-match one; both are dropped so what remains is the bare host.
+    .replace(/^\(\^\|\\\.\)/, '')
+    .replace(/^\^/, '')
+    .replace(/\$$/, '')
+    .replace(/\\\./g, '.'))
+    .filter(Boolean);
+}
+
+/** Does a CSP host-source (`https://a.b` or `https://*.a.b`) allow `host`? */
+function cspSourceAllows(source, host) {
+  const match = /^https:\/\/(.+)$/.exec(source);
+  if (!match) return false;
+  const allowed = match[1];
+  if (allowed === host) return true;
+  if (!allowed.startsWith('*.')) return false;
+  const base = allowed.slice(2);
+  return host === base || host.endsWith('.' + base);
+}
+
+const tileHosts = tileHostsFromWorkerPolicy();
+assert.ok(tileHosts.length >= 4,
+  'the tile allowlist was read out of the worker policy (got ' + JSON.stringify(tileHosts) + ')');
+
+for (const [label, csp] of [['production', prod], ['development', dev]]) {
+  const allowed = sources(csp, 'connect-src');
+  for (const host of tileHosts) {
+    assert.ok(allowed.some((source) => cspSourceAllows(source, host)),
+      label + ': connect-src allows the tile host ' + host
+        + ' — without it the service worker\'s tile fetch is refused and every'
+        + ' tile is answered "504 Offline (tile not cached)" while online');
+  }
+}
 
 console.log('security-baseline.tests.js: all assertions passed');

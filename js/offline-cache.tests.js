@@ -284,8 +284,16 @@ t('src/sw.js tile cacheFirst verifies real images (no opaque caching)', () => {
     'sw.js imports CACHE_VERSION from offline-cache.mjs');
   assert.ok(swSrc.indexOf('const VERSION =') === -1,
     'sw.js no longer defines its own private VERSION (single source of truth)');
-  assert.ok(/new Request\(request\.url, \{ mode: 'cors' \}\)/.test(swSrc),
+  // The probe carries the same `credentials`/`referrerPolicy` pair the
+  // page-side warm sends: OSM's tile usage policy requires a Referer, and a
+  // worker-initiated fetch has no document referrer of its own — without the
+  // policy the host answers 403 and the map reports a dead tile.
+  assert.ok(/new Request\(request\.url, \{[^}]*mode: 'cors'[^}]*\}\)/.test(swSrc),
     'sw.js re-fetches tiles in CORS mode to verify they are real images');
+  assert.ok(/new Request\(request\.url, \{[^}]*referrerPolicy: 'origin'[^}]*\}\)/.test(swSrc),
+    'the tile probe sends an origin Referer (OSM blocks a referrerless tile request)');
+  assert.ok(/new Request\(request\.url, \{[^}]*credentials: 'omit'[^}]*\}\)/.test(swSrc),
+    'the tile probe sends no credentials to a third-party tile host');
   assert.ok(/isImageContentType\(res\.headers\.get\('content-type'\)\)/.test(swSrc),
     'sw.js validates the tile content-type via the tested isImageContentType helper');
   assert.ok(swSrc.indexOf("res.type === 'opaque'") === -1,
