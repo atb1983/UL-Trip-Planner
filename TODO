@@ -31,6 +31,15 @@ Trip Dialed — open requests (user asks, 2026-10-31)
 ✅ `popover-img-preview` fits its content (no more full-width stretch + crop).
 ✅ Trip Dialer plugin enabled by default for a first-time basic user.
 ✅ Dashboard: "Everything else" starts expanded; widget collapse/expand state persists across reloads.
+✅ Finished trips stay read-only, with exactly TWO explicit doors instead of a frozen record or an editable
+   summary (user decision: the summary is the record — making it editable would hide the correction inside
+   the one view where the user cannot tell what changed):
+     📝 Add a note — append-only, timestamped, stored as `postTripNotes` so no trail count, score or stat
+        moves; shown in the journal review under its own "Added after the trip" heading.
+     🔓 Reopen pack audit — the deliberate unlock of the used/never-used answers, explained before it unlocks.
+   Both stamp `editedAfterTripAt`, the wrap-up shows "✎ Edited after the trip · N notes added · <time>",
+   and the write-back replaces the entry in place in BOTH history stores. Rules in `js/trip-record-edit.mjs`
+   (own test file, 65 assertions); surface guarded by ActiveTripView.tests.js Group 51.
 
 === OPEN ===
 
@@ -49,9 +58,6 @@ Trip Dialed — open requests (user asks, 2026-10-31)
 ❌ Deep audit: Active Trip — pre-trail, on-trail and summary.
 ❌ Audit the landing pages and update them.
 
-=== DESIGN QUESTION (needs a decision, not code) ===
+=== DESIGN QUESTIONS ===
 
-? The on-trail flow ends read-only: journal → dead weight / meals / summary, then finish and the trip is
-  frozen. What if there was no time DURING the trip to audit dead weight or meals? Should the finished trip
-  stay editable (summary only? history only?), or is read-only the right contract with a "reopen trip"
-  escape hatch? Answer pending — see the reply in chat.
+(none open — the finished-trip read-only question was decided and built: see the ✅ above.)

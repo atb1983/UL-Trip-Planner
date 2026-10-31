@@ -7407,6 +7407,243 @@
   .at-wrap-card.status-export .at-wrap-card-cta { color: #fbbf24; }
   .at-wrap-card.status-done .at-wrap-card-cta { color: #6ee7b7; }
 
+  /* The two doors out of a LOGGED trip (user decision: read-only by default,
+     but not frozen with no way back). Quiet strip — it is an escape hatch, not
+     a fifth task, so it must never out-shout the wrap cards. */
+  .at-wrap-record {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(148, 163, 184, 0.28);
+    border-radius: 11px;
+  }
+  .at-wrap-record[hidden] { display: none; }
+  .at-wrap-record-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1 1 260px;
+  }
+  .at-wrap-record-ico {
+    font-size: 15px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .at-wrap-record-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .at-wrap-record-title {
+    font-family: var(--font-display, 'Sora', sans-serif);
+    font-weight: 800;
+    font-size: 11.5px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-wrap-record-sub {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-wrap-record-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .at-wrap-record-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    margin: 0;
+    min-height: 34px;
+    padding: 7px 13px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary, #f8fafc);
+    font-family: var(--font-display, 'Sora', sans-serif);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+  .at-wrap-record-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  .at-wrap-record-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  /* The stamp is the honest half of the rule: the record was changed after the
+     trip, and this says when. Amber, because it is a note about the record's
+     trustworthiness, not an error. */
+  .at-wrap-record-stamp {
+    flex-basis: 100%;
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--warning, #f59e0b);
+  }
+  .at-wrap-record-stamp[hidden] { display: none; }
+
+  /* The REOPENED audit's verdict — the one interactive thing in a row that is
+     otherwise a list. It keeps the verdict colours (green used / amber unused)
+     and gets a real 44px target: it is the control the unlock exists for, and a
+     cramped chip at the end of a dense row is the version people mis-tap. */
+  .at-dw-audit-toggle {
+    flex: none;
+    margin: 0 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.15s ease, transform 0.15s ease;
+  }
+  .at-dw-audit-toggle.is-ok {
+    color: #a7f3d0;
+    background: rgba(52, 211, 153, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+  }
+  .at-dw-audit-toggle.is-bad {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+  }
+  .at-dw-audit-toggle:hover { filter: brightness(1.18); }
+  .at-dw-audit-toggle:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .at-dw-audit-toggle[disabled] { opacity: 0.55; cursor: default; }
+  @media (prefers-reduced-motion: reduce) {
+    .at-dw-audit-toggle { transition: none; }
+  }
+
+  /* The two record dialogs (add a note / reopen the audit). Dark cards on the
+     shared modal's surface, same as every other review dialog on this view. */
+  .at-record-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .at-record-lead {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-record-list {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-record-lbl {
+    display: block;
+    margin: 0;
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-record-input {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    min-height: 96px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--text-primary, #f8fafc);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .at-record-input:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 1px;
+  }
+  .at-record-err {
+    margin: 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--critical, #ef4444);
+  }
+  .at-record-err[hidden] { display: none; }
+  .at-record-foot {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .at-record-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    margin: 0;
+    min-height: 44px;
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-family: var(--font-display, 'Sora', sans-serif);
+    font-size: 12px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+  .at-record-btn.is-ghost {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-record-btn.is-ghost:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-record-btn.is-primary {
+    background: var(--accent, #06b6d4);
+    border: 1px solid transparent;
+    color: #04242d;
+  }
+  .at-record-btn.is-primary:hover { filter: brightness(1.09); }
+  .at-record-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
   /* Bottom Wrap Footer */
   .at-wrap-hub-footer {
     background: rgba(0, 0, 0, 0.3);

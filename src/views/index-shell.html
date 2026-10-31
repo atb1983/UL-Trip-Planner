@@ -497,6 +497,12 @@
        one surface while another reads the record. Loaded before print-export,
        whose report reads the same bridge. -->
   <script type="module" src="/js/trip-record.mjs"></script>
+  <!-- The two doors a FINISHED trip may open (js/trip-record-edit.mjs): append
+       a timestamped note, or reopen the pack audit. A logged trip is
+       read-only by default — this module is the only thing allowed to change
+       one, and it stamps what it changed. Loaded before print-export, which
+       reads the same record for the PDF. -->
+  <script type="module" src="/js/trip-record-edit.mjs"></script>
   <script type="module" src="/js/print-export.mjs"></script>
   <script type="module" src="/js/kml.mjs"></script>
   <script type="module" src="/js/gpx.mjs"></script>

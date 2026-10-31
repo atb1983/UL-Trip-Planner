@@ -21186,6 +21186,77 @@ tester.group('Group 45-C — the collapsed sidebar tab names the panel it reveal
   tester.assert(summaryHits === 2, 'at.sidebar.summary exists in EN + ES (got ' + summaryHits + ')');
 });
 
+// ── Group 51 — the two doors out of a LOGGED trip ─────────────────────────
+// A finished trip is read-only: the journal, the dead-weight audit and the meal
+// log ARE the record. But freezing it with no way back is the wrong end of that
+// rule, so the wrap-up offers exactly two explicit, labelled actions — append a
+// note, or reopen the pack audit — and both STAMP what they changed. The RULES
+// live in js/trip-record-edit.mjs (covered by its own test file); this group
+// guards the surface contract that makes the rules reachable and visible.
+tester.group('Group 51 — two explicit doors out of a logged trip, and a stamp that admits the edit', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const tpl = sb.window.AT_CANVAS_TEMPLATE;
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+
+  // 1. The doors ship in the wrap hub, hidden until there is a record.
+  tester.assert(tpl.indexOf('id="at-wrap-record"') !== -1, 'the wrap hub ships a record strip');
+  tester.assert(/id="at-wrap-record"[^>]*hidden/.test(tpl), 'it starts hidden — shown only when a record exists');
+  tester.assertContains(tpl, 'id="at-wrap-record-note"', 'the append-a-note door is a real button');
+  tester.assertContains(tpl, 'id="at-wrap-record-reopen"', 'the reopen-the-audit door is a real button');
+  tester.assertContains(tpl, 'id="at-wrap-record-stamp"', 'the edited-after-the-trip stamp has its own hook');
+
+  // 2. The summary itself stays the record: the doors are the ONLY write path,
+  //    and they never reach for a contenteditable surface.
+  tester.assert(tpl.indexOf('contenteditable') === -1,
+    'no part of the wrap-up becomes editable in place — the correction never hides inside the read view');
+
+  // 3. Both doors write through the shared module (one set of rules), never
+  //    their own field arithmetic.
+  tester.assert(/M\.appendNote\(rec, body2\)/.test(src), 'the note door appends through TripRecordEdit.appendNote');
+  tester.assert(/M\.setUnused\(rec, name, wantUnused\)/.test(src),
+    'the reopened audit toggles through TripRecordEdit.setUnused');
+
+  // 4. Write-back lands in BOTH history stores, IN PLACE — the journal panel and
+  //    the shell history widgets read different keys, and an unshift would
+  //    duplicate the trip instead of correcting it.
+  const updateFn = (/function atUpdateArchivedTrip\(next, prev\)[\s\S]*?\n}/.exec(src) || [''])[0];
+  tester.assert(updateFn.indexOf("'mission_history_logs'") !== -1 &&
+    updateFn.indexOf("'trip_dialed_pastLogs_cache'") !== -1,
+    'the edited entry is written to both stores the finish archive writes');
+  tester.assert(updateFn.indexOf('list[i] = next') !== -1 && updateFn.indexOf('unshift') === -1,
+    'it replaces the entry in place (never unshifts a duplicate)');
+  tester.assert(/if \(key == null && before && JSON\.stringify\(cur\) === before\)/.test(updateFn),
+    'a record with no identity still matches by content, so an old trip is not locked forever');
+
+  // 5. The stamp is hydrated from the record, and is what tells the user the
+  //    number they are looking at changed after the trip.
+  const hydrateFn = (/function atHydrateWrapRecord\(canvas\)[\s\S]*?\n}/.exec(src) || [''])[0];
+  tester.assert(hydrateFn.indexOf('M.editedAt(rec)') !== -1, 'the strip reads the record\'s edit stamp');
+  tester.assert(hydrateFn.indexOf("wrapHub.record.edited") !== -1,
+    'and names it "edited after the trip" when there is one');
+  tester.assert(src.indexOf('atHydrateWrapRecord(canvas);') !== -1,
+    'the wrap hub hydrates the strip on every refresh (so a save updates it)');
+
+  // 6. The note is readable after it is written: the journal review grows a
+  //    section for notes added after the trip, kept OUTSIDE the trail count.
+  tester.assert(src.indexOf("wrapHub.journal.afterNotes") !== -1,
+    'the archived journal review lists notes added after the trip');
+  const countFn = (/function atArchivedJournalCount\(entry\)[\s\S]*?\n}/.exec(src) || [''])[0];
+  tester.assert(countFn.indexOf('postTripNotes') === -1,
+    'the trail-entry count still counts what was logged ON the trail (an after-the-trip note cannot inflate it)');
+
+  // 7. The module is loaded on the shell, and its keys exist in both locales.
+  const shellSrc = fs.readFileSync(__dirname + '/index-shell.html', 'utf8');
+  tester.assert(shellSrc.indexOf('/js/trip-record-edit.mjs') !== -1,
+    'index-shell loads js/trip-record-edit.mjs');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+  ['wrapHub.record.title', 'wrapHub.record.sub', 'wrapHub.record.noteCta', 'wrapHub.record.reopenCta',
+    'wrapHub.record.edited', 'wrapHub.journal.afterNotes'].forEach(function (key) {
+    const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
+    tester.assert(hits === 2, key + ' exists in EN + ES (got ' + hits + ')');
+  });
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
