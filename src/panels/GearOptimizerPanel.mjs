@@ -2514,8 +2514,15 @@
       // routinely, with the temperature perfectly covered.
       var riskAxes = anyOnly ? '' : _riskAxes(best, tempKey, actKey);
       var risk = !covers && !anyOnly;
+      // Same rule as the Recommended branch below: a required layer answered
+      // only by a CATALOG suggestion is not equipped. Ultralight's one pick per
+      // layer is usually a suggestion (that is what makes it light), so ticking
+      // ✓ here while the chip around it says "NOT IN CLOSET" was the same
+      // contradiction the Recommended cell already fixes with `req-missing`.
       var reqBadgeUl = (_showGaps && isReq && resolved.reqTier === _tierRec() && !anyOnly)
-        ? '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>'
+        ? (isSug
+          ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — suggestion only, not in your closet') + '">\u26A0\uFE0F</span>'
+          : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>')
         : '';
       // Cell-level ultralight risk warning (user: when the lightest pick is
       // rated for warmer temps and we're "risking" it, warn on the cell —
