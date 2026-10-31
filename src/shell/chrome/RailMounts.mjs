@@ -541,9 +541,21 @@ function _deployedPluginEnabled(pluginId) {
   } catch (_) {}
   return true; // no plugin metadata → show the button (stepper shows the step too)
 }
+// The four live tools a FINISHED trip stops offering (user request: "if the trip
+// is finished, don't show [Hydration & Nutrition / Gear Pack / Journal / Pitch]").
+// Nothing behind them still holds this trip's data — the finish teardown clears
+// the pack checklist, the meal picks and the live day log — so the button would
+// reopen an editor onto an empty trip. What the trip DID carry is on its archived
+// record, reached through the Summary's review doors and Trip History. The
+// journey tabs (Briefing / Active / Summary) stay because the stepper owns their
+// locked/done state, the Map stays (it opens the route view-only) and the Travel
+// Helper is the emergency surface, which is never gated.
+const DEPLOYED_FINISHED_HIDDEN_TABS = ['hydration-and-nutrition', 'gear-checklist', 'journal', 'pitch'];
+
 function _isDeployedTabVisible(tabId) {
   var pluginId = _deployedTabPluginId(tabId);
   if (pluginId && !_deployedPluginEnabled(pluginId)) return false;
+  if (DEPLOYED_FINISHED_HIDDEN_TABS.indexOf(tabId) !== -1 && _tripIsFinished()) return false;
   // Pitch Guide is overnight-only: hide the rail tab on day trips so the
   // surface is never reachable when there is no campsite to plan.
   if (tabId === 'pitch' && pluginId && _deployedPluginEnabled(pluginId)) {
@@ -801,6 +813,10 @@ function _applyDeployedStepStates() {
   }
 }
 
+// Last finished-ness the rail rendered for; `null` until the first sync so boot
+// never spends an extra render. See the flip check inside syncDeployedRailState.
+let _lastRailFinished = null;
+
 // Push from ActiveTripView: { weather, gear, depart, trail, summary } →
 // 'locked' | 'done' | 'active' | '' per stepper step.
 function syncDeployedRailState(states) {
@@ -813,6 +829,23 @@ function syncDeployedRailState(states) {
   if (next.ontrail == null && next.active != null) next.ontrail = next.active;
   _deployedStepStates = next;
   _applyDeployedStepStates();
+  // The finished-trip tab set is decided by `_tripIsFinished()`, which flips at
+  // finish WITHOUT a shell-mode change — and the rail only re-renders on a mode
+  // flip, a plugin toggle or an explicit refresh. Without this the four hidden
+  // tools would linger until the next full remount, i.e. the sidebar would still
+  // offer the editors the trip just closed. Re-render ONLY on the flip, so an
+  // ordinary stepper push never rebuilds the rail under the user's pointer.
+  var finished = _tripIsFinished();
+  if (_lastRailFinished !== null && finished !== _lastRailFinished) {
+    _lastRailFinished = finished;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalRefreshSidebar === 'function') {
+        window.globalRefreshSidebar();
+      }
+    } catch (_) { /* best-effort — the rail is optional */ }
+  } else {
+    _lastRailFinished = finished;
+  }
 }
 
 // Reverse lookup for the Active Trip view: stepper step key → rail tab id.
