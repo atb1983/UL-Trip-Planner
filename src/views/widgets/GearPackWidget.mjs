@@ -2160,7 +2160,13 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return 'pre-deploy';
   }
 
-  var GP_EDIT_SEG_MODES = ['edit', 'deadweight'];
+  // `summary` stays in the list because a FINISHED trip still opens on it —
+  // what the user asked to remove was the LOCKED Summary tab on a trip that is
+  // not over yet ("remove the locked Summary tab segment"). Deleting the mode
+  // outright also deleted the finished trip's own summary view, which is why
+  // `_gpEditSegHtml` now skips a summary segment it cannot offer instead of
+  // painting it disabled.
+  var GP_EDIT_SEG_MODES = ['edit', 'deadweight', 'summary'];
 
   function _gpEditSegState(phase) {
     if (phase === 'complete') return { edit: false, deadweight: true, summary: true, def: 'summary' };
@@ -2221,6 +2227,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       _tGp('widget.gearpack.seg.aria', 'Pack view') + '">';
     for (var i = 0; i < GP_EDIT_SEG_MODES.length; i++) {
       var m = GP_EDIT_SEG_MODES[i];
+      // No LOCKED Summary tab: a trip that is not over has no summary to show,
+      // and a disabled third tab that explains why it cannot be pressed is a
+      // control nobody needs (user request). Edit / Dead Weight keep their
+      // aria-disabled treatment, where the reason IS the useful part.
+      if (m === 'summary' && !st[m]) continue;
       var on = st[m] === true && m === st.def;
       var iconName = m === 'edit' ? 'svgPencil' : (m === 'deadweight' ? 'svgScale' : 'svgChart');
       html += '<button type="button" class="gp-em-seg-btn' + (on ? ' active' : '') +
@@ -3313,10 +3324,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
  * Answers `{ names, derived }`: `derived` is the subset the hydration engine
  * re-derives on every render, which `packAll` must never register a ghost for
  * (see `_gpRunPackAll`). */
-function _gpPackAllTargetNames() {
+function _gpPackAllTargetNames(opts) {
   var derived = [];
+  // The COUNT seam asks for the checklist, not for what the modal is currently
+  // showing. With the Edit Pack modal open over a filtered/partial list the
+  // advice card stated that list's size (5) while the footer beside it said
+  // "21 remaining" — two numbers for one pack (user report: "it is not
+  // detecting correctly the elements in the check list"). The modal's rows are
+  // the right TARGET for a bulk pack; they are the wrong SUBJECT for a sentence
+  // about the checklist.
+  var ignoreModal = !!(opts && opts.ignoreModal);
   try {
-    if (_gearPackEditModalController.isOpen()) {
+    if (!ignoreModal && _gearPackEditModalController.isOpen()) {
       var main = _gearPackEditModalController.main();
       var visible = main
         ? discoverVisiblePackNames(main, _normGearName, _resolvePackNameForRow)
@@ -8951,7 +8970,7 @@ function _gpRunPackAll(names, opts) {
     // and `remaining` is what a bulk action would actually change.
     window.gearPackChecklistProgress.packableCount = function () {
       try {
-        var target = _gpPackAllTargetNames();
+        var target = _gpPackAllTargetNames({ ignoreModal: true });
         var names = target.names || [];
         var packedKeys = _packedKeySet(_getPackedState());
         var remaining = 0;
