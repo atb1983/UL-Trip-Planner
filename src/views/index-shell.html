@@ -106,8 +106,8 @@
   <meta name="theme-color" content="#0b0f19">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
   <!-- Phase 46 9.3.D: preload critical fonts. Inter is primary UI font; Sora is for accent typography. Pre-parallel with src/styles/Styles.html so first-paint blocks aren't gated on font fetch. The `crossorigin` attr is required even for same-origin because the `as="font"` MIME type only matches when CORS is enabled. -->
-  <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/ttf" crossorigin="anonymous">
-  <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/ttf" crossorigin="anonymous">
+  <link rel="preload" href="/assets/fonts/Inter-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+  <link rel="preload" href="/assets/fonts/Sora-Variable.woff2" as="font" type="font/woff2" crossorigin="anonymous">
   <!-- Phase 46 9.3.A: warm-cache the heavy fragments so FragmentLoader.execScripts/mount hit browser-cache on first use rather than a 140KB+ round-trip. Uses `as="fetch"` (the corner-case-correct attribution for HTML fragments, not `as="document"` which double-fetches or `as="script"` which fetches but doesn't broadcast) + `crossorigin="anonymous"` to share the cache with the FragmentLoader's later authenticated fetch from a same-origin URL. -->
   <link rel="preload" href="/fragments/map-view.html" as="fetch" crossorigin="anonymous">
   <!-- Phase 46 9.3.B: critical CSS subset inlined BEFORE src/styles/Styles.html so the very
