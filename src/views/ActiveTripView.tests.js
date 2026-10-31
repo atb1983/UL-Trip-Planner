@@ -19177,13 +19177,25 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
   }
 
   // atReviewHazards (red hazard path) carries a gear row when the pack is
-  // pending — the user weighs both before acknowledging.
+  // pending — the user weighs both before acknowledging. The WEATHER rows lead,
+  // though: they are what the dialog is for, and the pack/meal rows are the
+  // housekeeping tail (user request: "show the weather warnings before the gear
+  // pack or hydratation warnings").
   const rev = makeSandboxWithGear('high');
   try { rev.win.atReviewHazards(); } catch (_) { /* score/advice seams are best-effort */ }
   tester.assert(rev.dialogs.length === 1, 'review dialog shown for the red hazard');
-  const gearRow = rev.dialogs[0] && rev.dialogs[0].items && rev.dialogs[0].items[0];
-  tester.assert(gearRow && gearRow.emoji === '🎒' && gearRow.name.indexOf('Gear pack not confirmed') !== -1,
-    'review dialog lists the unconfirmed gear pack as its first row (scenario 3)');
+  const revItems = (rev.dialogs[0] && rev.dialogs[0].items) || [];
+  const gearRow = revItems.filter(function (it) {
+    return it && it.emoji === '\uD83C\uDF92' && String(it.name || '').indexOf('Gear pack not confirmed') !== -1;
+  })[0];
+  tester.assert(!!gearRow, 'review dialog still carries the unconfirmed gear pack row');
+  tester.assert(revItems.length > 1 && revItems[0] !== gearRow
+    && (revItems[0].severity === 'high' || revItems[0].severity === 'med'),
+    'and a WEATHER warning leads the list, ahead of the pack row (got '
+      + JSON.stringify((revItems[0] || {}).title) + ')');
+  tester.assert(revItems.indexOf(gearRow) === revItems.length - 1,
+    'the pack row is the tail of the list, not the head (got index '
+      + revItems.indexOf(gearRow) + ' of ' + revItems.length + ')');
   tester.assertEq(rev.dialogs[0].extraLabel, 'Acknowledge & Review Gear',
     'the review action names the gear review when the dialog carries the gear pack row');
 

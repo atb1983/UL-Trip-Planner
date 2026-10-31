@@ -184,6 +184,22 @@ assert(MODULES_LOADED, 'triggers.mjs, renderers.mjs and i18n.mjs load (precondit
     'the title attribute carries the SAME escaped label (a quote cannot truncate the tag)');
 }
 
+// ─── 2b. The top intensity tier prints its LABEL, not the enum ─────────────
+// User request: the pill read "veryHigh intensity". The intensity map was
+// missing the ladder's top tier (`veryHigh`, a run), so the row fell through to
+// the raw enum. It now reads through the same dictionary labels the activity
+// chips use ("Very High" / "Muy Alta").
+{
+  const sb = buildSandbox({}).sandbox;
+  const st = startedTrip();
+  st.intensity = 'veryHigh';
+  const html = refresh(sb, st);
+  assert(/Very High intensity/.test(html),
+    'the top intensity tier prints "Very High intensity" (got ' + html.slice(0, 400) + ')');
+  assert(html.indexOf('veryHigh') === -1,
+    'and the raw enum never reaches the pill');
+}
+
 // ─── 3. GearKit renders the conditions; it never drops the triggers ────────
 {
   const sb = buildSandbox({ gearKit: true, risks: [{ severity: 'med' }] });
