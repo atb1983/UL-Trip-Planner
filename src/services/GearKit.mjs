@@ -2325,6 +2325,20 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
     if (shapeTrim.length && shapeTrim.indexOf(item.layer) !== -1) continue;
     if (matchForBandActivity(item, tempKey, actKey)) out.push(item);
   }
+  // NOT collapsed per layer for ULTRALIGHT, and that is a measured decision.
+  // The obvious fix for the reported "Ultralight lists UL Softshell AND UL Rain
+  // Shell for one shell layer, and says switching ADDS 540 g" is a one-per-layer
+  // filter here (or in `_strategyModeDelta`). Both were written and both broke
+  // the engine's own contracts, in this exact function and in the pack's diff:
+  //   - `GearKit.tests` pins that Ultralight is offered its lighter storm bottom
+  //     BESIDE the ordinary one ("UL Storm Pants" + "Storm Pants" are both
+  //     answers, one gated on severe weather);
+  //   - the pack's delta then stopped naming the stove it drops, and emptied a
+  //     plan the replace button acts on.
+  // So a second row for a layer is a CATALOG request (which entry owns `shell`
+  // for this band and forecast), not a filter over the projection. Until that
+  // catalog decision is made, the list keeps both rows — two honest answers are
+  // better than one silently invented one.
   _projMemo.suggest[memoKey] = out;
   return out.slice();
 }
