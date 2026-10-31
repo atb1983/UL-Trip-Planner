@@ -200,6 +200,10 @@
               }
             } catch (_) {}
           }
+          // A BASIC account starts with the Trip Dialer ON (user request
+          // 2026-10). Runs BEFORE globalApplyPlugins so the first arrange of
+          // this boot already sees the normalized flag.
+          _seedBasicTripDialerDefault(data.preferences);
           if (typeof globalApplyPlugins === 'function') globalApplyPlugins();
           if (data.preferences.td_locale && typeof window.globalReapplyI18n === 'function') {
             try { window.globalReapplyI18n(); } catch (_) {}
@@ -268,6 +272,41 @@
   function _seedDiscoveryFromInspiration() {
     if (typeof window._seedDiscoveryFromInspiration === 'function') {
       try { window._seedDiscoveryFromInspiration(); } catch (_) { /* best-effort */ }
+    }
+  }
+
+  /**
+   * First-run default for the Trip Dialer (user request 2026-10: "trip dialer
+   * plugin should be enabled by default if basic user (first time user)").
+   *
+   * The plugin's own rule is already "enabled unless `plugin_tripDialer` is
+   * exactly 'false'", so a browser that has never stored a value starts ON.
+   * The hole is INHERITED state: plugin toggles are application preferences
+   * (js/trip-dialed-storage.mjs USER_OWNED_KEYS leaves them alone by design),
+   * so a 'false' written by whoever used this browser last survives into a
+   * brand-new basic account — whose Focus grid then loses the card that leads
+   * it, with no preference that account ever set to explain the gap.
+   *
+   * The server copy is this ACCOUNT's own record, and globalSyncUserPreferences
+   * has just restored it, so "no value on the server" means the device's
+   * 'false' is not this user's decision. An account that really switched the
+   * plugin off has 'false' on the server and is left untouched; the seed is
+   * also skipped for Pro accounts and is idempotent.
+   *
+   * A plain function, not a `window.*` bridge: nothing outside this file
+   * needs the answer, and the migration test extracts it by name.
+   */
+  function _seedBasicTripDialerDefault(serverPreferences) {
+    try {
+      var prefs = serverPreferences || {};
+      var stored = prefs.plugin_tripDialer;
+      if (stored !== undefined && stored !== null) return false;
+      if (window.globalGetUserTier() !== 'basic') return false;
+      if (localStorage.getItem('plugin_tripDialer') === 'true') return false;
+      localStorage.setItem('plugin_tripDialer', 'true');
+      return true;
+    } catch (_) {
+      return false; /* best-effort — storage may be unavailable */
     }
   }
 

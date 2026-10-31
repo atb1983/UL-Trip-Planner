@@ -106,6 +106,18 @@ Defaults: plugins are **enabled unless explicitly disabled**
 (`plugin_<id> === 'false'`). There is no "opt-in" default for normal plugins.
 `system`-tier plugins are always on (no toggle in Preferences).
 
+**Trip Dialer — first-run default for Basic accounts.** `plugin_tripDialer` is a
+*user* preference (it is POSTed to `/api/auth/preferences` on every toggle), but
+plugin toggles are preserved across the account boundary by design, so a
+`'false'` left on a shared browser by a previous account used to reach a brand
+new Basic user and take the Trip Dialer card out of their Focus grid. When
+`globalSyncUserPreferences` restores an account whose server record carries **no**
+`plugin_tripDialer` value, `_seedBasicTripDialerDefault()` writes `'true'` for a
+Basic account before `globalApplyPlugins` runs. An account that switched
+the plugin off itself has `'false'` on the server, so the seed never overrides a
+real choice (and Pro accounts are untouched; `onboarding` already seeds `'true'`
+for both presets). Covered by `src/components/PluginsManager.migration.tests.js`.
+
 **Tier model**
 
 | Tier | Visible in Preferences? | Gate |
