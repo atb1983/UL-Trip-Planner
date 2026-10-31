@@ -214,9 +214,22 @@ function syncFileReader(loadFn) {
     // No maxWaypoints passed → the shared default cap applies.
     const flow = importer.startWithFile({ name: 'big.gpx', size: 100 }, { showActivity: false });
     t.equal(importer.MAX_WAYPOINTS, 1000, 'RouteImporter exposes the one shared import cap');
-    t.equal(flow.wps.length, 1000, 'imported waypoints are capped at the shared default');
+    // A dense GPS trace is SIMPLIFIED before the cap (Ramer–Douglas–Peucker),
+    // so a 5,000-point straight line imports as its two real corners instead of
+    // losing its second half to the cap (user report: an 18 km Garmin GPX hit
+    // "5200 points found — limited to the first 1000"). The points here are
+    // collinear by construction, which is the extreme case of that defect.
+    t.equal(importer.MAX_WAYPOINTS, 1000, 'RouteImporter exposes the one shared import cap');
+    assert(t, flow.wps.length <= importer.MAX_WAYPOINTS,
+      'the imported list fits the shared cap (got ' + flow.wps.length + ')');
+    assert(t, flow.wps.length < total,
+      'the dense trace was simplified, not imported point for point (got ' + flow.wps.length + ')');
     t.equal(flow.totalWps, total, 'totalWps reports the true pre-cap point count');
-    t.equal(flow.truncatedTo, 1000, 'truncatedTo records the applied cap');
+    t.equal(flow.truncatedTo, null, 'no truncation was needed — simplification kept the whole route');
+    t.equal(flow.simplifiedFrom, total, 'simplifiedFrom records the raw point count the track came from');
+    t.equal(flow.wps[0].lat, 1, 'the route still starts where the file starts');
+    t.equal(flow.wps[flow.wps.length - 1].lat, 1 + (total - 1) * 0.001,
+      'and still ends where the file ends — the cap no longer eats the finish');
     t.equal(flow.km, 4999, 'distance covers the WHOLE file, not the capped slice (F6)');
     t.equal(flow.ascent, 0, 'no elevation in the file → no fabricated ascent');
     // RT-1: null (not 0) so the saved route keeps an honest '—' instead of

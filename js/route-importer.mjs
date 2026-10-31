@@ -120,6 +120,71 @@
       * Math.sin(dLon / 2) * Math.sin(dLon / 2);
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
+  // ── Track simplification (Ramer–Douglas–Peucker) ───────────────────────
+  // A GPS trace records a point every second or two, so an 18 km ride can carry
+  // 5,000 points of which almost every one is a metre of straight line. Those
+  // are not WAYPOINTS in this app's sense (a water stop, a turn, a camp), and
+  // importing them hit the point cap and threw away the end of the route (user
+  // report: "5200 points found — limited to the first 1000" on an 18 km GPX).
+  // Simplify the LINE first, so the cap measures distinct shape rather than
+  // sampling rate. (<wpt> entries are the file's own waypoints and are kept by
+  // the parser as parsed; this only decimates the drawn track.)
+  function _perpDistM(p, a, b) {
+    if (!p || !a || !b) return 0;
+    var latScale = 111320;
+    var lonScale = 111320 * Math.cos((a.lat || 0) * Math.PI / 180);
+    var px = (p.lon - a.lon) * lonScale, py = (p.lat - a.lat) * latScale;
+    var bx = (b.lon - a.lon) * lonScale, by = (b.lat - a.lat) * latScale;
+    var len2 = bx * bx + by * by;
+    if (len2 <= 0) return Math.sqrt(px * px + py * py);
+    var t = Math.max(0, Math.min(1, (px * bx + py * by) / len2));
+    var dx = px - bx * t, dy = py - by * t;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function _rdpSimplify(points, tolM) {
+    var list = points || [];
+    var n = list.length;
+    if (n < 3) return list.slice();
+    var keep = new Array(n);
+    keep[0] = true;
+    keep[n - 1] = true;
+    var stack = [[0, n - 1]];
+    while (stack.length) {
+      var seg = stack.pop();
+      var first = seg[0], last = seg[1];
+      var maxD = -1, maxI = -1;
+      for (var i = first + 1; i < last; i++) {
+        var d = _perpDistM(list[i], list[first], list[last]);
+        if (d > maxD) { maxD = d; maxI = i; }
+      }
+      if (maxD > tolM && maxI > 0) {
+        keep[maxI] = true;
+        stack.push([first, maxI]);
+        stack.push([maxI, last]);
+      }
+    }
+    var out = [];
+    for (var k = 0; k < n; k++) if (keep[k]) out.push(list[k]);
+    return out;
+  }
+
+  // Simplify until the route fits `cap`, doubling the tolerance each pass. The
+  // FIRST tolerance is a few metres — enough to swallow GPS jitter without
+  // moving the line the reader sees. Falls back to slicing only if even a very
+  // coarse pass cannot fit (a pathological file), which is the old behaviour.
+  function _fitToCap(points, cap) {
+    var list = points || [];
+    if (!cap || list.length <= cap) return list;
+    var tol = 3;
+    var out = list;
+    for (var pass = 0; pass < 8 && out.length > cap; pass++) {
+      out = _rdpSimplify(list, tol);
+      tol *= 2;
+    }
+    return out;
+  }
+
   function _fmtRouteDist(km) {
     if (typeof UH.fmtRouteDist === 'function') return UH.fmtRouteDist(km);
     return km < 1 ? (Math.round(km * 1000) + ' m') : (km.toFixed(1) + ' km');
@@ -737,12 +802,22 @@
         if (z1 > z0) ascent += (z1 - z0);
         else if (z1 < z0) descent += (z0 - z1);
       }
-      // NOW apply the user-facing cap (the honest numbers above are kept).
+      // NOW shape the list the user will import: simplify the TRACK first so a
+      // dense GPS trace keeps its whole line instead of losing its second half
+      // to the point cap (see `_fitToCap`), then apply the cap as the last
+      // resort. The honest stats above were computed over the FULL file, so the
+      // review still reports the real distance and ascent.
       var wps = parsedWps;
       flow.truncatedTo = null;
+      flow.simplifiedFrom = null;
       if (wps.length > maxWp) {
-        wps = wps.slice(0, maxWp);
-        flow.truncatedTo = maxWp;
+        var fitted = _fitToCap(wps, maxWp);
+        if (fitted.length < wps.length) flow.simplifiedFrom = wps.length;
+        wps = fitted;
+        if (wps.length > maxWp) {
+          wps = wps.slice(0, maxWp);
+          flow.truncatedTo = maxWp;
+        }
       }
       if (wps.length) wps[0].type = 'origin';
       if (wps.length) wps[wps.length - 1].type = 'dest';
