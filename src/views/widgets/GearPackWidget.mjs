@@ -2160,7 +2160,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return 'pre-deploy';
   }
 
-  var GP_EDIT_SEG_MODES = ['edit', 'deadweight', 'summary'];
+  var GP_EDIT_SEG_MODES = ['edit', 'deadweight'];
 
   function _gpEditSegState(phase) {
     if (phase === 'complete') return { edit: false, deadweight: true, summary: true, def: 'summary' };
@@ -2241,9 +2241,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return html + '</div>' +
       // One live region per locked segment, so the description resolves. Kept
       // in step by updateTabs (the reason can change with the phase).
-      '<span class="sr-only" id="gp-em-locked-edit"></span>' +
-      '<span class="sr-only" id="gp-em-locked-deadweight"></span>' +
-      '<span class="sr-only" id="gp-em-locked-summary"></span>';
+'<span class="sr-only" id="gp-em-locked-edit"></span>' +
+       '<span class="sr-only" id="gp-em-locked-deadweight"></span>';
   }
 
 
