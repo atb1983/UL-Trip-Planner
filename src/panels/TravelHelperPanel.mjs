@@ -1912,10 +1912,38 @@
       // spelling of the flag: draft, mission result, briefing group) and only
       // when the question is on screen, so the digest views never pay for it.
       var petOnTrip = false;
+      // The trip's ACTIVITY, read from the same context. A `bike` question is a
+      // question about a cycling trip and nothing else, so the trip decides it
+      // in BOTH directions: offered on a cycling trip even when today's digest
+      // surfaced no bike record, and withheld on a hiking trip even when one
+      // did (user report 2026-10-31: "in the I have a problem … if cycling trip
+      // and pet companion we should show those categories" — and, the other
+      // half, "For this trip" must not leave the wrong sport's questions in).
+      var tripActs = [];
       try {
         var tripCtx = api.resolveHelperContext ? api.resolveHelperContext() : null;
         petOnTrip = !!(tripCtx && tripCtx.dogComing);
+        if (tripCtx) {
+          var rawAct = tripCtx.activity != null ? tripCtx.activity : tripCtx.activities;
+          var actList = Array.isArray(rawAct) ? rawAct : [rawAct];
+          for (var ta = 0; ta < actList.length; ta++) {
+            var actTxt = String(actList[ta] == null ? '' : actList[ta]).toLowerCase().trim();
+            if (actTxt) tripActs.push(actTxt);
+          }
+        }
       } catch (_) { /* a blocked read must not hide the other questions */ }
+      // Locations that belong to ONE sport. Everything else is universal.
+      var TRIAGE_ACTIVITY_GATE = { bike: 'cycling' };
+      var tripHasGatedSport = function (locId) {
+        var want = TRIAGE_ACTIVITY_GATE[locId];
+        if (!want || !tripActs.length) return null;
+        for (var q = 0; q < tripActs.length; q++) {
+          if (typeof api.helperActivityMatches === 'function'
+            ? api.helperActivityMatches([want === 'cycling' ? 'bike' : want], tripActs[q])
+            : tripActs[q].indexOf(want) >= 0) return true;
+        }
+        return false;
+      };
 
       for (var i = 0; i < locations.length; i++) {
         var loc = locations[i];
@@ -1934,7 +1962,13 @@
         // a dead end, and leaving it out meant a reader travelling with a dog
         // could not say so.
         var answerable = !api.triageLocationAnswers || api.triageLocationAnswers(records, loc.id);
-        if (!answerable && petOnTrip && loc.id === 'companionPet') answerable = true;
+        // The PET branch follows the trip's own flag, not the digest: a reader
+        // travelling with a pet is asked about the pet even when no pet record
+        // made it onto today's list (the answer falls back to the catalogue).
+        if (loc.id === 'companionPet') answerable = petOnTrip;
+        // A one-sport location follows the trip's activity in both directions.
+        var gated = tripHasGatedSport(loc.id);
+        if (gated !== null) answerable = gated || (!tripActs.length && answerable);
         if (answerable) {
           options += _triageOptionHtml('data-tvh-triage-loc', loc.id, _emojiGlyph(loc.emoji),
             _t('travelHelper.triage.loc.' + loc.id, loc.id));
@@ -2156,22 +2190,22 @@
     return false;
   }
 
-  /** The pills the CURRENT list can actually reach, INSIDE the selected category
-   *  — the same scoping the issue chips use, for the same reason: a pill that
-   *  narrows nothing under the category you are looking at is a dead control. */
+  /** The VOCABULARY, always — every sport the app knows, not only the ones the
+   *  current category happens to reach.
+   *
+   *  It used to be scoped like the issue chips ("a pill that narrows nothing is
+   *  a dead control"), and that rule was wrong for this row: the activity is who
+   *  the READER is, not a facet of the current category. A cyclist looking at
+   *  Weather saw Hiking / Walk / Running and no Cycling — the pill for their own
+   *  sport missing from the row that exists to state it (user report: "we are
+   *  missing the cycling activity"). Pressing a pill the category cannot answer
+   *  is not a dead end either: the list states "no advice matches" and the
+   *  pressed pill sits in the active-filter strip, one press from release. */
   function _activityPillsIn(data, cat) {
     var acts = _activityVocabulary();
-    if (!acts.length) return [];
-    var records = _recordsInCategory(data, cat);
     var out = [];
     for (var i = 0; i < acts.length; i++) {
-      var act = acts[i];
-      if (!act || !act.id) continue;
-      var reaches = false;
-      for (var r = 0; r < records.length; r++) {
-        if (_recordMatchesActivityId(records[r], act.id)) { reaches = true; break; }
-      }
-      if (reaches) out.push(act);
+      if (acts[i] && acts[i].id) out.push(acts[i]);
     }
     return out;
   }

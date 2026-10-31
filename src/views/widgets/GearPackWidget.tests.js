@@ -3822,14 +3822,21 @@ async function runTests() {
     // ── created: the checklist is the only view ─────────────────────────
     const pre = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
     t.assert(pre.ov, 'Edit Pack modal opens');
-    t.assert(pre.segBtns.length === 3, 'segmented control renders three modes (Edit/Dead Weight/Summary)');
+    // The count is read from the SHIPPED markup, not from the mock's synthesized
+    // buttons (the mock always materializes the full mode list, so it cannot
+    // prove what renders). A live pack offers the two modes it can use and NO
+    // disabled Summary tab (user request).
+    t.assert(pre.ov._innerHTML.indexOf('data-gp-em-mode="summary"') === -1
+      && pre.ov._innerHTML.indexOf('data-gp-em-mode="edit"') !== -1
+      && pre.ov._innerHTML.indexOf('data-gp-em-mode="deadweight"') !== -1,
+      'segmented control renders the two modes a live pack can use (Edit/Dead Weight) — no locked Summary tab');
     t.assert(segMarkup(pre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
       && segMarkup(pre.ov._innerHTML, 'edit').indexOf('aria-selected="true"') !== -1,
       'created: the checklist segment is active and the modal opens on it');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1,
       'created: Dead Weight is disabled (nothing carried yet)');
-    t.assert(segMarkup(pre.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
-      'created: Summary is disabled (trip not finished)');
+    t.assert(segMarkup(pre.ov._innerHTML, 'summary') === '',
+      'created: there is no Summary segment at all (a locked tab nobody can press is not offered)');
     t.assert(segMarkup(pre.ov._innerHTML, 'deadweight').indexOf('title="Dead weight unlocks once you start the trip"') !== -1,
       'created: the disabled Dead Weight segment states its reason');
     pre.clickSeg(1);
@@ -3846,8 +3853,8 @@ async function runTests() {
       'started: Dead Weight is the default (enabled) segment');
     t.assert(segMarkup(live.ov._innerHTML, 'edit').indexOf('disabled') === -1,
       'started: the checklist segment is still enabled');
-    t.assert(segMarkup(live.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
-      'started: Summary is still disabled');
+    t.assert(segMarkup(live.ov._innerHTML, 'summary') === '',
+      'started: still no Summary segment — it appears when the trip is finished');
     t.assert(live.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
       'started: the modal opens on the dead-weight audit');
     // The total is the CARD's (one statement of the figures, not two): the dock
@@ -3942,16 +3949,16 @@ async function runTests() {
     t.assert(segMarkup(stampPre.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1,
       'unstarted trip + leftover mission_deployed_at: Edit Pack is the default segment');
     t.assert(segMarkup(stampPre.ov._innerHTML, 'deadweight').indexOf('aria-disabled="true"') !== -1
-      && segMarkup(stampPre.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
-      'unstarted trip + leftover stamp: Dead Weight and Summary stay locked');
+      && segMarkup(stampPre.ov._innerHTML, 'summary') === '',
+      'unstarted trip + leftover stamp: Dead Weight stays locked and no Summary tab is offered');
     t.assert(stampPre.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
       'unstarted trip + leftover stamp: the modal opens on the checklist, not the audit');
 
     const stampDone = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' },
       { storage: { 'mission_completed_at': '1700000000000', 'is_mission_locked': 'true' } });
     t.assert(segMarkup(stampDone.ov._innerHTML, 'edit').indexOf('class="gp-em-seg-btn active"') !== -1
-      && segMarkup(stampDone.ov._innerHTML, 'summary').indexOf('aria-disabled="true"') !== -1,
-      'unstarted trip + leftover completion/lock stamps: still the checklist, Summary locked');
+      && segMarkup(stampDone.ov._innerHTML, 'summary') === '',
+      'unstarted trip + leftover completion/lock stamps: still the checklist, and no Summary tab');
 
     // The canonical phase reader wins over the private fallback: the seg states
     // whatever the Active Trip states (its stepper, hero and Caution all read
@@ -13176,7 +13183,7 @@ async function runTests() {
     const wSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackWidget.mjs'), 'utf8');
     t.assert((wSrc.match(/function _gpRunPackAll\(/g) || []).length === 1,
       'there is exactly ONE bulk Pack All write implementation');
-    t.assert(/function _gpPackAllTargetNames\(\)/.test(wSrc),
+    t.assert(/function _gpPackAllTargetNames\((?:opts)?\)/.test(wSrc),
       'the Pack All subject has one owner');
     const bridgeBody = wSrc.slice(wSrc.indexOf('window.gearPackChecklistProgress.packAll = function'));
     t.assert(/_gpRunPackAll\(target\.names/.test(bridgeBody),
@@ -15765,7 +15772,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // FOUR SVGs: one per segment, plus the How-to-Pack action's view icon (user
     // request: "we need a dedicated icon for this, some kind of 'view' kind of
     // icon"). The other three actions keep their emoji.
-    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 4,
+    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 3,
       'every segment and the How-to-Pack action draw a shared .ul-ico-svg (got '
         + (live.head.match(/ul-ico-svg/g) || []).length + ')');
     // The title's glyph is the CATALOGUE's pack icon, read from the catalogue
@@ -15794,12 +15801,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // is the view SVG above, so it contributes none.
     t.assert(headEmoji.length === headBtnCount && headEmoji.indexOf(packIcon) !== -1,
       'the head chrome draws the title glyph plus the three emoji action glyphs (got: ' + headEmoji.join(' ') + ')');
-    ['edit', 'deadweight', 'summary'].forEach(function (mode) {
+    ['edit', 'deadweight'].forEach(function (mode) {
       const at = live.head.indexOf('data-gp-em-mode="' + mode + '"');
       const btn = at === -1 ? '' : live.head.slice(live.head.lastIndexOf('<button', at), live.head.indexOf('</button>', at));
       t.assert(btn.indexOf('ul-ico-svg') !== -1 && !EMOJI.test(btn),
         'the ' + mode + ' segment draws an icon and keeps its localized text label');
     });
+    // …and the SUMMARY segment is simply not in the head until the trip ends
+    // (a live pack has no summary to show — see `_gpEditSegHtml`).
+    t.assert(live.head.indexOf('data-gp-em-mode="summary"') === -1,
+      'no Summary segment on a live pack');
 
     // 3. FOOTER — the emoji exception: status + Pack All + Unpack All +
     //    Summary + the confirm CTA, one glyph each and no <svg> at all.

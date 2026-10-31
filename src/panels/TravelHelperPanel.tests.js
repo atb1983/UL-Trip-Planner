@@ -2565,16 +2565,16 @@ function dictTranslator(dict, locale) {
       'the full sheet renders the activity row');
     tester.assert(views.condensed.indexOf('data-tvh-activity-row') < 0,
       'the condensed digest does not carry the activity row (2026-10-17 condensed pass)');
-    tester.assert(pillTags.length === 2,
-      'only the pills this list can reach are drawn — 2 of 4 (cycling + hiking, got ' + pillTags.length + ')');
+    tester.assert(pillTags.length === 4,
+      'the WHOLE vocabulary is drawn — 4 of 4, so a reader\'s own sport is never missing (got ' + pillTags.length + ')');
     tester.assert(pillTags.some((b) => b.indexOf('data-tvh-activity="cycling"') >= 0)
       && pillTags.some((b) => b.indexOf('data-tvh-activity="hiking"') >= 0),
       'a record declaring [\'bike\'] is reached by the CYCLING pill — the stem translation, not the id');
     tester.assert(pillTags.every((b) => b.indexOf('aria-pressed="false"') >= 0 && b.indexOf('active') < 0),
       'every pill renders unselected');
-    tester.assert(pillTags.every((b) => b.indexOf('data-tvh-activity="walk"') < 0
-      && b.indexOf('data-tvh-activity="running"') < 0),
-      'and a pill with no record to reach is NOT drawn');
+    tester.assert(pillTags.some((b) => b.indexOf('data-tvh-activity="walk"') >= 0)
+      && pillTags.some((b) => b.indexOf('data-tvh-activity="running"') >= 0),
+      'including the sports this particular list happens to reach no record for — the row states who the reader is, not what the category holds');
     ['cycling', 'hiking'].forEach((id) => {
       tester.assert(views.full.indexOf('>' + dict.en['travelHelper.activity.' + id] + '</button>') >= 0,
         'the ' + id + ' pill is labelled from the dictionary ("' + dict.en['travelHelper.activity.' + id] + '")');
@@ -2659,28 +2659,28 @@ function dictTranslator(dict, locale) {
       'and every card comes back');
     tester.assert(note.hidden === false || note.hidden === true, 'the empty note is still driven by the same count');
 
-    // ── the row is scoped to the category, and a selection it cannot answer is
-    //    RELEASED (the issue chips\' rule, one row down) ──
+    // ── the row survives a category change (it is the reader's sport, not a
+    //    facet of the category), and the pill is still painted ──
     click({ target: cycling });
     const injuryChip = fakeNode('tvh-category', { 'data-category': 'injury', 'aria-pressed': 'false' }, {});
     injuryChip.parentNode = chipHost;
     click({ target: injuryChip });
-    tester.assert(chipHost.innerHTML.indexOf('tvh-activities') < 0
-      && chipHost.innerHTML.indexOf('data-tvh-activity=') < 0,
-      'a category whose records answer no activity draws NO activity row (no dead pills)');
+    tester.assert(chipHost.innerHTML.indexOf('tvh-activities') >= 0
+      && chipHost.innerHTML.indexOf('data-tvh-activity="cycling"') >= 0,
+      'a category change keeps the activity row — a cyclist looking at an injury cannot lose the pill for their own sport');
     tester.assert(chipHost.innerHTML.indexOf('tvh-chips') >= 0,
-      'while the rows above it are still rewritten in place (the node is live)');
-    tester.assert(!/data-tvh-activity="[^"]+"[^>]*aria-pressed="true"/.test(chipHost.innerHTML),
-      'and the pill it cannot answer is RELEASED, not left filtering invisibly');
-    tester.assert((hosted.win.TravelHelperPanel.getContent({}).match(/tvh-activity-hidden/g) || []).length === 0,
-      'so no card is left hidden by a pill that no longer exists');
+      'and the rows above it are still rewritten in place (the node is live)');
+    tester.assert(/data-tvh-activity="cycling"[^>]*aria-pressed="true"/.test(chipHost.innerHTML),
+      'the pressed pill survives too, so the reader can always see (and release) what narrowed the list');
+    tester.assert((hosted.win.TravelHelperPanel.getContent({}).match(/tvh-activity-hidden/g) || []).length > 0,
+      'the pressed pill keeps filtering — its row never disappears, so the reader can always release it');
     // And back at All the row returns, with nothing pressed.
     const allChip = fakeNode('tvh-category', { 'data-category': 'all', 'aria-pressed': 'false' }, {});
     allChip.parentNode = chipHost;
     click({ target: allChip });
     tester.assert(chipHost.innerHTML.indexOf('data-tvh-activity="cycling"') >= 0
-      && /data-tvh-activity="cycling"[^>]*aria-pressed="false"/.test(chipHost.innerHTML),
-      'returning to All brings the row back, released');
+      && /data-tvh-activity="cycling"[^>]*aria-pressed="true"/.test(chipHost.innerHTML),
+      'returning to All keeps the row and the reader\'s sport — the category was the filter that changed, not the activity');
 
     // ── no catalogue, no row ──
     const bare = buildPanel({ storage: { td_locale: 'en' } });
