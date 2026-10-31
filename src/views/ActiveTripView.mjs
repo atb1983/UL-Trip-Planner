@@ -10139,25 +10139,30 @@ function atWireWrapHub(canvas) {
   // card went straight to PDF and GPX/Card were listed but never wired.
   var exportCard = wrapHub.querySelector('#at-wrap-card-export');
 
-  // PDF Report — the SAME print-isolated summary PDF the Trip Details
-  // drawer's Export PDF button produces (one way to present/export the
-  // summary). Opening the drawer mounts the canonical JF_PRINT_CSS + summary
-  // content; window.print() then isolates exactly the summary. The legacy
-  // PDF service remains ONLY as a fallback when the drawer can't mount
-  // (headless / missing surfaces), so the CTA never dies.
+  // PDF Report — the trip's OWN document, built by the shared composed export
+  // (`PrintExport.openTripPackPdf` through `_jfExportTripPackPdf`): the summary
+  // page followed by one page per plugin the trip used.
+  //
+  // It does NOT open the right panel first any more (user report: the row
+  // "opened the trip summary card in the right panel and then exported a blank
+  // PDF"). That path mounted the summary into `.at-side-panel`, and the
+  // summary's own JF_PRINT_CSS hides `.at-side-panel` for print — so printing
+  // the mounted card could only ever produce a blank page. The shared export
+  // renders its own print document, which cannot inherit the shell's print
+  // rules, and it is the same document the Trip Details drawer's Export PDF
+  // produces: one export, one output.
   function _wrapExportPdf(ev) {
+    var pdfTrip = null;
+    try { pdfTrip = atResolveTripSummaryDraft() || atReadTripDraft() || null; } catch (_) { pdfTrip = null; }
+    // The wrap hub holds no journal state, so it asks the journal module for the
+    // document rather than assembling a payload here (that bridge reads the same
+    // state the editor writes).
     try {
-      var openedDrawer = atOpenWrapSummaryDetails();
-      if (openedDrawer) {
-        // The drawer mount is synchronous (innerHTML), so the print CSS is
-        // in the DOM immediately; a microtask still lets the subpanel
-        // overlay paint before the print dialog snapshots the page.
-        setTimeout(function () {
-          try { window.print(); } catch (_) {}
-        }, 120);
-        return;
-      }
-    } catch (_) { /* fall through to the legacy path */ }
+      if (typeof window._jfExportTripPackPdfFor === 'function' && window._jfExportTripPackPdfFor(pdfTrip)) return;
+    } catch (_) { /* fall through to the payload-level bridge */ }
+    try {
+      if (typeof window._jfExportTripPackPdf === 'function' && window._jfExportTripPackPdf(null, pdfTrip)) return;
+    } catch (_) { /* fall through to the legacy builders */ }
     try {
       if (typeof window.globalDownloadTripSummary === 'function') {
         window.globalDownloadTripSummary(ev, atReadTripDraft());

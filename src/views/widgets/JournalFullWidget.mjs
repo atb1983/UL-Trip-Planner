@@ -4173,6 +4173,14 @@ if (typeof window !== 'undefined') {
   window._jfPackMission = _jfPackMission;
   window._jfExportTripPackPdf = _jfExportTripPackPdf;
   window._jfExportJournalPdf = _jfExportJournalPdf;
+  // State-free door for the surfaces that hold no journal state (the Active
+  // Trip wrap hub's PDF Report row). The composed export needs the journal's
+  // day source to write the journal page of a LIVE trip, and only this module
+  // knows where that state lives (`_readState`); a caller passing `{}` would
+  // silently export a document with no journal pages.
+  window._jfExportTripPackPdfFor = function (trip) {
+    return _jfExportTripPackPdf(_readState(), trip);
+  };
 
   if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
     window.WidgetRegistry.register('JournalFull', {
