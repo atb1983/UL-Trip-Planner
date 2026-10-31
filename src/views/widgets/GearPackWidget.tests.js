@@ -9893,6 +9893,34 @@ async function runTests() {
       'with no forecast the row describes the hint AND why it is off');
     t.assert(/id="gp-strat-note-recommended"/.test(offHtml),
       '…and the note that idref points at is really in the DOM');
+    // The menu states what each list WEIGHS (user request: "include the weight
+    // (carry + consumables) if the user selects Recommendations or Ultralight,
+    // so the user can compare at a glance"). Both numbers come from the
+    // engine's own plan sums (`_strategyModeWeights`), which the core suite
+    // pins; this asserts the menu really prints them, on the two engine rows and
+    // not on "Your pack" (a pack nobody has built has no planned mass).
+    const sbWt = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, durationDays: 2, activity: 'Hike' }) } });
+    sbWt.sandbox.window.__tdWeatherService = {
+      getWeatherData: function () {
+        return { current: { temp: 6, rain: 60, wind: 20 },
+          days: [{ cold: 2, peak: 9, rain: 60, wind: 20 }] };
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbWt.sandbox);
+    const slotWt = buildMockSlot();
+    sbWt.sandbox.window.mountGearPackWidget(slotWt);
+    const wtHtml = slotWt._innerHTML;
+    t.assert((wtHtml.match(/class="gp-strat-radio-wt"/g) || []).length === 2,
+      'the two engine rows quote a weight and "Your pack" does not');
+    t.assert(/≈ [\d.]+ kg carried · [\d.]+ kg consumables/.test(wtHtml)
+      || /≈ [\d.]+ g carried · [\d.]+ g consumables/.test(wtHtml),
+      'each quote is carry + consumables, not carry alone');
+    t.assert(wtHtml.indexOf('lighter than Recommendations') !== -1,
+      'the Ultralight row states the saving at a glance (a cold trip trims the kitchen)');
+    t.assert(wtHtml.indexOf('safer, more comfortable list') !== -1,
+      'and the heavier list says what the extra weight buys');
+    t.assert(/data-gp-strategy="recommended"[^>]*aria-describedby="gp-strat-h-recommended gp-strat-wt-recommended"/.test(wtHtml),
+      'the weight is part of the row\'s DESCRIPTION, so it is announced with the hint');
     // The visible heading is the group's NAME, and it is a real heading: the
     // words were previously written three times (heading, dialog label, group
     // label) with the on-screen copy invisible to assistive tech.

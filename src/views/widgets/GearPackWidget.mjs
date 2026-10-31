@@ -58,7 +58,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -4976,22 +4976,53 @@ function _gpRunPackAll(names, opts) {
     // announced TWICE — once in the name, once as the description); the name
     // needs its own source, so `aria-labelledby` points at the title span and the
     // hint is left to the description. Measured by `.freebuff/gp-strat-a11y.cjs`.
-    var stratRadio = function (mode, label, hint, iconName) {
+    // Per-mode pack weight for the menu rows: carry (that mode's plan picks)
+    // + the trip's consumables, both from the engine (GearPackCore
+    // `_strategyModeWeights`). Only computed when a forecast is live — without
+    // one the engine rows are disabled, and a disabled row must not quote a
+    // saving the mode cannot deliver.
+    var stratWts = null;
+    if (!pcNoWx) {
+      try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }
+    }
+    var _stratWeightTxt = function (mode) {
+      var w = stratWts && stratWts[mode];
+      if (!w) return '';
+      var txt = _tGpFormat('widget.gearpack.strategy.weightLine',
+        '\u2248 {carry} carried \u00b7 {cons} consumables',
+        { carry: _fmtWt(w.carryG), cons: _fmtWt(w.consumG) });
+      if (mode === 'ultralight' && stratWts.recommended &&
+          stratWts.recommended.carryG > w.carryG) {
+        txt += _tGpFormat('widget.gearpack.strategy.lighterLine',
+          ' \u00b7 {delta} lighter than Recommendations',
+          { delta: _fmtWt(stratWts.recommended.carryG - w.carryG) });
+      }
+      return txt;
+    };
+    var stratRadio = function (mode, label, hint, iconName, weightTxt) {
       var off = !hasWeather && mode !== 'manual';
       var titleId = 'gp-strat-t-' + mode;
       var hintId = 'gp-strat-h-' + mode;
       var noteId = 'gp-strat-note-' + mode;
+      var wtId = 'gp-strat-wt-' + mode;
       return '<button type="button" class="gp-strat-radio' + (currentStrategy === mode ? ' is-active' : '') + (off ? ' gp-strat-radio--off' : '') + '"'
         + ' role="radio" aria-checked="' + (currentStrategy === mode ? 'true' : 'false') + '"'
         + ' tabindex="' + (currentStrategy === mode ? '0' : '-1') + '"'
         + ' data-gp-strategy="' + mode + '"'
         + (off ? ' aria-disabled="true"' : '')
         + ' aria-labelledby="' + titleId + '"'
-        + ' aria-describedby="' + hintId + (off ? ' ' + noteId : '') + '"'
+        + ' aria-describedby="' + hintId + (weightTxt ? ' ' + wtId : '') + (off ? ' ' + noteId : '') + '"'
         + '>' + _gpModalIcon(iconName, 'gp-strat-radio-ico')
         + '<span class="gp-strat-radio-body">'
         + '<span class="gp-strat-radio-t" id="' + titleId + '">' + _esc(label) + '</span>'
         + '<span class="gp-strat-radio-h" id="' + hintId + '">' + _esc(hint) + '</span>'
+        // What that list WEIGHS, before the user switches to it (user
+        // request: "include the weight (carry + consumables) … so the user can
+        // compare at a glance if the user would save some weight"). Both
+        // numbers are the engine's own plan sums (GearPackCore
+        // `_strategyModeWeights`), so the row cannot promise a saving the
+        // checklist then fails to deliver.
+        + (weightTxt ? '<span class="gp-strat-radio-wt" id="' + wtId + '">' + _esc(weightTxt) + '</span>' : '')
         + '</span>'
         // The selection mark sits on the SELECTED row, and every row carries the
         // slot so the geometry does not move when the choice moves.
@@ -5039,12 +5070,19 @@ function _gpRunPackAll(names, opts) {
             stratRadio('recommended',
               _tGp('widget.gearpack.strategy.recommended', 'Show Recommendations'),
               _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer."),
-              'svgLayers') +
+              'svgLayers', _stratWeightTxt('recommended')) +
             stratRadio('ultralight',
               _tGp('widget.gearpack.strategy.ultralight', 'Show Ultralight'),
               _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.'),
-              'svgScale') +
+              'svgScale', _stratWeightTxt('ultralight')) +
           '</div>' +
+          // The trade the weights above describe is not free: the lighter list
+          // trims safety/comfort margin, and saying so once under the choice is
+          // the honest half of the comparison (user request: "mention that
+          // Recommendation might be heavier but safer and more comfortable").
+          (stratWts
+            ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 it is the safer, more comfortable list.')) + '</p>'
+            : '') +
         '</div>' +
       '</div>' +
       '<div class="gp-pc-right">' +
@@ -7875,6 +7913,13 @@ function _gpRunPackAll(names, opts) {
       '.gp-strat-radio-chk-ico { display:inline-flex; font-size:15px; line-height:1; } ' +
       '.gp-strat-radio-body { flex:1 1 auto; min-width:0; } ' +
       '.gp-strat-radio--off .gp-strat-radio-note { font-size:9.5px; font-weight:750; letter-spacing:0.3px; text-transform:uppercase; color:#fbbf24; } ' +
+      // Per-mode weight line (user request): a third, quieter row under the
+      // hint. `display:block` for the same reason as the two above — a bare
+      // <span> would run on from the hint text. Tabular figures so two rows'
+      // numbers line up for a glance comparison.
+      '.gp-strat-radio-wt { display:block; margin-top:3px; font-size:10px; font-weight:750; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
+      '.gp-strat-radio.is-active .gp-strat-radio-wt { color:#bae6fd; } ' +
+      '.gp-strat-note { margin:6px 4px 0; font-size:9.5px; line-height:1.45; color:var(--gp-strat-fg-dim); } ' +
       '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize

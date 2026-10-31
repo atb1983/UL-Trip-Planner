@@ -2325,20 +2325,23 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
     if (shapeTrim.length && shapeTrim.indexOf(item.layer) !== -1) continue;
     if (matchForBandActivity(item, tempKey, actKey)) out.push(item);
   }
-  // NOT collapsed per layer for ULTRALIGHT, and that is a measured decision.
-  // The obvious fix for the reported "Ultralight lists UL Softshell AND UL Rain
-  // Shell for one shell layer, and says switching ADDS 540 g" is a one-per-layer
-  // filter here (or in `_strategyModeDelta`). Both were written and both broke
-  // the engine's own contracts, in this exact function and in the pack's diff:
-  //   - `GearKit.tests` pins that Ultralight is offered its lighter storm bottom
-  //     BESIDE the ordinary one ("UL Storm Pants" + "Storm Pants" are both
-  //     answers, one gated on severe weather);
-  //   - the pack's delta then stopped naming the stove it drops, and emptied a
-  //     plan the replace button acts on.
-  // So a second row for a layer is a CATALOG request (which entry owns `shell`
-  // for this band and forecast), not a filter over the projection. Until that
-  // catalog decision is made, the list keeps both rows — two honest answers are
-  // better than one silently invented one.
+  // NOT collapsed per layer here, and that is a measured decision. The report it
+  // answers — «why is it suggesting to add 2 elements for the same sub
+  // category? than furthermore it would add more weight» — is real (on a 2–9 °C
+  // overnight Ultralight offered `Softshell` 480 g AND `UL Softshell` 320 g as
+  // the shell, `Down Jacket` AND `UL Down Jacket` as the insulation), but the
+  // collapse does not belong in this projection:
+  //   - a one-per-layer FILTER here deletes rows the catalog means to offer —
+  //     `GearKit.tests` pins that a storm row sits BESIDE its ordinary twin;
+  //   - re-flagging `recommended` here (keeping the rows, moving the flag) was
+  //     written and reverted: the flag is also how the Gear Pack decides which
+  //     OWNED row answers a layer, so unflagging the heavier ordinary row made
+  //     an owned “Puffy Jacket” vanish from the pack on a cold trip.
+  // The per-layer PICK — which is what a card has to name, and what any
+  // mode-to-mode comparison sums — is the consumer's projection
+  // (`GearPackCore._strategyModeDelta` / `_strategyModePlanWeights`: lightest in
+  // `ultralight`, the flagged row otherwise), so the lists keep every candidate
+  // and no surface reports two answers for one layer.
   _projMemo.suggest[memoKey] = out;
   return out.slice();
 }
@@ -3055,7 +3058,14 @@ var SUGGEST = {
     // just-in-case layer. The requirement ladder is deliberately NOT touched: a
     // windbreaker is not required in 30 °C, it is offered, and `tiers`/`reasons`
     // stay the engine's answer to "what does this trip need".
-    { name: 'Packable Windbreaker', icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], strategies: ['recommended'] },
+    //
+    // `recommended: true` because this IS Recommended's answer for the hot-band
+    // `shell` role (`addOptionalLayers: ['shell']` puts that role in the plan at
+    // those two bands). Without the flag the layer had two unflagged candidates
+    // and the one-pick-per-layer projection fell through to the LIGHTEST — the
+    // rain shell — so the windbreaker the ladder had just asked for was never
+    // the pick, and the Ultralight trade had no windbreaker to name.
+    { name: 'Packable Windbreaker', icon: '🌬️', layer: 'shell',  wt: '180 g', temp: ['range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], recommended: true, strategies: ['recommended'] },
     // The RAIN answer for the two hot bands, in EVERY mode. The parity gate
     // reported `Clothing::shell` as a required role the catalog cannot answer,
     // and this is the hole it was reporting: rain forces `shell` at every band,

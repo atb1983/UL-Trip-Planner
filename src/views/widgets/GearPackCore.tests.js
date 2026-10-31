@@ -1100,17 +1100,18 @@ async function runTests() {
     // replacing THIS pack with the Ultralight pick list would touch, matched by
     // LAYER. The trade is kept beside it — it is the calm preview the card
     // prints, and a real answer about the mode.
+    // The pack holds the user's OWN stove — not the catalog row the trade drops
+    // — because that is the reported shape: the row is a real slot, filled by a
+    // real item, under a name the catalog never used.
     const { api, storage } = buildCore({
       storage: {
-        td_gear_checklist: JSON.stringify({ 'Packable Windbreaker': true, 'Rain Shell': true }),
+        td_gear_checklist: JSON.stringify({ 'Rain Shell': true, 'Pocket Rocket Stove': true }),
         td_gear_closet: JSON.stringify([
-          { name: 'Packable Windbreaker', category: 'Clothing', weight: 180 },
           { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+          { name: 'Pocket Rocket Stove', category: 'Cook & Hydration', weight: 90 },
         ]),
         td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
       },
-      lastApiResult: { origin: 'Sierra', activity: 'Hike', current: { temp: 18, rain: 15, wind: 10 },
-        daily: [{ hi: 20, lo: 10, rain: 15, wind: 10 }] },
     });
     const delta = api._strategyModeDelta('ultralight');
     t.assert(!!delta && !!delta.swap
@@ -1147,7 +1148,7 @@ async function runTests() {
     // Name-matching found nothing to remove, so the press was a no-op. The swap
     // resolves the dropped catalog pick to the SLOT it fills and names the
     // packed row actually in that slot — so the write has something real to do.
-    api._writeChecklist({ 'Rain Shell': true, 'Tent 2P': true });
+    api._writeChecklist({ 'Rain Shell': true, 'Tent 2P': true, 'Pocket Rocket Stove': true });
     const checklist2 = JSON.parse(storage.td_gear_checklist);
     const inChecklist2 = (n) => Object.keys(checklist2).some((k) => api._normGearName(k) === api._normGearName(n));
     const swapNoTwin = api._strategyModeDelta('ultralight');
@@ -1166,7 +1167,7 @@ async function runTests() {
     for (const row of swapNoTwin.swap.added) {
       try { if (api.gearPackChecklistMutation('add', { name: row.name, category: row.cat, weight: row.wt }).changed) swapChanged++; } catch (_) {}
     }
-    t.assert(swapChanged > 0 && !('Rain Shell' in JSON.parse(storage.td_gear_checklist)),
+    t.assert(swapChanged > 0 && !('Pocket Rocket Stove' in JSON.parse(storage.td_gear_checklist)),
       'THE REPORT: with the catalog twin absent, the press STILL changes the pack (changed=' + swapChanged + ')');
     void storage;
   });
@@ -4115,6 +4116,42 @@ async function runTests() {
     trip.api._invalidateGearConfirmation();
     t.assert(JSON.parse(trip.storage.td_active_trip_confirm_state).packedComplete === false,
       'while the same write on the trip still does');
+  });
+
+  await tester.group('_strategyModeWeights — carry + consumables per mode, for the strategy menu', (t) => {
+    // User request: the strategy menu must show what each list WEIGHS (carry +
+    // consumables) so the two engine modes can be compared before switching.
+    // Both numbers are the engine's own: the carried mass is that mode's plan
+    // picks, the consumables are `GearKit.consumableLoad` for the trip.
+    const s = buildCore({ storage: {} });
+    const wx = { tempLow: 3, tempHigh: 9, rain: 30, windKmh: 25 };
+    const draft = { shape: 'overnight', nights: 1, durationDays: 2 };
+    const w = s.api._strategyModeWeights(wx, draft);
+    t.assert(!!w && !!w.recommended && !!w.ultralight,
+      '_strategyModeWeights answers for both engine modes');
+    t.assert(!!w && w.recommended && w.recommended.carryG > 0,
+      'the recommended plan states a carried mass (got ' + (w && w.recommended && w.recommended.carryG) + ')');
+    t.assert(!!w && w.recommended && w.recommended.consumG > 0,
+      'and the trip\u2019s consumables are the same figure for both rows');
+    t.assert(!!w && w.recommended && w.ultralight
+      && w.recommended.consumG === w.ultralight.consumG,
+      'consumables do not move with the list strategy (one load, two plans)');
+    t.assert(!!w && w.recommended && w.recommended.totalG
+      === w.recommended.carryG + w.recommended.consumG,
+      'total = carry + consumables');
+    // The COLD + RAIN overnight is exactly the trip the modes disagree on, so
+    // the ultralight row must be the lighter one — the number the user is
+    // comparing against.
+    t.assert(!!w && w.ultralight && w.ultralight.carryG < w.recommended.carryG,
+      'Ultralight carries less than Recommended on a cold/rainy overnight (got '
+      + (w && w.ultralight && w.ultralight.carryG) + ' vs '
+      + (w && w.recommended && w.recommended.carryG) + ')');
+    // Manual has no planned mass and must not be reported as 0 kg.
+    t.assert(!w || w.manual === undefined, 'Manual is absent — "your pack" has no planned mass');
+    // No engine → no claim, rather than a made-up number.
+    const bare = buildCore({ storage: {}, gearKit: null });
+    t.assert(bare.api._strategyModeWeights(wx, draft) === null,
+      'without the engine the seam answers null (never a fabricated weight)');
   });
 
   const ok = tester.report();
