@@ -37,8 +37,15 @@ var TD_TRIGGER_ACTIVITY_ICONS = {
 
 // Intensity → dictionary key tail + the English fallback the row reads with
 // no dictionary loaded (same Low/Medium/High wording the chips row uses).
-var TD_TRIGGER_INTENSITY_KEYS = { low: 'low', mod: 'mod', high: 'high' };
-var TD_TRIGGER_INTENSITY_FALLBACK = { low: 'Low', mod: 'Medium', high: 'High' };
+//
+// `veryHigh` is REQUIRED here: the effort ladder's top tier is `veryHigh`
+// (run), and without an entry the row fell through to the raw enum and printed
+// "veryHigh intensity" — the internal token, title-cased by nobody (user
+// request: "this should say Very High Intensity"). The dictionary already
+// carries `designer.what.intensity.veryHigh` ("Very High" / "Muy Alta"), so the
+// row now reads through the same labels the activity chips use.
+var TD_TRIGGER_INTENSITY_KEYS = { low: 'low', mod: 'mod', high: 'high', veryHigh: 'veryHigh' };
+var TD_TRIGGER_INTENSITY_FALLBACK = { low: 'Low', mod: 'Medium', high: 'High', veryHigh: 'Very High' };
 
 // Teardown handle for tdWireTriggers' document listeners (see
 // tdUnwireTriggers). Declared before use so the wire never reads a

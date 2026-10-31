@@ -14792,11 +14792,16 @@ function atReviewHazards() {
   } catch (_) { /* score unavailable — the hazards still list */ }
   var baseMsg = _atT('at.score.dialog.baseMsg', 'These conditions may affect your route. Review and acknowledge them before continuing.');
   items = [];
-  // ORDER (user request): food + water is reviewed BEFORE the pack. With the
-  // hydrationNutrition plugin on and nothing planned, the meal row leads the
-  // list, then the gear row, then the conditions — the same order the hero
-  // footer's own pills use, so the dialog and the row it was opened from cannot
-  // disagree about what comes first.
+  // ORDER (user request, twice over):
+  //   1. the WEATHER warnings LEAD the list — they are the reason this dialog
+  //      exists ("show the weather warnings before the gear pack or hydration
+  //      warnings"), so the reader meets the conditions first and the two
+  //      housekeeping rows last;
+  //   2. in that housekeeping tail, food + water before the pack (the earlier
+  //      request), which is the same order the hero footer's pills use.
+  // The tail is collected here and appended AFTER the hazard rows below — and
+  // after the multi-day grouping, which rebuilds `items` from the hazard rows.
+  var _mealGearRows = [];
   var _hasMealRow = false;
   try {
     if (atMealPlanPending(cs)) {
@@ -14806,7 +14811,7 @@ function atReviewHazards() {
       // unconfirmed day must not be described as "not planned" — the count is
       // the plan store's own answer, the same read the footer row uses.
       var _mealRowPicked = atMealPlanPickedCount();
-      items.push(_mealRowPicked > 0
+      _mealGearRows.push(_mealRowPicked > 0
         ? {
           name: 'Hydration & nutrition not confirmed',
           title: _atT('at.dialog.mealsTitleReady', 'Hydration & nutrition not confirmed'),
@@ -14829,7 +14834,7 @@ function atReviewHazards() {
     var _gRow = atGearPackCautionText();
     if (_gRow) {
       _hasGearRow = true;
-      items.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, title: 'Gear pack not confirmed', sub: _gRow.text, emoji: '\uD83C\uDF92' });
+      _mealGearRows.push({ name: 'Gear pack not confirmed \u2014 ' + _gRow.text, title: 'Gear pack not confirmed', sub: _gRow.text, emoji: '\uD83C\uDF92' });
     }
   } catch (_) {}
   // Each hazard rides as { title, sub, severity, time } — NOT a pre-merged
@@ -14894,6 +14899,10 @@ function atReviewHazards() {
       items = _grouped;
     }
   } catch (_) { /* grouping is best-effort — flat list stays valid */ }
+  // …and the housekeeping rows LAST. This is the whole point of collecting
+  // them: appended any earlier, the multi-day grouping above would rebuild
+  // `items` from the hazard rows and silently drop both.
+  if (_mealGearRows.length) items = items.concat(_mealGearRows);
   // Worst tier present in the FINAL list. Computed last so it describes what
   // the dialog actually renders: the advisory loop above is the only thing
   // that can mark a row 'high'; the gear row (`atGearPackCautionText`) and
