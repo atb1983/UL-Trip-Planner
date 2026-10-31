@@ -40,12 +40,16 @@ Trip Dialed — open requests (user asks, 2026-10-31)
    Both stamp `editedAfterTripAt`, the wrap-up shows "✎ Edited after the trip · N notes added · <time>",
    and the write-back replaces the entry in place in BOTH history stores. Rules in `js/trip-record-edit.mjs`
    (own test file, 65 assertions); surface guarded by ActiveTripView.tests.js Group 51.
+✅ 3D pack figure (Gear Load Map): the floating attachment layer is gone. Every compartment — base, core,
+   crown, lid, belt, both side pockets, the outside lash points — is now a BAND of the pack's own body,
+   captioned with its weight and share and filled with the same `glmpack-item` boxes the rest of the bag
+   uses, so nothing hangs outside the silhouette any more. The bands live inside `.glmpack-rig`, so they
+   orbit with the pack; `Inside` / `Outside` switch them through the one `only-inside` rule. Empty
+   compartments still state WHY (manual pocket vs nothing landed there) inside the band. Tests rewritten
+   to the band contract (648 assertions pass, incl. a `+ +` I introduced and this file's own `NaN` guard
+   caught).
 
 === OPEN ===
-
-❌ 3D pack figure (Gear Load Map): the lid + side items are absolutely-positioned boxes around a flat 2D
-   silhouette, so they read as floating OUTSIDE the bag. Wants a compartment shell (per-face placement
-   driven by the existing orbit) or a compartment-warped plate. Visual work — no browser here to check it.
 
 ❌ ArcGIS satellite tiles erroring
    (server.arcgisonline.com/…/World_Imagery/MapServer/tile/13/3131/4006) — not diagnosed yet; the map falls
