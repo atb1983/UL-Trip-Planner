@@ -1,1 +1,89 @@
-- Still open (need a decision, not a patch): the wrap-hub's `.at-wrap-actions-grid` vs a footer-style component like the pre-departure checks list, and moving the journal's summary card into the base trip plugin's Trip Summary.
+STATUS — agent-maintained. ✅ = implemented, tested, built and committed. ⬜ = open. The notes below are the original requests, kept unchanged.
+- ✅ add a few more sounds to the app. not too many but a few more. ie. when deleting or dicarting a trip. when the user create a new one.  etc.
+- ✅ gear optimizer. let´s have a few more elements that are ultralight. so a more expensive and ligher version of some elemnets we have. this is for the recommendations-> ultralight option. also, double check the recommendations items, somethings are not quite right i.e. a softshell 210gr is definetely wrong . teh recommendations items should be normal or budget friendly elements. a normal softshell could weight around 450r 600gr, and the ultralight and more expensive perhaps 350 or 300 gr . but not 210gr. can we audit the recommendations elements and adjust their estimated weight? then do the same for the ultralight elements. and add a few more UL specific. 
+- ✅ <div class="gconfirm-item">🍽️  <span class="gconfirm-item-title">Hydration &amp; nutrition not confirmed</span><span class="gconfirm-item-sub">Your meals are picked — confirm them in the panel — optional</span></div><div class="gconfirm-item">🎒  <span class="gconfirm-item-title">Gear pack not confirmed</span><span class="gconfirm-item-sub">No gear packed yet</span></div><div class="gconfirm-item">🍃 <span class="gconfirm-item-sev med">MED</span> <span class="gconfirm-item-title">Breezy 19 km/h</span><span class="gconfirm-item-sub">Mild wind. Comfortable for hiking but bring a wind shell.</span></div><div class="gconfirm-item">🕷️ <span class="gconfirm-item-sev med">MED</span> <span class="gconfirm-item-title">Tick season is active</span><span class="gconfirm-item-sub">Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.</span></div> show the weather wearnings before the gear pack or hydratation warnings
+- ⬜ (advisory half shipped: the wind rows now name the steady reading beside the peak. OPEN: the card and the risk chips still read different scopes — 11 °C / 8 km/h / gusts 19 against Dawn Low 14 °C and Gusts 6 km/h — and the banner redesign below.) here it showing <div class="td-env-grid td-env-weather-grid" id="td-env-weather-grid">
+      <div class="td-env-wx-banner td-env-wx-hero" id="td-env-wx-banner">
+        <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">☀️</span>
+        <span class="td-env-wx-main">
+          <span class="td-env-wx-temp" data-bind="env-temp-now" data-grad="temp" style="--gx: #6ee7b7;">11°C</span>
+          <span class="td-env-wx-feel" data-bind="env-feel">feels like 11°C</span>
+          <!-- Wind + rain, revealed under the temperature on card hover. NOT
+               inline on the right: the pair competed with the reading. -->
+          <span class="td-env-wx-metrics">
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h9a3 3 0 1 0-3-3"></path><path d="M3 12h13a3 3 0 1 1-3 3"></path><path d="M3 16h6"></path></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
+                <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind" data-wind-deg="0" style="--wind-deg: 0deg; --gx: #6ee7b7;" title="8 km/h · Gusts 19 · 0°" data-grad="wind">8 km/h</span>
+                <!-- Gusts, on their own line (user request: "in the wind
+                     section we should include GUSTS"): the steady wind is the
+                     headline, the gust is the number a tent stakes itself
+                     against. It follows the SAME scope as the value above it
+                     (the current slot on Now, the scope's peak on a day or the
+                     window) and stays hidden when the provider states no gust
+                     — never a 0 that would read as "calm". -->
+                <span class="td-env-wx-tile-sub" data-bind="env-gust">Gusts 19 km/h</span>
+              </span>
+            </span>
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path><path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
+                <span class="td-env-wx-tile-val" data-bind="env-rain" data-grad="rain" style="--gx: #93c5fd;">0%</span>
+                <!-- Precipitation AMOUNT (user request: "also in the rain
+                     section we should include the mm"). Chance and amount
+                     answer different questions, so the % keeps the value line
+                     and the millimetres get their own — the peak 3h block of
+                     the scope, hidden when the provider measures none. -->
+                <span class="td-env-wx-tile-sub" data-bind="env-rain-mm" hidden=""></span>
+              </span>
+            </span>
+          </span>
+        </span>
+      </div>
+    </div> 11º degrees during the trip and Wind 8 km/h Gusts 19 km/h, but here: shows more, shows 14º <div class="wx-rule-chip"><div class="wx-rule-top"><span style="color:#6ee7b7;">❄️ Dawn Low (14°C)</span><span class="card-badge green">NOMINAL</span></div><div class="wx-rule-action"><span>Mild overnight temperature</span></div></div> . and gusts <div class="wx-rule-chip"><div class="wx-rule-top"><span style="color:#6ee7b7;">💨 Gusts (6 km/h)</span><span class="card-badge green">CALM</span></div><div class="wx-rule-action"><span>Light breeze on trail</span></div></div>,   and here : <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.14);border-radius:10px;"><span style="font-size:18px;line-height:1;flex-shrink:0;color:#f59e0b;" aria-hidden="true">🍃</span><div style="min-width:0;"><div style="font-family:'Sora',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.3;">Breezy 19 km/h</div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px;line-height:1.5;">Mild wind. Comfortable for hiking but bring a wind shell.</div></div></div> we could mention the wind 8km/ and the gusts 19km/h. otherwise we think that hte wind is 19km/h al the time
+
+    - ✅ <div class="td-fc-pill td-fc-pill--trigger" title="veryHigh intensity"><span class="td-fc-ico" aria-hidden="true">⚡</span><span class="td-fc-l">veryHigh intensity</span></div> this should say Very High Intensity
+    - hide this (trip designer only) <div class="td-fc-pill td-fc-pill--trigger" title="Gear pack on · 0 items"><span class="td-fc-ico" aria-hidden="true">🎒</span><span class="td-fc-l">Gear pack on · 0 items</span></div>
+    - can we improve this? <div class="td-env-wx-banner td-env-wx-hero" id="td-env-wx-banner">
+        <span class="td-env-wx-cond" data-bind="env-cond-ico" aria-hidden="true">☀️</span>
+        <span class="td-env-wx-main">
+          <span class="td-env-wx-temp" data-bind="env-temp-now" data-grad="temp" style="--gx: #ffffff;">10–23°C</span>
+          <span class="td-env-wx-feel" data-bind="env-feel">feels like 10°C</span>
+          <!-- Wind + rain, revealed under the temperature on card hover. NOT
+               inline on the right: the pair competed with the reading. -->
+          <span class="td-env-wx-metrics">
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h9a3 3 0 1 0-3-3"></path><path d="M3 12h13a3 3 0 1 1-3 3"></path><path d="M3 16h6"></path></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl">Wind</span>
+                <span class="td-env-wx-tile-val td-env-wind-grad" data-bind="env-wind" data-wind-deg="58" style="--wind-deg: 58deg; --gx: #6ee7b7;" title="3–9 km/h · Gusts 22 · 58°" data-grad="wind">3–9 km/h</span>
+                <!-- Gusts, on their own line (user request: "in the wind
+                     section we should include GUSTS"): the steady wind is the
+                     headline, the gust is the number a tent stakes itself
+                     against. It follows the SAME scope as the value above it
+                     (the current slot on Now, the scope's peak on a day or the
+                     window) and stays hidden when the provider states no gust
+                     — never a 0 that would read as "calm". -->
+                <span class="td-env-wx-tile-sub" data-bind="env-gust">Gusts 22 km/h</span>
+              </span>
+            </span>
+            <span class="td-env-wx-tile">
+              <span class="td-env-wx-tile-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path><path d="M9 18.5v1.5"></path><path d="M13 18.5v1.5"></path><path d="M17 18.5v1.5"></path></svg></span>
+              <span class="td-env-wx-tile-body">
+                <span class="td-env-wx-tile-lbl">Rain</span>
+                <span class="td-env-wx-tile-val" data-bind="env-rain" data-grad="rain" style="--gx: #93c5fd;">0%</span>
+                <!-- Precipitation AMOUNT (user request: "also in the rain
+                     section we should include the mm"). Chance and amount
+                     answer different questions, so the % keeps the value line
+                     and the millimetres get their own — the peak 3h block of
+                     the scope, hidden when the provider measures none. -->
+                <span class="td-env-wx-tile-sub" data-bind="env-rain-mm" hidden=""></span>
+              </span>
+            </span>
+          </span>
+        </span>
+      </div> we take too many rows or height  I wonder if its possible to show the same info but in a better way 
+- 
+
