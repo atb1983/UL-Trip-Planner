@@ -836,7 +836,13 @@ function syncDeployedRailState(states) {
   // offer the editors the trip just closed. Re-render ONLY on the flip, so an
   // ordinary stepper push never rebuilds the rail under the user's pointer.
   var finished = _tripIsFinished();
-  if (_lastRailFinished !== null && finished !== _lastRailFinished) {
+  // `null` = no sync yet. The FIRST sync refreshes too when it already reports a
+  // finished trip: the rail can mount before the bridge answering
+  // `_tripIsFinished()` is published (a reload straight into deployed mode), and
+  // then it painted the four live tools off a "false" it had no way to know
+  // better about. Re-rendering is cheap and idempotent — renderRailIfChanged
+  // drops it when the tab set is already right — while a stale sidebar is not.
+  if (_lastRailFinished === null ? finished : finished !== _lastRailFinished) {
     _lastRailFinished = finished;
     try {
       if (typeof window !== 'undefined' && typeof window.globalRefreshSidebar === 'function') {
