@@ -1516,14 +1516,19 @@ async function runTests() {
       t.assert(typeof fn === 'function', '_defaultWidgetState exposed on window');
       t.assert(fn('Sponsor', false) === 'mini', 'Sponsor (Everything else) defaults to mini now');
       t.assert(fn('Support', false) === 'mini', 'Support (Everything else) defaults to mini (user request: all of them)');
-      t.assert(fn('Forecast', true) === undefined, 'Forecast (Focus) defaults to expanded');
+      // 'expanded' is an INSTRUCTION the caller applies, not `undefined`
+      // ("leave the slot alone"). With `undefined`, a Focus slot that mounted or
+      // re-rendered mini was never expanded on a first visit — the default was
+      // stated in a comment and applied to nothing (user report: Focus widgets
+      // should be expanded the first time the app is opened).
+      t.assert(fn('Forecast', true) === 'expanded', 'Forecast (Focus) defaults to expanded');
       // User request: Celestial Outlook moved to "Everything else" — it defaults
       // to mini (collapsed) like the other secondary widgets.
       t.assert(fn('CelestialOutlook', false) === 'mini', 'CelestialOutlook (Everything else) defaults to mini');
       // User request: Today's Tips lives in "Everything else", so it
       // defaults to mini (collapsed) like the other secondary widgets.
       t.assert(fn('Tips', false) === 'mini', 'Tips (Everything else) defaults to mini');
-      t.assert(fn('UnknownWidget', true) === undefined, 'unknown Focus widget defaults to expanded');
+      t.assert(fn('UnknownWidget', true) === 'expanded', 'unknown Focus widget defaults to expanded');
       t.assert(fn('TripHistory', false) === 'mini', 'TripHistory (Everything else) defaults to mini');
       t.assert(fn('UnknownWidget', false) === 'mini', 'unknown Everything-else widget defaults to mini');
       // The re-apply derives the section from the LIVE grid placement, so
