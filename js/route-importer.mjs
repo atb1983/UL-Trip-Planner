@@ -157,10 +157,13 @@
   // map to the route record vocabulary (hiking/cycling/running/walking), each
   // honoring its activity_<Label> toggle, plus the saved custom activity.
   var IMPORT_ACTIVITY_MAP = [
+    // Ordered by EFFORT, not alphabetically (user request: "we order by
+    // intensity"): walk → hike → cycle → run. The offsets decide the pill
+    // order everywhere the picker renders.
     { toggle: 'Walk',  value: 'walking',  label: 'Walking',  icon: '🚶' },
     { toggle: 'Hike',  value: 'hiking',   label: 'Hiking',   icon: '⛰️' },
-    { toggle: 'Run',   value: 'running',  label: 'Running',  icon: '🏃' },
-    { toggle: 'Cycle', value: 'cycling',  label: 'Cycling',  icon: '🚴' }
+    { toggle: 'Cycle', value: 'cycling',  label: 'Cycling',  icon: '🚴' },
+    { toggle: 'Run',   value: 'running',  label: 'Running',  icon: '🏃' }
   ];
   function _activityOptions() {
     if (typeof localStorage === 'undefined') return null;

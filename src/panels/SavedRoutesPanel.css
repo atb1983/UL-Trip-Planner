@@ -986,24 +986,29 @@
   flex: 1; display: flex; align-items: center; justify-content: center;
   padding: 48px;
 }
-.sr-empty-content { text-align: center; max-width: 340px; }
+.sr-empty-content { text-align: center; max-width: 460px; }
 .sr-empty-icons {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   margin-bottom: 16px;
 }
-.sr-empty-icon-main { font-size: 52px; opacity: 0.9; }
-.sr-empty-icon-side { font-size: 36px; opacity: 0.5; }
+.sr-empty-icon-main { font-size: 64px; opacity: 0.9; }
+.sr-empty-icon-side { font-size: 44px; opacity: 0.5; }
 .sr-empty-icon-select { font-size: 40px; }
+/* Empty state type scale (user request: "redesign this, it is too small").
+   10-12px copy in a 340px column read as a footnote rather than the one
+   screen that explains where routes come from. Title 22px, body 14px, a
+   460px measure, and 44px-tall CTAs (AGENTS §5.2 touch minimum). */
 .sr-empty-title {
-  font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800;
-  color: var(--text-primary, #f8fafc); margin-bottom: 6px;
+  font-family: 'Sora', sans-serif; font-size: 22px; font-weight: 850;
+  color: var(--text-primary, #f8fafc); margin-bottom: 8px; letter-spacing: -0.2px;
 }
 .sr-empty-desc {
-  font-size: 12px; color: var(--text-secondary, #94a3b8);
-  line-height: 1.6; margin-bottom: 18px;
+  font-size: 14px; color: var(--text-secondary, #94a3b8);
+  line-height: 1.6; margin-bottom: 20px; margin-left: auto; margin-right: auto;
+  max-width: 44ch;
 }
 .sr-empty-cta {
-  height: 34px; padding: 0 18px; font-size: 10px;
+  height: 44px; padding: 0 22px; font-size: 13px;
 }
 /* The Import from file button keeps its ghost border but gains a subtle
    filled background so it reads as a real secondary action next to the
@@ -1094,8 +1099,8 @@
 }
 .sr-empty-drop-hint {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  margin: 0 auto 14px; padding: 6px 12px;
-  font-size: 10px; font-weight: 700; color: var(--text-tertiary, #64748b);
+  margin: 0 auto 16px; padding: 9px 16px;
+  font-size: 12.5px; font-weight: 700; color: var(--text-secondary, #94a3b8);
   border: 1px dashed rgba(148, 163, 184, 0.4);
   border-radius: 999px; background: rgba(255,255,255,0.02);
 }
@@ -1115,8 +1120,10 @@
   padding: 24px; background: rgba(8, 12, 20, 0.72);
   backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
 }
+/* Wider card (user request): the review card carries four activity pills, the
+   stat rows and two CTAs, and 340px forced the pills onto two/three lines. */
 .sr-import-card {
-  width: 100%; max-width: 340px; padding: 20px;
+  width: 100%; max-width: 460px; padding: 22px;
   background: var(--surface-2, #0f1624);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
   border-radius: var(--radius, 14px);
@@ -1166,7 +1173,10 @@
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
   color: var(--text-tertiary, #64748b); margin-bottom: 8px;
 }
-.sr-import-act-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* One line, four pills (user request). They shrink instead of wrapping:
+   each pill keeps its glyph, and the label ellipsises if the locale is long. */
+.sr-import-act-opts { display: flex; flex-wrap: nowrap; gap: 6px; }
+.sr-import-card .sr-import-act-opt { flex: 1 1 0; min-width: 0; justify-content: center; padding: 7px 8px; }
 .sr-import-act-opt {
   display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
   padding: 6px 10px; border-radius: 999px; cursor: pointer;

@@ -363,6 +363,15 @@
   width: 100%; max-width: 100%; align-self: stretch;
   box-sizing: border-box; white-space: normal; text-align: center;
 }
+/* The ＋ on the empty-state CTA is a TEXT plus, not the coloured emoji ➕
+   (user request: "make the ➕ icon white"). An emoji glyph ignores `color`, so
+   the accent-tinted button could never paint it white; the span carries the
+   text-presentation U+FF0B and inherits the button's foreground. */
+.gc-empty-actions .gc-empty-add-ico {
+  color: #ffffff;
+  font-weight: 850;
+  margin-right: 4px;
+}
 /* Bigger empty-state buttons (scoped — the toolbar keeps the 36px btn-can).
    min-height (not height) so a wrapping label grows instead of clipping. The
    base .btn-can contract uses width:auto/flex:0 0 auto/max-width:max-content
@@ -982,6 +991,18 @@
 .gc-table .gc-td-name .gc-td-inline-edit { flex: 1 1 auto; min-width: 0; }
 .gc-table .gc-td-name-inner { flex: 1 1 auto; min-width: 0; max-width: none; }
 .gc-table .gc-td-name-text { max-width: none; }
+/* No line UNDER the name, on hover either (user report: "when hovering there
+   is a weird bottom thick line, and it doesn't happen with other cells"). The
+   cell owns `border-bottom: none` above; the row's hover repaint and the inline
+   edit button's own border/box-shadow could still paint one inside the
+   inline-flex box, so both are cleared on the cell the reader is hovering. */
+.gc-table td.gc-td-name .gc-td-inline-edit,
+.gc-table td.gc-td-name .gc-td-inline-edit:hover,
+.gc-table td.gc-td-name .gc-td-inline-edit:focus {
+  border-bottom: 0;
+  box-shadow: none;
+  text-decoration: none;
+}
 /* Name-cell visual chip: the item's own photo or icon (photo > subcategory
    icon > detected emoji > category emoji) on a tinted tile, bigger than the
    old bare category emoji (user request). */

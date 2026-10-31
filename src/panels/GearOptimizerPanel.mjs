@@ -530,8 +530,19 @@
   var ROLE_COLS = {
     // `after` is the column key it belongs beside: the two sun-protection
     // roles read as a pair, sunscreen then eyes.
-    // Note: eyewear role removed — sunglasses file under Clothing > Accessories
-    // (layer acc) and are handled there. No separate eyewear column needed.
+    //
+    // RESTORED after an incomplete retirement. The role cannot be deleted from
+    // this map alone: `requiredLayersForBand` pushes `eyewear` the moment the
+    // trip STATES a UV index, and the catalog still carries the sun-gated
+    // `Sunglasses (Eye Protection)` row for it — so dropping only the column
+    // left a required layer with no cell (the ladder said "required" and the
+    // table drew nothing) and the catalog suggestion had nowhere to land.
+    // Sunglasses bought/filed under `Clothing > Accessories` are a DIFFERENT
+    // thing and already ride that column; this role is the owned
+    // goggles / glacier-glasses classification. The role, the ladder feed, the
+    // catalog row and their fixtures have to retire in ONE change — see the
+    // TODO entry — so this column stays until that lands.
+    Essentials: [{ key: 'eyewear', ico: '🕶️', label: 'Eyewear', after: 'sun' }]
   };
   
 
@@ -2554,13 +2565,21 @@
     var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
     var reqBadgeNorm = '';
     if (_showGaps && isReq && resolved.reqTier === _tierRec() && !anyOnly) {
+      // A PURCHASE SUGGESTION IS NOT COVERAGE (user report: a cell drew the
+      // "✓ Equipped" badge directly beside a chip marked NOT IN CLOSET — a
+      // GAP wearing the equipped tick). `hits`/`reuse`/`xReuse` are gear the
+      // user owns; when the layer is answered by `sugArr` alone there is
+      // nothing equipped, so the badge states the gap instead.
+      var onlySuggestion = !hits.length && !reuse.length && !xReuse.length && sugArr.length > 0;
       // A required layer met only by gear rated for WARMER temperatures than
       // this trip is not "Equipped" — it is the warning state, and it must say
       // so here or the cell claims a green ✓ the row badge and the score are
       // both discounting.
-      reqBadgeNorm = (_mode === 'recommended' && reuseRisky)
-        ? '<span class="cell-req-indicator req-risk" title="' + _riskTitleEsc(_t('panel.gearOptimizer.reuseRiskTitle', 'Required layer — only reused gear, and it is {why}'), reuseRiskAxes) + '">\u26A0\uFE0F</span>'
-        : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>';
+      reqBadgeNorm = onlySuggestion
+        ? '<span class="cell-req-indicator req-missing" title="' + _t('panel.gearOptimizer.reqNotInCloset', 'Required layer — suggestion only, not in your closet') + '">\u26A0\uFE0F</span>'
+        : ((_mode === 'recommended' && reuseRisky)
+          ? '<span class="cell-req-indicator req-risk" title="' + _riskTitleEsc(_t('panel.gearOptimizer.reuseRiskTitle', 'Required layer — only reused gear, and it is {why}'), reuseRiskAxes) + '">\u26A0\uFE0F</span>'
+          : '<span class="cell-req-indicator req-filled" title="' + _t('panel.gearOptimizer.reqEquipped', 'Required layer (Equipped)') + '">\u2713</span>');
     }
     var whyIconNorm = _cellWhyIcon(resolved.reqReason);
     var html = '<div class="gop-cell' + (reuseRisky ? ' gop-cell-risk' : '') + '"' + (whyIconNorm ? ' data-why="' + _escAttr(resolved.reqReason) + '"' : '') + ' data-heat="' + heat + '"'
