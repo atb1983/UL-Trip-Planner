@@ -353,7 +353,6 @@
 @keyframes gcEmptyFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 .gc-empty-title { font-family: 'Sora', sans-serif; font-weight: 850; font-size: 20px; display: block; letter-spacing: -0.3px; color: var(--text-primary, #ffffff); }
 .gc-empty-desc { font-size: 12.5px; color: var(--text-secondary, #cbd5e1); margin: 8px 0 24px; line-height: 1.65; max-width: 340px; margin-left: auto; margin-right: auto; }
-.gc-empty-desc .gc-empty-accent { color: var(--text-accent, #22d3ee); font-weight: 750; }
 /* Empty-state actions: the actions column and its row share one width
    (max 340px, matching .gc-empty-desc) and every button stretches to
    100% of it, so "Add New Item" and "Import Data" are always the SAME

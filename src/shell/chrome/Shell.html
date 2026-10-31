@@ -580,6 +580,15 @@
     display: none;
   }
 
+  /* The panel-owned footer strip is the CONDENSED sheet's action bar (user
+     request: "show this in the condensed mode only"). In fullscreen the panel
+     renders its complete view, so a second action strip pinned to the bottom
+     would repeat the buttons the expanded surface already offers. Same rule
+     shape as the credit above — one condition, no per-panel list. */
+  .rail-sheet-wrapper.fullscreen .rail-sheet-foot {
+    display: none;
+  }
+
   .rail-sheet-wrapper.fullscreen .rail-sheet-body {
     padding: 0;
   }

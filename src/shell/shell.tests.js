@@ -1121,6 +1121,15 @@ async function runTests() {
     t.assert(/prefers-reduced-motion:\s*reduce/.test(shellHtml) &&
       /td-canvas-enter-fwd[\s\S]*?animation:\s*none/.test(shellHtml),
       'canvas-enter animation is disabled under prefers-reduced-motion');
+    // User request: the panel-owned action strip and the generic "X plugin"
+    // credit are CONDENSED-sheet chrome. The fullscreen sheet is the complete
+    // view, so a bottom action bar / attribution line there only repeats what
+    // the expanded surface already shows. One condition each, no per-plugin
+    // list (a list left every unnamed plugin printing the credit in full).
+    t.assert(/\.rail-sheet-wrapper\.fullscreen\s+\.rail-sheet-foot\s*\{\s*display:\s*none;/.test(shellHtml),
+      'the panel footer strip is condensed-only (hidden in fullscreen)');
+    t.assert(/\.rail-sheet-wrapper\.fullscreen\s+\.sheet-plugin-credit\s*\{\s*display:\s*none;/.test(shellHtml),
+      'the plugin credit is condensed-only (hidden in fullscreen)');
     // The helper lives in ChromeMounts (loaded before all views).
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
     t.assert(/function\s+globalAnimateCanvasEnter\s*\(/.test(chromeSrc) &&

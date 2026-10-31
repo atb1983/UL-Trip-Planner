@@ -7623,9 +7623,12 @@ async function runTests() {
   });
 
   // ─── GearClosetPanel empty-state polish (2026-08) ─────────────────
-  // Full-panel empty state carries the accent span + both CTAs; the scoped
-  // CSS keeps the bigger buttons and focus/reduced-motion treatment.
-  await tester.group('GearClosetPanel: empty state polish (accent + bigger CTAs)', (t) => {
+  // The empty state is a general starting point, not an ultralight one (user
+  // request 2026-10: "we are not only building an ultralight closet"), so the
+  // copy names the Gear Closet plainly — the old `ultralight` accent span is
+  // gone and must not come back. Both CTAs stay, and the scoped CSS keeps the
+  // bigger buttons and focus/reduced-motion treatment.
+  await tester.group('GearClosetPanel: empty state polish (copy + bigger CTAs)', (t) => {
     const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [] });
     const slotEl = gcWin.document.createElement('div');
     gcWin.document.body.appendChild(slotEl);
@@ -7635,8 +7638,10 @@ async function runTests() {
     const fullStart = html.indexOf('class="sheet-full-only');
     const fullHtml = html.slice(fullStart);
 
-    t.assert(fullHtml.indexOf('gc-empty-accent') !== -1 && fullHtml.indexOf('>ultralight<') !== -1,
-      'full empty state accents the "ultralight" keyword');
+    t.assert(fullHtml.indexOf('gc-empty-accent') === -1 && fullHtml.indexOf('ultralight') === -1,
+      'full empty state describes the Gear Closet, not an ultralight closet');
+    t.assert(fullHtml.indexOf('Start building your Gear Closet.') !== -1,
+      'full empty state carries the neutral starting copy');
     t.assert(fullHtml.indexOf('gc-empty-add') !== -1, 'full empty state keeps Add New Item CTA');
     t.assert(fullHtml.indexOf('gc-ov-import') !== -1, 'full empty state keeps Import Data CTA');
     t.assert(fullHtml.indexOf('📦') !== -1, 'full empty state keeps the icon');

@@ -154,6 +154,26 @@ test('the closet discards a fetch a mutation overtook', () => {
     'the staleness check must run BEFORE the result is applied, or it guards nothing');
 });
 
+test('a stale read is RE-ISSUED once, not silently dropped', () => {
+  // The guard above protects a confirmed write from a stale read. On its own
+  // it also wedged the panel: the save dialog fires `gearClosetStore.refresh()`
+  // (a write ⇒ new epoch) and THEN asks the panel to re-read, so the panel's
+  // read captures a token the save's own refresh invalidates and its answer was
+  // dropped. The panel had already repainted from the old cache, so the
+  // gear-closet EMPTY STATE stayed on screen until the sheet was closed and
+  // reopened (user report: "I added a new item but 'Your Gear Closet is empty'
+  // remains unless I close and open again"). Re-reading with a FRESH token
+  // keeps the correctness rule (a stale answer is never applied) without
+  // stranding the surface.
+  const check = CLOSET_SRC.indexOf('isTokenCurrent(fetchToken)');
+  assert.ok(check > -1, 'the staleness check must still be present');
+  const guarded = CLOSET_SRC.slice(check, check + 1600);
+  assert.match(guarded, /attempt\s*<\s*1/, 'a stale resolve must retry (bounded to one re-read)');
+  assert.match(guarded, /fetchLibrary\(attempt \+ 1\)/, 'the retry must re-issue the read, capturing a new epoch');
+  // Bounded: a re-issued read that ALSO loses its race must not loop.
+  assert.doesNotMatch(guarded, /attempt\s*<\s*[2-9]/, 'the retry must be bounded to a single re-read');
+});
+
 test('the optimizer no longer writes the closet global behind the store', () => {
   // Two problems, one line. The raw `window.cachedGearItems = data` is a SECOND
   // owner of the store's global — the exact class the store exists to remove —

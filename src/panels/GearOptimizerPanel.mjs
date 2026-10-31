@@ -4816,7 +4816,7 @@
         var p = items[i];
         out += '<span class="gop-compare-item' + (p.notOwned ? ' gop-compare-item--buy' : '') + '">' +
           _esc(p.item.name) +
-          (p.notOwned ? ' <span class="gop-compare-tag">' + _t('panel.gearOptimizer.compareTagBuy', 'not owned') + '</span>' : '') +
+          (p.notOwned ? ' <span class="gop-compare-tag">' + _t('panel.gearOptimizer.compareTagBuy', 'Not in closet') + '</span>' : '') +
           ' <span class="gop-compare-wt">' + _formatSimWeight(p.wt) + '</span></span>';
       }
       return out;

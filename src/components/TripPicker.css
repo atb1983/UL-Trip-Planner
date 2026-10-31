@@ -1270,6 +1270,33 @@ font-size: 11px;
   line-height: 1;
 }
 
+/* The hero readout is typable (user request). Same gradient treatment as the
+   span it replaces, with a real caret and a visible focus ring; the global
+   form-control margin reset lives in _preamble.css (AGENTS.md §5.1). */
+.twt-value-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  background-color: transparent;
+  text-align: center;
+  caret-color: #f59e0b;
+  appearance: none;
+  -moz-appearance: textfield;
+}
+
+.twt-value-input:focus {
+  outline: none;
+}
+
+.twt-value-input:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
 .twt-unit {
   font-size: 13px;
   color: var(--td-text-tertiary, #64748b);

@@ -1823,7 +1823,7 @@
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
         + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
-        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescCondensed', 'Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.') + '</p>'
+        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescCondensed', 'Start building your Gear Closet. Open the full panel to add items, import a CSV, or load pre-populated defaults.') + '</p>'
         + '</div>';
     }
 
@@ -2127,7 +2127,7 @@
       html += '<div class="gc-empty">'
         + '<div class="gc-empty-ico">📦</div>'
         + '<strong class="gc-empty-title">' + _t('panel.gearCloset.emptyTitle', 'Your Gear Closet is empty') + '</strong>'
-        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescFull', 'Start building your <span class="gc-empty-accent">ultralight</span> Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.') + '</p>'
+        + '<p class="gc-empty-desc">' + _t('panel.gearCloset.emptyDescFull', 'Start building your Gear Closet. Add items manually, or load data from a CSV file or the pre-populated defaults.') + '</p>'
         + '<div class="gc-empty-actions">'
         // The glyph is a TEXT plus in a span, not the emoji ➕ the label carries:
         // an emoji keeps its own colour, so the button could never paint it white
@@ -2408,6 +2408,7 @@
         // reported as "shows 0 for a few seconds, then a fetch brings the
         // deleted items back". The delete was never lost; the READ was stale.
         // See gearClosetStore's epoch note for the whole sequence.
+        var fetchLibrary = function (attempt) {
         var fetchToken = (window.gearClosetStore && typeof window.gearClosetStore.mutationToken === 'function')
           ? window.gearClosetStore.mutationToken()
           : null;
@@ -2419,6 +2420,22 @@
               // Something was written while this was in flight, so the closet
               // on screen is NEWER than this answer. Applying it would undo a
               // confirmed mutation. Drop it and leave the current state alone.
+              //
+              // A READ THAT LOST THE RACE IS RE-ISSUED ONCE, not simply
+              // dropped: the write that invalidated it is often the very save
+              // that asked for this re-read (the gear dialog's
+              // `gearClosetStore.refresh()` lands after this mount captured its
+              // token). Dropping it then left the freshly-emptied paint — the
+              // "Your Gear Closet is empty" state — on screen until the sheet
+              // was closed and reopened (user report). The re-issue captures a
+              // NEW token, so it can still never apply the stale answer.
+              if (attempt < 1) {
+                if (globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
+                  globalThis._Logger.debug('[GearCloset] getGearLibraryFull resolve was stale — re-reading once');
+                }
+                fetchLibrary(attempt + 1);
+                return;
+              }
               if (globalThis._Logger && typeof globalThis._Logger.debug === 'function') {
                 globalThis._Logger.debug('[GearCloset] discarded a stale getGearLibraryFull resolve');
               }
@@ -2430,6 +2447,8 @@
             console.warn('[GearCloset] getGearLibraryFull failed — falling back to local importer cache:', (err && err.message) || err);
             fetchFromImporter();
           });
+        };
+        fetchLibrary(0);
       } else {
         console.warn('[GearCloset] window.API.rpc unavailable — using local importer cache only');
         fetchFromImporter();
