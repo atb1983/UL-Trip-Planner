@@ -43,19 +43,23 @@
   -->
   <meta name="turnstile-required" content="__TURNSTILE_REQUIRED__">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
-  <link
-    rel="stylesheet">
   <!--
-    Cloudflare Turnstile script.
-    data-sitekey is the token __TURNSTILE_SITE_KEY__, replaced at serve time
-    from TURNSTILE_SITE_KEY (public site key from the Cloudflare dashboard).
-    Outside production a missing env falls back to Cloudflare's demo key
-    (1x00000000000000000000AA), which shows a "For testing only" banner —
-    never ship that key to production. Set TURNSTILE_SECRET_KEY in .env so
-    the server accepts the token.
+    Cloudflare Turnstile.
+    There is no static <script src> here any more, and that is deliberate: the
+    API loader is injected by the script below ONLY when the serve-time
+    `turnstile-required` flag is on. A static tag made every page load pull a
+    third-party script even on a server that has no TURNSTILE_SECRET_KEY and
+    therefore accepts sign-ins without a token — the browser blocked it under
+    `script-src-elem`, which is the console line that made the dead end hard to
+    read (user report: "I don't see the captcha").
+
+    The widget's data-sitekey is the token __TURNSTILE_SITE_KEY__, replaced at
+    serve time from TURNSTILE_SITE_KEY (public site key from the Cloudflare
+    dashboard). Outside production a missing env falls back to Cloudflare's
+    demo key (1x00000000000000000000AA), which shows a "For testing only"
+    banner — never ship that key to production. Set TURNSTILE_SECRET_KEY in
+    .env so the server accepts the token.
   -->
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer>
-  </script>
   <style>
     :root {
       --color-bg: hsl(210, 10%, 8%);
@@ -1524,6 +1528,32 @@
       document.querySelectorAll('[data-turnstile-note]').forEach((el) => { el.hidden = false; });
     }
     applyCaptchaAvailability();
+    // ── Load the widget, only where a check is enforced ─────────────────────
+    // See the note in <head>: no static tag, because a server without
+    // TURNSTILE_SECRET_KEY never verifies a token and should not load (or be
+    // blocked from loading) a vendor script it cannot use. Injected here rather
+    // than at the top of <head> so `data-callback` already resolves to the
+    // global handlers declared just below.
+    var TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    /** Show the "human check unavailable" line once, in the form's error strip. */
+    function showCaptchaUnavailable() {
+      try {
+        const errorDiv = document.getElementById('error-message');
+        if (!errorDiv || !errorDiv.classList.contains('hidden')) return;
+        errorDiv.textContent = i18n.t('auth.captcha.unavailable');
+        errorDiv.classList.remove('hidden');
+      } catch (_) { /* never break the form over a notice */ }
+    }
+    function loadTurnstile() {
+      const s = document.createElement('script');
+      s.src = TURNSTILE_SCRIPT_URL;
+      s.async = true;
+      s.defer = true;
+      // A blocked request fires no Turnstile callback at all, so report it here
+      // instead of leaving the reader to guess why the box is empty.
+      s.onerror = showCaptchaUnavailable;
+      document.head.appendChild(s);
+    }
     // When the check IS required, make a failed LOAD visible. The script is
     // async and a blocked request (offline, an extension, a corp proxy) fires
     // no callback at all, so the form sat there refusing to submit with an
@@ -1532,13 +1562,11 @@
     // few seconds, say so once, in the error strip, where the reader is already
     // looking (user report).
     if (captchaRequired()) {
+      loadTurnstile();
       setTimeout(function () {
         try {
           if (document.querySelector('.cf-turnstile iframe')) return;
-          const errorDiv = document.getElementById('error-message');
-          if (!errorDiv || !errorDiv.classList.contains('hidden')) return;
-          errorDiv.textContent = i18n.t('auth.captcha.unavailable');
-          errorDiv.classList.remove('hidden');
+          showCaptchaUnavailable();
         } catch (_) { /* never break the form over a notice */ }
       }, 6000);
     }

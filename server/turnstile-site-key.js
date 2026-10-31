@@ -16,6 +16,10 @@
  */
 
 const DEMO_TURNSTILE_SITE_KEY = '1x00000000000000000000AA';
+// Cloudflare's published TEST secret. It is the only secret that accepts a
+// token minted by the demo site key, which is why a demo-key page can still
+// sign in when the secret is this value and never otherwise.
+const TEST_TURNSTILE_SECRET_KEY = '1x0000000000000000000000000000000AA';
 
 function escapeHtmlAttr(value) {
   return String(value)
@@ -49,6 +53,38 @@ function resolveTurnstileRequired(env = process.env) {
   return !!secret;
 }
 
+/**
+ * The one Turnstile misconfiguration that guarantees a login failure, detected
+ * so it can be said out loud at boot instead of being discovered by a user.
+ *
+ * A SECRET without a SITE KEY is the bad half-configured pair:
+ *   • the server sees `TURNSTILE_SECRET_KEY` and therefore DEMANDS a token
+ *     (`resolveTurnstileRequired` → true, page refuses to submit without one),
+ *   • the page has no site key, so `resolveTurnstileSiteKey` hands it
+ *     Cloudflare's DEMO key,
+ *   • a demo token is only accepted by Cloudflare's TEST secret — so
+ *     siteverify answers `success: false` and the form reports "captcha
+ *     verification failed" on a correctly typed password. Nothing in the
+ *     response names the cause, which is what makes this expensive to debug.
+ *
+ * Production never reaches here: `server/env-contract.js` fails the boot when
+ * either value is missing, so this speaks only to local runs.
+ *
+ * @param {Object} env - Environment variables
+ * @returns {string|null} A message to log, or null when the pair is sane
+ */
+function turnstileConfigWarning(env = process.env) {
+  const production = String((env && env.NODE_ENV) || '').trim().toLowerCase() === 'production';
+  if (production) return null;
+  const secret = typeof env.TURNSTILE_SECRET_KEY === 'string' ? env.TURNSTILE_SECRET_KEY.trim() : '';
+  const siteKey = typeof env.TURNSTILE_SITE_KEY === 'string' ? env.TURNSTILE_SITE_KEY.trim() : '';
+  if (!secret || siteKey || secret === TEST_TURNSTILE_SECRET_KEY) return null;
+  return 'TURNSTILE_SECRET_KEY is set but TURNSTILE_SITE_KEY is not, so the login form falls back to '
+    + 'Cloudflare\'s demo site key — and a demo token is ONLY verifiable by the test secret. Every '
+    + 'sign-in will fail as "captcha verification failed". Set TURNSTILE_SITE_KEY (public, from the '
+    + 'same Cloudflare widget as the secret) or unset TURNSTILE_SECRET_KEY to skip the check locally.';
+}
+
 function applyTurnstileSiteKey(html, env = process.env) {
   const key = resolveTurnstileSiteKey(env);
   const required = resolveTurnstileRequired(env) ? '1' : '0';
@@ -61,7 +97,9 @@ function applyTurnstileSiteKey(html, env = process.env) {
 
 module.exports = {
   DEMO_TURNSTILE_SITE_KEY,
+  TEST_TURNSTILE_SECRET_KEY,
   applyTurnstileSiteKey,
   resolveTurnstileSiteKey,
   resolveTurnstileRequired,
+  turnstileConfigWarning,
 };

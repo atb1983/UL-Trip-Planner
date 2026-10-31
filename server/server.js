@@ -23,7 +23,7 @@ const { toPublicUser } = require('./user-dto');
 // PR-R1.6 — unified external-provider transport (bounded timeouts,
 // response-size caps, jittered retries, redacted logging, stable errors).
 const { externalFetch } = require('./external-http');
-const { applyTurnstileSiteKey } = require('./turnstile-site-key');
+const { applyTurnstileSiteKey, turnstileConfigWarning } = require('./turnstile-site-key');
 // PR-R1.8 — per-request user context via AsyncLocalStorage. Replaces the
 // mutable globalThis.currentUser mirror: every /api/rpc handler runs inside
 // runWithUser(...) so concurrent requests can never observe each other's
@@ -645,6 +645,10 @@ function setupAuthentication() {
   }));
 
   bootLog('AUTH', 'Authentication routes configured');
+  // A secret without a site key makes every sign-in fail for a reason the
+  // response never names (see turnstileConfigWarning). Say it at boot, once.
+  const turnstileWarning = turnstileConfigWarning();
+  if (turnstileWarning) console.warn('[Turnstile] ' + turnstileWarning);
   bootLog('AUTH', 'Callback URL: ' + getGoogleCallbackUrl({
     port,
     appBaseUrl: runtimeConfig.appBaseUrl,
