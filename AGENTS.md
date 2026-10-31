@@ -354,7 +354,7 @@ State: problem + user/operational impact; scope + non-goals; files changed; data
  ### 9.5 i18n dictionary patterns
  - **Flat catalog only:** `js/i18n-dict.mjs` is the canonical flat catalog. Dashboard inline nested `Object.assign` was removed (PR-SEP-24). All readers use `resolveText`/`lookupKey`.
  - **Two locales required:** Every key must have both `en` and `es` values. `audit:i18n-parity` enforces this.
- - **Preload MIME type:** Font preloads use `type="font/ttf"` (not `font/woff2`) for variable TTF fonts. `ux-matchers.mjs` `getFontPreloadLinks()` accepts both `woff2` and `ttf`.
+ - **Preload MIME type:** Font preloads use `type="font/woff2"`, matching what actually ships: `public/assets/fonts/*.woff2` are WOFF2 containers, so `@font-face` must say `format('woff2')` too. A `type`/`format` hint that names a different container is not cosmetic — the browser decodes with the wrong decoder, skips the source, and renders the fallback while the preload is reported unused. `ux-matchers.mjs` `getFontPreloadLinks()` accepts `woff2` and `ttf`, so it will NOT catch a mismatch on its own; check the hint against the file.
  
  ### 9.6 Gear storage ownership
  - **Single owner enforced by gate:** `npm run audit:gear-storage-ownership` fails on NEW non-owner access to pack keys. `GearPackCore` is the only writer.

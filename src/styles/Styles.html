@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-10-30T20:27:29.810Z
+  Generated: 2026-10-31T19:02:51.151Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -50,9 +50,21 @@ button, input, select, textarea, label, form { margin: 0; }
 
 <!-- ── fonts ──────────────────────────────────── -->
 <style>
+/* Self-hosted variable fonts (public/assets/fonts/*.woff2).
+ *
+ * The `format()` hint must describe the CONTAINER, and these files are WOFF2
+ * — `wOF2` magic bytes, per their README. They previously said
+ * `format('truetype-variations')`, which tells the browser "a variable TTF is
+ * coming"; it decodes the WOFF2 payload with the TTF decoder, fails, and
+ * SKIPS the source. Both faces therefore never loaded and the whole app
+ * rendered in the system fallback while the preloads sat unused (the console
+ * warning on every page: "preloaded with link preload was not used").
+ *
+ * Keep this in step with the `type="font/woff2"` preload hints in
+ * index-shell.html, Landing.html and the auth pages. */
 @font-face {
   font-family: 'Inter';
-  src: url('/assets/fonts/Inter-Variable.woff2') format('truetype-variations');
+  src: url('/assets/fonts/Inter-Variable.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -60,7 +72,7 @@ button, input, select, textarea, label, form { margin: 0; }
 
 @font-face {
   font-family: 'Sora';
-  src: url('/assets/fonts/Sora-Variable.woff2') format('truetype-variations');
+  src: url('/assets/fonts/Sora-Variable.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
