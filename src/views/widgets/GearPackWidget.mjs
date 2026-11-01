@@ -5005,6 +5005,21 @@ function _gpRunPackAll(names, opts) {
     if (!pcNoWx) {
       try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }
     }
+    // The THIRD list — the pack the reader is actually holding (user request:
+    // "manual vs recommended vs ultralight"). Both engine rows used to compare
+    // only with each other, so on a manual pack the menu described a trade
+    // between two lists nobody was carrying and "your pack" had no column at
+    // all. Read through the published seam so the chip, the weight card and the
+    // journal's planned weight state ONE number; `0` (empty pack, or a seam that
+    // is not up yet) makes the sentence say nothing rather than claim a
+    // comparison against nothing.
+    var packG = 0;
+    try {
+      var _pwSeam = (typeof window !== 'undefined' && window.gearPackChecklistProgress)
+        ? window.gearPackChecklistProgress.packWeightKg : null;
+      var _pwKg = (typeof _pwSeam === 'function') ? Number(_pwSeam()) : NaN;
+      if (isFinite(_pwKg) && _pwKg > 0) packG = Math.round(_pwKg * 1000);
+    } catch (_) { packG = 0; }
     var _stratWeightTxt = function (mode) {
       var w = stratWts && stratWts[mode];
       if (!w) return '';
@@ -5016,6 +5031,20 @@ function _gpRunPackAll(names, opts) {
         txt += _tGpFormat('widget.gearpack.strategy.lighterLine',
           ' \u00b7 {delta} lighter than Recommendations',
           { delta: _fmtWt(stratWts.recommended.carryG - w.carryG) });
+      }
+      // …and the delta that includes the MANUAL column: what choosing this list
+      // would change about the pack on screen. A zero delta is stated by saying
+      // nothing (the row already quotes its own weight), so the line never grows
+      // a "±0 g" that reads as a broken control.
+      if (packG > 0 && isFinite(w.carryG)) {
+        var vsPackG = Math.round(w.carryG - packG);
+        if (vsPackG !== 0) {
+          txt += _tGpFormat(vsPackG < 0
+            ? 'widget.gearpack.strategy.vsPackLighter'
+            : 'widget.gearpack.strategy.vsPackHeavier',
+            vsPackG < 0 ? ' \u00b7 {delta} lighter than your pack' : ' \u00b7 {delta} heavier than your pack',
+            { delta: _fmtWt(Math.abs(vsPackG)) });
+        }
       }
       return txt;
     };
