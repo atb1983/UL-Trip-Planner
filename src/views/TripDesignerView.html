@@ -8272,8 +8272,10 @@
        property, so that geometry never painted at all. What actually reached
        the screen was the variant's LABEL, 11px sentence case beside the
        conditions' 9px uppercase micro-labels, and the strip measured 23px tall.
-       It now measures 22px for both kinds, both reading at 10px (verified in
-       the shipped page in a real layout engine). */
+       It now measures 22px for both kinds, and both labels are the same
+       `.td-fc-l` (9px/800 uppercase micro-label) — the trigger variant adds no
+       label rule at all, so a future edit cannot reintroduce a second
+       typography in one row. */
     .td-fc-pill {
       flex: 0 1 auto;
       display: flex;
@@ -8305,24 +8307,14 @@
       color: var(--td-text-secondary, #cbd5e1);
     }
 
-    /* …and its label stays SENTENCE CASE: these labels are sentences ("Route
-       loaded — no turn-by-turn steps"), not the micro-labels the condition
-       badges carry, so they must not inherit .td-fc-l's uppercase 9px treatment.
-       It reads at 10px — the pill's own size, the same one a condition pill's
-       value uses — so both kinds of pill sit at one text size. The pill
-       ellipsizes a long row; the title carries it whole. */
-    .td-fc-pill--trigger .td-fc-l {
-      color: var(--td-text-secondary, #cbd5e1);
-      text-transform: none;
-      letter-spacing: 0.1px;
-      font-size: 10px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 260px;
-    }
-
+    /* NO trigger-specific LABEL rule any more (user report: "the activity is
+       slightly different, smaller" beside a Max Temp pill in the SAME strip).
+       The variant used to restate the label at 10px/600 sentence case while the
+       condition pills' micro-label is 9px/800 uppercase — two typographies in
+       one row, and the lighter weight is what read as "smaller" beside a bolder
+       one. Both kinds now use `.td-fc-l` verbatim, so the strip has ONE label
+       treatment and the pill's claim is carried by its TINT (neutral = the
+       plan, tinted = the forecast), never by a second font. */
     .td-fc-ico {
       font-size: 12px;
       line-height: 1;
@@ -8335,6 +8327,15 @@
       letter-spacing: 0.4px;
       font-size: 9px;
       font-weight: 800;
+      /* A trigger label can be a whole sentence ("Route loaded — no
+         turn-by-turn steps"), so the pill ellipsizes and the title carries it
+         whole. The truncation lives HERE, on the shared label, rather than on
+         the trigger variant: it is a property of the label, and one rule means
+         the two kinds cannot drift back into two styles. */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 260px;
     }
 
 
