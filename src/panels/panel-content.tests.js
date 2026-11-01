@@ -5212,12 +5212,18 @@ async function runTests() {
     t.assert(gridHtml.indexOf('data-group="Shelter ⛺&gt;Tent" data-gc-depth="3"') !== -1
       && gridHtml.indexOf('Tent<span class="gc-group-count">1</span>') !== -1,
       'a depth-3 header carries the full token + the child label');
-    // The + belongs to the levels BELOW the activity: the 3 category and 4
-    // subcategory headers render one (7), the 2 activity headers never do.
-    t.assert(count(gridHtml, /class="gc-add-in-group"/g) === 7,
-      'the + renders on the category + subcategory headers only (got ' + count(gridHtml, /class="gc-add-in-group"/g) + ')');
+    // The + renders on EVERY level, the activity level included: it carries the
+    // activity there because that is the one thing the level names (user
+    // report: the + was missing from `<td … data-gc-depth="1"> 🌟 Any
+    // Activity`). 2 activity + 3 category + 4 subcategory = 9.
+    t.assert(count(gridHtml, /class="gc-add-in-group"/g) === 9,
+      'the + renders on the activity, category and subcategory headers (got ' + count(gridHtml, /class="gc-add-in-group"/g) + ')');
     t.assert(gridHtml.indexOf('data-add-cat="Shelter" data-add-sub="Tent"') !== -1,
       'the subcategory + pre-fills the category AND the child');
+    t.assert(/class="gc-add-in-group" data-add-act="[^"]+"/.test(gridHtml),
+      'the activity-level + carries data-add-act (a category-level one starts with data-add-cat)');
+    t.assert(gridHtml.indexOf('data-add-act="hiking"') !== -1,
+      'the hiking activity header pre-fills hiking');
 
     // Counts: the activity pill owns its whole subtree (hiking = 3), the
     // category pill its own items (Shelter = 2), the leaf its own (Tent = 1).
@@ -6633,10 +6639,19 @@ async function runTests() {
       && captured[0].subcategory === 'Quilts',
       'clicking + opens the add dialog pre-filled with the group (category + subcategory)');
 
-    // The ACTIVITY level can't name a category, so it renders no + at all.
-    t.assert(headers(1).length === 1
-      && headers(1).every(h => !h.querySelector('.gc-add-in-group')),
-      'the activity header renders no +');
+    // The ACTIVITY level names no category, but it does name the activity — and
+    // the Add dialog reads `prefill.bestForActivity` — so its + pre-fills the
+    // activity instead of vanishing.
+    t.assert(headers(1).length === 1, 'one activity header in this fixture');
+    const actPlus = headers(1)[0].querySelector('.gc-add-in-group');
+    t.assert(!!actPlus, 'the activity header renders a +');
+    t.assert(actPlus.getAttribute('data-add-act') === 'hiking'
+      && actPlus.getAttribute('data-add-cat') === null,
+      'the activity + carries the activity, not a category');
+    actPlus.dispatchEvent({ type: 'click', stopPropagation() {} });
+    t.assert(captured.length === 2 && captured[1].bestForActivity === 'hiking'
+      && captured[1].category === '',
+      'clicking it opens the add dialog pre-filled with the activity (got ' + JSON.stringify(captured[captured.length - 1]) + ')');
     // ...and the category level carries the category alone (no data-add-sub).
     const catPlus = headers(2)[0].querySelector('.gc-add-in-group');
     t.assert(!!catPlus && catPlus.getAttribute('data-add-sub') === null,
@@ -6646,18 +6661,23 @@ async function runTests() {
     // selector matcher can't query the comma-separated group-by buttons, so a
     // click can't flip _groupBy here):
     //  - nested levels inherit { cat, sub } passed by the walker
+    //  - the ACTIVITY level inherits { act } — no category to inherit, but an
+    //    activity it can pre-fill
     //  - FLAT category mode: + carries the category alone, no data-add-sub
-    //  - FLAT activity mode: no + at all (nothing to inherit)
+    //  - FLAT activity mode: + carries the activity
     //  - FLAT 'Uncategorized' sub bucket: no + (falls back to the plain add)
     const srcG = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
     const groupAddFn = srcG.slice(srcG.indexOf('function _groupAddHtml'), srcG.indexOf('var _groupBy = '));
     t.assert(/if \(nested\) \{/.test(groupAddFn)
       && /cat = String\(nested\.cat \|\| ''\);/.test(groupAddFn)
       && /sub = String\(nested\.sub \|\| ''\);/.test(groupAddFn)
-      && /if \(_groupBy === 'activity'\) return '';/.test(groupAddFn)
+      && /act = String\(nested\.act \|\| ''\);/.test(groupAddFn)
+      && /else if \(_groupBy === 'activity'\) \{/.test(groupAddFn)
       && /if \(_groupBy === 'subcategory'\) \{/.test(groupAddFn)
       && /sub = key\.slice\(sep \+ 1\)\.trim\(\);/.test(groupAddFn),
-      'a nested header inherits { cat, sub }; a FLAT activity group never renders a + and only flat subcategory grouping resolves a sub');
+      'a nested header inherits { cat, sub, act }; a FLAT activity group carries the activity and only flat subcategory grouping resolves a sub');
+    t.assert(/if \(!cat && !act\) return '';/.test(groupAddFn),
+      'a group with neither a category nor an activity renders no + (nothing to inherit)');
     t.assert(/key === 'Uncategorized' \|\| !key/.test(groupAddFn)
       && groupAddFn.indexOf('sep === -1') !== -1,
       'Uncategorized / bare-sub groups get no + (nothing to inherit)');
@@ -6668,6 +6688,8 @@ async function runTests() {
     // covered lines 5649-9359).
     const cssDocMark = '/' + '* ── Module-level document listeners';
     const trigFn = srcG.slice(srcG.indexOf('function _triggerAddInGroup'), srcG.indexOf(cssDocMark));
+    t.assert(/globalShowAddGearModalWithPrefilledItem\(\s*\{ category: cat \|\| '', subcategory: sub \|\| '', bestForActivity: activity \},/.test(trigFn),
+      'an activity-level + pre-fills bestForActivity, which the Add dialog reads');
     t.assert(/globalShowAddGearModalWithPrefilledItem\(\{ category: cat \|\| '', subcategory: sub \}, _refreshAfterAdd\)/.test(trigFn)
       && /globalShowAddGearModalWithPrefilledCategory\(cat \|\| '', _refreshAfterAdd\)/.test(trigFn),
       'the + click opens the pre-filled add dialog (item prefill, then category-only fallback)');
