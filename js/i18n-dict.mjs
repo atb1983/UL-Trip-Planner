@@ -2014,6 +2014,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // consumables so the two lists can be compared before switching).
     'widget.gearpack.strategy.weightLine': '≈ {carry} carried · {cons} consumables',
     'widget.gearpack.strategy.lighterLine': ' · {delta} lighter than Recommendations',
+    // The MANUAL column of the same comparison: each engine row states what
+    // choosing it would change about the pack the reader is holding.
+    'widget.gearpack.strategy.vsPackLighter': ' · {delta} lighter than your pack',
+    'widget.gearpack.strategy.vsPackHeavier': ' · {delta} heavier than your pack',
     'widget.gearpack.strategy.heavierNote': 'Recommendations can weigh more — it is the safer, more comfortable list.',
     // The mode's name as a NOUN, for sentences that are ABOUT the mode rather
     // than offering it. The `strategy.*` labels above are what the strategy
@@ -10560,6 +10564,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.needsForecast': 'Necesita un pronóstico',
     'widget.gearpack.strategy.weightLine': '≈ {carry} a la espalda · {cons} consumibles',
     'widget.gearpack.strategy.lighterLine': ' · {delta} más ligero que Recomendaciones',
+    'widget.gearpack.strategy.vsPackLighter': ' · {delta} más ligero que tu mochila',
+    'widget.gearpack.strategy.vsPackHeavier': ' · {delta} más pesado que tu mochila',
     'widget.gearpack.strategy.heavierNote': 'Recomendaciones puede pesar más — es la lista más segura y cómoda.',
     'widget.gearpack.mode.manual': 'Tu mochila',
     'widget.gearpack.mode.recommended': 'Recomendaciones',
