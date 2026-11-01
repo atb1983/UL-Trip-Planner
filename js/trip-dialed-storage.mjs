@@ -205,6 +205,11 @@
     // next account the previous user's stops — and, worse, silently key THEIR
     // plan off them on a shared browser.
     'td_resupply_stops',
+    // the user's own logged breaks: the pauses they recorded on the trail
+    // (js/waypoint-checkins.mjs owns the key, beside the check-ins). A pause
+    // carries WHEN the day was spent, so it is the previous user's activity —
+    // the next account must start with an empty history.
+    'td_trip_breaks',
     // transient auth/login flags
     'show_dashboard_on_load',
     'td_signed_in_once',

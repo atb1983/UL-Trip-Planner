@@ -157,6 +157,14 @@
     + '.tr-here-pace{font-size:10px;font-weight:800;color:var(--success,#10b981);margin-top:1px}'
     + '.tr-here-pace--neutral{color:var(--text-tertiary,#64748b);font-weight:700}'
     + '.tr-checkin-btn{flex-shrink:0;min-height:44px;width:fit-content}'
+    + '.tr-break-row{display:flex;align-items:center;gap:8px;padding:4px 2px 0}'
+    + '.tr-break-row.is-open{border-radius:8px;background:rgba(251,191,36,0.1);padding:6px 8px}'
+    + '.tr-break-txt{font-size:9.5px;line-height:1.35;color:var(--text-tertiary,#64748b);flex:1;min-width:0}'
+    + '.tr-break-row.is-open .tr-break-txt{color:#fde68a;font-weight:700}'
+    + '.tr-break-btn{display:inline-flex;align-items:center;gap:4px;min-height:44px;width:fit-content;margin:0;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font:700 10px/1.4 Inter,sans-serif;cursor:pointer}'
+    + '.tr-break-btn:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}'
+    + '.tr-break-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-break-btn--end{border-color:rgba(251,191,36,0.45);color:#fde68a}'
     + '@media (prefers-reduced-motion:reduce){.tr-wp-pill,.tr-empty-cta{transition:none!important}.tr-wp-pill:hover,.tr-empty-cta:hover{transform:none}}';
 
   function _esc(s) {
@@ -489,6 +497,105 @@
         + '<span aria-hidden="true">⚡</span> ' + _esc(_t('widget.tripRoute.checkIn', 'Check in'))
         + '</button>'
     };
+  }
+
+  // ── Breaks ──────────────────────────────────────────────────────────
+  // A logged pause (user request: "a way to check in a temporary stop ... or a
+  // break. we should log it"). It is NOT a third check-in: a check-in moves the
+  // progress pointer and feeds the pace math, so saying "I sat down for ten
+  // minutes" that way would report the trip further along and slower than it
+  // is. The record lives in the SAME on-trail store, in its own list.
+  function _breakClock(ts) {
+    var d = new Date(Number(ts));
+    if (isNaN(d.getTime())) return '--:--';
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function _breakRowParts(list) {
+    var open = null;
+    var last = null;
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (!b) continue;
+      if (b.endedAt == null) open = b;
+      last = b;
+    }
+    var label;
+    var action;
+    if (open) {
+      label = _t('widget.tripRoute.breakOn', 'On break since {time}')
+        .replace('{time}', _breakClock(open.startedAt));
+      action = '<button type="button" class="tr-break-btn tr-break-btn--end" data-tr-break="end" aria-label="'
+        + _esc(_t('widget.tripRoute.breakEndAria', 'End the break')) + '">☕ '
+        + _esc(_t('widget.tripRoute.breakEnd', 'End break')) + '</button>';
+    } else {
+      var lastTxt = '';
+      if (last && last.endedAt != null) {
+        var mins = Math.max(1, Math.round((last.endedAt - last.startedAt) / 60000));
+        lastTxt = _t('widget.tripRoute.breakLast', 'Last break {n} min').replace('{n}', String(mins));
+      }
+      label = lastTxt || _t('widget.tripRoute.breakHint', 'Taking a longer stop? Log it so the day accounts for it.');
+      action = '<button type="button" class="tr-break-btn" data-tr-break="start" aria-label="'
+        + _esc(_t('widget.tripRoute.breakStartAria', 'Log a break')) + '">☕ '
+        + _esc(_t('widget.tripRoute.breakStart', 'Take a break')) + '</button>';
+    }
+    return { open: !!open, inner: '<span class="tr-break-txt">' + _esc(label) + '</span>' + action };
+  }
+
+  function _breakListFor(data) {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!WC || typeof WC.loadBreaks !== 'function' || typeof window === 'undefined'
+        || !window.localStorage) return null;
+    try { return WC.loadBreaks(window.localStorage, _routeKey(data)) || []; } catch (_) { return null; }
+  }
+
+  function _breakRowHtml(data) {
+    var list = _breakListFor(data);
+    if (!list) return '';
+    var parts = _breakRowParts(list);
+    return '<div class="tr-break-row' + (parts.open ? ' is-open' : '') + '" data-tr-break-row role="group" aria-label="'
+      + _esc(_t('widget.tripRoute.breakRow', 'Breaks')) + '">' + parts.inner + '</div>';
+  }
+
+  // Swap the row in place from the store as it is NOW, so logging a break never
+  // re-renders the card (a re-render would tear down and re-boot Leaflet).
+  function _refreshBreakRow(slotEl, data) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var row = slotEl.querySelector('[data-tr-break-row]');
+    var list = _breakListFor(data);
+    if (!row || !list) return;
+    var parts = _breakRowParts(list);
+    row.innerHTML = parts.inner;
+    if (typeof row.setAttribute === 'function') {
+      row.setAttribute('class', 'tr-break-row' + (parts.open ? ' is-open' : ''));
+    }
+  }
+
+  // Delegated off the widget root (same reason as the check-in and resupply
+  // rows): the row's state changes in place, so no handler is orphaned by it.
+  function _wireBreak(slotEl, data) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var root = slotEl.querySelector('.tr-widget-root');
+    if (!root || root.__trBreakWired || typeof root.addEventListener !== 'function') return;
+    root.__trBreakWired = true;
+    root.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      var btn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-break]') : null;
+      if (!btn) return;
+      if (ev.stopPropagation) ev.stopPropagation();
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!WC || typeof WC.recordBreak !== 'function' || typeof WC.saveBreaks !== 'function'
+          || typeof window === 'undefined' || !window.localStorage) return;
+      var key = _routeKey(data);
+      var list = _breakListFor(data) || [];
+      var now = Date.now();
+      var next = btn.getAttribute('data-tr-break') === 'end'
+        ? WC.endBreak(list, key, now)
+        : WC.recordBreak(list, { routeKey: key, startedAt: now });
+      if (next === list) return;
+      try { WC.saveBreaks(next, window.localStorage); } catch (_) { return; }
+      _refreshBreakRow(slotEl, data);
+    });
   }
 
   function _hereRowHtml(data, stats, state) {
@@ -933,6 +1040,7 @@
       // and offer a meaningless check-in. The start-only block above is the
       // right place to read that location.
       + (opts.startOnly ? '' : _hereRowHtml(data, stats, state))
+      + (opts.startOnly ? '' : _breakRowHtml(data))
       + (opts.startOnly ? '' : '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>')
       + (opts.startOnly ? '' : _resupplyRowHtml(data, tags))
       + '</div>';
@@ -1354,6 +1462,7 @@
     if (!slotEl) return;
     _watchExpand(slotEl, data, opts);
     _wireCheckin(slotEl, data);
+    _wireBreak(slotEl, data);
     _wireResupply(slotEl, data);
     _wireCardTap(slotEl);
     var pillRow = slotEl.querySelector('.tr-wp-row');

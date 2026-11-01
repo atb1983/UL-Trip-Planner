@@ -418,6 +418,53 @@ t('rekeyResupplyStops moves ONE bucket and nothing else', () => {
   assert.strictEqual(JSON.parse(junk.getItem(WC.RESUPPLY_KEY)).length, 2, 'nothing dropped');
 });
 
+// ── Breaks (a logged pause) ───────────────────────────────────────────
+// The store exists because a break must NOT be recorded as a check-in: a
+// check-in moves the trip's progress pointer and feeds the pace math.
+t('breaks: start/end round-trip, one open at a time, route-scoped', () => {
+  const store = {
+    _d: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
+    setItem(k, v) { this._d[k] = String(v); },
+  };
+  let list = WC.recordBreak([], { routeKey: 'r1', startedAt: 1000 });
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].endedAt, undefined, 'an open break carries no end');
+
+  // A second start while one is open is refused — the open break IS the state,
+  // and two records for one pause would double the day\u2019s rest time.
+  assert.strictEqual(WC.recordBreak(list, { routeKey: 'r1', startedAt: 2000 }), list);
+
+  WC.saveBreaks(list, store);
+  assert.strictEqual(WC.activeBreak(WC.loadBreaks(store, 'r1'), 'r1').startedAt, 1000);
+  assert.strictEqual(WC.activeBreak(WC.loadBreaks(store, 'r2'), 'r2'), null,
+    'another trip\u2019s bucket sees nothing');
+
+  list = WC.endBreak(WC.loadBreaks(store, 'r1'), 'r1', 4000);
+  assert.strictEqual(list[0].endedAt, 4000);
+  WC.saveBreaks(list, store);
+  assert.strictEqual(WC.activeBreak(WC.loadBreaks(store, 'r1'), 'r1'), null,
+    'ending clears the running pause');
+
+  // Ending when nothing is open is a no-op; a backwards clock cannot produce a
+  // negative pause (endedAt never precedes startedAt).
+  assert.strictEqual(WC.endBreak(list, 'r1', 5000), list);
+  const back = WC.endBreak(WC.recordBreak([], { routeKey: 'r1', startedAt: 9000 }), 'r1', 100);
+  assert.strictEqual(back[0].endedAt, 9000);
+
+  // Malformed records are dropped on READ (the write never prunes).
+  const junk = {
+    getItem() { return '[{"routeKey":"r1","startedAt":"nope"},{"routeKey":"r1","startedAt":1,"endedAt":2}]'; },
+    setItem() {},
+  };
+  assert.strictEqual(WC.loadBreaks(junk, 'r1').length, 1);
+
+  // Its OWN key: a break must never land in the check-in store.
+  assert.strictEqual(WC.BREAK_KEY, 'td_trip_breaks');
+  assert.notStrictEqual(WC.BREAK_KEY, WC.STORAGE_KEY);
+  assert.ok(WC.BREAK_MAX >= 1);
+});
+
 t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(/window\.WaypointCheckins\s*=/.test(SRC));
   assert.ok(!/^\s*import\s+/m.test(SRC), 'no ESM imports');
