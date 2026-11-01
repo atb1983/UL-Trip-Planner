@@ -7530,8 +7530,10 @@ async function runTests() {
     t.assert(designingMounted.length === 1 && designingMounted[0].props && designingMounted[0].props.designingContext === true,
       'designing mode passes designingContext:true');
 
-    // Empty closet: the switch also renders in the empty-state actions so
-    // the optimizer stays reachable before any item is added.
+    // Empty closet: the empty-state actions offer the DEFAULTS instead of the
+    // optimizer (user request: "here instead of Optimizer we could show the load
+    // default recommended data"). An optimizer over zero items has nothing to
+    // weigh, while the starter catalog is exactly what an empty closet lacks.
     const emptyWin = loadPanel('GearClosetPanel.mjs', {
       cachedGearItems: [],
       globalRightInspector: { mountPanel: function () {} },
@@ -7541,8 +7543,10 @@ async function runTests() {
     emptyWin.GearClosetPanel.mount(emptySlot);
     const emptyHtml = emptySlot.innerHTML;
     const eFull = emptyHtml.slice(emptyHtml.indexOf('class="sheet-full-only'));
-    t.assert((eFull.match(/gc-open-optimizer/g) || []).length === 1,
-      'empty state also offers the optimizer switch (got ' + (eFull.match(/gc-open-optimizer/g) || []).length + ')');
+    t.assert((eFull.match(/gc-open-optimizer/g) || []).length === 0,
+      'empty state does NOT offer the optimizer switch (got ' + (eFull.match(/gc-open-optimizer/g) || []).length + ')');
+    t.assert((eFull.match(/gc-empty-defaults/g) || []).length === 1,
+      'empty state offers "Load defaults" instead (got ' + (eFull.match(/gc-empty-defaults/g) || []).length + ')');
   });
 
   // ─── GearOptimizerPanel switch to Gear Closet (user request) ──────

@@ -4345,6 +4345,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.addNewItem': '➕ Add New Item',
     'panel.gearCloset.optimizer': '⚖️ Optimizer',
     'panel.gearCloset.optimizerTitle': 'Open the Gear Optimizer',
+    // Empty-state action: the pre-populated starter closet, instead of an
+    // Optimizer with nothing to weigh.
+    'panel.gearCloset.loadDefaults': '🧰 Load defaults',
+    'panel.gearCloset.loadDefaultsTitle': 'Load the pre-populated gear list into your closet',
+    'panel.gearCloset.loadDefaultsDone': '✅ {n} default items loaded',
+    'panel.gearCloset.loadDefaultsUnavailable': 'Default data is unavailable right now. Reload and try again.',
     'panel.gearCloset.ovTitle': 'View, sort &amp; options',
     'panel.gearCloset.view': 'View',
     'panel.gearCloset.card': '🎴 Card',
@@ -12641,6 +12647,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.addNewItem': '➕ Añadir nuevo artículo',
     'panel.gearCloset.optimizer': '⚖️ Optimizador',
     'panel.gearCloset.optimizerTitle': 'Abrir el optimizador de equipo',
+    'panel.gearCloset.loadDefaults': '🧰 Cargar valores por defecto',
+    'panel.gearCloset.loadDefaultsTitle': 'Cargar la lista de equipo predefinida en tu armario',
+    'panel.gearCloset.loadDefaultsDone': '✅ {n} elementos por defecto cargados',
+    'panel.gearCloset.loadDefaultsUnavailable': 'Los datos por defecto no están disponibles ahora mismo. Recarga e inténtalo de nuevo.',
     'panel.gearCloset.ovTitle': 'Ver, ordenar y opciones',
     'panel.gearCloset.view': 'Ver',
     'panel.gearCloset.card': '🎴 Tarjetas',
