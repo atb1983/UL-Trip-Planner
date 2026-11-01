@@ -66,6 +66,11 @@ function run() {
     'seedCategoryServer 2-arg (Onboarding/ImportDialog 2D rows)');
   assertOk(rpcSchemas.seedCategoryServer, ['Master Gear', [['Item A', 100]], { flag: true }],
     'seedCategoryServer 3-arg (legacy opts object tolerated)');
+  // Merge mode copies store rows back into the payload, and JSON turns an
+  // absent cell into null — a null column must not reject the whole seed.
+  assertOk(rpcSchemas.seedCategoryServer,
+    ['Master Gear', [['item', 'weight', 'brand'], ['Bivy', 500, null]]],
+    'seedCategoryServer accepts a NULL cell (merged store rows / JSON holes)');
 
   assertOk(rpcSchemas.importGearBatch,
     [['brand', 'item'], [['Acme', 'Tent'], ['X', 'Bag']], true],
@@ -166,6 +171,8 @@ function run() {
     'importGearBatch rejects 3-level nesting (rows are 2D)');
   assertReject(rpcSchemas.seedCategoryServer, ['Master Gear', 'not-rows'],
     'seedCategoryServer rejects non-array rows');
+  assertReject(rpcSchemas.seedCategoryServer, ['Master Gear', [['item'], [{ nested: true }]]],
+    'seedCategoryServer still rejects a non-scalar cell (null tolerance is not a passthrough)');
   assertReject(rpcSchemas.seedCategoryServer, ['Master Gear', [['ok']], { flag: true }, 'extra'],
     'seedCategoryServer rejects 4th arg');
   assertReject(rpcSchemas.bulkModifyGearLibraryCsvServer, [['Tent'], 42],

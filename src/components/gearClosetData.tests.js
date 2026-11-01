@@ -112,6 +112,32 @@ async function main() {
     );
   }
 
+  // 2b. Merge mode never sends a NULL cell. A stored row can hold a column it
+  //     never had; JSON turns that into null, and the seed RPC used to reject
+  //     the entire merged payload with "Invalid input" (user report). The
+  //     merged payload must say "empty" instead.
+  {
+    const { window, seedPayloads } = loadModule({
+      API: {
+        rpc: async (method, ...args) => {
+          if (method === 'getCategoryValuesServer') {
+            return [['Item', 'Weight', 'Brand'], ['Existing Item', '100', null]];
+          }
+          if (method === 'seedCategoryServer') { seedPayloads.push(args[1]); return { ok: true }; }
+          return null;
+        }
+      }
+    });
+    await window.globalImportDefaultGear({ clearFirst: false });
+    const seeded = norm(seedPayloads[0]);
+    assert.deepEqual(seeded[1], ['Existing Item', '100', ''],
+      'a NULL cell in a merged store row is normalised to \'\'');
+    assert.equal(JSON.stringify(seeded).includes('null'), false,
+      'the merged seed payload contains no null cell at all');
+    assert.deepEqual(seeded[2], ['New Item', '200', ''],
+      'a column the defaults file does not carry lands as \'\', not a hole');
+  }
+
   // 3. Omitted flag — legacy replace behavior preserved for existing callers.
   {
     const { window, removed, seedPayloads } = loadModule();

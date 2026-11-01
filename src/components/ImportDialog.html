@@ -910,6 +910,15 @@
 
     updateProgress(30, "Preparing import batch...");
 
+    // Payload cell hygiene for the seed below. A merged payload carries rows
+    // copied out of the store, and JSON serialises a missing element as null —
+    // so a column the stored row never had (or a CSV row shorter than its
+    // header row) used to reach the RPC as null and the whole import was
+    // rejected with "Validation failed for 'seedCategoryServer': Invalid
+    // input". An absent cell is '' here, which is what the server stores anyway.
+    const _payloadCell = (c) => (c === null || c === undefined) ? '' : c;
+    const _payloadRow = (row) => (Array.isArray(row) ? row.map(_payloadCell) : row);
+
     try {
       // Combine existing data with new unique rows to prevent overwriting server data.
       const csvHeaders = currentParsed2D[0];
@@ -924,7 +933,7 @@
       // If there is existing data in the database, merge it with the new unique rows.
       if (!clearFirst && currentDbRows && currentDbRows.length > 1) {
         const dbHeaders = currentDbRows[0];
-        const existingRows = currentDbRows.slice(1);
+        const existingRows = currentDbRows.slice(1).map(_payloadRow);
 
         // Re-map new rows to match the database's column order to ensure data integrity.
         const lowerCsvHeaders = csvHeaders.map(h => h.trim().toLowerCase());
@@ -948,14 +957,14 @@
           const newRow = new Array(dbHeaders.length).fill('');
           csvHeaders.forEach((csvHeader, csvIndex) => {
             const dbIndex = dbIndexByHeader[normHeader(csvHeader)];
-            if (dbIndex !== undefined) newRow[dbIndex] = row[csvIndex];
+            if (dbIndex !== undefined) newRow[dbIndex] = _payloadCell(row[csvIndex]);
           });
           return newRow;
         });
         finalImportRows = [dbHeaders, ...existingRows, ...reorderedNewRows];
       } else {
         // No existing data, so just import the unique rows from the uploaded file.
-        finalImportRows = [csvHeaders, ...uniqueNewRows];
+        finalImportRows = [csvHeaders, ...uniqueNewRows.map(_payloadRow)];
       }
 
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);

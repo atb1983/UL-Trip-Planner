@@ -171,20 +171,31 @@ function _existingItemKeys(dbRows) {
   return keys;
 }
 
+/** A payload cell: the seed RPC takes strings and numbers, and an ABSENT value
+ *  is '' — never null/undefined. A row copied out of the store really can hold
+ *  a null column (one the row never had), and JSON turns an undefined element
+ *  into null, so passing the store rows through verbatim sent nulls back and
+ *  the schema rejected the ENTIRE seed with "Invalid input" (user report).
+ *  Coercing here keeps the payload honest: an empty cell, which is what the
+ *  server stores for it anyway. */
+function _payloadCell(value) {
+  return (value === null || value === undefined) ? '' : value;
+}
+
 /** Merge new CSV rows into existing DB rows (column reorder by header name),
  *  returning [dbHeaders, ...existingRows, ...reorderedNewRows]. Mirrors the
  *  CSV-import merge in ImportDialog so defaults and CSV share semantics. */
 function _mergeIntoDbRows(dbRows, csvHeaders, newRows) {
   if (!dbRows || dbRows.length < 1) return [csvHeaders, ...newRows];
   const dbHeaders = dbRows[0];
-  const existingRows = dbRows.slice(1);
+  const existingRows = dbRows.slice(1).map(row => (Array.isArray(row) ? row.map(_payloadCell) : row));
   const lowerCsvHeaders = csvHeaders.map(h => String(h).trim().toLowerCase());
   const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
   const reorderedNewRows = newRows.map(row => {
     const newRow = new Array(lowerDbHeaders.length).fill('');
     lowerCsvHeaders.forEach((csvHeader, csvIndex) => {
       const dbIndex = lowerDbHeaders.indexOf(csvHeader);
-      if (dbIndex !== -1) newRow[dbIndex] = row[csvIndex];
+      if (dbIndex !== -1) newRow[dbIndex] = _payloadCell(row[csvIndex]);
     });
     return newRow;
   });
