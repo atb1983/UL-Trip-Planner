@@ -2422,14 +2422,23 @@
           // to). Null when the file carried no elevation.
           descent: (typeof f.descent === 'number' && isFinite(f.descent)) ? Math.round(f.descent) : null,
           waypoints: f.wps,
+          // A GPX TRACK arrives as GEOMETRY: `waypoints` is the file's own
+          // stops, and this is the line between them. Persisting only the stops
+          // would draw a straight hop across an 18 km loop.
+          routeFeature: f.routeFeature || null,
           // F8: keep the activity's transport profile (walk/cycle) instead of
           // stamping every import as a walk.
           transportMode: f.transportMode || 'walk'
         });
         f.routeId = route ? route.id : null;
-        _toast('📥 ' + _esc(f.name) + ' — ' + f.wps.length +
-          (f.truncatedTo && f.totalWps ? ' / ' + f.totalWps : '') + ' ' +
-          _t('panel.savedRoutes.gpxImported', 'waypoints imported'), 'success');
+        // A TRACK import brings stops and a line, not a pile of waypoints — the
+        // toast says exactly those two counts (the old copy would have read
+        // "1 waypoints imported" for an 18 km loop).
+        _toast('📥 ' + _esc(f.name) + ' — ' + (f.kind === 'track'
+          ? (f.wps.length + ' ' + _t('panel.savedRoutes.stopsLabel', 'Stops').toLowerCase()
+            + ' · ' + f.trackPts + ' ' + _t('panel.savedRoutes.trackPoints', 'points'))
+          : (f.wps.length + (f.truncatedTo && f.totalWps ? ' / ' + f.totalWps : '') + ' '
+            + _t('panel.savedRoutes.gpxImported', 'waypoints imported'))), 'success');
       },
       onView: function (f) {
         // "View Route" opens the freshly imported route in the map editor
@@ -2875,7 +2884,17 @@
       // Literal GPX for a designer-calculated route (user request): keeping
       // the text on the route means a manual trip and an imported GPX are the
       // same artefact for export/share/import. null when not provided.
-      gpx: (typeof routeData.gpx === 'string' && routeData.gpx) ? routeData.gpx : null
+      gpx: (typeof routeData.gpx === 'string' && routeData.gpx) ? routeData.gpx : null,
+      // The route's real LINE, when the producer had one — an imported GPX track
+      // (its `routeFeature`) or a router's polyline. `routeLinePoints`,
+      // `routeElevationProfile` and `computeRouteStats` all read this shape, so a
+      // track saved here draws and measures as a route instead of as a chain of
+      // invented stops. Null when the producer passed nothing (every record
+      // saved before this field existed reads exactly as it did).
+      routeFeature: (routeData.routeFeature && routeData.routeFeature.geometry
+        && Array.isArray(routeData.routeFeature.geometry.coordinates)
+        && routeData.routeFeature.geometry.coordinates.length >= 2)
+        ? routeData.routeFeature : null
     };
 
     if (existingIdx !== -1) {

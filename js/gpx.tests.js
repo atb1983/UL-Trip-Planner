@@ -148,6 +148,41 @@ group('parse: invalid input', (t) => {
   assert(t, bad.waypoints.length === 1, 'elements without valid coords skipped');
 });
 
+// ── Stops vs TRACK: a polyline is not a list of waypoints ─────────
+// User report: importing an 18 km loop filled the app with "waypoints" that
+// were just the track's own resolution. The parser now reports the file's own
+// stops (<wpt>/<rtept>) and the recorded line (<trkpt>) separately, while the
+// combined `waypoints` list stays as it was for callers that only know it.
+group('parse: stops and track are reported separately', (t) => {
+  const track = GP.parse(`<gpx>
+    <trk><trkseg>
+      <trkpt lat="40.0" lon="-3.0"><ele>600</ele></trkpt>
+      <trkpt lat="40.05" lon="-3.05"><ele>640</ele></trkpt>
+      <trkpt lat="40.0" lon="-3.0"><ele>600</ele></trkpt>
+    </trkseg></trk>
+  </gpx>`);
+  assert(t, track.track.length === 2,
+    'a track-only document reports its vertices as TRACK (the repeated loop point is deduped)');
+  assert(t, track.stops.length === 0, 'and reports NO stops — the file names none');
+  assert(t, track.waypoints.length === 2, 'the combined list is unchanged for legacy callers');
+  assert(t, track.track[1].elev === 640, 'track vertices keep their real elevation');
+  assert(t, track.track[0].name === undefined, 'track vertices carry no invented name');
+
+  const mixed = GP.parse(GPX);
+  assert(t, mixed.stops.length === 3, 'a mixed file reports <wpt> + <rtept> as the 3 named stops');
+  assert(t, mixed.stops[0].name === 'Start Point' && mixed.stops[1].name === 'Route A',
+    'stops keep their names, in file order');
+  assert(t, mixed.track.length === 2, 'and its <trkpt> samples as the track, not as stops');
+
+  const rtOnly = GP.parse('<gpx><rte><rtept lat="1" lon="2"><name>A</name></rtept><rtept lat="3" lon="4"><name>B</name></rtept></rte></gpx>');
+  assert(t, rtOnly.stops.length === 2 && rtOnly.track.length === 0,
+    'a planned route (<rte>) is stops, with no track');
+
+  const empty = GP.parse('');
+  assert(t, Array.isArray(empty.stops) && Array.isArray(empty.track) && empty.track.length === 0,
+    'empty input answers both halves as empty arrays');
+});
+
 // ── Exposure contract ────────────────────────────────────────────
 group('exposure contract: window attach + modules safe', (t) => {
   assert(t, typeof GP.parse === 'function', 'parse exported');
