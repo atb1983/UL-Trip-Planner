@@ -1231,7 +1231,21 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               : 'Add {name} to your gear closet').split('{name}').join(gName)) + '"'
             + '>' + _esc(addLbl) + '</button>'
           : '');
+      // The row's CATEGORY GLYPH (user report: "missing emojis" — the modal
+      // listed name · category · weight with no icon anywhere, so it read as a
+      // poorer list than the pack rows it came from, which all lead with one).
+      // It is the SAME `_catIcon` every pack/closet row draws, so a
+      // "Water Filter" can never wear a different mark here than in the pack.
+      // Decorative by design: the category NAME sits beside it, so the glyph is
+      // never the only thing saying what the item is (aria-hidden). Rendered
+      // only when the row HAS a category — a bare 📦 beside no category word
+      // would be an icon claiming a fact the row does not state.
+      var gIco = '';
+      if (g && g.cat) {
+        try { gIco = _catIcon(g.cat) || ''; } catch (_) { gIco = ''; }
+      }
       return '<li class="gw-ghost-item">' +
+        (gIco ? '<span class="gw-ghost-item-ico" aria-hidden="true">' + _esc(gIco) + '</span>' : '') +
         '<span class="gw-ghost-item-name">' + _esc(gName) + '</span>' +
         (g && g.cat ? '<span class="gw-ghost-item-cat">' + _esc(g.cat) + '</span>' : '') +
         '<span class="gw-ghost-item-wt">' + (g && g.wt ? _fmtWt(g.wt) : '--') + '</span>' +

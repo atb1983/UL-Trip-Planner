@@ -6503,6 +6503,19 @@ async function runTests() {
       { canCreateCloset: true, t: (k, fb) => fb });
     t.assert(rowsHtml.indexOf('gw-ghost-item-saved') !== -1 && /gw-ghost-item-saved[^>]*><span aria-hidden="true">✓<\/span> Saved/.test(rowsHtml),
       'a saved row renders the ✓ Saved status (text + checkmark, never color alone)');
+    // Every row leads with its CATEGORY GLYPH (user report: "missing emojis").
+    // It is the same `_catIcon` the pack rows draw, so the modal cannot end up
+    // with a poorer row than the pack it was opened from — and it is rendered
+    // only for a row that HAS a category, so the glyph never claims a fact the
+    // row does not also state in words beside it.
+    t.assert((rowsHtml.match(/class="gw-ghost-item-ico"/g) || []).length === 2
+      && /<span class="gw-ghost-item-ico" aria-hidden="true">🎒<\/span><span class="gw-ghost-item-name">Daypack/.test(rowsHtml),
+      'each row leads with its category glyph (Backpack → 🎒) — the same _catIcon the pack rows use');
+    const rowsNoCat = sbRender.sandbox._gpGhostSummaryHtml(
+      [{ name: 'Mystery Item', wt: 10 }],
+      { canCreateCloset: false, t: (k, fb) => fb });
+    t.assert(rowsNoCat.indexOf('gw-ghost-item-ico') === -1,
+      'a row with NO category renders no glyph — an icon may not claim a category the row does not state');
     t.assert((rowsHtml.match(/data-gp-add-closet-name=/g) || []).length === 1
       && rowsHtml.indexOf('data-gp-add-closet-name="Daypack 20–25 L"') === -1,
       'and the add action is REPLACED for that row — only the unsaved row still offers it');
