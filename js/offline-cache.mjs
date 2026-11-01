@@ -61,7 +61,18 @@
 // changes sw.js's bytes — it imports this constant — so the corrected policy is
 // picked up. RULE: any edit to the tile/connect hosts that the worker fetches
 // needs a bump here.
-var CACHE_VERSION = '2026-10-31a';    // bump: the worker reinstalls under the corrected
+var CACHE_VERSION = '2026-11-01a';    // bump: shell/static answered from the PREVIOUS build
+// (user report: "I'm not seeing a few of your changes … did you rebuild prod?").
+// Static requests are stale-while-revalidate, so the first load after a deploy
+// is served from the OLD cache and revalidated in the background — a returning
+// client sees the previous build until a second reload, and a `.mjs` widget
+// file (public/js/widgets/*.mjs matches STATIC_EXT_RE) keeps the old code long
+// enough to read as a dead button. Activate sweeps every `td-` cache that does
+// not end with this string, so one bump publishes the whole shell at once.
+// COST: `td-tiles-…` carries the same suffix, so downloaded offline map areas
+// are purged with it. That is the trade this knob makes, and it is why the
+// version is bumped per release rather than per edit.
+// bump: the worker reinstalls under the corrected
                                       // tile policy (see above). Prior: '2026-10-23f', the
                                       // picks card as ONE card of meals + carried consumables
                                       // ('e' its two-section form, 'd' the panel rewrite and the
