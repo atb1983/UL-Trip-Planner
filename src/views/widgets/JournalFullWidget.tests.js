@@ -1606,6 +1606,106 @@ async function runTests() {
     t.assert(liveSlot._innerHTML.indexOf('data-jfs-action="edit"') !== -1
       && liveSlot._innerHTML.indexOf('data-jfs-action="edit-btn"') !== -1,
       'live summary keeps the Edit affordances');
+    // NOTE: this sandbox installs no `window.atUpdateArchivedTrip`, so the
+    // archived half above is the NO-SEAM case: an archived record whose edit
+    // could not be saved stays read-only rather than opening an editor over an
+    // empty state. The seam-present case (an archived day that IS editable, and
+    // where the edit lands) is the next group.
+  });
+
+  await tester.group('an archived trip day is editable, and the edit lands in BOTH history stores', (t) => {
+    // User request: "finish trip. I do want to be able to modify the journal
+    // when the trip is in the summary mode. not just adding notes".
+    //
+    // An archived record lives in TWO stores — `mission_history_logs` (read by
+    // the journal panel) and `trip_dialed_pastLogs_cache` (read by the shell
+    // history widgets) — so an edit that reached only one would show a
+    // corrected day in one surface and the old one in the other. This widget
+    // knows exactly ONE write seam and the stores are that seam's job, so the
+    // seam is loaded here EXTRACTED FROM ActiveTripView's OWN SOURCE rather
+    // than re-typed: a stub that happens to write both keys would keep passing
+    // while the shipped function quietly lost one of them.
+    const archived = {
+      timestamp: 1762000000000,
+      tripName: 'Sierra Loop',
+      days: { D0: { notes: 'Summit day', mood: 'Great' }, D1: { notes: 'Rain all afternoon' } },
+      stats: { km: 9, elevGain: 300 },
+      score: 88,
+    };
+    const older = { timestamp: 1761000000000, tripName: 'Old Ridge', days: { D0: { notes: 'First trip' } } };
+    const store = {
+      mission_history_logs: JSON.stringify([archived, older]),
+      trip_dialed_pastLogs_cache: JSON.stringify([archived, older]),
+      // The LIVE journal of the next trip — the state an archived save must
+      // never touch. The finish teardown has already cleared it, so a write
+      // here would plant a finished trip's day on the next trip's journal.
+      td_active_trip_journal: JSON.stringify({ days: { D0: { notes: 'next trip' } } }),
+    };
+    const toasts = [];
+    const sb = buildSandbox({
+      localStorage: store,
+      globals: { globalShowToast: function (msg) { toasts.push(String(msg)); } },
+    });
+    const atSrc = fs.readFileSync(path.join(__dirname, '..', 'ActiveTripView.mjs'), 'utf8');
+    const seamSrc = (/function atUpdateArchivedTrip\(next, prev\)[\s\S]*?\n}/.exec(atSrc) || [''])[0];
+    t.assert(seamSrc.length > 0, 'ActiveTripView still owns an atUpdateArchivedTrip write-back seam');
+    vm.runInContext(seamSrc, sb);
+    sb.window.atUpdateArchivedTrip = sb.atUpdateArchivedTrip;
+    t.assert(typeof sb.window.atUpdateArchivedTrip === 'function',
+      'the seam is reachable from the widget (it is the ONE writer of an archived record)');
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    // 1. The CAPABILITY decides the affordance: with a seam to write through,
+    //    an archived summary offers Edit. (Without one it stays hidden — the
+    //    group above pins that half.)
+    const slot = buildMockSlot();
+    const props = { mode: 'summary', readOnly: true, trip: archived };
+    sb.window.mountJournalFull(slot, props);
+    t.assert(slot._innerHTML.indexOf('data-jfs-action="edit"') !== -1
+      && slot._innerHTML.indexOf('data-jfs-action="edit-btn"') !== -1,
+      'an archived summary offers Edit once the write-back seam exists');
+
+    // 2. THE EDIT: one day, through the widget's own archived save path.
+    const editedDay = { notes: 'Summit day, corrected', mood: 'Great' };
+    const saved = sb._jfSaveArchivedDay(slot, props, archived, 'D1', editedDay);
+    t.assert(saved === true, 'the save reports success');
+    const legacy = JSON.parse(store.mission_history_logs);
+    const cache = JSON.parse(store.trip_dialed_pastLogs_cache);
+    t.assert(legacy.length === 2 && cache.length === 2,
+      'both stores keep their length — the record is REPLACED, never appended (got '
+        + legacy.length + ' / ' + cache.length + ')');
+    [['mission_history_logs', legacy], ['trip_dialed_pastLogs_cache', cache]].forEach(function (pair) {
+      const entry = pair[1][0];
+      t.assert(!!entry && !!entry.days && !!entry.days.D1 && entry.days.D1.notes === 'Summit day, corrected',
+        pair[0] + ' carries the edited day (got ' + JSON.stringify(entry && entry.days && entry.days.D1) + ')');
+      t.assert(!!entry.days.D0 && entry.days.D0.notes === 'Summit day',
+        '…and the day that was not edited is untouched');
+      t.assert(entry.timestamp === archived.timestamp,
+        '…on the same record — identity preserved, so it keeps its place in history');
+      t.assert(!!entry.stats && entry.stats.km === 9 && entry.score === 88,
+        '…with the recorded facts left alone: an edited day does not re-score the trip');
+      t.assert(!!pair[1][1] && pair[1][1].tripName === 'Old Ridge'
+        && pair[1][1].days.D0.notes === 'First trip',
+        '…and the older trip sharing the store is not touched');
+    });
+    t.assert(archived.days.D1.notes === 'Rain all afternoon',
+      'the record object it was handed is not mutated — the edit lives in the stores');
+    t.assert(JSON.parse(store.td_active_trip_journal).days.D0.notes === 'next trip',
+      'the LIVE journal of the next trip is never written by an archived save');
+    t.assert(/if \(_archiveEntry\) \{\s*_jfSaveArchivedDay\(/.test(mjsSrc),
+      'the editor submit path routes an archived record through that save, not through the live state');
+
+    // 3. A save that matches no record is REPORTED, never painted as done —
+    //    the failure mode where a corrected log looks saved and is not.
+    toasts.length = 0;
+    const ghost = { timestamp: 1761999999999, days: { D0: { notes: 'not in history' } } };
+    const failed = sb._jfSaveArchivedDay(buildMockSlot(), props, ghost, 'D0', editedDay);
+    t.assert(failed === false, 'a record that is not in history does not report success');
+    t.assert(toasts.join(' ').indexOf('Could not save') !== -1,
+      'and says so instead of repainting as saved (got ' + JSON.stringify(toasts) + ')');
+    t.assert(JSON.parse(store.mission_history_logs)[0].days.D1.notes === 'Summit day, corrected'
+      && JSON.parse(store.trip_dialed_pastLogs_cache)[0].days.D1.notes === 'Summit day, corrected',
+      '…and neither store was damaged by the failed write');
   });
 
   await tester.group('canvas summary mount (props.summary): no drawer chrome, no Logged badge, honest day count', (t) => {
