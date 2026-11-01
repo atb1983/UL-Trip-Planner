@@ -1503,6 +1503,16 @@
       // guess.
       if (!_recordCheckin(data, idx)) return;
       _applyCheckinMarks(slotEl, data);
+      // A check-in is the one press on this card that deserves an audible
+      // receipt (user request). The master switch lives in
+      // NotificationCenter.playSound — it is a silent no-op when the user has
+      // sound effects off, so this never reads the preference itself.
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter
+            && typeof window.NotificationCenter.playSound === 'function') {
+          window.NotificationCenter.playSound('success');
+        }
+      } catch (_) { /* audio blocked — the check-in still landed */ }
     });
   }
 

@@ -1161,7 +1161,9 @@
   text-overflow: ellipsis; white-space: nowrap;
 }
 .sr-import-cap-note {
-  margin: -4px 0 14px; padding: 8px 10px; border-radius: 8px;
+  /* Breathing room on BOTH sides (user request): the note sat flush under the
+     stats grid and read as part of the last stat row. */
+  margin: 12px 0 14px; padding: 8px 10px; border-radius: 8px;
   font-size: 11px; line-height: 1.45; text-align: left;
   color: var(--warning, #f59e0b);
   background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25);
