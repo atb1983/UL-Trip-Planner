@@ -7520,6 +7520,25 @@
   }
   .at-wrap-record-stamp[hidden] { display: none; }
 
+  /* ── Gear care plan (js/gear-care.mjs) ──────────────────────────────
+     One section per item, steps as a real ordered list: the SEQUENCE is the
+     instruction (air → wash → store), so a numbered list says it without a
+     second sentence of copy. Scoped to .at-care-plan — nothing global moves. */
+  .at-care-plan .at-care-item { margin: 0 0 14px; }
+  .at-care-plan .at-care-item:last-child { margin-bottom: 0; }
+  .at-care-plan .at-care-steps {
+    margin: 6px 0 0 18px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .at-care-plan .at-care-steps li {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-secondary, #cbd5e1);
+  }
+
   /* The REOPENED audit's verdict — the one interactive thing in a row that is
      otherwise a list. It keeps the verdict colours (green used / amber unused)
      and gets a real 44px target: it is the control the unlock exists for, and a

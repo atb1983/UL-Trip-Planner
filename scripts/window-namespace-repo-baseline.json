@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-01T20:27:42.006Z",
+  "updated": "2026-11-01T20:41:38.444Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -44,6 +44,9 @@
     "js/focus-trap.mjs": [
       "FocusTrap",
       "__activeFocusTraps"
+    ],
+    "js/gear-care.mjs": [
+      "GearCare"
     ],
     "js/gear-exporter.mjs": [
       "GearExporter"
