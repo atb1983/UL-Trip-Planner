@@ -59,9 +59,17 @@
     return _parseViaRegex(text, limit);
   }
 
-  function _coordToWp(lat, lon, name, index, elev, kind) {
+  function _coordToWp(lat, lon, name, index, elev, kind, poiType) {
     if (isNaN(lat) || isNaN(lon)) return null;
     var w = { lat: lat, lon: lon, name: name || ('WP ' + (index + 1)), type: 'waypt', kind: kind || 'wpt' };
+    // GPX's native per-waypoint <type> is where our exporter writes a stop's
+    // POI type, so a route that leaves as "Water source" comes back as one.
+    // Accepted only as a short safe token; anything else keeps the generic
+    // 'waypt' pin rather than putting free text into a UI lookup.
+    if (poiType) {
+      var token = String(poiType).trim().toLowerCase();
+      if (/^[a-z0-9_-]{1,32}$/.test(token) && token !== 'waypt') w.type = token;
+    }
     // Real elevation (m) from the file's <ele> — powers the map + saved
     // route elevation profiles on imported routes. Rounded to whole metres.
     if (typeof elev === 'number' && isFinite(elev)) w.elev = Math.round(elev);
@@ -102,6 +110,9 @@
       seen[k] = true;
       var copy = { lat: p.lat, lon: p.lon };
       if (kind !== 'track' && p.name) copy.name = p.name;
+      // A stop's POI kind is part of the stop, so it survives the split; the
+      // combined list's tail keeps its own 'dest' marker (see _finalize).
+      if (kind !== 'track' && p.type && p.type !== 'waypt') copy.type = p.type;
       if (p.elev != null) copy.elev = p.elev;
       out.push(copy);
     }
@@ -169,7 +180,10 @@
     // <ele> (GPX 1.0/1.1) carries the point's elevation in metres.
     var eleEl = el.querySelector('ele, *|ele');
     var ele = eleEl ? parseFloat(eleEl.textContent.trim()) : NaN;
-    var w = _coordToWp(lat, lon, name, out.length, isFinite(ele) ? ele : undefined, kind);
+    // A track VERTEX is not a stop: its <type> (if any) is not a POI kind.
+    var typeEl = (kind === 'trkpt') ? null : el.querySelector('type, *|type');
+    var poiType = typeEl ? typeEl.textContent.trim() : '';
+    var w = _coordToWp(lat, lon, name, out.length, isFinite(ele) ? ele : undefined, kind, poiType);
     if (w) out.push(w);
   }
 
@@ -192,7 +206,9 @@
       // <ele> elevation (metres) — same shape as the DOM path.
       var em = /<ele[^>]*>([\s\S]*?)<\/ele>/i.exec(body);
       var elev = em ? parseFloat(em[1].trim()) : NaN;
-      var w = _coordToWp(c.lat, c.lon, name, out.length, isFinite(elev) ? elev : undefined, kind);
+      var tm = (kind === 'trkpt') ? null : /<type[^>]*>([\s\S]*?)<\/type>/i.exec(body);
+      var poiType = tm ? tm[1].trim() : '';
+      var w = _coordToWp(c.lat, c.lon, name, out.length, isFinite(elev) ? elev : undefined, kind, poiType);
       if (w) out.push(w);
     }
     var re = /<(wpt|rtept|trkpt)([^>]*)>([\s\S]*?)<\/(?:wpt|rtept|trkpt)>/gi;

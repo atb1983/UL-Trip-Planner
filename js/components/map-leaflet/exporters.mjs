@@ -69,10 +69,45 @@ export function buildGpx(opts) {
   if (!wps.length && !track) return null;
   var pts = track || wps;
   var steps = (opts && Array.isArray(opts.steps)) ? opts.steps : [];
+  // A STOP is not a VERTEX. The app's waypoints are named stops (start, water,
+  // camp, a break) and the track is the line between them, so they are written
+  // as two different GPX things: `<wpt>` for stops, `<trkpt>` for geometry.
+  // Before this, waypoints went out AS trkpt — and were dropped entirely
+  // whenever a track existed — so exporting a route that had both a stop list
+  // and a calculated route, then importing it again, turned every stop into
+  // one more line sample (or lost it). `js/gpx.mjs` already separates the two
+  // (`stops` / `track`); the writer was the half that did not.
+  //
+  // `derived` is the legacy shape: no calculated geometry yet, so the waypoints
+  // ARE the line. Their vertices then carry elevation only — their name/desc
+  // are already on the `<wpt>` directly above, and writing both would make the
+  // re-import count every stop twice.
+  var derived = !track;
   var gpx = '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<gpx version="1.1" creator="Trip Dialer" xmlns="http://www.topografix.com/GPX/1/1"'
     + ' xmlns:ul="https://tripdialed.app/gpx/1">\n'
-    + '  <trk>\n    <name>' + _xmlEsc(name) + '</name>\n';
+    // The route's own name in the document metadata, so a tool that lists files
+    // by metadata shows the name the user gave the route, not the filename.
+    + '  <metadata>\n    <name>' + _xmlEsc(name) + '</name>\n  </metadata>\n';
+  // ── Stops ────────────────────────────────────────────────────────────────
+  for (var w = 0; w < wps.length; w++) {
+    var stop = wps[w];
+    if (!stop || typeof stop.lat !== 'number' || typeof stop.lon !== 'number') continue;
+    var sEle = (typeof stop.elev === 'number' && isFinite(stop.elev)) ? stop.elev : null;
+    var sDesc = stop.desc ? String(stop.desc).trim() : '';
+    // GPX has a native per-waypoint <type> for exactly this: a short
+    // classification string. The app's POI type rides there so a stop comes
+    // back as the same KIND of stop rather than a generic pin.
+    var sType = (stop.type && stop.type !== 'waypt') ? String(stop.type).trim() : '';
+    gpx += '  <wpt lat="' + stop.lat.toFixed(6) + '" lon="' + stop.lon.toFixed(6) + '">\n'
+      + (sEle != null ? '    <ele>' + sEle.toFixed(1) + '</ele>\n' : '')
+      + '    <name>' + _xmlEsc(stop.name || ('WP' + (w + 1))) + '</name>\n'
+      + (sDesc ? '    <desc>' + _xmlEsc(sDesc) + '</desc>\n' : '')
+      + (sType ? '    <type>' + _xmlEsc(sType) + '</type>\n' : '')
+      + '  </wpt>\n';
+  }
+  // ── The line ─────────────────────────────────────────────────────────────
+  gpx += '  <trk>\n    <name>' + _xmlEsc(name) + '</name>\n';
   if (steps.length) {
     gpx += '    <extensions>\n      <ul:steps>\n';
     for (var s = 0; s < steps.length; s++) {
@@ -93,8 +128,11 @@ export function buildGpx(opts) {
     var desc = wp.desc ? String(wp.desc).trim() : '';
     gpx += '      <trkpt lat="' + wp.lat.toFixed(6) + '" lon="' + wp.lon.toFixed(6) + '">\n'
       + (ele != null ? '        <ele>' + ele.toFixed(1) + '</ele>\n' : '')
-      + '        <name>' + _xmlEsc(wp.name || ('WP' + (i + 1))) + '</name>\n'
-      + (desc ? '        <desc>' + _xmlEsc(desc) + '</desc>\n' : '')
+      // Explicit geometry may stamp its own vertex labels (route-exporter does,
+      // for GPS devices); the derived case must not, or every stop is written
+      // twice and re-imports as both a stop and a labelled vertex.
+      + ((!derived && wp.name) ? '        <name>' + _xmlEsc(wp.name) + '</name>\n' : '')
+      + ((!derived && desc) ? '        <desc>' + _xmlEsc(desc) + '</desc>\n' : '')
       + '      </trkpt>\n';
   }
   gpx += '    </trkseg>\n  </trk>\n</gpx>';
