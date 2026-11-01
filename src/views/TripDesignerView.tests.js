@@ -20365,6 +20365,42 @@ async function runTests() {
       t.assert(!dest || !dest.classList.contains('td-env-loc-chip--missing'),
         'name-only non-selected chip carries no badge');
     }
+
+    // (8) A start and a finish ~70 m apart are ONE weather cell (user report:
+    //     "the start and stop are very similar … however it says that the
+    //     forecast is missing for the destination"). The store keys a PLACE
+    //     object, so such a pair can only ever hold one entry: the finish must
+    //     read that copy instead of warning about bookkeeping.
+    {
+      const { sb, st, chipByKey, render } = setup();
+      const oParams = sb.sandbox.tdEnvLocCacheParams(st, 'origin');
+      t.assert(!!oParams, 'precondition: the setup trip has a located origin');
+      st.destination = 'Finish';
+      st.destinationName = 'Finish';
+      st.destinationLat = oParams.lat + 0.0006; // ~70 m from the start
+      st.destinationLon = oParams.lon + 0.0006;
+      sb.sandbox.window['AppCache'] = {
+        peek(method, params) {
+          if (params && params.lat === oParams.lat && params.lon === oParams.lon) {
+            return { ts: Date.now(), ttl: 21600, data: { temp: 16 } };
+          }
+          return null;
+        },
+      };
+      render();
+      t.assert(sb.sandbox.tdEnvLocForecastMissing(st, 'destination') === false,
+        'a place inside the same-spot tolerance shares its neighbour\u2019s stored forecast');
+      const near = chipByKey('destination');
+      t.assert(near && !near.classList.contains('td-env-loc-chip--missing'),
+        'and its chip carries no missing badge');
+
+      // …and the tolerance is a real bound: ~20 km away is another place.
+      st.destinationLat = oParams.lat + 0.2;
+      st.destinationLon = oParams.lon;
+      render();
+      t.assert(sb.sandbox.tdEnvLocForecastMissing(st, 'destination') === true,
+        'a destination 20 km away is NOT covered by the origin\u2019s copy');
+    }
   });
 
   await tester.group('the route glyph is the leading mark of a control, never a bare child of the bar', (t) => {

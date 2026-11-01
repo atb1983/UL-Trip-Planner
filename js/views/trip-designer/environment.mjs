@@ -292,6 +292,51 @@ globalThis.tdEnvLocCacheParams = function tdEnvLocCacheParams(state, key) {
   return null;
 };;
 
+// ── "The same spot, by another key" ──────────────────────────────────
+// 0.02° of latitude is ~2.2 km — the SAME box tdEnvHasForecastFor already
+// tolerates when it accepts a payload booked at a slightly different precision.
+// Two trip places inside it are one weather cell for every provider this app
+// calls, so a forecast stored for one of them covers the other (user report: a
+// start and a finish ~0.3 km apart, where the finish read "No forecast cached"
+// under a live forecast that was on screen — the store keys a PLACE object, so
+// the pair only ever had one entry, and the finish's own key was correctly but
+// uselessly absent).
+var _TD_ENV_SAME_SPOT_DEG = 0.02;
+
+function _tdEnvSameSpot(a, b) {
+  if (!a || !b) return false;
+  if (typeof a.lat !== 'number' || typeof a.lon !== 'number'
+      || typeof b.lat !== 'number' || typeof b.lon !== 'number') return false;
+  return Math.abs(a.lat - b.lat) < _TD_ENV_SAME_SPOT_DEG
+    && Math.abs(a.lon - b.lon) < _TD_ENV_SAME_SPOT_DEG;
+}
+
+/**
+ * Does another place ON THIS TRIP hold a device copy that covers `key`?
+ *
+ * Candidate places come from `tdEnvLocOptions` — the trip's own start, finish
+ * and stops — so this never ranges over the whole store: those are the places
+ * whose weather the card can be asked to describe. A neighbour with no stored
+ * copy is not evidence either way, so it is skipped rather than counted.
+ */
+function _tdEnvForecastSharedFrom(state, key, params) {
+  if (!params || typeof tdEnvLocOptions !== 'function') return false;
+  var opts = [];
+  try { opts = tdEnvLocOptions(state) || []; } catch (_) { return false; }
+  for (var i = 0; i < opts.length; i++) {
+    var other = opts[i] && opts[i].key;
+    if (!other || other === key) continue;
+    var otherParams = null;
+    try { otherParams = tdEnvLocCacheParams(state, other); } catch (_) { otherParams = null; }
+    if (!_tdEnvSameSpot(params, otherParams)) continue;
+    try {
+      var r = readForecast(otherParams);
+      if (r && r.state !== 'none') return true;
+    } catch (_) { /* an unreadable neighbour is never "missing" evidence */ }
+  }
+  return false;
+}
+
 /**
  * Is THIS trip location missing a device-cached forecast?
  *
@@ -307,6 +352,11 @@ globalThis.tdEnvLocCacheParams = function tdEnvLocCacheParams(state, key) {
  *  - otherwise the AppCache entry is the measure: `readForecast` state
  *    `'none'` means nothing on the device; `'saved'`/`'outdated'` mean the
  *    forecast exists (outdated is stale, not missing);
+ *  - a place that SHARES the stored copy of another trip place (same spot
+ *    within `_TD_ENV_SAME_SPOT_DEG`) is covered, not missing — the store keys a
+ *    place object, so a start and a finish a few hundred metres apart can only
+ *    ever hold one entry, and warning about the other one would be a badge
+ *    about bookkeeping rather than about the weather;
  *  - a place with no coords to key on is only judged for the SELECTED
  *    location, through the same freshness state the bar already paints —
  *    an unmeasurable non-selected chip never invents a warning.
@@ -333,7 +383,12 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
   if (params && hasStore) {
     try {
       var r = readForecast(params);
-      return !!(r && r.state === 'none');
+      if (r && r.state !== 'none') return false;
+      // Nothing under THIS place's own key — but a neighbour on the same spot
+      // may hold the same weather cell's copy. Absence of the place's own
+      // entry is not absence of a forecast (see _tdEnvForecastSharedFrom).
+      if (_tdEnvForecastSharedFrom(state, key, params)) return false;
+      return true;
     } catch (_) { return false; }
   }
   if (key !== selKey) return false;

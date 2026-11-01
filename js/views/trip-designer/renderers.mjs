@@ -1522,8 +1522,24 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
   } catch (_) { /* distance is optional; the scorer then charges no pacing */ }
   var origin = (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : '';
   if (!origin) origin = state.originName || state.origin || '';
+  // …and the POSITION, because a label is not always a place. A trip placed on
+  // the map (or imported from a GPX) names its ends "Start" / "Finish"; the
+  // scorer hands `origin` to the weather service, which GEOCODES it, and a role
+  // word geocodes to nothing — so the Conditions card showed a live temperature
+  // while Trip Score said "No forecast available" for that same trip (user
+  // report: "start and stop without names but we do have the coordinates …
+  // it seems to be able to get the forecast for the start location just fine").
+  // These are the coordinates the card's own fetch resolved, so every score
+  // surface can ask for the place the forecast is actually for.
+  var scoreCoords = null;
+  try {
+    if (typeof tdResolveOriginCoords === 'function') scoreCoords = tdResolveOriginCoords(state);
+  } catch (_) { scoreCoords = null; }
   return {
     origin: origin,
+    originName: state.originName || state.origin || '',
+    originLat: (scoreCoords && typeof scoreCoords.lat === 'number') ? scoreCoords.lat : null,
+    originLon: (scoreCoords && typeof scoreCoords.lon === 'number') ? scoreCoords.lon : null,
     startDate: state.startDate,
     durationDays: state.durationDays || 1,
     // Canonical effort derivation (custom-aware) so the activity-adjusted
