@@ -187,13 +187,6 @@
     }
     return false;
   }
-  function _widgetStateName(widgetEl) {
-    if (!widgetEl) return null;
-    var slot = widgetEl.closest('[data-widget]');
-    if (slot && slot.getAttribute) return slot.getAttribute('data-widget') || null;
-    if (widgetEl.getAttribute) return widgetEl.getAttribute('data-widget') || null;
-    return null;
-  }
   function _toggleHeaderState(widgetEl) {
     if (!widgetEl || !window || !window.WidgetRegistry ||
         typeof window.WidgetRegistry.getWidgetState !== 'function' ||
@@ -217,20 +210,19 @@
           }
         }
       } catch (_) { /* chevron may be absent — header click is the toggle */ }
-      // Persist under the same td_widget_state map the action menu uses
-      // ({ [widgetName]: 'mini' }) so the header toggle and the ⋯ menu
-      // agree across remounts. Full-widget mounts without a data-widget
-      // name (panels/inspectors) toggle in-session only.
-      var name = _widgetStateName(widgetEl);
-      if (!name || typeof window.localStorage === 'undefined') return;
-      try {
-        var raw = window.localStorage.getItem('td_widget_state');
-        var state = {};
-        try { state = raw ? JSON.parse(raw) : {}; } catch (_) { state = {}; }
-        if (next === 'mini') state[name] = 'mini';
-        else delete state[name];
-        window.localStorage.setItem('td_widget_state', JSON.stringify(state));
-      } catch (_) { /* storage unavailable — state still applies in-memory */ }
+      // Persistence is NOT this handler's job. `setWidgetState` above is the
+      // one writer of td_widget_state (AGENTS §4.3: one canonical store per
+      // domain), and it stores the choice in BOTH directions.
+      //
+      // This used to keep a second copy of the write right here, and it
+      // disagreed with the registry on the expand half: it DELETED the entry
+      // (`delete state[name]`) instead of storing 'expanded'. The dashboard's
+      // deferred re-apply then found no entry for the widget, fell back to the
+      // product default, and re-collapsed every "Everything else" card a
+      // second after the user expanded it (and the choice was gone for good on
+      // the next load) — the reported "we are not persisting collapse/expand".
+      // A widget's choice is a value; absence means "never touched", so
+      // deleting it said the opposite of what the user had just done.
     } catch (_) { /* best-effort */ }
   }
   BaseWidget.installHeaderCollapse = function () {

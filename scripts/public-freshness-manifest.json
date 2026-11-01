@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "15d4d23818b015ff",
+      "dest": "36610d76fb1a47fe",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -136,8 +136,8 @@
         "src/panels/NotificationFeedPanel.mjs": "fb5364192dad872d",
         "src/panels/NotificationsConfigPanel.css": "cf14f9035fcd8c29",
         "src/panels/NotificationsConfigPanel.mjs": "b820337f24922c90",
-        "src/panels/PitchGuidePanel.css": "abf141e0a89e1b6b",
-        "src/panels/PitchGuidePanel.mjs": "43d40fcf73d7d491",
+        "src/panels/PitchGuidePanel.css": "0eb5976982589256",
+        "src/panels/PitchGuidePanel.mjs": "bc53263ebcbaee6c",
         "src/panels/PreferencesPanel.css": "f9f1bf4b02e133b1",
         "src/panels/PreferencesPanel.mjs": "6862bb7ba520a305",
         "src/panels/ProfilePanel.css": "03900686306c5b6f",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "643cf524b6db2f1f",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "027fef4ea551377e",
+        "src/utils/ver.html": "3670d1244c3f004e",
         "src/views/ActiveTripView.html": "84bdc87dee676b1d",
         "src/views/ActiveTripView.mjs": "54ba592e7df03925",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "98f5b25581c925f2",
+      "dest": "158502f3b48553bc",
       "inputs": {
         "src/views/Landing.html": "6896168ccf43380e"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "6f2287d17f041061",
+      "dest": "a7f33a61094c344a",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

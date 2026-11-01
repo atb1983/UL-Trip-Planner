@@ -276,15 +276,27 @@ async function runTests() {
     t.assert(typeof slot._clickHandlers['slot-click'] === 'function',
       'the slot handler is the same node, so the wipe cannot remove it');
 
+    // The DIALOG is not this widget's any more: js/camp-checklist.mjs owns it,
+    // and the widget only presses the seam — carrying the button it was pressed
+    // from, so the module can hand focus back on close.
+    const opened = [];
+    sb.sandbox.window.CampChecklist = {
+      open: function (opts) { opened.push(opts || {}); return true; },
+    };
     const ev = {
-      target: { closest: function (sel) { return sel === '#pwBtnCampChecklist' ? {} : null; } },
+      target: {
+        id: 'pwBtnCampChecklist',
+        closest: function (sel) { return sel === '#pwBtnCampChecklist' ? { id: 'pwBtnCampChecklist' } : null; },
+      },
       stopPropagation: function () {},
     };
     clickFn(ev);
-    t.assert(appended.length === 1,
-      'the Camp Checklist button opens its dialog after the wipe (got ' + appended.length + ')');
-    t.assert(appended[0] && String(appended[0].innerHTML).indexOf('cc-modal-backdrop') !== -1,
-      'and the dialog markup is the Camp Setup Checklist');
+    t.assert(opened.length === 1,
+      'the Camp Checklist button opens the SHARED checklist after the wipe (got ' + opened.length + ')');
+    t.assert(!!opened[0].trigger && opened[0].trigger.id === 'pwBtnCampChecklist',
+      'and hands the module the trigger, so focus returns to the button');
+    t.assert(appended.length === 0,
+      'the widget builds no dialog of its own (the module does)');
 
     // Re-mounting must not stack a second handler on the same slot.
     sb.sandbox.window.mountPitchWidget(slot);
@@ -292,87 +304,48 @@ async function runTests() {
       're-mount keeps the one handler (no stacked listeners)');
   });
 
-  await tester.group('the camp dialog re-injects its rules when the slot lost them', (t) => {
-    // The dialog mounts on <body>, but its rules ship inside the <style> block
-    // the widget writes into its OWN slot. A render path that clears the slot
-    // (WidgetRegistry.unmountSlots) takes the rules with it, so the dialog is
-    // appended unstyled at the end of the document — behind the fixed shell and
-    // scrolled out of sight, which is exactly the recurring "this button shows
-    // nothing" report. The mount now measures the layer it just appended and
-    // re-injects the rules into <head> when they are missing.
-    const headStyles = [];
-    const bodyAppended = [];
-    function makeDocument() {
-      return {
-        getElementById: function (id) {
-          if (id === 'cc-modal-css') return headStyles[0] || null;
-          return null;
-        },
-        head: { appendChild: function (n) { headStyles.push(n); } },
-        body: { appendChild: function (n) { bodyAppended.push(n); } },
-        addEventListener: function () {},
-        createElement: function (tag) {
-          if (tag === 'style') return { id: '', textContent: '' };
-          return {
-            id: '',
-            innerHTML: '',
-            parentNode: { removeChild: function () {} },
-            querySelector: function (sel) {
-              if (sel === '#cc-list') return { innerHTML: '', querySelectorAll: function () { return []; } };
-              if (sel === '#cc-modal-backdrop') {
-                // The real node takes the backdrop-click/Escape close wiring;
-                // the mock answers it so the open runs to completion (a throw
-                // here would land in the catch and log a spurious error).
-                return { id: 'cc-modal-backdrop', addEventListener: function () {} };
-              }
-              return null;
-            },
-            querySelectorAll: function () { return []; },
-          };
-        },
-      };
-    }
-    function mountAndTakeClick(sb) {
-      sb.sandbox.document = makeDocument();
-      sb.sandbox.window.atReadTripDraft = function () { return { tripType: 'overnight', durationDays: 2 }; };
-      vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      const slot = buildMockSlot();
-      sb.sandbox.window.mountPitchWidget(slot);
-      return slot._clickHandlers['slot-click'];
-    }
-    const ccClick = function () {
-      return {
-        target: { closest: function (sel) { return sel === '#pwBtnCampChecklist' ? {} : null; } },
-        stopPropagation: function () {},
-      };
-    };
+  await tester.group('the camp dialog lives in js/camp-checklist.mjs, not in this widget', (t) => {
+    // The dialog used to exist HERE — items, night tabs, storage, its own
+    // <style> block, its own Escape handler — and again in PitchFullWidget, and
+    // a third time (as CSS) in PitchGuidePanel. Three copies is how a fix misses
+    // the copy the reader is looking at, which is why this button was reported
+    // dead three separate times. ONE module owns it now, and this widget owns
+    // nothing but the press.
+    t.assert(mjsSrc.indexOf('cc-modal-container') === -1 && mjsSrc.indexOf('cc-modal-css') === -1,
+      'this widget builds no dialog container and injects no stylesheet');
+    t.assert(mjsSrc.indexOf('.cc-modal-backdrop') === -1,
+      'and no .cc-* rules ride its <style> block (the module injects its own)');
+    t.assert(/window\.CampChecklist/.test(mjsSrc),
+      'it reaches the one implementation through the documented bridge');
 
-    // 1. The layer measurably did not take → the rules are re-injected.
+    // Behaviour: no seam on the page → a no-op, never a throw; with the seam →
+    // exactly one press, carrying the trigger.
+    const calls = [];
     const sb = buildSandbox({
       weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
     });
-    sb.sandbox.window.getComputedStyle = function () { return { position: 'static' }; };
-    const clickFn = mountAndTakeClick(sb);
+    sb.sandbox.window.atReadTripDraft = function () { return { tripType: 'overnight', durationDays: 2 }; };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountPitchWidget(slot);
+    const clickFn = slot._clickHandlers['slot-click'];
+    const ccClick = function () {
+      return {
+        target: {
+          id: 'pwBtnCampChecklist',
+          closest: function (sel) { return sel === '#pwBtnCampChecklist' ? { id: 'pwBtnCampChecklist' } : null; },
+        },
+        stopPropagation: function () {},
+      };
+    };
     clickFn(ccClick());
-    t.assert(bodyAppended.length === 1, 'the dialog still mounts on <body>');
-    t.assert(headStyles.length === 1 && headStyles[0].id === 'cc-modal-css',
-      'a #cc-modal-css block is injected into <head> (got ' + headStyles.length + ')');
-    t.assert(String(headStyles[0].textContent).indexOf('.cc-modal-backdrop{position:fixed') !== -1 &&
-             String(headStyles[0].textContent).indexOf('var(--z-camp-modal,100039)') !== -1,
-      'the injected block carries the fixed layer and its z-band');
-
-    // 2. Opening again must not stack a second block.
+    t.assert(calls.length === 0, 'with no module on the page the press is a no-op, not a crash');
+    sb.sandbox.window.CampChecklist = { open: function (o) { calls.push(o || {}); return true; } };
     clickFn(ccClick());
-    t.assert(headStyles.length === 1, 'the injection is idempotent (one block, not ' + headStyles.length + ')');
-
-    // 3. A layer that DID take is left exactly as it is.
-    const sbOk = buildSandbox({
-      weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
-    });
-    sbOk.sandbox.window.getComputedStyle = function () { return { position: 'fixed' }; };
-    mountAndTakeClick(sbOk)(ccClick());
-    t.assert(headStyles.length === 1, 'a layer that took is not touched (no duplicate rules)');
+    t.assert(calls.length === 1, 'the press opens the shared checklist (got ' + calls.length + ')');
+    t.assert(calls[0].trigger && calls[0].trigger.id === 'pwBtnCampChecklist',
+      'and the module is handed the trigger to restore focus to');
   });
 
   await tester.group('demo/API-key strategy: missing weather key labels badge Demo data + CTA', (t) => {
@@ -721,19 +694,24 @@ async function runTests() {
     // --z-camp-modal band now (declared in the z-ladder in
     // src/styles/styles/_overrides.css), and PitchGuidePanel.css — the
     // panel-side copy of the same rule — must state the same value.
-    const widgetRule = /'\.cc-modal-backdrop\{([^']*)'/.exec(mjsSrc);
-    t.assert(!!widgetRule && /z-index:var\(--z-camp-modal,100039\)/.test(widgetRule[1]),
-      'the widget ships the named band (got "' + (widgetRule ? widgetRule[1] : 'no rule') + '")');
-    t.assert(!!widgetRule && !/z-index:9999/.test(widgetRule[1]),
-      'and no raw 9999 that sat under the loader');
+    // The rule lives in the ONE module now, and the dialog is a <dialog> opened
+    // with showModal() — the TOP LAYER, where no z-index can bury it. The band
+    // is the fallback for a host without showModal, not the mechanism.
+    const moduleSrc = fs.readFileSync(
+      require('path').join(__dirname, '..', '..', '..', 'js', 'camp-checklist.mjs'), 'utf8');
+    t.assert(/z-index:var\(--z-camp-modal,100039\)/.test(moduleSrc),
+      'the shared module states the camp-modal band');
+    t.assert(!/z-index:9999/.test(moduleSrc), 'and no raw 9999 that sat under the loader');
+    t.assert(/showModal/.test(moduleSrc),
+      'and opens in the top layer, where no band can bury it');
     const overridesSrc = fs.readFileSync(
       require('path').join(__dirname, '..', '..', 'styles', 'styles', '_overrides.css'), 'utf8');
     t.assert(/--z-camp-modal:\s*100039;/.test(overridesSrc),
       'the band is declared once in the z-ladder (_overrides.css)');
-    const panelSrc = fs.readFileSync(
+    const panelCss = fs.readFileSync(
       require('path').join(__dirname, '..', '..', 'panels', 'PitchGuidePanel.css'), 'utf8');
-    t.assert(/\.cc-modal-backdrop\{position:fixed;inset:0;[^}]*z-index:var\(--z-camp-modal,100039\)/.test(panelSrc),
-      'the panel-side copy of the rule states the same band');
+    t.assert(panelCss.indexOf('.cc-modal-backdrop') === -1,
+      'and no surface keeps a second copy of the dialog\u2019s rules');
   });
 
   await tester.group('camp checklist opens at most one body dialog', (t) => {
@@ -743,13 +721,16 @@ async function runTests() {
     // left the other covering the page — which still read as "nothing
     // happens" after the first dialog was dismissed. Each open must drop any
     // prior container first.
-    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(mjsSrc)
-      && /prevContainer\.parentNode\.removeChild\(prevContainer\)/.test(mjsSrc),
-      'PitchWidget._openCampChecklist removes a prior #cc-modal-container before append');
+    const moduleSrc = fs.readFileSync(
+      require('path').join(__dirname, '..', '..', '..', 'js', 'camp-checklist.mjs'), 'utf8');
+    t.assert(/if \(_dlg\) \{/.test(moduleSrc), 'the module refuses a second dialog');
+    t.assert(/export function close\(\)/.test(moduleSrc) && /_cleanup\(\)/.test(moduleSrc),
+      'and owns closing the one it opened');
+    t.assert(mjsSrc.indexOf('cc-modal-container') === -1,
+      'PitchWidget builds no container of its own');
     const fullSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PitchFullWidget.mjs'), 'utf8');
-    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(fullSrc)
-      && /prevContainer\.parentNode\.removeChild\(prevContainer\)/.test(fullSrc),
-      'PitchFullWidget._openCampChecklist removes a prior #cc-modal-container before append');
+    t.assert(fullSrc.indexOf('cc-modal-container') === -1,
+      'nor does PitchFullWidget');
   });
 
   await tester.group('pitch is pro-tier: the AT slot gate reads user_tier', (t) => {

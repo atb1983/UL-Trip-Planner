@@ -376,26 +376,31 @@ async function runTests() {
     t.assert(slot._listeners.click === delegated,
       'the re-render neither removed nor replaced the body listener');
 
+    // The dialog belongs to js/camp-checklist.mjs; the drawer hands it the press
+    // and the button (so focus comes back here on close).
+    const ccCalls = [];
+    sb.sandbox.window.CampChecklist = { open: function (o) { ccCalls.push(o || {}); return true; } };
     const cc = slot.querySelector('[data-pg-camp-checklist]');
     t.assert(!!cc, 'the Camp Checklist button is in the re-rendered markup');
     delegated({ target: cc, stopPropagation: function () {} });
-    t.assert(appended.length === 1 && appended[0].id === 'cc-modal-container',
-      'clicking it after the re-render still opens the dialog (appended ' + appended.length + ')');
+    t.assert(ccCalls.length === 1 && ccCalls[0].trigger === cc,
+      'clicking it after the re-render still opens the SHARED checklist (calls ' + ccCalls.length + ')');
+    t.assert(appended.length === 0, 'and the drawer itself appends nothing');
 
     const full = slot.querySelector('[data-pg-open-full]');
     delegated({ target: full, stopPropagation: function () {} });
     t.assert(opened.length === 1, 'the sibling full-guide CTA still fires (got ' + opened.length + ')');
 
-    // The dialog must never be left stranded: a throw AFTER the append would
-    // otherwise cover the page with a dead full-screen backdrop. Fail on the
-    // first query inside the dialog, i.e. strictly after it was appended.
-    sb.sandbox.document.createElement = function () {
-      return { id: '', innerHTML: '', parentNode: null, querySelector: function () { throw new Error('boom'); }, querySelectorAll: function () { return []; } };
-    };
-    const cc2 = slot.querySelector('[data-pg-camp-checklist]');
-    delegated({ target: cc2, stopPropagation: function () {} });
-    t.assert(appended.length === 1,
-      'a dialog that throws after appending removes itself instead of stranding a backdrop (left ' + appended.length + ')');
+    // A seam that throws must not take the drawer with it: the delegate wraps the
+    // module's open(), so one failing call cannot break the rest of the footer.
+    let threw = false;
+    sb.sandbox.window.CampChecklist = { open: function () { threw = true; throw new Error('boom'); } };
+    let escaped = null;
+    try {
+      delegated({ target: slot.querySelector('[data-pg-camp-checklist]'), stopPropagation: function () {} });
+    } catch (err) { escaped = err; }
+    t.assert(threw, 'the press reaches the shared module');
+    t.assert(escaped === null, 'and a failing checklist does not throw out of the click owner');
 
     // The mount's loading pass: _renderSkeleton renders INTO the body it is
     // handed. Called with no argument it returned undefined, so the panel was
@@ -443,10 +448,16 @@ async function runTests() {
     wild.sandbox.window.mountPitchFull(wildSlot);
     wild.sandbox.document.getElementById = function () { return null; };
     wildSlot._listeners.click({ target: wildSlot.querySelector('[data-pg-camp-checklist]'), stopPropagation: function () {} });
-    const wildHtml = wildAppended.length ? String(wildAppended[0].innerHTML) : '(nothing appended)';
-    const wildDays = (wildHtml.match(/data-cc-day=/g) || []).length;
-    t.assert(wildAppended.length === 1 && wildDays === 31,
-      'a 40-day draft opens a dialog capped at 31 tabs — appended ' + wildAppended.length + ', tabs ' + wildDays);
+    // The night tabs belong to the module, and IT bounds them: a 40-day draft
+    // renders 31 nights, not thousands. The drawer is not in that path any more —
+    // it only presses the seam and appends nothing.
+    wild.sandbox.window.CampChecklist = { open: function () { return true; } };
+    wildSlot._listeners.click({ target: wildSlot.querySelector('[data-pg-camp-checklist]'), stopPropagation: function () {} });
+    t.assert(wildAppended.length === 0,
+      'the drawer appends no dialog of its own (left ' + wildAppended.length + ')');
+    const ccModule = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'camp-checklist.mjs'), 'utf8');
+    t.assert(/DAY_CAP = 31/.test(ccModule) && /Math\.min\(DAY_CAP/.test(ccModule),
+      'the checklist clamps the nights it will render (DAY_CAP)');
   });
 
   await tester.group('day scrubber is scoped to the trip window (1-day trip shows 1 day)', (t) => {
@@ -828,25 +839,28 @@ async function runTests() {
       'door stale inline transform cleared');
   });
 
-  await tester.group('camp checklist: z-band + one body dialog only', (t) => {
-    // Same contracts as PitchWidget: the dialog rides --z-camp-modal (above
-    // the loader, under shared modals) and each open drops any prior
-    // #cc-modal-container so two surfaces can never stack duplicate ids.
-    // PitchFullWidget ships no .cc-* CSS of its own — the rule lives in
-    // PitchGuidePanel.css, which index-shell.html inlines globally.
+  await tester.group('camp checklist: the drawer presses the ONE shared module', (t) => {
+    // This surface used to carry its own copy of the dialog — items, night tabs,
+    // storage, an inline layer and its own Escape handler — while the compact
+    // widget and the Pitch Guide's stylesheet carried two more. Three copies is
+    // three checklists. The implementation is js/camp-checklist.mjs now, and
+    // every surface presses the same seam, so a tick made on one is visible on
+    // all of them.
     const fullSrc = mjsSrc;
-    const panelCss = fs.readFileSync(
-      path.join(__dirname, '..', '..', 'panels', 'PitchGuidePanel.css'), 'utf8');
-    t.assert(/\.cc-modal-backdrop\{[^}]*z-index:var\(--z-camp-modal,100039\)/.test(panelCss),
-      'PitchGuidePanel.css (the global .cc-* owner) states the named camp-modal band');
-    t.assert(!/z-index:\s*9999\b/.test((/\.cc-modal-backdrop\{([^}]*)\}/.exec(panelCss) || [])[1] || ''),
-      'and no raw 9999 that sat under the loader');
-    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(fullSrc)
-      && /prevContainer\.parentNode\.removeChild\(prevContainer\)/.test(fullSrc),
-      '_openCampChecklist removes a prior #cc-modal-container before append');
-    t.assert(/getElementById\(['"]cc-modal-container['"]\)/.test(
-      fs.readFileSync(path.join(WIDGET_DIR, 'PitchWidget.mjs'), 'utf8')),
-      'PitchWidget applies the same one-dialog rule');
+    t.assert(fullSrc.indexOf('cc-modal-container') === -1 && fullSrc.indexOf('.cc-modal-backdrop') === -1,
+      'the drawer builds no dialog and ships no .cc-* rules');
+    t.assert(/window\.CampChecklist/.test(fullSrc),
+      'it reaches the one implementation through the documented bridge');
+    t.assert(/data-pg-camp-checklist/.test(fullSrc),
+      'and its footer CTA is still the Camp Checklist button');
+    const panelSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'panels', 'PitchGuidePanel.mjs'), 'utf8');
+    t.assert(panelSrc.indexOf('data-pg-camp-checklist') !== -1,
+      'the Pitch Guide full panel offers the same checklist');
+    t.assert(/window\.CampChecklist/.test(panelSrc),
+      'through the same module (no second implementation)');
+    const panelCss = fs.readFileSync(path.join(__dirname, '..', '..', 'panels', 'PitchGuidePanel.css'), 'utf8');
+    t.assert(panelCss.indexOf('.cc-modal-backdrop') === -1 && panelCss.indexOf('.cc-row') === -1,
+      'and the guide\u2019s stylesheet no longer defines a camp dialog of its own');
   });
 
   await tester.group('the drawer header names the place instead of printing coordinates', (t) => {
