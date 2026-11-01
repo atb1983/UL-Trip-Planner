@@ -450,7 +450,22 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       // (activity blank, crew 'solo', 'now' startDate, auto-generated
       // tripName 'Outing', home-location origin coords) that must NOT count
       // as user work — only explicit choices expand the roadmap.
-      var hasFormContent = tdHasFormContent(tdGetState());
+      // A FINISHED trip's plan is not a draft to resume (see
+      // tdDiscardFinishedTripDraft): that blob describes a trip which now lives
+      // in Trip History, and adopting it reopened the designer with every
+      // section expanded and the previous trip's collapsed Quick Presets banner
+      // restored — a NEW trip looked exactly like the one that had just ended
+      // (user report). The explicit resume / edit / prefill entries win: each
+      // names the trip it means, so only a plain "open the designer" mount is
+      // reset here. Asked ONCE, before the roadmap rule below consumes it.
+      var finishedDraftDiscarded = false;
+      if (!resumePending && !editActivePending && !inspirationPending
+          && typeof tdDiscardFinishedTripDraft === 'function') {
+        try { finishedDraftDiscarded = tdDiscardFinishedTripDraft(); }
+        catch (_) { finishedDraftDiscarded = false; }
+      }
+      var hasFormContent = !finishedDraftDiscarded && tdHasFormContent(tdGetState());
+      try { var _ps = tdGetState() || {}; console.error("[tdprobe]", String(finishedDraftDiscarded), String(hasFormContent), JSON.stringify({d:_ps.destination,tn:_ps.tripName,dur:_ps.durationDays,act:_ps.activity,o:_ps.origin,dist:_ps.distance,dests:_ps.destinations,len:_ps.destinations && _ps.destinations.length})); } catch (_) {}
       tdSetStartingPoint(canvasEl, hasFormContent,
         hasFormContent ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
 
@@ -575,7 +590,8 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       }
     } catch (_) {}
 
-    if (hasFormContent || hasDraftContent || tdHasFormContent(tdGetState())) {
+    if (!finishedDraftDiscarded
+        && (hasFormContent || hasDraftContent || tdHasFormContent(tdGetState()))) {
       tdRestorePresetsBannerState(canvasEl);
     } else {
       tdSetPresetsBanner(canvasEl, false);

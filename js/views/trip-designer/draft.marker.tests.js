@@ -61,8 +61,8 @@ function mkStorage(seed) {
  * would pass for the wrong reason). Every collaborator the restore paths call
  * is a no-op that COUNTS, so "did this path run at all" is measurable.
  */
-function build(seedDraft) {
-  const storage = mkStorage(seedDraft === undefined ? {} : { [KEY]: seedDraft });
+function build(seedDraft, extra) {
+  const storage = mkStorage(Object.assign(seedDraft === undefined ? {} : { [KEY]: seedDraft }, extra || {}));
   const calls = { getState: 0, toasts: [], rpc: 0, restored: [] };
   const sb = { console };
   sb.window = sb;
@@ -115,6 +115,35 @@ async function run() {
     assert.equal(typeof sb.tdDraftIsCreated, 'function', 'window.tdDraftIsCreated');
     assert.equal(typeof sb.tdReadCreatedDraft, 'function', 'window.tdReadCreatedDraft');
     assert.equal(typeof sb.tdDiscardUncreatedDraft, 'function', 'window.tdDiscardUncreatedDraft');
+    assert.equal(typeof sb.tdDiscardFinishedTripDraft, 'function', 'window.tdDiscardFinishedTripDraft');
+  });
+
+  // A FINISHED trip's plan is not a plan to resume. The designer mounts blank
+  // when this seam says it dropped one — otherwise the previous trip's draft
+  // re-expanded every section and restored its collapsed Quick Presets banner.
+  await check('a finished trip\'s created draft is dropped, and only then', async () => {
+    const done = build(CREATED, { is_mission_completed: 'true' });
+    assert.equal(done.sb.tdDiscardFinishedTripDraft(), true, 'the completed flag says finished');
+    assert.equal(done.storage.getItem(KEY), null, 'and the finished plan is gone');
+
+    // `mission_completed_at` alone (older finishes), and the confirm state's
+    // `tripState`, are the same fact in another place.
+    const stamped = build(CREATED, { mission_completed_at: '1700000000000' });
+    assert.equal(stamped.sb.tdDiscardFinishedTripDraft(), true, 'the completion timestamp counts');
+    const cs = build(CREATED, { td_active_trip_confirm_state: JSON.stringify({ tripState: 'complete' }) });
+    assert.equal(cs.sb.tdDiscardFinishedTripDraft(), true, 'the confirm state counts');
+
+    // The control: an in-progress trip's draft is NOT touched. That draft IS the
+    // deployed trip every other surface reads.
+    const live = build(CREATED, { is_mission_locked: 'true' });
+    assert.equal(live.sb.tdDiscardFinishedTripDraft(), false, 'a live trip is not finished');
+    assert.equal(live.storage.getItem(KEY), CREATED, 'the live trip keeps its draft');
+
+    // Nothing to drop: no draft at all, and a draft with no completion behind it.
+    assert.equal(build(undefined, { is_mission_completed: 'true' }).sb.tdDiscardFinishedTripDraft(), false,
+      'no draft to drop');
+    assert.equal(build(CREATED).sb.tdDiscardFinishedTripDraft(), false,
+      'no completion facts → nothing is dropped');
   });
 
   await check('a created blob is a trip, a legacy deployed blob is too, a seed is not', () => {
