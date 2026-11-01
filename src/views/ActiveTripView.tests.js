@@ -21354,12 +21354,14 @@ tester.group('Group 51 — two explicit doors out of a logged trip, and a stamp 
   const tpl = sb.window.AT_CANVAS_TEMPLATE;
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
 
-  // 1. The doors ship in the wrap hub, hidden until there is a record.
-  tester.assert(tpl.indexOf('id="at-wrap-record"') !== -1, 'the wrap hub ships a record strip');
-  tester.assert(/id="at-wrap-record"[^>]*hidden/.test(tpl), 'it starts hidden — shown only when a record exists');
-  tester.assertContains(tpl, 'id="at-wrap-record-note"', 'the append-a-note door is a real button');
-  tester.assertContains(tpl, 'id="at-wrap-record-reopen"', 'the reopen-the-audit door is a real button');
-  tester.assertContains(tpl, 'id="at-wrap-record-stamp"', 'the edited-after-the-trip stamp has its own hook');
+  // 1. There is NO logged-trip strip (user request: "remove"): the banner that
+  //    offered "Add a note" / "Reopen pack audit" is gone. The journal and the
+  //    pack review are each their own editable surface, so a third, narrower
+  //    door to the same two things is a second statement of the same fact.
+  tester.assert(tpl.indexOf('id="at-wrap-record"') === -1, 'the wrap hub ships no logged-trip strip');
+  tester.assert(tpl.indexOf('id="at-wrap-record-note"') === -1
+    && tpl.indexOf('id="at-wrap-record-reopen"') === -1,
+    '...and no doors for it — the note and the pack audit are edited on their own cards');
 
   // 2. The summary itself stays the record: the doors are the ONLY write path,
   //    and they never reach for a contenteditable surface.
