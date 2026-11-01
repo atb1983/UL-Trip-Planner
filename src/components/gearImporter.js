@@ -109,11 +109,31 @@
           throw new Error('Sample gear generator is unavailable. Reload and try again.');
         }
 
-        report(50, 'Importing gear items to server...', 'info');
-        await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
-
-        report(80, 'Caching gear items locally...', 'info');
+        // LOCAL FIRST (user report: "I'm not able to load defaults (gear
+        // closet)", with a bare `NetworkError` in the console). The starter
+        // closet is GENERATED on this device — the server mirror is a copy, not
+        // the source — so a failed RPC must not throw away an import that
+        // already has every row it needs. Cache first, then try the server, and
+        // say plainly when the cloud copy is pending. Only an unavailable
+        // generator is a real failure.
+        report(50, 'Saving gear items on this device...', 'info');
         await window.GearDataImporter.cacheData('Master Gear', safeMasterData);
+
+        var seedErr = null;
+        report(80, 'Syncing gear items to your workspace...', 'info');
+        try {
+          if (window.API && typeof window.API.rpc === 'function') {
+            await window.API.rpc('seedCategoryServer', 'Master Gear', seedRows);
+          }
+        } catch (e) {
+          // Kept, not swallowed: the closet below still shows these rows, and
+          // the toast states the half that did not happen.
+          seedErr = e;
+          console.warn('[gear] default-gear seed failed:', (e && e.message) || e);
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('Gear saved on this device — the cloud copy will sync when you are back online.', 'warning');
+          }
+        }
 
         if (typeof window.loadAllGearManager === 'function') {
           window.loadAllGearManager();
