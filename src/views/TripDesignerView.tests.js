@@ -17878,7 +17878,10 @@ async function runTests() {
     runDesigner(sbq);
     sbq.sandbox.window.globalMountTripDesignerView(sbq.canvas);
     const html = sbq.canvas._innerHTML;
-    const bar = html.slice(html.indexOf('id="td-route-bar"'), html.indexOf('id="td-route-bar"') + 1600);
+    // A generous window: the trigger now carries a documenting comment, and a
+    // fixed 1600-char slice would fall short of the quiet label and report a
+    // missing sibling instead of a present child.
+    const bar = html.slice(html.indexOf('id="td-route-bar"'), html.indexOf('id="td-route-bar"') + 4000);
     tester.assert(/id="td-route-open"/.test(bar), 'the bar still has its one real control');
     const btnOpen = bar.indexOf('id="td-route-open"');
     const quiet = bar.indexOf('td-route-lbl--quiet');
@@ -18452,9 +18455,12 @@ async function runTests() {
     const triggerMarkup = mjsSrc.slice(triggerStart, mjsSrc.indexOf('</button>', triggerStart));
     t.assert(/data-i18n-aria-label="designer\.where\.loadRouteAria"/.test(triggerMarkup.slice(0, 200)),
       'the trigger states its action once');
-    t.assert(/class="td-route-ico" aria-hidden="true">\$\{\(window\.UL_ICONS \|\| \{\}\)\.svgRoute/.test(mjsSrc)
-      && mjsSrc.indexOf('class="td-route-ico"') > mjsSrc.indexOf('</button>', triggerStart),
-      'the route icon sits OUTSIDE the trigger, right-aligned in the bar');
+    const iconAt = mjsSrc.indexOf('class="td-route-ico"', triggerStart);
+    t.assert(iconAt !== -1 && iconAt < mjsSrc.indexOf('</button>', triggerStart),
+      'the route icon leads the trigger from INSIDE it (user report: "duplicated icon"'
+      + ' — as a sibling it outlived the trigger that applying a route hides)');
+    t.assert(!/<\/button>\s*<span class="td-route-ico"/.test(mjsSrc),
+      'no bare .td-route-ico sibling follows a button in the route bar');
     t.assert(/data-i18n="designer\.where\.loadRoute">Load a saved route</.test(mjsSrc)
       && /data-i18n="designer\.where\.loadRouteQuiet">Load a saved route instead</.test(mjsSrc)
       && !/data-i18n="designer\.where\.loadRouteQuiet">or build one manually</.test(mjsSrc),
@@ -20361,35 +20367,34 @@ async function runTests() {
     }
   });
 
-  await tester.group('the route icon\'s auto margin is scoped to the BAR, not the applied chip', (t) => {
-      // User report: in the applied-route chip the route name and the "— · —"
-      // meta were not at the left edge.
+  await tester.group('the route glyph is the leading mark of a control, never a bare child of the bar', (t) => {
+      // Two user reports, one element. (a) In the applied-route chip the route
+      // name and the "— · —" meta were not at the left edge. (b) "duplicated
+      // icon": the bar drew a route glyph with nothing to press above the
+      // applied chip's own glyph.
       //
-      // The button already set `text-align: left` and is a flex line packed to
-      // the start, so the indent was not an alignment property at all. It was
-      // `.td-route-ico { margin-right: auto }` — ONE declaration shared by two
-      // rows where the icon sits in a DIFFERENT position:
+      // Both came from the glyph being a bare SIBLING of the trigger, carrying
+      // `margin-right: auto` to park the lifecycle actions at the right end of
+      // the bar. That same declaration, inherited by the chip's glyph (SAME
+      // class), absorbed all the free space on its right and pushed the name to
+      // the far end (measured: 39.2px in from the button's left edge instead of
+      // 21px = the icon's 14px + the 7px gap; the meta 141.3px). And applying a
+      // route hides the trigger (map.mjs) but not a sibling — so the bar was
+      // left with a floating glyph right above the chip's identical one.
       //
-      //   .td-route-bar     the icon is the SECOND child (after the trigger),
-      //                      and the auto margin is what parks it and the
-      //                      lifecycle actions at the right end.
-      //   the applied chip  the icon is the FIRST child, and the same auto
-      //                      margin absorbed ALL the free space on its right, so
-      //                      the name and meta were pushed to the far end.
-      //
-      // Measured against the real rule set: the name sat 39.2px in from the
-      // button's left edge (it should be 21px = the icon's 14px + the 7px gap)
-      // and the meta 141.3px.
-      // The BASE rule must carry no auto margin at all.
+      // The glyph now leads the two controls that own it (trigger, applied
+      // chip), so it can neither outlive the trigger nor claim free space it
+      // does not own. The BASE rule must carry no auto margin at all.
       const baseStart = htmlSrc.indexOf('  .td-route-ico {');
       t.assert(baseStart !== -1, 'the base .td-route-ico rule exists');
       const baseRule = htmlSrc.slice(baseStart, htmlSrc.indexOf('}', baseStart));
       t.assert(!/margin-(left|right)\s*:\s*auto/.test(baseRule),
         'the BASE .td-route-ico rule carries no auto margin — one shared auto margin'
         + ' did two opposite jobs and pushed the chip\'s name to the far right');
-      // The bar-scoped rule is what keeps the bar's layout intact.
-      t.assert(/\.td-route-bar \.td-route-ico\s*\{[^}]*margin-right:\s*auto/.test(htmlSrc),
-        'the auto margin is scoped to .td-route-bar, where it positions the actions');
+      // …and the bar-scoped rule is GONE with the orphan icon it positioned.
+      t.assert(!/\.td-route-bar \.td-route-ico\s*\{/.test(htmlSrc),
+        'no .td-route-bar .td-route-ico rule survives: with the glyph inside the'
+        + ' button the bar has no bare icon left to position');
       // An inline margin would defeat the scoping: the chip's icon is the SAME
       // element, so a same-value inline declaration would win in both contexts.
       t.assert(!/style="[^"]*margin-right:\s*auto[^"]*"[^>]*class="td-route-ico"|class="td-route-ico"[^>]*style="[^"]*margin-right:\s*auto/.test(mjsSrc),

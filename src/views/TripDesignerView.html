@@ -9260,35 +9260,24 @@
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
+  /* The route glyph — TWO homes, both the LEADING mark of a real control: the
+     load trigger and the applied chip. It is never a bare child of the bar
+     (user report: "duplicated icon"). It used to be a sibling <span> of the
+     trigger, there to carry `margin-right: auto` and park the lifecycle actions
+     at the right end; applying a route hides the trigger (map.mjs) but not a
+     sibling, so the bar showed a floating route glyph with nothing to press,
+     right above the applied chip's identical glyph — the same mark twice, one
+     of them not a control. Inside the button the glyph means "open saved
+     routes", so it leaves with the button.
+
+     Hence no auto margin here (the chip's free space belongs to its "Route"
+     badge via that badge's own `margin-left: auto`) and no
+     `.td-route-bar .td-route-ico` rule at all: with no bare icon in the bar
+     there is nothing for it to position. */
   .td-route-ico {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
-  }
-  /* The icon leads its row (user request), so the auto margin belongs to
-     whatever comes AFTER it — and in the applied chip that is the route
-     NAME. One shared `margin-right: auto` was doing two opposite jobs.
-
-     In .td-route-bar the icon is the SECOND child (after the trigger), and
-     the auto margin is what parks it and the lifecycle actions at the right
-     end. In the applied chip the icon is the FIRST child, and the very same
-     declaration absorbed ALL the free space on its right — so the name and
-     the meta were shoved to the far right of the button instead of sitting
-     beside the icon (user report: the route name and "— · —" are not at the
-     left edge). Measured against the real rule set: the name sat 39.2px in
-     from the button's left edge and the meta 141.3px.
-
-     So the auto margin is scoped to the BAR, where it is the thing that
-     positions the actions. The chip keeps its free space, which the
-     "Route" state chip already claims via its own `margin-left: auto` — so
-     the name now measures 21px in (the icon's 14px + the 7px gap), flush
-     left beside the glyph, and the bar is unchanged.
-
-     An inline `margin-right: auto` on the BAR icon would NOT do: the chip's
-     icon is the same element, and a same-value inline declaration would win
-     in both contexts. */
-  .td-route-bar .td-route-ico {
-    margin-right: auto;
   }
   .td-route-hint {
     margin-left: auto;
@@ -9304,11 +9293,14 @@
      The 44px minimum target is kept in the quiet state (only the chrome goes),
      because a smaller tap target is not a "quieter" affordance. */
   .td-route-lbl--quiet { display: none; }
-  /* The trigger is NEVER hidden: it is the only control that opens the picker.
-     What swaps is its PRESENTATION - the full call-to-action gives way to the
-     quiet one inside the same button. Hiding the button and showing a bare
-     pointer-cursored span in its place left the user with a link that did
-     nothing (user report). */
+  /* The QUIET demotion never hides the trigger: it is the only control that
+     opens the picker, so what swaps is its PRESENTATION - the full
+     call-to-action gives way to the quiet one inside the same button. Hiding
+     the button and showing a bare pointer-cursored span in its place left the
+     user with a link that did nothing (user report). The one thing that DOES
+     hide it is applying a route (map.mjs, together with the chain, because the
+     chip then owns WHERE) - which is exactly why nothing decorative may sit
+     beside it in the bar. */
   .td-route-bar--manual .td-route-ico,
   .td-route-bar--manual .td-route-lbl--full,
   .td-route-bar--manual .td-route-hint { display: none; }
