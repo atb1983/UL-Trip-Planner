@@ -7526,6 +7526,42 @@
      second sentence of copy. Scoped to .at-care-plan — nothing global moves. */
   .at-care-plan .at-care-item { margin: 0 0 14px; }
   .at-care-plan .at-care-item:last-child { margin-bottom: 0; }
+  /* Each item is a DISCLOSURE (user request: the full step list for every item
+     at once was "too much info"). The head is the toggle — a real button, so
+     Enter/Space and the focus ring are native — and it carries the item's own
+     n / total so a closed item still says how much of it is done. */
+  .at-care-plan .at-care-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 10px 0;
+    min-height: 44px;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .at-care-plan .at-care-item:first-of-type .at-care-head { border-top: 0; }
+  .at-care-plan .at-care-head:hover .at-dw-audit-cat-name { color: var(--text-primary, #f8fafc); }
+  .at-care-plan .at-care-head:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  .at-care-plan .at-care-chev {
+    flex: 0 0 auto;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--text-tertiary, #64748b);
+  }
+  /* The body owns no default of its own: `hidden` is what closes it, so the
+     open/closed state is one attribute rather than a class + a rule. */
+  .at-care-plan .at-care-body[hidden] { display: none; }
   .at-care-plan .at-care-steps {
     margin: 6px 0 0 18px;
     padding: 0;
