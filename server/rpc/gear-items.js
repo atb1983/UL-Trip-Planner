@@ -160,8 +160,21 @@ async function removeRowsFromMasterGearSheet(sheetsCollection, userId, names) {
 // header row; missing columns stay blank (mirroring GearRepository's own
 // row-aligned writes).
 
+// Header-key comparison for every sheets/CSV read below: lowercase, then strip
+// everything that is not a letter or digit. The CSV interchange contract spells
+// three columns with spaces ('Image URL', 'Best For Temp', 'Best For Activity')
+// while the sheet library keys them space-free ('imageUrl', 'bestForTemp',
+// 'bestForActivity'); an exact lowercase match found none of them, so a gear
+// item exported and re-imported came back with no image and both ratings reset
+// to 'any' (user report). Normalizing here fixes every caller at once — the
+// same files also accept spreadsheets whose headers are 'Image URL', 'image_url'
+// or 'ImageURL'.
+function normHeaderKey(header) {
+  return String(header == null ? '' : header).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 function sheetHeaderIndexes(rows) {
-  const headers = rows[0].map((header) => String(header == null ? '' : header).toLowerCase().trim());
+  const headers = rows[0].map(normHeaderKey);
   const find = (keys) => headers.findIndex((header) => keys.includes(header));
   return {
     name: find(['item', 'name']),
@@ -291,7 +304,7 @@ const MASTER_GEAR_HEADERS = [[
 function seedRowToSheetItem(headers, row, itemName) {
   const find = (keys) => {
     for (let i = 0; i < headers.length && i < row.length; i += 1) {
-      const h = String(headers[i] == null ? '' : headers[i]).toLowerCase().trim();
+      const h = normHeaderKey(headers[i]);
       if (keys.includes(h)) {
         const v = row[i];
         return (v === null || v === undefined) ? '' : v;
@@ -318,6 +331,21 @@ function seedRowToSheetItem(headers, row, itemName) {
     bestForActivity: find(['bestforactivity', 'activity']) || 'any',
     weight: parseFloat(String(find(['weight']))) || 0,
     tags: find(['tags', 'tag']),
+    // Backpack-as-gear specs: both the sheet library and the CSV carry these
+    // columns, but this mapper never read them, so an owned pack came back as an
+    // ordinary item with its capacity and comfort weight gone.
+    isBackpack: (() => {
+      const raw = String(find(['isbackpack'])).trim();
+      return raw === '1' || /^true$/i.test(raw);
+    })(),
+    capacityL: (() => {
+      const n = parseFloat(String(find(['capacityl'])));
+      return Number.isFinite(n) ? n : null;
+    })(),
+    comfortWeightG: (() => {
+      const n = parseFloat(String(find(['comfortweightg'])));
+      return Number.isFinite(n) ? n : null;
+    })(),
   };
 }
 
@@ -644,7 +672,7 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
       if (method === 'importGearBatch') {
         const [targetHeaders, batch, isFirst] = args;
         const headers = Array.isArray(targetHeaders)
-          ? targetHeaders.map((h) => String(h == null ? '' : h).trim().toLowerCase())
+          ? targetHeaders.map(normHeaderKey)
           : [];
         const rows = Array.isArray(batch) ? batch : [];
         if (!headers.length || rows.length === 0) {
@@ -652,7 +680,7 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         }
         await ensureGearIndex(collection);
         const findHeader = (keys) => {
-          const lower = keys.map((k) => k.toLowerCase());
+          const lower = keys.map(normHeaderKey);
           return headers.findIndex((h) => lower.includes(h));
         };
         const idxItem          = findHeader(['item', 'name']);
@@ -670,6 +698,9 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         const idxBestForTemp   = findHeader(['bestfortemp', 'temperature']);
         const idxBestForAct    = findHeader(['bestforactivity', 'activity']);
         const idxTags          = findHeader(['tags', 'tag']);
+        const idxIsBackpack    = findHeader(['isbackpack']);
+        const idxCapacityL     = findHeader(['capacityl']);
+        const idxComfortWeightG = findHeader(['comfortweightg']);
         const cell = (row, idx) => (idx >= 0 && Array.isArray(row) ? row[idx] : undefined);
         const str = (v) => (v === undefined || v === null) ? '' : String(v).trim();
         const operations = [];
@@ -703,6 +734,18 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
             bestForTemp: str(cell(row, idxBestForTemp)) || 'any',
             bestForActivity: str(cell(row, idxBestForAct)) || 'any',
             tags: str(cell(row, idxTags)),
+            isBackpack: (() => {
+              const raw = str(cell(row, idxIsBackpack));
+              return raw === '1' || /^true$/i.test(raw);
+            })(),
+            capacityL: (() => {
+              const n = parseFloat(str(cell(row, idxCapacityL)));
+              return Number.isFinite(n) ? n : null;
+            })(),
+            comfortWeightG: (() => {
+              const n = parseFloat(str(cell(row, idxComfortWeightG)));
+              return Number.isFinite(n) ? n : null;
+            })(),
           };
           operations.push({
             updateOne: {

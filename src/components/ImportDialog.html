@@ -879,11 +879,25 @@
         const lowerCsvHeaders = csvHeaders.map(h => h.trim().toLowerCase());
         const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
 
+        // Header comparison is NORMALIZED (letters + digits only). The CSV
+        // contract spells three columns with spaces ('Image URL',
+        // 'Best For Temp', 'Best For Activity') while the sheet library keys
+        // them space-free ('imageUrl', 'bestForTemp', 'bestForActivity'). An
+        // exact lowercase match therefore found no column for those three, left
+        // their cells blank, and the item came back with no image and both
+        // ratings reset to 'any' — from a file this app had just written.
+        const normHeader = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const dbIndexByHeader = {};
+        dbHeaders.forEach((h, i) => {
+          const k = normHeader(h);
+          if (k && dbIndexByHeader[k] === undefined) dbIndexByHeader[k] = i;
+        });
+
         const reorderedNewRows = uniqueNewRows.map(row => {
-          const newRow = new Array(lowerDbHeaders.length).fill('');
-          lowerCsvHeaders.forEach((csvHeader, csvIndex) => {
-            const dbIndex = lowerDbHeaders.indexOf(csvHeader);
-            if (dbIndex !== -1) newRow[dbIndex] = row[csvIndex];
+          const newRow = new Array(dbHeaders.length).fill('');
+          csvHeaders.forEach((csvHeader, csvIndex) => {
+            const dbIndex = dbIndexByHeader[normHeader(csvHeader)];
+            if (dbIndex !== undefined) newRow[dbIndex] = row[csvIndex];
           });
           return newRow;
         });
