@@ -1546,36 +1546,10 @@ var AT_HERO_TEMPLATE = `
            dialog opens and mounts them in the shared modal. -->
     </div>
 
-    <!-- THE TWO DOORS OUT OF A LOGGED TRIP (user decision: a finished trip is
-         read-only by default — the journal, the dead-weight audit and the meal
-         log ARE the record — but freezing it with no way back is the wrong end
-         of that rule). Not an editable summary: the summary is the record, and
-         making it editable would hide the correction inside the one view where
-         the user cannot tell what changed. Instead two explicit, labelled
-         actions, each stamped on the record it touches:
-           📝 Add a note      — append-only, timestamped, no arithmetic moves
-           🔓 Reopen pack audit — deliberate unlock of the used/unused answers
-         Both doors write through js/trip-record-edit.mjs and re-render here;
-         the stamp below says when the record was last changed after the trip. -->
-    <div class="at-wrap-record" id="at-wrap-record" hidden>
-      <div class="at-wrap-record-head">
-        <span class="at-wrap-record-ico" aria-hidden="true">🔒</span>
-        <div class="at-wrap-record-txt">
-          <span class="at-wrap-record-title" data-i18n="wrapHub.record.title">This trip is logged</span>
-          <span class="at-wrap-record-sub" data-i18n="wrapHub.record.sub">The summary, journal and stats are the record. Add a note, or reopen the pack audit if you missed it.</span>
-        </div>
-      </div>
-      <div class="at-wrap-record-actions">
-        <button type="button" class="at-wrap-record-btn" id="at-wrap-record-note">
-          <span aria-hidden="true">📝</span> <span data-i18n="wrapHub.record.noteCta">Add a note</span>
-        </button>
-        <button type="button" class="at-wrap-record-btn" id="at-wrap-record-reopen">
-          <span aria-hidden="true">🔓</span> <span data-i18n="wrapHub.record.reopenCta">Reopen pack audit</span>
-        </button>
-        <span class="at-wrap-record-stamp" id="at-wrap-record-stamp" hidden></span>
-      </div>
-    </div>
-
+    <!-- NO LOGGED-TRIP STRIP (user request: "remove" — the summary, journal,
+         dead-weight audit and pack review are each their OWN editable surface
+         now, so a banner offering "Add a note" / "Reopen pack audit" was a
+         second, narrower door to the same two things). -->
     <!-- Bottom Wrap Hub Footer (user request: the duplicate "View Full
          Summary" secondary CTA is removed — every wrap card + the
          per-card actions already open their detail surface, and the
@@ -10159,7 +10133,16 @@ function atWireWrapHub(canvas) {
         // whole pack (every category, every item, used/unused, weights), which
         // is what "audit the archived trip's pack" means. The names-only audit
         // below stays as the fallback for a trip finished before it existed.
-        if (atShowArchivedPackReview()) {
+        // EDITABLE in summary mode (user request: "packed gear review … we
+        // should be able to edit this withOUT the Reopen pack audit button"):
+        // this card IS the review's door, so it opens the rows already writable
+        // instead of a read-only copy behind a second, narrower button. The
+        // "edited after the trip" stamp is stated inside the modal, beside the
+        // rows it describes.
+        if (atShowArchivedPackReview(atCurrentRecordEntry(), {
+          editable: true,
+          onSaved: function () { atHydrateWrapHub(canvas); }
+        })) {
           if (typeof window !== 'undefined' && window.localStorage) {
             window.localStorage.setItem('td_active_trip_dead_weight_reviewed', '1');
           }
@@ -10249,37 +10232,6 @@ function atWireWrapHub(canvas) {
     } catch (_) {}
     try {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('summary');
-    } catch (_) {}
-  });
-
-  // THE TWO DOORS out of a logged trip (user decision). Both resolve the
-  // record themselves — the hub mounts before any card is pressed, and the
-  // newest archived entry is the trip this wrap-up is about — and both
-  // re-hydrate the hub on save so the card counts and the "edited after the
-  // trip" stamp move with the edit.
-  wireAction('#at-wrap-record-note', function () {
-    try {
-      var rec = atCurrentRecordEntry();
-      if (!rec) return;
-      if (!atOpenPostTripNoteDialog(rec, function () { atHydrateWrapHub(canvas); })) {
-        // No modal surface: say so rather than swallowing the press.
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('\uD83D\uDCDD ' + _atT('wrapHub.record.noteTitle', 'Add a note to this trip'),
-            _atT('wrapHub.record.noteUnavailable', 'The note dialog is not available right now.'));
-        }
-      }
-    } catch (_) {}
-  });
-  wireAction('#at-wrap-record-reopen', function () {
-    try {
-      var rec = atCurrentRecordEntry();
-      if (!rec) return;
-      if (!atReopenArchivedPackAudit(rec, function () { atHydrateWrapHub(canvas); })) {
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('\uD83D\uDD13 ' + _atT('wrapHub.record.reopenTitle', 'Reopen this trip’s pack audit?'),
-            _atT('wrapHub.record.reopenUnavailable', 'There is no pack record to reopen for this trip.'));
-        }
-      }
     } catch (_) {}
   });
 

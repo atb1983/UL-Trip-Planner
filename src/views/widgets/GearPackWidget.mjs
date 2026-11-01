@@ -2239,10 +2239,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // trip's own read-only summary view. Membership here is therefore "this mode
   // exists", and `_gpEditSegHtml` skips a summary segment the phase cannot
   // offer instead of painting it disabled.
-  var GP_EDIT_SEG_MODES = ['edit', 'deadweight', 'summary'];
+  // NO SUMMARY SEGMENT (user request, twice: "I need you to delete it!"): the
+  // pack's read-only summary was a third tab that restated the card the user
+  // already had. The modal offers the two views that DO something — the
+  // checklist and the dead-weight audit — and a finished trip opens on the
+  // audit. `summary` is deliberately absent from this list, not hidden by a
+  // condition elsewhere: the segmented control is built from it.
+  var GP_EDIT_SEG_MODES = ['edit', 'deadweight'];
 
   function _gpEditSegState(phase) {
-    if (phase === 'complete') return { edit: false, deadweight: true, def: 'summary', summary: true };
+    if (phase === 'complete') return { edit: false, deadweight: true, def: 'deadweight' };
     if (phase === 'active') return { edit: true, deadweight: true, def: 'deadweight', summary: false };
     return { edit: true, deadweight: false, def: 'edit', summary: false };
   }

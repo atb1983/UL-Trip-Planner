@@ -3933,25 +3933,25 @@ async function runTests() {
     // that is NOT over no longer paints a locked Summary tab at all — finished is
     // the one phase that DOES offer it.
     const done = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' });
-    t.assert(segMarkup(done.ov._innerHTML, 'summary').indexOf('class="gp-em-seg-btn active"') !== -1,
-      'finished: Summary is the default segment');
-    t.assert(done.segBtns.length === 3 && done.segBtns[2].getAttribute('data-gp-em-mode') === 'summary',
-      'finished: the modal now paints three segments — Edit, Dead Weight and Summary — and Summary is the third one');
+    // …and there is no Summary segment in ANY phase (user request, twice: "I need
+    // you to delete it!"). The pack summary is the card, not a modal tab.
+    t.assert(segMarkup(done.ov._innerHTML, 'summary') === '',
+      'finished: there is no Summary segment — the pack summary is the card, not a modal tab');
+    // Read the SHIPPED markup, not the mock's synthesized buttons (the mock
+    // materializes the full mode list regardless of what rendered).
+    t.assert(segMarkup(done.ov._innerHTML, 'edit') !== '' && segMarkup(done.ov._innerHTML, 'deadweight') !== ''
+      && segMarkup(done.ov._innerHTML, 'summary') === '',
+      'finished: the modal paints two segments — Edit and Dead Weight');
     t.assert(segMarkup(done.ov._innerHTML, 'edit').indexOf('aria-disabled="true"') !== -1,
       'finished: the checklist segment is disabled (the trip is over)');
-    t.assert(segMarkup(done.ov._innerHTML, 'deadweight').indexOf('disabled') === -1,
-      'finished: Dead Weight is still enabled');
-    t.assert(done.mainEl._innerHTML.indexOf('gp-summary-card') !== -1 || done.mainEl._innerHTML.indexOf('Gear Pack') !== -1,
-      'finished: the modal opens on the read-only summary card (got: ' + String(done.mainEl._innerHTML).slice(0, 160) + ')');
-    const doneMount = done.mainMounts();
-    t.assert(doneMount.length === 1 && doneMount[0].props.mode === 'summary' && doneMount[0].props.readOnly === true,
-      'finished: the main canvas is mounted read-only as the summary (got '
-        + JSON.stringify(doneMount.map(function (m) { return { mode: m.props.mode, readOnly: m.props.readOnly, forceEdit: m.props.forceEdit }; })) + ')');
+    t.assert(segMarkup(done.ov._innerHTML, 'deadweight').indexOf('class="gp-em-seg-btn active"') !== -1,
+      'finished: Dead Weight is the default segment');
+    t.assert(done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
+      'finished: the modal opens on the dead-weight audit (got: ' + String(done.mainEl._innerHTML).slice(0, 160) + ')');
     done.clickSeg(0);
-    t.assert(done.segBtns[2].getAttribute('aria-selected') === 'true'
-      && done.segBtns[0].getAttribute('aria-selected') === 'false'
-      && done.mainEl._innerHTML.indexOf('gp-em-dw') === -1,
-      'finished: the checklist cannot be selected — the summary stays');
+    t.assert(done.segBtns[1].getAttribute('aria-selected') === 'true'
+      && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
+      'finished: the checklist cannot be selected — the audit stays');
     done.clickSeg(1);
     t.assert(done.segBtns[1].getAttribute('aria-selected') === 'true'
       && done.mainEl._innerHTML.indexOf('gp-em-dw') !== -1,
