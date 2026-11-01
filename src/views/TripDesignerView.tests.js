@@ -14963,6 +14963,53 @@ async function runTests() {
       'flash skips a banner the user already collapsed (no amber glow on the header)');
   });
 
+  // Group — A FINISHED trip's plan is not resumed. After a trip with a route was
+  // completed, opening the designer showed the opposite of a fresh plan: Quick
+  // Presets collapsed (the previous trip's picked banner) and What / Who / Where
+  // expanded (the previous trip's roadmap). The residue is the CREATED draft the
+  // finish left behind; the mount now drops it and mounts blank.
+  await tester.group('a finished trip\u2019s draft does not reopen an expanded roadmap', async (t) => {
+    const FINISHED_DRAFT = JSON.stringify({
+      created: true,
+      createdAt: '2026-09-01T00:00:00.000Z',
+      origin: 'Madrid',
+      destination: 'Yosemite',
+      destinations: ['Sierra'],
+      activity: 'hike',
+      durationDays: 2,
+      startDate: '2026-09-20T08:00',
+      routeId: 'route-1',
+    });
+
+    const sbF = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sbF.sandbox.window.localStorage.setItem('td_shell_designer_draft', FINISHED_DRAFT);
+    sbF.sandbox.window.localStorage.setItem('is_mission_completed', 'true');
+    sbF.sandbox.window.localStorage.setItem('mission_completed_at', String(Date.now()));
+    vm.runInContext(stripEsm(mjsSrc), sbF.sandbox);
+    sbF.sandbox.window.globalMountTripDesignerView(sbF.canvas);
+    await new Promise(function (r) { setTimeout(r, 60); });
+
+    const bannerF = sbF.canvas.querySelector('#td-presets-banner');
+    t.assert(bannerF && !bannerF.classList.contains('collapsed'),
+      'Quick Presets opens EXPANDED on a new plan (the finished trip\u2019s collapsed banner is not inherited)');
+    const whereF = sbF.canvas.querySelector('#td-sec-where');
+    t.assert(whereF && whereF.classList.contains('collapsed'),
+      'Where stays collapsed — the compact roadmap, not the finished plan\u2019s expanded form');
+    t.assert(!sbF.sandbox.window.localStorage.getItem('td_shell_designer_draft'),
+      'the finished trip\u2019s draft is dropped, so the next trip starts blank');
+
+    // Control: the SAME draft without the completion facts is the trip's plan
+    // and must be left alone — this guard is what changed the outcome above.
+    const sbL = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    sbL.sandbox.window.localStorage.setItem('td_shell_designer_draft', FINISHED_DRAFT);
+    sbL.sandbox.window.localStorage.setItem('is_mission_locked', 'true');
+    vm.runInContext(stripEsm(mjsSrc), sbL.sandbox);
+    sbL.sandbox.window.globalMountTripDesignerView(sbL.canvas);
+    await new Promise(function (r) { setTimeout(r, 60); });
+    t.assert(!!sbL.sandbox.window.localStorage.getItem('td_shell_designer_draft'),
+      'a LIVE trip\u2019s draft is left alone (only a finished trip\u2019s plan is dropped)');
+  });
+
   // Group — Obvious 'done' marker: a section whose required field is set
   // carries .td-sec-set on the card (green accent bar + glow via CSS), so
   // the roadmap reads complete at a glance even while collapsed. The badge

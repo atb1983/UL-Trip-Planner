@@ -122,6 +122,51 @@ globalThis.tdDiscardUncreatedDraft = function tdDiscardUncreatedDraft() {
 };
 
 /**
+ * Drop the draft a FINISHED trip left behind. Answers true when it removed one.
+ *
+ * A created draft IS the deployed trip's plan (see the marker contract above),
+ * so once that trip is over the blob describes something that now lives in Trip
+ * History — it is not a plan to resume. Leaving it there made the designer treat
+ * the finished trip as in-progress work: every section expanded and the
+ * persisted collapsed Quick Presets banner came back with it, so a NEW trip
+ * opened looking exactly like the one that had just ended (user report, twice —
+ * the previous fix only discounted the mount's auto-seeds, which cannot help
+ * once CREATE TRIP has written a real route into the blob).
+ *
+ * "Finished" is read from the trip lifecycle's OWN persisted facts — the
+ * completed flag, its timestamp, and the confirm state's `tripState` — because
+ * the finish flow writes all three and older builds wrote only some of them.
+ * While the completed flag is set no NEW trip can own a created draft yet (a
+ * created draft is stamped by CREATE TRIP, which deploys the trip and clears the
+ * flag), so there is nothing legitimate to lose here.
+ *
+ * The designer asks this at mount and mounts blank when it answers true; the
+ * explicit resume / edit / prefill entries never call it, because they name the
+ * trip they mean.
+ */
+globalThis.tdDiscardFinishedTripDraft = function tdDiscardFinishedTripDraft() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    var ls = window.localStorage;
+    var finished = ls.getItem('is_mission_completed') === 'true'
+      || !!ls.getItem('mission_completed_at');
+    if (!finished) {
+      var csRaw = ls.getItem('td_active_trip_confirm_state');
+      if (csRaw) {
+        var cs = null;
+        try { cs = JSON.parse(csRaw); } catch (_) { cs = null; }
+        finished = !!(cs && cs.tripState === 'complete');
+      }
+    }
+    if (!finished) return false;
+    var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : DESIGNER_DRAFT_KEY;
+    if (!key || ls.getItem(key) === null) return false;
+    ls.removeItem(key);
+    return true;
+  } catch (_) { return false; }
+};
+
+/**
  * Read the stored draft for a path that restores a TRIP (resume, edit of a
  * deployed trip): the parsed blob only when it is a created trip. `onCorrupt`
  * runs for unparsable bytes so the corrupt-draft message stays reachable; an
