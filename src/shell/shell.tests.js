@@ -1126,8 +1126,15 @@ async function runTests() {
     // view, so a bottom action bar / attribution line there only repeats what
     // the expanded surface already shows. One condition each, no per-plugin
     // list (a list left every unnamed plugin printing the credit in full).
-    t.assert(/\.rail-sheet-wrapper\.fullscreen\s+\.rail-sheet-foot\s*\{\s*display:\s*none;/.test(shellHtml),
-      'the panel footer strip is condensed-only (hidden in fullscreen)');
+    // …but the panel-owned FOOTER STRIP is not. It is where a `footer: true`
+    // panel keeps the only copy of its actions, and the hydration planner opens
+    // fullscreen from every doorway, so hiding the strip there deleted its
+    // confirm control (user report: "the panel footer is missing, so I cannot
+    // confirm the meals"). The rule is gone and must stay gone.
+    t.assert(!/\.rail-sheet-wrapper\.fullscreen\s+\.rail-sheet-foot\s*\{\s*display:\s*none;/.test(shellHtml),
+      'the panel footer strip is NOT hidden in fullscreen (it owns the panel actions)');
+    t.assert(/\.rail-sheet-wrapper\.fullscreen[^{]*\.rail-sheet-body\s*\{\s*padding:\s*0;/.test(shellHtml),
+      'and the fullscreen body rule still sits in that block');
     t.assert(/\.rail-sheet-wrapper\.fullscreen\s+\.sheet-plugin-credit\s*\{\s*display:\s*none;/.test(shellHtml),
       'the plugin credit is condensed-only (hidden in fullscreen)');
     // The helper lives in ChromeMounts (loaded before all views).

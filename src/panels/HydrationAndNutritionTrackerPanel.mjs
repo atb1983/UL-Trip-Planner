@@ -8450,7 +8450,14 @@ function _packOpenHtml() {
     // keeps the element it already has: dropping it would repaint a SECOND foot
     // at the end of the body while the strip still showed the first.
     if (props && typeof props === 'object') {
-      _sheetFootEl = (props.footerEl && typeof props.footerEl === 'object') ? props.footerEl : null;
+      // A strip the shell keeps but HIDES is not a footer host: painting the
+      // confirm control into an invisible element deletes the foot from the
+      // page (user report: "the planner panel footer is missing, so I cannot
+      // confirm the meals"). Treat it as absent, so the panel's own
+      // end-of-body foot renders instead of nothing.
+      var _handedFoot = (props.footerEl && typeof props.footerEl === 'object') ? props.footerEl : null;
+      if (_handedFoot && _handedFoot.hidden === true) _handedFoot = null;
+      _sheetFootEl = _handedFoot;
     }
     // A mount on a node that is ALREADY wired must not stack a second set of
     // listeners: `refresh` below is this same function, and the shell calls it

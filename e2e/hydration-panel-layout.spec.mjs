@@ -1743,9 +1743,23 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       'and they share their own centre line (' + JSON.stringify(geometry.acts.items) + ')').toBeLessThanOrEqual(4);
     expect(geometry.acts.top, 'the actions line sits BELOW the state line').toBeGreaterThan(geometry.state.top);
     expect(geometry.acts.borderTop, 'and carries the rule that separates the two lines').toBeGreaterThanOrEqual(1);
+    // The TARGET is what a thumb can hit, not what the paint happens to cover:
+    // the sync chip keeps its small pill and grows a transparent ::after that
+    // reaches past it (the panel's own documented 44px technique), so the box
+    // measured here is the element plus that overlay. A chip whose hit area was
+    // genuinely short still fails — the floor is on the reachable height.
     const buttonFloor = await page.evaluate(() => Array.from(
       document.querySelectorAll('.rail-sheet-foot .hnp-gear-foot button'))
-      .map((b) => Math.round(b.getBoundingClientRect().height)));
+      .map((b) => {
+        const own = b.getBoundingClientRect().height;
+        let reach = 0;
+        const after = getComputedStyle(b, '::after');
+        if (after && after.content && after.content !== 'none') {
+          const over = (v) => (v && v !== 'auto' ? Math.max(0, -parseFloat(v) || 0) : 0);
+          reach = over(after.top) + over(after.bottom);
+        }
+        return Math.round(own + reach);
+      }));
     expect(buttonFloor.length, 'the lines hold the pack\u2019s buttons').toBeGreaterThanOrEqual(3);
     expect(Math.min.apply(null, buttonFloor), 'and every one of them keeps the 44px floor (got '
       + JSON.stringify(buttonFloor) + ')').toBeGreaterThanOrEqual(43.5);

@@ -843,12 +843,16 @@ export class InspectorSlot {
         wantsFoot = !!(reg && reg.footer);
       } catch (_) { wantsFoot = false; }
       footEl.innerHTML = '';
-      // The HNP meal planner owns this strip on the Active Trip sheet, but on
-      // the dashboard the sheet has no room for it — keep the strip hidden
-      // there so the dashboard's own chrome owns the bottom edge (user request).
-      const hideFoot = wantsFoot && panelId === 'hydration-and-nutrition' &&
-        !!(window.globalShellMode && window.globalShellMode.currentMode === 'dashboard');
-      if (wantsFoot && !hideFoot) {
+      // A registration that asks for the strip gets it in EVERY mode. The
+      // hydration planner used to be an exception here: the dashboard hid its
+      // strip "so the dashboard's own chrome owns the bottom edge", which left
+      // the panel painting its confirm control into a hidden element — the
+      // planner had no footer, and therefore no way to confirm the meals,
+      // anywhere (user report, twice: "the panel footer is missing, so I cannot
+      // confirm the meals"). The strip is not chrome: it is where a panel's own
+      // actions live, so `footer: true` means the same thing on every surface
+      // that panel opens on.
+      if (wantsFoot) {
         footEl.hidden = false;
         panelProps = Object.assign({}, (props && typeof props === 'object') ? props : {});
         panelProps.footerEl = footEl;
