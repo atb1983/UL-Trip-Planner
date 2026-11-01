@@ -392,7 +392,13 @@
     var canonicalInfo = null;
     try {
       if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
-        canonicalInfo = window.atComputeTripScore(draft);
+        // ONE input, like the scorecard this panel opens: the shared resolver
+        // carries the POSITION the Conditions card fetched for, so the number a
+        // full panel shows cannot come from a different reading of the trip
+        // than the number under it (user report: "1 source of truth pls").
+        var _fullDraft = (typeof window.tdEnvScoreDraft === 'function')
+          ? (window.tdEnvScoreDraft(draft) || draft) : draft;
+        canonicalInfo = window.atComputeTripScore(_fullDraft);
       }
     } catch (_) {}
     var realDeds = (canonicalInfo && Array.isArray(canonicalInfo.deductions)) ? canonicalInfo.deductions : [];

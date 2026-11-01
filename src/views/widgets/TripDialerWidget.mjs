@@ -3153,7 +3153,14 @@ function mountTripDialerWidget(slotEl, props) {
     if (isPluginEnabled('insights') && !isSuggestionDismissed('score_hazard')) {
       try {
         if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
-          var _scoreInfo = window.atComputeTripScore(draft);
+          // ONE input for every score surface (user report: the dashboard read
+          // 100 / "Well dialed" while the designer's Trip Score card read "No
+          // forecast available" for the same trip). The shared resolver adds the
+          // POSITION the Conditions card fetched for — a raw draft carried only a
+          // LABEL, so the engine geocoded a role word and answered nothing.
+          var _scoreDraft = (typeof window.tdEnvScoreDraft === 'function')
+            ? (window.tdEnvScoreDraft(draft) || draft) : draft;
+          var _scoreInfo = window.atComputeTripScore(_scoreDraft);
           if (_scoreInfo && typeof _scoreInfo.score === 'number' && _scoreInfo.score < 60) {
             sugs.push({
               cls: 'tp-sug-warn', icon: '⚠️', id: 'tp-sug-score',
@@ -4181,7 +4188,12 @@ function mountTripDialerWidget(slotEl, props) {
   var _dialScore = null;
   try {
     if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function' && draft) {
-      var _dialSi = window.atComputeTripScore(draft);
+      // The dial's number is the Score widget's number, from the same input:
+      // every surface normalises through the shared score-draft resolver, which
+      // is what carries the trip's POSITION (see the score_hazard rule above).
+      var _dialDraft = (typeof window.tdEnvScoreDraft === 'function')
+        ? (window.tdEnvScoreDraft(draft) || draft) : draft;
+      var _dialSi = window.atComputeTripScore(_dialDraft);
       if (_dialSi && typeof _dialSi.score === 'number' && isFinite(_dialSi.score)) {
         _dialScore = Math.max(0, Math.min(100, Math.round(_dialSi.score)));
       }
