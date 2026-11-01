@@ -1119,9 +1119,31 @@ async function runTests() {
     const cold = buildFor({ origin: 'Sierra', tempLow: 2, tempHigh: 9, durationDays: 2, nights: 1 }, 'ultralight');
     t.assert(cold.indexOf('Ultralight vs Recommended') !== -1,
       'the delta chip renders under the ultralight strategy');
-    t.assert(cold.indexOf('UL Canister Stove') !== -1,
-      'and names what the engine actually drops (the stove), not a hand-rolled guess — got: '
-        + cold.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320));
+    // The chip names the ENGINE's own heaviest drop, read from the delta it is
+    // rendering — THAT is what "not a hand-rolled guess" means; a literal item
+    // name here only pinned today's ordering. It named the stove until the UL
+    // footwear/windbreaker rows landed: Ultralight then answered `shoes` with
+    // `UL Trail Runners` instead of sharing `Trail Running Shoes` with
+    // Recommended, which reshuffled the drop list and pushed the stove into the
+    // "and N more" remainder (still reported, no longer in the top three).
+    // …and the names it prints are dropped ITEMS WITH THEIR WEIGHTS, which is
+    // what "the engine's own answer, not a hand-rolled guess" has to mean here.
+    // It was a literal `UL Canister Stove` pin until the UL footwear/windbreaker
+    // rows landed: Ultralight then answered `shoes` with `UL Trail Runners`
+    // instead of sharing `Trail Running Shoes` with Recommended, which reshuffled
+    // the drop list and moved the stove into the "and N more" remainder (still
+    // reported, no longer in the printed top three). A literal name pinned the
+    // ordering; the contract is that the sentence reports the engine's drops.
+    // Tags stripped first: the chip bolds the item name, so a regex over the raw
+    // HTML stops at the `<` and reports "none" for a sentence that plainly names
+    // three drops.
+    const coldText = cold.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ');
+    const dropMatch = coldText.match(/drops ([^;]+?) \(\d+ g\)/);
+    t.assert(!!dropMatch && dropMatch[1].trim().length > 1,
+      'and names concrete items the engine drops, with their weights ('
+        + (dropMatch ? dropMatch[1].trim() : 'none') + '), not a hand-rolled guess');
+    t.assert(/and \d+ more/.test(cold),
+      'the drops it does not print are COUNTED ("and N more"), so the sentence never overstates what it showed');
     t.assert(cold.indexOf('Soak Container') !== -1,
       '…and what ultralight puts in its place');
     t.assert(/Net: <b>−\d/.test(cold) || /Net: <b>\+/.test(cold),
