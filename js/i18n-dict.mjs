@@ -7352,6 +7352,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.care.title': 'Gear care after this trip',
     'wrapHub.care.lead': 'What the kit you used needs before it goes back in the closet. Nothing here changes the trip’s record.',
     'wrapHub.care.empty': 'No gear on this trip needs special care — air it, check it, put it away.',
+    // The plan is tickable (js/gear-care.mjs keeps the ticks), so the card and
+    // the dialog state PROGRESS, not just size.
+    'wrapHub.care.progress': '{done} of {total} steps done',
+    'wrapHub.care.progressAria': 'Care plan progress',
+    'wrapHub.care.reset': 'Reset',
+    'widget.journal.care.title': 'Gear care',
     // …and the PDF page that carries the same steps with the trip.
     'print.pack.care': 'Gear Care',
     'print.care.lead': 'What the kit you used needs before it goes back in the closet.',
@@ -15286,6 +15292,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.care.title': 'Cuidado del equipo tras este viaje',
     'wrapHub.care.lead': 'Lo que necesita el material que has usado antes de volver al armario. Nada de esto cambia el registro del viaje.',
     'wrapHub.care.empty': 'Ningún equipo de este viaje necesita cuidados especiales: airealo, revísalo y guárdalo.',
+    'wrapHub.care.progress': '{done} de {total} pasos hechos',
+    'wrapHub.care.progressAria': 'Progreso del plan de cuidado',
+    'wrapHub.care.reset': 'Reiniciar',
+    'widget.journal.care.title': 'Cuidado del equipo',
     'print.pack.care': 'Cuidado del equipo',
     'print.care.lead': 'Lo que necesita el material que has usado antes de volver al armario.',
     'care.down.title': 'Saco o chaqueta de plumón',

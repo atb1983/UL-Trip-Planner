@@ -9923,13 +9923,23 @@ function atHydrateWrapHub(canvas) {
   var cardCare = wrapHub.querySelector('#at-wrap-card-care');
   if (cardCare) {
     cardCare.classList.remove('at-wrap-card-hidden');
-    var careN = 0;
-    try { careN = atCarePlan().length; } catch (_) { careN = 0; }
+    var careItems = [];
+    try { careItems = atCarePlan(); } catch (_) { careItems = []; }
     var careCountEl = wrapHub.querySelector('[data-bind="at-wrap-care-count"]');
     if (careCountEl) {
-      careCountEl.textContent = careN === 1
-        ? _atT('wrapHub.care.oneStep', '1 care step')
-        : _atT('wrapHub.care.count', '{n} care steps', { n: careN });
+      // PROGRESS, not just size: the plan is tickable now, so the card says how
+      // far through it the reader is. A plan with nothing in it keeps the old
+      // honest "0 care steps" — there is no advance to report.
+      var careProg = { done: 0, total: careItems.length, pct: 0 };
+      try {
+        var careGC = (typeof window !== 'undefined') ? window.GearCare : null;
+        if (careGC && typeof careGC.progressOf === 'function') {
+          careProg = careGC.progressOf(careItems, atCareTripKey()) || careProg;
+        }
+      } catch (_) { /* the plain count below is the fallback */ }
+      careCountEl.textContent = careProg.total === 0
+        ? _atT('wrapHub.care.count', '{n} care steps', { n: 0 })
+        : _atT('wrapHub.care.progress', '{done} of {total} steps done', { done: careProg.done, total: careProg.total });
     }
   }
 
@@ -17823,41 +17833,153 @@ function atCarePlan() {
   try { return GC.plan(facts) || []; } catch (_) { return []; }
 }
 
-/** The aftercare dialog: this trip's steps, grouped by the item they are about. */
+/* The trip key the care ticks are filed under. js/gear-care.mjs owns the shape
+ * (`tripKeyOf`), so the wrap hub, its dialog and the Trip Summary's care tab
+ * can never file the same trip under two names. */
+function atCareTripKey() {
+  var GC = (typeof window !== 'undefined') ? window.GearCare : null;
+  if (!GC || typeof GC.tripKeyOf !== 'function') return 'current';
+  var rec = null;
+  try { rec = atReadLatestArchivedTrip(); } catch (_) { rec = null; }
+  if (rec) { try { return GC.tripKeyOf(rec); } catch (_) { /* fall through */ } }
+  var draft = null;
+  try { draft = atReadTripDraft(); } catch (_) { draft = null; }
+  try { return GC.tripKeyOf(draft || {}); } catch (_) { return 'current'; }
+}
+
+/** The dialog's BODY: progress, then the tickable steps. ONE builder — every
+ *  tick repaints it in place, so the count above the list and the ticks inside
+ *  it are always written by the same pass. */
+function atCareBodyHtml(items, tripKey) {
+  var GC = (typeof window !== 'undefined') ? window.GearCare : null;
+  var done = {};
+  if (GC && typeof GC.doneMap === 'function') {
+    try { done = GC.doneMap(tripKey) || {}; } catch (_) { done = {}; }
+  }
+  var prog = { done: 0, total: 0, pct: 0 };
+  if (GC && typeof GC.progressOf === 'function') {
+    try { prog = GC.progressOf(items, tripKey) || prog; } catch (_) { /* counts stay at zero */ }
+  }
+  var html = '<p class="at-dw-audit-note">' +
+    atFinishEsc(_atT('wrapHub.care.lead', 'What the kit you used needs before it goes back in the closet. Nothing here changes the trip’s record.')) +
+  '</p>';
+  if (!items.length) {
+    return html + '<p class="at-dw-audit-empty">' +
+      atFinishEsc(_atT('wrapHub.care.empty', 'No gear on this trip needs special care — air it, check it, put it away.')) +
+    '</p>';
+  }
+  html += '<div class="at-care-progress">' +
+    '<div class="at-care-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + prog.pct +
+      '" aria-label="' + atFinishEsc(_atT('wrapHub.care.progressAria', 'Care plan progress')) + '">' +
+      '<span class="at-care-bar-fill" style="width:' + prog.pct + '%"></span>' +
+    '</div>' +
+    '<span class="at-care-progress-txt" aria-live="polite">' +
+      atFinishEsc(_atT('wrapHub.care.progress', '{done} of {total} steps done', { done: prog.done, total: prog.total })) +
+    '</span>' +
+    (prog.done > 0
+      ? '<button type="button" class="at-care-reset" data-at-care-reset="1">' +
+          atFinishEsc(_atT('wrapHub.care.reset', 'Reset')) + '</button>'
+      : '') +
+  '</div>';
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var steps = Array.isArray(it.steps) ? it.steps : [];
+    var itemProg = { done: 0, total: steps.length };
+    if (GC && typeof GC.itemProgress === 'function') {
+      try { itemProg = GC.itemProgress(it, done) || itemProg; } catch (_) { /* header keeps its total */ }
+    }
+    var lis = '';
+    for (var s = 0; s < steps.length; s++) {
+      var id = (GC && typeof GC.stepId === 'function') ? GC.stepId(it.id, s) : (String(it.id) + ':' + s);
+      var on = !!done[id];
+      lis += '<li><button type="button" class="at-care-step' + (on ? ' is-done' : '') + '"' +
+        ' data-at-care-step="' + atFinishEsc(id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="at-care-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+        '<span class="at-care-txt">' + atFinishEsc(_atT(steps[s].key, steps[s].text)) + '</span>' +
+      '</button></li>';
+    }
+    html += '<section class="at-care-item">' +
+      '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+        atFinishEsc(String(it.icon || '') + ' ' + _atT(it.titleKey, it.title)) +
+      '</span>' +
+      (steps.length
+        ? '<span class="at-care-item-pct">' + itemProg.done + ' / ' + itemProg.total + '</span>'
+        : '') +
+      '</p>' +
+      '<p class="at-dw-audit-note">' + atFinishEsc(_atT(it.whyKey, it.why)) + '</p>' +
+      (lis ? '<ol class="at-care-steps">' + lis + '</ol>' : '') +
+    '</section>';
+  }
+  return html;
+}
+
+/* The tick handler. Delegated from the DOCUMENT, not bound per row: the dialog
+ * repaints its body on every press, and a listener per row would come back one
+ * copy heavier each time. Installed once per document, like the pitch card's
+ * fallback, so a dialog that is opened a dozen times still has one handler. The
+ * parent document is included because the shared modal mounts there when the app
+ * runs inside the same-origin frame. */
+var _atCareCanvas = null;
+
+function atHandleCareClick(ev) {
+  var t = ev && ev.target;
+  if (!t || typeof t.closest !== 'function') return;
+  var host = t.closest('[data-at-care-plan]');
+  if (!host) return;
+  var GC = (typeof window !== 'undefined') ? window.GearCare : null;
+  if (!GC || typeof GC.setDone !== 'function') return;
+  var reset = t.closest('[data-at-care-reset]');
+  var step = reset ? null : t.closest('[data-at-care-step]');
+  if (!reset && !step) return;
+  var tripKey = host.getAttribute('data-at-care-plan') || 'current';
+  if (ev.preventDefault) ev.preventDefault();
+  try {
+    if (reset) GC.clearDone(tripKey);
+    else {
+      GC.setDone(tripKey, step.getAttribute('data-at-care-step') || '',
+        step.getAttribute('aria-pressed') !== 'true');
+    }
+  } catch (_) { return; /* a store that refused leaves the plan as it was */ }
+  try { host.innerHTML = atCareBodyHtml(atCarePlan(), tripKey); } catch (_) { /* repaint is best-effort */ }
+  // The wrap card states the same progress the dialog now shows.
+  try {
+    var canvas = _atCareCanvas || document.getElementById('at-wrap-hub')
+      || document.getElementById('td-active-trip') || document.body;
+    atHydrateWrapHub(canvas);
+  } catch (_) { /* the card keeps its last paint */ }
+}
+
+function atWireGearCareModal() {
+  if (typeof document === 'undefined') return;
+  var docs = [document];
+  try {
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window && window.parent.document) {
+      docs.push(window.parent.document);
+    }
+  } catch (_) { /* cross-origin parent — the local document still covers us */ }
+  for (var i = 0; i < docs.length; i++) {
+    var d = docs[i];
+    if (!d || d.__atCareWired || typeof d.addEventListener !== 'function') continue;
+    d.__atCareWired = true;
+    d.addEventListener('click', atHandleCareClick);
+  }
+}
+
+/** The aftercare dialog: this trip's steps, grouped by the item they are about,
+ *  and tickable. A tick is kept per trip by js/gear-care.mjs — closing the
+ *  dialog, or the app, does not untick the bag you already aired. */
 function atShowGearCareModal(canvas) {
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
   var items = atCarePlan();
-  var body = '<div class="at-dw-audit at-care-plan">' +
-    '<p class="at-dw-audit-note">' +
-      atFinishEsc(_atT('wrapHub.care.lead', 'What the kit you used needs before it goes back in the closet. Nothing here changes the trip’s record.')) +
-    '</p>';
-  if (!items.length) {
-    body += '<p class="at-dw-audit-empty">' +
-      atFinishEsc(_atT('wrapHub.care.empty', 'No gear on this trip needs special care — air it, check it, put it away.')) +
-    '</p></div>';
-  } else {
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i] || {};
-      var steps = Array.isArray(it.steps) ? it.steps : [];
-      var lis = '';
-      for (var s = 0; s < steps.length; s++) {
-        lis += '<li>' + atFinishEsc(_atT(steps[s].key, steps[s].text)) + '</li>';
-      }
-      body += '<section class="at-care-item">' +
-        '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
-          atFinishEsc(String(it.icon || '') + ' ' + _atT(it.titleKey, it.title)) +
-        '</span></p>' +
-        '<p class="at-dw-audit-note">' + atFinishEsc(_atT(it.whyKey, it.why)) + '</p>' +
-        (lis ? '<ol class="at-care-steps">' + lis + '</ol>' : '') +
-      '</section>';
-    }
-    body += '</div>';
-  }
+  var tripKey = atCareTripKey();
+  if (canvas) _atCareCanvas = canvas;
+  atWireGearCareModal();
   window.globalShowSharedModal({
     id: 'at-gear-care',
     icon: '\uD83E\uDDFC',
     title: _atT('wrapHub.care.title', 'Gear care after this trip'),
-    bodyHtml: body
+    bodyHtml: '<div class="at-dw-audit at-care-plan" data-at-care-plan="' + atFinishEsc(tripKey) + '">' +
+      atCareBodyHtml(items, tripKey) + '</div>'
   });
   // The card states the same number the dialog lists; re-hydrating here keeps
   // them in step when the record arrived after the hub painted.

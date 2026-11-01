@@ -7,7 +7,10 @@
  * advice is RIGHT ("does an overnight trip get the sleep system?", "does a
  * synthetic puffy get the down instructions?") are answered here.
  */
-import { plan, planForTrip, factsFromTrip, CARE_ORDER } from './gear-care.mjs';
+import {
+  plan, planForTrip, factsFromTrip, CARE_ORDER,
+  DONE_KEY, stepId, tripKeyOf, doneMap, setDone, clearDone, progressOf, itemProgress
+} from './gear-care.mjs';
 
 let pass = 0;
 const fails = [];
@@ -93,6 +96,79 @@ t('factsFromTrip ignores non-name fields in the gear list', () => {
 t('a 12-hour day trip is not overnight; a 2-day trip is', () => {
   ok(factsFromTrip({ draft: { durationDays: 0.5 } }).overnight === false, '12h day trip stays a day trip');
   ok(factsFromTrip({ draft: { durationDays: 2 } }).overnight === true, '2-day trip is overnight');
+});
+
+// ── PROGRESS: the ticks a reader leaves on the plan ──────────────────────
+//
+// The store is TripDialedStorage's (js/trip-dialed-storage.mjs), so a fake with
+// the same two verbs is enough to prove the CONTRACT: one document, keyed by
+// trip, bounded, and never the caller's object.
+function installFakeStorage() {
+  const data = new Map();
+  globalThis.window = {
+    TripDialedStorage: {
+      get: (k, fallback) => (data.has(k) ? JSON.parse(data.get(k)) : fallback),
+      set: (k, v) => { data.set(k, JSON.stringify(v)); },
+    },
+  };
+  return data;
+}
+
+const careItems = planForTrip({ draft: { durationDays: 2 }, gearNames: ['Down Sleeping Bag'] });
+
+t('a tick is filed per trip and comes back ticked', () => {
+  const data = installFakeStorage();
+  const key = tripKeyOf({ id: 'trip-a' });
+  eq(key, 'trip-a', 'the record id is the trip key');
+  eq(progressOf(careItems, key), { done: 0, total: careItems.reduce((n, i) => n + i.steps.length, 0), pct: 0 },
+    'an untouched plan starts at zero');
+  setDone(key, stepId(careItems[0].id, 0), true);
+  ok(doneMap(key)[stepId(careItems[0].id, 0)] === true, 'the step reads back ticked');
+  ok(progressOf(careItems, key).done === 1, 'and the progress counts it');
+  ok(doneMap('trip-b')[stepId(careItems[0].id, 0)] === undefined, 'another trip is untouched');
+  ok(data.has(DONE_KEY), 'the document is written under the module\u2019s own key');
+});
+
+t('unticking and resetting both leave the plan clean', () => {
+  installFakeStorage();
+  const key = 'trip-c';
+  setDone(key, stepId(careItems[0].id, 0), true);
+  setDone(key, stepId(careItems[0].id, 0), false);
+  eq(progressOf(careItems, key).done, 0, 'unticking removes the step');
+  setDone(key, stepId(careItems[0].id, 1), true);
+  clearDone(key);
+  eq(doneMap(key), {}, 'Reset forgets the trip\u2019s ticks');
+  eq(progressOf(careItems, key).done, 0, 'and the progress with it');
+});
+
+t('progress counts only steps THIS plan has', () => {
+  installFakeStorage();
+  const key = 'trip-d';
+  // A step id the plan no longer contains (the trip stopped being wet, say).
+  setDone(key, 'membrane:0', true);
+  const dry = planForTrip({ draft: {}, gearNames: ['Trail Boots'] });
+  eq(progressOf(dry, key).done, 0, 'a stale tick is not reported as progress');
+  eq(itemProgress(dry[0], doneMap(key)), { done: 0, total: dry[0].steps.length },
+    'nor counted inside an item');
+});
+
+t('a caller cannot mutate the store through doneMap', () => {
+  installFakeStorage();
+  const key = 'trip-e';
+  setDone(key, stepId(careItems[0].id, 0), true);
+  const copy = doneMap(key);
+  copy[stepId(careItems[0].id, 0)] = false;
+  ok(doneMap(key)[stepId(careItems[0].id, 0)] === true, 'the stored tick survives a mutated copy');
+});
+
+t('the document is bounded, and a trip key falls back to name + start date', () => {
+  const data = installFakeStorage();
+  for (let i = 0; i < 30; i++) setDone('trip-' + i, 'down:0', true);
+  const doc = JSON.parse(data.get(DONE_KEY));
+  ok(Object.keys(doc).length <= 24, 'at most the cap of trips is kept (got ' + Object.keys(doc).length + ')');
+  ok(!doc['trip-0'], 'the oldest trips fall off first');
+  eq(tripKeyOf({ name: 'Ridge', startDate: '2026-11-01' }), 'Ridge|2026-11-01', 'name + start date');
+  eq(tripKeyOf({}), 'current', 'no identity at all → current');
 });
 
 process.stdout.write('\n' + pass + ' passed, ' + fails.length + ' failed\n');
