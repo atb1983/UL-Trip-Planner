@@ -2135,7 +2135,13 @@
         + '<button type="button" class="btn-can btn-can--primary gc-empty-add"><span class="gc-empty-add-ico" aria-hidden="true">＋</span> ' + _t('panel.gearCloset.addNewItem', 'Add New Item').replace(/^➕\s*/, '') + '</button>'
         + '<div class="gc-empty-actions-row">'
         + '<button type="button" class="btn-can gc-ov-import">' + _t('panel.gearCloset.importData', '📥 Import Data') + '</button>'
-        + '<button type="button" class="btn-can gc-open-optimizer" title="' + _t('panel.gearCloset.optimizerTitle', 'Open the Gear Optimizer') + '">' + _t('panel.gearCloset.optimizer', '⚖️ Optimizer') + '</button>'
+        // EMPTY state offers the DEFAULTS, not the Optimizer (user request: "here
+        // instead of Optimizer we could show the load default recommended
+        // data"). An Optimizer over zero items has nothing to weigh, while the
+        // starter catalog is exactly what an empty closet is missing. The
+        // ⚖️ switch keeps its home in the hero above, where items exist and the
+        // comparison means something.
+        + '<button type="button" class="btn-can gc-empty-defaults" title="' + _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet') + '">' + _t('panel.gearCloset.loadDefaults', '🧰 Load defaults') + '</button>'
         + '</div>'
         + '</div></div>';
     }
@@ -2827,6 +2833,55 @@
     var emptyAddBtns = slotEl.querySelectorAll('.gc-empty-add');
     for (var ea = 0; ea < emptyAddBtns.length; ea++) {
       emptyAddBtns[ea].addEventListener('click', _triggerAddItem);
+    }
+    // Empty-state "Load defaults": seeds the canonical starter closet (one item
+    // per GearKit catalog row) through the SAME importer the Import dialog and
+    // the welcome flow use, so there is no second generator and no CSV fetch.
+    // `clearFirst: false` is the merge path: an empty closet has nothing to
+    // wipe, and a double press appends rather than replacing.
+    var emptyDefaultsBtn = slotEl.querySelector('.gc-empty-defaults');
+    if (emptyDefaultsBtn) {
+      emptyDefaultsBtn.addEventListener('click', function () {
+        if (emptyDefaultsBtn.disabled) return;
+        var runImport = (typeof window !== 'undefined' && typeof window.globalImportDefaultGear === 'function')
+          ? window.globalImportDefaultGear : null;
+        if (!runImport) {
+          // A control that does nothing is worse than none: say why.
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('panel.gearCloset.loadDefaultsUnavailable',
+              'Default data is unavailable right now. Reload and try again.'), 'warning');
+          }
+          return;
+        }
+        emptyDefaultsBtn.disabled = true;
+        var pending;
+        try { pending = runImport({ clearFirst: false }); }
+        catch (_) { emptyDefaultsBtn.disabled = false; return; }
+        Promise.resolve(pending).then(function (count) {
+          var n = Number(count) || 0;
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('panel.gearCloset.loadDefaultsDone', '✅ {n} default items loaded')
+              .replace('{n}', String(n)), 'success');
+          }
+          // ONE repaint, through the panel's own seams in order of preference:
+          // its refresh (the same one a props change calls), then the inspector
+          // remount, then the legacy soft refresh. The list must show the rows it
+          // was just handed; leaving the empty state up would read as a failure.
+          try {
+            if (typeof refresh === 'function') { refresh(slotEl, {}); return; }
+          } catch (_) { /* fall through to the remount */ }
+          var insp = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+          if (insp && typeof insp.mountPanel === 'function') {
+            try { insp.mountPanel('gear-closet', {}, { fullscreen: true }); return; } catch (_) {}
+          }
+          if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+            try { window.globalSoftRefreshAllGearManager(); } catch (_) {}
+          }
+        }).catch(function () {
+          // The importer owns its own failure toast; only the control resets.
+          emptyDefaultsBtn.disabled = false;
+        });
+      });
     }
     // ── ＋ on group headers: pre-fill the Add dialog with the group ──
     // (category + subcategory when grouping by subcategory — user request).
