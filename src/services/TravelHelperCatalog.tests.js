@@ -181,6 +181,30 @@ function tipsCtx(opts) {
     const fromString = adviceCtx({ draft: Object.assign({}, noDog, { dogComing: 'true' }), phase: 'active' });
     t.assert(fromString.ctx.dogComing === true, 'the string form the RPC echoes back still counts');
 
+    // THE PACK IS EVIDENCE (user report: "the trip has an active pet, but here it
+    // is still not showing the triage for pets"). No flag anywhere, but the pack
+    // carries the pet's own kit: the Companion category is the taxonomy's word
+    // for exactly that, and the name fallback catches a hand-added row.
+    const fromPack = adviceCtx({
+      draft: Object.assign({}, noDog, {
+        totalList: [{ name: 'Dog Collapsible Bowl', category: 'Companion \uD83D\uDC15', weight: 35 }]
+      }),
+      phase: 'active'
+    });
+    t.assert(fromPack.ctx.dogComing === true,
+      'a pack carrying the pet\u2019s own gear is a pet on the trip (the flag is not the only evidence)');
+    const fromNamed = adviceCtx({
+      draft: Object.assign({}, noDog, { totalList: [{ name: 'Dog Fleece Jacket', category: 'Other' }] }),
+      phase: 'active'
+    });
+    t.assert(fromNamed.ctx.dogComing === true,
+      'and a row named as the dog\u2019s counts even with a sloppy category');
+    const humanPack = adviceCtx({
+      draft: Object.assign({}, noDog, { totalList: [{ name: 'Down Quilt', category: 'Sleep' }] }),
+      phase: 'active'
+    });
+    t.assert(humanPack.ctx.dogComing === false, 'a human-only pack is still NO pet');
+
     const none = adviceCtx({ draft: noDog, phase: 'active' });
     t.assert(none.ctx.dogComing === false,
       'no flag anywhere is still NO dog \u2014 the hiding stays data-driven, not defaulted on');
