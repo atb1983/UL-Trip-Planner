@@ -1708,6 +1708,101 @@ async function runTests() {
       '…and neither store was damaged by the failed write');
   });
 
+  await tester.group('the archived Edit control opens the day editor, and its SUBMIT writes both stores', (t) => {
+    // The group above proves the save seam; this one proves the journey reaches
+    // it. The Edit control has to hand the RECORD to the editor (`_archiveEntry`),
+    // the editor has to seed from that record's day, and the form's submit has to
+    // route to the archived save instead of the live journal state — three
+    // wiring steps that a save-only test would leave unmeasured.
+    const FORM_NOTES = 'Summit day, corrected through the form';
+    const archived = {
+      timestamp: 1762000100000,
+      tripName: 'Sierra Loop',
+      days: { D0: { notes: 'Summit day' }, D1: { notes: 'Rain all afternoon' } },
+      stats: { km: 9 },
+      score: 88,
+    };
+    const older = { timestamp: 1761000000000, tripName: 'Old Ridge', days: { D0: { notes: 'First trip' } } };
+    const store = {
+      mission_history_logs: JSON.stringify([archived, older]),
+      trip_dialed_pastLogs_cache: JSON.stringify([archived, older]),
+      td_active_trip_journal: JSON.stringify({ days: { D0: { notes: 'next trip' } } }),
+    };
+    const toasts = [];
+    const sb = buildSandbox({
+      localStorage: store,
+      globals: { globalShowToast: function (msg) { toasts.push(String(msg)); } },
+    });
+    // `new FormData(form)` is the editor's ONE read of the form, so the browser's
+    // side of the contract is the only thing stubbed here: what the user typed.
+    sb.FormData = function (form) {
+      void form;
+      return {
+        get: function (name) {
+          if (name === 'notes') return FORM_NOTES;
+          if (name === 'mood') return 'Great';
+          return '';
+        },
+      };
+    };
+    const atSrc = fs.readFileSync(path.join(__dirname, '..', 'ActiveTripView.mjs'), 'utf8');
+    const seamSrc = (/function atUpdateArchivedTrip\(next, prev\)[\s\S]*?\n}/.exec(atSrc) || [''])[0];
+    vm.runInContext(seamSrc, sb);
+    sb.window.atUpdateArchivedTrip = sb.atUpdateArchivedTrip;
+    vm.runInContext(stripEsm(mjsSrc), sb);
+
+    // The slot answers the two queries this journey uses: the Edit control it
+    // wires, and the form its submit handler is bound to. Everything else is the
+    // harness's empty answer, exactly like a surface nobody clicks.
+    const editWired = { click: null };
+    const slot = buildMockSlot();
+    slot.querySelectorAll = function (sel) {
+      if (typeof sel === 'string' && sel.indexOf('[data-jfs-action="edit"') !== -1) {
+        return [{ addEventListener: function (type, fn) { if (type === 'click') editWired.click = fn; } }];
+      }
+      return [];
+    };
+    // `tab: 'journal'` because the per-day sections (the Day Notes card among
+    // them) are the JOURNAL tab's body — the historical surface defaults to
+    // Briefing, and the repaint has to stay where the edit was made.
+    const props = { mode: 'summary', readOnly: true, trip: archived, activeDay: 'D1', tab: 'journal' };
+    sb.window.mountJournalFull(slot, props);
+    t.assert(typeof editWired.click === 'function', 'the archived summary wires an Edit control');
+
+    // ── Edit → the day editor, seeded from the record ──
+    editWired.click();
+    t.assert(slot._innerHTML.indexOf('jfs-edit-mode') !== -1
+      && slot._innerHTML.indexOf('name="notes"') !== -1,
+      'the Edit control opens the day editor');
+    t.assert(slot._innerHTML.indexOf('Rain all afternoon') !== -1,
+      'and the editor is seeded from the ARCHIVED day it is about to write');
+    const submit = slot._listeners && slot._listeners['#jfe-form:submit'];
+    t.assert(typeof submit === 'function', 'the editor form is wired for submit');
+
+    // ── Submit → both stores, in place ──
+    submit({ preventDefault: function () {} });
+    const legacy = JSON.parse(store.mission_history_logs);
+    const cache = JSON.parse(store.trip_dialed_pastLogs_cache);
+    t.assert(legacy[0].days.D1.notes === FORM_NOTES && cache[0].days.D1.notes === FORM_NOTES,
+      'the submitted day lands in BOTH stores (got ' + JSON.stringify(legacy[0].days.D1)
+        + ' / ' + JSON.stringify(cache[0].days.D1) + ')');
+    t.assert(legacy[0].days.D0.notes === 'Summit day' && cache[0].days.D0.notes === 'Summit day',
+      'the day the user was not editing is untouched');
+    t.assert(legacy.length === 2 && cache.length === 2
+      && legacy[0].timestamp === archived.timestamp && legacy[1].tripName === 'Old Ridge',
+      'the record is replaced in place and the older trip is left alone');
+    t.assert(JSON.parse(store.td_active_trip_journal).days.D0.notes === 'next trip',
+      'the LIVE journal is never written by the form either');
+    t.assert(toasts.join(' ').indexOf('Could not save') === -1,
+      'a save that landed is not reported as a failure (got ' + JSON.stringify(toasts) + ')');
+
+    // ── …and the summary repaints from what was written ──
+    t.assert(slot._innerHTML.indexOf('jfs-edit-mode') === -1,
+      'the editor closes back to the summary');
+    t.assert(slot._innerHTML.indexOf(FORM_NOTES) !== -1,
+      'and the repainted summary reads the CORRECTED record, not the copy it opened with');
+  });
+
   await tester.group('canvas summary mount (props.summary): no drawer chrome, no Logged badge, honest day count', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb);
