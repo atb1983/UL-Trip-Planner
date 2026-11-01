@@ -3940,6 +3940,17 @@ function _jfPackMission(state, trip) {
 // renderer as that plugin's own export (PrintExport), so every plugin has a
 // single source of truth for its PDF. Used by the SUMMARY export button;
 // the journal editor/companion keep their journal-only export (_jfExportJournalPdf).
+/** Did the exported trip get rained on? Only the trip's own recorded weather
+ *  fields decide; a shell in the pack list already asks for membrane care, so a
+ *  miss here costs one step, never a wrong one. */
+function _jfTripWasWet(trip) {
+  var t = trip || {};
+  if (t.rain === true || t.wet === true) return true;
+  var pct = Number(t.rainPercent);
+  if (isFinite(pct) && pct >= 40) return true;
+  return /rain|shower|storm|downpour|lluvia|tormenta/.test(String(t.weather || t.forecast || '').toLowerCase());
+}
+
 function _jfExportTripPackPdf(state, trip) {
   var payload = _jfJournalPdfPayload(state, trip);
   if (typeof window !== 'undefined' && window.PrintExport) {
@@ -3988,7 +3999,26 @@ function _jfExportTripPackPdf(state, trip) {
            own plugin owns the answer (`hydrationNutrition`), the same way the
            gear page is gated on the gear pack it describes. */
         var hydrationPayload = _enabled('hydrationNutrition') ? _jfHydrationPayload(trip) : null;
-        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload });
+        /* WHAT THE KIT NEEDS WHEN YOU GET HOME. The rules are NOT here: they
+           live in js/gear-care.mjs (`window.GearCare`), the same module the
+           wrap hub's Gear care card reads — so a printed plan and the screen
+           cannot disagree about whether a wet trip needs membrane care. This
+           hands over the facts the export already has: the trip, the pack's Own
+           names and whether that trip was wet. Gated on the gearManager plugin
+           like the gear page it follows: with the pack off there is no kit list
+           to care for. */
+        var carePayload = null;
+        if (gearPayload) {
+          var careNames = [];
+          try {
+            for (var cgi = 0; cgi < gear.length; cgi++) {
+              var cgRow = gear[cgi];
+              if (cgRow && cgRow.name) careNames.push(String(cgRow.name));
+            }
+          } catch (_) { careNames = []; }
+          carePayload = { draft: trip || mission || {}, gearNames: careNames, wet: _jfTripWasWet(trip || mission) };
+        }
+        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload });
       }
       if (!opened && typeof window.PrintExport.openJournalPdf === 'function') {
         opened = window.PrintExport.openJournalPdf(payload);

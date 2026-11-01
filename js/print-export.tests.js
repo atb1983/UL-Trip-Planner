@@ -41,6 +41,10 @@ function loadPrintExport(overrides) {
      `loadMap: true` resolves a payload through it, so a test of that path needs
      to stand the bridge up the way the widget does. */
   if (overrides.gearLoadMap) win.GearLoadMap = overrides.gearLoadMap;
+  /* The care rules (`js/gear-care.mjs` publishes window.GearCare). A test of the
+     care PAGE stands that bridge up with a stub plan; the rules themselves are
+     covered by `js/gear-care.tests.js`. */
+  if (overrides.gearCare) win.GearCare = overrides.gearCare;
   vm.createContext(sb);
   vm.runInContext(src, sb);
   return win.PrintExport;
@@ -519,6 +523,57 @@ group('openTripPackPdf: the Hydration & Nutrition page', (t) => {
   });
   assert(t, empty.indexOf('Hydration &amp; Nutrition') === -1, 'a zero/warning scenario prints no page');
   assert(t, empty.indexOf('Hydration &amp; Nutrition') === -1, 'and neither does a missing payload');
+});
+
+// ── The Gear care page (js/gear-care.mjs) ───────────────────────────────
+// User request: the aftercare steps travel with the trip. The RULES are the
+// module's (js/gear-care.tests.js owns them); this suite owns the DOCUMENT
+// side — that the plan becomes a page, that steps read as an ordered list, that
+// text is escaped, and that a trip needing no care prints NO heading.
+group('openTripPackPdf: the Gear care page', (t) => {
+  const gearCare = {
+    factsFromTrip: function (input) { return { overnight: true, wet: !!(input && input.wet) }; },
+    plan: function () {
+      return [
+        {
+          id: 'down', icon: '🧶', titleKey: 'care.down.title', title: 'Down bag or jacket',
+          whyKey: 'care.down.why', why: 'Down loses loft if stored damp.',
+          steps: [{ key: 'care.down.s1', text: 'Air it fully before it goes back in the closet.' }],
+        },
+        {
+          id: 'membrane', icon: '🧥', titleKey: 'care.membrane.title', title: 'Waterproof layer',
+          whyKey: 'care.membrane.why', why: 'Pores clog with detergent.',
+          steps: [{ key: 'care.membrane.s1', text: 'Rinse with <b>cool</b> water.' }],
+        },
+      ];
+    },
+  };
+
+  const page = loadPrintExport({ units: UnitsMetric, gearCare }).buildCarePageHtml({ draft: {}, gearNames: [], wet: true });
+  assert(t, page.indexOf('Down bag or jacket') > -1 && page.indexOf('Waterproof layer') > -1,
+    'every care item the plan returns is printed');
+  assert(t, page.indexOf('Down loses loft if stored damp.') > -1, 'and the one-line WHY is printed beside it');
+  assert(t, page.indexOf('<ol class="care-steps">') > -1,
+    'steps are an ORDERED list — the sequence is the instruction (air → wash → store)');
+  assert(t, page.indexOf('Air it fully before it goes back in the closet.') > -1, 'with the step text');
+  assert(t, page.indexOf('&lt;b&gt;cool&lt;/b&gt;') > -1 && page.indexOf('<b>cool</b>') === -1,
+    'step text is escaped at the output boundary');
+
+  // The composed document: the section is titled and present.
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  loadPrintExport({ units: UnitsMetric, open, gearCare })
+    .openTripPackPdf(liveMission, { care: { draft: {}, gearNames: [], wet: true } });
+  assert(t, written.indexOf('>Gear Care<') > -1, 'the composed trip pack carries a Gear Care page');
+  assert(t, written.indexOf('care-steps') > -1, '…with its steps, not just a heading');
+
+  // A trip that needs nothing prints nothing (no heading over an empty list).
+  const emptyCare = { factsFromTrip: function () { return {}; }, plan: function () { return []; } };
+  assert(t, loadPrintExport({ units: UnitsMetric, gearCare: emptyCare }).buildCarePageHtml({ draft: {}, gearNames: [] }) === '',
+    'a plan with no items renders no page at all');
+  assert(t, loadPrintExport({ units: UnitsMetric }).buildCarePageHtml({ draft: {}, gearNames: [] }) === '',
+    'and no care bridge (the module not loaded) is also no page');
 });
 
 // ── The Pack Load Map page: one payload, three documents (2026-10) ────────

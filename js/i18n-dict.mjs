@@ -7352,6 +7352,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.care.title': 'Gear care after this trip',
     'wrapHub.care.lead': 'What the kit you used needs before it goes back in the closet. Nothing here changes the trip’s record.',
     'wrapHub.care.empty': 'No gear on this trip needs special care — air it, check it, put it away.',
+    // …and the PDF page that carries the same steps with the trip.
+    'print.pack.care': 'Gear Care',
+    'print.care.lead': 'What the kit you used needs before it goes back in the closet.',
     'care.down.title': 'Down bag or jacket',
     'care.down.why': 'Down loses loft for good if it is stored damp or compressed.',
     'care.down.s1': 'Air it fully before it goes back in the closet — a compressed, damp bag is where mildew starts.',
@@ -15283,6 +15286,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.care.title': 'Cuidado del equipo tras este viaje',
     'wrapHub.care.lead': 'Lo que necesita el material que has usado antes de volver al armario. Nada de esto cambia el registro del viaje.',
     'wrapHub.care.empty': 'Ningún equipo de este viaje necesita cuidados especiales: airealo, revísalo y guárdalo.',
+    'print.pack.care': 'Cuidado del equipo',
+    'print.care.lead': 'Lo que necesita el material que has usado antes de volver al armario.',
     'care.down.title': 'Saco o chaqueta de plumón',
     'care.down.why': 'El plumón pierde volumen para siempre si se guarda húmedo o comprimido.',
     'care.down.s1': 'Aírearlo del todo antes de guardarlo: un saco húmedo y comprimido es donde empieza el moho.',
