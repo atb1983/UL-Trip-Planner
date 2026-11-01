@@ -17562,7 +17562,10 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // the plugin cards hide. The sandbox has no AchievementRepository (zero
   // milestones earned) and no hnpConsumptionStore (nothing logged), so only
   // Export counts as done → 1 / 3 (progress maps 1:1 to ✓ badges).
-  tester.assertEq(binds['at-wrap-progress-text'], '1 / 3 tasks done',
+  // Six cards now: Hydration & Nutrition, Gear & Audit, Trail Journal, Gear
+  // care, Milestones and Share & Export. Care is core (always shown, like HNP
+  // and Export), so every total below it moved by one.
+  tester.assertEq(binds['at-wrap-progress-text'], '1 / 4 tasks done',
     'progress counts only DONE cards (got "' + binds['at-wrap-progress-text'] + '")');
   tester.assertEq(binds['at-wrap-badge-count'], 'No milestones yet',
     'milestones card says when nothing is earned yet (got "' + binds['at-wrap-badge-count'] + '")');
@@ -17603,7 +17606,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // should do when the user clicks on Audit Gear"), journal shows "✍️ Notes"
   // until an entry exists and the core HNP card has nothing logged in the
   // sandbox → 1 / 4.
-  tester.assertEq(achBinds['at-wrap-progress-text'], '1 / 4 tasks done',
+  tester.assertEq(achBinds['at-wrap-progress-text'], '1 / 5 tasks done',
     'achievements off → Milestones dropped from the total; done counts the visible cards (got "' + achBinds['at-wrap-progress-text'] + '")');
 
   // ── The Gear & Audit card reads the DEAD WEIGHT, not a dead function ─────
@@ -17659,7 +17662,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   // The progress bar counted this card as READY while dwCount was pinned at 0 —
   // which is why the defect hid behind a full-looking checklist. Only Export is
   // done here (no journal entry, no milestones earned).
-  tester.assertEq(dwBinds['at-wrap-progress-text'], '1 / 5 tasks done',
+  tester.assertEq(dwBinds['at-wrap-progress-text'], '1 / 6 tasks done',
     'an outstanding gear audit is NOT counted as ready (got "' + dwBinds['at-wrap-progress-text'] + '")');
 
   // Tapping the card IS the review (the hub's own wiring sets this flag), and
@@ -17673,7 +17676,7 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
     'and only then takes the emerald tone');
   tester.assertEq(dwCards.gear.className, 'at-wrap-card status-done',
     'and the card is done once it has been reviewed');
-  tester.assertEq(dwBinds['at-wrap-progress-text'], '2 / 5 tasks done',
+  tester.assertEq(dwBinds['at-wrap-progress-text'], '2 / 6 tasks done',
     'reviewing the audit hands its progress slot back (got "' + dwBinds['at-wrap-progress-text'] + '")');
 
   // A clean trail with NO flags still owes the review (user report: "we are

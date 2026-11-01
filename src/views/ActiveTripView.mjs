@@ -1485,6 +1485,33 @@ var AT_HERO_TEMPLATE = `
         </div>
       </button>
 
+      <!-- 2b. Gear care (user request): what the kit you USED needs when you get
+           home — down loft, membrane re-proof, boots, the tent, a companion's
+           ticks, a bike's drivetrain. Built from THIS trip's own facts
+           (js/gear-care.mjs), never from a generic article, and it writes
+           nothing: care happens after the record was closed. -->
+      <button type="button" class="at-wrap-card status-care" id="at-wrap-card-care" data-at-wrap-action="care" aria-label="Open the gear care plan">
+        <div class="at-wrap-card-top">
+          <div class="at-wrap-card-title-group">
+            <span class="at-wrap-card-icon" aria-hidden="true">\uD83E\uDDFC</span>
+            <div class="at-wrap-card-titles">
+              <span class="at-wrap-card-name" data-i18n="wrapHub.care.name">Gear care</span>
+              <span class="at-wrap-card-sub" data-i18n="wrapHub.care.sub">Wash, dry &amp; maintain</span>
+            </div>
+          </div>
+          <span class="at-wrap-card-badge blue" id="at-wrap-badge-care" data-i18n="wrapHub.care.badge">\uD83E\uDDFC Aftercare</span>
+        </div>
+        <div class="at-wrap-card-body">
+          <div class="at-wrap-card-pill">
+            <span data-i18n="wrapHub.care.pillLabel">Steps:</span>
+            <strong data-bind="at-wrap-care-count" data-i18n="wrapHub.care.count">{n} care steps</strong>
+          </div>
+        </div>
+        <div class="at-wrap-card-footer">
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.care.cta">Open care plan \u2192</span>
+        </div>
+      </button>
+
       <!-- 3. Milestones & Badges -->
       <button type="button" class="at-wrap-card status-milestones" id="at-wrap-card-badges" data-at-wrap-action="badges" aria-label="View Milestones and Badges">
         <div class="at-wrap-card-top">
@@ -9848,7 +9875,9 @@ function atHydrateWrapHub(canvas) {
   var journalOn = atIsPluginEnabled('journal');
   var achievementsOn = atIsPluginEnabled('achievements');
   var readyCount = 0;
-  var totalCount = 5;
+  // Six cards now: Hydration & Nutrition, Gear & Audit, Trail Journal, Gear
+  // care, Milestones, Share & Export.
+  var totalCount = 6;
 
   // Plugin-gated cards (user request): with the owning plugin disabled the
   // wrap card must not link to a surface its plugin doesn't provide — hide
@@ -9886,6 +9915,23 @@ function atHydrateWrapHub(canvas) {
   // HNP card is core — always shown (same rule as Share & Export).
   var cardHnp = wrapHub.querySelector('#at-wrap-card-hnp');
   if (cardHnp) cardHnp.classList.remove('at-wrap-card-hidden');
+
+  // GEAR CARE is core too, and it states HOW MANY steps this trip's kit needs:
+  // "care plan" over a trip with nothing to do is a door to an empty room, so
+  // the count is what earns the card its place (and it comes from the same
+  // `atCarePlan()` the dialog renders, so the two can never disagree).
+  var cardCare = wrapHub.querySelector('#at-wrap-card-care');
+  if (cardCare) {
+    cardCare.classList.remove('at-wrap-card-hidden');
+    var careN = 0;
+    try { careN = atCarePlan().length; } catch (_) { careN = 0; }
+    var careCountEl = wrapHub.querySelector('[data-bind="at-wrap-care-count"]');
+    if (careCountEl) {
+      careCountEl.textContent = careN === 1
+        ? _atT('wrapHub.care.oneStep', '1 care step')
+        : _atT('wrapHub.care.count', '{n} care steps', { n: careN });
+    }
+  }
 
   // THE TRIP'S OWN RECORD, one lookup for the three cards that describe it
   // (user report: after finishing, the wrap hub said "No items yet" / "No trail
@@ -10415,6 +10461,12 @@ function atWireWrapHub(canvas) {
 
   // HNP card → open the Hydration & Nutrition panel (same surface the
   // dashboard and Active Trip use for per-day consumption tracking).
+  // Gear care card → the aftercare plan for the trip that just ended. No
+  // "reviewed" flag: care is advice, not a task the record has to admit to.
+  wireAction('#at-wrap-card-care', function () {
+    try { atShowGearCareModal(canvas); } catch (_) {}
+  });
+
   wireAction('#at-wrap-card-hnp', function () {
     try {
       // The REGISTERED panel id (src/views/index-shell.html, fixtures/plugin-
@@ -17706,6 +17758,110 @@ function atOpenWrapExportDialog(actions) {
       })(btns[i]);
     }
   }
+  return true;
+}
+
+/* ── GEAR CARE (js/gear-care.mjs) ────────────────────────────────────────
+ *
+ * The rules live in that module (pure, tested); this view only answers the two
+ * questions it cannot: which gear names this trip recorded, and whether the
+ * trip was WET. Everything else — which materials need which care — is the
+ * module's, so the wrap card's count and the dialog's list are one answer.
+ *
+ * It writes nothing. Care happens at home, after the record was closed, and an
+ * aftercare step is not a correction to that record.
+ */
+function atCareGearNames() {
+  var names = [];
+  // THE RECORD FIRST: on a finished trip the live checklist belongs to the next
+  // trip, so the names that matter are the ones the archive kept.
+  try {
+    var rec = atReadLatestArchivedTrip();
+    var review = rec ? atArchivedTripReview(rec) : null;
+    if (review && Array.isArray(review.gear)) {
+      for (var i = 0; i < review.gear.length; i++) {
+        var g = review.gear[i];
+        if (g && g.name) names.push(String(g.name));
+      }
+    }
+  } catch (_) { /* no record yet — the live audit answers below */ }
+  if (names.length) return names;
+  try {
+    if (typeof atGetDeadWeightAuditItems === 'function') {
+      var items = atGetDeadWeightAuditItems() || [];
+      for (var j = 0; j < items.length; j++) {
+        if (items[j] && items[j].name) names.push(String(items[j].name));
+      }
+    }
+  } catch (_) { /* best-effort */ }
+  return names;
+}
+
+/** Did this trip get rained on? Read from the draft's own weather fields — a
+ *  shell in the pack list already asks for membrane care, so a miss here costs
+ *  one step, never a wrong one. */
+function atCareTripWasWet(draft) {
+  var d = draft || {};
+  if (d.rain === true || d.wet === true) return true;
+  var pct = Number(d.rainPercent);
+  if (isFinite(pct) && pct >= 40) return true;
+  var w = String(d.weather || d.forecast || '').toLowerCase();
+  return /rain|shower|storm|downpour|lluvia|tormenta/.test(w);
+}
+
+/** The plan for the trip this surface is about. Empty is a real answer. */
+function atCarePlan() {
+  var GC = (typeof window !== 'undefined') ? window.GearCare : null;
+  if (!GC || typeof GC.factsFromTrip !== 'function' || typeof GC.plan !== 'function') return [];
+  var draft = null;
+  try { draft = atReadTripDraft(); } catch (_) { draft = null; }
+  if (!draft) { try { draft = atResolveTripSummaryDraft(); } catch (_) { draft = null; } }
+  var facts;
+  try {
+    facts = GC.factsFromTrip({ draft: draft || {}, gearNames: atCareGearNames(), wet: atCareTripWasWet(draft) });
+  } catch (_) { return []; }
+  try { return GC.plan(facts) || []; } catch (_) { return []; }
+}
+
+/** The aftercare dialog: this trip's steps, grouped by the item they are about. */
+function atShowGearCareModal(canvas) {
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var items = atCarePlan();
+  var body = '<div class="at-dw-audit at-care-plan">' +
+    '<p class="at-dw-audit-note">' +
+      atFinishEsc(_atT('wrapHub.care.lead', 'What the kit you used needs before it goes back in the closet. Nothing here changes the trip’s record.')) +
+    '</p>';
+  if (!items.length) {
+    body += '<p class="at-dw-audit-empty">' +
+      atFinishEsc(_atT('wrapHub.care.empty', 'No gear on this trip needs special care — air it, check it, put it away.')) +
+    '</p></div>';
+  } else {
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {};
+      var steps = Array.isArray(it.steps) ? it.steps : [];
+      var lis = '';
+      for (var s = 0; s < steps.length; s++) {
+        lis += '<li>' + atFinishEsc(_atT(steps[s].key, steps[s].text)) + '</li>';
+      }
+      body += '<section class="at-care-item">' +
+        '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
+          atFinishEsc(String(it.icon || '') + ' ' + _atT(it.titleKey, it.title)) +
+        '</span></p>' +
+        '<p class="at-dw-audit-note">' + atFinishEsc(_atT(it.whyKey, it.why)) + '</p>' +
+        (lis ? '<ol class="at-care-steps">' + lis + '</ol>' : '') +
+      '</section>';
+    }
+    body += '</div>';
+  }
+  window.globalShowSharedModal({
+    id: 'at-gear-care',
+    icon: '\uD83E\uDDFC',
+    title: _atT('wrapHub.care.title', 'Gear care after this trip'),
+    bodyHtml: body
+  });
+  // The card states the same number the dialog lists; re-hydrating here keeps
+  // them in step when the record arrived after the hub painted.
+  try { if (canvas) atHydrateWrapHub(canvas); } catch (_) {}
   return true;
 }
 
