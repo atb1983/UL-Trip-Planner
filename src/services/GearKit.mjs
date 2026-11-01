@@ -3194,7 +3194,7 @@ var SUGGEST = {
     // that sweep exists).
     { name: 'Cycling Beanie',       icon: '🧢', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'] },
     { name: 'Cycling Buff',         icon: '🧣', layer: 'acc',    wt: '32 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['cycling'] },
-    { name: 'Camp Booties',         icon: '🧣', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
+    { name: 'Camp Booties',         icon: '🧦', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
     // Eye protection for high-UV days — offered only when the forecast STATES
     // a UV index at or above the engine's sun-protection threshold (see the
     // `sunOnly` gate in suggestFor). Filed under Accessories so it renders in
@@ -3288,8 +3288,8 @@ var SUGGEST = {
     { name: 'General Tent', icon: '⛺', layer: 'tent', wt: '1500 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['any'] },
     { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['range15_18'], act: ['any'] },
     { name: 'Bivy Sack',        icon: '🛏️', layer: 'bivy', wt: '310 g', temp: ['gt18'], act: ['any'] },
-    { name: 'Groundsheet',      icon: '🧶', layer: 'ground', wt: '120 g', temp: ['any'], act: ['any'] },
-    { name: 'Tent Footprint',   icon: '🪢', layer: 'ground', wt: '150 g', temp: ['any'], act: ['any'] },
+    { name: 'Groundsheet',      icon: '📐', layer: 'ground', wt: '120 g', temp: ['any'], act: ['any'] },
+    { name: 'Tent Footprint',   icon: '📐', layer: 'ground', wt: '150 g', temp: ['any'], act: ['any'] },
     { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
   ],
   'Backpack': [
@@ -3387,7 +3387,7 @@ var SUGGEST = {
   ],
   'Other': [
     { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] },
-    { name: 'Pack Liner',       icon: '🛍️', layer: 'Other', wt: '60 g', temp: ['any'], act: ['any'] }
+    { name: 'Pack Liner',       icon: '🧳', layer: 'Other', wt: '60 g', temp: ['any'], act: ['any'] }
   ]
 };
 

@@ -3888,7 +3888,18 @@ function _scanTripTemps(dayArr, draft) {
 
   // ── Item thumbnail mapping ──────────────────────────────────────────
 
+  // Order matters: `_thumb` returns the FIRST key contained in the lowercased
+  // name, so a compound name has to be claimed before the single word inside
+  // it can steal the glyph. The compound block below is therefore first —
+  // without it 'Trail Sandals' matched 'trail' (→ 🥾) and 'Pack Liner' matched
+  // 'pack' (→ 🎒), and both read as the wrong kind of object.
   var THUMBS = {
+    'trail sandal': '🩴', 'sandal': '🩴', 'flip flop': '🩴',
+    'trail pants': '👖', 'running short': '🩳', 'liner short': '🩳',
+    'rain shell': '🧥', 'wind shell': '🌬️', 'windshirt': '🌬️',
+    'liner sock': '🧦', 'camp bootie': '🧦', 'pack liner': '🧳',
+    'sleep mask': '🎧', 'ear plug': '🎧', 'earplug': '🎧',
+    'neck gaiter': '🧣', 'sun hat': '🧢', 'tent footprint': '📐',
     'sun hoody': '👕', 'shirt': '👕', 'base layer': '👕', 'merino': '👕',
     'puffy': '🧥', 'jacket': '🧥', 'insulated': '🧥', 'down': '🧥', 'fleece': '🧥',
     'shell': '🧥', 'rain': '🧥', 'hardshell': '🧥',
@@ -3907,6 +3918,23 @@ function _scanTripTemps(dayArr, draft) {
     'pack': '🎒', 'backpack': '🎒',
     'headlamp': '🔦', 'first aid': '🩹', 'knife': '🔪', 'trekking pole': '🥢',
     'pillow': '🛏️', 'sunglasses': '🕶️', 'battery': '🔋', 'food': '🍫',
+    // ── Leftovers: reached only by a name no key above claimed ─────────
+    // The pack keeps the whole closet's vocabulary here instead of letting a
+    // dozen categories collapse onto one fallback glyph, so an item typed by
+    // hand ('Toothbrush', 'Stakes', 'Leash') still reads as itself.
+    'tee': '👕', 'jersey': '🚴', 'tights': '👖', 'softshell': '🧥',
+    'trainer': '👟', 'runner': '👟', 'bootie': '🧦', 'clog': '🥾',
+    'gaiter': '🧣', 'balaclava': '🧣', 'visor': '🧢', 'cap': '🧢',
+    'compass': '🧭', 'map': '🗺️', 'gps': '🛰️', 'beacon': '📡',
+    'phone': '📱', 'camera': '📷', 'charger': '🔌', 'solar': '🔌', 'power bank': '🔋',
+    'sunscreen': '🧴', 'bottle': '🧴', 'flask': '🧴', 'soap': '🧼',
+    'towel': '🧻', 'toothbrush': '🪥', 'bug spray': '🧴', 'insect': '🦟',
+    'bowl': '🥣', 'spork': '🥄', 'mug': '☕', 'cup': '☕', 'lighter': '🔥',
+    'matches': '🔥', 'fuel': '⛽', 'gas': '⛽', 'canister': '⛽', 'filter': '💧',
+    'bladder': '💧', 'tape': '🩹', 'repair': '🩹', 'tool': '🧰',
+    'rope': '🪢', 'cord': '🪢', 'carabiner': '🔗', 'harness': '🪢', 'helmet': '⛑️',
+    'whistle': '📣', 'notebook': '📓', 'journal': '📓', 'pencil': '✏️',
+    'umbrella': '☂️', 'treat': '🦴', 'leash': '🦮', 'dog': '🐾',
   };
 
   function _thumb(item) {

@@ -2891,6 +2891,34 @@
             window.globalShowToast(_t('panel.gearCloset.loadDefaultsDone', '✅ {n} default items loaded')
               .replace('{n}', String(n)), 'success');
           }
+          // ── Drop the CACHED gear payload BEFORE repainting ─────────────
+          // (user report: "after I click on load defaults, no errors, but I
+          // don't see the gear closet items until I refresh the app").
+          // `getGearLibraryFull` is a cached read with a 3600s TTL
+          // (js/rpc-cache-policy.mjs, invalidation: 'gear-import'), and its
+          // policy owner is the IMPORT — which is exactly what just ran. The
+          // repaint below re-issues that read, so without this line it resolved
+          // from the pre-import copy (an empty closet), the panel painted the
+          // empty state again, and only a full reload — which resets AppCache —
+          // surfaced the rows the import had already written to the server and
+          // to local storage. The import itself was never failing: only the
+          // read that followed it was stale. Same seam the add/edit/delete paths
+          // use (see the AppCache.clear calls further down this file), plus the
+          // closet store's own refresh so a second reader cannot keep serving
+          // the pre-import list.
+          try {
+            if (typeof window.AppCache === 'object' && window.AppCache && typeof window.AppCache.clear === 'function') {
+              window.AppCache.clear('getGearLibraryFull');
+            }
+            if (window.parent && window.parent !== window && window.parent.AppCache
+              && typeof window.parent.AppCache.clear === 'function') {
+              window.parent.AppCache.clear('getGearLibraryFull');
+            }
+          } catch (_) { /* cache seam is best-effort */ }
+          try {
+            var closetStore = window.gearClosetStore;
+            if (closetStore && typeof closetStore.refresh === 'function') closetStore.refresh();
+          } catch (_) { /* store seam is best-effort */ }
           // ONE repaint, through the panel's own seams in order of preference:
           // its refresh (the same one a props change calls), then the inspector
           // remount, then the legacy soft refresh. The list must show the rows it
