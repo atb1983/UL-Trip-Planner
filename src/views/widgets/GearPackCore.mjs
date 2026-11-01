@@ -3664,52 +3664,120 @@ function _scanTripTemps(dayArr, draft) {
       // offered nothing to swap.
       if (rn && _packedKeyHas(packedNames, rn)) packedRows.push(r);
     }
-    var covers = function (pick) {
-      var cls = clsOf(pick);
-      if (!cls) return false;
-      for (var i = 0; i < packedRows.length; i++) {
-        if ((_layer(packedRows[i]).cls || '') === cls) return true;
-        try { if (_satisfiesLayer(packedRows[i], cls, rank, pick.cat)) return true; } catch (_) {}
-      }
-      return false;
+    var own = function (map, key) { return Object.prototype.hasOwnProperty.call(map, key); };
+    var nameOf = function (row) {
+      return row ? String(row.name || row.item || row._name || '') : '';
     };
-    // The slots this trade empties.
-    var vacated = {};
-    for (var dp = 0; dp < (droppedPicks || []).length; dp++) {
-      var dCls = clsOf(droppedPicks[dp]);
-      if (dCls) vacated[dCls] = true;
-    }
-    for (var pi = 0; pi < packedRows.length; pi++) {
-      var prow = packedRows[pi];
-      var pCls = (_layer(prow).cls || '');
-      if (!pCls || !vacated[pCls]) continue;
-      // A row an ADDED pick already answers is the one being kept, not dropped.
-      var kept = false;
-      for (var ap = 0; ap < (addedPicks || []).length; ap++) {
-        var apick = addedPicks[ap];
-        var aCls = clsOf(apick);
-        if (!aCls) continue;
-        if (aCls === pCls || (prow.name || prow.item || '') === apick.name) { kept = true; break; }
-        try { if (_satisfiesLayer(prow, aCls, rank, apick.cat)) { kept = true; break; } } catch (_) {}
+    // ── "Which packed row fills this slot?" ──────────────────────────────
+    // A slot is the engine's LAYER, and the pack's own classifier decides
+    // whether a row fills it — with the category guard `_satisfiesLayer`
+    // already applies. The raw class comparison this used to do had no guard,
+    // so a Clothing `static` (insulation) pick was "answered" by a Sleep DOWN
+    // QUILT that happens to classify as insulation: Ultralight trims the fleece
+    // layer and the card offered to drop the user's quilt (measured). `carry`
+    // and `phone` keep their documented exception — a backpack / phone answers
+    // its role wherever the user filed it.
+    var rowFillsSlot = function (row, cls, cat) {
+      if (!row || !cls) return false;
+      if ((_layer(row).cls || '') === cls) {
+        if (cat != null && cls !== 'carry' && cls !== 'phone') {
+          if (_catKey(cat) !== _catKey(_catOfItem(row))) return false;
+        }
+        return true;
       }
-      if (kept) continue;
-      out.dropped.push({
-        name: prow.name || prow.item || prow._name || '',
-        cat: _catOfItem(prow),
-        wt: gearRowWeight(prow),
-        // The catalog row whose slot this row fills — so the card can say
-        // "replaces <that>" instead of pretending the pack carried it.
-        replaces: (function () {
-          for (var dm = 0; dm < (droppedPicks || []).length; dm++) {
-            if (clsOf(droppedPicks[dm]) === pCls) return droppedPicks[dm].name;
-          }
-          return '';
-        }())
+      try { return _satisfiesLayer(row, cls, rank, cat); } catch (_) { return false; }
+    };
+    // ONE row answers a slot, and it is the HEAVIEST that does: the row a
+    // "lighter pack" wants gone. Dropping every row in the slot emptied a layer
+    // the user had packed twice (two shells → no shell), which is a bulk write
+    // destroying gear the trade never named.
+    var occupantOf = function (cls, cat) {
+      var best = null;
+      for (var oi = 0; oi < packedRows.length; oi++) {
+        if (!rowFillsSlot(packedRows[oi], cls, cat)) continue;
+        if (best && gearRowWeight(packedRows[oi]) <= gearRowWeight(best)) continue;
+        best = packedRows[oi];
+      }
+      return best;
+    };
+    // The slots the trade MOVES: one per layer it drops, one per layer it adds.
+    // A layer in BOTH lists is a REPLACEMENT, and that is the engine's headline
+    // trade — one pick in a layer for a lighter pick in the SAME layer (Rain
+    // Shell → Light Rain Shell, canister stove → cold soak). Reading "this pack
+    // already fills that layer" as "nothing to do" made that whole class of
+    // swap invisible: the press changed nothing, the card still said "Replace
+    // my checklist", and on a stove→soak trade it removed the stove and added
+    // nothing (user report: the adviser is not there yet, "especially the
+    // swapping elements").
+    var slotDrop = {};
+    var slotAdd = {};
+    var si, sCls;
+    for (si = 0; si < (droppedPicks || []).length; si++) {
+      sCls = clsOf(droppedPicks[si]);
+      if (sCls && !slotDrop[sCls]) slotDrop[sCls] = droppedPicks[si];
+    }
+    for (si = 0; si < (addedPicks || []).length; si++) {
+      sCls = clsOf(addedPicks[si]);
+      if (sCls && !slotAdd[sCls]) slotAdd[sCls] = addedPicks[si];
+    }
+    var slotKeys = [];
+    for (sCls in slotDrop) { if (own(slotDrop, sCls)) slotKeys.push(sCls); }
+    for (sCls in slotAdd) { if (own(slotAdd, sCls) && !slotDrop[sCls]) slotKeys.push(sCls); }
+    // A pick the pack's classifier cannot place in a slot is not paired — it is
+    // handled at the end, by name.
+    var placed = {};
+    for (si = 0; si < slotKeys.length; si++) {
+      var slot = slotKeys[si];
+      var outgoing = slotDrop[slot] || null;
+      var incoming = slotAdd[slot] || null;
+      var row = occupantOf(slot, (incoming || outgoing || {}).cat);
+      var rowName = nameOf(row);
+      var rowKey = rowName ? _normGearName(rowName) : '';
+      // The pack already carries the incoming pick under its own name: this
+      // slot IS what the mode would pack, so neither half of the pair is
+      // written — a swap that replaces a row with itself is churn.
+      if (rowKey && incoming && rowKey === _normGearName(incoming.name)) {
+        placed[rowKey] = true;
+        if (incoming.name) placed[_normGearName(incoming.name)] = true;
+        continue;
+      }
+      // An ADD-only slot the pack already answers needs nothing: the trade adds
+      // a layer Recommended never offered, and the user's own row covers it.
+      if (row && outgoing) {
+        out.dropped.push({
+          name: rowName,
+          cat: _catOfItem(row),
+          wt: gearRowWeight(row),
+          // The catalog row whose slot this row fills — so a surface can say
+          // "replaces <that>" instead of pretending the pack carried it.
+          replaces: outgoing ? String(outgoing.name || '') : '',
+          // …and the pick this slot moves TO, when the trade replaces rather than
+          // empties it. Read by the advice card's "swapped for <name>" note.
+          to: incoming ? String(incoming.name || '') : ''
+        });
+        if (rowKey) placed[rowKey] = true;
+      }
+      if (!incoming || !incoming.name) continue;
+      placed[_normGearName(incoming.name)] = true;
+      out.added.push({
+        name: incoming.name,
+        cat: incoming.cat,
+        // Grams, from the one parser — the catalog states weights as display
+        // strings ("150 g"), and the writer stores a NUMBER.
+        wt: _parseGrams(incoming.wt)
       });
     }
-    for (var ai = 0; ai < (addedPicks || []).length; ai++) {
-      if (covers(addedPicks[ai])) continue;
-      out.added.push({ name: addedPicks[ai].name, cat: addedPicks[ai].cat, wt: addedPicks[ai].wt });
+    for (si = 0; si < (addedPicks || []).length; si++) {
+      var loose = addedPicks[si] || {};
+      var looseKey = loose.name ? _normGearName(loose.name) : '';
+      if (!looseKey || placed[looseKey]) continue;
+      var carried = false;
+      for (var li = 0; li < packedRows.length; li++) {
+        if (_normGearName(nameOf(packedRows[li])) === looseKey) { carried = true; break; }
+      }
+      if (carried) { placed[looseKey] = true; continue; }
+      placed[looseKey] = true;
+      out.added.push({ name: loose.name, cat: loose.cat, wt: _parseGrams(loose.wt) });
     }
     return out;
   }
