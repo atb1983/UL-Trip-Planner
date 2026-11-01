@@ -561,6 +561,23 @@ function buildSwapOverlayMock() {
   return { overlay, tbody, applyBtn, searchInp };
 }
 
+/** Open the swap drawer for ONE pack row through the card's delegated click,
+ *  the way a user's ⇄ button does. */
+function gpOpenSwap(slot, name) {
+  slot._card.fire('click', {
+    target: { closest: (sel) => (sel === '[data-gp-swap]' ? { getAttribute: () => name } : null) },
+  });
+}
+
+/** The rendered candidate <tr> for one item name ('' when it is not listed). */
+function gpPickRow(html, name) {
+  const at = String(html).indexOf('data-gp-pick-name="' + name + '"');
+  if (at === -1) return '';
+  const start = String(html).lastIndexOf('<tr', at);
+  const end = String(html).indexOf('</tr>', at);
+  return String(html).slice(start === -1 ? 0 : start, end === -1 ? String(html).length : end);
+}
+
 function buildSandbox(opts) {
   opts = opts || {};
   const storage = opts.storage || {};
@@ -9618,6 +9635,126 @@ async function runTests() {
     card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-chip-packed]' ? chipPacked : null; } } });
     t.assert(tbody.innerHTML.indexOf('Rain Shell') === -1,
       'toggling the chip back OFF re-hides the packed item');
+  });
+
+  await tester.group('Gear Picker: candidates are the item\'s OWN category, never stray closet gear', (t) => {
+    // Audit fix: the any-category bucket was concatenated UNCONDITIONALLY, so a
+    // Clothing swap padded its six rows with a dog bowl and a first-aid kit
+    // whenever the category held fewer than six items — the "wrong or
+    // unrelated suggestions" the drawer was reported for. Unrelated gear is a
+    // LAST RESORT now: it appears only when the item's own category (and
+    // subcategory) offer nothing at all.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', weight: 280 },
+          { name: 'Dog Bowl', category: 'Companion', weight: 35 },
+          { name: 'First Aid Kit', category: 'Essentials', weight: 120 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    gpOpenSwap(slot, 'Puffy Jacket');
+    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1,
+      'the same-category alternative is offered');
+    t.assert(tbody.innerHTML.indexOf('Dog Bowl') === -1,
+      'a companion bowl is not offered as a Clothing swap');
+    t.assert(tbody.innerHTML.indexOf('First Aid Kit') === -1,
+      'Essentials gear is not offered as a Clothing swap');
+  });
+
+  await tester.group('Gear Picker: a category the closet lacks yields no alternatives, not filler', (t) => {
+    // The other half of the rule. The any-category bucket used to be the
+    // fallback here, which listed a dog bowl as a swap for a puffy jacket. An
+    // empty drawer is the honest state: the row's own add-to-closet / edit
+    // actions are the way forward, not gear from another category.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        // No Clothing in the closet at all — the category the source needs.
+        'td_gear_closet': JSON.stringify([
+          { name: 'Dog Bowl', category: 'Companion', weight: 35 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    gpOpenSwap(slot, 'Puffy Jacket');
+    // The honest answer, not a filler row: a companion bowl is not a Clothing
+    // alternative, and the same-category chip would have hidden it anyway.
+    t.assert(tbody.innerHTML.indexOf('Dog Bowl') === -1,
+      'unrelated gear is not offered as a stand-in when the category is empty');
+    t.assert((tbody.innerHTML.match(/data-gp-pick="1"/g) || []).length === 0,
+      'the drawer reports no alternatives instead of padding the list');
+  });
+
+  await tester.group('Gear Picker: display-string weights give a real delta and a real LIGHTEST', (t) => {
+    // Audit fix: weights were read with `Number()`, so "1.2 kg" / "90 g" became
+    // NaN — the delta printed ±0 g, LIGHTEST picked whichever row came first,
+    // and Replace persisted 0 g over the item's real weight. Grams now come
+    // from GearPackCore's `_parseGrams`, the pack's own reader.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Wool Sweater', category: 'Clothing', subcategory: 'Midlayer', weight: '1.2 kg' },
+          { name: 'Silk Liner', category: 'Clothing', subcategory: 'Midlayer', weight: '90 g' },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    gpOpenSwap(slot, 'Puffy Jacket');
+    const woolRow = gpPickRow(tbody.innerHTML, 'Wool Sweater');
+    const linerRow = gpPickRow(tbody.innerHTML, 'Silk Liner');
+    t.assert(woolRow !== '' && linerRow !== '', 'both string-weight candidates are listed');
+    t.assert(woolRow.indexOf('+750 g') !== -1,
+      '1.2 kg against a 450 g source reads as +750 g, not ±0 g');
+    t.assert(linerRow.indexOf('\u2212360 g') !== -1 || linerRow.indexOf('-360 g') !== -1,
+      '90 g against a 450 g source reads as 360 g saved');
+    t.assert(linerRow.indexOf('LIGHTEST') !== -1 && woolRow.indexOf('LIGHTEST') === -1,
+      'LIGHTEST lands on the 90 g liner, not on the first row');
+    t.assert(woolRow.indexOf('NaN') === -1 && linerRow.indexOf('NaN') === -1,
+      'no NaN leaks into a candidate row');
+  });
+
+  await tester.group('Gear Picker: one row per item when the closet spells it twice', (t) => {
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down Jacket', category: 'Clothing', weight: 280 },
+          { name: 'down jacket', category: 'Clothing', weight: 300 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    gpOpenSwap(slot, 'Puffy Jacket');
+    const rows = (tbody.innerHTML.match(/data-gp-pick="1"/g) || []).length;
+    t.assert(rows === 1, 'the two spellings of one item collapse to a single candidate row');
   });
 
   await tester.group('Gear Picker: swap dialog is a viewport modal (teleported to <body>)', (t) => {

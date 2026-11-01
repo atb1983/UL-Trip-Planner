@@ -58,7 +58,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _parseGrams, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -620,16 +620,20 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     } catch (_) { /* never let the highlight break the add */ }
   }
 
-  function _getSwapAlternatives(sourceItem, excludeNames, wxCtx) {
+  function _getSwapAlternatives(sourceItem, packRows, wxCtx) {
     var closet = _getAllClosetItems();
     var srcCat = ((sourceItem && sourceItem.category) || '').toLowerCase();
     var srcName = (sourceItem && sourceItem._name) || (sourceItem && sourceItem.name) || '';
     var srcSub = _subCaption(sourceItem) || ((sourceItem && sourceItem.subcategory) ? String(sourceItem.subcategory) : '');
     var srcSubLower = srcSub.toLowerCase().trim();
+    var srcGrams = _gpGrams(sourceItem && sourceItem.weight);
     // Best-for fit context — shared engine with the Gear Optimizer: when the
     // trip has real temperature context, alternatives whose rated conditions
-    // fit the trip's band × activity rank FIRST (stable sort) so the swap
-    // drawer recommends the SAME gear the optimizer shows at that row.
+    // fit the trip's band × activity rank FIRST inside their OWN bucket, so a
+    // same-subcategory candidate that is rated for the trip outranks one that
+    // is not. It never promotes a bucket: an unrelated item with a fit rating
+    // is still unrelated. (The sort used to run over the CONCATENATED list, so
+    // a fitting dog bowl could outrank a same-subcategory jacket.)
     var gk = _gk();
     var fitBand = null;
     var fitAct = null;
@@ -654,41 +658,57 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         for (var pk in _packedExcl) { if (_packedExcl[pk]) exclude[_normGearName(pk)] = true; }
       } catch (_) {}
     }
+    // The rows ALREADY in this pack (the caller's `filtered`). They are not
+    // hidden here — hiding them is the 🔎 Show already-packed chip's job, in
+    // `_gpVisibleList` — but an item the user already carries must never push a
+    // real alternative out of the six-row budget, so they rank LAST inside
+    // their bucket. The parameter used to be accepted and never read at all.
+    var carried = {};
+    for (var pi = 0; pi < (packRows || []).length; pi++) {
+      var pr = packRows[pi] || {};
+      var prName = pr._name || pr.name || pr.item || '';
+      if (prName) carried[_normGearName(prName)] = true;
+    }
     var sameSub = [];
     var sameCat = [];
     var anyCat = [];
+    var seen = {};
     for (var i = 0; i < closet.length; i++) {
       var c = closet[i];
       var cName = c.name || c.item || '';
-      if (!cName || _normGearName(cName) === _normGearName(srcName) || exclude[_normGearName(cName)]) continue;
+      var cKey = _normGearName(cName);
+      if (!cName || cKey === _normGearName(srcName) || exclude[cKey]) continue;
+      // ONE row per item: the closet can hold the same thing twice under a
+      // different spelling ('Down Jacket' / 'down jacket'), and two identical
+      // candidates in a six-row list is two rows of noise.
+      if (seen[cKey]) continue;
+      seen[cKey] = true;
       var cCat = (c.category || '').toLowerCase();
       var cSub = _subCaption(c) || (c.subcategory ? String(c.subcategory) : '');
       var cSubLower = cSub.toLowerCase().trim();
       var subMatch = srcSubLower && cSubLower && (srcSubLower.indexOf(cSubLower) >= 0 || cSubLower.indexOf(srcSubLower) >= 0);
-
-      var tempWarn = false;
-      if (wxCtx && (wxCtx.nightTemp || wxCtx.tempMin)) {
-        var nightT = parseFloat(wxCtx.nightTemp || wxCtx.tempMin);
-        if (!isNaN(nightT) && nightT <= 0) {
-          if (c.tempLimit != null && parseFloat(c.tempLimit) > nightT) tempWarn = true;
-          else if (c.name && /summer|liner|thin|mesh|lightweight/i.test(c.name) && nightT < -2) tempWarn = true;
-        }
-      }
+      var grams = _gpGrams(c.weight);
 
       var entry = {
         name: cName,
         category: c.category || (sourceItem ? sourceItem.category : 'Essentials'),
         subcategory: cSub,
-        weight: Number(c.weight || 0),
+        weight: grams,
         icon: _thumb(c),
-        delta: Number(c.weight || 0) - Number((sourceItem && sourceItem.weight) || 0),
-        tempWarn: tempWarn,
+        delta: grams - srcGrams,
+        // Cold warning: the SAME rule the row paints and the apply path reads
+        // (`_gpTempWarn` — GearKit band vs the trip low). The drawer used to
+        // carry its own heuristic here (tempLimit plus a /summer|liner|mesh/
+        // name guess), so the `data-gp-pick-tempwarn` attribute could disagree
+        // with the ⚠ pill on the very same row.
+        tempWarn: false,
         // Gear Picker parity: the temp column shows the item's rated band
         // (canonical GearKit vocabulary) or 'Any' when unrated.
         bestForTemp: c.bestForTemp != null ? c.bestForTemp : (c.temp || ''),
         brand: c.brand || ''
       };
       if (fitBand) entry._fit = gk.matchForBandActivity(c, fitBand, fitAct) ? 1 : 0;
+      entry.tempWarn = _gpTempWarn(entry);
       // Prefix match both ways: missing recommendations carry bare keys
       // ('Clothing') while closet items carry emoji-suffixed ones
       // ('Clothing 🧥') — exact equality stranded those swaps into the
@@ -699,13 +719,34 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       else if (catMatch) { sameCat.push(entry); }
       else { anyCat.push(entry); }
     }
-    var out = sameSub.concat(sameCat).concat(anyCat);
-    if (fitBand) {
-      // Stable sort: fit-first, then the original group order (sub → cat → any).
-      var fit = [], rest = [];
-      for (var fi = 0; fi < out.length; fi++) (out[fi]._fit ? fit : rest).push(out[fi]);
-      out = fit.concat(rest);
+    // Order INSIDE one bucket: fit first, then what the user does not already
+    // carry, then the rows already in the pack.
+    function _rank(bucket) {
+      var fit = [], rest = [], free = [], carriedRows = [];
+      for (var bi = 0; bi < bucket.length; bi++) (bucket[bi]._fit ? fit : rest).push(bucket[bi]);
+      var ordered = fit.concat(rest);
+      for (var oi = 0; oi < ordered.length; oi++) {
+        (carried[_normGearName(ordered[oi].name)] ? carriedRows : free).push(ordered[oi]);
+      }
+      return free.concat(carriedRows);
     }
+    // Tiers are never mixed: the item's OWN subcategory, then its category.
+    // Concatenating the any-category bucket unconditionally is what put a dog
+    // bowl and a first-aid kit in a Clothing swap (user report: the drawer
+    // offers "wrong or unrelated suggestions"), and the same-category chip
+    // would filter those rows out anyway — so they were six rows of budget
+    // spent on candidates the drawer then hid. A category the closet does not
+    // carry now yields an HONEST empty state instead of a list of things that
+    // are not alternatives at all.
+    //
+    // The one exception is a source with NO category to respect ('Clothing' vs
+    // a plan meal or any other row that arrives without one): there is nothing
+    // to match, so the whole closet is the candidate set — the same-category
+    // chip cannot filter it either, because it has no source category to
+    // compare against.
+    var out = srcCat
+      ? _rank(sameSub).concat(_rank(sameCat))
+      : _rank(anyCat);
     return out.slice(0, 6);
   }
 
@@ -876,10 +917,22 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return low < bandLow;
   }
 
+  // Grams for one candidate row. The closet and the CSV importer store weights
+  // as DISPLAY STRINGS ("450 g", "1.2 kg") as well as numbers, and
+  // `Number('450 g')` is NaN: the row printed a ±0 g delta, the LIGHTEST badge
+  // treated every string-weight item as 0 g, and Replace wrote
+  // `Number(...) || 0` into the checklist — so swapping to such an item
+  // REPLACED a real weight with 0 g. `_parseGrams` is GearPackCore's own reader,
+  // so the drawer counts grams the same way the pack does rather than keeping a
+  // second parser here (and returns 0, never NaN, for junk).
+  function _gpGrams(v) {
+    return _parseGrams(v);
+  }
+
   function _gpLightest(list) {
     if (!list || !list.length) return null;
     var li = list[0];
-    for (var i = 1; i < list.length; i++) if ((list[i].weight || 0) < (li.weight || 0)) li = list[i];
+    for (var i = 1; i < list.length; i++) if (_gpGrams(list[i].weight) < _gpGrams(li.weight)) li = list[i];
     return li;
   }
 
@@ -910,8 +963,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var va, vb;
       if (_gpSort === 'name') { va = String(a.name || '').toLowerCase(); vb = String(b.name || '').toLowerCase(); }
       else if (_gpSort === 'category') { va = String(a.category || ''); vb = String(b.category || ''); }
-      else if (_gpSort === 'delta') { va = Number(a.weight || 0) - _gpSourceWt; vb = Number(b.weight || 0) - _gpSourceWt; }
-      else { va = Number(a.weight || 0); vb = Number(b.weight || 0); }
+      else if (_gpSort === 'delta') { va = _gpGrams(a.weight) - _gpSourceWt; vb = _gpGrams(b.weight) - _gpSourceWt; }
+      else { va = _gpGrams(a.weight); vb = _gpGrams(b.weight); }
       if (va < vb) return _gpSortAsc ? -1 : 1;
       if (va > vb) return _gpSortAsc ? 1 : -1;
       return 0;
@@ -928,13 +981,13 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var selMeta = ov.querySelector('[data-gp-sel-meta]');
       if (selMeta) {
         var warn = _gpTempWarn(picked) ? ' <span class="gp-temp-warn" title="Not rated for the trip\u2019s low temp">\u26A0\uFE0F ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
-        selMeta.innerHTML = (picked.brand ? _esc(picked.brand) + ' \u00B7 ' : '') + _fmtWt(Number(picked.weight) || 0) + ' \u00B7 ' + _gpTempInfo(picked).label + warn;
+        selMeta.innerHTML = (picked.brand ? _esc(picked.brand) + ' \u00B7 ' : '') + _fmtWt(_gpGrams(picked.weight)) + ' \u00B7 ' + _gpTempInfo(picked).label + warn;
       }
       var selIco = ov.querySelector('[data-gp-sel-ico]');
       if (selIco) selIco.textContent = _thumb(picked);
       var selCard = ov.querySelector('[data-gp-sel-card]');
       if (selCard) selCard.className = 'gp-cc picked';
-      var d = Number(picked.weight || 0) - _gpSourceWt;
+      var d = _gpGrams(picked.weight) - _gpSourceWt;
       var cls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
       var badge = ov.querySelector('[data-gp-delta-badge]');
       if (badge) badge.className = 'gp-delta ' + cls;
@@ -961,7 +1014,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     var h = '';
     for (var ri = 0; ri < list.length; ri++) {
       var it = list[ri];
-      var d = Number(it.weight || 0) - _gpSourceWt;
+      var d = _gpGrams(it.weight) - _gpSourceWt;
       var dCls = d < 0 ? 'saved' : (d > 0 ? 'heavier' : 'neutral');
       var dArrow = d < 0 ? '\u25BC' : (d > 0 ? '\u25B2' : '\u2022');
       var tInfo = _gpTempInfo(it);
@@ -972,12 +1025,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (inPack) micros += '<span class="gp-micro packed">IN PACK</span>';
       if (it === lightest) micros += '<span class="gp-micro best">\uD83E\uDEB6 LIGHTEST</span>';
       var picked = !!( _gpPicked && _gpPicked.name === it.name);
-      h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + (Number(it.weight) || 0) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
+      h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
         '<td><div class="gp-cell-item"><span class="thumb">' + (it.icon || '\uD83D\uDCE6') + '</span>' +
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
         '<td class="gp-cell-cat">' + _esc(it.category || '') + (it.subcategory ? ' \u00B7 ' + _esc(it.subcategory) : '') + '</td>' +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
-        '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather">\uD83E\uDEB6</span>' : '') + _fmtWt(Number(it.weight) || 0) + '</td>' +
+        '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather">\uD83E\uDEB6</span>' : '') + _fmtWt(_gpGrams(it.weight)) + '</td>' +
         '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + (d < 0 ? '\u2212' : '+') + _gpDeltaLabel(d) + '</td>' +
       '</tr>';
     }
@@ -1236,11 +1289,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     _gpSort = 'weight';
     _gpSortAsc = true;
     _gpPicked = null;
-    _gpSourceWt = Number((item.weight != null ? item.weight : 0) || 0);
+    // Same grams reader as the candidates, so the ±delta is a real number even
+    // when the pack row's weight arrived as a display string.
+    _gpSourceWt = _gpGrams(item.weight);
     _gpSourceSub = _subCaption(item) || ((item && item.subcategory) ? String(item.subcategory) : '');
     _gpSourceCat = (item && item.category) || '';
-    _gpTripMin = (wxCtx && (wxCtx.nightTemp || wxCtx.tempLow) != null)
-      ? parseFloat(wxCtx.nightTemp || wxCtx.tempLow) : null;
+    // `tempMin` is the third spelling of the same fact (`nightTemp` /
+    // `tempLow` are the others), and the ⚠ pill is driven by this value — so all
+    // three resolve here rather than leaving the drawer cold-aware for two
+    // callers and blind for the third.
+    _gpTripMin = (wxCtx && (wxCtx.nightTemp || wxCtx.tempLow || wxCtx.tempMin) != null)
+      ? parseFloat(wxCtx.nightTemp || wxCtx.tempLow || wxCtx.tempMin) : null;
     try {
       var curVal = ov.querySelector('[data-gp-cur-val]');
       if (curVal) curVal.textContent = item._name || item.name || '';
