@@ -465,7 +465,6 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         catch (_) { finishedDraftDiscarded = false; }
       }
       var hasFormContent = !finishedDraftDiscarded && tdHasFormContent(tdGetState());
-      try { var _ps = tdGetState() || {}; console.error("[tdprobe]", String(finishedDraftDiscarded), String(hasFormContent), JSON.stringify({d:_ps.destination,tn:_ps.tripName,dur:_ps.durationDays,act:_ps.activity,o:_ps.origin,dist:_ps.distance,dests:_ps.destinations,len:_ps.destinations && _ps.destinations.length})); } catch (_) {}
       tdSetStartingPoint(canvasEl, hasFormContent,
         hasFormContent ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
 
