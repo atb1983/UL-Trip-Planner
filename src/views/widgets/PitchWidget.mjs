@@ -200,7 +200,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     }
 
     return '<div class="cc-modal-backdrop" id="cc-modal-backdrop">' +
-      '<div class="cc-modal" role="dialog" aria-label="' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '">' +
+      '<div class="cc-modal" role="dialog" aria-modal="true" aria-label="' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '">' +
         '<div class="cc-modal-head">' +
           '<span class="cc-modal-title">🏕️ ' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '</span>' +
           '<button type="button" class="cc-modal-close" id="cc-modal-close" aria-label="' + _esc(_t('common.close', 'Close')) + '">✕</button>' +
@@ -275,20 +275,23 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
             ccStyle.textContent = PITCH_CSS;
             ccHead.appendChild(ccStyle);
           }
+          // The layer is written INLINE on every open — not only when a
+          // measurement said the rule was missing. Inline beats the
+          // stylesheet, a wiped slot and any rebuild that dropped this rule, so
+          // the dialog is a viewport-sized layer the moment it mounts. Measuring
+          // first only helped the host whose rules HAD survived: the failing
+          // case was a rule that applied but lost the stacking order, and a
+          // position check cannot see that.
           var ccLayer = container.querySelector('#cc-modal-backdrop');
           if (ccLayer) {
-            var ccPos = '';
-            try { ccPos = window.getComputedStyle(ccLayer).position; } catch (_) { ccPos = ''; }
-            if (ccPos !== 'fixed') {
-              ccLayer.style.position = 'fixed';
-              ccLayer.style.inset = '0';
-              ccLayer.style.display = 'flex';
-              ccLayer.style.alignItems = 'center';
-              ccLayer.style.justifyContent = 'center';
-              ccLayer.style.zIndex = '100039';
-              ccLayer.style.background = 'rgba(0,0,0,0.6)';
-              ccLayer.style.padding = '16px';
-            }
+            ccLayer.style.position = 'fixed';
+            ccLayer.style.inset = '0';
+            ccLayer.style.display = 'flex';
+            ccLayer.style.alignItems = 'center';
+            ccLayer.style.justifyContent = 'center';
+            ccLayer.style.zIndex = '100039';
+            ccLayer.style.background = 'rgba(0,0,0,0.6)';
+            ccLayer.style.padding = '16px';
           }
         } catch (_) { /* the dialog still mounts — only its layer styling is at risk */ }
       }
@@ -307,6 +310,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var activeDay = 0;
 
     function close() {
+      // The document listener goes with the dialog. It used to be removed ONLY
+      // on Escape, so closing with ✕ or the backdrop left one behind and a
+      // dozen opens meant a dozen handlers on the same key.
+      try { document.removeEventListener('keydown', escHandler); } catch (_) { /* host without it */ }
       if (container.parentNode) container.parentNode.removeChild(container);
     }
 
@@ -375,12 +382,17 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
     renderDay(0);
 
-    document.addEventListener('keydown', function escHandler(ev) {
-      if (ev.key === 'Escape') {
-        document.removeEventListener('keydown', escHandler);
-        close();
-      }
-    });
+    var escHandler = function (ev) {
+      if (ev.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', escHandler);
+    // Keyboard entry: the dialog takes focus, the way a real dialog does. The
+    // close button is the first stop, because it exists in every state of the
+    // list (a day with no rows cannot swallow the focus ring).
+    try {
+      var ccFocus = container.querySelector('#cc-modal-close') || container.querySelector('.cc-row');
+      if (ccFocus && typeof ccFocus.focus === 'function') ccFocus.focus();
+    } catch (_) { /* a host without focus support still shows the dialog */ }
     } catch (err) {
       // Same contract as the full drawer's _openCampChecklist: a container
       // appended before the throw would strand a full-screen fixed backdrop

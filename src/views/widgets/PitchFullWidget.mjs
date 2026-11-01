@@ -271,6 +271,30 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       container.innerHTML = modalHtml;
       document.body.appendChild(container);
 
+      // The layer is written INLINE rather than left to PitchGuidePanel.css:
+      // that rule is inlined on some hosts and not others, and a dialog that
+      // mounts unstyled at the end of <body> sits behind the fixed shell — the
+      // recurring "this button shows nothing". Inline geometry cannot be lost.
+      // Styling is best-effort; the DIALOG is not. A host whose nodes carry
+      // no inline-style object (a unit harness) must still get the layer — a
+      // throw here would land in the catch below and remove the dialog it just
+      // appended, which is the failure this guard exists for.
+      try {
+        var ccLayer = container.querySelector('#cc-modal-backdrop');
+        if (ccLayer && ccLayer.style) {
+          ccLayer.style.position = 'fixed';
+          ccLayer.style.inset = '0';
+          ccLayer.style.display = 'flex';
+          ccLayer.style.alignItems = 'center';
+          ccLayer.style.justifyContent = 'center';
+          ccLayer.style.zIndex = '100039';
+          ccLayer.style.background = 'rgba(0,0,0,0.6)';
+          ccLayer.style.padding = '16px';
+        }
+        var ccDlg = container.querySelector('.cc-modal');
+        if (ccDlg && typeof ccDlg.setAttribute === 'function') ccDlg.setAttribute('aria-modal', 'true');
+      } catch (_) { /* the dialog still mounts; only its inline layer is at risk */ }
+
       var backdrop = container.querySelector('#cc-modal-backdrop');
       var closeBtn = container.querySelector('#cc-modal-close');
       var resetBtn = container.querySelector('#cc-reset');
@@ -279,6 +303,8 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       var activeDay = 0;
 
       function close() {
+        // The Escape handler leaves with the dialog, whichever way it closed.
+        try { document.removeEventListener('keydown', escHandler); } catch (_) { /* host without it */ }
         if (container.parentNode) container.parentNode.removeChild(container);
       }
 
@@ -347,12 +373,16 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
       renderDay(0);
 
-      document.addEventListener('keydown', function escHandler(ev) {
-        if (ev.key === 'Escape') {
-          document.removeEventListener('keydown', escHandler);
-          close();
-        }
-      });
+      var escHandler = function (ev) {
+        if (ev.key === 'Escape') close();
+      };
+      document.addEventListener('keydown', escHandler);
+      // Keyboard entry: focus lands in the dialog, as it does in every other
+      // sheet and modal the shell opens.
+      try {
+        var ccFocus = container.querySelector('#cc-modal-close') || container.querySelector('.cc-row');
+        if (ccFocus && typeof ccFocus.focus === 'function') ccFocus.focus();
+      } catch (_) { /* a host without focus support still shows the dialog */ }
     } catch (err) {
       // Never strand a half-built dialog. The backdrop is a full-screen fixed
       // overlay at the camp-modal band, so a container appended before the

@@ -580,14 +580,15 @@
     display: none;
   }
 
-  /* The panel-owned footer strip is the CONDENSED sheet's action bar (user
-     request: "show this in the condensed mode only"). In fullscreen the panel
-     renders its complete view, so a second action strip pinned to the bottom
-     would repeat the buttons the expanded surface already offers. Same rule
-     shape as the credit above — one condition, no per-panel list. */
-  .rail-sheet-wrapper.fullscreen .rail-sheet-foot {
-    display: none;
-  }
+  /* NO fullscreen rule for .rail-sheet-foot. It used to be hidden here ("the
+     panel renders its complete view, so a second strip would repeat the
+     buttons"), but the strip is not a repeat: it is the ONLY home of the
+     actions a `footer: true` panel declares. The hydration planner opens
+     fullscreen from every one of its doorways, so that rule painted its
+     confirm control into a display:none element — the panel had no footer and
+     the meals could not be confirmed anywhere (user report, twice). A panel
+     that wants no strip does not declare one, and the element ships `hidden`
+     until a registration asks for it: that is the only hiding this needs. */
 
   .rail-sheet-wrapper.fullscreen .rail-sheet-body {
     padding: 0;
