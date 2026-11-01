@@ -3648,18 +3648,40 @@ function atComputeTripScore(draft) {
   // the score must not use weather data at all — it falls back to the
   // intensity heuristic (+ gear penalty below), exactly like the advisory
   // derivation seam.
+  // ASK FOR THE POSITION when the draft carries one (user report: a start and
+  // a finish set by coordinates, both on screen with a live temperature, and
+  // the score saying "No forecast available"). `origin` here is a LABEL, and a
+  // coordinate-placed trip labels its ends "Start"/"Finish" — role words that
+  // `atLocForOrigin` cannot geocode, so the bridge answered nothing while the
+  // designer's own fetch (which sends lat/lon) had already answered fine. A
+  // "lat,lon" query is the shape `atLocForOrigin` already supports, and it is
+  // the same pair the Conditions card fetched with, so both surfaces describe
+  // ONE place.
+  var wxQuery = origin || '';
+  var wxByPosition = false;
+  try {
+    if (typeof draft.originLat === 'number' && typeof draft.originLon === 'number'
+        && isFinite(draft.originLat) && isFinite(draft.originLon)) {
+      wxQuery = draft.originLat + ',' + draft.originLon;
+      wxByPosition = true;
+    }
+  } catch (_) { wxByPosition = false; }
   var wData = null;
   try {
     if (atIsPluginEnabled('weather')) {
       var ws = atWxService();
       if (ws && typeof ws.getWeatherData === 'function') {
-        wData = ws.getWeatherData(origin || '', false, 'live');
+        wData = ws.getWeatherData(wxQuery, false, 'live');
       }
     }
   } catch (_) {}
   // Verify the payload is for the trip's origin (the warm service can
-  // answer with another place's data from its own cache).
-  if (wData && !_atWeatherCoversOrigin(wData, origin)) wData = null;
+  // answer with another place's data from its own cache). A request made BY
+  // POSITION needs no such check and cannot pass it: the answer legitimately
+  // carries the provider's place name ("Ciudad Real, ES"), which no draft
+  // label for a coordinate-placed trip can match — the key IS the place, the
+  // same rule `_atPayloadIsForPlace` follows for a coordinate-keyed read.
+  if (wData && !wxByPosition && !_atWeatherCoversOrigin(wData, origin)) wData = null;
   // The score covers ONLY the trip's own range (user request): days
   // between draft.startDate and startDate + durationDays, collapsed to
   // the worst real day per hazard threshold.

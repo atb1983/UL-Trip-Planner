@@ -4477,6 +4477,52 @@ tester.group('Group 17 — canonical trip score: live-service penalties (widget 
   tester.assertEq(calm.deductions.length, 0, 'calm day has no deduction rows');
 });
 
+tester.group('Group 17-B — a coordinate-placed trip is scored by POSITION, not by its label', function () {
+  // User report: the Conditions card showed a live temperature for a trip whose
+  // start and finish were placed by coordinates (“we have a start and stop
+  // without names”), while Trip Score said "No forecast available". The scorer
+  // handed the weather service the draft LABEL ("Start" — a GPX import's role
+  // word), which cannot be geocoded; the card's own fetch sends lat/lon and
+  // worked. The draft now carries the coordinates, and the score asks for them.
+  const win = makeDefaultSandboxWindow();
+  const asked = [];
+  win.__tdWeatherService = {
+    getWeatherData: function (q) {
+      asked.push(q);
+      // The provider answers with the PLACE NAME it resolved — a name no
+      // coordinate-placed draft can match.
+      return { location: 'Ciudad Real, ES', current: { temp: 21, feel: 20, wind: 4, rain: 0, uvi: 1 } };
+    },
+  };
+  const sb = runOrchestratorInSandbox(win);
+  const r = sb.window.atComputeTripScore({
+    origin: 'Start', originName: 'Start',
+    originLat: 38.9861, originLon: -3.9291,
+    intensity: 'mod', forecastSource: 'live',
+  });
+  tester.assert(asked.length === 1 && asked[0] === '38.9861,-3.9291',
+    'the weather request names the POSITION the draft carries (asked: ' + JSON.stringify(asked) + ')');
+  tester.assert(r && typeof r.score === 'number' && r.hasLiveWeather === true,
+    'a coordinate-placed trip gets a real score, not "No forecast available" (got '
+    + JSON.stringify(r && r.score) + ')');
+
+  // …and a draft with only a LABEL keeps the old request and the name check.
+  const win2 = makeDefaultSandboxWindow();
+  const asked2 = [];
+  win2.__tdWeatherService = {
+    getWeatherData: function (q) {
+      asked2.push(q);
+      return { location: 'Ciudad Real, ES', current: { temp: 21, wind: 4, rain: 0, uvi: 1 } };
+    },
+  };
+  const sb2 = runOrchestratorInSandbox(win2);
+  const r2 = sb2.window.atComputeTripScore({ origin: 'Start', intensity: 'mod', forecastSource: 'live' });
+  tester.assert(asked2.length === 1 && asked2[0] === 'Start',
+    'without coordinates the label is what we ask for (unchanged)');
+  tester.assert(r2 && r2.score === null && r2.hasLiveWeather === false,
+    'and a payload for another place is still refused (the name check stays armed)');
+});
+
 tester.group('Group 17-E — trip weather envelope dents the canonical score without double-counting', function () {
   // docs/weather-providers.md: the base branch grades the SELECTED
   // location's window. A severe trip-wide hazard the origin never saw must
@@ -20061,13 +20107,22 @@ tester.group('Group 48 — advisory/score verify weather payload covers the trip
   tester.assert(advFn.indexOf('Mock City') === -1,
     'atDeriveWeatherOnlyAdvisories does not use Mock City');
 
-  // 4. atComputeTripScore verifies the payload.
-  const scoreFn = src.substring(
-    src.indexOf('function atComputeTripScore('),
-    src.indexOf('function atComputeTripScore(') + 1200
-  );
+  // 4. atComputeTripScore verifies the payload — measured over the WHOLE body.
+  //    A fixed 1200-character window used to stand in for the body, and a
+  //    longer explanation of the next guard pushed the call out of it, so the
+  //    assertion failed while the code still verified the payload. The slice
+  //    runs to the next top-level `function`, which is the real boundary.
+  const scoreAt = src.indexOf('function atComputeTripScore(');
+  const scoreEnd = src.indexOf('\nfunction ', scoreAt + 1);
+  const scoreFn = src.substring(scoreAt, scoreEnd === -1 ? src.length : scoreEnd);
   tester.assert(scoreFn.indexOf('_atWeatherCoversOrigin') !== -1,
     'atComputeTripScore verifies the payload');
+  // …and a POSITION-keyed request is the one case where no name can be checked:
+  // the key IS the place (a coordinate-placed trip's label is a role word, so
+  // the check rejected its own live payload and the score read "no forecast").
+  tester.assert(/wxByPosition/.test(scoreFn)
+    && /!wxByPosition && !_atWeatherCoversOrigin/.test(scoreFn),
+    'the name check is skipped exactly for a position request');
   tester.assert(scoreFn.indexOf('Mock City') === -1,
     'atComputeTripScore does not use Mock City');
 
