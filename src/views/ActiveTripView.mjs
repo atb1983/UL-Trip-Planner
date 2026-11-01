@@ -9127,12 +9127,30 @@ function atHydrateDeployBtn(canvas) {
   if (warnCounts.med > 0) ackParts.push('⚠️ ' + warnCounts.med + ' MED');
   var ackSummary = ackParts.length ? _atT('at.hint.acknowledged', 'Acknowledged {parts} advisories detected on route', { parts: ackParts.join(' · ') }) : '';
   if (hint) {
-    // Gear-pack caution owns the hint when the weather step is otherwise
-    // satisfied (scenario 1): the footer warns until the pack is confirmed
-    // (then it reverts to the normal ready/ack copy). With weather warnings
-    // still pending the weather message keeps priority — the gear signal is
-    // carried by the amber tints + the footer gear button (scenario 3).
-    var gearHintActive = !!(gearPending && wxSatisfied && !redPending);
+    // WHICH optional review the hint names when the weather step is otherwise
+    // satisfied (scenario 1). The order is the ROWS' own — warnings → meals →
+    // gear — because the hint sits directly above that list: it used to name
+    // the pack only, so a trip owing both read "No gear packed yet — optional"
+    // over a list that led with meals. One row order, two priorities (user
+    // report: "as the meal warning shows first, instead of No gear packed yet …
+    // shouldn't we mention review your meal and water first?").
+    //
+    // Each check is raised only while its ROW is on screen (the same predicate
+    // the row and the checks chip read), so the hint can never name a review the
+    // footer is not offering, and the gear signal is still carried by the amber
+    // tints + the gear row while meals own the sentence. With weather warnings
+    // still pending the weather message keeps priority (scenario 3).
+    var mealsHintActive = !!(wxSatisfied && !redPending
+      && typeof atFooterMealPlanPillShown === 'function'
+      && atFooterMealPlanPillShown(state, cs));
+    var gearHintActive = !!(gearPending && wxSatisfied && !redPending && !mealsHintActive);
+    var _mealPicked = mealsHintActive ? atMealPlanPickedCount() : 0;
+    var optionalReviewText = mealsHintActive
+      ? (_mealPicked > 0
+        ? _atT('at.hint.mealsPending', 'Review your meals & water — {n} serving{s} planned, not confirmed.',
+            { n: _mealPicked, s: _mealPicked === 1 ? '' : 's' })
+        : _atT('at.hint.mealsEmpty', 'Review your meals & water — nothing planned yet.'))
+      : (gearHintActive ? (gearCaution.detail + '.') : '');
     var _hHigh = warnCounts.high || 0;
     var _hMed = warnCounts.med || 0;
     var _hSevereT = _atT('at.hint.severe', '{n} severe advisories \u2014 review required before starting.', { n: _hHigh });
@@ -9141,17 +9159,18 @@ function atHydrateDeployBtn(canvas) {
     var _hCautionT = _hMed === 1
       ? _atT('at.hint.cautionOne', '1 caution advisory \u2014 you can start now, or review it first.')
       : _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
-    var hintText = state === 'complete' ? _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.')
-      : (state === 'active' ? (liveWxText || _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.'))
-      : (redPending ? _atT('at.hint.redPending', 'Serious hazards require review before you can continue.')
-      : (gearHintActive ? (gearCaution.detail + '.')
-      : (wxSatisfied
-        ? (ackSummary || _atT('at.hint.ready', 'No major concerns. Ready to start.'))
-        : (_hHigh > 0
-          ? _hSevereT
-          : (_hMed > 0
-            ? _hCautionT
-            : _atT('at.hint.reviewConditions', 'Review conditions, then continue.')))))));
+    // A LADDER, not one nested ternary: eight conditions in one expression was
+    // already the shape where the ordering claim below could not be read, and
+    // the meals branch makes the order the point.
+    var hintText;
+    if (state === 'complete') hintText = _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.');
+    else if (state === 'active') hintText = liveWxText || _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.');
+    else if (redPending) hintText = _atT('at.hint.redPending', 'Serious hazards require review before you can continue.');
+    else if (optionalReviewText) hintText = optionalReviewText;
+    else if (wxSatisfied) hintText = ackSummary || _atT('at.hint.ready', 'No major concerns. Ready to start.');
+    else if (_hHigh > 0) hintText = _hSevereT;
+    else if (_hMed > 0) hintText = _hCautionT;
+    else hintText = _atT('at.hint.reviewConditions', 'Review conditions, then continue.');
     var hintTarget = (typeof hint.querySelector === 'function')
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;

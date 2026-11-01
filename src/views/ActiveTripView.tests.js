@@ -19223,6 +19223,46 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
   } finally {
     try { delete w.gearPackChecklistProgress; } catch (_) { w.gearPackChecklistProgress = undefined; }
   }
+
+  // The MEALS row leads the hint when it is owed (user report: "as the meal
+  // warning shows first, instead of No gear packed yet — optional, shouldn't we
+  // mention review your meal and water first?"). The hint sits directly above
+  // the checks list, whose rows run warnings → meals → gear, so it may not name
+  // the pack while a meals row above it is still owed. One order, one sentence.
+  try {
+    w.localStorage.setItem('plugin_hydrationNutrition', 'true');
+    w.MealLibrary = {
+      surfaceTripKey: function () { return 'trip-meals'; },
+      getSelection: function () { return { oats: 2 }; },
+    };
+    const mealsAndGear = runDeployRow(w, {
+      intensity: 'low',
+      checklist: { Pack: false, 'Sleep bag': false, Shell: false },
+      confirmState: { weatherConfirmed: false, packedComplete: false, mealsConfirmedCount: 0, tripState: 'pre-deploy' },
+    });
+    tester.assert(mealsAndGear.hintTxt.textContent.indexOf('Review your meals & water') !== -1,
+      'meals + gear both owed → the hint names the MEALS row first (got "'
+        + mealsAndGear.hintTxt.textContent + '")');
+    tester.assert(mealsAndGear.hintTxt.textContent.indexOf('No gear packed yet') === -1,
+      '…and does not name the pack over a meals row that is still owed (got "'
+        + mealsAndGear.hintTxt.textContent + '")');
+    tester.assert(/2 servings? planned/.test(mealsAndGear.hintTxt.textContent),
+      'the sentence states the plan size its row states (got "' + mealsAndGear.hintTxt.textContent + '")');
+
+    // Once the plan is CONFIRMED for that size the meals row stands down and the
+    // hint falls back to the next owed review — the pack.
+    const gearOnly = runDeployRow(w, {
+      intensity: 'low',
+      checklist: { Pack: false, 'Sleep bag': false, Shell: false },
+      confirmState: { weatherConfirmed: false, packedComplete: false, mealsConfirmedCount: 2, tripState: 'pre-deploy' },
+    });
+    tester.assert(gearOnly.hintTxt.textContent.indexOf('No gear packed yet') !== -1,
+      'a confirmed meals plan hands the hint back to the pack (got "'
+        + gearOnly.hintTxt.textContent + '")');
+  } finally {
+    try { delete w.MealLibrary; } catch (_) { w.MealLibrary = undefined; }
+    try { w.localStorage.removeItem('plugin_hydrationNutrition'); } catch (_) {}
+  }
 });
 
 tester.group('Group 43-B — gear-pack soft caution: gear row in the review dialog + confirm-or-ignore start dialog', function () {
