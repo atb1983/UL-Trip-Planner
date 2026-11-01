@@ -303,23 +303,17 @@
   // counting straight through a logged break with no hint that the user had told
   // the app they were stopped, so the one screen that measures the trip reported
   // the same thing whether the walker was hiking or eating lunch.
-  function _breakRouteKey(draft) {
-    try {
-      if (typeof window !== 'undefined' && window.RouteUiHelpers
-        && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
-        return window.RouteUiHelpers.activeRouteKey(draft);
-      }
-      return (draft && draft.routeId) ? String(draft.routeId) : 'default';
-    } catch (_) { return 'default'; }
-  }
-
+  // ONE read, owned by the break store itself: `WaypointCheckins.activeTripBreak`
+  // resolves the trip's route key (through RouteUiHelpers, the same derivation
+  // the break WRITE uses) and builds the label. This card used to keep its own
+  // copy of both, which is how the clock and the hero could describe one pause
+  // two different ways.
   function readActiveBreak(draft) {
     try {
       var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-      if (!WC || typeof WC.loadBreaks !== 'function' || typeof WC.activeBreak !== 'function') return null;
+      if (!WC || typeof WC.activeTripBreak !== 'function') return null;
       if (typeof window === 'undefined' || !window.localStorage) return null;
-      var key = _breakRouteKey(draft);
-      return WC.activeBreak(WC.loadBreaks(window.localStorage, key) || [], key) || null;
+      return WC.activeTripBreak(window.localStorage, draft) || null;
     } catch (_) { return null; }
   }
 
