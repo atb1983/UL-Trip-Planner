@@ -226,9 +226,13 @@
   // `gearClosetData.mjs` writes - kept byte-for-byte, including the backpack
   // fields, so a CSV produced here and one produced by the classic include stay
   // interchangeable for a round-trip import.
-  var CSV_HEADERS = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Price', 'Description',
-    'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType',
-    'isBackpack', 'capacityL', 'comfortWeightG', 'tags'];
+  var CSV_HEADERS = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Quantity', 'Unit',
+    'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity',
+    'markedAsWeightType', 'isBackpack', 'capacityL', 'comfortWeightG', 'tags'];
+  // Quantity and Unit were MISSING from this contract, so a 2× item came back
+  // as 1 and a 'kg' item as 'g' — silent data loss on a file the app itself
+  // produced. Both columns already exist in the sheet library, so writing them
+  // is the round-trip being completed, not a new field.
 
   function _csvCell(v) {
     var str = v == null ? '' : String(v);
@@ -244,11 +248,19 @@
       var it = items[i] || {};
       var tags = Array.isArray(it.tags) ? it.tags.join(';') : '';
       var sub = Array.isArray(it.subcategory) ? it.subcategory.join(';') : (it.subcategory || '');
+      // Both spellings: the closet's repository items carry description/imageUrl,
+      // the panel's merge layer writes desc/imgUrl. Reading one name exported an
+      // empty Description and Image URL for half the callers (part of the same
+      // round-trip loss as the spaced header names).
+      var desc = it.description || it.desc || '';
+      var img = it.imageUrl || it.imgUrl || '';
       rows.push([
         it.name || '', it.brand || '', it.category || '', sub,
         it.weight !== undefined ? it.weight : '',
+        it.quantity !== undefined && it.quantity !== null ? it.quantity : 1,
+        it.unit || 'g',
         it.price !== undefined ? it.price : '',
-        it.desc || '', it.imgUrl || '', it.url || '',
+        desc, img, it.url || '',
         it.bestForTemp || '', it.bestForActivity || '',
         it.markedAsWeightType !== undefined ? it.markedAsWeightType : '',
         it.isBackpack === true ? '1' : '',

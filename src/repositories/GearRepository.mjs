@@ -261,9 +261,15 @@ export default class GearRepository {
     const masterGear = await this.getMasterGearValues();
     if (!Array.isArray(masterGear) || masterGear.length === 0) return [];
 
-    const headers = masterGear[0].map(h => h.toString().toLowerCase().trim());
+    // Normalized header keys (letters + digits only). The CSV interchange writes
+    // 'Image URL', 'Best For Temp', 'Best For Activity' while this sheet keys the
+    // same columns 'imageUrl', 'bestForTemp', 'bestForActivity' — an exact match
+    // found none of them, so an item exported and re-imported came back with no
+    // image and both ratings as 'any' (user report).
+    const normHeaderKey = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const headers = masterGear[0].map(normHeaderKey);
     const findIdx = (keys) => {
-      const lowerKeys = keys.map(k => k.toLowerCase());
+      const lowerKeys = keys.map(normHeaderKey);
       return headers.findIndex(h => lowerKeys.includes(h));
     };
     const idxBrand           = findIdx(['brand']);
@@ -468,15 +474,19 @@ export default class GearRepository {
       globalThis._Logger?.info(`> [GEAR_REPO] Master Gear empty. Adding item "${updatedItem.item}" instead of editing.`);
       return this.addGearItem(updatedItem);
     }
-    const headers = rows[0].map(h => h.toString().toLowerCase().trim());
+    // Normalized header keys (letters + digits only) — see getGearLibraryFull:
+    // 'Image URL' has to find the 'imageUrl' column, or the write lands in a new
+    // column and the read never sees it.
+    const normHeaderKey = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const headers = rows[0].map(normHeaderKey);
     const findIdxOrCreate = (keys, defaultHeaderName) => {
       for (const k of keys) {
-        const exactIdx = headers.indexOf(k);
+        const exactIdx = headers.indexOf(normHeaderKey(k));
         if (exactIdx !== -1) return exactIdx;
       }
-      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
+      const idx = headers.findIndex(h => keys.some(k => h.includes(normHeaderKey(k))));
       if (idx !== -1) return idx;
-      headers.push(defaultHeaderName);
+      headers.push(normHeaderKey(defaultHeaderName));
       rows[0].push(defaultHeaderName);
       return headers.length - 1;
     };
@@ -547,15 +557,19 @@ export default class GearRepository {
     if (!rows || rows.length < 1) {
       rows = [['brand', 'category', 'description', 'imageUrl', 'item', 'listSubtitle', 'listTitle', 'markedAsWeightType', 'price', 'quantity', 'unit', 'url', 'bestForTemp', 'bestForActivity', 'weight', 'tags', 'subcategory']];
     }
-    const headers = rows[0].map(h => h.toString().toLowerCase().trim());
+    // Normalized header keys (letters + digits only) — see getGearLibraryFull:
+    // 'Image URL' has to find the 'imageUrl' column, or the write lands in a new
+    // column and the read never sees it.
+    const normHeaderKey = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const headers = rows[0].map(normHeaderKey);
     const findIdxOrCreate = (keys, defaultHeaderName) => {
       for (const k of keys) {
-        const exactIdx = headers.indexOf(k);
+        const exactIdx = headers.indexOf(normHeaderKey(k));
         if (exactIdx !== -1) return exactIdx;
       }
-      const idx = headers.findIndex(h => keys.some(k => h.includes(k)));
+      const idx = headers.findIndex(h => keys.some(k => h.includes(normHeaderKey(k))));
       if (idx !== -1) return idx;
-      headers.push(defaultHeaderName);
+      headers.push(normHeaderKey(defaultHeaderName));
       rows[0].push(defaultHeaderName);
       return headers.length - 1;
     };

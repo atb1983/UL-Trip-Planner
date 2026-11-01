@@ -81,3 +81,108 @@ test('the backpack fields survive into the CSV (a round-trip needs them)', () =>
       field + ' is written from the item, so an owned pack round-trips (docs/backpack-gear-feature.md §5.2)');
   }
 });
+
+/* ── ROUND TRIP ───────────────────────────────────────────────────────
+   User report: "I exported a gear closet element and imported it again —
+   the any temperature, any activity and the image url were missing."
+
+   Cause: this contract spells three columns with SPACES ('Image URL',
+   'Best For Temp', 'Best For Activity') while every reader — the seed
+   mapper, importGearBatch, GearRepository and the ImportDialog remap —
+   matched space-free keys ('imageurl', 'bestfortemp', 'bestforactivity').
+   Exact matching dropped those three cells, so the ratings fell back to
+   'any' and the item came back looking untouched. The readers now compare
+   NORMALIZED keys (letters + digits only). */
+const normKey = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function sheetHeadersFromServer() {
+  const src = fs.readFileSync(path.join(ROOT, 'server', 'rpc', 'gear-items.js'), 'utf8');
+  const m = /const MASTER_GEAR_HEADERS = \[\[([\s\S]*?)\]\]/.exec(src);
+  assert.ok(m, 'MASTER_GEAR_HEADERS not found in server/rpc/gear-items.js');
+  // Drop the // comments inside the array literal before splitting on commas,
+  // or a comment's words end up glued onto the next key.
+  return m[1].replace(/\/\/[^\n]*/g, '').split(',')
+    .map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
+}
+
+test('every exported column normalizes onto a canonical sheet key', () => {
+  const csv = headersOf(fs.readFileSync(EXPORTER, 'utf8'), /var CSV_HEADERS = \[([\s\S]*?)\];/);
+  const canonical = sheetHeadersFromServer().map(normKey);
+  for (const h of csv) {
+    assert.ok(canonical.includes(normKey(h)),
+      'CSV column "' + h + '" normalizes to "' + normKey(h) + '" but no sheet column carries that key');
+  }
+  for (const spaced of ['Image URL', 'Best For Temp', 'Best For Activity']) {
+    assert.ok(csv.includes(spaced), spaced + ' is still the written column name');
+  }
+});
+
+/* The name-level check above says the columns EXIST. This one reads a row back
+   through the server's own mapper — the function that turned 'Image URL' into
+   nothing before — so the assertion is about the round-trip, not the spelling. */
+function loadSeedRowToSheetItem() {
+  const src = fs.readFileSync(path.join(ROOT, 'server', 'rpc', 'gear-items.js'), 'utf8');
+  const normStart = src.indexOf('function normHeaderKey(');
+  const normEnd = src.indexOf('function sheetHeaderIndexes(', normStart);
+  const start = src.indexOf('function seedRowToSheetItem(');
+  const end = src.indexOf('// Upsert a row for addGearItemServer', start);
+  assert.ok(normStart !== -1 && normEnd > normStart, 'normHeaderKey could not be sliced out');
+  assert.ok(start !== -1 && end > start, 'seedRowToSheetItem could not be sliced out');
+  const stub = 'const parseSheetWeightType = (v) => { const n = parseInt(String(v), 10); return Number.isNaN(n) ? 0 : n; };';
+  return new Function(stub + '\n' + src.slice(normStart, normEnd) + '\n' + src.slice(start, end) +
+    '\nreturn seedRowToSheetItem;')();
+}
+
+test('a row written by THIS exporter reads back with image, temp, activity and pack specs', () => {
+  const map = loadSeedRowToSheetItem();
+  const headers = headersOf(fs.readFileSync(EXPORTER, 'utf8'), /var CSV_HEADERS = \[([\s\S]*?)\];/);
+  const values = {
+    'Item': 'UL Windbreaker', 'Brand': 'Zephyr', 'Category': 'Clothing 🧥',
+    'Subcategory': 'Clothing 🧥>Shell', 'Weight': '95', 'Quantity': '2', 'Unit': 'g',
+    'Image URL': 'https://example.com/ul-windbreaker.jpg',
+    'Best For Temp': '5–8;8–12', 'Best For Activity': 'hike;trail',
+    'isBackpack': '1', 'capacityL': '30', 'comfortWeightG': '12000', 'tags': 'ul;light',
+  };
+  const row = headers.map((h) => values[h] || '');
+  const item = map(headers, row, 'UL Windbreaker');
+  assert.equal(item.imageUrl, 'https://example.com/ul-windbreaker.jpg', 'Image URL column reaches item.imageUrl');
+  assert.equal(item.bestForTemp, '5–8;8–12', 'Best For Temp reaches item.bestForTemp (no silent reset to any)');
+  assert.equal(item.bestForActivity, 'hike;trail', 'Best For Activity reaches item.bestForActivity');
+  assert.equal(item.subcategory, 'Clothing 🧥>Shell', 'Subcategory reaches the item');
+  assert.equal(item.quantity, 2, 'Quantity survives (a 2x item stays 2)');
+  assert.equal(item.unit, 'g', 'Unit survives');
+  assert.equal(item.isBackpack, true, 'isBackpack survives');
+  assert.equal(item.capacityL, 30, 'capacityL survives');
+  assert.equal(item.comfortWeightG, 12000, 'comfortWeightG survives');
+  assert.equal(item.weight, 95, 'weight survives');
+});
+
+test('quantity and unit are written (a 2x item must not come back as 1)', () => {
+  const src = fs.readFileSync(EXPORTER, 'utf8');
+  const csv = headersOf(src, /var CSV_HEADERS = \[([\s\S]*?)\];/);
+  assert.ok(csv.includes('Quantity'), 'Quantity column exists');
+  assert.ok(csv.includes('Unit'), 'Unit column exists');
+  const row = src.slice(src.indexOf('rows.push(['), src.indexOf('].map(_csvCell)'));
+  assert.ok(/it\.quantity/.test(row), 'the row writes the item quantity');
+  assert.ok(/it\.unit/.test(row), 'the row writes the item unit');
+});
+
+test('description and image are read under BOTH spellings', () => {
+  const src = fs.readFileSync(EXPORTER, 'utf8');
+  assert.ok(/it\.description \|\| it\.desc/.test(src), 'description || desc — repository items carry description');
+  assert.ok(/it\.imageUrl \|\| it\.imgUrl/.test(src), 'imageUrl || imgUrl — the panel merge layer writes imgUrl');
+});
+
+test('every header reader compares NORMALIZED keys (no exact-match relapse)', () => {
+  const readers = [
+    'server/rpc/gear-items.js',
+    'src/repositories/GearRepository.mjs',
+    'src/components/ImportDialog.html',
+    'src/components/gearClosetData.mjs',
+  ];
+  for (const rel of readers) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(/replace\(\/\[\^a-z0-9\]\/g, ''\)/.test(src),
+      rel + ' normalizes header keys before matching them');
+  }
+});

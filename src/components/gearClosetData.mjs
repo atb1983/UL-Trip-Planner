@@ -258,12 +258,13 @@ export function globalHandlePackWizardFile(input) {
           throw new Error("The selected CSV file is empty.");
         }
 
-        const headers = parsed[0].map(h => h.trim().toLowerCase());
-        const required = [
-          'brand', 'category', 'description', 'imageurl', 'item',
-          'listsubtitle', 'listtitle', 'markedasweighttype', 'price',
-          'quantity', 'unit', 'url', 'weight'
-        ];
+        // Normalized header keys (letters + digits only) so 'Image URL' matches
+        // 'imageurl'. This check used to REQUIRE listSubtitle/listTitle, which
+        // the app's own export never writes — so a file the closet had just
+        // produced was rejected as "Invalid CSV format". Only the columns the
+        // import genuinely cannot proceed without stay required.
+        const headers = parsed[0].map(h => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, ''));
+        const required = ['item', 'weight', 'category'];
 
         const missing = required.filter(r => !headers.includes(r));
         if (missing.length > 0) {
@@ -413,7 +414,7 @@ export function globalExportGearLibraryToCsv(itemsOverride) {
       // Backpack-as-gear: isBackpack / capacityL / comfortWeightG survive a
       // CSV round-trip (docs/backpack-gear-feature.md §5.2) — the master
       // sheet stores flat objects and the save path writes the whole item.
-      const headers = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'isBackpack', 'capacityL', 'comfortWeightG', 'tags'];
+      const headers = ['Item', 'Brand', 'Category', 'Subcategory', 'Weight', 'Quantity', 'Unit', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'isBackpack', 'capacityL', 'comfortWeightG', 'tags'];
       const csvRows = [headers.join(',')];
 
       items.forEach(item => {
@@ -425,9 +426,11 @@ export function globalExportGearLibraryToCsv(itemsOverride) {
           item.category || '',
           subcatStr,
           item.weight !== undefined ? item.weight : '',
+          item.quantity !== undefined && item.quantity !== null ? item.quantity : 1,
+          item.unit || 'g',
           item.price !== undefined ? item.price : '',
-          item.desc || '',
-          item.imgUrl || '',
+          item.description || item.desc || '',
+          item.imageUrl || item.imgUrl || '',
           item.url || '',
           item.bestForTemp || '',
           item.bestForActivity || '',
