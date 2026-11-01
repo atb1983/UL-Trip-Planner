@@ -17589,13 +17589,44 @@ function atShowArchivedJournalReview(entry) {
       : '') +
     ((noteRows || dayRows || postNotes) ? ''
       : '<p class="at-dw-audit-empty">' + _atT('wrapHub.journal.reviewEmpty', 'No journal entries were recorded for this trip.') + '</p>') +
+    // THE NOTE DOOR LIVES HERE NOW (user request: the wrap hub's own strip was
+    // removed, and the note it carried had nowhere else to go). A note written
+    // after the trip is journal-level, and this review IS the archived journal —
+    // so the action sits where its result is listed, in the "Added after the
+    // trip" section directly above it.
+    '<div class="at-dw-audit-actions">' +
+      '<button type="button" class="at-record-btn is-primary" id="at-archived-journal-note">' +
+        '\uD83D\uDCDD ' + atFinishEsc(_atT('wrapHub.record.noteCta', 'Add a note')) + '</button>' +
+    '</div>' +
     '</div>';
-  window.globalShowSharedModal({
+  var overlay = window.globalShowSharedModal({
     id: 'at-archived-journal',
     icon: '\uD83D\uDCD3',
     title: _atT('wrapHub.journal.reviewTitle', 'Trail journal review'),
     bodyHtml: body
   });
+  if (overlay && typeof overlay.querySelector === 'function') {
+    var noteBtn = overlay.querySelector('#at-archived-journal-note');
+    if (noteBtn && typeof noteBtn.addEventListener === 'function') {
+      noteBtn.addEventListener('click', function () {
+        try {
+          if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-archived-journal');
+        } catch (_) { /* already gone */ }
+        // The dialog writes through the SAME append-only seam the strip used
+        // (js/trip-record-edit.mjs), so a note cannot move a trail count, a
+        // score or a stat — and it re-opens this review on save, because the
+        // note it just wrote is listed right here.
+        try {
+          atOpenPostTripNoteDialog(rec, function () {
+            var canvasEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+              ? document.getElementById('shell-canvas') : null;
+            if (canvasEl) atHydrateWrapHub(canvasEl);
+            atShowArchivedJournalReview(rec);
+          });
+        } catch (_) { /* no modal surface — the press has already closed this one */ }
+      });
+    }
+  }
   return true;
 }
 

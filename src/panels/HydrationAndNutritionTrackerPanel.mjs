@@ -7136,9 +7136,15 @@ function _packOpenHtml() {
     // progress it cannot measure and no confirm to give. The dashboard is the
     // one exception: it is the simulator, where "the pack" means nothing.
     if (!_hasTrip()) {
-      if (_dashboardSurface() || !_packAvailable()) return '';
-      var doorOnly = _packOpenHtml();
-      if (!doorOnly) return '';
+      // NO PACK, STILL A FOOT (user report: "the panel footer is missing, so I
+      // cannot confirm the meals"). The strip used to return '' here, which made
+      // the whole footer — including the close-out — disappear on the one
+      // surface that is nothing BUT a footer. The panel's own end-of-body foot is
+      // the floor: with no pack to report on, the strip says exactly what the
+      // body would have said.
+      if (_dashboardSurface()) return _closeFootHtml();
+      var doorOnly = _packAvailable() ? _packOpenHtml() : '';
+      if (!doorOnly) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
         + '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>'
         + '</footer>';
@@ -7155,8 +7161,12 @@ function _packOpenHtml() {
     // already gates every pack affordance on `_packAvailable()`.
     var seam = _packAvailable() ? _gearSeam() : null;
     if (!seam) {
+      // A trip with no pack bridge is the case the user hit: the progress, the
+      // bulk ticks and the confirm all read the seam, so the strip dropped its
+      // whole markup — footer gone, nothing to press. The DOOR and the panel's
+      // close-out do not read the seam, so they are what it shows instead.
       var noSeamActions = _packAvailable() ? _packOpenHtml() : '';
-      if (!noSeamActions) return '';
+      if (!noSeamActions) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
         + '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>'
         + '</footer>';
@@ -7499,7 +7509,14 @@ function _packOpenHtml() {
    */
   function _paintSheetFoot() {
     if (!_sheetFootEl) return;
-    try { _sheetFootEl.innerHTML = _gearFootHtml(); } catch (_) { /* chrome is best-effort */ }
+    try { _sheetFootEl.innerHTML = _gearFootHtml(); } catch (_) { return; /* chrome is best-effort */ }
+    // The close-out button the FALLBACK renders lives in the strip, not in the
+    // slot, so mount's `wireOpenFullBtn(slotEl, 'hnp-open-full')` cannot reach
+    // it (it searches the slot). Wired here, after every paint, because the
+    // paint replaces the element and its listeners with it.
+    try {
+      if (_S && typeof _S.wireOpenFullBtn === 'function') _S.wireOpenFullBtn(_sheetFootEl, 'hnp-open-full');
+    } catch (_) { /* best-effort */ }
   }
 
   function _footHtml(slot, chosen, hasTrip) {
@@ -7510,11 +7527,27 @@ function _packOpenHtml() {
     // lands on it, nor behind a glyph in a banner.
     var h = '';
     if (!slot || !hasTrip) return h;
+    // ONE OWNER OF THE ID. When the shell handed this panel a footer strip, the
+    // strip is what carries the close-out (`_gearFootHtml` → `_closeFootHtml`),
+    // so the body must not paint a second `#hnp-open-full` — the panel's wire and
+    // the strip's delegated click both resolve by id.
+    if (_sheetFootEl) return h;
     // The pack's own footer is NOT here: it is the panel's LAST child
     // (`_renderHtml` appends it after this), because it is pinned to the
     // bottom of the sheet and a pinned element followed by more content would
     // be a bar floating over the very controls it is meant to close.
-    return h + '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
+    return h + _closeFootHtml();
+  }
+
+  /**
+   * The panel's own close-out, as the SAME markup in both homes: the end of the
+   * body (a host with no sheet strip) and the strip's fallback (a trip with no
+   * pack bridge, or a pack whose plugin is off). One builder, so the two can
+   * never say different things — and only one of them is ever painted, see
+   * `_footHtml`'s `_sheetFootEl` guard.
+   */
+  function _closeFootHtml() {
+    return '<div class="hnp-foot"><button type="button" class="panel-open-full-btn" id="hnp-open-full">' +
       '<span aria-hidden="true">⛶</span> ' + _esc(_t('panel.hydration.openFull', 'Open full planner')) + '</button>' +
       '<div class="hnp-footnote">' + _esc(_t('panel.hydrationNutrition.estimateNote', 'Estimate for planning, not a medical prescription. Drink to thirst, adjust for conditions, and carry an emergency reserve.')) + '</div></div>';
   }
