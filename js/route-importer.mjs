@@ -288,6 +288,42 @@
       '</div>';
   }
 
+  // The TRACK half of a GPX (see js/gpx.mjs `stops` / `track`): a recorded line
+  // is GEOMETRY, not a list of stops. Stating it in the review is what makes the
+  // distinction visible before the user commits — "Stops 1 · Track 412 points"
+  // instead of "Waypoints 412" for an 18 km loop (user report: "if its just a
+  // polyline we shouldn't treat them as waypoints but as the calculated route").
+  function _trackNoteHtml(f) {
+    if (!f || f.kind !== 'track' || !f.trackPts) return '';
+    var txt = f.trackPts + ' ' + _t('panel.savedRoutes.trackPoints', 'points');
+    if (f.simplifiedFrom && f.simplifiedFrom > f.trackPts) {
+      txt += ' · ' + _t('panel.savedRoutes.simplifiedFrom', 'simplified from {n}')
+        .replace('{n}', String(f.simplifiedFrom));
+    }
+    var out = '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.track">' +
+      _esc(_t('panel.savedRoutes.track', 'Track')) + '</span><span class="sr-import-stat-val">' + _esc(txt) + '</span></div>';
+    if (f.loopTrip) {
+      out += '<div class="sr-import-cap-note" role="note">🔁 ' +
+        _esc(_t('panel.savedRoutes.loopNote', 'Loop — start and finish are the same place, so no destination was added.')) +
+        '</div>';
+    }
+    return out;
+  }
+
+  // The stops row's LABEL follows what was imported: a track contributes no
+  // waypoints, so calling its one start pin "Waypoints" would repeat the bug.
+  // The `data-i18n` attribute has to follow the key too — the language walker
+  // rewrites the text of any element that carries one, so a fixed
+  // `panel.savedRoutes.waypoints` here would silently restore "Waypoints" on a
+  // language switch. (`stopsLabel` is a SEPARATE key from the existing
+  // lowercase `stops`, which other surfaces print inside a sentence.)
+  function _stopsRowLbl(f) {
+    var track = !!(f && f.kind === 'track');
+    var key = track ? 'panel.savedRoutes.stopsLabel' : 'panel.savedRoutes.waypoints';
+    return '<span class="sr-import-stat-lbl" data-i18n="' + key + '">' +
+      _esc(_t(key, track ? 'Stops' : 'Waypoints')) + '</span>';
+  }
+
   // Cap notice in the review/done summaries when the file's point count
   // exceeded the import limit — the summary must tell the honest story
   // behind a truncation instead of silently hiding the dropped points.
@@ -357,7 +393,7 @@
         '<div class="sr-import-card-sub">' + _esc(_t('panel.savedRoutes.importPreviewSub', 'This is what will be imported:')) + '</div>' +
         '<div class="sr-import-stats">' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.name">' + _esc(_t('panel.savedRoutes.name', 'Name')) + '</span><span class="sr-import-stat-val">' + _esc(f.name) + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.waypoints">' + _esc(_t('panel.savedRoutes.waypoints', 'Waypoints')) + '</span><span class="sr-import-stat-val">' + wpTxt + '</span></div>' +
+        '<div class="sr-import-stat">' + _stopsRowLbl(f) + '<span class="sr-import-stat-val">' + wpTxt + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + kmTxt + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + durTxt + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
@@ -367,6 +403,7 @@
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.descent">' + _esc(_t('panel.savedRoutes.descent', 'Descent')) + '</span><span class="sr-import-stat-val">' + ((typeof f.descent === 'number' && isFinite(f.descent)) ? _fmtRouteElev(f.descent) : '—') + '</span></div>' +
         '</div>' +
         _capNoteHtml(f) +
+        _trackNoteHtml(f) +
         activityHtml +
         '<div class="sr-import-actions">' +
         '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
@@ -400,7 +437,7 @@
         '<div class="sr-import-card-sub">' + _esc((opts && opts.doneSub) || _t('panel.savedRoutes.importedDoneSub', 'Your new route has been saved:')) + '</div>' +
         '<div class="sr-import-stats">' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.name">' + _esc(_t('panel.savedRoutes.name', 'Name')) + '</span><span class="sr-import-stat-val">' + _esc(f.name) + '</span></div>' +
-        '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.waypoints">' + _esc(_t('panel.savedRoutes.waypoints', 'Waypoints')) + '</span><span class="sr-import-stat-val">' + wpTxtD + '</span></div>' +
+        '<div class="sr-import-stat">' + _stopsRowLbl(f) + '<span class="sr-import-stat-val">' + wpTxtD + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.distance">' + _esc(_t('panel.savedRoutes.distance', 'Distance')) + '</span><span class="sr-import-stat-val">' + _fmtRouteDist(f.km) + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.duration">' + _esc(_t('panel.savedRoutes.duration', 'Duration')) + '</span><span class="sr-import-stat-val">' + _fmtDurationMin(f.durMin) + '</span></div>' +
         '<div class="sr-import-stat"><span class="sr-import-stat-lbl" data-i18n="panel.savedRoutes.ascent">' + _esc(_t('panel.savedRoutes.ascent', 'Ascent')) + '</span><span class="sr-import-stat-val">' + _fmtRouteElev(f.ascent) + '</span></div>' +
@@ -408,6 +445,7 @@
         activityDoneHtml +
         '</div>' +
         _capNoteHtml(f) +
+        _trackNoteHtml(f) +
         '<div class="sr-import-actions">' +
         viewBtn +
         '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-close">' + _esc(_t('panel.savedRoutes.close', 'Close')) + '</button>' +
@@ -769,6 +807,13 @@
         return;
       }
       var parsedWps = result && result.waypoints ? result.waypoints : [];
+      // The two honest halves of the document (see js/gpx.mjs): the file's OWN
+      // stops (<wpt>/<rtept>) and the recorded LINE (<trkpt>). A track is
+      // geometry — importing its five thousand samples as waypoints is what
+      // filled the app with "waypoints" that were just the line's resolution.
+      var stopPts = (result && Array.isArray(result.stops)) ? result.stops : [];
+      var trackPts = (result && Array.isArray(result.track)) ? result.track : [];
+      var hasTrack = trackPts.length >= 2;
       // True point count BEFORE the cap, so the review/done summaries tell the
       // honest story ("1,000 of 2,431").
       flow.totalWps = (result && typeof result.total === 'number') ? result.total : parsedWps.length;
@@ -780,9 +825,12 @@
       }
       // Stats over the FULL parsed list (pre-cap) so a capped import still
       // reports the real distance/ascent of the whole file.
+      // Distance/ascent follow the LINE when the file carries one, so a track's
+      // numbers are its own and not a straight hop between two stops.
+      var statPts = hasTrack ? trackPts : parsedWps;
       var km = 0;
-      for (var i = 1; i < parsedWps.length; i++) {
-        km += _haversineKm(parsedWps[i - 1].lat, parsedWps[i - 1].lon, parsedWps[i].lat, parsedWps[i].lon);
+      for (var i = 1; i < statPts.length; i++) {
+        km += _haversineKm(statPts[i - 1].lat, statPts[i - 1].lon, statPts[i].lat, statPts[i].lon);
       }
       // Best-effort ascent from real per-waypoint elevation (GPX <ele> / KML
       // altitude — both parsers emit `.elev`; `.z` tolerated for legacy
@@ -794,9 +842,9 @@
       // back to, unlike an ORS-routed one).
       var descent = 0;
       var sawElev = false;
-      for (var j = 1; j < parsedWps.length; j++) {
-        var z0 = parsedWps[j - 1] && (parsedWps[j - 1].z != null ? parsedWps[j - 1].z : parsedWps[j - 1].elev);
-        var z1 = parsedWps[j] && (parsedWps[j].z != null ? parsedWps[j].z : parsedWps[j].elev);
+      for (var j = 1; j < statPts.length; j++) {
+        var z0 = statPts[j - 1] && (statPts[j - 1].z != null ? statPts[j - 1].z : statPts[j - 1].elev);
+        var z1 = statPts[j] && (statPts[j].z != null ? statPts[j].z : statPts[j].elev);
         if (z0 == null || z1 == null) continue;
         sawElev = true;
         if (z1 > z0) ascent += (z1 - z0);
@@ -807,20 +855,71 @@
       // to the point cap (see `_fitToCap`), then apply the cap as the last
       // resort. The honest stats above were computed over the FULL file, so the
       // review still reports the real distance and ascent.
-      var wps = parsedWps;
+      var wps;
       flow.truncatedTo = null;
       flow.simplifiedFrom = null;
-      if (wps.length > maxWp) {
-        var fitted = _fitToCap(wps, maxWp);
-        if (fitted.length < wps.length) flow.simplifiedFrom = wps.length;
-        wps = fitted;
-        if (wps.length > maxWp) {
-          wps = wps.slice(0, maxWp);
+      flow.kind = hasTrack ? 'track' : 'waypoints';
+      flow.trackPts = 0;
+      flow.loopTrip = false;
+      flow.routeFeature = null;
+      if (hasTrack) {
+        // THE TRACK IS THE ROUTE. Simplify the LINE (not the waypoint list) so
+        // a dense GPS trace keeps its whole shape instead of losing its second
+        // half to the cap, and keep it as GeoJSON — the shape every route
+        // surface already reads for the drawn line and the elevation profile.
+        var geom = _fitToCap(trackPts, maxWp);
+        if (geom.length > maxWp) {
+          geom = geom.slice(0, maxWp);
           flow.truncatedTo = maxWp;
         }
+        if (geom.length < trackPts.length) flow.simplifiedFrom = trackPts.length;
+        flow.trackPts = geom.length;
+        flow.routeFeature = {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: geom.map(function (p) {
+              return (p.elev != null) ? [p.lon, p.lat, p.elev] : [p.lon, p.lat];
+            })
+          },
+          properties: { source: 'gpx-import', points: geom.length }
+        };
+        // Stops are the file's own waypoints. A track with none still needs a
+        // start pin (the map and the route card anchor on it), and a NON-loop
+        // track ends somewhere worth naming — a loop does not: it finishes
+        // where it began, and inventing a destination there is the same lie as
+        // calling its vertices waypoints.
+        var first = geom[0];
+        var last = geom[geom.length - 1];
+        flow.loopTrip = _haversineKm(first.lat, first.lon, last.lat, last.lon) <= 0.05;
+        wps = stopPts.slice();
+        if (!wps.length) {
+          wps = [{ lat: first.lat, lon: first.lon, elev: first.elev, type: 'origin', name: _t('panel.savedRoutes.startPoint', 'Start') }];
+        } else {
+          wps[0].type = 'origin';
+        }
+        if (!flow.loopTrip) {
+          var lastStop = wps[wps.length - 1];
+          if (!lastStop || _haversineKm(lastStop.lat, lastStop.lon, last.lat, last.lon) > 0.03) {
+            wps.push({ lat: last.lat, lon: last.lon, elev: last.elev, type: 'dest', name: _t('panel.savedRoutes.finishPoint', 'Finish') });
+          } else {
+            lastStop.type = 'dest';
+          }
+        }
+      } else {
+        wps = parsedWps;
+        if (wps.length > maxWp) {
+          var fitted = _fitToCap(wps, maxWp);
+          if (fitted.length < wps.length) flow.simplifiedFrom = wps.length;
+          wps = fitted;
+          if (wps.length > maxWp) {
+            wps = wps.slice(0, maxWp);
+            flow.truncatedTo = maxWp;
+          }
+        }
+        if (wps.length) wps[0].type = 'origin';
+        if (wps.length) wps[wps.length - 1].type = 'dest';
       }
-      if (wps.length) wps[0].type = 'origin';
-      if (wps.length) wps[wps.length - 1].type = 'dest';
       flow.name = String(file.name || '').replace(/\.(gpx|kml|kmz|xml)$/i, '') || _t('panel.savedRoutes.importedRoute', 'Imported Route');
       flow.wps = wps;
       flow.km = km;
