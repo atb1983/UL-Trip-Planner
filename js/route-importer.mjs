@@ -446,9 +446,11 @@
         '</div>' +
         _capNoteHtml(f) +
         _trackNoteHtml(f) +
+        // ONE action (user request: "lets have just 1"). The done card offered
+        // the primary button beside a Close that did the same thing twice, so
+        // the press had to be aimed at whichever one looked active.
         '<div class="sr-import-actions">' +
         viewBtn +
-        '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-close">' + _esc(_t('panel.savedRoutes.close', 'Close')) + '</button>' +
         '</div>' +
         '</div></div>';
     }
@@ -585,6 +587,13 @@
     var viewBtn = container.querySelector('#sr-import-view');
     if (viewBtn) viewBtn.addEventListener('click', function () {
       if (f._opts && typeof f._opts.onView === 'function') f._opts.onView(f);
+      // It is the done card's ONLY button now, so it also dismisses the card —
+      // the same dismissal `#sr-import-close` performed (including the
+      // `wasDone` notification the panel uses to refresh its own list).
+      if (f.stage === 'done') {
+        _closeOverlay(f);
+        if (f._opts && typeof f._opts.onClose === 'function') f._opts.onClose(f, true);
+      }
     });
   }
 

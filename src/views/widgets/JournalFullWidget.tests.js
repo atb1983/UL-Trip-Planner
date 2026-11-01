@@ -933,6 +933,48 @@ async function runTests() {
     t.assert(html.indexOf('drawer-hero-pills') !== -1, 'hero renders the pills row');
     t.assert(html.indexOf('Granada → Capileira') !== -1, 'hero pill shows the route start → destination');
     t.assert(html.indexOf('42 km') !== -1, 'hero pill shows the distance');
+
+    // ── Trip Details audit (user reports, 2026-11-01) ───────────────────
+    // (a) The distance pill is ROUNDED. The record can carry a raw float and
+    //     the hero printed all of it ("📏 18.029156029519324 km").
+    const slotFloat = buildMockSlot();
+    sb.window.mountJournalFull(slotFloat, {
+      mode: 'summary', readOnly: true, tab: 'briefing',
+      trip: Object.assign({}, trip, { distance: 18.029156029519324 }),
+    });
+    const htmlFloat = slotFloat._innerHTML;
+    t.assert(htmlFloat.indexOf('18 km') !== -1 && htmlFloat.indexOf('18.029156029519324') === -1,
+      'the hero distance pill is rounded to one decimal, not the raw record float');
+
+    // (b) The CREW row leads with the trip's owner. The archived field is
+    //     written in collection order, so a companion added later sorted ahead
+    //     of the member who owns the trip. `__self__` is the one fixed id.
+    const crewChips = sb._jfCrewChips('prt-1,__self__').chips;
+    t.assert(crewChips.indexOf('>You<') !== -1 && crewChips.indexOf('>You<') < crewChips.indexOf('prt-1'),
+      'the owner sorts ahead of a companion, whoever was collected first');
+    t.assert(sb._jfCrewChips('prt-1').chips.indexOf('prt-1') !== -1,
+      'a crew of one still renders (the sort is stable, not a filter)');
+
+    // (c) The Route tab reads the plan where the archive actually keeps it: the
+    //     finished entry carries `missionParams`, and the tab only looked for
+    //     `trip.waypoints` — so a loaded route reported "No route recorded".
+    const slotRoute = buildMockSlot();
+    sb.window.mountJournalFull(slotRoute, {
+      mode: 'summary', readOnly: true, tab: 'route',
+      trip: Object.assign({}, trip, {
+        missionParams: Object.assign({}, trip.missionParams, {
+          waypoints: [
+            { name: 'Granada', lat: 37.17, lng: -3.6 },
+            { name: 'Capileira', lat: 36.96, lng: -3.36 },
+          ],
+        }),
+      }),
+    });
+    const routeHtml = slotRoute._innerHTML;
+    t.assert(routeHtml.indexOf('No route recorded') === -1,
+      'a route carried under missionParams renders instead of "No route recorded"');
+    t.assert(routeHtml.indexOf('Granada') !== -1 && routeHtml.indexOf('Capileira') !== -1,
+      'and the tab lists the stops it found');
     t.assert(html.indexOf('2 days') !== -1, 'hero pill shows the day count');
     // ONE score, one place (user request: "remove duplicated data"): the hero's
     // badge states it, and the pill row no longer repeats the same number.

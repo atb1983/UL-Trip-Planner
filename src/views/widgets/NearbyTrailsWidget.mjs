@@ -690,6 +690,15 @@ function _wireBodyControls(slotEl, props, cat) {
       var amount = Number(btn.getAttribute('data-wr-intake-add')) || 0;
       var isWater = btn.getAttribute('data-wr-intake-cat') === 'water';
       _addIntake(isWater ? amount : 0, isWater ? 0 : amount, props);
+      // A logged amount gets the same audible receipt as a check-in (user
+      // request). playSound IS the master switch: it returns false and makes no
+      // sound when the user turned effects off, so no pref read happens here.
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter
+            && typeof window.NotificationCenter.playSound === 'function') {
+          window.NotificationCenter.playSound('success');
+        }
+      } catch (_) { /* audio blocked — the intake still logged */ }
       _reRender(slotEl, props, cat);
       try {
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {

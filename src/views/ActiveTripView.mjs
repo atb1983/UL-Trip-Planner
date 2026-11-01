@@ -11521,6 +11521,10 @@ function globalActiveTripOnModeChange(mode) {
         window.localStorage.removeItem('td_camp_checklist');
         window.localStorage.removeItem('td_active_trip_dead_weight_audit');
         window.localStorage.removeItem('td_active_trip_dead_weight_reviewed');
+        // The HNP review flag is per-TRIP too, and it was the one review key this
+        // reset left behind — so a new trip's wrap hub opened on "✓ Reviewed"
+        // over a consumption log nobody had read (user report).
+        window.localStorage.removeItem('td_active_trip_hnp_reviewed');
         // The ghost map is per-TRIP pack state ("packed and not in the closet"),
         // so it belongs to this reset too. It was the one pack key nothing ever
         // removed, and a ghost packed on the last trip came back as an

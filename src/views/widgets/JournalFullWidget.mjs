@@ -651,6 +651,14 @@ function _jfCrewChips(crewVal) {
   if (!crewVal) return out;
   var ids = String(crewVal).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
   if (!ids.length) return out;
+  // THE TRIP'S OWNER LEADS (user report: the row listed the pet before the
+  // person). The archived field is written in collection order, and a companion
+  // added later sorts ahead of the member who owns the trip. `__self__` is the
+  // one fixed id, so it ranks first; the sort is STABLE, so everyone else keeps
+  // the order they were added in rather than being re-alphabetised.
+  ids.sort(function (a, b) {
+    return ((a === '__self__') ? 0 : 1) - ((b === '__self__') ? 0 : 1);
+  });
   var members = [];
   try {
     if (typeof window !== 'undefined' && window.appDataStore && typeof window.appDataStore.getCrewMembers === 'function') {
@@ -983,8 +991,16 @@ function _jfBriefDayTabsHtml(trip, mp, briefDay) {
 // below mirrors it for a bare harness with no bridge, and is honest about it.
 function _jfRouteData(trip, mp) {
   mp = mp || {};
-  var src = mp.route || mp.routePoints || mp.waypoints || mp.stops
-    || (trip && (trip.waypoints || trip.stops)) || null;
+  // THE ARCHIVE KEEPS THE PLAN UNDER `missionParams`. `atComposeArchiveEntry`
+  // writes the finished plan there (plus a few flattened facts), so a Trip
+  // Details Route tab that only looked for `trip.waypoints` reported "No route
+  // recorded" over a trip whose route was loaded (user report) — the very same
+  // trip the live widget draws. Both shapes are read here, so a caller that
+  // hands over a flat route AND an archived record resolve to one answer.
+  var inner = (trip && trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : {};
+  var src = mp.route || mp.routePoints || mp.waypoints || mp.stops || mp.destinations
+    || inner.route || inner.routePoints || inner.waypoints || inner.stops || inner.destinations
+    || (trip && (trip.waypoints || trip.stops || trip.destinations)) || null;
   var wpList = [];
   if (Array.isArray(src)) {
     for (var i = 0; i < src.length; i++) {
@@ -1007,9 +1023,9 @@ function _jfRouteData(trip, mp) {
   }
   // No drawn chain but real geometry (a calculated route): the line IS the
   // route, so the preview is drawn from it rather than left empty.
-  if (pts.length < 2 && trip && trip.routeFeature && trip.routeFeature.geometry
-      && Array.isArray(trip.routeFeature.geometry.coordinates)) {
-    var coords = trip.routeFeature.geometry.coordinates;
+  var feat = mp.routeFeature || inner.routeFeature || (trip && trip.routeFeature) || null;
+  if (pts.length < 2 && feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
+    var coords = feat.geometry.coordinates;
     for (var ci = 0; ci < coords.length; ci++) {
       var c = coords[ci];
       if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
@@ -1067,8 +1083,13 @@ function _jfRouteMapSvg(pts) {
 function _jfBuildRouteTab(trip, mp) {
   mp = mp || {};
   var r = _jfRouteData(trip, mp);
+  // The distance chain reads the archive's OWN field too: the entry flattens
+  // `distance` (not `distanceKm`) out of the plan, so the tab used to print the
+  // map without the one number beside it.
   var km = (typeof mp.distanceKm === 'number') ? mp.distanceKm
-    : ((trip && typeof trip.distanceKm === 'number') ? trip.distanceKm : null);
+    : ((trip && typeof trip.distanceKm === 'number') ? trip.distanceKm
+      : ((trip && typeof trip.distance === 'number') ? trip.distance
+        : ((mp && typeof mp.distance === 'number') ? mp.distance : null)));
   var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🗺️ Route</span>'
     + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' points</span>' : '')
     + '</div>';
@@ -2648,7 +2669,14 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   // "📏 0 km" over a trip whose route the record never carried): a zero or an
   // unparsable distance now simply omits the chip, like the route chip does.
   var _heroKm = (tripKmVal != null) ? tripKmVal : distNum;
-  if (_heroKm != null && _heroKm !== '' && !isNaN(Number(_heroKm)) && Number(_heroKm) > 0) _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(_heroKm)) + ' km</span>';
+  // ROUNDED, like every other distance in the app (user report: the pill read
+  // "📏 18.029156029519324 km" — a raw float, straight from the record). One
+  // decimal is the precision the Route card states too, so the hero and the
+  // card can never quote the same trip differently.
+  if (_heroKm != null && _heroKm !== '' && !isNaN(Number(_heroKm)) && Number(_heroKm) > 0) {
+    var _heroKmTxt = Math.round(Number(_heroKm) * 10) / 10;
+    _heroPills += '<span class="jfd-hero-pill">📏 ' + _esc(String(_heroKmTxt)) + ' km</span>';
+  }
   if (_jfDayCount > 0) _heroPills += '<span class="jfd-hero-pill">🗓️ ' + _jfDayCount + (_jfDayCount === 1 ? ' day' : ' days') + '</span>';
   // The score is NOT repeated here: the hero's own badge states it beside the
   // name (user request: "remove duplicated data"). One number, one place.
