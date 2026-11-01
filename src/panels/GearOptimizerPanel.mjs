@@ -4807,6 +4807,30 @@
         ? _t('panel.gearOptimizer.compareVerdictHeavier', '{saving} heavier').replace('{saving}', _formatSimWeight(Math.abs(delta)))
         : _t('panel.gearOptimizer.compareVerdictSame', 'Same weight');
 
+    // THE THIRD LIST (user request: "manual vs recommended vs ultralight").
+    // The banner compares two strategies with each other, so on a manual pack it
+    // describes a trade between two lists nobody is carrying. This line states
+    // what the pack ON SCREEN weighs, and it is read through the pack owner's
+    // published seam — `window.gearPackChecklistProgress.packWeightKg`, the same
+    // number the Gear Pack badge and the strategy menu quote. Reading the pack
+    // keys directly here would be a second owner of storage GearPackCore owns —
+    // and a number that could disagree with the one two inches away.
+    // No bridge (early boot, sandbox) → the line is not printed at all, rather
+    // than printed as "0 kg carried", which reads as an empty pack.
+    var manualPackG = 0;
+    try {
+      var _pwSeam = (typeof window !== 'undefined' && window.gearPackChecklistProgress)
+        ? window.gearPackChecklistProgress.packWeightKg : null;
+      var _pwKg = (typeof _pwSeam === 'function') ? Number(_pwSeam()) : NaN;
+      if (isFinite(_pwKg) && _pwKg > 0) manualPackG = Math.round(_pwKg * 1000);
+    } catch (_) { manualPackG = 0; }
+    var manualPackHtml = manualPackG > 0
+      ? '<div class="gop-compare-pack" id="gop-compare-your-pack">' +
+          _esc(_t('panel.gearOptimizer.compareYourPack', 'Your pack right now: {wt} carried — switching to either column below is what would change that number.')
+            .replace('{wt}', _formatSimWeight(manualPackG))) +
+        '</div>'
+      : '';
+
     function sideCell(items, emptyLabel) {
       if (!items.length) return '<span class="gop-compare-empty">' + _esc(emptyLabel) + '</span>';
       var out = '';
@@ -4890,6 +4914,7 @@
             .replace('{rec}', _formatSimWeight(recommended.totalWt))
             .replace('{band}', model.bandLabel)
             .replace('{act}', model.act)) + '</div>' +
+          manualPackHtml +
           riskBlock +
           tableBlock +
           '<section class="gop-score-explain">' +
