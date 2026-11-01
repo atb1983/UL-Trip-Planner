@@ -2363,6 +2363,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.emptyHint': 'The pack advice shows once you add gear to this trip.',
     'widget.gearPack.advice.emptyReadyTitle': 'Your checklist is ready to pack',
     'widget.gearPack.advice.emptyReadyHint': 'Nothing is ticked off yet — {n} items are on your checklist. Pack them all at once, or tick them off one by one.',
+    // Stated only when the drawn list is longer than the bulk write's subject, so
+    // the two numbers on screen can be reconciled instead of one hiding the other.
+    'widget.gearPack.advice.emptyReadyAlsoHint': ' The trip’s list draws {rows} rows; the rest are the plan’s own picks.',
     'widget.gearPack.advice.setTitle': 'Nothing worth swapping',
     'widget.gearPack.advice.setHint': 'Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.',
     'widget.gearPack.advice.deltaSaves': 'Switching to Ultralight would save {wt}',
@@ -10863,6 +10866,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.emptyHint': 'El consejo de empaque aparece cuando añadas equipo a este viaje.',
     'widget.gearPack.advice.emptyReadyTitle': 'Tu lista está lista para empacar',
     'widget.gearPack.advice.emptyReadyHint': 'Todavía no has marcado nada — hay {n} artículos en tu lista. Prepáralos todos a la vez o márcalos uno a uno.',
+    'widget.gearPack.advice.emptyReadyAlsoHint': ' La lista del viaje dibuja {rows} filas; el resto son elecciones del plan.',
     'widget.gearPack.advice.setTitle': 'Nada que valga la pena cambiar',
     'widget.gearPack.advice.setHint': 'Recomendaciones y Ultraligero eligen los mismos artículos para estas condiciones, así que no hay cambio que ofrecer.',
     'widget.gearPack.advice.deltaSaves': 'Cambiar a Ultraligero ahorraría {wt}',
