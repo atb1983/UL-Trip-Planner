@@ -537,6 +537,19 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     // the same input draft the env score card uses — live state wins when
     // the range (startDate) is set; otherwise fall through to the draft.
     var draft = props.draft || null;
+    // A CALLER'S DRAFT IS NORMALISED TOO (user report: this widget read 100 /
+    // "Well dialed" while the designer's Trip Score card, for the same trip, read
+    // "No forecast available"). Only the no-draft branch went through the shared
+    // resolver, so a passed draft reached atComputeTripScore RAW — its own effort
+    // grade, its own route pacing, and (the deciding one here) WITHOUT the
+    // position the Conditions card fetched for. ONE input: every draft this
+    // widget scores is built by the same tdEnvScoreDraft the card uses.
+    if (draft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+      try {
+        var _normalized = window.tdEnvScoreDraft(draft);
+        if (_normalized) draft = _normalized;
+      } catch (_) { /* keep the caller's draft — the resolver refused it */ }
+    }
     if (!draft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
       try { draft = window.tdEnvScoreDraft(); } catch (_) { draft = null; }
     }

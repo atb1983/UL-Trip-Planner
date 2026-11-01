@@ -20420,6 +20420,47 @@ async function runTests() {
     }
   });
 
+  // ── ONE score input: the place the Conditions card actually fetched ──────
+  // User report: the dashboard's Score widget read 100 / "Well dialed" while
+  // the designer's Trip Score card, for the SAME trip, read "No forecast
+  // available". Both call atComputeTripScore(draft), so the disagreement was in
+  // the INPUT: the designer's draft carried no position (home-based, role-
+  // labelled start), so the scorer geocoded a name the provider could not
+  // answer, while the widget's passed draft carried the deployed trip's lat/lon.
+  // The draft now carries the place tdResolveForecastLocation — the card's own
+  // fetch resolver — resolves.
+  await tester.group('Trip Score: the score draft carries the position the conditions card fetched', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Start';
+    st.startDate = '2026-11-01T17:14';
+    st.durationDays = 0.1;
+    // The SAME resolver the card's fetch uses (selected location → home →
+    // coords). A role word geocodes to nothing; a resolved position is what the
+    // forecast on screen is actually for.
+    sb.sandbox.tdResolveForecastLocation = function () {
+      return { lat: 38.9861, lon: -3.9291, name: 'Start' };
+    };
+    const d = sb.sandbox.tdEnvScoreDraft(st);
+    t.assert(d && d.originLat === 38.9861 && d.originLon === -3.9291,
+      'the score draft carries the RESOLVED position, not just the label (got '
+      + JSON.stringify({ lat: d && d.originLat, lon: d && d.originLon }) + ')');
+    t.assert(d && d.origin === 'Start',
+      '…and keeps the label the verdict sentence names (got ' + (d && d.origin) + ')');
+    // The fallback still answers when the resolver is absent or name-only: the
+    // trip's own stored coordinates are the same place.
+    sb.sandbox.tdResolveForecastLocation = function () { return 'Start'; };
+    const d2 = sb.sandbox.tdEnvScoreDraft({
+      origin: 'Start', startDate: '2026-11-01T17:14', durationDays: 0.1,
+      originLat: 40.4168, originLon: -3.7038,
+    });
+    t.assert(d2 && d2.originLat === 40.4168 && d2.originLon === -3.7038,
+      'a name-only resolution falls back to the trip\u2019s own coordinates (got '
+      + JSON.stringify({ lat: d2 && d2.originLat, lon: d2 && d2.originLon }) + ')');
+  });
+
   await tester.group('the route glyph is the leading mark of a control, never a bare child of the bar', (t) => {
       // Two user reports, one element. (a) In the applied-route chip the route
       // name and the "— · —" meta were not at the left edge. (b) "duplicated

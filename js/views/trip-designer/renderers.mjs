@@ -1531,10 +1531,24 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
   // it seems to be able to get the forecast for the start location just fine").
   // These are the coordinates the card's own fetch resolved, so every score
   // surface can ask for the place the forecast is actually for.
+  // …and it is the place the CONDITIONS CARD is describing, resolved by the
+  // card's OWN fetch resolver (selected location → home → coords). Reading
+  // `tdResolveOriginCoords` alone missed a home-based start — the state carries
+  // the home NAME, not lat/lon — so this draft fell back to a label request
+  // while the dashboard's Score widget (whose draft is the deployed trip's,
+  // coordinates included) asked by position. Same trip, two inputs, two
+  // answers: 100 / "Well dialed" on the dashboard beside "No forecast
+  // available" in the designer (user report: "1 source of truth pls").
   var scoreCoords = null;
   try {
-    if (typeof tdResolveOriginCoords === 'function') scoreCoords = tdResolveOriginCoords(state);
+    if (typeof tdResolveForecastLocation === 'function') scoreCoords = tdResolveForecastLocation(state);
   } catch (_) { scoreCoords = null; }
+  if (!scoreCoords || typeof scoreCoords !== 'object'
+      || typeof scoreCoords.lat !== 'number' || typeof scoreCoords.lon !== 'number') {
+    try {
+      if (typeof tdResolveOriginCoords === 'function') scoreCoords = tdResolveOriginCoords(state);
+    } catch (_) { scoreCoords = null; }
+  }
   return {
     origin: origin,
     originName: state.originName || state.origin || '',
