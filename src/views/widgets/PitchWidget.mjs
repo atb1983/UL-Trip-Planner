@@ -80,40 +80,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.wt-mn-tab:hover{background:rgba(255,255,255,0.05)}'
     + '.wt-mn-tab.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
     + '.wt-mn-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '@media (prefers-reduced-motion:reduce){.wt-mn-tab{transition:none!important}}'
-    // ── Camp checklist modal ────────────────────────────────────────
-    // Widget-dialog band (--z-camp-modal, the ladder in
-    // src/styles/styles/_overrides.css): above every sheet/menu and the
-    // full-screen loader (10000), under the shared-modal stack (100040). At
-    // 9999 the dialog could be buried by an open #loader or any shared modal —
-    // and its clicks with it. PitchGuidePanel.css ships the same value.
-    + '.cc-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:var(--z-camp-modal,100039);padding:16px}'
-    + '.cc-modal{background:rgba(15,23,42,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:16px;width:100%;max-width:420px;max-height:90vh;display:flex;flex-direction:column;backdrop-filter:blur(12px)}'
-    + '.cc-modal-head{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between}'
-    + '.cc-modal-title{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
-    + '.cc-modal-close{background:none;border:none;color:var(--text-secondary,#94a3b8);font-size:18px;cursor:pointer;padding:4px;line-height:1}'
-    + '.cc-modal-close:hover{color:var(--text-primary,#f8fafc)}'
-    + '.cc-days{display:flex;gap:4px;padding:8px 12px;background:rgba(255,255,255,0.02);border-bottom:1px solid rgba(255,255,255,0.06)}'
-    + '.cc-day{margin:0;flex:1;padding:6px 4px;min-height:32px;justify-content:center;text-align:center;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:1px}'
-    + '.cc-day:hover{background:rgba(255,255,255,0.05)}'
-    + '.cc-day.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
-    + '.cc-day-name{font-size:9px;font-weight:800}'
-    + '.cc-day.active .cc-day-name{color:var(--accent,#06b6d4)}'
-    + '.cc-day-pct{font-size:8px;font-family:var(--font-mono,monospace);font-weight:700}'
-    + '.cc-list{flex:1 1 auto;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:3px}'
-    + '.cc-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;color:var(--text-primary,#f8fafc);transition:background 0.15s}'
-    + '.cc-row:hover{background:rgba(255,255,255,0.04)}'
-    + '.cc-row.is-done{opacity:0.7}'
-    + '.cc-ico{flex:none;font-size:14px;opacity:0.9}'
-    + '.cc-label{flex:1;min-width:0;font-size:12px;font-weight:600}'
-    + '.cc-row.is-done .cc-label{color:var(--text-tertiary,#64748b);text-decoration:line-through}'
-    + '.cc-check{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(148,163,184,0.5);display:grid;place-items:center;font-size:11px;color:transparent;transition:all 0.15s ease}'
-    + '.cc-row.is-done .cc-check{background:var(--success,#10b981);border-color:var(--success,#10b981);color:#04150d}'
-    + '.cc-foot{padding:10px 12px;border-top:1px solid rgba(255,255,255,0.06);display:flex;gap:8px}'
-    + '.cc-reset{margin:0;flex:1;padding:7px;border-radius:7px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s}'
-    + '.cc-reset:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.08)}'
-    + '.cc-all-done{font-size:10px;font-weight:800;color:var(--success,#10b981);text-align:center;padding:6px}'
-    + '@media (prefers-reduced-motion:reduce){.cc-row,.cc-check,.cc-day,.cc-modal{transition:none!important}}';
+    + '@media (prefers-reduced-motion:reduce){.wt-mn-tab{transition:none!important}}';
 
   // ─── Wind direction helpers ─────────────────────────────────────
   var WIND_DIR_NAMES = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
@@ -125,289 +92,27 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     return WIND_DIR_NAMES[index];
   }
 
-  // ── Camp checklist (modal) ──────────────────────────────────────
-  var CC_KEY = 'td_pitch_camp_checklist';
-  var CC_ITEMS = [
-    { key: 'pitch', ico: '⛺', label: 'Pitch tent' },
-    { key: 'sleep', ico: '🛌', label: 'Set up sleeping system' },
-    { key: 'water', ico: '💧', label: 'Filter & store water' },
-    { key: 'cook', ico: '🍳', label: 'Cook dinner' },
-    { key: 'food', ico: '🐻', label: 'Hang / store food' },
-    { key: 'wash', ico: '🧼', label: 'Wash up away from water' },
-    { key: 'gear', ico: '🎒', label: 'Stage gear for morning' },
-    { key: 'layers', ico: '🧥', label: 'Lay out warm layers' }
-  ];
-
-  function _ccReadState() {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return {};
-      var raw = window.localStorage.getItem(CC_KEY);
-      if (raw) return JSON.parse(raw) || {};
-    } catch (_) {}
-    return {};
-  }
-
-  function _ccWriteState(state) {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(CC_KEY, JSON.stringify(state || {}));
-      }
-    } catch (_) {}
-  }
-
-  function _ccProgress(state, dayCount) {
-    var done = 0;
-    var total = CC_ITEMS.length * Math.max(1, dayCount);
-    for (var d = 0; d < dayCount; d++) {
-      var dayState = state[d] || {};
-      for (var i = 0; i < CC_ITEMS.length; i++) {
-        if (dayState[CC_ITEMS[i].key]) done++;
-      }
-    }
-    return { done: done, total: total, pct: total > 0 ? Math.round((done / total) * 100) : 0 };
-  }
-
-  function _renderCampChecklistModal(dayCount) {
-    var state = _ccReadState();
-    var days = [];
-    for (var d = 0; d < dayCount; d++) days.push(d);
-
-    var daysHtml = '';
-    for (var di = 0; di < days.length; di++) {
-      var dIdx = days[di];
-      var dayState = state[dIdx] || {};
-      var dayDone = 0;
-      for (var ddi = 0; ddi < CC_ITEMS.length; ddi++) {
-        if (dayState[CC_ITEMS[ddi].key]) dayDone++;
-      }
-      var dayPct = CC_ITEMS.length > 0 ? Math.round((dayDone / CC_ITEMS.length) * 100) : 0;
-      daysHtml += '<button type="button" class="cc-day' + (dIdx === 0 ? ' active' : '') + '" data-cc-day="' + dIdx + '" aria-pressed="' + (dIdx === 0 ? 'true' : 'false') + '">' +
-        '<span class="cc-day-name">' + _t('widget.pitch.day', 'Day {n}', { n: dIdx + 1 }) + '</span>' +
-        '<span class="cc-day-pct">' + dayPct + '%</span>' +
-      '</button>';
-    }
-
-    var itemsHtml = '';
-    for (var ii = 0; ii < CC_ITEMS.length; ii++) {
-      var item = CC_ITEMS[ii];
-      var dayState0 = state[0] || {};
-      var checked = !!dayState0[item.key];
-      itemsHtml += '<div class="cc-row' + (checked ? ' is-done' : '') + '" data-cc-key="' + item.key + '" role="checkbox" aria-checked="' + (checked ? 'true' : 'false') + '" tabindex="0">' +
-        '<span class="cc-ico" aria-hidden="true">' + item.ico + '</span>' +
-        '<span class="cc-label">' + _esc(item.label) + '</span>' +
-        '<span class="cc-check" aria-hidden="true">✓</span>' +
-      '</div>';
-    }
-
-    return '<div class="cc-modal-backdrop" id="cc-modal-backdrop">' +
-      '<div class="cc-modal" role="dialog" aria-modal="true" aria-label="' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '">' +
-        '<div class="cc-modal-head">' +
-          '<span class="cc-modal-title">🏕️ ' + _esc(_t('widget.pitch.campChecklist', 'Camp Setup Checklist')) + '</span>' +
-          '<button type="button" class="cc-modal-close" id="cc-modal-close" aria-label="' + _esc(_t('common.close', 'Close')) + '">✕</button>' +
-        '</div>' +
-        '<div class="cc-days" role="tablist" aria-label="' + _esc(_t('widget.pitch.days', 'Days')) + '">' + daysHtml + '</div>' +
-        '<div class="cc-list" id="cc-list">' + itemsHtml + '</div>' +
-        '<div class="cc-foot">' +
-          '<button type="button" class="cc-reset" id="cc-reset">↺ ' + _esc(_t('widget.pitch.resetDay', 'Reset day')) + '</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  function _openCampChecklist() {
-    try {
-      if (typeof window === 'undefined') return;
-      var draft = (typeof window.atReadTripDraft === 'function') ? window.atReadTripDraft() : null;
-      var dayCount = 1;
-      if (draft) {
-        if (typeof draft.durationDays === 'number' && draft.durationDays > 1) dayCount = Math.max(1, Math.round(draft.durationDays));
-        else if (typeof draft.nights === 'number' && draft.nights > 0) dayCount = Math.max(1, draft.nights);
-        else if (draft.tripType === 'overnight') dayCount = 2;
-      }
-      // Same ceiling as the full drawer (CC_DAY_TAB_CAP there): the tabs are
-      // rendered synchronously, so a nonsense durationDays would hang the
-      // click instead of opening the dialog.
-      dayCount = Math.min(31, Math.max(1, dayCount));
-      var modalHtml = _renderCampChecklistModal(dayCount);
-      // One dialog at a time: a second open (widget button + drawer CTA, or a
-      // double-tap before the first settles) used to stack a second
-      // #cc-modal-container with duplicate #cc-modal-backdrop ids — the first
-      // Escape/backdrop handler then closed only one and left the other
-      // covering the page. Drop any prior container first.
-      var prevContainer = document.getElementById('cc-modal-container');
-      if (prevContainer && prevContainer.parentNode) {
-        prevContainer.parentNode.removeChild(prevContainer);
-      }
-      var container = document.createElement('div');
-      container.id = 'cc-modal-container';
-      container.innerHTML = modalHtml;
-      document.body.appendChild(container);
-
-      // The dialog's rules ride the <style> block this widget writes into its
-      // own slot, so they are exactly as durable as that slot: a render path
-      // that clears the slot's markup takes the rules with it. Without them
-      // `.cc-modal-backdrop{position:fixed;inset:0;...}` never applies, the
-      // dialog mounts as plain text at the end of <body> — behind the fixed
-      // shell and scrolled out of sight — and the button reads as dead even
-      // though the click ran. Re-inject the same rules into <head> in that
-      // case, so the dialog is a real, visible layer whenever the click lands.
-      // Only acts on a MEASURED missing layer: when computed style is not
-      // available (vm harnesses, exotic embeddings) nothing is touched.
-      // THE LAYER IS GUARANTEED, not hoped for. The dialog's rules ride the
-      // <style> block this widget writes into its own slot, so any render path
-      // that rewrites the slot takes the rules with it; `.cc-modal-backdrop` then
-      // never applies, the dialog mounts as plain text at the end of <body>
-      // behind the fixed shell, and the button reads as dead even though the
-      // click ran (user report: "it should show a dialog with the camp
-      // checklist"). Three steps, cheapest first: make sure the sheet exists,
-      // then MEASURE it, and give the backdrop the geometry inline when the
-      // measurement says the rule is missing — inline styles survive a wiped or
-      // overridden stylesheet, so no missing rule can hide the dialog again.
-      if (typeof document.createElement === 'function') {
-        try {
-          // Never the BODY: a body-level <style> lands in the same sink as the
-          // dialog container (test harnesses and a detached-body host alike), and
-          // the head/element pair always exists in a real document.
-          var ccHead = document.head || document.documentElement;
-          if (!document.getElementById('cc-modal-css') && ccHead && typeof ccHead.appendChild === 'function') {
-            var ccStyle = document.createElement('style');
-            ccStyle.id = 'cc-modal-css';
-            ccStyle.textContent = PITCH_CSS;
-            ccHead.appendChild(ccStyle);
-          }
-          // The layer is written INLINE on every open — not only when a
-          // measurement said the rule was missing. Inline beats the
-          // stylesheet, a wiped slot and any rebuild that dropped this rule, so
-          // the dialog is a viewport-sized layer the moment it mounts. Measuring
-          // first only helped the host whose rules HAD survived: the failing
-          // case was a rule that applied but lost the stacking order, and a
-          // position check cannot see that.
-          var ccLayer = container.querySelector('#cc-modal-backdrop');
-          if (ccLayer) {
-            ccLayer.style.position = 'fixed';
-            ccLayer.style.inset = '0';
-            ccLayer.style.display = 'flex';
-            ccLayer.style.alignItems = 'center';
-            ccLayer.style.justifyContent = 'center';
-            ccLayer.style.zIndex = '100039';
-            ccLayer.style.background = 'rgba(0,0,0,0.6)';
-            ccLayer.style.padding = '16px';
-          }
-        } catch (_) { /* the dialog still mounts — only its layer styling is at risk */ }
-      }
-      // A container that never reached the document is not a dialog: a host that
-      // refuses the body append (a detached body during a shell swap) is retried
-      // on the document element before anything is reported as broken.
-      if (!container.parentNode) {
-        try { (document.documentElement || document.body).appendChild(container); } catch (_) {}
-      }
-
-    var backdrop = container.querySelector('#cc-modal-backdrop');
-    var closeBtn = container.querySelector('#cc-modal-close');
-    var resetBtn = container.querySelector('#cc-reset');
-    var listEl = container.querySelector('#cc-list');
-    var dayBtns = container.querySelectorAll('[data-cc-day]');
-    var activeDay = 0;
-
-    function close() {
-      // The document listener goes with the dialog. It used to be removed ONLY
-      // on Escape, so closing with ✕ or the backdrop left one behind and a
-      // dozen opens meant a dozen handlers on the same key.
-      try { document.removeEventListener('keydown', escHandler); } catch (_) { /* host without it */ }
-      if (container.parentNode) container.parentNode.removeChild(container);
-    }
-
-    function renderDay(dayIdx) {
-      activeDay = dayIdx;
-      var state = _ccReadState();
-      var dayState = state[dayIdx] || {};
-      var html = '';
-      for (var i = 0; i < CC_ITEMS.length; i++) {
-        var item = CC_ITEMS[i];
-        var checked = !!dayState[item.key];
-        html += '<div class="cc-row' + (checked ? ' is-done' : '') + '" data-cc-key="' + item.key + '" role="checkbox" aria-checked="' + (checked ? 'true' : 'false') + '" tabindex="0">' +
-          '<span class="cc-ico" aria-hidden="true">' + item.ico + '</span>' +
-          '<span class="cc-label">' + _esc(item.label) + '</span>' +
-          '<span class="cc-check" aria-hidden="true">✓</span>' +
-        '</div>';
-      }
-      listEl.innerHTML = html;
-      var rows = listEl.querySelectorAll('.cc-row');
-      for (var r = 0; r < rows.length; r++) {
-        (function (row) {
-          row.addEventListener('click', function () {
-            var key = row.getAttribute('data-cc-key');
-            var st = _ccReadState();
-            var ds = st[activeDay] || {};
-            ds[key] = !ds[key];
-            st[activeDay] = ds;
-            _ccWriteState(st);
-            renderDay(activeDay);
-          });
-          row.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Enter' || ev.key === ' ') {
-              ev.preventDefault();
-              row.click();
-            }
-          });
-        })(rows[r]);
-      }
-      for (var di2 = 0; di2 < dayBtns.length; di2++) {
-        var btn = dayBtns[di2];
-        var btnDay = parseInt(btn.getAttribute('data-cc-day'), 10) || 0;
-        btn.classList.toggle('active', btnDay === activeDay);
-        btn.setAttribute('aria-pressed', btnDay === activeDay ? 'true' : 'false');
-      }
-    }
-
-    if (closeBtn) closeBtn.addEventListener('click', close);
-    if (resetBtn) resetBtn.addEventListener('click', function () {
-      var st = _ccReadState();
-      st[activeDay] = {};
-      _ccWriteState(st);
-      renderDay(activeDay);
-    });
-    if (backdrop) backdrop.addEventListener('click', function (ev) {
-      if (ev.target === backdrop) close();
-    });
-
-    for (var di = 0; di < dayBtns.length; di++) {
-      (function (btn) {
-        btn.addEventListener('click', function () {
-          var dayIdx = parseInt(btn.getAttribute('data-cc-day'), 10) || 0;
-          renderDay(dayIdx);
-        });
-      })(dayBtns[di]);
-    }
-
-    renderDay(0);
-
-    var escHandler = function (ev) {
-      if (ev.key === 'Escape') close();
-    };
-    document.addEventListener('keydown', escHandler);
-    // Keyboard entry: the dialog takes focus, the way a real dialog does. The
-    // close button is the first stop, because it exists in every state of the
-    // list (a day with no rows cannot swallow the focus ring).
-    try {
-      var ccFocus = container.querySelector('#cc-modal-close') || container.querySelector('.cc-row');
-      if (ccFocus && typeof ccFocus.focus === 'function') ccFocus.focus();
-    } catch (_) { /* a host without focus support still shows the dialog */ }
-    } catch (err) {
-      // Same contract as the full drawer's _openCampChecklist: a container
-      // appended before the throw would strand a full-screen fixed backdrop
-      // over the page with no working controls, so drop it and say so.
+  // ── Camp checklist ────────────────────────────────────────────────
+  // The checklist is NOT here any more. Its items, its dialog, its night tabs,
+  // its progress and its storage live in js/camp-checklist.mjs — the ONE
+  // implementation every pitch surface opens through window.CampChecklist, so
+  // the compact card, the drawer and the Pitch Guide cannot drift into three
+  // checklists again (they did, and the copy that was missed read as a dead
+  // button three separate times). This view only presses the button.
+  function _openCampChecklist(trigger) {
+    var api = (typeof window !== 'undefined') ? window.CampChecklist : null;
+    if (!api || typeof api.open !== 'function') return false;
+    var from = trigger || null;
+    if (!from) {
       try {
-        if (typeof container !== 'undefined' && container && container.parentNode) {
-          container.parentNode.removeChild(container);
-        }
-      } catch (_) { /* nothing left to clean up */ }
-      if (typeof console !== 'undefined' && console.error) {
-        console.error('[PitchWidget] _openCampChecklist failed:', err);
-      }
-      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast(_t('widget.pitch.campChecklistFailed', 'Camp Checklist could not be opened. Please try again.'), 'error'); } catch (_) {}
-      }
+        from = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement : null;
+      } catch (_) { from = null; }
+    }
+    try {
+      return api.open({ trigger: from });
+    } catch (_) {
+      // A failing checklist must never take the card with it.
+      return false;
     }
   }
 
@@ -1041,7 +746,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       var stop = function () {
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
       };
-      if (t.closest('#pwBtnCampChecklist')) { stop(); _openCampChecklist(); return; }
+      if (t.closest('#pwBtnCampChecklist')) { stop(); _openCampChecklist(t.closest('#pwBtnCampChecklist')); return; }
       if (t.closest('#pwBtnFullGuide')) { stop(); _openPitchFullGuide(); return; }
       var dayBtn = t.closest('[data-wt-day]');
       if (dayBtn) {
@@ -1083,7 +788,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         pwDoc.addEventListener('click', function (ev) {
           var t = ev && ev.target;
           if (!t || typeof t.closest !== 'function') return;
-          if (t.closest('#pwBtnCampChecklist')) { _openCampChecklist(); return; }
+          if (t.closest('#pwBtnCampChecklist')) { _openCampChecklist(t.closest('#pwBtnCampChecklist')); return; }
           if (t.closest('#pwBtnFullGuide')) _openPitchFullGuide();
         });
       }

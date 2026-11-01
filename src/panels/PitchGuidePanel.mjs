@@ -2420,6 +2420,16 @@ function _pgBuildHtml(dayRows) {
     '<div class="pg-panel-wrap">' +
       demoBanner +
       ribbonHead +
+      // CAMP CHECKLIST: the same dialog the two pitch widgets open, from the same
+      // module (window.CampChecklist). The guide is where a reader plans the night,
+      // so the list of things to do once you stop belongs here — one door, not a
+      // second checklist.
+      '<div class="pg-panel-actions">' +
+        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" data-pg-camp-checklist>' +
+          '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' +
+          _pgEsc(_pgT('widget.pitch.campChecklist', 'Camp Checklist')) +
+        '</button>' +
+      '</div>' +
       '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
 
       '<div class="pg-sim-container' + (_showSimulator ? '' : ' pg-sim-collapsed') + '" id="pgSimContainer">' +
@@ -2829,6 +2839,17 @@ function pitchGuidePanelMount(slotEl, props) {
   if (_activeDayIndex >= days.length || _activeDayIndex < 0) _activeDayIndex = 0;
   slotEl.innerHTML = _pgBuildHtml(days);
   _pgWritePrefs();
+
+  // The Camp Checklist CTA: the one module owns the dialog (items, nights,
+  // storage, focus). The guide only hands it the button, so closing restores
+  // focus here.
+  var campBtn = slotEl.querySelector('[data-pg-camp-checklist]');
+  if (campBtn && typeof campBtn.addEventListener === 'function') {
+    campBtn.addEventListener('click', function () {
+      var api = (typeof window !== 'undefined') ? window.CampChecklist : null;
+      if (api && typeof api.open === 'function') api.open({ trigger: campBtn });
+    });
+  }
 
   // Day tabs
   var dayTabs = slotEl.querySelectorAll('[data-pg-day]');

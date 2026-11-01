@@ -126,67 +126,120 @@ async function buttonTarget(page) {
 test.describe('Active Trip pitch card — Camp Checklist button', () => {
   test.beforeEach(async ({ page }) => { await openPitchCard(page); });
 
-  test('a pointer hits the button, and the click opens a dialog on top of the page', async ({ page }) => {
+  test('a pointer hits the button, and the click opens the shared dialog', async ({ page }) => {
     const target = await buttonTarget(page);
     expect(target, 'the pitch card renders its Camp Checklist button').not.toBeNull();
-    // The whole point of the report: a real pointer must reach THIS button.
     expect(target.hitsButton, 'a pointer hits #pwBtnCampChecklist (hit ' + target.hitId + ')').toBe(true);
     expect(target.slotBound, 'the delegated click owner is bound on the slot').toBe(true);
 
     await page.mouse.click(target.x, target.y);
-    await page.waitForSelector('#cc-modal-container', { state: 'attached', timeout: 10_000 });
-    await page.waitForTimeout(250);
+    await page.waitForSelector('dialog.cc-modal[open]', { state: 'attached', timeout: 10_000 });
 
     const dialog = await page.evaluate(() => {
-      const container = document.getElementById('cc-modal-container');
-      const backdrop = document.getElementById('cc-modal-backdrop');
-      if (!container || !backdrop) return { mounted: false };
-      const cs = getComputedStyle(backdrop);
-      const r = backdrop.getBoundingClientRect();
-      const cx = Math.round(r.left + r.width / 2);
-      const cy = Math.round(r.top + r.height / 2);
+      const dlg = document.querySelector('dialog.cc-modal');
+      if (!dlg || !dlg.open) return { mounted: false };
+      const card = dlg.querySelector('.cc-card');
+      if (!card) return { mounted: false };
+      const r = dlg.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      const cx = Math.round(cr.left + cr.width / 2);
+      const cy = Math.round(cr.top + cr.height / 2);
       const top = document.elementFromPoint(cx, cy);
+      const title = dlg.querySelector('.cc-title');
       return {
         mounted: true,
-        rows: container.querySelectorAll('.cc-row').length,
-        position: cs.position,
-        zIndex: cs.zIndex,
+        rows: dlg.querySelectorAll('.cc-row').length,
         covers: r.width >= innerWidth - 1 && r.height >= innerHeight - 1,
-        topIsInsideDialog: !!(top && backdrop.contains(top)),
+        topIsInsideCard: !!(top && card.contains(top)),
         topId: top ? (top.id || String(top.className).slice(0, 40)) : null,
-        // The shell's own surfaces must be below the widget dialog band.
-        shellBelow: (() => {
-          const shell = document.getElementById('shell');
-          if (!shell) return null;
-          const shellZ = getComputedStyle(shell).zIndex;
-          return shellZ === 'auto' || Number(shellZ) < Number(cs.zIndex);
-        })(),
+        title: title ? title.textContent.trim() : '',
       };
     });
 
-    expect(dialog.mounted, 'the dialog mounted on <body>').toBe(true);
-    expect(dialog.rows, 'the checklist renders its 8 camp-setup rows').toBe(8);
-    // Not just present in the DOM: a real, viewport-sized, fixed layer.
-    expect(dialog.position).toBe('fixed');
-    expect(dialog.covers, 'the backdrop covers the viewport').toBe(true);
-    expect(Number(dialog.zIndex)).toBeGreaterThanOrEqual(100039);
-    expect(dialog.shellBelow, 'the dialog band sits above the shell chrome').toBe(true);
-    // And nothing is painted over it — the failure the user reported.
-    expect(dialog.topIsInsideDialog, 'the top-most element at its centre is inside the dialog (got ' + dialog.topId + ')').toBe(true);
+    expect(dialog.mounted, 'the checklist opens as a modal <dialog> (top layer, no z-index to lose)').toBe(true);
+    expect(dialog.rows, 'it lists the eight camp-setup steps').toBe(8);
+    expect(dialog.covers, 'the dialog covers the viewport (it carries its own dim)').toBe(true);
+    expect(dialog.topIsInsideCard, 'and nothing is painted over its card (got ' + dialog.topId + ')').toBe(true);
+    expect(dialog.title).toContain('Camp Setup Checklist');
+
+    // A tick is a real state change: the row flips and the count above it follows.
+    await page.locator('dialog.cc-modal .cc-row').first().click();
+    await page.waitForFunction(() => {
+      const dlg = document.querySelector('dialog.cc-modal');
+      return !!(dlg && dlg.querySelector('.cc-row[aria-pressed="true"]'));
+    }, null, { timeout: 5_000 });
+    expect(await page.locator('dialog.cc-modal #cc-progress-txt').textContent()).toContain('1 of 8');
+
+    // Put it back, so this test leaves no tick behind for the next one.
+    await page.locator('dialog.cc-modal .cc-row').first().click();
   });
 
   test('Escape closes it and leaves nothing behind', async ({ page }) => {
     const target = await buttonTarget(page);
     await page.mouse.click(target.x, target.y);
-    await page.waitForSelector('#cc-modal-container', { state: 'attached', timeout: 10_000 });
+    await page.waitForSelector('dialog.cc-modal[open]', { state: 'attached', timeout: 10_000 });
 
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(250);
-    expect(await page.locator('#cc-modal-container').count()).toBe(0);
+    await expect(page.locator('dialog.cc-modal')).toHaveCount(0);
 
-    // And it can be opened again — one dialog per open, not a one-shot.
-    await page.mouse.click(target.x, target.y);
-    await page.waitForSelector('#cc-modal-container', { state: 'attached', timeout: 10_000 });
-    expect(await page.locator('#cc-modal-container').count()).toBe(1);
+    // And it can be opened again — one dialog per open, not a one-shot. The
+    // button is re-measured first: closing restores focus (and may scroll the
+    // card back into view), so the coordinates taken before the close are no
+    // longer the button's, and a stale click reads as a dead button.
+    const again = await buttonTarget(page);
+    expect(again.hitsButton, 'the button is still under the pointer').toBe(true);
+    await page.mouse.click(again.x, again.y);
+    await page.waitForSelector('dialog.cc-modal[open]', { state: 'attached', timeout: 10_000 });
+    expect(await page.locator('dialog.cc-modal').count()).toBe(1);
+  });
+
+  test('a tick survives closing and reopening the checklist', async ({ page }) => {
+    // The ticks are one document (js/camp-checklist.mjs), not dialog state: this
+    // is the half a screenshot cannot show, and the half that used to differ
+    // between the three copies.
+    await page.evaluate(() => window.CampChecklist.open({}));
+    await page.waitForSelector('dialog.cc-modal[open]', { state: 'attached', timeout: 10_000 });
+    await page.locator('dialog.cc-modal .cc-row').nth(2).click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog.cc-modal')).toHaveCount(0);
+
+    await page.evaluate(() => window.CampChecklist.open({}));
+    await page.waitForSelector('dialog.cc-modal[open]', { state: 'attached', timeout: 10_000 });
+    const pressed = await page.evaluate(() => {
+      const dlg = document.querySelector('dialog.cc-modal');
+      return dlg ? dlg.querySelectorAll('.cc-row[aria-pressed="true"]').length : -1;
+    });
+    expect(pressed, 'the step is still ticked after a close/reopen').toBe(1);
+    await page.locator('dialog.cc-modal .cc-row').nth(2).click();
+    await page.keyboard.press('Escape');
+  });
+
+  test('the Pitch Guide panel carries the same CTA and opens the same dialog', async ({ page }) => {
+    await page.evaluate(() => {
+      if (typeof window.pitchGuideOpenFullPanel === 'function') window.pitchGuideOpenFullPanel();
+    });
+    const cta = page.locator('[data-pg-camp-checklist]:visible').first();
+    if ((await cta.count()) === 0) {
+      test.skip(true, 'this fixture has no forecast, so the guide renders its no-data state (no CTA)');
+      return;
+    }
+    // Dispatched, not pointer-clicked: the guide re-renders its blueprint on a
+    // timer, so the CTA node is replaced between locator resolution and the
+    // actionability check and `click()` starves out (30s) while the handler is
+    // perfectly wired. Pointer geometry for this CTA is covered on the WIDGET
+    // card above; what this test owes is that the guide's own button reaches
+    // the SAME dialog.
+    await cta.dispatchEvent('click');
+    const dlg = page.locator('dialog.cc-modal');
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator('.cc-row')).toHaveCount(8);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog.cc-modal')).toHaveCount(0);
+    const back = await page.evaluate(() => {
+      const el = document.activeElement;
+      return !!(el && el.getAttribute && el.getAttribute('data-pg-camp-checklist') !== null);
+    });
+    expect(back, 'closing hands focus back to the guide CTA').toBe(true);
   });
 });
