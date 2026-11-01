@@ -148,8 +148,18 @@ const getGearLibraryFull = z.tuple([]);
 // An optional 3rd loose object is tolerated for legacy callers that
 // forwarded an options object; real call sites (Onboarding_Welcome,
 // ImportDialog, gearImporter, gearClosetData) send exactly 2 args.
+// A CELL may be null. Both merge paths (ImportDialog, gearClosetData) copy the
+// rows already in the store back into the payload, and JSON serialises a
+// missing element as null — so a column the stored row never had (or a CSV row
+// shorter than its header row) arrived here as null and the whole seed was
+// rejected with "Invalid input" (user report, on "Load default data" in merge
+// mode). null is an ABSENT value, not a hole in the bounds: the handler has
+// always skipped it (`value !== null && value !== undefined` while building the
+// document), so rejecting it here contradicted the contract it guards. Every
+// length and type bound below still applies — this is tolerance for a missing
+// value, not a passthrough.
 const rows2D = z.array(
-  z.array(z.union([z.string().max(5000), z.number()])).max(500)
+  z.array(z.union([z.string().max(5000), z.number(), z.null()])).max(500)
 ).max(100000);
 const seedCategoryServer = z.union([
   z.tuple([stringKey, rows2D]),
