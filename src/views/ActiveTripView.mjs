@@ -18344,6 +18344,15 @@ if (typeof window !== 'undefined') {
   window.atClearActiveTripState = atClearActiveTripState;
   window.atArchiveCompletedTrip = atArchiveCompletedTrip;
   window.AT_ACTIVE_TRIP_KEYS = AT_ACTIVE_TRIP_KEYS;
+  // Published for the surfaces that show an ARCHIVED trip (the journal summary
+  // in Inspector/History) — user request: a finished trip's journal must be
+  // editable, not only appendable. This is the ONLY write-back into history:
+  // it replaces the entry in both history stores in place, keyed by the record's
+  // own `timestamp`, and returns how many stores it reached so the caller can
+  // refuse to report a save that landed nowhere. Publishing it here keeps the
+  // write in the module that owns the archive rather than teaching the journal
+  // widget a second history format.
+  window.atUpdateArchivedTrip = atUpdateArchivedTrip;
   window.globalUpdateTripUI = globalUpdateTripUI;
   window.globalMountActiveTripView = globalMountActiveTripView;
   window.globalUnmountActiveTripView = globalUnmountActiveTripView;

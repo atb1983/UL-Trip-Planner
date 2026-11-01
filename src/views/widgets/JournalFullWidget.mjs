@@ -303,6 +303,14 @@ function _evaluateSectionsStatus(dayData, gearOn) {
 }
 
 function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
+  // ARCHIVED EDIT (user request: "I do want to be able to modify the journal
+  // when the trip is in the summary mode, not just adding notes"). When this
+  // editor was opened over a FINISHED trip's archived record, its save writes
+  // back INTO that record. It must never touch the live journal state: the
+  // finish teardown already cleared it, so writing there would both lose the
+  // edit and plant a finished trip's day on the next trip's journal.
+  var _archiveEntry = (props && props._archiveEntry && typeof props._archiveEntry === 'object')
+    ? props._archiveEntry : null;
   var tripName = state.tripName || '';
   var ratingVal = Number(dayData.rating) || 0;
   var distNum = _formatNumber(dayData.distance);
@@ -538,6 +546,11 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
         }
       } catch (_) { /* provenance is best-effort — never block a save */ }
 
+      if (_archiveEntry) {
+        _jfSaveArchivedDay(slotEl, props, _archiveEntry, activeDayKey, dayData);
+        return;
+      }
+
       state.days[activeDayKey] = dayData;
       _saveState(state);
 
@@ -553,6 +566,57 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
       mountJournalFull(slotEl, Object.assign({}, props, { mode: 'summary', readOnly: true }));
     });
   }
+}
+
+/**
+ * Write ONE edited day back into an ARCHIVED trip record and repaint.
+ *
+ * The write goes through `window.atUpdateArchivedTrip` — ActiveTripView's own
+ * seam, which replaces the entry in BOTH history stores (`mission_history_logs`
+ * and `trip_dialed_pastLogs_cache`) by the record's `timestamp`, in place, and
+ * returns how many stores it reached. That is deliberate: this widget must not
+ * learn a second way to write history, and a save that reached nobody must be
+ * reported as a failure rather than painted as done.
+ *
+ * Only the edited DAY is replaced (`days[dayKey]`) — the record's stats, score,
+ * review and notes are the trip's own facts and an edit to one day's log has no
+ * business rewriting them.
+ */
+function _jfSaveArchivedDay(slotEl, props, entry, dayKey, dayData) {
+  var updater = (typeof window !== 'undefined' && typeof window.atUpdateArchivedTrip === 'function')
+    ? window.atUpdateArchivedTrip : null;
+  function toast(msg) {
+    try { if (typeof window.globalShowToast === 'function') window.globalShowToast(msg); } catch (_) {}
+  }
+  if (!updater) { toast('This trip record cannot be edited here.'); return false; }
+  var next = {};
+  for (var k in entry) { if (Object.prototype.hasOwnProperty.call(entry, k)) next[k] = entry[k]; }
+  var days = (entry.days && typeof entry.days === 'object' && !Array.isArray(entry.days)) ? entry.days : {};
+  var daysNext = {};
+  for (var dk in days) { if (Object.prototype.hasOwnProperty.call(days, dk)) daysNext[dk] = days[dk]; }
+  daysNext[dayKey] = dayData;
+  next.days = daysNext;
+  var wrote = 0;
+  try { wrote = Number(updater(next, entry)) || 0; } catch (_) { wrote = 0; }
+  if (!wrote) {
+    // Never leave the editor looking saved: nothing was written.
+    toast('Could not save — this trip record was not found in history.');
+    return false;
+  }
+  try {
+    if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('trip:record-updated', { detail: { entry: next, day: dayKey } }));
+    }
+  } catch (_) {}
+  toast('Trip log saved \u2713');
+  mountJournalFull(slotEl, Object.assign({}, props, {
+    mode: 'summary',
+    readOnly: true,
+    _archiveEntry: next,
+    trip: next,
+    tripObj: null
+  }));
+  return true;
 }
 
 // ── Historical Trip Details tabs (user request) ────────────────────────
@@ -2489,6 +2553,17 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   // truly read-only: hide the Edit affordances — the trip is already
   // logged and its journal state is not the live trip's to mutate.
   var isHistorical = !!(props.trip || props.tripObj);
+  // CAN THIS SUMMARY BE EDITED? A live summary always could — its Edit button
+  // writes the live journal. An ARCHIVED trip could not, and the user asked for
+  // it ("I do want to be able to modify the journal when the trip is in the
+  // summary mode, not just adding notes"). It becomes editable exactly when the
+  // ONE write-back seam for archived records exists (ActiveTripView's
+  // `atUpdateArchivedTrip`, which replaces the entry in both history stores in
+  // place); the capability decides, never a second flag that could claim an edit
+  // it cannot save.
+  var _archiveEditable = isHistorical
+    && typeof window !== 'undefined'
+    && typeof window.atUpdateArchivedTrip === 'function';
   // Canvas mount (ActiveTrip summary step) vs drawer mount: the summary
   // rendered directly on the canvas must not offer drawer-only chrome
   // (Copy/Close in the header, Delete Trip in the footer) — those only make
@@ -2736,7 +2811,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<h3>Trip Summary</h3>' +
       '</div>' +
       (_onCanvas ? '' : '<div class="drawer-actions">' +
-        (isHistorical ? '' : '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>') +
+        ((!isHistorical || _archiveEditable) ? '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log">✏️ Edit</button>' : '') +
         '<button type="button" class="drawer-btn" data-jfs-action="copy" title="Copy Summary">📋 Copy</button>' +
         '<button type="button" class="drawer-btn" data-jfs-action="close" title="Close Panel">✕</button>' +
       '</div>') +
@@ -2934,7 +3009,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 
       '<!-- Actions -->' +
       '<div class="jf-actions">' +
-        (isHistorical ? '' : '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>') +
+        ((!isHistorical || _archiveEditable) ? '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>' : '') +
         // Plan similar trip (user request — replaces the footer's duplicate
         // Copy CTA; the drawer header still copies the same text). Opens the
         // Trip Designer seeded from the trip this summary describes.
@@ -3035,7 +3110,12 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var editBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-jfs-action="edit"], [data-jfs-action="edit-btn"]') : [];
   for (var eb = 0; eb < editBtns.length; eb++) {
     editBtns[eb].addEventListener('click', function() {
-      _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData);
+      // An ARCHIVED record is edited through its own copy: the save path replaces
+      // that entry, so the editor has to know which entry it is sitting over.
+      var editProps = _archiveEditable
+        ? Object.assign({}, props, { _archiveEntry: trip })
+        : props;
+      _mountJournalFullEdit(slotEl, editProps, state, activeDayKey, dayData);
     });
   }
 
