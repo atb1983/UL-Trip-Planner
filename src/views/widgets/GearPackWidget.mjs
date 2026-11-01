@@ -8289,6 +8289,11 @@ function _gpRunPackAll(names, opts) {
       '.gw-ghost-sub { margin:0 0 10px; font-size:10.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gw-ghost-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; } ' +
       '.gw-ghost-item { display:flex; align-items:center; gap:8px; font-size:11px; padding:7px 9px; border-radius:8px; background:rgba(255,255,255,0.04); } ' +
+      // The row's category glyph (GearPackRender._gpGhostSummaryHtml draws it
+      // from the same `_catIcon` the pack rows use). A fixed 14px cell keeps the
+      // names aligned down the modal whatever emoji the category carries, and
+      // flex-shrink:0 stops a long item name from squashing it.
+      '.gw-ghost-item-ico { flex-shrink:0; width:14px; text-align:center; font-size:12px; line-height:1; } ' +
       '.gw-ghost-item-name { flex:1; min-width:0; color:var(--text-primary,#e2e8f0); } ' +
       '.gw-ghost-item-cat { color:#94a3b8; font-size:9.5px; } ' +
       '.gw-ghost-item-wt { color:#c084fc; font-weight:700; } ' +
