@@ -17353,8 +17353,15 @@ async function runTests() {
       { id: '3', name: 'Quilt', weight: 500, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
     ];
     const summaryBody = (extra) => {
+      // The simulator's temperature is 1 °C — INSIDE the fixture Quilt's own band
+      // (`bestForTemp: 'range0_2'` = 0–2 °C). It was -2 °C, which maps to the
+      // `lt0` band, so the quilt was correctly filtered out by TEMPERATURE while
+      // this group asserted its presence and blamed shape gating: two failures
+      // that no pack code could have fixed. The contract under test — an
+      // overnight pack carries Sleep/Shelter and a sim-off day fastpack does not
+      // — is unchanged; only the fixture now sits in the band it describes.
       const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing',
-        'td_gop_mode': 'recommended', 'td_gop_temp': '-2' }, extra || {});
+        'td_gop_mode': 'recommended', 'td_gop_temp': '1' }, extra || {});
       const win = loadPanel('GearOptimizerPanel.mjs', {
         localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
         cachedGearItems: TRIP_CLOSET,
