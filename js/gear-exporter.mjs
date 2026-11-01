@@ -90,12 +90,17 @@
   function _buildStatsHtml(s) {
     // Icons mirror the Gear Closet's emoji family (🎒 🗂️ ⚖️ 🏷️) so the export
     // summary reads consistently with the panel.
+    // What this card says is what the user is about to get: how many items, over
+    // how many categories, and what they weigh. The "Weight types" row (a
+    // carry/worn/consumable split printed as "0 · 1 · 0") and the "Backpacks"
+    // count were internal bookkeeping shown as raw numbers with no decision
+    // behind them (user request: "no useful info for the user") — both removed.
+    // `_summarize` still computes them: the weight-type split is what the total
+    // and the CSV build from, so the numbers did not become the card's to own.
     var stats = [
       { ico: '🎒', label: _t('panel.gear.export.items', 'Items'), val: String(s.count) },
       { ico: '🗂️', label: _t('panel.gear.export.categories', 'Categories'), val: String(s.categories) },
-      { ico: '⚖️', label: _t('panel.gear.export.totalWeight', 'Total weight'), val: _fmtWeight(s.totalG) },
-      { ico: '🏷️', label: _t('panel.gear.export.weightTypes', 'Weight types'), val: s.base + ' · ' + s.worn + ' · ' + s.cons },
-      { ico: '🎒', label: _t('panel.gear.export.backpacks', 'Backpacks'), val: String(s.backpacks) }
+      { ico: '⚖️', label: _t('panel.gear.export.totalWeight', 'Total weight'), val: _fmtWeight(s.totalG) }
     ];
     var rows = '';
     for (var i = 0; i < stats.length; i++) {
@@ -174,7 +179,17 @@
       })(chips[c]);
     }
     var goBtn = container.querySelector('#sr-export-go');
-    if (goBtn) goBtn.addEventListener('click', function () { _runExport(f); });
+    if (goBtn) goBtn.addEventListener('click', function () {
+      // Export AND dismiss (user request: "we need to export the item but also
+      // close the dialog"). The card is a confirmation step, not a status panel:
+      // once the file is handed over it has said everything it can, and leaving
+      // it up over a downloaded file reads as "did that do anything?". Closed
+      // through the same `_closeOverlay` + `onClose` pair Cancel uses, so the
+      // host repaints exactly once and no second close path appears.
+      _runExport(f);
+      _closeOverlay(f);
+      if (f._opts && typeof f._opts.onClose === 'function') f._opts.onClose();
+    });
   }
 
   // ── Format builders ───────────────────────────────────────────────
