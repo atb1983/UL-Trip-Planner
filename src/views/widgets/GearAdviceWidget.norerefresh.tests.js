@@ -760,6 +760,12 @@ async function runTests() {
       'and the sentence states THAT number (got ' + (html.match(/\d+ items are on your checklist/) || ['none'])[0] + ')');
     t.assert(html.indexOf('22 items are on your checklist') === -1,
       'never the universe total, which the button does not pack');
+    // …but it is not HIDDEN either: the card states it as the drawn list, so a
+    // reader looking at 22 rows can reconcile the two numbers (user report: the
+    // card said 5 while the checklist beside it showed 36).
+    t.assert(html.indexOf('draws 22 rows') !== -1,
+      'and the longer drawn list is stated beside it (got: '
+        + (html.match(/draws \d+ rows/) || ['none'])[0] + ')');
 
     // No bridge member: the sentence keeps the pack total rather than inventing
     // a number, so a surface outside the pack is still unambiguous.

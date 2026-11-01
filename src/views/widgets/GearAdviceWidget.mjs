@@ -942,9 +942,22 @@ function _emptyPackReadyHtml(m, opts) {
   return '<div class="gpa-block gpa-done">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.emptyReadyTitle',
       'Your checklist is ready to pack')) + '</div>'
+    // …and when the pack's own universe is LARGER than the bulk write's subject,
+    // the card stated one number beside a visibly longer list (user report: "5
+    // items are on your checklist" above a 36-row checklist). Both facts are now
+    // stated instead of one being picked: the write's subject first (it is what
+    // the button changes), then the listed rows when they differ. Neither number
+    // is invented — `progress.total` is the pack's own drawing, not a count
+    // computed here.
     + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyReadyHint',
       'Nothing is ticked off yet — {n} items are on your checklist. Pack them all at once, or tick them off one by one.',
-      { n: packTotal })) + '</p>'
+      { n: packTotal }))
+      + (Number(total) > packTotal
+        ? _esc(_t('widget.gearPack.advice.emptyReadyAlsoHint',
+          ' The trip’s list draws {rows} rows; the rest are the plan’s own picks.',
+          { rows: Number(total) }))
+        : '')
+      + '</p>'
     + _packAllButtonHtml({ primary: o.primary !== false })
     + '</div>';
 }
