@@ -49,8 +49,6 @@
     }
   </style>
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
-  <link
-    rel="stylesheet">
   <style>
     :root {
       color-scheme: dark;
@@ -71,8 +69,14 @@
      swap is `var()`-rename only, no body-class edits required. */
   --sponsor-accent: #60a5fa;
   --sponsor-accent-border: rgba(59, 130, 246, 0.35);
-  --sponsor-accent-hover-start: var(--sponsor-accent-hover-start);
-  --sponsor-accent-hover-end: var(--sponsor-accent-hover-end);
+  /* The two hover stops used to be declared as `var(--same-name)`, i.e. a
+     custom property that referenced ITSELF: `var()` resolution marks that
+     cycle invalid, so `.sponsor-badge:hover` set `background: linear-gradient(
+     … var(--sponsor-accent-hover-start) …)` to an unusable value and the badge
+     hovered with no fill at all. Real stops of the same accent ramp the
+     resting gradient already uses (blue-500 → blue-700). */
+  --sponsor-accent-hover-start: #3b82f6;
+  --sponsor-accent-hover-end: #1d4ed8;
   --sponsor-accent-hover-border: rgba(59, 130, 246, 0.6);
   --warning-yellow: #ffdd00;
   --font-display: 'Sora', sans-serif;
