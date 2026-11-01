@@ -960,26 +960,23 @@
 }
 .gc-table tr.selected td { background: color-mix(in srgb, var(--accent, #06b6d4) 9%, transparent); }
 .gc-table td:first-child { width: 36px; }
+/* This cell MUST stay a table cell. It used to be `display: inline-flex` to
+   centre the icon chip and the two-line name, which took the td out of table
+   layout: the generic `.gc-table td` separator then painted around the SHORTER
+   flex box (measured in Chromium: 7.5px above the row's own line), so the name
+   column showed a stray dark line and no other cell did. Clearing borders on
+   this cell twice treated the symptom — and left this one cell without the row
+   separator every other cell draws. The alignment the flex box was there for
+   now lives on the children (`.gc-td-name-ico` is inline-flex, the value
+   button is inline-block, `.gc-td-name-inner` stacks the two lines). */
 .gc-td-name {
   font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   vertical-align: middle;
 }
-/* The name cell draws NO bottom border (user report: an extra line under the
-   name). It is `display: inline-flex`, so the 1px row separator the generic
-   `.gc-table td` rule paints wraps THAT box instead of the cell the row lays
-   out — measured in Chromium: the name cell's box ends 7.5px above the row's
-   own bottom edge, so its border paints a second, misaligned line under the
-   name while every other cell draws the row line.
-
-   SPECIFICITY is the whole fix. `.gc-table td` is (0,1,1); a bare
-   `.gc-td-name` is (0,1,0) and LOSES to it, which is why the
-   `border-bottom: none` that used to sit on the block above never applied and
-   the line kept coming back. `td.gc-td-name` is (0,2,1) and wins — scoped to
-   `td` so the header's own separator (a `th`) is left alone. */
-.gc-table td.gc-td-name { border-bottom: none; }
+/* No border override for the name cell — see the rule above. It paints the
+   same 1px row separator as every other cell because it is laid out the same
+   way; a `border-bottom: none` here is what made the name column look like it
+   had lost the row line while a second, misaligned one appeared above it. */
 /* The Item/Mode column absorbs the row's free width (user request: the
    name cell should fit the whole available width). width:100% on the
    header + cell makes this the grower in the auto-layout table; the
@@ -990,44 +987,18 @@
 .gc-table .gc-td-name .gc-td-inline-edit { flex: 1 1 auto; min-width: 0; }
 .gc-table .gc-td-name-inner { flex: 1 1 auto; min-width: 0; max-width: none; }
 .gc-table .gc-td-name-text { max-width: none; }
-/* No line UNDER the name, on hover either (user report: "when hovering there
-   is a weird bottom thick line, and it doesn't happen with other cells"). The
-   cell owns `border-bottom: none` above; the row's hover repaint and the inline
-   edit button's own border/box-shadow could still paint one inside the
-   inline-flex box, so both are cleared on the cell the reader is hovering. */
-.gc-table td.gc-td-name .gc-td-inline-edit,
-.gc-table td.gc-td-name .gc-td-inline-edit:hover,
-.gc-table td.gc-td-name .gc-td-inline-edit:focus {
-  border-bottom: 0;
-  box-shadow: none;
-  text-decoration: none;
-}
-/* …and the line the report is actually about: hovering the name cell painted a
-   DARK, THICK bar across it (user report, still visible after the clear above:
-   "remove the dark extra thick line that we show in this cell when we hover
-   over"). The clear above is scoped to the BUTTON's own box; this cell is a
-   `display: inline-flex` td, so the row-level hover paint and any later sheet
-   restating `td` borders can still land on the CELL, and a specificity-only
-   fix silently loses whenever the cascade order changes. `!important` is the
-   deliberate choice here: it is the only value that cannot depend on which
-   sheet wins, and it is confined to this cell (`td.gc-td-name`) so no other
-   row, cell or control loses a border. */
-.gc-table td.gc-td-name,
-.gc-table td.gc-td-name:hover,
-.gc-table td.gc-td-name .gc-td-inline-edit,
-.gc-table td.gc-td-name .gc-td-inline-edit:hover,
-.gc-table td.gc-td-name .gc-td-inline-edit:focus,
-.gc-table td.gc-td-name .gc-td-inline-edit:focus-visible {
-  border-top: 0 !important;
-  border-bottom: 0 !important;
-  box-shadow: none !important;
-  background-image: none !important;
-}
+/* The value button needs no border/box-shadow clearing either: it is declared
+   `border: none` below, and its hover state only changes colour and background.
+   The thick dark hover bar was the CELL's separator painting inside the flex
+   box, not the button's own box. */
 /* Name-cell visual chip: the item's own photo or icon (photo > subcategory
    icon > detected emoji > category emoji) on a tinted tile, bigger than the
    old bare category emoji (user request). */
 .gc-td-name-ico {
   width: 32px; height: 32px; flex-shrink: 0;
+  /* The cell is no longer a flex box, so the gap between the chip and the value
+     is this margin (it replaces the `gap: 8px` that used to sit on the td). */
+  margin-right: 8px;
   border-radius: 9px;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 18px;
