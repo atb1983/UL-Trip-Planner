@@ -7454,6 +7454,13 @@
   .at-wrap-record-actions {
     display: flex;
     align-items: center;
+    /* The recorded-trip actions sit at the END of the head row: the title and
+       its timestamp lead, the buttons (and the edit stamp with them) close it
+       (user request: "justify right"). margin-left:auto is what actually
+       right-aligns them inside a wrapping row — justify-content alone cannot
+       reach across a flex line that also holds the title. */
+    justify-content: flex-end;
+    margin-left: auto;
     flex-wrap: wrap;
     gap: 8px;
   }

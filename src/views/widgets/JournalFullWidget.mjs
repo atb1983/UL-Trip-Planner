@@ -893,6 +893,7 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   var tabs = [
     { id: 'briefing', icon: '📋', label: 'Briefing' }
   ];
+  tabs.push({ id: 'route', icon: '🗺️', label: _jfT('widget.journal.route.title', 'Route') });
   // Hydration & Nutrition sits IMMEDIATELY after Briefing (user report: "its
   // order is incorrect, it should be shown after the briefing"). The order is
   // the SUBJECT order the Active Trip footer and the hydration panel already
@@ -972,6 +973,124 @@ function _jfBriefDayTabsHtml(trip, mp, briefDay) {
   return html;
 }
 
+// ── The route: points + its map preview ──────────────────────────────
+// ONE extractor for the two surfaces that show a route (the Briefing's Route &
+// Waypoints card and the Route tab), so they cannot disagree about which stops
+// the trip has. Points come from whatever the record carries — the mount props,
+// the archived trip's own `waypoints`, or its saved line geometry — and the
+// projection is the SHARED RouteUiHelpers.projectRouteSvg (the one bounds
+// implementation every route surface uses, per AGENTS §8); the inline fallback
+// below mirrors it for a bare harness with no bridge, and is honest about it.
+function _jfRouteData(trip, mp) {
+  mp = mp || {};
+  var src = mp.route || mp.routePoints || mp.waypoints || mp.stops
+    || (trip && (trip.waypoints || trip.stops)) || null;
+  var wpList = [];
+  if (Array.isArray(src)) {
+    for (var i = 0; i < src.length; i++) {
+      var rp = src[i];
+      if (typeof rp === 'string') wpList.push({ name: rp });
+      else if (rp && typeof rp === 'object') {
+        wpList.push({
+          name: rp.name || rp.title || rp.label || '',
+          lat: rp.lat,
+          lng: (rp.lng != null ? rp.lng : rp.lon)
+        });
+      }
+    }
+  }
+  var pts = [];
+  for (var pi = 0; pi < wpList.length; pi++) {
+    if (typeof wpList[pi].lat === 'number' && typeof wpList[pi].lng === 'number') {
+      pts.push({ x: wpList[pi].lng, y: wpList[pi].lat });
+    }
+  }
+  // No drawn chain but real geometry (a calculated route): the line IS the
+  // route, so the preview is drawn from it rather than left empty.
+  if (pts.length < 2 && trip && trip.routeFeature && trip.routeFeature.geometry
+      && Array.isArray(trip.routeFeature.geometry.coordinates)) {
+    var coords = trip.routeFeature.geometry.coordinates;
+    for (var ci = 0; ci < coords.length; ci++) {
+      var c = coords[ci];
+      if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
+        pts.push({ x: c[0], y: c[1] });
+      }
+    }
+  }
+  return { wpList: wpList, pts: pts, mapSvg: _jfRouteMapSvg(pts) };
+}
+
+function _jfRouteMapSvg(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return '';
+  var W = 260, H = 90, pad = 12;
+  var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (RU && typeof RU.projectRouteSvg === 'function') {
+    try {
+      var proj = RU.projectRouteSvg(
+        pts.map(function (p) { return { lat: p.y, lon: p.x }; }),
+        { width: W, height: H, pad: pad, aspect: 'meet' });
+      if (proj && proj.pathD && !proj.empty) {
+        var dots = '';
+        var marks = Array.isArray(proj.dots) && proj.dots.length
+          ? proj.dots : [proj.start, proj.end];
+        for (var d = 0; d < marks.length; d++) {
+          var m = marks[d];
+          if (!m || typeof m.x !== 'number' || typeof m.y !== 'number') continue;
+          dots += '<circle cx="' + m.x.toFixed(1) + '" cy="' + m.y.toFixed(1) + '" r="3" fill="var(--accent,#06b6d4)"/>';
+        }
+        return '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route map preview">'
+          + '<path d="' + proj.pathD + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+          + dots + '</svg>';
+      }
+    } catch (_) { /* fall through to the inline mirror */ }
+  }
+  var xs = pts.map(function (p) { return p.x; });
+  var ys = pts.map(function (p) { return p.y; });
+  var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+  var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+  var spanX = (maxX - minX) || 1, spanY = (maxY - minY) || 1;
+  var scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
+  var ox = (W - spanX * scale) / 2 - minX * scale;
+  var oy = (H - spanY * scale) / 2 + maxY * scale;
+  var poly = pts.map(function (p) { return ((p.x * scale + ox).toFixed(1)) + ',' + ((oy - p.y * scale).toFixed(1)); }).join(' ');
+  var dotHtml = '';
+  for (var di = 0; di < pts.length; di++) {
+    dotHtml += '<circle cx="' + (pts[di].x * scale + ox).toFixed(1) + '" cy="' + (oy - pts[di].y * scale).toFixed(1) + '" r="3" fill="var(--accent,#06b6d4)"/>';
+  }
+  return '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route map preview">'
+    + '<polyline points="' + poly + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round"/>' + dotHtml + '</svg>';
+}
+
+// The Route tab (user request: "we need another tab for the route"). It owns
+// the whole route read — the same map preview the Briefing carries, plus the
+// measured distance and the full stop list — so the briefing stays a briefing.
+function _jfBuildRouteTab(trip, mp) {
+  mp = mp || {};
+  var r = _jfRouteData(trip, mp);
+  var km = (typeof mp.distanceKm === 'number') ? mp.distanceKm
+    : ((trip && typeof trip.distanceKm === 'number') ? trip.distanceKm : null);
+  var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🗺️ Route</span>'
+    + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' points</span>' : '')
+    + '</div>';
+  if (!r.wpList.length && !r.mapSvg) {
+    return head + '<div class="jfd-row"><span class="jfd-lbl">No route recorded</span><span class="jfd-val">—</span></div></div>';
+  }
+  var body = r.mapSvg || '';
+  if (km != null) {
+    body += '<div class="jfd-row"><span class="jfd-lbl">📏 Distance</span><span class="jfd-val">'
+      + _esc(String(Math.round(km * 10) / 10)) + ' km</span></div>';
+  }
+  if (r.wpList.length) {
+    body += '<div class="jfd-wp-list">';
+    for (var i = 0; i < r.wpList.length; i++) {
+      body += '<div class="jfd-wp"><span class="jfd-wp-dot"></span><span class="jfd-wp-name">'
+        + _esc(r.wpList[i].name || ('Stop ' + (i + 1))) + '</span></div>';
+    }
+    body += '</div>';
+  }
+  return head + body + '</div>';
+}
+
 function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   mp = mp || {};
   // Per-day tabs (user request 2026-09): the Briefing tab can be narrowed to
@@ -1042,43 +1161,13 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     advHtml += '<div class="jfd-adv ' + sevCls + '"><span class="jfd-adv-ico">' + _esc(ad.icon || 'ℹ️') + '</span><span>' + _esc(ad.label || ad.title || '') + '</span></div>';
   }
 
-  // Route waypoints + a simple SVG line map when coordinates are present.
-  var route = mp.route || mp.routePoints || mp.waypoints || mp.stops || null;
-  var wpList = [];
-  if (Array.isArray(route)) {
-    for (var ri = 0; ri < route.length; ri++) {
-      var rp = route[ri];
-      if (typeof rp === 'string') wpList.push({ name: rp });
-      else if (rp && typeof rp === 'object') {
-        wpList.push({ name: rp.name || rp.title || rp.label || '', lat: rp.lat, lng: rp.lng || rp.lon });
-      }
-    }
-  }
-  var mapSvg = '';
-  if (wpList.length >= 2) {
-    var pts = [];
-    for (var mi = 0; mi < wpList.length; mi++) {
-      if (typeof wpList[mi].lat === 'number' && typeof wpList[mi].lng === 'number') pts.push({ x: wpList[mi].lng, y: wpList[mi].lat });
-    }
-    if (pts.length >= 2) {
-      var xs = pts.map(function (p) { return p.x; });
-      var ys = pts.map(function (p) { return p.y; });
-      var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
-      var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
-      var spanX = (maxX - minX) || 1, spanY = (maxY - minY) || 1;
-      var W = 260, H = 90, pad = 12;
-      var scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
-      var ox = (W - spanX * scale) / 2 - minX * scale;
-      var oy = (H - spanY * scale) / 2 + maxY * scale;
-      var poly = pts.map(function (p) { return ((p.x * scale + ox).toFixed(1)) + ',' + ((oy - p.y * scale).toFixed(1)); }).join(' ');
-      var dots = '';
-      for (var di = 0; di < pts.length; di++) {
-        dots += '<circle cx="' + (pts[di].x * scale + ox).toFixed(1) + '" cy="' + (oy - pts[di].y * scale).toFixed(1) + '" r="3" fill="var(--accent,#06b6d4)"/>';
-      }
-      mapSvg = '<svg class="jfd-map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route map preview">'
-        + '<polyline points="' + poly + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round"/>' + dots + '</svg>';
-    }
-  }
+  // Route AND its map preview (user request: "in the briefing include the map
+  // preview of the route as well, as it is quite pretty"). Extracted so the
+  // Briefing card and the Route tab read ONE set of points — the tab can never
+  // state a route the briefing does not have.
+  var _jfRoute = _jfRouteData(trip, mp);
+  var wpList = _jfRoute.wpList;
+  var mapSvg = _jfRoute.mapSvg;
 
   // Wikipedia link for the place + any links the user added.
   var wiki = _jfSafeUrl(mp.wikiUrl || trip.wikiUrl || mp.wiki || trip.wiki || mp.placeWiki || trip.placeWiki || '');
@@ -2657,7 +2746,10 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       // as the old in-content pills).
       (isHistorical && activeTab === 'briefing' ? _jfBriefDayTabsHtml(trip, mp, props && props.briefDay) : '') +
       (isHistorical && activeTab !== 'journal'
-        ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp) : (activeTab === 'hnp' ? _jfBuildHNPTab(trip, mp, dayData, activeDayKey) : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null)))
+        ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp)
+          : (activeTab === 'hnp' ? _jfBuildHNPTab(trip, mp, dayData, activeDayKey)
+            : (activeTab === 'route' ? _jfBuildRouteTab(trip, mp)
+              : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null))))
         : (dayPillsHtml +
 
       // Stats strip (user request): a compact at-a-glance row above the day

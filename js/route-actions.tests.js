@@ -339,13 +339,21 @@ async function runTests() {
       'the shared create-trip gate runs first (an active trip is never silently dropped)');
     t.assert(calls[1] && calls[1][0] === 'closeInspector',
       'then the stacked inspector overlay is closed (' + order + ')');
-    t.assert(calls[2] && calls[2][0] === 'mode' && calls[2][1] === 'designing',
-      'then the shell flips into designing (' + order + ')');
+    // MOUNT BEFORE THE MODE FLIP (user report: "Plan Trip shows the trip
+    // designer twice"). The 'designing' transition mounts the designer on its
+    // own (js/views/trip-designer/mount.mjs), so flipping first and mounting
+    // afterwards painted a second designer into the same canvas.
     const mount = calls.filter((c) => c[0] === 'mount').pop();
-    t.assert(!!mount, 'and the designer is mounted on the next tick');
+    t.assert(!!mount, 'then the designer is mounted, in the same pass');
     t.assert(mount[1] === true, 'into the live #shell-canvas element');
     t.assert(mount[2] && mount[2].route && mount[2].route.id === 'sr-1',
       'the route rides along as an explicit mount prop (the whole point)');
+    t.assert(calls[2] && calls[2][0] === 'mount',
+      'the mount precedes the mode flip (' + order + ')');
+    t.assert(calls[3] && calls[3][0] === 'mode' && calls[3][1] === 'designing',
+      'and the shell flips into designing last (' + order + ')');
+    t.assert(calls.filter((c) => c[0] === 'mount').length === 1,
+      'exactly ONE mount — the mode subscriber finds the canvas occupied (' + order + ')');
 
     // A route that no longer exists must warn and change nothing — the old
     // behaviour (flip the mode, mount an empty designer) is what shipped the
