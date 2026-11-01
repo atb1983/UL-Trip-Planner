@@ -11135,6 +11135,29 @@ function atHydrateHeroTimer(canvas) {
   if (overdue && state === 'active') {
     subText = 'Past planned end \u00B7 ' + overdue.label;
   }
+  // Break awareness (user request: "the trip status and the trip timer are aware
+  // of it... the active trip's hero banner too"). A break the user LOGGED is a
+  // fact about where they are, so the hero must not keep counting as if they
+  // were walking. Read-only here: `WaypointCheckins` owns the records and
+  // `RouteUiHelpers.activeRouteKey` owns which bucket this trip is — the hero
+  // states what they say rather than keeping a second break model.
+  if (state === 'active') {
+    try {
+      var _brkWc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (_brkWc && typeof _brkWc.loadBreaks === 'function' && typeof _brkWc.activeBreak === 'function'
+          && window.localStorage) {
+        var _brkKey = (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function')
+          ? window.RouteUiHelpers.activeRouteKey(draft)
+          : ((draft && draft.routeId) ? String(draft.routeId) : 'default');
+        var _brkOpen = _brkWc.activeBreak(_brkWc.loadBreaks(window.localStorage, _brkKey) || [], _brkKey);
+        if (_brkOpen && typeof _brkOpen.startedAt === 'number' && isFinite(_brkOpen.startedAt)) {
+          var _brkClock = new Date(_brkOpen.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          var _brkMins = Math.max(0, Math.round((Date.now() - _brkOpen.startedAt) / 60000));
+          subText = '☕ On break since ' + _brkClock + (_brkMins > 0 ? ' \u00B7 ' + _brkMins + ' min' : '');
+        }
+      }
+    } catch (_) { /* break store absent — the plain elapsed copy stands */ }
+  }
   atSetBind(canvas, 'at-hero-timer', timerText);
   atSetBind(canvas, 'at-hero-timer-sub', subText);
   // Timer color by state, driven from CSS (user request): the LIVE trip's

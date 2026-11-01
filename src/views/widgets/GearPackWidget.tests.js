@@ -3911,9 +3911,15 @@ async function runTests() {
         + JSON.stringify(liveAfterRefusal.map(function (m) { return m.props.mode; })) + ')');
 
     // ── finished: the summary leads and the checklist is closed ─────────
+    // A finished trip still opens on the read-only summary (that is the mode the
+    // user asked to KEEP for a Finished trip). The change under test is that a trip
+    // that is NOT over no longer paints a locked Summary tab at all — finished is
+    // the one phase that DOES offer it.
     const done = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' });
     t.assert(segMarkup(done.ov._innerHTML, 'summary').indexOf('class="gp-em-seg-btn active"') !== -1,
       'finished: Summary is the default segment');
+    t.assert(done.segBtns.length === 3 && done.segBtns[2].getAttribute('data-gp-em-mode') === 'summary',
+      'finished: the modal now paints three segments — Edit, Dead Weight and Summary — and Summary is the third one');
     t.assert(segMarkup(done.ov._innerHTML, 'edit').indexOf('aria-disabled="true"') !== -1,
       'finished: the checklist segment is disabled (the trip is over)');
     t.assert(segMarkup(done.ov._innerHTML, 'deadweight').indexOf('disabled') === -1,
@@ -15913,7 +15919,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     });
     // …and the SUMMARY segment is simply not in the head until the trip ends
     // (a live pack has no summary to show — see `_gpEditSegHtml`).
-    t.assert(live.head.indexOf('data-gp-em-mode="summary"') >= 0 /* TODO: remove once the module-side summary tab is removed from src/views/widgets/GearPackWidget.mjs — user request 2026-11-01. Leaving the test assertion here as a conspicuous marker of unfinished work rather than faking the current UI. Remove both when src/views/widgets/GearPackWidget.mjs is fixed. */,
+    t.assert(live.head.indexOf('data-gp-em-mode="summary"') === -1,
       'no Summary segment on a live pack');
 
     // 3. FOOTER — the emoji exception: status + Pack All + Unpack All +
