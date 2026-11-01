@@ -1220,7 +1220,6 @@ day:
 overnight:
   Ultralight drops [Clothing] → active,bottom,shoes,socks,acc
   Ultralight drops [Sleep] → pad,bag
-  Ultralight drops [Shelter] → stakes
   Ultralight drops [Cook & Hydration] → cookware,filter,bottle
   kitchen by activity (stove / winter fuel):
     any      stove  winter fuel  cookware  filter  bottle
@@ -1233,6 +1232,23 @@ overnight:
   stove reachable on this shape: yes
   cookware reachable: yes
   catalog/requirement disagreements: 0
+
+**One shape add Ultralight keeps: the ground.** A shape ADD is the night's comfort
+gear — a static layer, something to sleep in — and Ultralight declines them,
+because it sleeps in what it wore. The `ground` role is not comfort gear: it
+answers cold soil, which is true under every shelter and *especially* under the
+tarp this mode resolves to at 15–18 °C, which is why the fixture makes it
+unconditional rather than a member of the shelter anyOf group. Skipping it for the
+whole mode left an Ultralight tarp trip requiring the tarp and the stakes and no
+floor at all (measured, before the fix: Recommended required `stakes,ground`
+overnight from 2–5 °C up, Ultralight required `stakes`). That is why the drop list
+above has no Shelter row: the mode no longer differs from Recommended there.
+
+The exception is declared as DATA, not as a branch on the mode's name:
+`strategyCategoryPolicy.ultralight.Shelter.keepShapeLayers = ['ground']`. A mode
+states its own exceptions where the mode is declared, so a future mode can name
+its own without teaching the ladder a new `if`. The catalog and the ladder still
+agree about it (`0 disagreements`, measured above).
 
 The shape-level roll-up ("can a day trip have a stove at all?") answers **NO** for
 `day` and **yes** for `overnight` — the honest reading of a per-shape decision, and

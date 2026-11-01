@@ -1465,6 +1465,19 @@ var STRATEGY_CATEGORY_POLICY = {
       excludeLayers: ['stove', 'winter-fuel'],
       suggestionPicks: { cookware: ['suggest-cold-soak-jar'] }
     },
+    /* `keepShapeLayers` — the shape adds this mode still takes.
+       A shape ADD is the night's comfort gear (a static layer, something to
+       sleep in), and Ultralight skips them because sleeping in what you wore is
+       the mode's own answer. The GROUND is not comfort gear: the role exists
+       because a night is spent on cold soil, which is true under every shelter
+       and *especially* under the tarp Ultralight resolves to at 15–18 °C — the
+       exact reason the fixture makes `ground` unconditional instead of a member
+       of the shelter anyOf group. Ultralight used to skip this add too, so an
+       Ultralight tarp trip was told to carry the tarp and the stakes and no
+       floor at all (measured: Recommended requires `stakes,ground` overnight
+       from 2–5 °C up, Ultralight required `stakes`). Stated as data rather than
+       as a branch so a future mode can name its own exceptions. */
+    'Shelter': { keepShapeLayers: ['ground'] },
     // The phone USED to be demoted here (`'Essentials': { demoteLayers:
     // ['phone'] }`), which moved it out of `req` and into `optional` for
     // Ultralight. The intent was "offered, not required" — but no surface paints
@@ -2058,15 +2071,22 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
   if (shapeTrim.length) {
     req = req.filter(function (layer) { return shapeTrim.indexOf(layer) === -1; });
   }
-  if (m !== 'ultralight') {
-    var shapePolicy = strategyShapePolicy(shape, catKey);
-    var add = shapePolicy && shapePolicy.addLayers;
-    if (add && add.length) {
-      for (var a = 0; a < add.length; a++) {
-        if (req.indexOf(add[a]) !== -1) continue;
-        req.push(add[a]);
-        reasons[add[a]] = 'shape';
-      }
+  // A shape ADD is the night's comfort gear, and a mode may decline it.
+  // Ultralight declines the sleep clothing and the static layer (it sleeps in
+  // what it wore), but NOT the ground: see `keepShapeLayers` on the mode's
+  // policy below. The exception is data, not a branch on the mode name, so a
+  // mode's answer is readable where the mode is declared.
+  var shapePolicy = strategyShapePolicy(shape, catKey);
+  var add = shapePolicy && shapePolicy.addLayers;
+  if (add && add.length && m === 'ultralight') {
+    var keepShape = (policy && policy.keepShapeLayers) || [];
+    add = add.filter(function (layer) { return keepShape.indexOf(layer) !== -1; });
+  }
+  if (add && add.length) {
+    for (var a = 0; a < add.length; a++) {
+      if (req.indexOf(add[a]) !== -1) continue;
+      req.push(add[a]);
+      reasons[add[a]] = 'shape';
     }
   }
   // The MODE's just-in-case layers, band-gated — and DELIBERATELY NOT in `req`.
@@ -2755,6 +2775,54 @@ function shelterSystemForBand(tempKey, mode) {
 // projection. It deliberately ignores packed/checked state: the caller's
 // presence rules are a list concern, while this function decides only which
 // matching closet candidates represent one layer in an auto strategy.
+// ═══ ONE pick rule for a layer ═══════════════════════════════════════════
+// "Which item wins this layer" was answered three times: here, in the Gear
+// Optimizer's `_bestItem` / `_lightestOf`, and again in the pack's strategy
+// weight projection. Three copies of one ranking is three chances to drift, so
+// the rule is stated once, here, and every surface asks it.
+//
+// Rank is "how much of a wildcard is this item": an entry rated for every
+// temperature is a weaker answer than one rated for THIS band (2 points), and an
+// any-activity entry is weaker than one rated for this activity (1 point).
+// Lower is better, and equal rank falls back to the lighter item — so the pick
+// is always the most specific of the lightest.
+function layerRankScore(item) {
+  var temps = Array.isArray(item.temp) ? item.temp : splitMulti(item.bestForTemp).map(normTempKey);
+  var acts = Array.isArray(item.act) ? item.act : splitMulti(item.bestForActivity).map(normActivityId);
+  return (temps.indexOf('any') !== -1 ? 2 : 0) + (acts.indexOf('any') !== -1 ? 1 : 0);
+}
+
+function pickLayerItem(items, mode, opts) {
+  var list = Array.isArray(items) ? items : [];
+  if (!list.length) return null;
+  var m = String(mode == null ? '' : mode).toLowerCase().trim();
+  // Ultralight ranks on WEIGHT ALONE — no band, no activity preference — which
+  // is the whole promise of the mode. Coverage is still decided before this
+  // runs (a candidate that does not fit the band never reaches the list), so
+  // "lightest" can never trade a requirement away for grams.
+  if (m === 'ultralight') {
+    return list.reduce(function (best, item) {
+      return !best || wtNum(item) < wtNum(best) ? item : best;
+    }, null);
+  }
+  // The CATALOG's `recommended: true` row is the engine's own answer for the
+  // layer — the same flag the optimizer's suggestion chip paints — so it wins
+  // over specificity. Owned closet rows carry no flag, and rank on specificity
+  // then weight, which is the rule every surface already applied to them.
+  // The FIRST flagged row wins outright, preserving the catalog's own order:
+  // the catalog lists one `recommended: true` answer per layer, and re-ranking
+  // the flagged set by weight is how the pack ended up quoting a Down Parka as
+  // the 22 °C layer. Flag first, then specificity, then weight — never the other
+  // way round.
+  var flagged = list.filter(function (item) { return item && item.recommended === true; });
+  if (flagged.length) return flagged[0];
+  return list.reduce(function (best, item) {
+    if (!best) return item;
+    var a = layerRankScore(item), b = layerRankScore(best);
+    return a < b || (a === b && wtNum(item) < wtNum(best)) ? item : best;
+  }, null);
+}
+
 function selectStrategyItems(opts) {
   opts = opts || {};
   var mode = String(opts.mode || 'recommended').toLowerCase().trim();
@@ -2793,23 +2861,8 @@ function selectStrategyItems(opts) {
     groups[groupKey].items.push(item);
   }
 
-  function rank(item) {
-    var temps = Array.isArray(item.temp) ? item.temp : splitMulti(item.bestForTemp).map(normTempKey);
-    var acts = Array.isArray(item.act) ? item.act : splitMulti(item.bestForActivity).map(normActivityId);
-    return (temps.indexOf('any') !== -1 ? 2 : 0) + (acts.indexOf('any') !== -1 ? 1 : 0);
-  }
   function pick(items) {
-    if (!items.length) return null;
-    if (mode === 'ultralight') {
-      return items.reduce(function (best, item) {
-        return !best || wtNum(item) < wtNum(best) ? item : best;
-      }, null);
-    }
-    return items.reduce(function (best, item) {
-      if (!best) return item;
-      var a = rank(item), b = rank(best);
-      return a < b || (a === b && wtNum(item) < wtNum(best)) ? item : best;
-    }, null);
+    return pickLayerItem(items, mode);
   }
 
   var selected = [];
@@ -3419,6 +3472,15 @@ var GearKit = {
   matchForActivity: matchForActivity,
   matchAxes: matchAxes,
   selectStrategyItems: selectStrategyItems,
+  // ONE pick rule for a layer — the ranking behind `selectStrategyItems`, the
+  // optimizer's cells and the pack's strategy weights. Exporting it is what
+  // makes "one source of truth" true for SELECTION and not only for the plan.
+  pickLayerItem: pickLayerItem,
+  layerRankScore: layerRankScore,
+  // ONE pick rule for a layer — `selectStrategyItems`, the optimizer's matrix
+  // cells and the pack's strategy weights all ask this (see `pickLayerItem`).
+  pickLayerItem: pickLayerItem,
+  layerRankScore: layerRankScore,
   shelterSystemForBand: shelterSystemForBand,
   SUGGEST: SUGGEST
 };

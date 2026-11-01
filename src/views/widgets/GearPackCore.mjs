@@ -3404,6 +3404,13 @@ function _scanTripTemps(dayArr, draft) {
     // so using it here keeps the delta and the checklist answering the same
     // way, and every row the delta names is a row that would really be
     // carried.
+    // NOT `GearKit.pickLayerItem`: this projection names CATALOG rows, and a
+    // catalog row's answer is its own `recommended: true` flag — never a weight
+    // comparison against the alternatives the catalogue also lists. Feeding it
+    // through the owned-item ranking named a different stove as the dropped
+    // carry, so the chip said "drops 3 things you never packed" and stopped
+    // naming the mode's headline trade. Both rules are the engine's; they answer
+    // different questions and only the owned-item one is shared.
     var pickOfLayer = function (group, mode) {
       var lighter = null;
       for (var gi = 0; gi < group.length; gi++) {
@@ -3552,24 +3559,24 @@ function _scanTripTemps(dayArr, draft) {
     }
     var seen = {};
     var carryG = 0;
-    var lighterOf = function (group) {
+    // The pick is the ENGINE's (`GearKit.pickLayerItem`), not a fourth copy of
+    // the ranking. It is what the checklist, the matrix and this weight quote
+    // must agree on, so a mode's stated saving is the saving the rows deliver.
+    var _gkPick = _gk();
+    var pickFor = function (group, mode) {
+      if (_gkPick && typeof _gkPick.pickLayerItem === 'function') {
+        return _gkPick.pickLayerItem(group, mode);
+      }
       var best = null;
       for (var gi = 0; gi < group.length; gi++) {
         if (!best || _parseGrams(group[gi].wt) < _parseGrams(best.wt)) best = group[gi];
       }
       return best;
     };
+    var lighterOf = function (group) { return pickFor(group, 'ultralight'); };
     for (var li = 0; li < layerOrder.length; li++) {
       var layerGroup = byLayer[layerOrder[li]];
-      var pick = null;
-      if (mode === 'ultralight') {
-        pick = lighterOf(layerGroup);
-      } else {
-        for (var fi = 0; fi < layerGroup.length; fi++) {
-          if (layerGroup[fi].recommended === true) { pick = layerGroup[fi]; break; }
-        }
-        if (!pick) pick = lighterOf(layerGroup);
-      }
+      var pick = pickFor(layerGroup, mode);
       if (!pick) continue;
       var pnm = String(pick.name || '');
       if (!pnm || seen[pnm]) continue;
@@ -3836,6 +3843,11 @@ function _scanTripTemps(dayArr, draft) {
     // the catalog pick's own must/rec flag, the night-out layer as the
     // recommendation it is). Out of the plan → the matcher alone decided, so
     // it is a recommendation, never a requirement.
+    // This answers "does this item FIT the band × activity", and nothing more:
+    // it sees one item, so it cannot say which of six owned shells is the one
+    // to take. Choosing the pick is a SET question and is answered by the
+    // pack's shared `selectStrategyItems` projection (see GearPackWidget's
+    // auto-list pass), which is the same policy the Gear Optimizer applies.
     if (spec.req.indexOf(cls) !== -1 || pick) return _recTier(spec, cls, pick);
     return _recTierValue('OPTIONAL');
   }

@@ -445,6 +445,32 @@ function run() {
   assert.equal(p1.mode, 'manual', 'mode passes through (manual)');
   assert.equal(k.strategyPlan('RECOMMENDED', {}).mode, 'recommended', 'mode normalized (case-insensitive)');
   assert.equal(k.strategyPlan('weird', {}).mode, 'recommended', 'unknown mode falls back to recommended');
+
+  // ── ONE pick rule for a layer (`pickLayerItem`) ──────────────────────
+  // "Which item wins this layer" used to be answered in three places (this
+  // projection, the optimizer's `_bestItem`/`_lightestOf`, the pack's strategy
+  // weights). Every surface asks this one now, so the ranking cannot be
+  // re-derived — and the WEIGHT parser behind it reads kilograms.
+  assert.equal(k.pickLayerItem([
+    { name: 'Any-any shell', wt: '300 g', temp: ['any'], act: ['any'] },
+    { name: 'Band shell', wt: '450 g', temp: ['range12_15'], act: ['hiking'] },
+  ], 'recommended').name, 'Band shell',
+    'Recommended takes the MOST SPECIFIC answer, not the lightest wildcard');
+  assert.equal(k.pickLayerItem([
+    { name: 'Heavier exact', wt: '900 g', temp: ['range12_15'], act: ['hiking'] },
+    { name: 'Lighter wildcard', wt: '200 g', temp: ['any'], act: ['any'] },
+  ], 'recommended').name, 'Heavier exact',
+    'specificity outranks weight in Recommended; weight is the TIEBREAK');
+  assert.equal(k.pickLayerItem([
+    { name: 'Recommended pick', wt: '900 g', temp: ['range12_15'], act: ['hiking'], recommended: true },
+    { name: 'Light alternative', wt: '200 g', temp: ['any'], act: ['any'] },
+  ], 'ultralight').name, 'Light alternative',
+    'Ultralight ranks on WEIGHT ALONE — the `recommended` flag is not a weight');
+  assert.equal(k.pickLayerItem([
+    { name: 'Tent', wt: '1.2 kg' },
+    { name: 'Bivy', wt: '420 g' },
+  ], 'ultralight').name, 'Bivy',
+    'a `kg` weight is read as kilograms — the local parser this replaced read "1.2 kg" as 12 g');
   assert.equal(k.strategyPlan('ultralight', {}).mode, 'ultralight', 'mode passes through (ultralight)');
   assert.equal(p1.bandKey, 'range2_5', 'bandKey resolved');
   assert.equal(p1.actKey, 'hiking', 'activity normalized');
@@ -1289,8 +1315,21 @@ function run() {
       }
       const ultraNight = k.requiredLayersForMode(cat, band, 'clear', 'ultralight', 'overnight').req;
       const ultraDay = k.requiredLayersForMode(cat, band, 'clear', 'ultralight', 'day').req;
-      assert.equal(JSON.stringify(ultraNight), JSON.stringify(ultraDay),
-        `${cat} ${band}: Ultralight makes its own trades, so the shape adds nothing`);
+      // ONE declared exception: the mode's own `keepShapeLayers`. Ultralight
+      // declines the night's comfort gear (it sleeps in what it wore) but keeps
+      // the GROUND, because its 15–18 °C system is the tarp and a tarp has no
+      // floor. The exception is read off the fixture, so the test and the mode
+      // cannot disagree about which adds survive.
+      const keptShape = ((ENGINE_FIXTURE.strategyCategoryPolicy.ultralight || {})[cat] || {}).keepShapeLayers || [];
+      const ultraExpected = ultraDay.slice();
+      for (const layer of keptShape) if (ultraExpected.indexOf(layer) === -1) ultraExpected.push(layer);
+      assert.equal(JSON.stringify(ultraNight.slice().sort()), JSON.stringify(ultraExpected.slice().sort()),
+        `${cat} ${band}: Ultralight makes its own trades, so the shape adds nothing`
+          + (keptShape.length ? ` except ${keptShape.join('+')}` : ''));
+      for (const layer of keptShape) {
+        assert.notEqual(ultraNight.indexOf(layer), -1,
+          `${cat} ${band}: the shape add Ultralight keeps (${layer}) is in the night plan`);
+      }
     }
     // A DAY trip is a different question, not a smaller one: nothing the
     // shape declares may leak into it. A role the BAND already requires is
@@ -1338,6 +1377,18 @@ function run() {
   // is what makes it a SHAPE rule rather than a Shelter rule.
   assert.equal(k.requiredLayersForMode('Shelter', 'gt18', 'clear', 'recommended', 'day').req.indexOf('ground'), -1,
     'a day trip still requires no ground under the shelter');
+
+  // …and ULTRALIGHT keeps the ground while declining the night's comfort
+  // layers. It sleeps in what it wore, but it still sleeps ON the ground — and
+  // its 15–18 °C system is the TARP, which has no floor at all. The shape add
+  // used to be skipped for the whole mode, so an Ultralight tarp trip required
+  // `stakes` and no floor (measured: Recommended `stakes,ground` from 2–5 °C up).
+  assert.equal(k.requiredLayersForMode('Shelter', 'gt18', 'clear', 'ultralight', 'overnight').req.join(','), 'stakes,ground',
+    'an Ultralight night out still requires the ground role — the tarp has no floor');
+  assert.equal(k.requiredLayersForMode('Clothing', 'gt18', 'clear', 'ultralight', 'overnight').req.indexOf('static'), -1,
+    'but Ultralight still declines the comfort layer the shape adds — the exception is the ground, not the mode');
+  assert.equal(k.requiredLayersForMode('Shelter', 'gt18', 'clear', 'ultralight', 'day').req.indexOf('ground'), -1,
+    'and a day trip never gets it in either mode');
 
   // ── 'multi' INHERITS the overnight's gear, and differs only in LENGTH ────
   // The invariant: a multi-day trek is not a smaller or a bigger night out, it

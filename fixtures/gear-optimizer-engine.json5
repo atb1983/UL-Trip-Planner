@@ -354,6 +354,17 @@
       // phone"). A phone is navigation and emergency contact on every trip, so
       // it stays REQUIRED in every mode. The `demoteLayers` mechanism is still
       // supported by GearKit's `requiredLayersForMode`; no mode declares one.
+      //
+      // `keepShapeLayers` is the shape adds this mode still takes. A shape ADD
+      // is the night's comfort gear (a static layer, something to sleep in) and
+      // Ultralight declines them — it sleeps in what it wore. The GROUND is not
+      // comfort gear: the role answers cold soil, which is true under every
+      // shelter and *especially* under the tarp this mode resolves to at
+      // 15–18 °C (see the unconditional-ground rationale on strategyShapePolicy).
+      // Ultralight used to skip the add too, so its tarp trip required the tarp
+      // and the stakes and no floor (measured: Recommended required
+      // `stakes,ground` overnight from 2–5 °C up, Ultralight required `stakes`).
+      "Shelter": { keepShapeLayers: ["ground"] },
     },
     // Recommended's just-in-case layer: the hot-band windbreaker (user request
     // "even in hot conditions I think we should suggest a windbreaker just in
@@ -458,9 +469,9 @@
       "Sleep": { exclude: true },
       "Shelter": { exclude: true },
       // The headlamp goes with the stove: a day trip comes home before dark.
-      // A TRIM, not an overnight addLayers row — shape adds are skipped in
-      // Ultralight, so the add spelling would have dropped the headlamp from an
-      // Ultralight night out as well.
+      // A TRIM, not an overnight addLayers row — Ultralight skips shape adds
+      // (except the ones it names in `keepShapeLayers`), so the add spelling
+      // would have dropped the headlamp from an Ultralight night out as well.
       "Essentials": { excludeLayers: ["light"] },
       "Cook & Hydration": { excludeLayers: ["stove", "winter-fuel", "cookware"] },
       // The pet's bed goes with the human's: a day trip has no night in it, so
@@ -470,9 +481,9 @@
       // `exclude`d for that trip; Companion is NOT — a pet comes along on a day
       // hike — so the same statement has to be made about the one role inside it
       // that only a night needs. A trim rather than an overnight `addLayers`
-      // row, for the same reason the headlamp is one: shape ADDs are skipped in
-      // Ultralight, so the add spelling would have dropped the pad from an
-      // Ultralight night out too.
+      // row, for the same reason the headlamp is one: Ultralight skips shape
+      // ADDs, so the add spelling would have dropped the pad from an Ultralight
+      // night out too.
       "Companion": { excludeLayers: ["dog-sleep"] },
     },
     overnight: {
