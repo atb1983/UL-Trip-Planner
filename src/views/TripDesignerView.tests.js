@@ -19284,6 +19284,23 @@ async function runTests() {
       'the pre-boot fallbacks are the owner\'s own defaults, not a second set');
     t.assert(/\.td-fc-pill\s*\{/.test(htmlSrc) && /\.td-fc-ico\s*\{/.test(htmlSrc),
       'the .td-fc-* pill classes are styled (generated markup needs its rules)');
+    // ONE label treatment for both pill kinds (user report: the trigger pills
+    // read "slightly different, smaller" beside the condition pills in the same
+    // strip). The variant used to restate the label at 10px/600 sentence case
+    // while the conditions' micro-label is 9px/800 uppercase, so one row showed
+    // two typographies and the lighter weight read as the smaller one.
+    t.assert(htmlSrc.indexOf('.td-fc-pill--trigger .td-fc-l') === -1,
+      'no trigger-specific label rule: both pill kinds render the same `.td-fc-l`');
+    const labelStart = htmlSrc.indexOf('    .td-fc-l {');
+    const labelRule = labelStart === -1 ? '' : htmlSrc.slice(labelStart, htmlSrc.indexOf('}', labelStart));
+    t.assert(/text-overflow:\s*ellipsis/.test(labelRule),
+      'the shared label owns the truncation (a long trigger label still ellipsizes)');
+    // …and the variant itself carries no geometry, so the two boxes cannot
+    // diverge again through a later edit.
+    const trigStart = htmlSrc.indexOf('    .td-fc-pill--trigger {');
+    const trigRule = trigStart === -1 ? '' : htmlSrc.slice(trigStart, htmlSrc.indexOf('}', trigStart));
+    t.assert(trigRule !== '' && !/(min-height|padding|border|font-size|font-weight|border-radius|text-transform)/.test(trigRule),
+      'the trigger variant states colour only — no geometry or type of its own');
     t.assert(/\.td-fc-strip:empty\s*\{\s*display: none;/.test(htmlSrc),
       'an empty strip collapses rather than rendering an empty box');
 
