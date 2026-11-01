@@ -1559,6 +1559,21 @@ function run() {
       const legacy = mlx.buildGpx({ name: 'Legacy', waypoints: [{ lat: 1, lon: 2, name: 'A' }] });
       t.assert((legacy.match(/<trkpt/g) || []).length === 1,
         'buildGpx without a track still exports the waypoints');
+      // A route that has BOTH the app's waypoints and a calculated route must
+      // survive export → import as two things (stops + line), not as one long
+      // list of unnamed points — the stop names, their POI kinds and both
+      // elevations included.
+      const stops = [
+        { lat: 40.0, lon: -3.0, name: 'Car park', type: 'start' },
+        { lat: 40.1, lon: -3.1, name: 'Spring', desc: 'Water source', type: 'water', elev: 820 },
+      ];
+      const both = GpxParser.parse(mlx.buildGpx({ name: 'Stops + line', waypoints: stops, track: track }));
+      t.assert(both.stops.length === 2 && both.track.length === 3,
+        'export → import keeps the 2 stops and the 3-vertex route apart');
+      t.assert(both.stops[1].name === 'Spring' && both.stops[1].type === 'water',
+        'a stop keeps its name and its POI type');
+      t.assert(both.stops[1].elev === 820 && both.track[1].elev === 420,
+        'and both halves keep their per-point elevation');
     })();
 
     // v10: the canonical route line + its dashed variant. One colour/weight

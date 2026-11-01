@@ -421,9 +421,13 @@ export function createRouteActions(host) {
         }
         if (!track.length) track = null;
       }
-      var gpxText = (typeof route.gpx === 'string' && route.gpx)
-        ? route.gpx
-        : window.mapLeaflet.buildGpx({ name: route.name, waypoints: waypoints, track: track });
+      // Re-serialize instead of replaying a cached `route.gpx`. The builder now
+      // writes the waypoints as <wpt> stops beside the <trk> geometry, and a
+      // GPX cached before that carries NO stops at all — exporting it verbatim
+      // would hand the user a file whose stops are silently gone. The cached
+      // string stays as the fallback for when the builder produces nothing.
+      var gpxText = window.mapLeaflet.buildGpx({ name: route.name, waypoints: waypoints, track: track })
+        || ((typeof route.gpx === 'string' && route.gpx) ? route.gpx : null);
       window.mapLeaflet.downloadTextFile({
         filename: (route.name || 'route').replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.gpx',
         text: gpxText

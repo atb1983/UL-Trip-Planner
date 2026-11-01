@@ -99,6 +99,42 @@ check(withSteps.indexOf('instruction="Turn left &amp; &lt;keep&gt; going"') !== 
 check(withSteps.indexOf('</trkseg>') > withSteps.indexOf('</ul:steps>'),
   'the extensions block sits before the trkseg (valid GPX 1.1 ordering)');
 
+// ── Stops are <wpt>, geometry is the <trk> (one round trip keeps both) ───────
+// The app's waypoints are named STOPS and the track is the line between them.
+// Writing the stops as trkpt made a re-import turn every stop into one more
+// line sample; writing them nowhere (what happened whenever a track existed)
+// lost them outright.
+const mixed = surface.buildGpx({
+  name: 'Stops & line',
+  waypoints: [
+    { lat: 40, lon: -3, name: 'Car park', type: 'start' },
+    { lat: 40.1, lon: -3.1, name: 'Spring', desc: 'Water source', type: 'water', elev: 820 },
+  ],
+  track: [
+    { lat: 40, lon: -3, elev: 800 },
+    { lat: 40.05, lon: -3.05, elev: 900 },
+    { lat: 40.1, lon: -3.1, elev: 820 },
+  ],
+});
+check((mixed.match(/<wpt /g) || []).length === 2,
+  'a route with stops + geometry exports its waypoints as <wpt> stops');
+check((mixed.match(/<trkpt /g) || []).length === 3,
+  'and its calculated route stays the <trk>, vertex for vertex');
+check(mixed.indexOf('<type>water</type>') !== -1,
+  "a stop's POI type rides GPX's native <type> element (not an extension)");
+check(mixed.indexOf('<metadata>') !== -1 && mixed.indexOf('<metadata>') < mixed.indexOf('<wpt '),
+  'the route name is in <metadata>, ahead of the points (GPX 1.1 ordering)');
+check((mixed.match(/<name>Spring<\/name>/g) || []).length === 1,
+  "a stop's name is written once, on its <wpt> — no duplicate on the vertex");
+
+const chain = surface.buildGpx({
+  name: 'Chain', waypoints: [{ lat: 1, lon: 2, name: 'A' }, { lat: 3, lon: 4, name: 'B' }],
+});
+check((chain.match(/<wpt /g) || []).length === 2 && (chain.match(/<trkpt /g) || []).length === 2,
+  'a chain with no calculated geometry exports both halves from the same points');
+check((chain.match(/<name>A<\/name>/g) || []).length === 1,
+  'and names each stop once, so a re-import cannot count it twice');
+
 check(surface.downloadTextFile({ filename: 'x.gpx', text: null }) === undefined,
   'downloadTextFile skips a null body instead of writing an empty blob');
 let clicked = 0;
