@@ -21219,12 +21219,24 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
     'the LAST tag in a row is the one that justifies right');
 
   // 3. The journal card audits the record on a finished trip.
-  const cardFn = /wireAction\('#at-wrap-card-journal'[\s\S]*?\n  }\);/.exec(viewSrc) || [''];
+  const cardFn = /wireAction\('#at-wrap-card-journal'[\s\S]*?\n  \}\);/.exec(viewSrc) || [''];
   const cardSrc = cardFn[0] || '';
-  tester.assert(/atTripIsFinished\(\) && atShowArchivedJournalReview\(\)/.test(cardSrc),
-    'a finished trip opens the journal RECORD, not the live editor');
-  tester.assert(cardSrc.indexOf('atShowArchivedJournalReview()') < cardSrc.indexOf('journalOpenEditModal'),
-    'and the record is asked before the editor fallback');
+  // The card now OPENS the record for editing (user request: "allow me to open the
+  // journal full panel and make modifications. it should load the stored trip's
+  // journal not a blank one"): the archived ENTRY is the load source — the
+  // flattened summary draft carries no days/quickNotes, which is why the editor
+  // came up empty — and the panel's own Edit action writes back through
+  // `_archiveEntry` → atUpdateArchivedTrip. The read-only review is the fallback
+  // only.
+  tester.assert(/atReadLatestArchivedTrip\(\)/.test(cardSrc),
+    'a finished trip loads the archived ENTRY, not the flattened summary draft');
+  tester.assert(cardSrc.indexOf('mountJournalFull') !== -1
+    && cardSrc.indexOf('mountJournalFull') < cardSrc.indexOf('journalOpenEditModal'),
+    'the record panel is mounted before the LIVE-editor fallback');
+  tester.assert(/\{ mode: 'summary', trip: rec, summary: true \}/.test(cardSrc),
+    'the record travels as props.trip — the day list and every day\u2019s content come off it');
+  tester.assert(cardSrc.indexOf('atShowArchivedJournalReview') > cardSrc.indexOf('mountJournalFull'),
+    'the read-only review is now only the no-surface fallback');
 
   // 4. The record dialog reads what was logged, and names itself.
   const jFn = /function atShowArchivedJournalReview\(entry\)[\s\S]*?\n}/.exec(viewSrc) || [''];

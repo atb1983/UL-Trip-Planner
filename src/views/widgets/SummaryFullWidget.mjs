@@ -648,6 +648,24 @@ function _sfwTripKm(rec, fallback) {
     } catch (_) { return null; }
   }
 
+  /**
+   * The recap keeps the trip header + Trip Stats (user request: "hide this from
+   * the trip summary"). The Gear Performance and Trip Score cards are surfaces
+   * OF THEIR OWN — the pack has its audit + gear panel, the score has the hero
+   * ring and the Score panel — and printing them again in the summary's narrow
+   * column said the same thing a second time.
+   *
+   * They are still BUILD (not deleted): the gear card is the live-sync target
+   * of a used-state change, and both builders own their plugin gates, so
+   * `hidden` on the card root is the whole visual change — no builder, gate or
+   * wiring has to be re-derived if the recap ever wants them back.
+   * @param {string} html — a card rendered by one of the builders below
+   * @returns {string} the same card, hidden
+   */
+  function _hideCard(html) {
+    return String(html || '').replace('<div class="sf-card"', '<div class="sf-card" hidden');
+  }
+
   function _buildScoreRingHtml(sc, opts) {
     var subs = _scoreVerdict(sc);
     if (!subs) {
@@ -1460,8 +1478,10 @@ function _sfwTripKm(rec, fallback) {
     // today's config — and the recorded half is reachable through the trip's own
     // HNP review door. Nothing is deleted: the record still carries `review.hnp`.
     var consumablesHtml = finished ? '' : _buildConsumablesHtml(draft);
-    var gearHtml = gearOn ? _buildGearHtml(gearList, { fromRecord: gearFromRecord }) : '';
+    var gearHtml = gearOn ? _hideCard(_buildGearHtml(gearList, { fromRecord: gearFromRecord })) : '';
     var headerHtml = _buildHeaderHtml(draft);
+    // See _hideCard: the score card renders but never shows in the recap.
+    if (scoreHtml) scoreHtml = _hideCard(scoreHtml);
 
     slotEl.innerHTML = '<div class="sf-panel" id="sf-panel">' +
       headerHtml + scoreHtml + statsHtml + consumablesHtml + gearHtml +
@@ -1545,7 +1565,9 @@ function _sfwTripKm(rec, fallback) {
         if (!panel) return;
         var card = panel.querySelector('[data-sf-gear-card]');
         if (!card) return;
-        var next = _buildGearHtml(gearList);
+        // Hidden like the card it replaces (see _hideCard) — the live-sync
+        // repaint must not be the one path that un-hides it.
+        var next = _hideCard(_buildGearHtml(gearList));
         var host = typeof document !== 'undefined' && document.createElement
           ? document.createElement('div') : null;
         if (!host) return;

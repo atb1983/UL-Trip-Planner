@@ -8416,10 +8416,51 @@ function atSyncRailHighlight(step) {
   }
 }
 
+/**
+ * Summary step — the recap hides the LIVE-TRIP chrome (user request: "hide this
+ * from the trip summary").
+ *
+ * Three elements on this canvas are live readings rather than record: the hero's
+ * weather cell (a tap into the briefing), the hero score ring (it measures
+ * readiness; the wrap's own cards carry the number) and the side column's Trip
+ * Map Preview (a live route preview). On a trip that is over they restate what
+ * the wrap hub owns, in the narrowest columns of the screen.
+ *
+ * Runs from the ONE step-chrome seam, and marks what it hid
+ * (`data-at-summary-hidden`) so the way OUT only restores its own three nodes: the
+ * map card is also owned by atRoutePanelToSideInspector, which hides/shows it per
+ * panel, and a blind `display = ''` would fight that.
+ * @param {string} step — the resolved step ('weather' | 'ontrail' | 'trail' | 'summary')
+ */
+function atApplySummaryRecapChrome(step) {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  var summary = step === 'summary';
+  var targets = [];
+  try { targets.push(document.querySelector('.at-hero .ha-tel-cell.ha-tel-wx')); } catch (_) {}
+  try { targets.push(document.getElementById('at-ov-score')); } catch (_) {}
+  try { targets.push(document.getElementById('td-canvas-map-card')); } catch (_) {}
+  for (var i = 0; i < targets.length; i++) {
+    var el = targets[i];
+    if (!el || !el.style || typeof el.getAttribute !== 'function') continue;
+    var hidden = el.getAttribute('data-at-summary-hidden') === '1';
+    if (summary && !hidden) {
+      el.setAttribute('data-at-summary-hidden', '1');
+      el._atSummaryPrevDisplay = el.style.display || '';
+      el.style.display = 'none';
+    } else if (!summary && hidden) {
+      el.removeAttribute('data-at-summary-hidden');
+      el.style.display = el._atSummaryPrevDisplay || '';
+      el._atSummaryPrevDisplay = '';
+    }
+  }
+}
+
 function atSyncStepChrome(step) {
   if (!step) return;
   // Auto-highlight the matching rail tab (aria-selected + roving tabindex).
   atSyncRailHighlight(step);
+  // The recap trims the live-trip chrome (see atApplySummaryRecapChrome).
+  try { atApplySummaryRecapChrome(step); } catch (_) { /* chrome only — never block the step */ }
   // Open the step's right panel (identical routing to a chip click).
   try {
     if (step === 'weather') {
@@ -10253,22 +10294,48 @@ function atWireWrapHub(canvas) {
   // notes and the day-by-day moments, read-only, in the same shared modal the
   // pack and HNP reviews use.
   wireAction('#at-wrap-card-journal', function () {
-    try {
-      if (atTripIsFinished() && atShowArchivedJournalReview()) {
-        atHydrateWrapHub(canvas);
+    // THE RECORD IS THE LOAD SOURCE (user request: "allow me to open the journal
+    // full panel and make modifications. it should load the stored trip's journal
+    // not a blank one").
+    //
+    // A finished trip's live journal state is cleared at finish, so any surface
+    // opened WITHOUT the record renders empty: `globalShowPanel('journal')`
+    // mounts the live editor, and handing it `atResolveTripSummaryDraft()` (the
+    // flattened archived PARAMS) carries no `days`/`quickNotes`, which is why the
+    // editor came up blank. The archived ENTRY does carry them, and JournalFull
+    // reads `props.trip` for both the day list and each day's content — so the
+    // record is what this card mounts, with its Edit action (which writes back
+    // through `_archiveEntry` → atUpdateArchivedTrip, the one archived-write
+    // seam) as the way to change it.
+    var jTarget = null;
+    var rec = null;
+    try { jTarget = document.getElementById('at-canvas-inspector-journal'); } catch (_) { jTarget = null; }
+    try { if (atTripIsFinished()) rec = atReadLatestArchivedTrip(); } catch (_) { rec = null; }
+    if (rec && jTarget && typeof window.mountJournalFull === 'function') {
+      try {
+        window.mountJournalFull(jTarget, { mode: 'summary', trip: rec, summary: true });
+        // The card states the entry count the panel now shows.
+        try { atHydrateWrapHub(canvas); } catch (_) {}
         return;
-      }
-    } catch (_) { /* no record / no modal surface — fall through to the editor */ }
-    // Live trip (or a record written before the journal snapshot): the journal
-    // editor, handed the trip so its entries are the ones on screen.
+      } catch (_) { /* fall through to the editor / review ladder below */ }
+    }
+    // Live trip: the journal editor, handed the live trip so its entries are the
+    // ones on screen.
     try {
-      var jTarget = document.getElementById('at-canvas-inspector-journal');
       var jTrip = null;
       try { jTrip = atResolveTripSummaryDraft() || null; } catch (_) { jTrip = null; }
       if (jTarget && typeof window.journalOpenEditModal === 'function') {
         if (window.journalOpenEditModal(jTarget, jTrip ? { trip: jTrip } : {})) return;
       }
-    } catch (_) { /* fall through to the archived summary */ }
+    } catch (_) { /* fall through to the archived review */ }
+    // No journal surface at all: the read-only review of the record, then the
+    // archived summary — the card must never dead-end.
+    try {
+      if (rec && atShowArchivedJournalReview(rec)) {
+        atHydrateWrapHub(canvas);
+        return;
+      }
+    } catch (_) {}
     try {
       if (atOpenWrapSummaryDetails()) return;
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal');
@@ -17898,16 +17965,31 @@ function atCareBodyHtml(items, tripKey) {
         '<span class="at-care-txt">' + atFinishEsc(_atT(steps[s].key, steps[s].text)) + '</span>' +
       '</button></li>';
     }
+    // ONE disclosure per item (user request: the full step list for every item
+    // at once was "too much info"). The head — icon, name, its own n / total —
+    // is the toggle, and it is a real <button> so Enter/Space work and the row
+    // announces aria-expanded. The steps start CLOSED; `_atCareOpen` keeps the
+    // ones the user opened open across the repaint a tick triggers.
+    var itemId = String(it.id == null ? ('item' + i) : it.id);
+    var bodyId = 'at-care-body-' + itemId.replace(/[^A-Za-z0-9_-]/g, '');
+    var open = _atCareOpen[itemId] === true;
     html += '<section class="at-care-item">' +
-      '<p class="at-dw-audit-cat"><span class="at-dw-audit-cat-name">' +
-        atFinishEsc(String(it.icon || '') + ' ' + _atT(it.titleKey, it.title)) +
-      '</span>' +
-      (steps.length
-        ? '<span class="at-care-item-pct">' + itemProg.done + ' / ' + itemProg.total + '</span>'
-        : '') +
-      '</p>' +
-      '<p class="at-dw-audit-note">' + atFinishEsc(_atT(it.whyKey, it.why)) + '</p>' +
-      (lis ? '<ol class="at-care-steps">' + lis + '</ol>' : '') +
+      '<button type="button" class="at-dw-audit-cat at-care-head"' +
+        ' data-at-care-toggle="' + atFinishEsc(itemId) + '"' +
+        ' aria-expanded="' + (open ? 'true' : 'false') + '"' +
+        ' aria-controls="' + bodyId + '">' +
+        '<span class="at-dw-audit-cat-name">' +
+          atFinishEsc(String(it.icon || '') + ' ' + _atT(it.titleKey, it.title)) +
+        '</span>' +
+        (steps.length
+          ? '<span class="at-care-item-pct">' + itemProg.done + ' / ' + itemProg.total + '</span>'
+          : '') +
+        '<span class="at-care-chev" aria-hidden="true">' + (open ? '\u25BE' : '\u25B8') + '</span>' +
+      '</button>' +
+      '<div class="at-care-body" id="' + bodyId + '"' + (open ? '' : ' hidden') + '>' +
+        '<p class="at-dw-audit-note">' + atFinishEsc(_atT(it.whyKey, it.why)) + '</p>' +
+        (lis ? '<ol class="at-care-steps">' + lis + '</ol>' : '') +
+      '</div>' +
     '</section>';
   }
   return html;
@@ -17921,6 +18003,17 @@ function atCareBodyHtml(items, tripKey) {
  * runs inside the same-origin frame. */
 var _atCareCanvas = null;
 
+/* Which care items are OPEN (user request: "for simplicity perhaps collapse this
+ * and allow me to click on the item I want to take care of and expand it … it is
+ * too much info"). Each item is a disclosure that starts closed; the steps of the
+ * one you actually used are one tap away.
+ *
+ * Kept in module state, not the DOM: every tick repaints the dialog's body
+ * wholesale (atHandleCareClick → host.innerHTML = …), so an open item would
+ * slam shut as soon as the user ticked its first step.
+ */
+var _atCareOpen = {};
+
 function atHandleCareClick(ev) {
   var t = ev && ev.target;
   if (!t || typeof t.closest !== 'function') return;
@@ -17928,6 +18021,26 @@ function atHandleCareClick(ev) {
   if (!host) return;
   var GC = (typeof window !== 'undefined') ? window.GearCare : null;
   if (!GC || typeof GC.setDone !== 'function') return;
+  // Disclosure first: opening an item is not a tick, so it must not reach the
+  // store. The body is toggled by hand (no repaint) so the open item keeps its
+  // scroll position and focus on the head the user just pressed.
+  var toggle = t.closest('[data-at-care-toggle]');
+  if (toggle) {
+    if (ev.preventDefault) ev.preventDefault();
+    var tid = toggle.getAttribute('data-at-care-toggle') || '';
+    var nowOpen = _atCareOpen[tid] !== true;
+    _atCareOpen[tid] = nowOpen;
+    toggle.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+    var host0 = toggle.parentNode;
+    var body = host0 && host0.querySelector ? host0.querySelector('.at-care-body') : null;
+    if (body) {
+      if (nowOpen) body.removeAttribute('hidden');
+      else body.setAttribute('hidden', '');
+    }
+    var chev = toggle.querySelector ? toggle.querySelector('.at-care-chev') : null;
+    if (chev) chev.textContent = nowOpen ? '\u25BE' : '\u25B8';
+    return;
+  }
   var reset = t.closest('[data-at-care-reset]');
   var step = reset ? null : t.closest('[data-at-care-step]');
   if (!reset && !step) return;
