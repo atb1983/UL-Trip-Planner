@@ -18559,6 +18559,14 @@ if (typeof window !== 'undefined') {
   window.atReadRawTripDraft = atReadRawTripDraft;
   window.atResolveTripSummaryDraft = atResolveTripSummaryDraft;
   window.atDeriveTripState = atDeriveTripState;
+  // The shell's ONE finished-trip predicate (user report: the Hydration &
+  // Nutrition rail tab still showed after the trip ended). RailMounts.mjs and
+  // GearPackWidget both ask `window.atTripIsFinished()` — and nothing ever
+  // PUBLISHED it, so the shell fell through to the pack bridge, which is gone
+  // once the summary teardown unmounts the pack: every finished-trip hide rule
+  // read "not finished". `atDeriveTripState()` is the canonical state machine,
+  // so this is the same answer the view uses on its own surfaces.
+  window.atTripIsFinished = atTripIsFinished;
   window.atDeriveTripOverdue = atDeriveTripOverdue;
   window.atTripWindowEndInfo = atTripWindowEndInfo;
   window.atFormatOverdueLabel = atFormatOverdueLabel;
