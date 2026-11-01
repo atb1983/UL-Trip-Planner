@@ -208,7 +208,33 @@ function helperDogComing(draft) {
   for (var i = 0; i < flags.length; i++) {
     if (flags[i] === true || flags[i] === 'true') return true;
   }
-  return Number(draft.petCount) > 0;
+  if (Number(draft.petCount) > 0) return true;
+  // THE PACK IS EVIDENCE TOO (user report: "the trip has an active pet, but here
+  // it is still not showing the triage for pets").
+  //
+  // Every flag above is written at one moment — the deploy params, the mission
+  // result, the briefing group — so a trip whose pack is plainly carrying the
+  // pet (its bowl, its jacket, its sleeping pad, its food) can still answer "no
+  // pet" here, and the whole pet branch of the triage disappears on exactly the
+  // trip it exists for. The pack survives all of those writes, and a Companion
+  // row IS the pet travelling: same fact, read from the list that outlives the
+  // flag. Matched by CATEGORY first (the taxonomy's own word, emoji suffix
+  // included) and by NAME second, so a hand-added "Dog Collapsible Bowl" with a
+  // sloppy category still counts.
+  var lists = [draft.totalList, draft.gearList, draft.gearItems, draft.packedItems, draft.items];
+  for (var l = 0; l < lists.length; l++) {
+    var list = lists[l];
+    if (!Array.isArray(list)) continue;
+    for (var g = 0; g < list.length; g++) {
+      var item = list[g];
+      if (!item || typeof item !== 'object') continue;
+      var cat = String(item.category || item.cat || '');
+      if (cat.toLowerCase().indexOf('companion') !== -1) return true;
+      var name = String(item.name || item.item || item.title || '');
+      if (/\b(dog|dogs|puppy|pup|cat|kitten|pet)\b/i.test(name)) return true;
+    }
+  }
+  return false;
 }
 
 function resolveHelperContext() {
@@ -323,6 +349,20 @@ function resolveHelperContext() {
           }
         }
       } catch (_) {}
+    }
+
+    // THE ARCHIVED TRIP, when the live records are gone: its pack is the last
+    // place the pet still shows (see helperDogComing), and a finished trip is
+    // exactly where "I have a problem" gets used to look something up.
+    if (!ctx.dogComing) {
+      try {
+        var arch = (typeof window !== 'undefined' && typeof window.atReadLatestArchivedTrip === 'function')
+          ? window.atReadLatestArchivedTrip() : null;
+        if (arch) {
+          ctx.dogComing = helperDogComing(arch)
+            || helperDogComing((arch.missionParams && typeof arch.missionParams === 'object') ? arch.missionParams : {});
+        }
+      } catch (_) { /* no archive — the flag stays absent, never defaulted on */ }
     }
 
     return ctx;
