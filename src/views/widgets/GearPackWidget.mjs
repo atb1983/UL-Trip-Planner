@@ -2160,18 +2160,18 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return 'pre-deploy';
   }
 
-  // `summary` stays in the list because a FINISHED trip still opens on it —
+  // `summary` stays in the LIST because a FINISHED trip still opens on it —
   // what the user asked to remove was the LOCKED Summary tab on a trip that is
-  // not over yet ("remove the locked Summary tab segment"). Deleting the mode
-  // outright also deleted the finished trip's own summary view, which is why
-  // `_gpEditSegHtml` now skips a summary segment it cannot offer instead of
-  // painting it disabled.
+  // NOT over yet ("remove the locked Summary tab segment"), not the finished
+  // trip's own read-only summary view. Membership here is therefore "this mode
+  // exists", and `_gpEditSegHtml` skips a summary segment the phase cannot
+  // offer instead of painting it disabled.
   var GP_EDIT_SEG_MODES = ['edit', 'deadweight', 'summary'];
 
   function _gpEditSegState(phase) {
-    if (phase === 'complete') return { edit: false, deadweight: true, summary: true, def: 'summary' };
-    if (phase === 'active') return { edit: true, deadweight: true, summary: false, def: 'deadweight' };
-    return { edit: true, deadweight: false, summary: false, def: 'edit' };
+    if (phase === 'complete') return { edit: false, deadweight: true, def: 'summary', summary: true };
+    if (phase === 'active') return { edit: true, deadweight: true, def: 'deadweight', summary: false };
+    return { edit: true, deadweight: false, def: 'edit', summary: false };
   }
 
   // Segment labels: the DICT VALUE carries the icon, so a label is resolved
@@ -2190,6 +2190,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       ? _tGp('widget.gearpack.seg.summaryLocked', 'Summary unlocks once you finish the trip')
       : _tGp('widget.gearpack.seg.deadweightLocked', 'Dead weight unlocks once you start the trip');
   }
+
+  // The Summary segment is still defined above so a finished trip keeps its own
+  // read-only view (the user removed the LOCKED Summary tab on a trip that is not
+  // over, not the finished-trip summary). It is surfaced here only when the trip
+  // has ended.
 
   function _tGpFormat(key, fallback, vars) {
     var value = _tGp(key, fallback);
@@ -2230,7 +2235,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // No LOCKED Summary tab: a trip that is not over has no summary to show,
       // and a disabled third tab that explains why it cannot be pressed is a
       // control nobody needs (user request). Edit / Dead Weight keep their
-      // aria-disabled treatment, where the reason IS the useful part.
+      // aria-disabled treatment, where the reason IS the useful part. A FINISHED
+      // trip is the one phase that does offer summary, and it opens on it.
       if (m === 'summary' && !st[m]) continue;
       var on = st[m] === true && m === st.def;
       var iconName = m === 'edit' ? 'svgPencil' : (m === 'deadweight' ? 'svgScale' : 'svgChart');
@@ -2247,6 +2253,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
           '" data-gp-em-locked="' + _esc(_gpEditSegLockedCopy(m)) +
           '" title="' + _esc(_gpEditSegLockedCopy(m)) + '"';
       }
+      // A finished trip offers the Summary segment; a trip that is not over does not paint it at all.
       html += '>' + _gpModalIcon(iconName, 'gp-em-seg-ico') + _esc(_tGp(GP_EDIT_SEG_LABELS[m][0], GP_EDIT_SEG_LABELS[m][1])) + '</button>';
     }
     return html + '</div>' +

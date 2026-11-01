@@ -291,6 +291,56 @@
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
 
+  // ── Break awareness ─────────────────────────────────────────────────
+  // A break is NOT this widget's data: `WaypointCheckins` owns the records
+  // (`td_trip_breaks`, route-scoped buckets) and `RouteUiHelpers.activeRouteKey`
+  // owns which bucket this trip is. This module only READS both and says what
+  // they state — it must never write a break, or the timer would become a
+  // second owner of a store the Trip Route card already writes.
+  //
+  // Why here at all (user request: "the trip status and the trip timer are aware
+  // of it... the active trip's hero banner too"): the mission clock kept
+  // counting straight through a logged break with no hint that the user had told
+  // the app they were stopped, so the one screen that measures the trip reported
+  // the same thing whether the walker was hiking or eating lunch.
+  function _breakRouteKey(draft) {
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+        return window.RouteUiHelpers.activeRouteKey(draft);
+      }
+      return (draft && draft.routeId) ? String(draft.routeId) : 'default';
+    } catch (_) { return 'default'; }
+  }
+
+  function readActiveBreak(draft) {
+    try {
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!WC || typeof WC.loadBreaks !== 'function' || typeof WC.activeBreak !== 'function') return null;
+      if (typeof window === 'undefined' || !window.localStorage) return null;
+      var key = _breakRouteKey(draft);
+      return WC.activeBreak(WC.loadBreaks(window.localStorage, key) || [], key) || null;
+    } catch (_) { return null; }
+  }
+
+  function breakClock(ms) {
+    try {
+      return new Date(Number(ms)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (_) { return ''; }
+  }
+
+  // "☕ On break since 17:41 · 12 min" — or null when no break is running, so a
+  // caller can fall back to the plain elapsed copy. The minute count is derived
+  // from the record's own stamp, never from the mission clock.
+  function breakSubLabel(draft) {
+    var b = readActiveBreak(draft);
+    if (!b) return null;
+    var clock = breakClock(b.startedAt);
+    if (!clock) return null;
+    var mins = (typeof b.startedAt === 'number') ? Math.max(0, Math.round((Date.now() - b.startedAt) / 60000)) : 0;
+    return '☕ On break since ' + clock + (mins > 0 ? ' · ' + mins + ' min' : '');
+  }
+
   var _timerInterval = null;
 
   // Recompute the live rows (pace + daylight) from the current state and
@@ -384,6 +434,14 @@
         }
       } catch (_) {}
     }
+    // A running break overrides the elapsed copy on a LIVE trip only: a break
+    // logged after the trip was finished is not news the summary needs.
+    var breakLabel = (state === 'active') ? breakSubLabel(draft) : null;
+    if (breakLabel) {
+      subText = breakLabel;
+      stateBadge = 'On break';
+    }
+
     setBind(slotEl, 'ov-timer', timerText);
     setBind(slotEl, 'ov-timer-sub', subText);
     setBind(slotEl, 'ov-state-badge', stateBadge);
@@ -407,9 +465,11 @@
     setBind(slotEl, 'ov-mp-timer', timerText);
     setBind(slotEl, 'ov-mp-meta', live.pace || (state === 'active' ? 'Elapsed' : subText));
 
-    // Border accent
+    // Border accent — amber while a break is running, so the card's own edge
+    // carries the state too (colour is never the ONLY carrier: the badge and the
+    // sub line both say "on break" in words).
     var card = slotEl.querySelector('#ov-timer-card');
-    if (card && card.style) card.style.borderLeft = '4px solid #10b981';
+    if (card && card.style) card.style.borderLeft = '4px solid ' + (breakLabel ? '#f59e0b' : '#10b981');
 
     // ── Live interval: tick the elapsed timer every second when active
     if (_timerInterval) clearInterval(_timerInterval);
@@ -421,8 +481,13 @@
         var dep = readDeployedMs();
         if (dep == null) { clearInterval(_timerInterval); _timerInterval = null; return; }
         var el = Math.max(0, Math.floor((Date.now() - dep) / 1000));
+        // Resolved per tick, not once at mount: a break can start or end while
+        // this card is on screen, and the label has to follow the store —
+        // otherwise "on break" would outlive the break until the next remount.
+        var tickBreak = breakSubLabel(draft);
         setBind(slotEl, 'ov-timer', fmtHms(el));
-        setBind(slotEl, 'ov-timer-sub', 'Elapsed since deployment');
+        setBind(slotEl, 'ov-timer-sub', tickBreak || 'Elapsed since deployment');
+        setBind(slotEl, 'ov-state-badge', tickBreak ? 'On break' : 'Live');
         setBind(slotEl, 'ov-mp-timer', fmtHms(el));
         var liveNow = refreshLiveRows(slotEl, draft, 'active', { skipPace: true });
         setBind(slotEl, 'ov-mp-meta', liveNow.pace || 'Elapsed');
