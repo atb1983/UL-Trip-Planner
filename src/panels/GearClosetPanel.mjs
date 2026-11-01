@@ -1505,7 +1505,15 @@
   // The "+" pre-fill for a header: a nested level hands over its own
   // category/subcategory, the flat modes derive them from the key (unchanged).
   function _groupAddOpts(group, depth) {
-    return (depth > 1) ? { cat: group.cat || '', sub: group.sub || '' } : null;
+    if (depth > 1) return { cat: group.cat || '', sub: group.sub || '' };
+    // Depth 1 is the ACTIVITY level of the nested tree (and of the flat
+    // activity mode); in the flat category/subcategory modes it is the
+    // category itself, which `_groupAddHtml` derives from the key as before.
+    // It used to return `null` for every depth-1 header, which is why the "+"
+    // never appeared on <td … data-gc-depth="1"> 🌟 Any Activity (user report).
+    // `subgroups` is the tell: the activity level is the one that nests.
+    var isActivityLevel = (_groupBy === 'activity') || !!(group.subgroups && group.subgroups.length);
+    return isActivityLevel ? { act: String(group.key || '') } : null;
   }
 
   // One grid/card-view group header. `data-gc-depth` is what the depth-aware
@@ -1533,11 +1541,16 @@
     var label = String(group.label || key || '');
     var cat = '';
     var sub = '';
+    var act = '';
     if (nested) {
       cat = String(nested.cat || '');
       sub = String(nested.sub || '');
+      act = String(nested.act || '');
+    } else if (_groupBy === 'activity') {
+      // FLAT activity mode: the activity is the one thing this header names,
+      // so the + files the new item into this section instead of vanishing.
+      act = key;
     } else {
-      if (_groupBy === 'activity') return '';
       cat = key;
       if (_groupBy === 'subcategory') {
         if (key === 'Uncategorized' || !key) return ''; // nothing to inherit
@@ -1547,9 +1560,11 @@
         sub = key.slice(sep + 1).trim();
       }
     }
-    if (!cat) return '';
-    return '<button type="button" class="gc-add-in-group" data-add-cat="' + _esc(cat) + '"'
+    if (!cat && !act) return '';
+    return '<button type="button" class="gc-add-in-group"'
+      + (cat ? ' data-add-cat="' + _esc(cat) + '"' : '')
       + (sub ? ' data-add-sub="' + _esc(sub) + '"' : '')
+      + (act ? ' data-add-act="' + _esc(act) + '"' : '')
       + ' title="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '" aria-label="' + _t('panel.gearCloset.addInGroup', 'Add item in') + ' ' + _esc(label) + '">+</button>';
   }
 
@@ -2191,7 +2206,20 @@
   // pre-filled with that group's category — and its subcategory too when
   // grouping by subcategory (user request: the fields come pre-filled).
   // Falls back to the category-only bridge, then to the plain Add flow.
-  function _triggerAddInGroup(cat, sub) {
+  function _triggerAddInGroup(cat, sub, act) {
+    var activity = String(act || '').trim();
+    if (activity && typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
+      // The activity level cannot name a category, but it CAN name the activity
+      // — and the Add dialog already reads `prefill.bestForActivity`
+      // (GearEditDialog globalShowAddGearModalWithPrefilledItem). So the + files
+      // the new item into the section the reader clicked. A neutral 'any' is a
+      // real value here (the "Any Activity" bucket), not a missing one.
+      window.globalShowAddGearModalWithPrefilledItem(
+        { category: cat || '', subcategory: sub || '', bestForActivity: activity },
+        _refreshAfterAdd
+      );
+      return;
+    }
     if (sub && typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
       window.globalShowAddGearModalWithPrefilledItem({ category: cat || '', subcategory: sub }, _refreshAfterAdd);
       return;
@@ -2890,7 +2918,11 @@
     for (var gai = 0; gai < groupAdds.length; gai++) {
       groupAdds[gai].addEventListener('click', function (e) {
         if (e) e.stopPropagation();
-        _triggerAddInGroup(this.getAttribute('data-add-cat') || '', this.getAttribute('data-add-sub') || '');
+        _triggerAddInGroup(
+          this.getAttribute('data-add-cat') || '',
+          this.getAttribute('data-add-sub') || '',
+          this.getAttribute('data-add-act') || ''
+        );
       });
     }
 
