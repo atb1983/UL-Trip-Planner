@@ -2729,7 +2729,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.reason.noPenalty': 'No penalty: {cats}',
     'at.score.noForecastAria': 'No forecast available — score unavailable',
     'at.score.noForecastTitle': 'No forecast available — add a weather source to score this trip.',
-    'at.score.missionAria': 'Mission score {n} of 100',
+    // The hero ring is a BUTTON once it is wired (it opens the Trip Score
+    // panel), so its accessible name has to say what pressing it does — the
+    // bare score announced a readout with no hint that it was actionable.
+    'at.score.missionAria': 'Mission score {n} of 100 — open the trip score',
     'at.score.eval.great': 'Well dialed — Strong readiness. No major concerns.',
     'at.score.eval.ok': 'Some caution needed — Good conditions, but review weather advisories.',
     'at.score.eval.tough': 'Challenging conditions — Difficult conditions, consider postponing or adjusting route.',
@@ -11107,7 +11110,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.reason.noPenalty': 'Sin penalización: {cats}',
     'at.score.noForecastAria': 'No hay pronóstico disponible — puntuación no disponible',
     'at.score.noForecastTitle': 'No hay pronóstico disponible — añade una fuente meteorológica para puntuar este viaje.',
-    'at.score.missionAria': 'Puntuación de la misión {n} de 100',
+    'at.score.missionAria': 'Puntuación de la misión {n} de 100: abrir la puntuación del viaje',
     'at.score.eval.great': 'Bien ajustado: fuerte preparación. Sin preocupaciones importantes.',
     'at.score.eval.ok': 'Se necesita algo de precaución: buenas condiciones, pero revisa los avisos meteorológicos.',
     'at.score.eval.tough': 'Condiciones difíciles: considera posponer o ajustar la ruta.',
