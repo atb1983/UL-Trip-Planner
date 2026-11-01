@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-10-31T20:29:21.174Z",
+  "updated": "2026-11-01T20:27:42.006Z",
   "files": {
     "js/api.service.mjs": [
       "API"
@@ -501,14 +501,12 @@
       "_successCount",
       "_uniqueRowsToImport",
       "cachedGearItems",
-      "globalBackToConfirmInitial",
       "globalBackToUpload",
       "globalCloseOnboardingImportDialog",
       "globalClosePackWizardGuide",
       "globalFinishImportFlow",
       "globalOpenOnboardingImportDialog",
       "globalOpenPackWizardGuide",
-      "globalProceedToPreview",
       "globalProcessOnboardingFile",
       "globalSelectImportMode",
       "globalStartProcessImport"
@@ -1634,12 +1632,14 @@
       "atSyncCurrentLocChip",
       "atSyncSectionEmptyStates",
       "atTripEnvelopeChipText",
+      "atTripIsFinished",
       "atTripRangeLabel",
       "atTripScoreBand",
       "atTripScoreColor",
       "atTripScoreVerdict",
       "atTripWindowDays",
       "atTripWindowEndInfo",
+      "atUpdateArchivedTrip",
       "atUpdateCanvasTools",
       "atUpdateDeprecatedBanner",
       "atWarmestWeatherTemp",
@@ -1696,6 +1696,7 @@
       "SkyDataService",
       "Storage",
       "TripCalendar",
+      "WaypointCheckins",
       "__shown",
       "__tdTripEnvelope",
       "__tdWeatherService",
@@ -2335,6 +2336,7 @@
       "addEventListener",
       "appDataStore",
       "atComputeTripScore",
+      "atUpdateArchivedTrip",
       "globalRightInspector",
       "mountJournalWidget",
       "removeEventListener"
