@@ -413,9 +413,18 @@ function _modeNoun(mode) {
 // pairs: pairing them would be the card inventing a claim the engine never
 // made. Each row states its own name and weight, and the tier vocabulary is
 // the engine's own words for what the lists mean.
+//
+// The ONE pairing the card does state is the one the OWNER stated: a swap row
+// carries `to` — the pick its slot moves to — so a drop reads as a replacement
+// rather than as "you go without a shell". It is reported, never inferred: a
+// row without `to` simply has no such note.
 function _rowHtml(kind, row) {
   var it = row || {};
   var wt = Number(it.wt) || 0;
+  var to = (kind === 'drop' && it.to)
+    ? '<span class="gpa-to">' + _esc(_t('widget.gearPack.advice.swappedFor', 'swapped for {name}',
+      { name: it.to })) + '</span>'
+    : '';
   return '<li class="gpa-row"><span class="gpa-tag gpa-tag--' + kind + '">'
     // The chip's own words for these two lists (`widget.gearPack.delta.drops`
     // / `.adds`): the card promotes that comparison, so it must not describe
@@ -423,13 +432,35 @@ function _rowHtml(kind, row) {
     + _esc(kind === 'drop' ? _t('widget.gearPack.delta.drops', 'Drops')
       : _t('widget.gearPack.delta.adds', 'Adds'))
     + '</span><span class="gpa-name">' + _esc(it.name || '') + '</span>'
+    + to
     + (wt > 0 ? '<span class="gpa-wt">' + _esc(_fmtWt(wt)) + '</span>' : '')
     + '</li>';
 }
 
 function _deltaBlockHtml(m, delta) {
-  var dropped = Array.isArray(delta.dropped) ? delta.dropped : [];
-  var added = Array.isArray(delta.added) ? delta.added : [];
+  // THE ROWS THE BUTTON WILL WRITE, not the catalog rows the engine compared.
+  // `delta.dropped`/`.added` are the mode-to-mode TRADE: catalog entries the
+  // other mode offers and this one does not. The press writes the same trade in
+  // the PACK's own rows (`delta.swap`), and the two differ whenever the pack
+  // holds its own item in that slot — which is the ordinary case, and was the
+  // measure: the card listed a catalog pick the pack never carried while the
+  // press replaced the user's own row. So when the owner answered a pack trade,
+  // the rows follow it. The trade stays the fallback (a delta handed over
+  // without one), and the HEADLINE stays the plan comparison on purpose: `dwG`
+  // is the whole-plan figure, and re-deriving it from these rows would state a
+  // saving the missing layers, not the swaps, account for.
+  var trade = {
+    dropped: Array.isArray(delta.dropped) ? delta.dropped : [],
+    added: Array.isArray(delta.added) ? delta.added : []
+  };
+  var swap = (delta.swap && typeof delta.swap === 'object') ? delta.swap : null;
+  var swapped = {
+    dropped: swap && Array.isArray(swap.dropped) ? swap.dropped : [],
+    added: swap && Array.isArray(swap.added) ? swap.added : []
+  };
+  var useSwap = swapped.dropped.length > 0 || swapped.added.length > 0;
+  var dropped = useSwap ? swapped.dropped : trade.dropped;
+  var added = useSwap ? swapped.added : trade.added;
   var dwG = Number(delta.dwG) || 0;
   // `dwG` is (ultralight − current): a NEGATIVE number is the saving, and a
   // positive one is an honest addition rather than a saving dressed up.

@@ -7333,7 +7333,10 @@ function _gpRunPackAll(names, opts) {
       '.gpa-row { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:11.5px; border-top:1px solid rgba(255,255,255,0.05); } ' +
       '.gpa-row:first-child { border-top:0; } ' +
       '.gpa-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-primary,#f8fafc); } ' +
-      '.gpa-wt { margin-left:auto; font-variant-numeric:tabular-nums; color:var(--text-tertiary,#94a3b8); } ' +
+      // The swap note beside a dropped row ("swapped for <pick>"). It shrinks
+      // like the name does rather than pushing the weight off the row.
+      '.gpa-to { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gpa-wt { margin-left:auto; flex:none; font-variant-numeric:tabular-nums; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:99px; } ' +
       '.gpa-tag--drop { color:#fca5a5; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.30); } ' +
       '.gpa-tag--add { color:#6ee7b7; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.30); } ' +

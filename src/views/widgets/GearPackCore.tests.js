@@ -1172,6 +1172,71 @@ async function runTests() {
     void storage;
   });
 
+  await tester.group('a same-layer trade is a REPLACEMENT, and a slot never eats another category\'s gear', (t) => {
+    // Two defects in the pack-relative half of the trade, both measured:
+    //
+    // 1. Ultralight's headline trade is ONE PICK IN A LAYER FOR A LIGHTER PICK
+    //    IN THE SAME LAYER (Rain Shell -> Light Rain Shell, canister stove ->
+    //    cold soak). Matching by layer alone read "this pack already fills that
+    //    layer" as "nothing to do", so both halves of such a pair were
+    //    suppressed: the card said "Replace my checklist", the press changed
+    //    nothing, and the lighter pick never arrived.
+    // 2. The class comparison carried no CATEGORY guard, while `_satisfiesLayer`
+    //    does. A Clothing `static` (insulation) pick was therefore "answered"
+    //    by a Sleep DOWN QUILT that classifies as insulation: Ultralight trims
+    //    the fleece layer and the press dropped the user's quilt instead.
+    //
+    // The pairing is now explicit: a layer in BOTH lists is a replacement, the
+    // dropped row names the pick it moves to (`to`), and only the HEAVIEST row
+    // in a slot is written — a layer packed twice is not emptied.
+    const { api } = buildCore({
+      storage: {
+        td_gear_checklist: JSON.stringify({
+          'Rain Shell': true, 'Packable Windbreaker': true,
+          'Pocket Rocket Stove': true, 'Down Quilt': true,
+        }),
+        td_gear_closet: JSON.stringify([
+          { name: 'Rain Shell', category: 'Clothing', weight: 320, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
+          { name: 'Packable Windbreaker', category: 'Clothing', weight: 180, subcategory: 'Clothing \uD83E\uDDE5>Shell' },
+          { name: 'Pocket Rocket Stove', category: 'Cook & Hydration', weight: 90, subcategory: 'Cook & Hydration \uD83C\uDF73>Stove' },
+          { name: 'Down Quilt', category: 'Sleep', weight: 600, subcategory: 'Sleep \uD83D\uDECC>Bag' },
+        ]),
+        td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', nights: 2, durationDays: 2, activity: 'Hike' }),
+      },
+    });
+    const delta = api._strategyModeDelta('ultralight');
+    const dropped = delta.swap.dropped;
+    const droppedNames = dropped.map((r) => r.name);
+    const addedNames = delta.swap.added.map((r) => r.name);
+
+    // (2) The quilt is Sleep gear, and no Clothing slot may claim it.
+    t.assert(droppedNames.indexOf('Down Quilt') === -1,
+      'a Clothing insulation pick does not empty the Sleep bag slot (dropped: '
+        + JSON.stringify(droppedNames) + ')');
+    t.assert(addedNames.length > 0 || droppedNames.length > 0,
+      'a real trade still answers with rows');
+
+    // (1) The shell trade IS a replacement: the heavier of the two packed
+    // shells goes, and the pick it goes TO is in the ADD list. The windbreaker
+    // stays — one row per slot is the whole point.
+    const shellRows = dropped.filter((r) => r.name === 'Rain Shell' || r.name === 'Packable Windbreaker');
+    t.assert(shellRows.length === 1 && shellRows[0].name === 'Rain Shell',
+      'exactly ONE row leaves the shell slot, and it is the heaviest one (got '
+        + JSON.stringify(shellRows.map((r) => r.name)) + ')');
+    t.assert(!!shellRows[0].to && addedNames.indexOf(shellRows[0].to) !== -1,
+      'the dropped shell names the pick it is swapped FOR, and that pick is added ('
+        + JSON.stringify(shellRows[0].to) + ' vs ' + JSON.stringify(addedNames) + ')');
+    t.assert(shellRows[0].replaces !== shellRows[0].to,
+      'the catalog row it stands in for and the pick it moves to are stated separately');
+
+    // The writer reads `wt` as GRAMS: a display string ("150 g") would be
+    // coerced to 0 by the mutation and the swapped-in row would weigh nothing.
+    t.assert(dropped.every((r) => typeof r.wt === 'number' && isFinite(r.wt)),
+      'dropped weights are grams numbers');
+    t.assert(delta.swap.added.every((r) => typeof r.wt === 'number' && isFinite(r.wt)),
+      'added weights are grams numbers, parsed from the catalog\'s display string');
+  });
+
   await tester.group('_satisfiesLayer: owned closet item matches its mandatory layer', (t) => {
     const { api } = buildCore();
     t.assert(api._satisfiesLayer({ name: 'Merino Baselayer', category: 'Clothing' }, 'active'),
