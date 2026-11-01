@@ -6167,6 +6167,22 @@
     color: color-mix(in srgb, var(--accent, #06b6d4) 70%, #fff);
     text-shadow: 0 0 10px color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
   }
+  /* A LOGGED BREAK on the live step (user request: "show a running break on
+     the trail step"). Amber is this app's pause colour — the break row in the
+     Trip Route card already wears it — and the step's STATE LINE says "On
+     break", so the tint is never the only carrier of the fact. Scoped to the
+     live step: a finished trip's done-state keeps its own green. */
+  .ha-step[data-rm-step="ontrail"].is-break {
+    background: linear-gradient(180deg,
+      color-mix(in srgb, #fbbf24 20%, transparent) 0%,
+      color-mix(in srgb, #fbbf24 6%, transparent) 100%);
+    border-color: color-mix(in srgb, #fbbf24 58%, transparent);
+    box-shadow: 0 0 16px color-mix(in srgb, #fbbf24 22%, transparent);
+  }
+  .ha-step[data-rm-step="ontrail"].is-break .ha-ss {
+    color: #fde68a;
+    font-weight: 700;
+  }
   .ha-step[data-rm-step="summary"].active {
     background: linear-gradient(180deg,
       color-mix(in srgb, #f59e0b 22%, transparent) 0%,

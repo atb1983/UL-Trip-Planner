@@ -4453,6 +4453,42 @@ function mountActiveTripFull(slotEl, props) {
             '<div style="margin-top:10px; display:flex; flex-direction:column; gap:0;">' +
               (function () {
                 var _tml = '';
+                // A LOGGED BREAK IS A PLACE IN THIS ITINERARY (user request:
+                // "show a running break on the trail step and trip timeline
+                // too"). It gets its own node directly after the stop the user
+                // is standing at, because that is WHERE the pause is happening
+                // — a strip above the list would state it somewhere it did not
+                // occur. ONE read: `WaypointCheckins.activeTripBreak`, the same
+                // one the hero, the mission clock and the roadmap step use.
+                var _brk = null;
+                try {
+                  if (state === 'active' && typeof window !== 'undefined' && window.localStorage
+                      && window.WaypointCheckins
+                      && typeof window.WaypointCheckins.activeTripBreak === 'function') {
+                    _brk = window.WaypointCheckins.activeTripBreak(window.localStorage, draft) || null;
+                  }
+                } catch (_) { _brk = null; }
+                var _brkPlaced = false;
+                var _brkRow = function (withLine) {
+                  return '<div style="display:flex; align-items:stretch; gap:10px;">' +
+                    '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
+                      '<div style="width:8px; height:8px; border-radius:50%; background:#fbbf24; border:2px solid rgba(251,191,36,0.45); flex-shrink:0; margin-top:4px;"></div>' +
+                      (withLine ? '<div style="width:2px; flex:1; background:rgba(251,191,36,0.35); margin:2px 0;"></div>' : '') +
+                    '</div>' +
+                    '<div style="padding-bottom:8px; min-width:0;">' +
+                      '<div style="display:flex; align-items:center; gap:5px;">' +
+                        '<span style="font-size:10px;" aria-hidden="true">\u2615</span>' +
+                        '<span style="font-size:10.5px; font-weight:800; color:#fde68a;">' + _esc(_t('widget.activeTrip.route.onBreak', 'On break')) + '</span>' +
+                      '</div>' +
+                      '<div style="font-size:9px; color:#b45309; margin-top:1px;">' +
+                        _esc(_brk.mins > 0
+                          ? _t('widget.activeTrip.route.onBreakSinceFor', 'since {time} · {n} min',
+                            { time: _brk.clock, n: _brk.mins })
+                          : _t('widget.activeTrip.route.onBreakSince', 'since {time}', { time: _brk.clock })) +
+                      '</div>' +
+                    '</div>' +
+                  '</div>';
+                };
                 for (var _ti = 0; _ti < _totalWps; _ti++) {
                   var _tw = routeWps[_ti];
                   var _isFirst = _ti === 0;
@@ -4482,7 +4518,17 @@ function mountActiveTripFull(slotEl, props) {
                       '</div>' +
                     '</div>' +
                   '</div>';
+                  // The pause sits at the CURRENT stop — including the case
+                  // where that stop is the last one (the line is then omitted,
+                  // because nothing follows it).
+                  if (_brk && !_brkPlaced && _ti === _currentWpIdx) {
+                    _tml += _brkRow(_ti < _totalWps - 1);
+                    _brkPlaced = true;
+                  }
                 }
+                // Every stop is checked in (no current stop): the pause still
+                // happened, so it closes the timeline rather than vanishing.
+                if (_brk && !_brkPlaced) _tml += _brkRow(false);
                 return _tml;
               })() +
             '</div>'

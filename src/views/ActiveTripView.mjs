@@ -8017,6 +8017,13 @@ function atHydrateStepperLegacy(canvas) {
         if (rm.setAttribute) rm.setAttribute('title', s.afford);
         if (rm.setAttribute) rm.setAttribute('aria-label', s.afford);
       }
+      // The LIVE step's own state line + accessible name, stashed so
+      // `atHydrateBreakChip` can state a logged break over them and then put
+      // back exactly what this loop wrote (see its comment).
+      if (s.key === 'ontrail' && rm.setAttribute) {
+        rm.setAttribute('data-rm-state', String(s.state || ''));
+        rm.setAttribute('data-rm-afford', String(s.afford || ''));
+      }
       var confirmed = !!s.confirmed;
       // 'rm-confirmed' marks steps whose state line carries a confirmed ✓
       // (Verified ✓ / Packed … ✓ / On Trail ✓ / N Entries ✓ / Completed ✓).
@@ -11060,6 +11067,54 @@ function atFormatHeroTimer(secs) {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
 }
 
+// ── A logged break, stated on the LIVE STEP ─────────────────────────┐
+// User request: "show a running break on the trail step and trip timeline
+// too". The hero and the mission clock already say it; the roadmap's On Trail
+// step is the other place the user looks to ask "where is the trip right now",
+// and it kept reading "On Trail" through a pause the user had logged.
+//
+// ONE read (`WaypointCheckins.activeTripBreak`, the same one the hero and the
+// clock use) and ONE correction: the chip's own state line and accessible name
+// are STASHED by the roadmap hydrator (`data-rm-state` / `data-rm-afford`), so
+// this swaps them while a break runs and puts back exactly what the roadmap
+// wrote. Restoring from a stash instead of re-deriving the state here means the
+// break display can never invent a second copy of the step vocabulary ("On
+// Trail" vs "On Trail ✓" vs "Ready to Log" are the roadmap's answers, not
+// this function's).
+//
+// Live trips only: a finished trip's open record is history, and the step's
+// done-state must not be overridden by a pause from a trip that is over.
+function atHydrateBreakChip(canvas, draft) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var chip = canvas.querySelector('.ha-step[data-rm-step="ontrail"]');
+  if (!chip) return;
+  var brk = null;
+  try {
+    if (atDeriveTripState() === 'active' && typeof window !== 'undefined' && window.localStorage) {
+      var WC = window.WaypointCheckins;
+      if (WC && typeof WC.activeTripBreak === 'function') {
+        brk = WC.activeTripBreak(window.localStorage, draft || atReadTripDraft() || {}) || null;
+      }
+    }
+  } catch (_) { brk = null; }
+  var ss = (typeof chip.querySelector === 'function') ? chip.querySelector('.ha-ss') : null;
+  var base = (typeof chip.getAttribute === 'function') ? chip.getAttribute('data-rm-state') : null;
+  var afford = (typeof chip.getAttribute === 'function') ? chip.getAttribute('data-rm-afford') : null;
+  if (brk && brk.label) {
+    if (ss) ss.textContent = '\u2615 On break';
+    if (chip.classList && typeof chip.classList.add === 'function') chip.classList.add('is-break');
+    // The chip's accessible name is its own aria-label, so the state line alone
+    // would never be announced: the pause joins the name for the same reason.
+    if (afford && typeof chip.setAttribute === 'function') {
+      chip.setAttribute('aria-label', afford + ' \u2014 ' + brk.label);
+    }
+    return;
+  }
+  if (ss && base) ss.textContent = base;
+  if (chip.classList && typeof chip.classList.remove === 'function') chip.classList.remove('is-break');
+  if (afford && typeof chip.setAttribute === 'function') chip.setAttribute('aria-label', afford);
+}
+
 // Hydrate the hero timer + state badge.
 function atHydrateHeroTimer(canvas) {
   if (!canvas) return;
@@ -11138,26 +11193,22 @@ function atHydrateHeroTimer(canvas) {
   // Break awareness (user request: "the trip status and the trip timer are aware
   // of it... the active trip's hero banner too"). A break the user LOGGED is a
   // fact about where they are, so the hero must not keep counting as if they
-  // were walking. Read-only here: `WaypointCheckins` owns the records and
-  // `RouteUiHelpers.activeRouteKey` owns which bucket this trip is — the hero
-  // states what they say rather than keeping a second break model.
+  // were walking. ONE read: `WaypointCheckins.activeTripBreak` — it resolves
+  // this trip's route key and words the pause — so the mission clock, this
+  // hero, the roadmap's live step and the full panel's timeline cannot describe
+  // one pause four different ways.
   if (state === 'active') {
     try {
       var _brkWc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-      if (_brkWc && typeof _brkWc.loadBreaks === 'function' && typeof _brkWc.activeBreak === 'function'
-          && window.localStorage) {
-        var _brkKey = (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function')
-          ? window.RouteUiHelpers.activeRouteKey(draft)
-          : ((draft && draft.routeId) ? String(draft.routeId) : 'default');
-        var _brkOpen = _brkWc.activeBreak(_brkWc.loadBreaks(window.localStorage, _brkKey) || [], _brkKey);
-        if (_brkOpen && typeof _brkOpen.startedAt === 'number' && isFinite(_brkOpen.startedAt)) {
-          var _brkClock = new Date(_brkOpen.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          var _brkMins = Math.max(0, Math.round((Date.now() - _brkOpen.startedAt) / 60000));
-          subText = '☕ On break since ' + _brkClock + (_brkMins > 0 ? ' \u00B7 ' + _brkMins + ' min' : '');
-        }
+      if (_brkWc && typeof _brkWc.activeTripBreak === 'function' && window.localStorage) {
+        var _brkOpen = _brkWc.activeTripBreak(window.localStorage, draft);
+        if (_brkOpen && _brkOpen.label) subText = _brkOpen.label;
       }
     } catch (_) { /* break store absent — the plain elapsed copy stands */ }
   }
+  // …and the LIVE STEP states it too (user request: "show a running break on
+  // the trail step"). Same read, same words — see `atHydrateBreakChip`.
+  try { atHydrateBreakChip(canvas, draft); } catch (_) {}
   atSetBind(canvas, 'at-hero-timer', timerText);
   atSetBind(canvas, 'at-hero-timer-sub', subText);
   // Timer color by state, driven from CSS (user request): the LIVE trip's

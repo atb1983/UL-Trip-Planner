@@ -642,6 +642,54 @@
     return null;
   }
 
+  /**
+   * The RUNNING break for a trip, in the words a surface can print — or null.
+   *
+   * ONE read for every surface that has to state a pause: the mission clock
+   * (TimerWidget), the Active Trip hero, the roadmap's live step and the full
+   * panel's stop timeline. Each of them used to resolve the trip's route key
+   * itself and re-derive the label, which is four chances for the same pause to
+   * be described four ways (the project's standing "one source of truth" rule).
+   * The key comes from `RouteUiHelpers.activeRouteKey` — the same derivation the
+   * break WRITE uses — so a reader can only ever see the bucket it wrote.
+   *
+   * `mins` is derived from the record's own stamp, never from the mission clock,
+   * and never negative (a clock that steps backwards reports 0).
+   *
+   * @param {Storage} [store] storage override (tests); defaults to localStorage
+   * @param {object} [draft] trip draft — only its routeId is consulted
+   * @returns {{record: object, startedAt: number, clock: string, mins: number,
+   *   label: string}|null}
+   */
+  function activeTripBreak(store, draft) {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!st) return null;
+    var key = 'default';
+    try {
+      if (typeof window !== 'undefined' && window.RouteUiHelpers
+          && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+        key = window.RouteUiHelpers.activeRouteKey(draft || {});
+      } else if (draft && draft.routeId) {
+        key = String(draft.routeId);
+      }
+    } catch (_) { key = 'default'; }
+    var rec = activeBreak(loadBreaks(st, key) || [], key);
+    if (!rec || typeof rec.startedAt !== 'number' || !isFinite(rec.startedAt)) return null;
+    var clock = '';
+    try {
+      clock = new Date(rec.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (_) { clock = ''; }
+    if (!clock) return null;
+    var mins = Math.max(0, Math.round((Date.now() - rec.startedAt) / 60000));
+    return {
+      record: rec,
+      startedAt: rec.startedAt,
+      clock: clock,
+      mins: mins,
+      label: '\u2615 On break since ' + clock + (mins > 0 ? ' \u00B7 ' + mins + ' min' : '')
+    };
+  }
+
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     MAX: MAX,
@@ -665,6 +713,7 @@
     recordBreak: recordBreak,
     endBreak: endBreak,
     activeBreak: activeBreak,
+    activeTripBreak: activeTripBreak,
     // Resupply stops — the user's own plan (see the header): the raw store…
     RESUPPLY_KEY: RESUPPLY_KEY,
     RESUPPLY_MAX: RESUPPLY_MAX,

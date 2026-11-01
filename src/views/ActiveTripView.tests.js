@@ -21288,6 +21288,67 @@ tester.group('Group 45-C — the collapsed sidebar tab names the panel it reveal
 // note, or reopen the pack audit — and both STAMP what they changed. The RULES
 // live in js/trip-record-edit.mjs (covered by its own test file); this group
 // guards the surface contract that makes the rules reachable and visible.
+tester.group('Group 51-A — a logged break is stated on the LIVE step, then put back', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  // The break READ is the store's own (pinned in js/waypoint-checkins.tests.js);
+  // this group is about what the roadmap's live step does with it.
+  const paused = { clock: '17:41', mins: 12, label: '\u2615 On break since 17:41 \u00B7 12 min' };
+  let running = paused;
+  sb.window.WaypointCheckins = { activeTripBreak: function () { return running; } };
+  sb.atDeriveTripState = function () { return 'active'; };
+
+  function chipEl() {
+    const attrs = {};
+    const classes = {};
+    const ss = { textContent: 'On Trail' };
+    return {
+      _ss: ss,
+      classList: {
+        add: function (c) { classes[c] = true; },
+        remove: function (c) { delete classes[c]; },
+        contains: function (c) { return !!classes[c]; },
+      },
+      getAttribute: function (k) {
+        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+      },
+      setAttribute: function (k, v) { attrs[k] = String(v); },
+      querySelector: function (sel) { return sel === '.ha-ss' ? ss : null; },
+    };
+  }
+  const chip = chipEl();
+  // What the roadmap hydrator stashes: the step's OWN state line and name.
+  chip.setAttribute('data-rm-state', 'On Trail');
+  chip.setAttribute('data-rm-afford', 'On Trail \u2014 live navigation, waypoints & field tracking (click to view)');
+  const canvas = {
+    querySelector: function (sel) { return String(sel).indexOf('ontrail') !== -1 ? chip : null; },
+  };
+
+  sb.atHydrateBreakChip(canvas, { routeId: 'r1' });
+  tester.assert(chip._ss.textContent === '\u2615 On break',
+    'the live step says the trip is paused (got "' + chip._ss.textContent + '")');
+  tester.assert(chip.classList.contains('is-break'),
+    '...and wears the pause class the amber rule is keyed on');
+  tester.assert(String(chip.getAttribute('aria-label')).indexOf('On break since') !== -1,
+    '...and its accessible name carries the pause (a chip is named by aria-label, not by its text)');
+
+  // Break over: the roadmap's own state line and name come straight back.
+  running = null;
+  sb.atHydrateBreakChip(canvas, { routeId: 'r1' });
+  tester.assert(chip._ss.textContent === 'On Trail',
+    'ending the break restores the roadmap\u2019s own state line (got "' + chip._ss.textContent + '")');
+  tester.assert(!chip.classList.contains('is-break'), '...and drops the pause class');
+  tester.assert(chip.getAttribute('aria-label')
+    === 'On Trail \u2014 live navigation, waypoints & field tracking (click to view)',
+    '...and restores the accessible name it was given');
+
+  // A finished trip keeps its done-state: a leftover open record is history.
+  sb.atDeriveTripState = function () { return 'complete'; };
+  running = paused;
+  sb.atHydrateBreakChip(canvas, { routeId: 'r1' });
+  tester.assert(chip._ss.textContent === 'On Trail' && !chip.classList.contains('is-break'),
+    'a finished trip does not wear a pause from a trip that is over');
+});
+
 tester.group('Group 51 — two explicit doors out of a logged trip, and a stamp that admits the edit', function () {
   const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const tpl = sb.window.AT_CANVAS_TEMPLATE;

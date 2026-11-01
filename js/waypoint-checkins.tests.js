@@ -465,6 +465,49 @@ t('breaks: start/end round-trip, one open at a time, route-scoped', () => {
   assert.ok(WC.BREAK_MAX >= 1);
 });
 
+// The ONE reader every surface that states a pause now asks: the mission clock,
+// the Active Trip hero, the roadmap's live step and the full panel's stop
+// timeline. Each used to resolve the trip's route key and word the label itself,
+// which is four chances to describe one pause four different ways.
+t('activeTripBreak: one route-scoped read, with the label already worded', () => {
+  const store = {
+    _d: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
+    setItem(k, v) { this._d[k] = String(v); },
+  };
+  // The key comes from the SAME resolver the break WRITE uses.
+  const win = {
+    localStorage: store,
+    RouteUiHelpers: { activeRouteKey: (draft) => String((draft && draft.routeId) || 'r1') },
+    console,
+  };
+  const W = loadWith(win);
+  assert.strictEqual(typeof W.activeTripBreak, 'function', 'the seam is on the public api');
+  assert.strictEqual(withWindow(win, () => W.activeTripBreak(store, { routeId: 'r1' })), null,
+    'no open break answers null (a surface falls back to its own copy)');
+
+  const startedAt = Date.now() - 12 * 60000;
+  W.saveBreaks(W.recordBreak([], { routeKey: 'r1', startedAt: startedAt }), store);
+  const brk = withWindow(win, () => W.activeTripBreak(store, { routeId: 'r1' }));
+  assert.ok(brk, 'an open break on THIS trip is reported');
+  assert.strictEqual(brk.startedAt, startedAt);
+  assert.strictEqual(brk.mins, 12, 'the minutes come from the record\u2019s own stamp');
+  assert.ok(brk.clock.length > 0, 'a clock time is formatted once, here');
+  assert.ok(brk.label.indexOf('On break since') !== -1 && brk.label.indexOf('12 min') !== -1,
+    'the label is the sentence every surface prints (got ' + JSON.stringify(brk.label) + ')');
+  assert.strictEqual(withWindow(win, () => W.activeTripBreak(store, { routeId: 'r2' })), null,
+    'another trip\u2019s bucket sees no pause');
+
+  // A closed break is history, not a running pause.
+  W.saveBreaks(W.endBreak(W.loadBreaks(store, 'r1'), 'r1', Date.now()), store);
+  assert.strictEqual(withWindow(win, () => W.activeTripBreak(store, { routeId: 'r1' })), null,
+    'an ENDED break is not a running one');
+
+  // No store at all is null, never a throw — the readers are on live screens.
+  assert.strictEqual(withWindow({ console }, () => W.activeTripBreak(null, { routeId: 'r1' })), null,
+    'a host without localStorage answers null');
+});
+
 t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(/window\.WaypointCheckins\s*=/.test(SRC));
   assert.ok(!/^\s*import\s+/m.test(SRC), 'no ESM imports');
