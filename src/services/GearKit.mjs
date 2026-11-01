@@ -3081,6 +3081,26 @@ var SUGGEST = {
     // cost considerably more than the ordinary rows they sit beside.
     { name: 'UL Softshell',         icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true, strategies: ['ultralight'] },
     { name: 'UL Rain Shell',        icon: '🧥', layer: 'shell',  wt: '220 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true, strategies: ['ultralight'] },
+    // The LAYERS that still had no lightweight answer at all (user request: "UL
+    // windbreaker, UL running shoes, UL puff jacket"): the mode can only be
+    // LIGHTER where a lighter row exists for the role it is answering, so a
+    // role whose only rows are the ordinary ones forced Ultralight to pick the
+    // same garment at the same weight — the chip then reported no trade on a
+    // pack where the mode had nothing to trade WITH. Same flags as the ordinary
+    // row each one sits beside (`weather`/`preferWind`/`replaceOnSevere` are
+    // role semantics, not weight semantics), plus the ultralight gate that keeps
+    // every other mode on the row it already had.
+    //
+    // The wind half only, and no hot-band entry: `Packable Windbreaker` is
+    // deliberately `strategies: ['recommended']` because a just-in-case layer is
+    // exactly what the lighter list declines — a UL windbreaker offered at 30 °C
+    // would hand back the item that decision took away.
+    { name: 'UL Windbreaker',       icon: '🌬️', layer: 'shell',  wt: '85 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['wind'], preferWind: true, replaceOnSevere: true, strategies: ['ultralight'] },
+    // Footwear's UL answer. Every band, because that IS the mode's stated policy
+    // ("one lightest pick per layer, band-agnostic") — a 230 g trail runner is
+    // the right shoe in the heat too, so the band list is not a second, invisible
+    // gate on top of the weight rule.
+    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true, strategies: ['ultralight'] },
     // `preferWind` (not `weather`) on the CYCLING windbreaker on purpose: it is
     // a long-standing catalog pick that must stay visible in an ordinary
     // weather-blind lookup — scoping it to wind deleted it from the
