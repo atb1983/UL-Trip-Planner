@@ -486,12 +486,57 @@
     if (existing) existing.remove();
   };
 
+  // Resolve a DIALOG element by id, tolerating both ways this dialog has
+  // actually failed (live report: "can't access property 'style',
+  // document.getElementById(...) is null" from globalBackToUpload):
+  //
+  //   1. The overlay no longer exists — Back pressed after a close, or an inline
+  //      onclick still bound to a node that was removed.
+  //   2. The overlay exists in a DIFFERENT document than this script's
+  //      `document` (a host frame opened it), so an id lookup here finds
+  //      nothing even though the dialog is on screen.
+  //
+  // Returns null rather than throwing; callers guard. `document.getElementById`
+  // alone answers neither case, which is why one unguarded `.style` was enough
+  // to throw out of a Back button.
+  function _dlgEl(id) {
+    try {
+      var own = document.getElementById(id);
+      if (own) return own;
+    } catch (_) { /* document unavailable */ }
+    try {
+      var overlay = document.getElementById('onboarding-import-overlay');
+      if (overlay && overlay.querySelector) {
+        var inner = overlay.querySelector('[id="' + id + '"]');
+        if (inner) return inner;
+      }
+    } catch (_) { /* malformed selector on an exotic id */ }
+    try {
+      var hosts = [window.parent, window.top];
+      for (var i = 0; i < hosts.length; i++) {
+        var d = hosts[i] && hosts[i].document;
+        if (!d || d === document) continue;
+        var found = d.getElementById(id);
+        if (found) return found;
+      }
+    } catch (_) { /* cross-origin host — nothing to read */ }
+    return null;
+  }
+
+  // Set a dialog view's display without assuming the element is there.
+  function _dlgShow(id, display) {
+    var el = _dlgEl(id);
+    if (el && el.style) el.style.display = display;
+    return el;
+  }
+
   window.globalBackToUpload = function() {
-    // Back returns to the upload zone. This used to target an
-    // `onboarding-import-confirm-view` element that never existed, so Back
-    // threw and the preview it was supposed to leave stayed on screen.
-    document.getElementById('onboarding-import-preview-view').style.display = 'none';
-    document.getElementById('onboarding-import-initial-view').style.display = 'block';
+    // Back returns to the upload zone. It used to target an
+    // `onboarding-import-confirm-view` element that never existed, and then a
+    // bare `.style` on ids that may be gone or in another document — either
+    // way the button threw instead of going back.
+    _dlgShow('onboarding-import-preview-view', 'none');
+    _dlgShow('onboarding-import-initial-view', 'block');
   };
 
   /** Live read of the replace-mode checkbox. Falls back to the option the
@@ -522,20 +567,23 @@
       e.preventDefault();
       zone.style.borderColor = '#2ecc71';
       zone.style.background = 'rgba(46,204,113,0.06)';
-      document.getElementById('onboarding-zone-icon').style.transform = 'scale(1.1)';
+      var _zoneIcoHover = _dlgEl('onboarding-zone-icon');
+      if (_zoneIcoHover) _zoneIcoHover.style.transform = 'scale(1.1)';
     });
 
     zone.addEventListener('dragleave', () => {
       zone.style.borderColor = 'rgba(52, 152, 219, 0.4)';
       zone.style.background = 'rgba(52, 152, 219, 0.02)';
-      document.getElementById('onboarding-zone-icon').style.transform = 'scale(1)';
+      var _zoneIco = _dlgEl('onboarding-zone-icon');
+      if (_zoneIco) _zoneIco.style.transform = 'scale(1)';
     });
 
     zone.addEventListener('drop', (e) => {
       e.preventDefault();
       zone.style.borderColor = 'rgba(52, 152, 219, 0.4)';
       zone.style.background = 'rgba(52, 152, 219, 0.02)';
-      document.getElementById('onboarding-zone-icon').style.transform = 'scale(1)';
+      var _zoneIco = _dlgEl('onboarding-zone-icon');
+      if (_zoneIco) _zoneIco.style.transform = 'scale(1)';
 
       const file = e.dataTransfer.files[0];
       if (file) handleFileImport(file);
@@ -772,12 +820,15 @@
     applyImportModeToCheckbox();
     syncConfirmSelection();
 
-    document.getElementById('onboarding-import-initial-view').style.display = 'none';
-    document.getElementById('onboarding-import-preview-view').style.display = 'block';
+    _dlgShow('onboarding-import-initial-view', 'none');
+    _dlgShow('onboarding-import-preview-view', 'block');
     const fileName = currentFile ? currentFile.name : 'file';
-    document.getElementById('onboarding-preview-desc').innerText = `Verifying ${fileName} for category "${category || currentCategory}"`;
-    document.getElementById('onboarding-preview-summary').innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
-    document.getElementById('onboarding-preview-list').innerHTML = '';
+    const _descEl = _dlgEl('onboarding-preview-desc');
+    if (_descEl) _descEl.innerText = `Verifying ${fileName} for category "${category || currentCategory}"`;
+    const _sumEl = _dlgEl('onboarding-preview-summary');
+    if (_sumEl) _sumEl.innerHTML = `<div style="font-size:11px;color:#aaa;text-align:center;">Checking for duplicates on server...</div>`;
+    const _listEl = _dlgEl('onboarding-preview-list');
+    if (_listEl) _listEl.innerHTML = '';
     window.API.rpc('getCategoryValuesServer', currentCategory)
       .then((dbRows) => { currentDbRows = dbRows || []; verifyAndRenderPreview(currentDbRows); })
       .catch((err) => { console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err); verifyAndRenderPreview([]); });
@@ -843,7 +894,7 @@
     const progressBar = document.getElementById('onboarding-progress-bar');
 
     // Hide preview view controls
-    document.getElementById('onboarding-import-preview-view').style.display = 'none';
+    _dlgShow('onboarding-import-preview-view', 'none');
     if (progressContainer) progressContainer.style.display = 'block';
 
     // The replace-mode choice is already captured above — hide the checkbox
@@ -1002,7 +1053,7 @@
       updateProgress(0, "Import failed!");
       if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to import file: ' + err.message, 'error');
       // Fallback show upload screen again
-      document.getElementById('onboarding-import-initial-view').style.display = 'block';
+      _dlgShow('onboarding-import-initial-view', 'block');
       if (progressContainer) progressContainer.style.display = 'none';
       // Restore the replace-mode checkbox so the user can retry/change it.
       const errClearWrap = document.getElementById('onboarding-clear-first-wrap');
