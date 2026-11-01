@@ -15123,6 +15123,36 @@ async function runTests() {
       const rows = (c.html.match(/gop-compare-row/g) || []).length;
       t.assert(rows > 0, 'the comparison reports at least one changed layer (got ' + rows + ' rows)');
     }
+
+    // 12. THE THIRD LIST. Both engine rows compare the two STRATEGIES, so on a
+    //     manual pack the dialog described a trade between two lists nobody was
+    //     carrying and the pack on screen had no number (user request: "manual
+    //     vs recommended vs ultralight"). The manual pack is stated through the
+    //     pack owner's published seam — never a private read of the checklist
+    //     keys — and it is silent (not "0 kg") when that seam is not up.
+    {
+      const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+      t.assert(/panel\.gearOptimizer\.compareYourPack/.test(src),
+        'the dialog states the manual pack, keyed for i18n');
+      t.assert(/window\.gearPackChecklistProgress[\s\S]{0,120}?packWeightKg/.test(src),
+        'the number comes from the pack owner\u2019s published seam');
+      const model = src.slice(src.indexOf('function _strategyCompareModel'), src.indexOf('function _strategyCompareModalHtml'));
+      t.assert(!/localStorage|td_gear_checklist/.test(src.slice(src.indexOf('function _strategyCompareModalHtml'), src.indexOf('function _formatSimWeight'))),
+        'the modal never reads the checklist keys directly (GearPackCore owns them)',
+        'model slice length ' + model.length);
+      // The GRAM CONVERSION and its silence guard are pinned in SOURCE. The
+      // sandbox cannot stand in for the pack owner's live bridge (the panel
+      // reads `window.gearPackChecklistProgress`, which no fixture here
+      // publishes), and a rendered assertion invented a number the app would
+      // never produce. What must hold is the arithmetic and the guard.
+      t.assert(/if \(isFinite\(_pwKg\) && _pwKg > 0\) manualPackG = Math\.round\(_pwKg \* 1000\);/.test(src),
+        'the seam\u2019s kg becomes grams, and an absent or zero pack yields no line');
+      t.assert(/id="gop-compare-your-pack"/.test(src),
+        'the line carries a stable id (tests + the modal teardown sweep)');
+      const withoutPack = cmpRender();
+      t.assert(!/gop-compare-your-pack/.test(withoutPack.html),
+        'no seam → no line at all, never "0 kg carried" (which reads as an empty pack)');
+    }
   });
 
   await tester.group('GearOptimizerPanel: recommended mode fills Companion matrix + kit checklists (Shelter / Cook / Essentials / Other)', async (t) => {

@@ -1583,6 +1583,19 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    rules add only what is specific to a comparison — the swap table and the
    risk column. A second copy of the shell here would be a second owner for
    the same primitives. */
+/* The third number the modal states: what the pack on screen weighs now (the
+   manual pack), read from the pack owner's published seam. */
+.gop-compare-pack {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(96, 165, 250, 0.08);
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
 .gop-compare-risks {
   padding: 10px 12px; border-radius: 8px;
   border: 1px solid rgba(245, 158, 11, 0.30); background: rgba(245, 158, 11, 0.07);
