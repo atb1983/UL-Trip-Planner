@@ -1002,6 +1002,27 @@
   box-shadow: none;
   text-decoration: none;
 }
+/* …and the line the report is actually about: hovering the name cell painted a
+   DARK, THICK bar across it (user report, still visible after the clear above:
+   "remove the dark extra thick line that we show in this cell when we hover
+   over"). The clear above is scoped to the BUTTON's own box; this cell is a
+   `display: inline-flex` td, so the row-level hover paint and any later sheet
+   restating `td` borders can still land on the CELL, and a specificity-only
+   fix silently loses whenever the cascade order changes. `!important` is the
+   deliberate choice here: it is the only value that cannot depend on which
+   sheet wins, and it is confined to this cell (`td.gc-td-name`) so no other
+   row, cell or control loses a border. */
+.gc-table td.gc-td-name,
+.gc-table td.gc-td-name:hover,
+.gc-table td.gc-td-name .gc-td-inline-edit,
+.gc-table td.gc-td-name .gc-td-inline-edit:hover,
+.gc-table td.gc-td-name .gc-td-inline-edit:focus,
+.gc-table td.gc-td-name .gc-td-inline-edit:focus-visible {
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
 /* Name-cell visual chip: the item's own photo or icon (photo > subcategory
    icon > detected emoji > category emoji) on a tinted tile, bigger than the
    old bare category emoji (user request). */
