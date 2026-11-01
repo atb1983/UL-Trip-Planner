@@ -509,6 +509,139 @@
     return moved;
   }
 
+  // ── Breaks (a logged pause on the trail) ──────────────────────────────
+  //
+  // A break is NOT a check-in. A check-in moves the trip's PROGRESS pointer and
+  // feeds PaceEngine.checkInPace, so logging "I sat down for ten minutes" as one
+  // would report the trip further along and slower than it is (user request:
+  // "a way to check in a temporary stop or a break — we should log it"). A
+  // break is its own route-scoped record:
+  //
+  //   td_trip_breaks = [ { routeKey, startedAt, endedAt?, lat?, lon? }, ... ]
+  //
+  // An absent `endedAt` means the break is STILL RUNNING — the same record then
+  // carries its own length when it ends, so a surface needs no second store and
+  // cannot report a pause it did not write.
+  var BREAK_KEY = 'td_trip_breaks';
+  var BREAK_MAX = 40;
+  var BREAK_EVENT = 'td:trip-break';
+
+  function _validBreak(rec) {
+    return !!rec && typeof rec === 'object'
+      && typeof rec.startedAt === 'number' && isFinite(rec.startedAt)
+      && (rec.endedAt == null
+        || (typeof rec.endedAt === 'number' && isFinite(rec.endedAt)));
+  }
+
+  function _breakRouteKey(rec) {
+    return String(rec && rec.routeKey != null ? rec.routeKey : 'default');
+  }
+
+  /** Read + validate stored breaks (malformed/missing → []). */
+  function loadBreaks(store, routeKey) {
+    var raw = null;
+    try { raw = store ? store.getItem(BREAK_KEY) : null; } catch (_) { raw = null; }
+    var arr = [];
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) arr = parsed;
+      } catch (_) { arr = []; }
+    }
+    arr = arr.filter(_validBreak);
+    if (routeKey != null) {
+      var wanted = String(routeKey);
+      arr = arr.filter(function (e) { return _breakRouteKey(e) === wanted; });
+    }
+    arr.sort(function (a, b) { return a.startedAt - b.startedAt; });
+    return arr;
+  }
+
+  /** Announce a break write so every reader re-reads the store. */
+  function announceBreak() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+          && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent(BREAK_EVENT));
+      }
+    } catch (_) { /* no window events (Node tests) — non-fatal */ }
+  }
+
+  /** Persist the whole break list (capped) and announce the write. */
+  function saveBreaks(list, store) {
+    if (!store) return;
+    if (!Array.isArray(list)) list = [];
+    try {
+      store.setItem(BREAK_KEY, JSON.stringify(list.slice(-BREAK_MAX)));
+    } catch (_) { /* storage full/blocked — non-fatal */ }
+    announceBreak();
+  }
+
+  /**
+   * Start a break (returns a NEW list). Starting one while another is open on
+   * the same route is refused: the open break IS the state, and a second start
+   * would log two pauses where the user took one.
+   */
+  function recordBreak(list, entry) {
+    if (!Array.isArray(list)) list = [];
+    if (!entry || typeof entry !== 'object') return list;
+    var t = Number(entry.startedAt != null ? entry.startedAt : entry.timestamp);
+    if (!isFinite(t) || t <= 0) return list;
+    var rec = {
+      routeKey: String(entry.routeKey == null ? 'default' : entry.routeKey),
+      startedAt: t
+    };
+    if (typeof entry.lat === 'number' && isFinite(entry.lat)
+        && typeof entry.lon === 'number' && isFinite(entry.lon)) {
+      rec.lat = entry.lat;
+      rec.lon = entry.lon;
+    }
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (_validBreak(list[i]) && list[i].endedAt == null
+          && _breakRouteKey(list[i]) === rec.routeKey) return list;
+    }
+    return list.concat([rec]).slice(-BREAK_MAX);
+  }
+
+  /**
+   * End the OPEN break on a route (returns a NEW list; an untouched copy when
+   * there is nothing open). `endedAt` never precedes `startedAt`, so a clock
+   * that steps backwards cannot produce a negative pause.
+   */
+  function endBreak(list, routeKey, atMs) {
+    if (!Array.isArray(list)) return list;
+    var key = String(routeKey == null ? 'default' : routeKey);
+    var t = Number(atMs);
+    if (!isFinite(t) || t <= 0) return list;
+    var out = list.slice();
+    for (var i = out.length - 1; i >= 0; i--) {
+      if (_validBreak(out[i]) && out[i].endedAt == null && _breakRouteKey(out[i]) === key) {
+        out[i] = {
+          routeKey: out[i].routeKey,
+          startedAt: out[i].startedAt,
+          endedAt: Math.max(t, out[i].startedAt),
+          lat: out[i].lat,
+          lon: out[i].lon
+        };
+        return out;
+      }
+    }
+    return list;
+  }
+
+  /** The running break for a route, or null. */
+  function activeBreak(list, routeKey) {
+    if (!Array.isArray(list)) return null;
+    var key = routeKey == null ? null : String(routeKey);
+    for (var i = list.length - 1; i >= 0; i--) {
+      var b = list[i];
+      if (!_validBreak(b) || b.endedAt != null) continue;
+      if (key != null && _breakRouteKey(b) !== key) continue;
+      return b;
+    }
+    return null;
+  }
+
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     MAX: MAX,
@@ -522,6 +655,16 @@
     currentWaypoint: currentWaypoint,
     isComplete: isComplete,
     rekeyCheckins: rekeyCheckins,
+    // Breaks — a logged pause (see the section above): its own store because a
+    // pause must never move the progress pointer or the pace math.
+    BREAK_KEY: BREAK_KEY,
+    BREAK_MAX: BREAK_MAX,
+    BREAK_EVENT: BREAK_EVENT,
+    loadBreaks: loadBreaks,
+    saveBreaks: saveBreaks,
+    recordBreak: recordBreak,
+    endBreak: endBreak,
+    activeBreak: activeBreak,
     // Resupply stops — the user's own plan (see the header): the raw store…
     RESUPPLY_KEY: RESUPPLY_KEY,
     RESUPPLY_MAX: RESUPPLY_MAX,
