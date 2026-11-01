@@ -6855,31 +6855,29 @@ async function runTests() {
       && cssSrc.indexOf('.gc-td-name') !== -1
       && cssSrc.indexOf('align-items: center') !== -1,
       'row cells are vertically centered');
-    // The name cell draws NO bottom border (user report: an extra line under
-    // the name). It is `display: inline-flex`, so the 1px row separator the
-    // generic `.gc-table td` rule paints wraps THAT box rather than the cell
-    // the row lays out — measured in Chromium, the name cell's box ends 7.5px
-    // above the row's own bottom edge, so its border painted a second,
-    // misaligned line under the name while every other cell drew the row line.
+    // THE NAME CELL IS A TABLE CELL. Reported twice ("a weird dark extra thick
+    // line at the bottom, only in the name cell, when I hover"), and cleared
+    // twice by cancelling borders — which is why it came back.
     //
-    // The fix is a SPECIFICITY fact, not a declaration, and that is what this
-    // pins: `.gc-table td` is (0,1,1) and a bare `.gc-td-name` is (0,1,0), so
-    // the `border-bottom: none` that used to sit on the base rule LOST and the
-    // line silently came back. `specificity()` is the repo's own helper (the
-    // `[hidden]` audit's), so the comparison cannot drift from how the rest of
-    // the tree judges a cascade.
+    // Root cause: `td.gc-td-name` was `display: inline-flex`. That takes the td
+    // OUT of table layout, so the generic `.gc-table td` separator paints
+    // around the shorter flex box (measured in Chromium: 7.5px above the row's
+    // own line) — a stray line inside the row, in this column only. Cancelling
+    // the border on the cell treated that symptom and left the name column
+    // without the separator every other cell draws.
     {
-      const { specificity } = require('../../scripts/audit-hidden-display.mjs');
+      const base = cssSrc.slice(cssSrc.indexOf('.gc-td-name {'), cssSrc.indexOf('}', cssSrc.indexOf('.gc-td-name {')));
+      t.assert(base.indexOf('display: inline-flex') === -1,
+        'the name cell is NOT re-displayed as a flex box — a flex `td` loses its cell box, and its row separator lands mid-cell');
       const sepRule = cssSrc.slice(cssSrc.indexOf('.gc-table td {'), cssSrc.indexOf('}', cssSrc.indexOf('.gc-table td {')));
       t.assert(sepRule.indexOf('border-bottom: 1px solid') !== -1,
         'PRECONDITION: the generic `.gc-table td` rule is what paints the row separator');
-      const neutralRule = cssSrc.slice(cssSrc.indexOf('td.gc-td-name {'), cssSrc.indexOf('}', cssSrc.indexOf('td.gc-td-name {')));
-      t.assert(neutralRule.indexOf('border-bottom: none') !== -1,
-        'the name cell declares no bottom border');
-      const gteSpec = (a, b) => (a[0] !== b[0] ? a[0] > b[0]
-        : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2]);
-      t.assert(gteSpec(specificity('td.gc-td-name'), specificity('.gc-table td')),
-        '…in a selector that OUTRANKS `.gc-table td` (a bare `.gc-td-name` loses, and the extra line returns)');
+      t.assert(cssSrc.indexOf('td.gc-td-name') === -1,
+        'no name-cell special case re-declares or cancels that separator');
+      t.assert(cssSrc.indexOf('border-bottom: 0 !important') === -1,
+        'and the !important border clear that treated the symptom is gone');
+      t.assert(/margin-right: 8px/.test(base) === false && /\.gc-td-name-ico \{[\s\S]{0,220}?margin-right: 8px/.test(cssSrc),
+        'the chip keeps the gap the removed `gap: 8px` used to provide');
     }
     // Sticky actions: the bar sticks to the bottom of the scrollable subpanel
     // body with a backdrop gradient. Assert the declarations exist anywhere in
