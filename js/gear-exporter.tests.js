@@ -132,10 +132,18 @@ async function runTests() {
       'FORMATS catalog lists CSV · PDF · JPG');
     t.assert(/data-export-format=/.test(src), 'format chips carry data-export-format');
     // Summary stat rows each carry an icon (aria-hidden) + a panel.gear.export key.
+    // The floor follows the list: the card renders three stat rows (count,
+    // categories, weight) after the weight-type split and the backpack count
+    // were removed, so `>= 3` is the same claim it always was — every row that
+    // IS rendered carries an icon. It was `>= 5` because five rows existed.
     t.assert(/sr-export-stat-ico\" aria-hidden=\"true\"/.test(src)
-      && (src.match(/ico: '/g) || []).length >= 5,
+      && (src.match(/ico: '/g) || []).length >= 3,
       'every export summary stat carries an aria-hidden icon');
-    ['items', 'categories', 'totalWeight', 'weightTypes', 'backpacks'].forEach((k) => {
+    // The card states what the user is about to GET (count, categories, weight).
+    // The "Weight types" split and the backpack count were removed as internal
+    // bookkeeping with no decision behind them (user request: "no useful info
+    // for the user"), so their keys are no longer rendered here.
+    ['items', 'categories', 'totalWeight'].forEach((k) => {
       t.assert(src.indexOf("'panel.gear.export." + k + "'") !== -1, 'summary uses panel.gear.export.' + k);
     });
   });
@@ -203,7 +211,7 @@ async function runTests() {
 
   await tester.group('GearExporter i18n keys exist (EN + ES)', (t) => {
     const i18nSrc = fs.readFileSync(path.join(__dirname, 'i18n-dict.mjs'), 'utf8');
-    ['title', 'summary', 'format', 'go', 'exported', 'items', 'categories', 'totalWeight', 'weightTypes', 'backpacks']
+    ['title', 'summary', 'format', 'go', 'exported', 'items', 'categories', 'totalWeight']
       .forEach((k) => {
         t.assert(i18nSrc.indexOf("'panel.gear.export." + k + "':") !== -1,
           'EN has panel.gear.export.' + k);
