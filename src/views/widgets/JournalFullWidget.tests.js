@@ -254,8 +254,19 @@ async function runTests() {
     // page the trip left out would answer for a list the document does not
     // contain. `true` resolves the payload from the map's own module.
     t.assert(mjsSrc.indexOf('window.PrintExport.openTripPackPdf') !== -1
-      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload })') !== -1,
-      'composed export passes gated journal + gear + pitch + hydration to the shared pack renderer');
+      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload })') !== -1,
+      'composed export passes gated journal + gear + pitch + hydration + care to the shared pack renderer');
+    // The Gear care page (user request: the aftercare steps travel with the
+    // trip). The RULES are js/gear-care.mjs's (`window.GearCare`), shared with
+    // the wrap card — this module only hands over the facts the export already
+    // has, and the page follows the GEAR page's own gate.
+    t.assert(/var carePayload = null;[\s\S]{0,600}if \(gearPayload\) \{/.test(mjsSrc),
+      'the care payload is gated on the gear page it follows');
+    t.assert(mjsSrc.indexOf('carePayload = { draft: trip || mission || {}, gearNames: careNames, wet: _jfTripWasWet(trip || mission) };') !== -1,
+      'built from the trip, the pack\'s own names and whether that trip was wet');
+    t.assert(/function _jfTripWasWet\(trip\)/.test(mjsSrc)
+      && /rainPercent/.test(mjsSrc),
+      'wet is read from the trip\'s own weather fields, never invented');
     // The Hydration & Nutrition page (user report 2026-10: the export "does not
     // include the hydration and nutrition"). Its data is the planner's, so the
     // payload is built from the scenario bridge and the meal store — never a

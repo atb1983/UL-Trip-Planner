@@ -539,6 +539,12 @@
       '.section-head h2 { margin: 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #0f766e; }',
       '.section-head .sec-count { font-size: 10px; font-weight: 700; color: #94a3b8; background: #f1f5f9; border-radius: 999px; padding: 2px 8px; margin-left: auto; }',
 
+      /* ── Gear care page (js/gear-care.mjs) ── */
+      '.care-lead { font-size: 12px; color: #475569; margin: 0 0 6px; }',
+      '.care-why { font-size: 11.5px; color: #64748b; margin: 0 0 6px; font-style: italic; }',
+      '.care-steps { margin: 0 0 4px 18px; padding: 0; }',
+      '.care-steps li { font-size: 12px; line-height: 1.5; margin-bottom: 5px; page-break-inside: avoid; }',
+
       /* ── Weather card ── */
       '.weather-card { background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border: 1px solid #bae6fd; border-radius: 12px; padding: 14px 16px; }',
       '.weather-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }',
@@ -1107,6 +1113,60 @@
       kv(daily) + resupplyHtml + mealSection;
   }
 
+  /**
+   * Gear CARE page body — what the kit you used needs at home.
+   *
+   * The RULES are not here. `js/gear-care.mjs` owns them (pure, tested) and
+   * publishes `window.GearCare`; this renderer asks it for the plan and formats
+   * the answer, exactly as the wrap card does. A second copy of the rules in
+   * the print module is how a printed PDF and the screen would start disagreeing
+   * about whether a wet trip needs membrane care.
+   *
+   * The payload is `{ draft, gearNames, wet }` — the facts the caller can see
+   * (the trip's own draft, the names its pack recorded, whether it rained). No
+   * items means NO page: a day hike that needs nothing prints nothing, rather
+   * than a heading over an empty list.
+   *
+   * Every string is escaped. The step TEXT is the module's own shipped English
+   * fallback, but `_gt` resolves the dictionary first — the reader's language,
+   * not ours.
+   */
+  function _carePageBody(care) {
+    if (!care || typeof care !== 'object') return '';
+    var GC = (typeof window !== 'undefined') ? window.GearCare : null;
+    if (!GC || typeof GC.factsFromTrip !== 'function' || typeof GC.plan !== 'function') return '';
+    var items = [];
+    try {
+      var facts = GC.factsFromTrip({
+        draft: (care.draft && typeof care.draft === 'object') ? care.draft : {},
+        gearNames: Array.isArray(care.gearNames) ? care.gearNames : [],
+        wet: !!care.wet
+      });
+      items = GC.plan(facts) || [];
+    } catch (_) { items = []; }
+    if (!items.length) return '';
+
+    var sections = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {};
+      var steps = Array.isArray(it.steps) ? it.steps : [];
+      var lis = '';
+      for (var s = 0; s < steps.length; s++) {
+        lis += '<li>' + _esc(_gt(steps[s].key, steps[s].text)) + '</li>';
+      }
+      sections += '<div class="care-item">' +
+        '<div class="section-head" style="margin:16px 0 6px;"><h2>' +
+          _esc(String(it.icon || '') + ' ' + _gt(it.titleKey, it.title)) +
+        '</h2></div>' +
+        '<p class="care-why">' + _esc(_gt(it.whyKey, it.why)) + '</p>' +
+        (lis ? '<ol class="care-steps">' + lis + '</ol>' : '') +
+        '</div>';
+    }
+    return '<p class="care-lead">' +
+        _esc(_gt('print.care.lead', 'What the kit you used needs before it goes back in the closet.')) +
+      '</p>' + sections;
+  }
+
   // ── Pack Load Map page (user request 2026-10) ────────────────────────
   //
   // The map's printable form. The map's OWN module renders it
@@ -1565,6 +1625,13 @@
       if (hydrationBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: hydrationBody });
       var pitchBody = _pitchPageBody(pack.pitch);
       if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
+      /* AFTER THE TRIP, the kit still has to be looked after — and the steps are
+         the same ones the wrap hub's Gear care card lists (the rules live in
+         js/gear-care.mjs, which this module only asks). Placed after the gear /
+         food / pitch pages: it is what you do when you get home, so it reads
+         last, after everything that describes the trip itself. */
+      var careBody = _carePageBody(pack.care);
+      if (careBody) pluginSections.push({ title: _gt('print.pack.care', 'Gear Care'), html: careBody });
       /* WHERE THE GEAR GOES, after the gear page that lists WHAT it is: the two
          are the same question and the map is the half a table cannot answer. Its
          own sheet travels with the section (see `buildReportHtml`), so the page
@@ -1670,7 +1737,10 @@
     buildPitchPageHtml: buildPitchPageHtml,
     openPitchPdf: openPitchPdf,
     openCalendarPdf: openCalendarPdf,
-    openTripPackPdf: openTripPackPdf
+    openTripPackPdf: openTripPackPdf,
+    /* Exposed like `buildPitchPageHtml` so the page can be rendered (and
+       tested) without opening a print window. */
+    buildCarePageHtml: _carePageBody
   };
 
   if (typeof window !== 'undefined') {
