@@ -730,10 +730,42 @@ function _fetchTopbarCurrentTemp(weatherPill) {
   } catch (_) { /* best-effort */ }
 }
 
+// The pill is only PAINTED — it subscribes to nothing, so a home-base change
+// left it showing the PREVIOUS place's temperature and sun times until a
+// reload (user report: "I updated the set location to a new place, but here the
+// data including the forecast is from the previous location"). The canonical
+// location store announces every change on `location:changed`, which is the one
+// seam every other location reader already listens to, so the pill joins them
+// once per session. Wired here (a flag, not a re-bind) because this function is
+// the pill's own entry point and must stay callable from any boot path.
+var _topbarLocationRefreshWired = false;
+function _wireTopbarLocationRefresh() {
+  if (_topbarLocationRefreshWired || typeof window === 'undefined') return;
+  var bus = window.globalAppEventBus;
+  if (!bus || typeof bus.on !== 'function') return;
+  _topbarLocationRefreshWired = true;
+  try {
+    bus.on('location:changed', function () {
+      try {
+        var topbar = document.getElementById('shell-topbar');
+        if (!topbar) return;
+        var pill = topbar.querySelector('#topbar-weather');
+        // Drop the cached paint so the live branch rebuilds the spans with
+        // their placeholders; the temperature then arrives from the fetch
+        // below, keyed on the NEW coordinates (cachedRpc keys by params, so a
+        // moved home is a different entry rather than the old place's answer).
+        if (pill && typeof pill.removeAttribute === 'function') pill.removeAttribute('data-w-state');
+        _renderTopbarWeatherState(topbar);
+      } catch (_) { /* best-effort — the pill keeps its last paint */ }
+    });
+  } catch (_) { /* no bus → the pill still paints on mount */ }
+}
+
 function _renderTopbarWeatherState(container) {
   if (!container) return;
   var weatherPill = container.querySelector('#topbar-weather');
   if (!weatherPill) return;
+  _wireTopbarLocationRefresh();
   var mockSelect = container.querySelector('#topbar-mock-select');
   if (!_isWeatherPluginEnabled()) {
     weatherPill.classList.add('weather-plugin-disabled');

@@ -29,14 +29,14 @@ export const ROUTE_STORAGE_KEY = 'td_saved_routes';
  * view's 🧭 Plan Trip (user request: both must do the same thing — the menu
  * entry only flipped the shell mode, so the trip opened with no route).
  *
- * The three steps are load-bearing, in this order:
+ * The steps are load-bearing, in this order:
  *   1. close the inspector overlay — the calling panel is STACKED on it, so
- *      flipping the shell mode underneath leaves the user staring at the
- *      same full panel with nothing apparently happening,
- *   2. flip the shell into 'designing',
- *   3. mount the designer DEFERRED with `{ route }` as an explicit mount
- *      prop, because the shell needs the mode flip to land before the canvas
- *      exists to mount into.
+ *      leaving it open leaves the user staring at the same full panel with
+ *      nothing apparently happening,
+ *   2. mount the designer with `{ route }` as an explicit mount prop,
+ *   3. flip the shell into 'designing'.
+ * Step 2 must PRECEDE step 3: the mode flip mounts the designer on its own, so
+ * remounting afterwards painted two designers into one canvas.
  * The shared create-trip gate runs first, so an active trip is never
  * silently discarded.
  */
@@ -48,18 +48,27 @@ export function planTripWithRoute(route) {
         window.globalRightInspector.close();
       }
     } catch (_) { /* best-effort */ }
+    var canvas = (typeof document !== 'undefined')
+      ? document.getElementById('shell-canvas') : null;
+    // MOUNT FIRST, THEN FLIP THE MODE — the order this used to run in was the
+    // duplicate (user report: "shows the trip designer twice").
+    //
+    // Flipping the shell into 'designing' already mounts the designer: its own
+    // subscriber does it (`js/views/trip-designer/mount.mjs`, the P2.10 wiring
+    // that exists so the FIRST dashboard→designing transition mounts a view).
+    // Setting the mode and THEN calling globalMountTripDesignerView here mounted
+    // a second designer into the same canvas. Mounting with the explicit
+    // `route` prop first means the route is carried, and the mode listener's
+    // own mount is skipped because the canvas already hosts a designer (see the
+    // guard it gained).
+    if (canvas && typeof window !== 'undefined'
+      && typeof window.globalMountTripDesignerView === 'function') {
+      try { window.globalMountTripDesignerView(canvas, route ? { route: route } : {}); } catch (_) {}
+    }
     if (typeof window !== 'undefined' && window.globalShellMode
       && typeof window.globalShellMode.set === 'function') {
       try { window.globalShellMode.set('designing'); } catch (_) {}
     }
-    setTimeout(function () {
-      var canvas = (typeof document !== 'undefined')
-        ? document.getElementById('shell-canvas') : null;
-      if (canvas && typeof window !== 'undefined'
-        && typeof window.globalMountTripDesignerView === 'function') {
-        try { window.globalMountTripDesignerView(canvas, route ? { route: route } : {}); } catch (_) {}
-      }
-    }, 50);
   };
   if (typeof window !== 'undefined' && typeof window.globalConfirmTripCreation === 'function') {
     window.globalConfirmTripCreation(go);

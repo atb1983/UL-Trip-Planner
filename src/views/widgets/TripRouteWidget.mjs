@@ -901,8 +901,13 @@
     // Start-only mode (user request): an active trip has at least a start
     // point (the assembler returns a 1-waypoint list when no destination /
     // saved route exists) — show the origin pin + name instead of the
-    // dead-end empty state, with whatever stats ARE derivable (distance 0,
-    // elevation '--').
+    // dead-end empty state.
+    //
+    // A start-only trip states each thing ONCE (user report: "we are repeating
+    // info"). It has no route, so the stats strip printed "0,0 km" beside four
+    // "--" cells and "1 waypoint" — three restatements of the same absence —
+    // and the single waypoint pill named the same place the block below already
+    // names. Both are omitted in this mode; the block IS the card's content.
     if (opts.startOnly && wps.length === 1) {
       var startLabel = _wpLabel(wps[0]) || data.startPoint || '';
       startOnlyHtml = '<div class="tr-startonly">'
@@ -921,14 +926,14 @@
       + _mapPreviewHostHtml()
       + mapPlaceholder
       + '</div>'
-      + _statsStripHtml(stats, modeHtml, data)
+      + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data))
       + startOnlyHtml
       // In start-only mode the trip begins where the user already is, so
       // the "You are here / Check in" row would duplicate the start location
       // and offer a meaningless check-in. The start-only block above is the
       // right place to read that location.
       + (opts.startOnly ? '' : _hereRowHtml(data, stats, state))
-      + '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>'
+      + (opts.startOnly ? '' : '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>')
       + (opts.startOnly ? '' : _resupplyRowHtml(data, tags))
       + '</div>';
     return { body: body, name: name, stats: stats, tags: tags };

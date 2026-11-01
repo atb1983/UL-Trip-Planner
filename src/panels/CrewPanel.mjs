@@ -633,8 +633,27 @@
     _saveLocal(explorers, partners);
   }
 
-  function _explorers() { return _allMembers.filter(function (m) { return m.type === 'explorer'; }); }
-  function _partners() { return _allMembers.filter(function (m) { return m.type === 'partner'; }); }
+  // A member is a PET when it says so, or when its id carries the pet prefix.
+  //
+  // This used to be `m.type === 'partner'` / `m.type === 'explorer'` in two
+  // filters, and anything whose `type` was absent matched NEITHER — so it fell
+  // out of both lists and the next `_saveLocal(_explorers(), _partners())`
+  // deleted it from storage. That is exactly the report "I had my main member,
+  // then I added a new pet and only the pet is left": the seeded self member
+  // (`crew_explorers_list`) can arrive without a `type`, and adding a pet
+  // rewrote the explorers list from a filter that no longer matched it. An
+  // untyped member is a PERSON, and a `prt-` id is a pet, so every member lands
+  // in exactly one list and a save can never drop one.
+  function _isPetMember(m) {
+    if (!m) return false;
+    var t = String(m.type || '').toLowerCase();
+    if (t === 'partner') return true;
+    if (t === 'explorer') return false;
+    return /^prt-/.test(String(m.memberId || m.id || ''));
+  }
+
+  function _explorers() { return _allMembers.filter(function (m) { return !_isPetMember(m); }); }
+  function _partners() { return _allMembers.filter(_isPetMember); }
   function _activeCount() { return _allMembers.filter(function (m) { return m.isActive !== false; }).length; }
 
   function _injectCss() {

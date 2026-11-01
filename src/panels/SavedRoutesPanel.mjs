@@ -2064,9 +2064,26 @@
 
   // Initialize the inline Leaflet map (singleton #map-view-modal mounted
   // into #map-inline-container) and draw the route's waypoints + polyline.
+  // Called on EVERY render that has a selected route: the first call boots the
+  // map, later calls redraw + refit it (see the guard below).
   function _wirePreviewMap(route) {
     if (typeof window === 'undefined' || !window.mapLeaflet || typeof window.mapLeaflet.bootInlineMap !== 'function') return;
-    if (_previewMapInit) return;
+    // The preview is a SINGLETON map (#map-inline-container), so a second
+    // selection must REDRAW on it rather than return here. This used to bail
+    // out once the map had booted, which left the FIRST route's pins and line
+    // on screen: tapping another course item changed the detail column while
+    // the map still showed — and was still fitted to — the route before it
+    // (user report: "tapping here … we need to fit all waypoints in the map
+    // preview"). _drawPreviewRoute drops the previous preview group, draws the
+    // new route and fits ITS bounds, so one tap re-frames the map.
+    if (_previewMapInit) {
+      clearTimeout(_previewMapTimer);
+      if (typeof window.mapLeaflet.clearRouteOverlays === 'function') {
+        try { window.mapLeaflet.clearRouteOverlays(); } catch (_) { /* best-effort */ }
+      }
+      _drawPreviewRoute(route);
+      return;
+    }
     clearTimeout(_previewMapTimer);
     _previewMapTimer = setTimeout(function () {
       // Shared boot helper (mapLeaflet.js): checks #map-inline-container,

@@ -639,12 +639,19 @@ const tester = new SimpleTester();
       'start-only block names the trip start');
     t.assert(html.indexOf('class="tr-empty"') === -1,
       'single-start trips do NOT render the empty state (CSS rule still present, element omitted)');
-    t.assert(html.indexOf('--') !== -1, 'un-derivable stats stay -- (never fabricated)');
+    // A start-only trip has no route to measure, so the stats strip would print
+    // "0,0 km" beside four "--" cells — three restatements of the same absence
+    // next to the block that already says "set a destination" (user report: "we
+    // are repeating info"). The strip is omitted in this mode; nothing is
+    // fabricated and nothing measured is hidden.
+    t.assert(html.indexOf('class="tr-stats"') === -1,
+      'a start-only trip prints no stats strip (nothing is measured)');
     // When the trip starts at the user's current location (start-only mode),
     // the tr-startonly block already shows that location, so the "You are here"
-    // check-in row would duplicate it with a meaningless Check-in button.
-    // The row is suppressed here; the waypoint pill below still identifies the
-    // start point.
+    // check-in row would duplicate it with a meaningless Check-in button, and a
+    // single pill would restate the same place one line lower.
+    t.assert(html.indexOf('class="tr-wp-row"') === -1,
+      'start-only prints no single-waypoint pill row (the block above names it)');
     t.assert(slot.innerHTML.indexOf('data-tr-here') === -1,
       'start-only hides the duplicate here/check-in row when the start is the current location');
     const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="tr-widget-root"'));

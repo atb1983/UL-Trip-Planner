@@ -1057,7 +1057,15 @@ function _wireDesignerModeMount() {
     window.globalShellMode.onChange(function (mode) {
       if (mode === 'designing') {
         var canvasEl = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
-        if (canvasEl) globalMountTripDesignerView(canvasEl);
+        // A designer may ALREADY be mounted: a caller that wants to carry a
+        // route (js/route-actions.mjs planTripWithRoute) mounts it with the
+        // `route` prop and only then flips the mode. Mounting again here put a
+        // second designer into the same canvas (user report: "Plan Trip shows
+        // the trip designer twice"). The mount that already happened is the
+        // one that knows the route, so this transition has nothing left to do.
+        var alreadyMounted = !!(canvasEl && typeof canvasEl.querySelector === 'function'
+          && canvasEl.querySelector('#td-crew-members-list, #td-canvas-env'));
+        if (canvasEl && !alreadyMounted) globalMountTripDesignerView(canvasEl);
         return;
       }
       // Fresh-entry guarantee (user request): leaving the designer
