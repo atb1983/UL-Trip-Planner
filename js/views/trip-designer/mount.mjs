@@ -559,7 +559,16 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         var rawDraft = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
         if (rawDraft) {
           var parsedDraft = JSON.parse(rawDraft);
-          if (parsedDraft && (parsedDraft.destination || parsedDraft.origin || parsedDraft.activity || parsedDraft.notes || (typeof parsedDraft.distance === 'number' && parsedDraft.distance > 0) || tdHasFormContent(parsedDraft))) {
+          // ONE predicate decides "this draft is user work": the canonical
+          // tdHasFormContent. This check used to carry its OWN field list, which
+          // counted `origin` unconditionally — and the mount's autosave writes
+          // the HOME location there — so a scratch draft made of nothing but the
+          // auto-seeds read as content and restored the PREVIOUS trip's collapsed
+          // banner on a fresh plan (user report: after finishing a trip with a
+          // route, Quick Presets opened collapsed). tdHasFormContent already
+          // discounts every auto-seed, so it cannot drift from the roadmap rule
+          // that uses it three lines below.
+          if (parsedDraft && typeof parsedDraft === 'object' && tdHasFormContent(parsedDraft)) {
             hasDraftContent = true;
           }
         }
