@@ -16847,6 +16847,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // a mount that drops or rewrites the strip cannot pass on the markup alone.
     t.assert(/<button type="button" class="gp2-confirm[^>]*data-gp2-open="checklist"/.test(m.slot._innerHTML),
       'the mounted card\'s confirmation strip carries the checklist destination too');
+    // …and it opens the WRITE surface. The card itself is mounted read-only
+    // (props.readOnly / props.summary — it is a status card), and handing that
+    // framing to the modal opened it in summary mode, where the footer is
+    // suppressed: "it opens the gear pack checklist but without the footer"
+    // (user report). Only a FINISHED trip may open the checklist read-only.
+    const gpSrcChecklist = require('fs').readFileSync(__dirname + '/GearPackWidget.mjs', 'utf8');
+    t.assert(/if \(which === 'checklist'\)[\s\S]{0,1400}readOnly: false[\s\S]{0,400}summary: false/.test(gpSrcChecklist),
+      'the checklist shortcut clears the card\'s read-only framing before opening the modal');
   });
 
   await tester.group('Gear Pack v2: build contract (scroll cap, mini hide, a11y, module seam)', (t) => {

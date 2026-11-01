@@ -3796,7 +3796,22 @@ function _gpRunPackAll(names, opts) {
       } catch (_) { opened = false; }
       return opened;
     }
-    if (which === 'checklist') return _openEditPackModal(slotEl, props, target) === true;
+    if (which === 'checklist') {
+      /* THE CHECKLIST IS THE WRITE SURFACE, so it must not inherit the framing
+         the CARD was mounted with (user report: "this opens the gear pack
+         checklist … but it is missing the gear checklist footer"). The v2
+         summary card is rendered read-only (`props.readOnly` / `props.summary`),
+         and passing those straight through opened the dialog in SUMMARY mode —
+         where the footer is suppressed twice over (`
+         .gp-em--summary .gp-em-foot{display:none}` and the renderer's own
+         `!_gpEditModalSummary()` guard), leaving the checklist with nothing to
+         press. The card's own title promises the checklist; the one thing that
+         may still make it read-only is a FINISHED trip, and that is
+         `_openEditPackModal`'s own `_gpTripFinished()` call — not the display
+         mode of the card we were pressed on. */
+      var editProps = Object.assign({}, props || {}, { readOnly: false, summary: false });
+      return _openEditPackModal(slotEl, editProps, target) === true;
+    }
     if (which === 'summary') return _openSummaryModal(slotEl);
     if (which === 'closet') {
       if (mountFull('gear-closet')) return true;
