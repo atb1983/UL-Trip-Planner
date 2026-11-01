@@ -56,6 +56,21 @@ import {
   _itemVisual as _gpItemVisual,
 } from '/js/widgets/GearPackCore.mjs';
 
+// The AFTERCARE rules and their tick store, from the one module that owns both
+// (js/gear-care.mjs): the wrap hub's card, the PDF's care page and this tab must
+// answer the same question the same way, and a local copy would let them drift.
+import {
+  factsFromTrip as gcFactsFromTrip,
+  plan as gcCarePlan,
+  doneMap as gcCareDoneMap,
+  setDone as gcCareSetDone,
+  clearDone as gcCareClearDone,
+  progressOf as gcCareProgress,
+  stepId as gcCareStepId,
+  itemProgress as gcCareItemProgress,
+  tripKeyOf as gcCareTripKey,
+} from '/js/gear-care.mjs';
+
 var STORAGE_KEY = 'td_active_trip_journal';
 var CURRENT_SCHEMA_VERSION = 1;
 // Historical Trip Details tab (Briefing / Gear Packed / Journal) — session
@@ -961,6 +976,142 @@ function _jfResolveScore(trip, mp) {
   return rec != null ? rec : _jfTripScore(_jfScoreProps(mp, trip));
 }
 
+/* ── Gear care (the aftercare tab) ─────────────────────────────────────────
+ *
+ * WHAT the kit needs after this trip is `js/gear-care.mjs`'s answer; this file
+ * only states it. The tab is TICKABLE for the same reason the wrap hub's plan
+ * is: the steps happen over the days after the trip, so a list you cannot tick
+ * is advice you have to remember. Ticks live in that module's store (per trip),
+ * so a step ticked in the wrap hub arrives here already ticked, and the PDF
+ * keeps printing the same plan.
+ */
+var JF_CARE_CSS = ''
+  + '.jfc-care{padding:2px 0}'
+  + '.jfd-care-lead{margin:0 0 10px;font-size:11.5px;line-height:1.5;color:var(--text-secondary,#94a3b8)}'
+  + '.jfd-care-empty{margin:0;padding:10px 0;font-size:11.5px;line-height:1.5;color:var(--text-tertiary,#94a3b8)}'
+  + '.jfd-care-progress{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}'
+  + '.jfd-care-bar{flex:1 1 120px;min-width:80px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}'
+  + '.jfd-care-bar > span{display:block;height:100%;border-radius:inherit;background:var(--accent,#06b6d4);transition:width .2s ease}'
+  + '.jfd-care-count{font:800 11px/1.3 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}'
+  + '.jfd-care-reset{margin:0;min-height:44px;padding:6px 12px;border-radius:8px;border:1px solid rgba(148,163,184,.3);background:rgba(255,255,255,.05);color:var(--text-primary,#f8fafc);font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+  + '.jfd-care-reset:hover{filter:brightness(1.15)}'
+  + '.jfd-care-reset:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.jfd-care-item{margin:0 0 14px}'
+  + '.jfd-care-item:last-child{margin-bottom:0}'
+  + '.jfd-care-head{display:flex;align-items:center;gap:6px;font:800 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}'
+  + '.jfd-care-pct{margin-left:auto;font:800 10px/1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'
+  + '.jfd-care-why{margin:4px 0 6px;font-size:11px;line-height:1.45;color:var(--text-tertiary,#94a3b8);font-style:italic}'
+  + '.jfd-care-steps{margin:0 0 0 16px;padding:0;display:flex;flex-direction:column;gap:5px}'
+  + '.jfd-care-step{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:44px;margin:0;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02);color:var(--text-secondary,#cbd5e1);font:500 11.5px/1.45 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}'
+  + '.jfd-care-step:hover{background:rgba(255,255,255,.05)}'
+  + '.jfd-care-step:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.jfd-care-step.is-done{opacity:.72}'
+  + '.jfd-care-step.is-done .jfd-care-txt{text-decoration:line-through}'
+  + '.jfd-care-box{flex:0 0 auto;width:16px;height:16px;margin-top:1px;border-radius:5px;border:1.5px solid rgba(148,163,184,.55);display:grid;place-items:center;font-size:11px;font-weight:900;color:transparent}'
+  + '.jfd-care-step.is-done .jfd-care-box{background:var(--success,#10b981);border-color:var(--success,#10b981);color:#04150d}'
+  + '.jfd-care-txt{flex:1 1 auto;min-width:0}'
+  + '@media (prefers-reduced-motion:reduce){.jfd-care-step,.jfd-care-bar > span{transition:none}}';
+
+/** Every gear NAME the record carries, in whichever of the three shapes the
+ *  archive uses. Only names matter to the plan (a care step is about materials,
+ *  not mass), so nothing is parsed out of them here. */
+function _jfCareGearNames(trip, mp) {
+  var names = [];
+  var add = function (arr) {
+    if (!Array.isArray(arr)) return;
+    for (var i = 0; i < arr.length; i++) {
+      var g = arr[i];
+      if (g == null) continue;
+      if (typeof g === 'string') { if (g) names.push(g); }
+      else if (g.name) names.push(String(g.name));
+    }
+  };
+  add(trip && trip.review && trip.review.gear);
+  add(mp && (mp.gear || mp.gearItems));
+  add(trip && (trip.gear || trip.gearItems));
+  return names;
+}
+
+/** Did this trip get rained on? Read from the record's own fields; a shell in
+ *  the pack list already asks for membrane care, so a miss costs one step. */
+function _jfCareWasWet(trip, mp) {
+  var d = (mp && typeof mp === 'object') ? mp : {};
+  var t = (trip && typeof trip === 'object') ? trip : {};
+  if (d.rain === true || d.wet === true || t.rain === true) return true;
+  var pct = Number(d.rainPercent != null ? d.rainPercent : t.rainPercent);
+  if (isFinite(pct) && pct >= 40) return true;
+  var w = String(d.weather || d.forecast || '').toLowerCase();
+  return /rain|shower|storm|downpour|lluvia|tormenta/.test(w);
+}
+
+function _jfCarePlanFor(trip, mp) {
+  try {
+    var draft = Object.assign({}, (mp && typeof mp === 'object') ? mp : {}, {
+      activity: (mp && mp.activity) || (trip && trip.activity) || ''
+    });
+    return gcCarePlan(gcFactsFromTrip({
+      draft: draft,
+      gearNames: _jfCareGearNames(trip, mp),
+      wet: _jfCareWasWet(trip, mp)
+    })) || [];
+  } catch (_) { return []; }
+}
+
+function _jfBuildCareTab(trip, mp) {
+  var items = _jfCarePlanFor(trip, mp);
+  var tripKey = gcCareTripKey(trip || mp || {});
+  var done = {};
+  try { done = gcCareDoneMap(tripKey) || {}; } catch (_) { done = {}; }
+  var prog = { done: 0, total: 0, pct: 0 };
+  try { prog = gcCareProgress(items, tripKey) || prog; } catch (_) { /* totals stay zero */ }
+
+  var html = '<div class="jfc-care" data-jfc-care="' + _esc(tripKey) + '">';
+  html += '<p class="jfd-care-lead">' + _esc(_jfT('wrapHub.care.lead',
+    'What the kit you used needs before it goes back in the closet. Nothing here changes the trip’s record.')) + '</p>';
+  if (!items.length) {
+    return html + '<p class="jfd-care-empty">' + _esc(_jfT('wrapHub.care.empty',
+      'No gear on this trip needs special care — air it, check it, put it away.')) + '</p></div>';
+  }
+
+  html += '<div class="jfd-care-progress">' +
+    '<div class="jfd-care-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + prog.pct +
+      '" aria-label="' + _esc(_jfT('wrapHub.care.progressAria', 'Care plan progress')) + '"><span style="width:' + prog.pct + '%"></span></div>' +
+    '<span class="jfd-care-count" aria-live="polite">' +
+      _esc(_jfT('wrapHub.care.progress', '{done} of {total} steps done')
+        .replace('{done}', String(prog.done)).replace('{total}', String(prog.total))) +
+    '</span>' +
+    (prog.done > 0
+      ? '<button type="button" class="jfd-care-reset" data-jfc-care-reset="1">' + _esc(_jfT('wrapHub.care.reset', 'Reset')) + '</button>'
+      : '') +
+  '</div>';
+
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var steps = Array.isArray(it.steps) ? it.steps : [];
+    var itemProg = { done: 0, total: steps.length };
+    try { itemProg = gcCareItemProgress(it, done) || itemProg; } catch (_) { /* header keeps its total */ }
+    var lis = '';
+    for (var s = 0; s < steps.length; s++) {
+      var id = gcCareStepId(it.id, s);
+      var on = !!done[id];
+      lis += '<li><button type="button" class="jfd-care-step' + (on ? ' is-done' : '') + '"' +
+        ' data-jfc-care-step="' + _esc(id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="jfd-care-box" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+        '<span class="jfd-care-txt">' + _esc(_jfT(steps[s].key, steps[s].text)) + '</span>' +
+      '</button></li>';
+    }
+    html += '<section class="jfd-care-item">' +
+      '<div class="jfd-care-head"><span aria-hidden="true">' + _esc(it.icon || '') + '</span>' +
+        '<span>' + _esc(_jfT(it.titleKey, it.title)) + '</span>' +
+        (steps.length ? '<span class="jfd-care-pct">' + itemProg.done + ' / ' + itemProg.total + '</span>' : '') +
+      '</div>' +
+      '<p class="jfd-care-why">' + _esc(_jfT(it.whyKey, it.why)) + '</p>' +
+      (lis ? '<ol class="jfd-care-steps">' + lis + '</ol>' : '') +
+    '</section>';
+  }
+  return html + '</div>';
+}
+
 function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   var tabs = [
     { id: 'briefing', icon: '📋', label: 'Briefing' }
@@ -984,6 +1135,11 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear) {
   if (includeJournal !== false) {
     tabs.push({ id: 'journal', icon: '📓', label: 'Journal' });
   }
+  // GEAR CARE last: it is what happens after the trip, so it reads after the
+  // record. The rules are js/gear-care.mjs's — the same module the wrap hub's
+  // card and the PDF's care page ask — so the summary cannot tell a different
+  // story about a down bag than the wrap-up did.
+  tabs.push({ id: 'care', icon: '🧼', label: _jfT('widget.journal.care.title', 'Gear care') });
   var html = '<div class="jfd-tabs" role="tablist" aria-label="Trip details">';
   for (var i = 0; i < tabs.length; i++) {
     var tb = tabs[i];
@@ -2802,7 +2958,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
     momentsHtml = '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No specific waypoints logged.</div>';
   }
 
-  var html = '<style>' + JF_PRINT_CSS + '</style>' +
+  var html = '<style>' + JF_PRINT_CSS + JF_CARE_CSS + '</style>' +
     '<div class="jf-card journal-full-widget jf-trip-summary">' +
     '<!-- Drawer Header -->' +
     '<div class="drawer-chrome-head">' +
@@ -2852,7 +3008,8 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp)
           : (activeTab === 'hnp' ? _jfBuildHNPTab(trip, mp, dayData, activeDayKey)
             : (activeTab === 'route' ? _jfBuildRouteTab(trip, mp)
-              : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null))))
+              : (activeTab === 'care' ? _jfBuildCareTab(trip, mp)
+                : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null)))))
         : (dayPillsHtml +
 
       // Stats strip (user request): a compact at-a-glance row above the day
@@ -3030,6 +3187,33 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   '</div>';
 
   slotEl.innerHTML = html;
+
+  // GEAR CARE TICKS. Delegated from the slot, installed once: every press
+  // re-mounts the widget to repaint the plan, so a listener per row would be a
+  // listener more on each tick. The last props are remembered on the slot
+  // because the handler outlives this mount and needs the trip it is about.
+  if (slotEl) {
+    slotEl.__jfLastProps = props;
+    if (typeof slotEl.addEventListener === 'function' && !slotEl.__jfCareWired) {
+      slotEl.__jfCareWired = true;
+      slotEl.addEventListener('click', function (ev) {
+        var t = ev && ev.target;
+        if (!t || typeof t.closest !== 'function') return;
+        var host = t.closest('[data-jfc-care]');
+        if (!host) return;
+        var reset = t.closest('[data-jfc-care-reset]');
+        var step = reset ? null : t.closest('[data-jfc-care-step]');
+        if (!reset && !step) return;
+        var key = host.getAttribute('data-jfc-care') || 'current';
+        try {
+          if (reset) gcCareClearDone(key);
+          else gcCareSetDone(key, step.getAttribute('data-jfc-care-step') || '',
+            step.getAttribute('aria-pressed') !== 'true');
+        } catch (_) { return; /* the store refused — leave the plan as it was */ }
+        mountJournalFull(slotEl, Object.assign({}, slotEl.__jfLastProps || {}, { tab: 'care' }));
+      });
+    }
+  }
 
   // Tab switching (historical Trip Details: Briefing / Gear Packed / Journal)
   if (isHistorical) {

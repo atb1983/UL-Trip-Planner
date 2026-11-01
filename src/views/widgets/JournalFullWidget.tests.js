@@ -86,6 +86,22 @@ const IMPORT_STUBS = {
   _gpChecklistSubRank: function () { return 0; },
   _gpCountsAs: function () { return 'carry'; },
   _gpItemVisual: function () { return '📦'; },
+  /* Gear care (js/gear-care.mjs): the aftercare plan and its tick store. The
+     defaults are the "nothing to care for / nothing ticked" answers — an empty
+     plan is a real answer there, and the tab states it. A group that asserts a
+     step overrides `gcCarePlan`, and one that asserts a tick overrides the three
+     store verbs. */
+  gcFactsFromTrip: function () { return {}; },
+  gcCarePlan: function () { return []; },
+  gcCareDoneMap: function () { return {}; },
+  gcCareSetDone: function () { return {}; },
+  gcCareClearDone: function () { return {}; },
+  gcCareProgress: function () { return { done: 0, total: 0, pct: 0 }; },
+  gcCareStepId: function (id, i) { return String(id) + ':' + String(i); },
+  gcCareItemProgress: function (item) {
+    return { done: 0, total: (item && Array.isArray(item.steps)) ? item.steps.length : 0 };
+  },
+  gcCareTripKey: function () { return 'current'; },
 };
 
 /** Every local name the source imports — the ALIAS wherever one is declared. */

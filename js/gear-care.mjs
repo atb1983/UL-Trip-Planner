@@ -237,6 +237,128 @@ export function planForTrip(input) {
   return plan(factsFromTrip(input));
 }
 
+/* ── PROGRESS ───────────────────────────────────────────────────────────
+ *
+ * The plan above is advice; this is what the user has actually done about it.
+ * ONE store, ONE key, ONE shape:
+ *
+ *     td_gear_care_done → { "<tripKey>": { "down:0": true, "sleep:2": true } }
+ *
+ * Read and written ONLY through this module. The wrap hub and the Trip
+ * Summary's care tab both ask `window.GearCare`, so the two surfaces cannot
+ * disagree about which step is ticked — the same reason the plan itself lives
+ * here. Stored through TripDialedStorage, so the key is namespaced and an
+ * account boundary wipes it with the rest of the user's own data.
+ *
+ * A tick is a note TO SELF, not a correction: nothing here writes a trip, a
+ * pack, a score or a stat, and the record is untouched.
+ */
+export var DONE_KEY = 'td_gear_care_done';
+
+/** How many trips the document remembers. The oldest fall off, so a year of
+ *  finished trips cannot grow one localStorage key without bound. */
+export var DONE_TRIPS_CAP = 24;
+
+function _doneStore() {
+  if (typeof window === 'undefined' || !window.TripDialedStorage) return null;
+  var api = window.TripDialedStorage;
+  return (typeof api.get === 'function' && typeof api.set === 'function') ? api : null;
+}
+
+function _readAllDone() {
+  var api = _doneStore();
+  if (!api) return {};
+  var doc = null;
+  try { doc = api.get(DONE_KEY, null); } catch (_) { doc = null; }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return {};
+  return doc;
+}
+
+/** The stable id of one step inside one item: `<itemId>:<index>`. */
+export function stepId(itemId, index) {
+  return String(itemId || '') + ':' + String(index == null ? 0 : index);
+}
+
+/** One trip key for every care surface: the record's own id when the trip has
+ *  one, else its name + start date, else `current` (a trip still being planned). */
+export function tripKeyOf(source) {
+  var s = (source && typeof source === 'object') ? source : {};
+  var mp = (s.missionParams && typeof s.missionParams === 'object') ? s.missionParams : {};
+  var id = s.id || s._id || s.tripId || mp.tripId || s.tripKey;
+  if (id) return String(id);
+  var name = s.name || s.tripName || s.title || mp.name || '';
+  var start = s.startDate || mp.startDate || '';
+  if (name || start) return String(name) + '|' + String(start);
+  return 'current';
+}
+
+/** The ticked steps for one trip. Always a fresh plain object, never the
+ *  stored document itself (a caller cannot mutate the store by accident). */
+export function doneMap(tripKey) {
+  var all = _readAllDone();
+  var rec = all[String(tripKey || '')];
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return {};
+  var out = {};
+  for (var k in rec) { if (rec[k] === true) out[k] = true; }
+  return out;
+}
+
+/** Tick or untick one step. Returns the trip's new map. */
+export function setDone(tripKey, id, on) {
+  var key = String(tripKey || '');
+  if (!key || !id) return doneMap(key);
+  var all = _readAllDone();
+  var rec = (all[key] && typeof all[key] === 'object' && !Array.isArray(all[key])) ? all[key] : {};
+  if (on) rec[String(id)] = true;
+  else delete rec[String(id)];
+  all[key] = rec;
+  var keys = Object.keys(all);
+  while (keys.length > DONE_TRIPS_CAP) delete all[keys.shift()];
+  var api = _doneStore();
+  if (api) { try { api.set(DONE_KEY, all); } catch (_) { /* private mode / quota */ } }
+  return doneMap(key);
+}
+
+/** Forget one trip's ticks (the plan's own Reset). */
+export function clearDone(tripKey) {
+  var key = String(tripKey || '');
+  var all = _readAllDone();
+  if (key && Object.prototype.hasOwnProperty.call(all, key)) delete all[key];
+  var api = _doneStore();
+  if (api) { try { api.set(DONE_KEY, all); } catch (_) { /* private mode / quota */ } }
+  return {};
+}
+
+/** How far through THIS plan the reader is. Counts only steps the current plan
+ *  contains, so a plan that changed (a wet trip gaining a membrane item) never
+ *  reports progress it cannot show. */
+export function progressOf(items, tripKey) {
+  var list = Array.isArray(items) ? items : [];
+  var done = doneMap(tripKey);
+  var total = 0;
+  var ticked = 0;
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i] || {};
+    var steps = Array.isArray(item.steps) ? item.steps : [];
+    for (var s = 0; s < steps.length; s++) {
+      total++;
+      if (done[stepId(item.id, s)]) ticked++;
+    }
+  }
+  return { done: ticked, total: total, pct: total > 0 ? Math.round((ticked / total) * 100) : 0 };
+}
+
+/** Steps of one item that are ticked, and how many it has. */
+export function itemProgress(item, done) {
+  var steps = (item && Array.isArray(item.steps)) ? item.steps : [];
+  var map = done || {};
+  var ticked = 0;
+  for (var s = 0; s < steps.length; s++) {
+    if (map[stepId(item.id, s)]) ticked++;
+  }
+  return { done: ticked, total: steps.length };
+}
+
 /* The bridge the CLASSIC include uses. ActiveTripView is a GAS-style include and
  * cannot import this module, so the wrap card reads it through one documented
  * global (no second copy of the rules anywhere). Deliberate and recorded in the
@@ -246,8 +368,20 @@ if (typeof window !== 'undefined') {
     CARE_ORDER: CARE_ORDER,
     factsFromTrip: factsFromTrip,
     plan: plan,
-    planForTrip: planForTrip
+    planForTrip: planForTrip,
+    DONE_KEY: DONE_KEY,
+    stepId: stepId,
+    tripKeyOf: tripKeyOf,
+    doneMap: doneMap,
+    setDone: setDone,
+    clearDone: clearDone,
+    progressOf: progressOf,
+    itemProgress: itemProgress
   };
 }
 
-export default { CARE_ORDER: CARE_ORDER, factsFromTrip: factsFromTrip, plan: plan, planForTrip: planForTrip };
+export default {
+  CARE_ORDER: CARE_ORDER, factsFromTrip: factsFromTrip, plan: plan, planForTrip: planForTrip,
+  DONE_KEY: DONE_KEY, stepId: stepId, tripKeyOf: tripKeyOf, doneMap: doneMap,
+  setDone: setDone, clearDone: clearDone, progressOf: progressOf, itemProgress: itemProgress
+};
