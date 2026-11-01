@@ -7453,6 +7453,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // case here (the footer reads "1 caution advisories" on screen).
     'at.hint.cautionOne': '1 caution advisory — you can start now, or review it first.',
     'at.hint.reviewConditions': 'Review conditions, then continue.',
+    // The optional review the footer names FIRST when the weather step is
+    // settled: the meals row leads the checks list, so it leads the sentence too
+    // (user report). Both states are stated — picks are not a confirmation.
+    'at.hint.mealsPending': 'Review your meals & water — {n} serving{s} planned, not confirmed.',
+    'at.hint.mealsEmpty': 'Review your meals & water — nothing planned yet.',
     'at.hint.acknowledged': 'Acknowledged {parts} advisories detected on route',
     'at.hint.liveRainNow': 'Rain {from}–{to} — now',
     'at.hint.liveRainSoon': 'Rain in {n} h · {from}–{to}',
@@ -15327,6 +15332,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hint.caution': '{n} avisos de precaución — puedes iniciar ahora o revisarlos primero.',
     'at.hint.cautionOne': '1 aviso de precaución — puedes iniciar ahora o revisarlo primero.',
     'at.hint.reviewConditions': 'Revisa las condiciones, luego continúa.',
+    'at.hint.mealsPending': 'Revisa tus comidas y agua — {n} ración(es) planificada(s), sin confirmar.',
+    'at.hint.mealsEmpty': 'Revisa tus comidas y agua — nada planificado todavía.',
     'at.hint.acknowledged': 'Avisos {parts} reconocidos detectados en la ruta',
     'at.hint.liveRainNow': 'Lluvia {from}–{to} — ahora',
     'at.hint.liveRainSoon': 'Lluvia en {n} h · {from}–{to}',
