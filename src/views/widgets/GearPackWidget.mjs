@@ -375,7 +375,14 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   // it must not create a second modal host or a second checklist engine.
   // Gear Picker (V3 mockup parity) state — reset on every open.
   var _gpQuery = '';
-  var _gpChipSub = true;
+  // Subcategory narrowing ships OFF. It used to default ON, and its rule is
+  // strictly narrower than the category tier the candidate list already
+  // applies — so a Puffy Jacket (Midlayer) swap hid every same-category
+  // alternative filed under another shelf (Shell, Base) and the drawer read as
+  // "no alternatives" while the closet was full of them. Narrowing is a
+  // choice, so the chip is the user's to turn on; the drawer's default is the
+  // item's whole category.
+  var _gpChipSub = false;
   var _gpChipCat = true;
   var _gpChipPacked = false;
   var _gpSort = 'weight';
@@ -949,10 +956,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (o.name && _normGearName(o.name) === _normGearName(curName)) continue;
       var oSub = String(o.subcategory || '').toLowerCase().trim();
       var srcSub = String(_gpSourceSub || '').toLowerCase().trim();
-      if (_gpChipSub && srcSub && oSub && srcSub.indexOf(oSub) < 0 && oSub.indexOf(srcSub) < 0) continue;
+      // Same subcategory is the same LABEL, not a substring of one: 'Midlayer'
+      // and 'Layer' are different shelves, and `indexOf` treated them as a
+      // match. `_normGearName` folds case, spacing and punctuation, so
+      // 'Mid-Layer' still matches 'Midlayer'.
+      if (_gpChipSub && srcSub && oSub && _normGearName(oSub) !== _normGearName(srcSub)) continue;
       var oCat = String(o.category || '').toLowerCase().trim();
       var srcCat = String(_gpSourceCat || '').toLowerCase().trim();
-      if (_gpChipCat && srcCat && oCat && oCat.indexOf(srcCat) < 0 && srcCat.indexOf(oCat) < 0) continue;
+      // Prefix, both ways — the same comparison `_getSwapAlternatives` uses to
+      // bucket a candidate: a bare key ('Clothing') describes the emoji-suffixed
+      // shelf ('Clothing 🧥').
+      if (_gpChipCat && srcCat && oCat && oCat !== srcCat && oCat.indexOf(srcCat) !== 0 && srcCat.indexOf(oCat) !== 0) continue;
       var inPack = false;
       try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), o.name); } catch (_) {}
       if (!_gpChipPacked && inPack) continue;
@@ -1283,7 +1297,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     }
     // Reset picker state per open (mockup parity).
     _gpQuery = '';
-    _gpChipSub = true;
+    _gpChipSub = false;
     _gpChipCat = true;
     _gpChipPacked = false;
     _gpSort = 'weight';
@@ -1339,7 +1353,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       var clearBtn = ov.querySelector('[data-gp-clear]');
       if (clearBtn) clearBtn.hidden = true;
       var chipSub = ov.querySelector('[data-gp-chip-sub]');
-      if (chipSub) chipSub.className = 'gp-chip on';
+      if (chipSub) chipSub.className = 'gp-chip';
       var chipCat = ov.querySelector('[data-gp-chip-cat]');
       if (chipCat) chipCat.className = 'gp-chip on';
       var chipPacked = ov.querySelector('[data-gp-chip-packed]');
