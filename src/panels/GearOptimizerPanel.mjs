@@ -2225,7 +2225,13 @@
   }
 
   function _wtG(item) {
-    return parseInt(String(item.wt || '0').replace(/[^0-9]/g, ''), 10) || 0;
+    // ONE weight parser (GearKit's), because the local one stripped every
+    // non-digit: `'1.2 kg'` became 12 g, i.e. a two-person tent lighter than a
+    // headlamp. The catalog is written in grams today, so nothing measured is
+    // wrong — the divergence was one `kg` row away from picking the heaviest
+    // item and calling it the lightest. The wrapper keeps `_wtG`'s input shape
+    // (a catalog/pack row's `wt`), since callers pass rows, not DTOs.
+    return GK && typeof GK.wtNum === 'function' ? GK.wtNum({ wt: item && item.wt }) : 0;
   }
 
   // Cold-weather filter: keep gear rated for 8°C or colder. An Any-
@@ -2239,33 +2245,18 @@
     return false;
   }
 
+  // Both pickers delegate to the engine's ONE rule (`GearKit.pickLayerItem`).
+  // They used to be a second implementation of it — same ranking, same weight
+  // tiebreak — which is how the matrix, the checklist and the strategy weights
+  // could each answer "which item wins this layer" differently after one edit.
+  // `_lightestOf` is the Ultralight ranking (weight only); `_bestItem` is the
+  // Recommended one (most specific, then lightest).
   function _lightestOf(list) {
-    if (!list || !list.length) return null;
-    var best = list[0];
-    for (var i = 1; i < list.length; i++) if (_wtG(list[i]) < _wtG(best)) best = list[i];
-    return best;
+    return GK && typeof GK.pickLayerItem === 'function' ? GK.pickLayerItem(list, 'ultralight') : null;
   }
 
-  // Recommended mode: pick the best item from a list to avoid multiple
-  // elements for the same subcategory. Ranking: exact temp+activity > exact
-  // temp > exact activity > any/any, lighter weight as tiebreaker.
   function _bestItem(list) {
-    if (!list || !list.length) return null;
-    var best = list[0];
-    for (var i = 1; i < list.length; i++) {
-      var cand = list[i];
-      var bestScore = _rankScore(best);
-      var candScore = _rankScore(cand);
-      if (candScore < bestScore) { best = cand; continue; }
-      if (candScore === bestScore && _wtG(cand) < _wtG(best)) best = cand;
-    }
-    return best;
-  }
-
-  function _rankScore(item) {
-    var tempAny = item.temp.indexOf('any') !== -1 ? 1 : 0;
-    var actAny = item.act.indexOf('any') !== -1 ? 1 : 0;
-    return tempAny * 2 + actAny;
+    return GK && typeof GK.pickLayerItem === 'function' ? GK.pickLayerItem(list, 'recommended') : null;
   }
 
   // Which axis is the wildcard? "any temp" vs "any act" have very different

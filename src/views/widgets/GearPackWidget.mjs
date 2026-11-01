@@ -4425,7 +4425,15 @@ function _gpRunPackAll(names, opts) {
           var _autoCandidates = [];
           for (var aci = 0; aci < filtered.length; aci++) {
             var _autoIt = filtered[aci];
-            if (!_autoIt || _autoIt._badge !== _tierWord('OPTIONAL')) continue;
+            // EVERY badged row is a candidate, not just the OPTIONAL ones. A
+            // required LAYER badges every owned item in it (`_tagItem` answers
+            // "does this fit the band"), so the shell layer handed six shells
+            // in and got six RECOMMENDED shells back — each claiming "Required
+            // for this trip" — while the simulator showed the one item the plan
+            // names (user report: "what is the app recommending me so much
+            // clothing?"). Feeding both tiers to the selector is what makes
+            // this a one-pick-per-layer decision instead of a per-item guess.
+            if (!_autoIt || !_autoIt._badge) continue;
             // GearKit's shared selector accepts mapped or raw records, but the
             // pack's canonical layer classifier also understands legacy
             // subcategory names. Project that layer explicitly so both
@@ -4490,6 +4498,18 @@ function _gpRunPackAll(names, opts) {
           if (lIsBackpack && !lIt._badge && !lPresent) {
             if (_selectedBackpack || _backpackFallbackShown) continue;
             _backpackFallbackShown = true;
+          }
+          // ONE PICK PER LAYER (user report: six shells, every one of them
+          // "Required for this trip"). `_tagItem` can only say "this item fits
+          // the band"; which item the trip actually takes is the ENGINE's
+          // selection, and `_sharedSelected` is that answer for this exact
+          // mode × band × activity — the same policy the Gear Optimizer's
+          // Recommended mode applies. A tiered row the selection did not pick
+          // is an ALTERNATIVE, so it drops to OPTIONAL and the guard below
+          // withholds it. One matcher, one selection, both surfaces.
+          if (lIt._badge === _tierWord('RECOMMENDED') && _sharedSelected &&
+              !_sharedSelected[lName] && !lPresent && !lIsBackpack) {
+            lIt._badge = _tierWord('OPTIONAL');
           }
           // Presence is the user's explicit list choice and wins over the
           // automatic one-per-layer recommendation. Without this guard, an

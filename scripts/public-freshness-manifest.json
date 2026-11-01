@@ -12,13 +12,13 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "eb9e933d3c67b1fb",
+      "dest": "c730c86b3cfb7cc7",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "7774ff3adce03706",
+        "fixtures/gear-optimizer-engine.json5": "5e35e811e7b8ead2",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "50ad96fc652c6483",
@@ -118,7 +118,7 @@
         "src/panels/GearClosetPanel.css": "862e00b74c491766",
         "src/panels/GearClosetPanel.mjs": "ddcc243dbca2bc63",
         "src/panels/GearOptimizerPanel.css": "b4de402171d821e6",
-        "src/panels/GearOptimizerPanel.mjs": "9bedcfba4e76f4aa",
+        "src/panels/GearOptimizerPanel.mjs": "7ae97740519b134f",
         "src/panels/HistoryPanel.css": "a49fad5028e97890",
         "src/panels/HistoryPanel.mjs": "b9139d204a9907d7",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "569712e12f7a263a",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "643cf524b6db2f1f",
         "src/utils/UiRenderers.html": "edb52a1ac7b35be8",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "e6fa1705c52d182b",
+        "src/utils/ver.html": "bfb51a2559d187f2",
         "src/views/ActiveTripView.html": "366f90bcf95845f0",
         "src/views/ActiveTripView.mjs": "97d2b6ce79f6cde2",
         "src/views/DashboardCustomizeMenu.mjs": "4a9517fac5e54384",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "27d88dcf71cf18fd",
+      "dest": "a13ece0c619b436d",
       "inputs": {
         "src/views/Landing.html": "9015e7315ec7bba5"
       }
@@ -271,7 +271,7 @@
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "7774ff3adce03706",
+        "fixtures/gear-optimizer-engine.json5": "5e35e811e7b8ead2",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "50ad96fc652c6483",
@@ -289,7 +289,7 @@
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "7774ff3adce03706",
+        "fixtures/gear-optimizer-engine.json5": "5e35e811e7b8ead2",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "50ad96fc652c6483",
@@ -307,7 +307,7 @@
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "98d141ab2f96abe9",
         "fixtures/curated-locations.json5": "4d5b417dc98be36a",
-        "fixtures/gear-optimizer-engine.json5": "7774ff3adce03706",
+        "fixtures/gear-optimizer-engine.json5": "5e35e811e7b8ead2",
         "fixtures/gear-weight-estimates.json5": "1e24a3c948c1f696",
         "fixtures/nutrition-config.json5": "5353e1e570cec6a7",
         "fixtures/plugin-surfaces.json5": "50ad96fc652c6483",
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "f8e51d5aa3ec670e",
+      "dest": "dcf2b2934a9abc88",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
