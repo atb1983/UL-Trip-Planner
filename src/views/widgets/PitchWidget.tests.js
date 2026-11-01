@@ -228,6 +228,13 @@ async function runTests() {
       'no per-node listener on #pwBtnCampChecklist');
     t.assert(/slotEl\.addEventListener\('click'/.test(mjsSrc),
       'the slot carries the delegated click owner');
+    // …and a document-level fallback covers the case the slot cannot: a render
+    // path that copies the card into a NEW node without re-mounting (no
+    // listener in between, button on screen and inert). Guarded so N cards
+    // install one fallback, not N.
+    t.assert(/__pwCardFallbackBound/.test(mjsSrc)
+      && /pwDoc\.addEventListener\('click'/.test(mjsSrc),
+      'a once-per-document fallback owner answers the card actions');
 
     // Behaviour: the slot handler answers the button — and keeps answering
     // after the markup is rewritten under it.

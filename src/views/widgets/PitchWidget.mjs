@@ -1055,6 +1055,28 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       if (t.closest('button, input, a, select, textarea, [data-bind="pw-demo-cta"]')) return;
       _openPitchDrawer();
     });
+    // ONE document-level fallback owner for the two card actions. The slot
+    // above is the primary owner and it STOPS propagation when it handles a
+    // press, so this only ever fires for a card whose slot owner is gone: a
+    // render path that copies the card markup into a NEW node without
+    // re-mounting leaves the buttons on screen with no listener anywhere in
+    // between — visually identical to a dead button (user report, third time:
+    // "I click there and nothing happens", on an overnight trip with the
+    // plugin on, where both gates are satisfied). Installed once per document,
+    // so a dozen re-renders still have exactly one fallback.
+    try {
+      var pwDoc = (typeof window !== 'undefined') ? window.document : null;
+      if (pwDoc && typeof pwDoc.addEventListener === 'function' && !pwDoc.__pwCardFallbackBound) {
+        pwDoc.__pwCardFallbackBound = true;
+        pwDoc.addEventListener('click', function (ev) {
+          var t = ev && ev.target;
+          if (!t || typeof t.closest !== 'function') return;
+          if (t.closest('#pwBtnCampChecklist')) { _openCampChecklist(); return; }
+          if (t.closest('#pwBtnFullGuide')) _openPitchFullGuide();
+        });
+      }
+    } catch (_) { /* pre-DOM host — the slot owner still covers the mounted card */ }
+
     // The Demo badge is a <span role="button">, so it needs the keyboard
     // activation a real <button> gets for free.
     slotEl.addEventListener('keydown', function (ev) {
