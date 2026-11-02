@@ -4022,9 +4022,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // button here would be a second writer of a switch this card only mirrors.
     // It also has to paint at all — it read `window.GearPackCore` (nothing
     // publishes it) and so never rendered.
+    // The ENGINE's row list, exactly as `deriveHydrationRows` states it: water
+    // and tabs. There is no aggregate rations row to hide — the plan's food is
+    // the MEALS (user request: "we shouldn't add that generic food row … remove
+    // it from the engine").
     const ROWS = [
       { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' },
-      { name: 'Food Rations 0.28kg', item: 'Food Rations', weight: 280, _derivedHydration: true, _hydKey: 'food' },
       { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _derivedHydration: true, _hydKey: 'electrolytes' },
     ];
     const seen = [];
@@ -4059,11 +4062,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(auto.section.indexOf('Water Carry') !== -1
       && auto.section.indexOf('Electrolyte Tabs') !== -1,
       'naming the rows the plan derives, one row each in the meal rows\u2019 frame (got ' + auto.section.slice(0, 500) + ')');
-    // Food is the MEALS\u2019 section (user request: "hide [Food Rations] as this
-    // is the meal\u2019s section"). The row is still the pack\u2019s when the day is
-    // short \u2014 the meals\u2019 own note says so \u2014 it just is not listed twice.
+    // Food is the MEALS\u2019 section, and nothing here has to hide it: the engine
+    // derives no aggregate ration row, so there is none to list twice.
     t.assert(auto.section.indexOf('Food Rations') === -1,
-      'and leaving the aggregate Food Rations row to the meals section');
+      'and no aggregate Food Rations row exists to hide (the engine derives none)');
     t.assert(/class="hnp-row hnp-row--pack is-auto"/.test(auto.section) && /class="hnp-row-name">Water Carry</.test(auto.section),
       'as `.hnp-row` rows: icon, name, then the amount in the acts slot \u2014 the same anatomy as a pick');
     t.assert(/class="hnp-pack-adj-val">1\.0 L</.test(auto.section),
@@ -4235,7 +4237,6 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // disagree.
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _derivedHydration: true, _hydKey: 'water' },
-      { name: 'Food Rations 0.76kg', item: 'Food Rations', weight: 760, _derivedHydration: true, _hydKey: 'food' },
       { name: 'Electrolyte Tabs x5', item: 'Electrolyte Tabs', weight: 25, _derivedHydration: true, _hydKey: 'electrolytes' },
     ];
     const mkStrip = (present) => {
@@ -4352,7 +4353,6 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // verdict, which are about what the button would pack.
     const ROWS = [
       { name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000, _derivedHydration: true, _hydKey: 'water' },
-      { name: 'Food Rations 0.28kg', item: 'Food Rations', weight: 280, _derivedHydration: true, _hydKey: 'food' },
       { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _derivedHydration: true, _hydKey: 'electrolytes' },
     ];
     const coveredPlan = () => {
@@ -4669,23 +4669,20 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(full.html.indexOf('data-hnp-pack-all') === -1,
       'and none once the whole card is packed either');
 
-    // THE PHANTOM ROW (user report: "but I have all the elements added to the
-    // pack. are you adding an additional one?"). With picks on the trip the
-    // aggregate Food Rations row is not one of the card's rows: the press skips
-    // it and the section never draws it. Counting it made the footer offer "Add 1
-    // to pack" over a card whose every visible row was already there.
+    // THE PHANTOM ROW, now structurally gone. The card used to hold back an
+    // aggregate Food Rations row from its count and its press, and a report ("but
+    // I have all the elements added to the pack. are you adding an additional
+    // one?") cost a filter to fix. The ENGINE no longer derives that row (the
+    // plan's food is its meals), so there is no phantom for a count to include:
+    // the subject is the plan's own list.
     carriedPresent = 1;
     coversDay = false;
-    derivedRows = ROWS.concat([
-      { name: 'Food Rations', item: 'Food Rations', weight: 1200, _derivedHydration: true, _hydKey: 'food' },
-    ]);
-    const withFood = build();
-    t.assert(withFood.html.indexOf('All in your pack') === -1,
-      'a picked trip whose drawn rows are all packed renders no bulk action, without a phantom row');
-    t.assert(withFood.html.indexOf('Add 1 to pack') === -1,
-      'and never counts the Food Rations row the press would not write (got '
-        + (withFood.html.match(/hnp-pack-all"[^>]*>[^]*?<\/button>/) || ['none'])[0].slice(0, 240) + ')');
-    derivedRows = ROWS;
+    const noRations = build();
+    t.assert(noRations.html.indexOf('Food Rations') === -1,
+      'no aggregate rations row exists on the card at all (the engine derives none)');
+    t.assert(noRations.html.indexOf('Add 1 to pack') === -1,
+      'and no bulk action invents a remainder for one (got '
+        + (noRations.html.match(/hnp-pack-all"[^>]*>[^]*?<\/button>/) || ['none'])[0].slice(0, 240) + ')');
     coversDay = true;
 
     removed.length = 0;
@@ -6099,7 +6096,6 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
       { name: 'Electrolyte Tabs x3', item: 'Electrolyte Tabs', weight: 15, _hydKey: 'electrolytes', weightType: 'consumable' },
       { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, _hydKey: 'petWater', weightType: 'consumable' },
-      { name: 'Food Rations 0.59kg', item: 'Food Rations', weight: 590, _hydKey: 'food', weightType: 'consumable' },
     ];
     const storage = {};
     storage[DRAFT_KEY] = JSON.stringify({
@@ -6410,7 +6406,6 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
       { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, _hydKey: 'petWater', weightType: 'consumable' },
-      { name: 'Food Rations 0.59kg', item: 'Food Rations', weight: 590, _hydKey: 'food', weightType: 'consumable' },
       { name: 'Electrolyte Tabs x4', item: 'Electrolyte Tabs', weight: 40, _hydKey: 'electrolytes', weightType: 'consumable' },
     ];
     const todayISO = (() => {
@@ -7088,7 +7083,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     };
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, _hydKey: 'water', weightType: 'consumable' },
-      { name: 'Food Rations 0.59kg', item: 'Food Rations', weight: 590, _hydKey: 'food', weightType: 'consumable' },
+      { name: 'Electrolyte Tabs x4', item: 'Electrolyte Tabs', weight: 40, _hydKey: 'electrolytes', weightType: 'consumable' },
     ];
     const scenario = Object.assign(scenarioBridge(), {
       deriveHydrationRows() { return ROWS.slice(); },
@@ -7178,8 +7173,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + strip._html.slice(0, 240) + ')');
     t.assert(strip._html.indexOf('hnp-gf-mode') === -1,
       'and the Consumption strip carries no pack-sync switch either');
-    t.assert(strip._html.includes('hnp-gf-line--single'),
-      'and the strip is ONE row on every tab');
+    // TWO rows, two jobs (user request: "improve the ui ux and separation of
+    // this"): the measurement row holds the meters and nothing else, the action
+    // row holds every control. The single wrapping line put buttons between
+    // bars at narrower widths.
+    t.assert(strip._html.includes('hnp-gf-line--measure')
+      && strip._html.includes('hnp-gf-line--acts'),
+      'and the strip separates the measurement row from the action row on every tab (got '
+        + ((strip._html.match(/class="hnp-gf-line[^"]*"/g) || ['none']).join(' | ')) + ')');
     // The Log tab renames the SAME pair: consumed in one press, or cleared.
     t.assert(/data-hnp-gf-bulk="consume"/.test(strip._html)
       && strip._html.includes('Mark all consumed') && strip._html.includes('Clear all'),
@@ -7667,7 +7668,18 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       HydrationScenarioCalculator: scenario,
       globalIsPluginEnabled() { return true; },
     });
-    const { api } = loadPanel({ storage: withTrip(), bridges: Object.assign(mkBridges(), { gearPackChecklistProgress: bridge }) });
+    // The harness window ignores events by default; capture the one the panel
+    // subscribes to, so the CHECKLIST row's stepper can be pressed the way a
+    // browser presses it (`td:plan-servings-step`, the same announcement the
+    // plan-meal stepper makes).
+    const winListeners = {};
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: Object.assign(mkBridges(), {
+        gearPackChecklistProgress: bridge,
+        addEventListener(type, fn) { winListeners[type] = fn; },
+      }),
+    });
     const slot = mkTabSlot(['plan', 'shop', 'consume']);
     api.mount(slot);
     const html = api.getContent();
@@ -7708,10 +7720,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'no row carries a pack label: the sync writes the rows, the checklist packs them');
     t.assert(/<button[^>]*hnp-pack-state/.test(heldHtml) === false,
       'never as a button — the checklist is where it is ticked');
-    t.assert(/class="hnp-gf-line hnp-gf-line--single"/.test(heldHtml)
-      && heldHtml.indexOf('hnp-gf-line--acts') === -1,
-      'the gear foot is ONE row (got '
-        + ((heldHtml.match(/class="hnp-gf-line[^"]*"/) || ['none'])[0]) + ')');
+    t.assert(/class="hnp-gf-line hnp-gf-line--measure"/.test(heldHtml)
+      && /class="hnp-gf-line hnp-gf-line--acts"/.test(heldHtml),
+      'the gear foot separates the measurement row from the action row (got '
+        + ((heldHtml.match(/class="hnp-gf-line[^"]*"/g) || ['none']).join(' | ')) + ')');
 
     // A stepper reconciles the amount into the pack, so both lists state one
     // number — the half of "always in sync" a press is responsible for.
@@ -7726,6 +7738,24 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const water = sent.find((r) => String(r.name || '').indexOf('Water Carry') === 0);
     t.assert(water && water.item === 'Water Carry' && water.weight > 2800,
       'and a step hands the pack that row at the amount the user chose (got ' + JSON.stringify(sent) + ')');
+
+    // ── The SAME step, pressed on the checklist row ───────────────────────
+    // A COUNT-shaped derived row (Electrolyte Tabs x5) carries the stepper in
+    // the gear pack, and the press announces `td:plan-servings-step`. It has to
+    // land here even though no MEAL is named that way (user report: "I added a
+    // few electrolites but it doesn't show the gp-qty-step" — the row offered no
+    // stepper at all, so the count could only be changed by leaving the list).
+    const stepListener = winListeners['td:plan-servings-step'];
+    t.assert(typeof stepListener === 'function',
+      'the panel answers the checklist row\u2019s stepper (precondition)');
+    stepListener({ detail: { name: 'Electrolyte Tabs x5', delta: 1 } });
+    const afterTabs = synced[synced.length - 1] || [];
+    const tabsRow = afterTabs.find((r) => String(r.name || '').indexOf('Electrolyte Tabs') === 0);
+    t.assert(tabsRow && tabsRow.name === 'Electrolyte Tabs x6' && tabsRow.weight === 30,
+      'a press on the checklist\u2019s tabs row renames it to the new count and its grams (got '
+        + JSON.stringify(afterTabs) + ')');
+    t.assert(api.getContent().includes('Electrolyte Tabs x6'),
+      'and the planner card states the same count — one amount, two surfaces');
 
     // REMOVING a pick takes its pack row back out (user report: "if user removes
     // a meal it is still showing in the gear pack"). The removal goes through

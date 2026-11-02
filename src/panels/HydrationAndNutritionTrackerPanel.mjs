@@ -3256,10 +3256,6 @@
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!row || !row.name) continue;
-      // The aggregate ration line is the pack's business, not the day's food
-      // list (see the block comment above). Keyed on the engine's own row key,
-      // not on the label: "Pet Food" is the animal's row and stays.
-      if (row._hydKey === 'food') continue;
       var n = String(row.name);
       if (!seen[n]) { seen[n] = true; items.push({ name: n, icon: '', isMeal: false }); }
     }
@@ -5861,13 +5857,12 @@
   //
   // Keys mirror the engine's own `_hydKey` names (water / food / electrolytes)
   // with `tabs` as the stepper's label for the last one.
-  var _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
-  var _ADJUST_STEPS = { water: 0.25, food: 0.1, tabs: 1, petWater: 0.1, petFood: 0.01 };
+  var _packAdjust = { water: null, tabs: null, petWater: null, petFood: null };
+  var _ADJUST_STEPS = { water: 0.25, tabs: 1, petWater: 0.1, petFood: 0.01 };
 
   function _adjustKeyForRow(row) {
     var k = row && row._hydKey;
     if (k === 'water') return 'water';
-    if (k === 'food') return 'food';
     if (k === 'electrolytes') return 'tabs';
     // The animals' rows are the user's too (user request: "let me adjust the
     // pet and pet food"): the engine computes them from the pet's weight and
@@ -5904,19 +5899,13 @@
    * The rows the card's bulk action writes — ONE subject for the button's count,
    * its title, the section's verdict and the press itself.
    *
-   * The aggregate Food Rations row travels only when the MEALS do not: with
-   * picks on the trip the meals ARE the food, and a rations row beside them
-   * charges the bag twice. Counting it anyway made the footer offer "Add 1 to
-   * pack" over 5 of 6 rows already there — and the 1 was a row the press never
-   * writes and the section never draws (user report: "but I have all the
-   * elements added to the pack. are you adding an additional one?").
+   * It is the plan's own row list, unchanged: the engine derives no aggregate
+   * "Food Rations" row (the plan's food is its MEALS), so there is nothing left
+   * to hold back from the display, the count or the write. The filter that used
+   * to sit here is gone with the row it excluded.
    */
   function _bulkSubjectRows() {
-    // The aggregate Food Rations row is never part of this card's subject: the
-    // plan lists the MEALS it means, and a rations total beside them charges same
-    // food twice (user request: "we have individual meals. we don't need that
-    // Food Rations generic row"). It leaves the display AND the write.
-    return _carryRowsForDisplay(_adjustedDerivedRows() || []);
+    return _adjustedDerivedRows() || [];
   }
 
   function _carriedRowNames() {
@@ -5988,6 +5977,74 @@
     if (key === 'water' || key === 'petWater') return Number(value).toFixed(1) + ' L';
     if (key === 'tabs') return Math.round(value) + ' tabs';
     return Number(value).toFixed(2) + ' kg';
+  }
+
+  /**
+   * Push the planner's adjusted rows into the checklist — ONE writer, because
+   * the amount has two homes (this card's stepper and the same row's stepper in
+   * the GEAR CHECKLIST) and they must state one figure.
+   *
+   * `syncPlanRows` reconciles by BASE, so a row the pack already carries is
+   * RENAMED at the chosen amount rather than joined by a second one. The base
+   * travels with the name on purpose: a payload that carried only the amount was
+   * skipped row by row and answered `{ changed: false }` — the stepper moved the
+   * figure on screen and the pack never heard about it (user request: "if pack
+   * sync auto and I change the amount of water … I shouldn't need to manually
+   * click on add to pack").
+   */
+  function _syncDerivedRowsToPack() {
+    if (!_packAvailable()) return;
+    try {
+      var bridge = _packBridge();
+      var rows = _adjustedDerivedRows() || [];
+      if (!bridge || typeof bridge.syncPlanRows !== 'function' || !rows.length) return;
+      bridge.syncPlanRows(rows.map(function (r) {
+        return {
+          name: r && r.name,
+          item: r && r.item,
+          weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
+          category: r && r.category,
+          sub: r && r.sub
+        };
+      }));
+    } catch (_) { /* the pack owns the write */ }
+  }
+
+  /**
+   * ONE step on a derived row's amount, from whichever surface asked.
+   *
+   * Quantised to the precision the row NAME states (1 decimal for litres, 2 for
+   * kilograms, whole tabs), so the figure on screen, the row's name and the
+   * grams the pack receives are one number — a 0.25 L step that named "1.3L" but
+   * weighed 1250 g would be three answers to one question. Bounds match the
+   * planner's own: a row cannot be stepped below a positive amount.
+   */
+  function _applyAdjustStep(key, dir) {
+    if (!key || !dir) return false;
+    var step = _ADJUST_STEPS[key] || 1;
+    var start = _adjustValueFor(key);
+    var litres = (key === 'water' || key === 'petWater');
+    var scale = key === 'tabs' ? 1 : (litres ? 10 : 100);
+    var next = Math.round(Math.round((start + dir * step) * 100) / 100 * scale) / scale;
+    var min = key === 'tabs' ? 1 : (litres ? 0.1 : 0.01);
+    var clamped = Math.max(min, next);
+    if (clamped === start) return false;
+    _packAdjust[key] = clamped;
+    _syncDerivedRowsToPack();
+    return true;
+  }
+
+  /** The derived row a surface named, or null. The NAME is the only handle the
+   *  two lists share (a derived row's amount is baked into it), so a stepper on
+   *  the checklist row resolves here exactly as the card's own stepper does. */
+  function _derivedRowByName(name) {
+    var label = String(name || '');
+    if (!label) return null;
+    var rows = _adjustedDerivedRows() || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i] && String(rows[i].name || '') === label) return rows[i];
+    }
+    return null;
   }
 
   /** Today's local calendar date (ISO `YYYY-MM-DD`) — the consumption document's
@@ -6206,19 +6263,16 @@ function _packOpenHtml() {
    * "Food Rations" one.
    *
    * Food is the MEALS' subject on this card — they state what the day is short
-   * of, and their own note says the pack keeps a rations row for the rest (user
-   * request: "hide [Food Rations] as this is the meal's section"). Hiding the
-   * row is a DISPLAY decision: a row the pack already holds stays on the
-   * checklist, and the write subject (`_carriedRowNames`, which still counts
-   * the rations row when the meals do not cover the day) is untouched — the
-   * note under the meals is what tells the reader it is there.
+   * of. There is no aggregate rations row to hide from this section: the engine
+   * derives none (user request: "we shouldn't add that generic food row … remove
+   * it from the engine"), which is why this returns the plan's rows unchanged.
+   * Kept as a named seam so the three call sites read as "the card's rows" and a
+   * future exclude-one-row rule has one place to live.
    */
   function _carryRowsForDisplay(rows) {
     var out = [];
     for (var i = 0; i < (rows || []).length; i++) {
-      if (!rows[i]) continue;
-      if (_adjustKeyForRow(rows[i]) === 'food') continue;
-      out.push(rows[i]);
+      if (rows[i]) out.push(rows[i]);
     }
     return out;
   }
@@ -7376,7 +7430,7 @@ function _packOpenHtml() {
         // cta buttons").
         if (!_footCoverage) return _closeFootHtml();
         return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-          + '<div class="hnp-gf-line hnp-gf-line--single"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
+          + '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
           + '</footer>';
       }
       var doorOnly = _packAvailable() ? _packOpenHtml() : '';
@@ -7384,7 +7438,8 @@ function _packOpenHtml() {
       // one — a trip with no pack still covers (or falls short of) a day, so the
       // block is not conditional on a checklist existing.
       var covOnly = _footCoverage
-        ? '<div class="hnp-gf-line hnp-gf-line--single"><div class="hnp-gf-cov">' + _footCoverage + '</div>' + doorOnly + '</div>'
+        ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
+          + (doorOnly ? '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>' : '')
         : (doorOnly ? '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>' : '');
       if (!covOnly) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
@@ -7409,7 +7464,8 @@ function _packOpenHtml() {
       // close-out do not read the seam, so they are what it shows instead.
       var noSeamActions = _packAvailable() ? _packOpenHtml() : '';
       var covNoSeam = _footCoverage
-        ? '<div class="hnp-gf-line hnp-gf-line--single"><div class="hnp-gf-cov">' + _footCoverage + '</div>' + noSeamActions + '</div>'
+        ? '<div class="hnp-gf-line hnp-gf-line--measure"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
+          + (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '')
         : (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '');
       if (!covNoSeam) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
@@ -7672,11 +7728,13 @@ function _packOpenHtml() {
     // and the two buttons that remain are the tick pair they were confused
     // with.
     return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-      // ONE row (user request: "simplify the hnp-gear-foot in 1 row"): where the
-      // trip stands, the bar that measures it, the contextual bulk pair where a
-      // tab has one, the door into the checklist and the one close-out. The
-      // second line went with the pack's bulk pair.
-      + '<div class="hnp-gf-line hnp-gf-line--single">'
+      // TWO rows, two JOBS (user request: "improve the ui ux and separation of
+      // this"). One row used to carry the meters, the bulk pair, the door and
+      // the close-out, so they competed for the same width and a wrapped line
+      // put a button between two bars. The MEASURE row now owns "how much of the
+      // day do we have" alone; the ACTS row owns the controls, under a hairline,
+      // with the green close-out holding the far end.
+      + '<div class="hnp-gf-line hnp-gf-line--measure">'
         // The day's coverage lives HERE now (user request: "move the
         // hnp-coverage-block … into the hnp-gear-foot instead of hnp-gf-status and
         // hnp-gf-track"): the same calorie bar and water bar the card used to
@@ -7687,6 +7745,8 @@ function _packOpenHtml() {
         + '<div class="hnp-gf-cov">'
           + (_footCoverage || '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>')
         + '</div>'
+      + '</div>'
+      + '<div class="hnp-gf-line hnp-gf-line--acts">'
         // A ✓ for "all packed" and a ☐ for "all unpacked": the two glyphs the
         // rows themselves wear, so the bulk gesture is the drawn version of
         // ticking one box. WHICH two gestures those are is answered per tab in
@@ -8766,31 +8826,47 @@ function _packOpenHtml() {
     var label = String(rowName || '');
     var step = Number(delta) || 0;
     if (!label || !step) return false;
+    // ── A MEAL the plan picked: its servings live in the planner's store ───
     var M = _meals();
-    if (!M || typeof M.setSelectionCount !== 'function') return false;
-    // The checklist only carries rows this plan PUT there, so the picks are the
-    // whole search space — no library walk, and no id from outside the trip.
-    var sel = _chosenNow();
     var id = null;
-    Object.keys(sel || {}).forEach(function (mid) {
-      if (id) return;
-      var meal = _mealById(mid);
-      if (meal && _mealName(meal) === label) id = mid;
-    });
-    if (!id) return false;
-    var cur = Math.max(0, Math.round(Number(sel[id]) || 0));
-    var next = Math.max(0, cur + step);
-    if (next === cur) return false;
-    try { M.setSelectionCount(_tripKey(), id, next); } catch (_) { return false; }
-    // Zero servings means the meal left the plan: its row goes with it, or the
-    // checklist would keep a row the planner no longer asks for.
-    if (next > 0) {
-      _syncPackWeight(id);
-    } else {
-      var gone = _mealById(id);
-      if (gone) _removeFromPack(gone, { silent: true });
+    if (M && typeof M.setSelectionCount === 'function') {
+      // The checklist only carries rows this plan PUT there, so the picks are the
+      // whole search space — no library walk, and no id from outside the trip.
+      var sel = _chosenNow();
+      Object.keys(sel || {}).forEach(function (mid) {
+        if (id) return;
+        var meal = _mealById(mid);
+        if (meal && _mealName(meal) === label) id = mid;
+      });
+      if (id) {
+        var cur = Math.max(0, Math.round(Number(sel[id]) || 0));
+        var next = Math.max(0, cur + step);
+        if (next === cur) return false;
+        try { M.setSelectionCount(_tripKey(), id, next); } catch (_) { return false; }
+        // Zero servings means the meal left the plan: its row goes with it, or the
+        // checklist would keep a row the planner no longer asks for.
+        if (next > 0) {
+          _syncPackWeight(id);
+        } else {
+          var gone = _mealById(id);
+          if (gone) _removeFromPack(gone, { silent: true });
+        }
+        return true;
+      }
     }
-    return true;
+    // ── A DERIVED row that states a COUNT (Electrolyte Tabs x2) ─────────────
+    // The checklist row's stepper is the same press this card's own −/+ makes,
+    // and the amount has one owner: `_packAdjust` through `_applyAdjustStep`,
+    // which also renames the checklist row so the two surfaces cannot disagree
+    // (user report: "I added a few electrolites but it doesn't show the
+    // gp-qty-step" — the row had no stepper at all, so the only way to change
+    // the count was to leave the checklist).
+    var derivedRow = _derivedRowByName(label);
+    if (derivedRow) {
+      var dKey = _adjustKeyForRow(derivedRow);
+      if (dKey && _applyAdjustStep(dKey, step)) { refresh(); return true; }
+    }
+    return false;
   }
 
   function mount(slotEl, props) {
@@ -10045,52 +10121,9 @@ function _packOpenHtml() {
       if (adjBtn) {
         var adjKey = adjBtn.getAttribute('data-hnp-adj');
         var adjDir = Number(adjBtn.getAttribute('data-hnp-adj-dir')) || 0;
-        if (adjKey && _adjustValueFor(adjKey) >= 0 && adjDir) {
-          var adjStep = _ADJUST_STEPS[adjKey] || 1;
-          var adjStart = _adjustValueFor(adjKey);
-          // Quantised to the precision the ROW NAME states (1 decimal for litres,
-          // 2 for kilograms, whole tabs), so the figure on screen, the row's name
-          // and the grams the pack receives are one number — a 0.25 L step that
-          // named "1.3L" but weighed 1250 g would be three answers to one question.
-          var adjLitres = (adjKey === 'water' || adjKey === 'petWater');
-          var adjScale = adjKey === 'tabs' ? 1 : (adjLitres ? 10 : 100);
-          var adjNext = Math.round(Math.round((adjStart + adjDir * adjStep) * 100) / 100 * adjScale) / adjScale;
-          var adjMin = adjKey === 'tabs' ? 1 : (adjLitres ? 0.1 : 0.01);
-          _packAdjust[adjKey] = Math.max(adjMin, adjNext);
-          // The checklist is ALWAYS in step, so a stepper press has to reach the
-          // pack too: a figure that only repainted would be renamed back by the
-          // next reconcile, which is the stepper not working and saying it did
-          // (user request: "even pack sync AUTO allow the user to increase or
-          // decrease"). `syncPlanRows` reconciles by base, so the row the pack
-          // already carries is RENAMED at the chosen amount rather than joined
-          // by a second one.
-          if (_packAvailable()) {
-            try {
-              var adjBridge = _packBridge();
-              var adjRows = _adjustedDerivedRows() || [];
-              if (adjBridge && typeof adjBridge.syncPlanRows === 'function' && adjRows.length) {
-                adjBridge.syncPlanRows(adjRows.map(function (r) {
-                  return {
-                    name: r && r.name,
-                    // The BASE label travels with the name — `syncPlanRows`
-                    // reconciles by base ("Water Carry", whatever the amount),
-                    // so a payload that carried only the amount was skipped row
-                    // by row and answered `{ changed: false }`: the stepper
-                    // moved the figure and the pack never heard about it (user
-                    // report: "if pack sync auto and I change the amount of
-                    // water … I shouldn't need to manually click on add to
-                    // pack"). `item` is the engine's own base, verbatim.
-                    item: r && r.item,
-                    weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
-                    category: r && r.category,
-                    sub: r && r.sub,
-                  };
-                }));
-              }
-            } catch (_) { /* the pack owns the write */ }
-          }
-          refresh();
-        }
+        // ONE step implementation, shared with the checklist row's own stepper
+        // (see `_applyAdjustStep`): the amount has two homes and they must agree.
+        if (_applyAdjustStep(adjKey, adjDir)) refresh();
         return;
       }
       // The carry advisory's ONE control: open the route card, which OWNS

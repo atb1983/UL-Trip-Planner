@@ -15112,6 +15112,30 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'Electrolyte Tabs row renders in the checklist');
 
+    // A COUNT-shaped derived row carries the same stepper a plan meal does
+    // (user report: "I added a few electrolites but it doesn't show the
+    // gp-qty-step"). The amount stays the planner's — the press is announced and
+    // the panel writes it — but the CONTROL belongs on the row, or the only way
+    // to change the count is to leave the list.
+    const rowSlice = (marker) => {
+      const i = html.indexOf(marker);
+      if (i === -1) return '';
+      const end = html.indexOf('<div class="gp-item', i);
+      return html.slice(Math.max(0, i - 240), end === -1 ? i + 1800 : end);
+    };
+    const tabsRow = rowSlice('data-gp-item="Electrolyte Tabs x2"');
+    t.assert(tabsRow.indexOf('gp-qty-step') !== -1
+      && tabsRow.indexOf('data-gp-plan-inc="Electrolyte Tabs x2"') !== -1
+      && tabsRow.indexOf('data-gp-plan-dec="Electrolyte Tabs x2"') !== -1,
+      'the tabs row carries the count stepper (×2, − and +)');
+    // …and an AMOUNT-shaped row states no count, so it offers no stepper — and
+    // its weight cell no longer promises step buttons it does not have.
+    const waterRowSlice = rowSlice('data-gp-item="Water Carry 1.0L"');
+    t.assert(waterRowSlice.indexOf('gp-qty-step') === -1 && waterRowSlice.indexOf('data-gp-plan-inc') === -1,
+      'Water Carry keeps no stepper — its amount is a volume, not a count');
+    t.assert(waterRowSlice.indexOf('change the amount in the meal planner') !== -1,
+      'and its weight cell points at the planner instead of promising step buttons');
+
     // Bucketed under the Cook & Hydration group (the service's category).
     // The group marker is HTML-escaped (&amp;) in the rendered attribute.
     const cookGroup = groupHtml(html, 'Cook &amp; Hydration');

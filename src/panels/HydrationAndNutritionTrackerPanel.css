@@ -1146,10 +1146,24 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    sticky footer is the one thing worse than no bar at all. */
 .hnp-gear-foot{position:sticky;bottom:0;z-index:4;display:flex;flex-direction:column;margin-top:auto;border-radius:14px;border:1px solid rgba(56,189,248,.24);background:linear-gradient(180deg,rgba(15,23,42,.97),rgba(9,13,22,.99));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -12px 26px rgba(0,0,0,.36);overflow:hidden}
 .hnp-gf-line{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 12px}
-/* ONE row (user request): where the trip stands, the bar that measures it, the
-   contextual bulk pair where a tab has one, the door and the close-out. It
-   WRAPS rather than growing a second line, so the strip is always one band and
-   there is no divider to fall in the wrong place at a narrow width. */
+/* TWO rows, two JOBS (user request: "improve the ui ux and separation of this").
+   The MEASURE row answers "how much of the day do we have" and holds nothing
+   else; the ACTS row holds every control, under a hairline. They used to share
+   one wrapping line, so a wrapped button could land between two meters and the
+   strip read as one dense sentence.
+
+   The measure row keeps the bottom padding small: the hairline above the action
+   row is the separation, and padding on both sides of it would read as a gap
+   rather than a rule. */
+.hnp-gf-line--measure{flex-wrap:wrap;gap:7px;row-gap:7px;padding:10px 12px 6px}
+.hnp-gf-line--acts{flex-wrap:wrap;gap:8px;padding:8px 12px 10px;border-top:1px solid rgba(255,255,255,.07)}
+/* A control that OPENS something else is not the close-out: it keeps the quiet
+   weight (transparent fill, hairline border) so the one green button on the row
+   is unmistakably the forward action. */
+.hnp-gf-line--acts .hnp-pack-open{background:transparent;border-color:rgba(148,163,184,.32);color:var(--text-secondary,#94a3b8)}
+.hnp-gf-line--acts .hnp-pack-open:hover{border-color:rgba(56,189,248,.5);color:var(--text-primary,#f8fafc)}
+/* Legacy single-line row, kept for the paint paths that still emit it (a host
+   with no coverage falls back to an actions-only row). */
 .hnp-gf-line--single{flex-wrap:wrap;gap:7px;row-gap:7px}
 /* The day's coverage, inside the strip: the calorie bar leads and the water bar
    follows it, each with its own meta line. It takes the full row so the two

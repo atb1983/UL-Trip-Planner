@@ -303,6 +303,22 @@ function _planRowQty(g) {
   return 0;
 }
 
+/**
+ * The COUNT a derived row states in its own name (`Electrolyte Tabs x2`), or 0.
+ *
+ * A derived row's amount IS its name — the planner rewrites both together — so
+ * the count is readable without a second field, and the rows that state a
+ * MEASURE rather than a count (Water Carry 1.0L, Pet Food 0.13kg) answer 0: a
+ * litre is not a serving, and a stepper labelled "one more" over it would be a
+ * control with no honest step.
+ */
+function _derivedRowQty(g) {
+  if (!g || !g._derivedHydration) return 0;
+  var m = /\s+x\s*(\d+)\s*$/i.exec(String(g._name || g.name || g.item || ''));
+  var n = m ? Math.round(Number(m[1]) || 0) : 0;
+  return n > 0 ? n : 0;
+}
+
 function _planRowsEditableElsewhere() {
   try {
     if (typeof window === 'undefined') return false;
@@ -1849,14 +1865,22 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // request: "I was expecting to see Trail mix & jerky x 2"). The count
         // rides beside the name, where the other facts about the row live.
         var planQty = planOwned ? _planRowQty(g) : 0;
+        // A COUNT-shaped derived row states its number in its own name, and it
+        // gets the same stepper: the plan owns the amount either way, so the
+        // press is the same announcement and lands in the planner's own −/+
+        // (user report: "I added a few electrolites but it doesn't show the
+        // gp-qty-step" — a weight cell whose tooltip promised step buttons, on
+        // the one row family that rendered none). The amount-shaped rows (Water
+        // Carry, the animals' rows) stay stepper-less, which is why the weight
+        // cell below also stops promising a control they do not have.
+        var derivedQty = planOwned ? _derivedRowQty(g) : 0;
+        if (planQty < derivedQty) planQty = derivedQty;
         // A plan MEAL's servings are the planner's, but the checklist is where the
         // bag is actually being packed — so this row carries the STEPPER that
         // changes them, and the plan writes the new count, its weight and this
         // chip together (user request: "let the me-size stepper on the checklist
-        // row change a plan row's servings"). A DERIVED row (Water Carry, Tabs,
-        // the animals' rows) states its amount in its own name and is adjusted on
-        // the planner's card, so it keeps the plain chip.
-        var planSteppers = planOwned && !g._derivedHydration && planQty > 0;
+        // row change a plan row's servings").
+        var planSteppers = planOwned && planQty > 0;
         var planQtyTip = _tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty));
         var planQtyAria = _tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty));
         var planQtyChip = '<span class="gp-qty" title="' + _esc(planQtyTip) + '" aria-label="' + _esc(planQtyAria) + '">&times;&nbsp;' + planQty + '</span>';
@@ -2001,7 +2025,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           // silently discarding the edit. The cell states the plan's number; the
           // −/+ steppers beside the row are where the user changes it.
           (g._derivedHydration
-            ? '<span class="gp-weight gp-weight--plan" title="' + _esc(_tt('widget.gearpack.planWeightTip', 'Set by your Hydration & Nutrition plan — use the step buttons on the row to change it')) + '">' + wtStr + '</span>'
+            ? '<span class="gp-weight gp-weight--plan" title="' + _esc(planSteppers
+              // Only a row that HAS the step buttons may say so; the amount-shaped
+              // rows point at the one place that can change them.
+              ? _tt('widget.gearpack.planWeightTip', 'Set by your Hydration & Nutrition plan — use the step buttons on the row to change it')
+              : _tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
             : '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>') +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
