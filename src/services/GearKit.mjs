@@ -3386,8 +3386,15 @@ var SUGGEST = {
     { name: 'Sunglasses (Eye Protection)', icon: '🕶️', layer: 'eyewear', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
   ],
   'Other': [
-    { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] },
-    { name: 'Pack Liner',       icon: '🧳', layer: 'Other', wt: '60 g', temp: ['any'], act: ['any'] }
+    { name: 'Multi-tool',       icon: '🧰', layer: 'Other', wt: '110 g', temp: ['any'], act: ['any'] }
+    // A second 'Pack Liner' row used to sit here, UNCONDITIONALLY. The liner's
+    // real role is Essentials' `Waterproof Pack Liner` (its own `liner` layer,
+    // gated on heavy precipitation), and the classifier files the generic name
+    // under that same role too — so any trip advised BOTH: two liner rows for
+    // one job, one of them offered in dry weather it was never needed for
+    // (user report: "remove as we already have"). One role, one row: the row
+    // here would be the second liner, and the engine has no second liner to
+    // ask for.
   ]
 };
 

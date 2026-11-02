@@ -343,11 +343,19 @@ class SimpleTester {
     // every kit-layer entry the catalog answers with, and the strategy picks
     // ONE per layer (maxPerLayer: 1). A second chip on that layer is in the
     // plan by name and still wrong.
-    const other = kitProjectionFor(GK, plan, 'Other');
-    const otherNames = plan.categories['Other'].suggestions.map((s) => s.name);
-    t.assert(otherNames.indexOf('Multi-tool') !== -1,
-      'the plan really does name both entries on that layer (got: ' + otherNames.join(', ') + ')');
-    t.assert(other.has('Pack Liner\u0000Other') && !other.has('Multi-tool\u0000Other'),
+    //
+    // The live case is the SHELTER FLOOR, and it is the only one left: the two
+    // floor rows share `ground`, both are offered, and the policy admits one.
+    // It used to be the Other category, whose second row was a bare 'Pack
+    // Liner' duplicating Essentials' gated `Waterproof Pack Liner` — the same
+    // role offered twice, removed from the catalog at the user's request ("remove
+    // as we already have"), which left that layer with one row and this fixture
+    // with no "other" to name.
+    const pickedFloor = (floor[0] || '').split('\u0000')[0];
+    const otherFloor = pickedFloor === 'Groundsheet' ? 'Tent Footprint' : 'Groundsheet';
+    t.assert(!!pickedFloor && shelter.has(pickedFloor + '\u0000ground'),
+      'precondition: the projection names the floor it picked (' + pickedFloor + ')');
+    t.assert(!shelter.has(otherFloor + '\u0000ground'),
       'the projection picks ONE of them, so a chip for the other drifts where a name-only gate would pass');
 
     const dayPlan = GK.strategyPlan('recommended', {
