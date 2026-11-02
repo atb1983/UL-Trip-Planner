@@ -1151,6 +1151,11 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    WRAPS rather than growing a second line, so the strip is always one band and
    there is no divider to fall in the wrong place at a narrow width. */
 .hnp-gf-line--single{flex-wrap:wrap;gap:7px;row-gap:7px}
+/* The day's coverage, inside the strip: the calorie bar leads and the water bar
+   follows it, each with its own meta line. It takes the full row so the two
+   bars are as wide as the strip (user request: move the coverage block into
+   hnp-gear-foot in place of the pack sentence and its track). */
+.hnp-gf-cov{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;gap:4px}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}

@@ -55,7 +55,12 @@
 
 export const MEAL_SLOTS = Object.freeze(['breakfast', 'trail', 'dinner']);
 
-export const MEAL_KINDS = Object.freeze(['cold', 'hot']);
+// `cold` = cold SOAK (it needs water and time, not heat), `hot` = it needs a
+// stove, `nocook` = it needs neither — trail mix, jerky, cheese and crackers are
+// eaten as they are packed (user request: "there are some meals that don't need
+// to be cooked at all neither cold nor hot … we need to update our
+// recommendation meals to reflect that and the filters").
+export const MEAL_KINDS = Object.freeze(['cold', 'hot', 'nocook']);
 
 /**
  * The bundled library. Ordered within each slot cold-first, so a render that
@@ -434,6 +439,51 @@ export const BUNDLED_MEALS = Object.freeze([
       desc: 'La cena fría más contundente: los fideos de arroz se ablandan sin calor y los aliños aguantan en la mochila.',
       ingredients: ['80 g de fideos de arroz', '1 cda de aceite de sésamo', '1 cda de salsa de soja', '10 g de setas secas', '1 cdta de azúcar', '300 ml de agua'],
       steps: ['Cubre los fideos y las setas con agua fría; 20 minutos.', 'Escurre y guarda un chorrito del agua.', 'Mezcla con aceite, soja y azúcar; come en frío.'],
+    },
+  },
+  // ── No-cook (neither a stove nor a soak: open and eat) ────────────────
+  {
+    id: 't_mix_jerky',
+    slot: 'trail',
+    kind: 'nocook',
+    kcal: 430,
+    grams: 140,
+    temps: [],
+    icon: '🥜',
+    tags: ['quick-energy', 'one-hand'],
+    en: {
+      name: 'Trail mix & jerky',
+      desc: 'The one that needs nothing at all: no stove, no soak, no water — open the bag and walk.',
+      ingredients: ['80 g nuts and raisins', '50 g beef or soy jerky', '10 g chocolate'],
+      steps: ['Portion the mix into a zip bag before you leave.', 'Add the jerky separately so it stays dry.', 'Eat on the move; keep the bag sealed after.'],
+    },
+    es: {
+      name: 'Mezcla de frutos secos y cecina',
+      desc: 'La que no necesita nada: ni hornillo, ni remojo, ni agua; abre la bolsa y camina.',
+      ingredients: ['80 g de frutos secos y pasas', '50 g de cecina de ternera o de soja', '10 g de chocolate'],
+      steps: ['Reparte la mezcla en una bolsa zip antes de salir.', 'Lleva la cecina aparte para que no se humedezca.', 'Come andando y cierra la bolsa después.'],
+    },
+  },
+  {
+    id: 't_cheese_crackers',
+    slot: 'trail',
+    kind: 'nocook',
+    kcal: 380,
+    grams: 150,
+    temps: ['lt0', 'range0_2', 'range2_5'],
+    icon: '🧀',
+    tags: ['one-hand'],
+    en: {
+      name: 'Cheese, crackers & olives',
+      desc: 'A cold plate that keeps in a pack: hard cheese, oat crackers and a small tin of olives.',
+      ingredients: ['70 g hard cheese', '60 g oat crackers', '1 small tin of olives'],
+      steps: ['Cut the cheese at home and wrap it in paper.', 'Pack the crackers flat so they do not crumble.', 'Assemble when you stop; the tin is the plate.'],
+    },
+    es: {
+      name: 'Queso, galletas y aceitunas',
+      desc: 'Un plato frío que aguanta en la mochila: queso curado, galletas de avena y una lata pequeña de aceitunas.',
+      ingredients: ['70 g de queso curado', '60 g de galletas de avena', '1 lata pequeña de aceitunas'],
+      steps: ['Corta el queso en casa y envuélvelo en papel.', 'Lleva las galletas planas para que no se rompan.', 'Monta el plato al parar; la lata hace de plato.'],
     },
   },
 ]);

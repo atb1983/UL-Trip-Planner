@@ -13350,8 +13350,13 @@ async function runTests() {
     t.assert(planList['Water Carry 3.1L'] === false && planList['Water Carry 2.8L'] === undefined,
       'an unticked row is RENAMED to the amount the user chose, never joined by a second row (got '
         + JSON.stringify(Object.keys(planList)) + ')');
-    t.assert(planList['Food Rations 0.76kg'] === true && planList['Food Rations 0.5kg'] === undefined,
-      'a row the user TICKED keeps both its tick and its amount \u2014 that decision is theirs');
+    // A PLAN row is read-only in the checklist: its amount is the planner's to
+    // state, so the row is renamed and the tick is kept — a packed
+    // "Electrolyte Tabs x1" becomes "x2" rather than joining a second row (user
+    // report: "I added 2 tabs … you updated the weight but not the x1").
+    t.assert(planList['Food Rations 0.5kg'] === true && planList['Food Rations 0.76kg'] === undefined,
+      'a row the user TICKED is renamed to the plan\u2019s amount and keeps its tick (got '
+        + JSON.stringify(Object.keys(planList)) + ')');
     t.assert(planList['Pet Water 0.6L'] === false,
       'and a row the plan asks for that the checklist lacks lands unpacked');
     t.assert(planList['Pet Food 0.13kg'] === undefined,
@@ -13360,7 +13365,7 @@ async function runTests() {
     const planGhosts = JSON.parse(sbPlan.storage['td_gear_packed_missing'] || '{}');
     t.assert(planGhosts['Water Carry 3.1L'] && planGhosts['Water Carry 3.1L'].wt === 3100,
       'the renamed row weighs the new amount (got ' + JSON.stringify(planGhosts) + ')');
-    t.assert(counts && counts.changed === true && counts.renamed === 1 && counts.added === 1 && counts.removed === 1,
+    t.assert(counts && counts.changed === true && counts.renamed === 2 && counts.added === 1 && counts.removed === 1,
       'and the answer states what it did (got ' + JSON.stringify(counts) + ')');
   });
 
