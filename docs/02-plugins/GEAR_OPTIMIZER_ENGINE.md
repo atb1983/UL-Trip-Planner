@@ -350,9 +350,13 @@ read that ONE function, so the matrix header and the checklist row caption canno
 drift.
 
 A groundsheet and a footprint are **one role** (`ground`) — `layerFor` folds a
-footprint into `ground`, and `Tent Footprint` / `Groundsheet` are candidates for
-it exactly as tent/tarp/bivy are for the shelter body. The layer key is derived at
-render time and never persisted.
+footprint into `ground` BY NAME, and the catalogue publishes ONE row for it
+(`Groundsheet`). The `Tent Footprint` row was removed: two plain rows for one job
+let a surface advise the same need twice (the same shape as the retired
+`Pack Liner`), and the taxonomy had already declared them one job when it retired
+the `Footprint` subcategory — saved values migrate to `Groundsheet`, so an owned
+footprint still files and renders. The layer key is derived at render time and
+never persisted.
 
 **The Essentials phone sub is `Mobile`.** The sub for the engine's `phone` role
 is named `Mobile` (user request: "add a mobile sub category") — one sub, one

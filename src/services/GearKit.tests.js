@@ -1963,14 +1963,19 @@ function run() {
       assert.equal(k.layerFor({ name, subcategory: sub, category: 'Shelter' }, 'Shelter'), 'ground',
         `"${name}" answers the one ground role`);
     }
-    // And the catalogue: BOTH products serve that role, so either may be named
-    // \u2014 what must not happen is a suggestion that claims the retired key.
+    // And the catalogue: ONE row serves that role. It used to ship both, which
+    // made a plain, unconditionally-offered pair for one job — the same shape as
+    // the Pack Liner duplicate (user request: "remove as we already have"). The
+    // layer still accepts a footprint BY NAME (the cases above), so owning one
+    // is unaffected; what no longer exists is a second catalog row to advise.
     const shelterSug = k.SUGGEST['Shelter'] || [];
     const groundSugs = shelterSug.filter((s) => s.layer === 'ground').map((s) => s.name).sort();
     // JSON-compared, not `deepStrictEqual`: the catalogue is parsed inside the
     // `vm` sandbox, so its arrays carry the SANDBOX's Array.prototype.
-    assert.equal(JSON.stringify(groundSugs), JSON.stringify(['Groundsheet', 'Tent Footprint']),
-      'both ground products are catalogue entries for the one role');
+    assert.equal(JSON.stringify(groundSugs), JSON.stringify(['Groundsheet']),
+      'one catalogue row answers the ground role (the Tent Footprint duplicate is gone)');
+    assert.equal(shelterSug.filter((s) => s.name === 'Tent Footprint').length, 0,
+      'and no second floor row is offered for the same job');
     for (const s of shelterSug) {
       assert.notEqual(s.layer, 'foot', `${s.name} does not claim the retired foot role`);
     }

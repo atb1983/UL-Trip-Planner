@@ -3288,8 +3288,17 @@ var SUGGEST = {
     { name: 'General Tent', icon: '⛺', layer: 'tent', wt: '1500 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18'], act: ['any'] },
     { name: 'Flat Tarp',        icon: '🎪', layer: 'tarp', wt: '280 g', temp: ['range15_18'], act: ['any'] },
     { name: 'Bivy Sack',        icon: '🛏️', layer: 'bivy', wt: '310 g', temp: ['gt18'], act: ['any'] },
+    // ONE floor row. A footprint and a groundsheet are the same job — the
+    // taxonomy retired the `Footprint` SUBCATEGORY for exactly that reason, and
+    // `layerFor` still reads the words ('footprint' → `ground`), so a user's own
+    // "Tent Footprint" keeps filing and rendering under this layer. What could
+    // not stay is a second CATALOGUE row: both were plain, both were offered at
+    // every band and activity, and a role may only be answered once — the
+    // per-layer cap enforces that in the projection, and the pack's advice now
+    // dedupes by role, but two names for one floor is still a catalogue that can
+    // advise the same job twice (user report on this class: "remove as we
+    // already have"). The lighter of the two is the survivor.
     { name: 'Groundsheet',      icon: '📐', layer: 'ground', wt: '120 g', temp: ['any'], act: ['any'] },
-    { name: 'Tent Footprint',   icon: '📐', layer: 'ground', wt: '150 g', temp: ['any'], act: ['any'] },
     { name: 'Titanium Stakes',  icon: '📌', layer: 'stakes', wt: '60 g', temp: ['any'], act: ['any'] }
   ],
   'Backpack': [

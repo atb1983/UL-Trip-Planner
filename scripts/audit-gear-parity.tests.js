@@ -323,9 +323,16 @@ class SimpleTester {
     t.assert(/^(Groundsheet|Tent Footprint)/.test(floor[0] || ''),
       '…with a real floor item, which no REQUIRED layer could have supplied: ' + (floor[0] || 'nothing'));
     const offered = (plan.categories.Shelter.suggestions || []).map((s) => s.name);
-    t.assert(offered.indexOf('Groundsheet') !== -1 && offered.indexOf('Tent Footprint') !== -1,
-      'and BOTH floor rows are offered, so neither is an unreachable catalog row (offered: '
+    // ONE floor row now. `Tent Footprint` was removed: two plain rows for one
+    // job (the taxonomy had already retired the `Footprint` SUBCATEGORY for the
+    // same reason, and a user's own "Tent Footprint" still classifies to
+    // `ground` by name). What this half still pins is that the surviving row is
+    // really offered — a catalog entry nothing projects is dead weight.
+    t.assert(offered.indexOf('Groundsheet') !== -1,
+      'and the single floor row is offered, so it is not an unreachable catalog row (offered: '
         + offered.join(', ') + ')');
+    t.assert(offered.indexOf('Tent Footprint') === -1,
+      'a second floor row is no longer offered for the same job (the removed duplicate)');
     t.assert(!shelter.has('Groundsheet\u0000tent'),
       'a kit chip that lies about its layer is refused even though the name is in the plan');
 
@@ -357,6 +364,29 @@ class SimpleTester {
       'precondition: the projection names the floor it picked (' + pickedFloor + ')');
     t.assert(!shelter.has(otherFloor + '\u0000ground'),
       'the projection picks ONE of them, so a chip for the other drifts where a name-only gate would pass');
+
+    // …and the LIVE one-per-layer fixture moved with the row. The shelter floor
+    // no longer has a second name to test against, so the invariant lives on the
+    // case the catalogue still ships two candidates for: the SLEEPING ENVELOPE
+    // (the flagged down bag beside the budget synthetic one). Both are offered at
+    // a cold band, `maxPerLayer: 1` admits one, and the projection names it — so
+    // a chip for the other is exactly the drift a name-only gate cannot see.
+    const coldPlan = GK.strategyPlan('recommended', {
+      tempKey: 'range0_2', activity: 'hiking', shape: 'overnight', weather: 'clear',
+    });
+    const bags = kitProjectionFor(GK, coldPlan, 'Sleep');
+    const bagPicks = Array.from(bags).filter((k) => k.split('\u0000')[1] === 'bag');
+    const pickedBag = (bagPicks[0] || '').split('\u0000')[0];
+    const offeredBags = (coldPlan.categories.Sleep.suggestions || [])
+      .filter((s) => s.layer === 'bag').map((s) => s.name);
+    const otherBag = offeredBags.filter((n) => n !== pickedBag)[0];
+    t.assert(!!pickedBag && bags.has(pickedBag + '\u0000bag'),
+      'precondition: the projection names the bag it picked (' + pickedBag + ')');
+    t.assert(bagPicks.length === 1 && !!otherBag,
+      'two bag candidates are offered and the projection picks ONE (offered: '
+        + offeredBags.join(', ') + '; picked: ' + pickedBag + ')');
+    t.assert(!bags.has(otherBag + '\u0000bag'),
+      'so a chip for the other bag drifts where a name-only gate would pass');
 
     const dayPlan = GK.strategyPlan('recommended', {
       tempKey: 'range8_12', activity: 'hiking', shape: 'day', weather: 'clear',
