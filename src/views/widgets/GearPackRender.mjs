@@ -490,9 +490,18 @@ function _tierWord(which) {
         // fact to state (user report: "some of the emojis are missing" beside
         // `Water Filter ()`).
         var subCap = _subCaption(row.item);
+        // HOW MANY of it the plan picked, stated here too: the summary is the
+        // list the PDF prints and the reader checks off, so a row of two
+        // servings that reads exactly like one is a list that hides half the
+        // food (user request: "show the × n count in the pack summary and the
+        // exported trip PDF too"). Same resolver as the checklist row.
+        var rowQty = _isPlanOwnedRow(row.item) ? _planRowQty(row.item) : 0;
+        var rowQtyHtml = rowQty > 1
+          ? ' <span style="display:inline-flex;align-items:center;margin-left:4px;padding:0 5px;border-radius:6px;background:rgba(148,163,184,0.16);color:var(--text-secondary,#94a3b8);font:800 10px/1.7 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;" aria-label="' + _esc(_tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(rowQty))) + '">&times;&nbsp;' + rowQty + '</span>'
+          : '';
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat, row.name) + '</span>' +
-          '<div><span class="summary-item-name">' + _esc(row.name) + '</span> ' +
+          '<div><span class="summary-item-name">' + _esc(row.name) + '</span> ' + rowQtyHtml +
           (subCap ? '<span class="summary-item-meta">(' + _esc(subCap) + ')</span>' : '') + rowBadges.html + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
@@ -612,7 +621,9 @@ function _tierWord(which) {
       lines.push('');
       lines.push('[' + _catLabel(cats[c]).toUpperCase() + ']');
       for (var r = 0; r < list.length; r++) {
-        lines.push('[x] ' + list[r].name + ' (' + _roleLabel(list[r].role) + ', ' + _fmtWt(list[r].wt) + ')');
+        var _q = _isPlanOwnedRow(list[r].item) ? _planRowQty(list[r].item) : 0;
+        lines.push('[x] ' + list[r].name + (_q > 1 ? ' x' + _q : '') +
+          ' (' + _roleLabel(list[r].role) + ', ' + _fmtWt(list[r].wt) + ')');
       }
     }
     var total = (m.packedWt || 0) + (m.wornWt || 0) + (m.consWt || 0);
@@ -1838,8 +1849,25 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // request: "I was expecting to see Trail mix & jerky x 2"). The count
         // rides beside the name, where the other facts about the row live.
         var planQty = planOwned ? _planRowQty(g) : 0;
-        var planQtyHtml = planQty > 1
-          ? '<span class="gp-qty" title="' + _esc(_tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty))) + '" aria-label="' + _esc(_tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty))) + '">&times;&nbsp;' + planQty + '</span>'
+        // A plan MEAL's servings are the planner's, but the checklist is where the
+        // bag is actually being packed — so this row carries the STEPPER that
+        // changes them, and the plan writes the new count, its weight and this
+        // chip together (user request: "let the me-size stepper on the checklist
+        // row change a plan row's servings"). A DERIVED row (Water Carry, Tabs,
+        // the animals' rows) states its amount in its own name and is adjusted on
+        // the planner's card, so it keeps the plain chip.
+        var planSteppers = planOwned && !g._derivedHydration && planQty > 0;
+        var planQtyTip = _tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty));
+        var planQtyAria = _tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty));
+        var planQtyChip = '<span class="gp-qty" title="' + _esc(planQtyTip) + '" aria-label="' + _esc(planQtyAria) + '">&times;&nbsp;' + planQty + '</span>';
+        var planQtyHtml = planQty > 0
+          ? (planSteppers
+            ? '<span class="gp-qty-step">'
+              + '<button type="button" class="gp-qty-btn" data-gp-plan-dec="' + _esc(g._name) + '" aria-label="' + _esc(_tt('widget.gearpack.qtyDecAria', 'One serving less')) + '" title="' + _esc(_tt('widget.gearpack.qtyDecAria', 'One serving less')) + '">\u2212</button>'
+              + planQtyChip
+              + '<button type="button" class="gp-qty-btn" data-gp-plan-inc="' + _esc(g._name) + '" aria-label="' + _esc(_tt('widget.gearpack.qtyIncAria', 'One serving more')) + '" title="' + _esc(_tt('widget.gearpack.qtyIncAria', 'One serving more')) + '">+</button>'
+              + '</span>'
+            : planQtyChip)
           : '';
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml() + (autoSynced ? _syncBadgeHtml() : '');

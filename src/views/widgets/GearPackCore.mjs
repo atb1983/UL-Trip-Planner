@@ -2242,7 +2242,11 @@ function _ghostRow(name, entry) {
     var n = _normGearName(name);
     if (!n) return 0;
     var qtys = _readPlanRowQtys();
-    return Number(qtys[n]) > 1 ? Math.round(qtys[n]) : 0;
+    if (Number(qtys[n]) > 1) return Math.round(qtys[n]);
+    // A plan row with no recorded count IS one serving — that is what its weight
+    // already states, and it is the base its stepper moves up from. A row no
+    // plan wrote answers 0: there is no amount to state or change.
+    return _getPlanRows().indexOf(n) !== -1 ? 1 : 0;
   }
 
   /** Forget it again — the row left the checklist, or the trip did. */

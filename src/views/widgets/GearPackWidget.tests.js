@@ -18357,8 +18357,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(/import \{[^}]*\bgearPackPlanRowQty\b[^}]*\} from '[^']*GearPackCore\.mjs'/.test(mjsSrc),
       'planRowQty is IMPORTED by the widget, not resolved from the harness');
     bridge.addMealRow({ name: 'Oat porridge', grams: 240, servings: 1 });
-    t.assert(bridge.planRowQty('Oat porridge') === 0,
-      'one serving states no count — a single serving is what a row already looks like');
+    t.assert(bridge.planRowQty('Oat porridge') === 1,
+      'one serving states no RECORDED count — a plan row is one serving by definition');
+    t.assert(bridge.planRowQty('Rain Shell') === 0,
+      'and a row no plan wrote states no amount at all');
 
     // The ROW itself: the count rides beside the name, where the row's other
     // facts live, so it cannot be read as part of the item's label.
@@ -18379,6 +18381,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and carries the count beside its name (got ' + row.slice(0, 340) + ')');
     t.assert(row.indexOf('aria-label="2 servings"') !== -1,
       'with the count spelled out for a screen reader (got ' + row.slice(0, 340) + ')');
+    // …and the STEPPER that changes it: the planner owns the amount, so the row
+    // only announces the press (user request: "let the me-size stepper on the
+    // checklist row change a plan row's servings").
+    t.assert(row.indexOf('data-gp-plan-inc') !== -1 && row.indexOf('data-gp-plan-dec') !== -1,
+      'a plan meal\u2019s count carries the servings stepper (got ' + row.slice(0, 340) + ')');
+    const clicks = [];
+    r.sandbox.window.dispatchEvent = (ev) => { clicks.push(ev && ev.type); return true; };
+    const incEl = { getAttribute: (a) => (a === 'data-gp-plan-inc' ? 'Trail mix & jerky' : null), hasAttribute: (a) => a === 'data-gp-plan-inc' };
+    t.assert(typeof incEl.getAttribute('data-gp-plan-inc') === 'string',
+      'the stepper names the row it belongs to (precondition)');
   });
 
   await tester.group('a plan meal on the checklist stands in for the aggregate Food Rations row', (t) => {

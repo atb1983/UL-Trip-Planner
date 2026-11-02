@@ -425,6 +425,27 @@
     return items.length ? '<div class="weather-card"><div class="weather-grid">' + items.join('') + '</div></div>' : '';
   }
 
+  /**
+   * The servings a plan row stands for, as a document tag (\u00d7 2), or ''.
+   *
+   * Asked from the PACK's bridge — this module imports no pack module, and the
+   * count lives on the plan row's authorship record, which only the pack owns
+   * (GearPackCore's `gearPackPlanRowQty`, read through
+   * `gearPackChecklistProgress.planRowQty`). A report is not a place to re-derive
+   * the plan: it states the count the checklist states, or nothing.
+   */
+  function _planQtyTag(it) {
+    try {
+      if (typeof window === 'undefined' || !window.gearPackChecklistProgress) return '';
+      var fn = window.gearPackChecklistProgress.planRowQty;
+      if (typeof fn !== 'function') return '';
+      var nm = it && (it.name || (it.item && it.item.name));
+      var n = Math.round(Number(fn(nm)) || 0);
+      if (!(n > 1)) return '';
+      return ' <span class="gear-tag qty">\u00d7 ' + n + '</span>';
+    } catch (_) { return ''; }
+  }
+
   function _renderGear(items) {
     if (!items || items.length === 0) return '';
     var grouped = {};
@@ -441,7 +462,10 @@
         var worn = it.isWorn ? ' <span class="gear-tag worn">worn</span>' : '';
         var consumable = it.isConsumable ? ' <span class="gear-tag cons">cons</span>' : '';
         var wt = _fmtGearWeight(it.weight);
-        return '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + worn + consumable +
+        // A meal the plan picked twice is ONE row weighing two servings, so the
+        // report says the count beside the name (user request: "show the × n
+        // count in the pack summary and the exported trip PDF too").
+        return '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + _planQtyTag(it) + worn + consumable +
           '</td><td class="gear-wt">' + _esc(wt) + '</td></tr>';
       }).join('');
       return '<tr class="cat"><td colspan="2">' + _gearCatIcon(cat) + ' ' + _esc(cat) + '</td></tr>' + catRows;
@@ -613,6 +637,7 @@
       '.gear-tag { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; background: #dbeafe; color: #1d4ed8; border-radius: 4px; padding: 1px 5px; margin-left: 5px; vertical-align: middle; }',
       '.gear-tag.worn { background: #fef3c7; color: #92400e; }',
       '.gear-tag.cons { background: #ede9fe; color: #6d28d9; }',
+      '.gear-tag.qty { background: #e2e8f0; color: #334155; font-variant-numeric: tabular-nums; }',
       '.gear-total { display: flex; justify-content: space-between; padding: 10px 12px; background: #f8fafc; border-top: 2px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #475569; }',
 
       /* ── Narrative / journal ── */
@@ -982,6 +1007,8 @@
         if (it.isWorn) tags += ' <span class="gear-tag worn">worn</span>';
         if (it.isConsumable) tags += ' <span class="gear-tag cons">cons</span>';
         if (it.isPacked === false) tags += ' <span class="gear-tag">not packed</span>';
+        // …and how many servings this row stands for, when a plan stated it.
+        tags += _planQtyTag(it);
         if (deadNames[String(it.name || (it.item && it.item.name) || '')]) tags += ' <span class="gear-tag dead">\u2696\uFE0F not used</span>';
         rows += '<tr><td class="gear-cell">' + _esc(it.name || (it.item && it.item.name) || 'Item') + tags +
           '</td><td class="gear-wt">' + _esc(_fmtGearWeight(it.weight)) + '</td></tr>';
