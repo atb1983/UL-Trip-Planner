@@ -2086,15 +2086,16 @@ async function runTests() {
     // canonical pack mutation). The delegated canvas listener then runs as
     // the real click bubbles, which is where the progress footer refreshes.
     const foot = ov.querySelector('.gp-em-foot');
-    // The footer counts the ROWS IT SITS UNDER. This modal paints five of them
-    // — the two packed closet pieces plus three derived hydration rows — and
-    // the footer used to report "2 of 3", because its denominator was the gear
-    // UNIVERSE (plan ∪ closet ∪ ghosts) and the universe never listed the
+    // The footer counts the ROWS IT SITS UNDER. This modal paints four of them
+    // — the two packed closet pieces plus the two derived hydration rows
+    // (Water Carry, Electrolyte Tabs; the generic food row left the engine) —
+    // and the footer used to report "2 of 3", because its denominator was the
+    // gear UNIVERSE (plan ∪ closet ∪ ghosts) and the universe never listed the
     // derived rows. So the same disagreement the user reported from the other
     // direction (67 closet items under a 3-item list) was also hiding here as
     // an inflated 67%. One rule, both ways: the denominator is the list.
-    t.assert(foot && foot.innerHTML.indexOf('2 of 5 Packed (40%)') !== -1,
-      'progress footer starts from the persisted checklist, counting the five rows on screen');
+    t.assert(foot && foot.innerHTML.indexOf('2 of 4 Packed (50%)') !== -1,
+      'progress footer starts from the persisted checklist, counting the four rows on screen');
     // Pack one of the rows that is actually on screen (the old fixture packed
     // a "Quilt" that the modal never renders, so the footer could not move).
     const PACKED_ROW = 'Water Carry 1.0L';
@@ -2110,7 +2111,7 @@ async function runTests() {
     const checklist = JSON.parse(sb.storage['td_gear_checklist']);
     t.assert(checklist && checklist[PACKED_ROW] === true,
       'the pack change itself persisted');
-    t.assert(foot.innerHTML.indexOf('3 of 5 Packed (60%)') !== -1,
+    t.assert(foot.innerHTML.indexOf('3 of 4 Packed (75%)') !== -1,
       'progress footer updates immediately after a checklist row is packed');
     t.assert(tripUICalls.length === 1,
       'invalidation re-syncs the AT chrome via globalUpdateTripUI');
@@ -4308,19 +4309,20 @@ async function runTests() {
     // stuck on — except the rows the PLAN's AUTO sync keeps (user request: "it
     // must be packed and read only. it cannot be unpacked … same applies to
     // meals, pet food and pet water"). Those are the derived Water Carry /
-    // Food Rations / Electrolyte rows, and the press reports how many it kept.
+    // Electrolyte rows (Food Rations is no longer derived), and the press
+    // reports how many it kept.
     foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
     const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     const keptNames = Object.keys(cleared);
-    t.assert(keptNames.every((n) => /Water Carry|Food Rations|Electrolyte Tabs|Pet /.test(n)),
+    t.assert(keptNames.every((n) => /Water Carry|Electrolyte Tabs|Pet /.test(n)),
       'Unpack All clears the "not in closet" rows with the rest of the pack — only the plan\u2019s own rows '
         + 'stay under AUTO sync (left: ' + JSON.stringify(keptNames) + ')');
     t.assert(keptNames.length > 0 && !keptNames.some((n) => n === anyGhost),
       'and the ghosted unowned row is NOT one of them (' + anyGhost + ')');
   });
 
-  // The reported duplication: one press of Pack All rendered each of the three
-  // plan-derived rows (Water Carry / Electrolyte Tabs / Food Rations) TWICE —
+  // The reported duplication: one press of Pack All rendered each plan-derived
+  // row (Water Carry / Electrolyte Tabs) TWICE —
   // the derived AUTO row AND a purple NOT-IN-CLOSET ghost for the same name,
   // the ghost with the wrong layer ('Accessory · Detail') and flat outside the
   // sub-sections. `packAll` ghosted every visible name with no derived check,
@@ -4330,10 +4332,10 @@ async function runTests() {
   // badge; the ghost was never what counted it as packed.
   await tester.group('Pack All never ghosts the derived hydration rows (no duplicate rows)', (t) => {
     // The plan's OWN figures, from the fixture's draft (nights:1 + overnight ⇒ a
-    // TWO-day trip: two 8h part-days on a 24h clock, so 6.7L / 11 tabs / 2.04kg).
-    // These were 1.0L / x2 / 0.28kg when the mapping collapsed every multi-day
-    // draft into a single 12h outing.
-    const DERIVED = ['Water Carry 6.7L', 'Electrolyte Tabs x11', 'Food Rations 2.04kg'];
+    // TWO-day trip: two 8h part-days on a 24h clock, so 6.7L / 11 tabs). These
+    // were 1.0L / x2 when the mapping collapsed every multi-day draft into a
+    // single 12h outing. There is no food row: the plan's food is its meals.
+    const DERIVED = ['Water Carry 6.7L', 'Electrolyte Tabs x11'];
     const countIn = (html, name) => String(html).split('data-gp-item="' + name + '"').length - 1;
     const sb = buildSandbox({
       noLastApiResult: true,
@@ -4400,7 +4402,7 @@ async function runTests() {
     }
     // The twin would be a second row WITHOUT the derived marker — assert on
     // the row's own class so an unrelated missing row elsewhere cannot mask it.
-    const twinRe = /<div class="gp-item gp-item-missing[^"]*" data-gp-item="(Water Carry 6\.7L|Electrolyte Tabs x11|Food Rations 2\.04kg)"/g;
+    const twinRe = /<div class="gp-item gp-item-missing[^"]*" data-gp-item="(Water Carry 6\.7L|Electrolyte Tabs x11)"/g;
     t.assert(!(twinRe.test(after)),
       'no NOT-IN-CLOSET ghost row stands in for a derived row after Pack All');
   });
@@ -5054,8 +5056,8 @@ async function runTests() {
   };
   await tester.group('the pack counter counts every row the list renders (owned + gap-fill + derived)', (t) => {
     // Recommended: a 3-item closet. The list draws the owned rows, the
-    // NOT-IN-CLOSET recommendations AND the derived Water/Food/Electrolyte
-    // rows; the count must state all of them.
+    // NOT-IN-CLOSET recommendations AND the derived Water/Electrolyte rows;
+    // the count must state all of them.
     const sb = buildSandbox({
       gear: [
         { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
@@ -5067,25 +5069,27 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const rec = rowsVsCount(sb, slot);
-  // 29: was 30 until the Cook catalogue stopped shipping a food row. Food is
-    // a consumable derived from trip length, so a suggested 120 g "Freeze-Dried
-    // Meal" made a one-meal pack look complete and double-counted against food
-    // the user owns. Everything else is unchanged: 3 owned + the gap-fill
-    // recommendations (including the phone and the hot-band windbreaker) + the
-    // 3 derived hydration rows. The count is the sum of published things, so it
-    // moves when a published thing moves.
-    t.assert(rec.rows === 29,
-      'Recommended draws 29 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 3 derived hydration rows (got ' + rec.rows + ')');
+    const rec = rowsVsCount(sb, slot);    // 28: was 30 until the Cook catalogue stopped shipping a food row, then 29
+    // until the engine stopped deriving the aggregate "Food Rations" row. Food
+    // is a consumable derived from trip length, so a suggested 120 g
+    // "Freeze-Dried Meal" made a one-meal pack look complete and double-counted
+    // against food the user owns. Everything else is unchanged: 3 owned + the
+    // gap-fill recommendations (including the phone and the hot-band windbreaker)
+    // + the 2 derived hydration rows. The count is the sum of published things,
+    // so it moves when a published thing moves.
+    t.assert(rec.rows === 28,
+      'Recommended draws 28 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 2 derived hydration rows (got ' + rec.rows + ')');
     t.assert(rec.progress.total === rec.rows,
-      'the counter states those same 28 rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
+      'the counter states those same rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
     // The derived hydration rows are part of the list, so they are part of the
     // count — and they are ordinary user-toggleable rows, so nothing is
     // auto-packed: the pair starts at 0.
     t.assert(rec.progress.packed === 0,
       'nothing is auto-packed, so the pair is 0 of the full list (got ' + rec.progress.packed + ')');
-    t.assert(/Water Carry [\d.]+L/.test(slot._innerHTML) && /Food Rations [\d.]+kg/.test(slot._innerHTML),
+    t.assert(/Water Carry [\d.]+L/.test(slot._innerHTML) && /Electrolyte Tabs x\d+/.test(slot._innerHTML),
       'the derived hydration rows really are on screen (they are what makes the count exceed the closet)');
+    t.assert(!/Food Rations [\d.]+kg/.test(slot._innerHTML),
+      'no aggregate food row is derived any more — the plan\u2019s meals are its food');
 
     // Manual: the list is the user's OWN rows, plus the derived rows they have
     // in the checklist. The counter follows the list here too — the old rule
@@ -5104,8 +5108,8 @@ async function runTests() {
     const manSlot = buildMockSlot();
     sbMan.sandbox.window.mountGearPackWidget(manSlot);
     const man = rowsVsCount(sbMan, manSlot);
-    t.assert(man.rows === 6 && man.progress.total === 6,
-      'Manual counts the rows it draws — 3 checklist rows + the 3 derived hydration rows (got ' + man.rows + ' rows, total ' + man.progress.total + ')');
+    t.assert(man.rows === 5 && man.progress.total === 5,
+      'Manual counts the rows it draws — 3 checklist rows + the 2 derived hydration rows (got ' + man.rows + ' rows, total ' + man.progress.total + ')');
     t.assert(man.progress.packed === 3,
       'and only the three ticked rows are packed (got ' + man.progress.packed + ')');
 
@@ -12996,7 +13000,7 @@ async function runTests() {
     // entries, which is what the card's sentence ("N items are on your
     // checklist") is about, and `gearPackChecklistProgress` unions them on
     // purpose so a packed row can never be invisible to its own count.
-    t.assert(slot._innerHTML.indexOf('2/22 packed') !== -1,
+    t.assert(slot._innerHTML.indexOf('2/21 packed') !== -1,
       'renders a dynamic x/y packed status badge from the checklist progress');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
@@ -13056,8 +13060,8 @@ async function runTests() {
     // User report: "pack all, it doesn't include the consumables added
     // automatically due to the hydration widget". A caller outside this module
     // can only reach the pack through the bridge, and its per-name `setPacked`
-    // can only address the CHECKLIST — the three plan-derived rows (Water Carry /
-    // Food Rations / Electrolyte Tabs) are not IN it until they are packed, so a
+    // can only address the CHECKLIST — the plan-derived rows (Water Carry /
+    // Electrolyte Tabs) are not IN it until they are packed, so a
     // checklist-scoped bulk write left the rows the list DRAWS unpacked behind a
     // button called Pack All. This is the seam that fixes it at the OWNER: the
     // same `packAll` mutation the pack's own footer and the advice card call,
@@ -13076,11 +13080,11 @@ async function runTests() {
       'the bulk write returns the Core seam\u2019s own result (got ' + JSON.stringify(res) + ')');
     const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(stored.Tent === true, 'the checklist row is packed by the bulk action');
-    t.assert(stored['Water Carry 1.0L'] === true
-      && stored['Food Rations 0.28kg'] === true
-      && stored['Electrolyte Tabs x2'] === true,
+    t.assert(stored['Water Carry 1.0L'] === true && stored['Electrolyte Tabs x2'] === true,
       'the hydration-derived consumables the list draws are packed too (got '
         + JSON.stringify(Object.keys(stored)) + ')');
+    t.assert(stored['Food Rations 0.28kg'] === undefined,
+      'and no aggregate food row is packed — the engine no longer derives one');
     // The mutation is the FIRST write of these rows, so they must land as GHOSTS
     // too — a checklist entry alone re-renders as a vanished row (the derived
     // flag is what stops the ghost being drawn as a second NOT-IN-CLOSET row).
@@ -13400,8 +13404,8 @@ async function runTests() {
     // footer offered "21 remaining" — two numbers for one list).
     t.assert(typeof bridge.packableCount === 'function', 'the bridge publishes the bulk write\u2019s own counts');
     const before = bridge.packableCount();
-    t.assert(before && before.total === 5 && before.remaining === 5,
-      'the subject is the checklist (2 rows) plus the plan-derived rows this pack lists (3), never the 4-item closet or a wider universe (got '
+    t.assert(before && before.total === 4 && before.remaining === 4,
+      'the subject is the checklist (2 rows) plus the plan-derived rows this pack lists (2), never the 4-item closet or a wider universe (got '
         + JSON.stringify(before) + ')');
     const res = bridge.packAll();
     t.assert(res && res.changed === true, 'the bulk write still runs');
@@ -13470,13 +13474,13 @@ async function runTests() {
 
     t.assert(/widget-mini-preview gearpack-mini/.test(slot._innerHTML),
       'summary card carries the .widget-mini-preview block (registry preserves it in mini state)');
-    // 20: was 21 while the denominator was the plan ∪ the whole owned closet.
-    // Same contract as the badge above — the count follows the rows the list
-    // actually draws (the published drawn subject), so a closet row the
-    // narrowed auto list does not paint no longer inflates it. The earlier
-    // step, 22 → 21, was the Cook catalogue dropping its food row (food is a
-    // consumable derived from trip length, not a suggestible item).
-    t.assert(/gp-mini-label">2\/20 packed/.test(slot._innerHTML),
+    // 19: was 20 while the engine still derived an aggregate Food Rations row,
+    // and 21 before that while the denominator was the plan ∪ the whole owned
+    // closet. Same contract as the badge above — the count follows the rows the
+    // list actually draws (the published drawn subject), so a row that is no
+    // longer derived, or a closet row the narrowed auto list does not paint, no
+    // longer inflates it.
+    t.assert(/gp-mini-label">2\/19 packed/.test(slot._innerHTML),
       'mini row shows the packed/total count — the list\u2019s own rows, not the closet (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
     t.assert(!/gp-mini-wt|gp-mini-pct|gp-mini-bar/.test(slot._innerHTML),
       'the collapsed reading states the count and nothing else — no weight, no percentage, no bar');
@@ -15090,9 +15094,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
   await tester.group('Hydration & Nutrition sync: derived AUTO rows are user-toggleable (nothing auto-packed)', (t) => {
     // The shared HydrationScenario service computes the default scenario
     // (4h hike / moderate / mild / 68kg) with the injected NUTRITION_CONFIG:
-    // water 1.0L (1000 g), food 0.28 kg (280 g), electrolytes 2 (10 g) — rows
-    // under Cook & Hydration whose AMOUNTS are plan-calculated (AUTO) but
-    // whose PACKED state is the user's choice (no auto-packing — user rule).
+    // water 1.0L (1000 g) and electrolytes 2 (10 g) — rows under Cook &
+    // Hydration whose AMOUNTS are plan-calculated (AUTO) but whose PACKED state
+    // is the user's choice (no auto-packing — user rule). There is no food row:
+    // the plan's food is the meals it lists (user request: "we shouldn't add
+    // that generic food row … remove it from the engine").
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -15101,8 +15107,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
 
     t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
       'Water Carry row renders in the checklist');
-    t.assert(html.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
-      'Food Rations row renders in the checklist');
+    t.assert(html.indexOf('Food Rations') === -1,
+      'no aggregate Food Rations row renders — the engine derives none');
     t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'Electrolyte Tabs row renders in the checklist');
 
@@ -15110,7 +15116,6 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // The group marker is HTML-escaped (&amp;) in the rendered attribute.
     const cookGroup = groupHtml(html, 'Cook &amp; Hydration');
     t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && cookGroup.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1
       && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'derived rows land inside the Cook & Hydration group');
 
@@ -15122,11 +15127,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // the caption (_subCaption reads the row's own subcategory). The forcing is
     // gone, so section and caption can no longer disagree.
     //
-    // Inconsistency fix (user report): the three rows used to render FLAT
-    // (outside every gp-sub-sec) while the empty-sub chip row below still
-    // offered "✚ Hydration" / "✚ Food" — the group read as both populated and
-    // empty. They now bucket into their canonical sections like every other
-    // row, so the chips for their subs disappear.
+    // Inconsistency fix (user report): the rows used to render FLAT (outside
+    // every gp-sub-sec) while the empty-sub chip row below still offered
+    // "✚ Hydration" — the group read as both populated and empty. They now
+    // bucket into their canonical sections like every other row, so the chips
+    // for their subs disappear.
     t.assert(cookGroup.indexOf('data-gp-sub="Hydration"') !== -1,
       'the Hydration sub-section renders (Water Carry + Electrolyte bucket into it)');
     const hydSecEnd = cookGroup.indexOf('gp-sub-empty-row');
@@ -15135,17 +15140,12 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(hydSec.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
       && hydSec.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'Water Carry + Electrolyte Tabs sit INSIDE the Hydration sub-section');
-    t.assert(cookGroup.indexOf('data-gp-sub="Food"') !== -1,
-      'the Food sub-section renders (Food Rations buckets into it)');
-    const foodSec = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Food"'), hydSecEnd === -1 ? cookGroup.length : hydSecEnd);
-    t.assert(foodSec.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
-      'Food Rations sits INSIDE the Food sub-section');
-    // The chips that offered those same subs while their rows sat flat are the
-    // visible half of the inconsistency: a populated sub is never an add-chip.
+    // Every derived row this engine states is a HYDRATION row, so the Food sub
+    // is not forced by a derived row any more — and the chips that offered a
+    // populated sub while its rows sat flat are gone with it.
     const cookChipRow = hydSecEnd === -1 ? '' : cookGroup.slice(hydSecEnd);
-    t.assert(cookChipRow.indexOf('data-gp-add-sub="Hydration"') === -1
-      && cookChipRow.indexOf('data-gp-add-sub="Food"') === -1,
-      'no add-chip for the now-populated Hydration/Food subs');
+    t.assert(cookChipRow.indexOf('data-gp-add-sub="Hydration"') === -1,
+      'no add-chip for the now-populated Hydration sub');
     // 'Nutrition' is RETIRED (user request: "remove nutrition"): it named the
     // same job as Food, so the taxonomy publishes it no longer and the pack must
     // not resurrect it as an EMPTY section either — an add-chip for a sub no
@@ -15156,11 +15156,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the retired Nutrition sub gets no section and no add-chip');
 
     // The plan badge — each derived row carries it twice (row badge + the
-    // detail-popover badge), so 3 rows × 2 = 6. It NAMES the plan the amounts
+    // detail-popover badge), so 2 rows × 2 = 4. It NAMES the plan the amounts
     // come from instead of saying AUTO (user: "rename the badge from auto to
     // Hydration / nutrition").
-    t.assert((html.match(/gp-badge-auto[^>]*>Hydration \/ Nutrition<\/span>/g) || []).length === 6,
-      'all three derived rows carry the cyan "Hydration / Nutrition" badge (row + detail popover)');
+    t.assert((html.match(/gp-badge-auto[^>]*>Hydration \/ Nutrition<\/span>/g) || []).length === 4,
+      'both derived rows carry the cyan "Hydration / Nutrition" badge (row + detail popover)');
 
     // The border the user asked for: derived rows were the only rows with no
     // border beside them (e.g. the missing "Collapsible Bottle" row carries the
@@ -15173,7 +15173,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and the derived row itself carries the --gp-layer-color the rule reads');
     t.assert(html.indexOf('>AUTO<') === -1,
       'the old AUTO wording is gone from the pack rows');
-    t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 3,
+    t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 2,
       'derived rows are marked data-gp-derived-hydration for hover highlight');
     // Row-scoped slice (sub-bucketing can order Food before Water, so scope
     // by the Water marker ± the row's inline width, not the next gp-item).
@@ -15183,14 +15183,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const waterRow = html.slice(waterIdx - 400, waterIdx + 1300);
     t.assert(waterRow.indexOf('gp-checked') === -1,
       'Water Carry renders UNpacked by default (nothing auto-packed)');
-    const foodIdx = html.indexOf('data-gp-item="Food Rations 0.28kg"');
-    const foodRow = html.slice(foodIdx - 150, foodIdx + 1300);
-    t.assert(foodRow.indexOf('gp-checked') === -1,
-      'Food Rations renders UNpacked by default (nothing auto-packed)');
     t.assert(waterRow.indexOf('gp-sub">Hydration<') !== -1,
       'the Water Carry row captions itself from its sub, not the accessory fallback');
-    t.assert(foodRow.indexOf('gp-sub">Food<') !== -1,
-      '...and the Food Rations row reads Food');
     t.assert(waterRow.indexOf('data-gp-layer="bottle"') !== -1,
       'the strip wears the layer its own sub classifies to (bottle), not accessory');
     t.assert(waterRow.indexOf('&#127861; Consumable') !== -1,
@@ -15229,7 +15223,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     };
     slot._card.fire('click', { target: packAllTarget });
     const storedChecklist2 = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
-    t.assert(storedChecklist2['Food Rations 0.28kg'] === true && storedChecklist2['Electrolyte Tabs x2'] === true,
+    t.assert(storedChecklist2['Water Carry 1.0L'] === true && storedChecklist2['Electrolyte Tabs x2'] === true,
       'category Pack all includes the derived rows in persisted storage');
 
     // Unpack-all clears the derived entries again.
@@ -15312,7 +15306,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // td:hydration-hover toggles the highlight class on the derived rows.
     sb.emitDoc('td:hydration-hover', { active: true });
     const rows = slot.querySelectorAll('[data-gp-derived-hydration]');
-    t.assert(rows.length === 3 && rows.every(r => r.classList.contains('gp-hyd-sync')),
+    t.assert(rows.length === 2 && rows.every(r => r.classList.contains('gp-hyd-sync')),
       'hover-on highlights all derived rows');
     sb.emitDoc('td:hydration-hover', { active: false });
     t.assert(rows.every(r => !r.classList.contains('gp-hyd-sync')),
@@ -15405,13 +15399,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
 
     const autoHtml = cookHtml({ 'htfp_pack_mode': 'AUTO' });
     t.assert(autoHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && autoHtml.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1
       && autoHtml.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'AUTO: the plan rows are part of the pack list');
+    t.assert(autoHtml.indexOf('Food Rations') === -1,
+      'AUTO: no aggregate food row — the plan\u2019s meals are its food');
 
     const manualHtml = cookHtml({ 'htfp_pack_mode': 'MANUAL' });
     t.assert(manualHtml.indexOf('Water Carry') === -1
-      && manualHtml.indexOf('Food Rations') === -1
       && manualHtml.indexOf('Electrolyte Tabs') === -1
       && manualHtml.indexOf('data-gp-derived-hydration') === -1,
       'MANUAL (nothing added yet): the pack adds none of them (got '
@@ -15421,12 +15415,9 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // — the pack must show them again from that moment on.
     const addedHtml = cookHtml({
       'htfp_pack_mode': 'MANUAL',
-      'td_gear_checklist': JSON.stringify({
-        'Water Carry 1.0L': false, 'Food Rations 0.28kg': false, 'Electrolyte Tabs x2': false,
-      }),
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false, 'Electrolyte Tabs x2': false }),
     });
     t.assert(addedHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && addedHtml.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1
       && addedHtml.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'MANUAL + explicit Add: the rows render (they are in the checklist, still unpacked)');
     t.assert(addedHtml.indexOf('data-gp-derived-hydration') !== -1,
@@ -15438,7 +15429,6 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false }),
     });
     t.assert(partialHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && partialHtml.indexOf('Food Rations') === -1
       && partialHtml.indexOf('Electrolyte Tabs') === -1,
       'MANUAL: only the row the user actually added renders');
 
@@ -18451,19 +18441,23 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the stepper names the row it belongs to (precondition)');
   });
 
-  await tester.group('a plan meal on the checklist stands in for the aggregate Food Rations row', (t) => {
-    // User: "it is not necessary to have this row anymore … as we have the
-    // individual meals' rows". The aggregate row charges the bag for calories
-    // the meal rows already carry, so it stands down once a MEAL the plan wrote
-    // is on the checklist. Water / Electrolyte are untouched — nothing else
-    // carries them.
+  await tester.group('the aggregate Food Rations row never survives the pack', (t) => {
+    // User: "we are still adding this row. pls remove it. we shouldn't add that
+    // generic food row. remove it from the engine pls!" The ENGINE no longer
+    // derives it — `deriveHydrationRows` states Water Carry and Electrolyte
+    // Tabs only — so the row cannot be added from any surface. What is left
+    // here is the CLEAN-UP half, which still matters: a build that predates the
+    // removal already WROTE the row into users' checklists, and a stored entry
+    // is not re-derived, so the pack must keep taking it off (see
+    // `_prunePlanFoodRations`). Water / Electrolyte are untouched — nothing
+    // else carries them.
     const base = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), base.sandbox);
     const baseSlot = buildMockSlot();
     base.sandbox.window.mountGearPackWidget(baseSlot);
     const baseHtml = String(baseSlot._innerHTML);
-    t.assert(baseHtml.indexOf('data-gp-item="Food Rations 0.28kg"') !== -1,
-      'with no plan meal the aggregate row is the only food on the list');
+    t.assert(baseHtml.indexOf('Food Rations') === -1,
+      'with no plan meal there is still no aggregate row (the engine derives none)');
 
     const sb = buildSandbox({ storage: { 'td_gear_plan_rows': JSON.stringify(['overnight oats & nut butter']) } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -18473,6 +18467,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(html.indexOf('Food Rations') === -1,
       'with a plan meal the aggregate row is gone (got '
         + (html.indexOf('Food Rations') === -1 ? '' : html.slice(html.indexOf('Food Rations') - 160, html.indexOf('Food Rations') + 120)) + ')');
+    // The removal is not "hide it when meals are picked": it is gone in every
+    // state, which is the difference between a suppression rule and a deletion.
     t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
       && html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'while the water and electrolyte rows stay — nothing else carries them');

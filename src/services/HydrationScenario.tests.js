@@ -325,7 +325,13 @@ function assert(condition, message) {
   vm.createContext(sandbox);
   loadScenario(sandbox);
   const rows = sandbox.deriveHydrationRows({ totalWater: 3.6, foodKg: 0.3, electrolytes: 6 });
-  assert(rows.length === 3, 'three derived rows (water/food/electrolytes)');
+  // TWO human rows, not three: the aggregate "Food Rations" row is gone (user
+  // request: "we shouldn't add that generic food row … remove it from the
+  // engine"). The plan's food is its MEALS; a rations line beside them states
+  // the same food twice under a name nobody eats.
+  assert(rows.length === 2, 'two derived rows (water/electrolytes)');
+  assert(!rows.some((r) => r._hydKey === 'food' || /Food Rations/.test(r.name)),
+    'no human food-rations row is derived');
   const water = rows[0];
   assert(water.name === 'Water Carry 3.6L', 'water row name embeds the liters');
   assert(water.weight === 3600, 'water row weight = liters * 1000 g');
@@ -336,10 +342,7 @@ function assert(condition, message) {
   // captioned these rows "Accessory · Detail" inside the Cook group
   // (user report). Hydration/Nutrition are GearTaxonomy Cook & Hydration subs.
   assert(water.subcategory === 'Cook & Hydration>Hydration', 'water row files under Cook & Hydration>Hydration');
-  const food = rows[1];
-  assert(food.name === 'Food Rations 0.30kg' && food.weight === 300, 'food row mirrors the kg');
-  assert(food.subcategory === 'Cook & Hydration>Food', 'food row files under Cook & Hydration>Food');
-  const tabs = rows[2];
+  const tabs = rows[1];
   assert(tabs.name === 'Electrolyte Tabs x6' && tabs.weight === 30, 'electrolytes row = tabs * 5 g');
   assert(tabs.subcategory === 'Cook & Hydration>Hydration', 'electrolytes file with the water row (same derived family)');
   assert(sandbox.deriveHydrationRows(null).length === 0, 'null result yields no rows');
@@ -360,7 +363,7 @@ function assert(condition, message) {
   });
   assert(withPet.pets.length === 1 && withPet.petWater > 0, 'a selected pet contributes its own water');
   const petRows = sandbox.deriveHydrationRows(withPet, null);
-  assert(petRows.length === 5, 'four human rows become five with an animal (water/food/tabs + pet water/food, got ' + petRows.length + ')');
+  assert(petRows.length === 4, 'two human rows become four with an animal (water/tabs + pet water/food, got ' + petRows.length + ')');
   const petWaterRow = petRows.filter((r) => r._hydKey === 'petWater')[0];
   const petFoodRow = petRows.filter((r) => r._hydKey === 'petFood')[0];
   assert(!!petWaterRow && !!petFoodRow, 'both pet rows derive');
@@ -373,11 +376,17 @@ function assert(condition, message) {
   assert(petWaterRow.weightType === 'consumable' && petWaterRow._derivedHydration === true && petWaterRow._badge === 'auto',
     'pet rows are AUTO consumables like the human rows');
   const waterGrams = petRows.reduce((s, r) => s + (r._hydKey === 'water' || r._hydKey === 'petWater' ? r.weight : 0), 0);
-  const foodGrams = petRows.reduce((s, r) => s + (r._hydKey === 'food' || r._hydKey === 'petFood' ? r.weight : 0), 0);
+  const petFoodGrams = petRows.reduce((s, r) => s + (r._hydKey === 'petFood' ? r.weight : 0), 0);
   assert(Math.abs(waterGrams - withPet.totalWater * 1000) < 60,
     'the rows add up to the plan\'s water, not more (rows ' + waterGrams + ' g vs plan ' + Math.round(withPet.totalWater * 1000) + ' g)');
-  assert(Math.abs(foodGrams - withPet.foodKg * 1000) < 20,
-    'the rows add up to the plan\'s food, not more (rows ' + foodGrams + ' g vs plan ' + Math.round(withPet.foodKg * 1000) + ' g)');
+  // Food is the MEALS' row family now, so the derived rows state only the
+  // animals' share — never the humans' (which would be the row we removed).
+  const petShareKg = sandbox.splitConsumables(withPet).petFoodKg;
+  assert(petShareKg > 0, 'precondition: the animal has a food share of its own');
+  assert(Math.abs(petFoodGrams - petShareKg * 1000) < 20,
+    'the derived FOOD rows are the animals\' share alone (rows ' + petFoodGrams + ' g vs pets ' + Math.round(petShareKg * 1000) + ' g)');
+  assert(petFoodGrams < withPet.foodKg * 1000,
+    'and the plan\'s food total is not claimed by a derived row');
   // The humans' row is the HUMANS' share — the animal is not folded into it.
   assert(petRows[0].weight === Math.round(withPet.humanWater * 1000),
     'Water Carry is the people\'s share (got ' + petRows[0].weight + ' g vs ' + Math.round(withPet.humanWater * 1000) + ' g)');
@@ -385,9 +394,9 @@ function assert(condition, message) {
   const tabsRow = petRows.filter((r) => r._hydKey === 'electrolytes')[0];
   assert(tabsRow.category === 'Cook & Hydration' && tabsRow.name.indexOf('Electrolyte Tabs') === 0,
     'electrolytes remain the people\'s row');
-  // A pet-free trip is unchanged: three rows, exactly as before.
+  // A pet-free trip states the people's water and tabs and nothing else.
   const noPet = sandbox.calculateScenario({ duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 });
-  assert(sandbox.deriveHydrationRows(noPet, null).length === 3, 'no animals → no pet rows');
+  assert(sandbox.deriveHydrationRows(noPet, null).length === 2, 'no animals → no pet rows');
   assert(petRows[0].name === 'Water Carry ' + noPet.humanWater.toFixed(1) + 'L',
     'a solo trip\'s water row is its own water (unchanged behaviour)');
 
