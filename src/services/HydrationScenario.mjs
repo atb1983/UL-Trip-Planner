@@ -585,7 +585,25 @@ function calculateScenario(input) {
     boundaries.push(1);
     boundaryStops.push(null);
   }
-  var waterPerDay = totalWater / tripDays;
+  // ── WHAT THE BAG ACTUALLY CARRIES vs WHAT THE BODY NEEDS ──────────────
+  // `totalWater` is the trip's REQUIREMENT, computed from the body. When a
+  // surface states how much water the plan will really carry (`carriedWaterL` —
+  // the planner's Water Carry row, stepped by the user), that is the number the
+  // legs have to survive: carrying 8 L on a trip is not evidence that the trip
+  // needs 8 L, it is evidence the user is trying to hump more than one leg's
+  // carry limit, which is EXACTLY what resupply exists to flag. Without this,
+  // stepping the water up changed a row's grams and left the resupply plan
+  // untouched, so "I added too much water" produced no advice at all (user
+  // report: "if I add too much water, I don't see anything related to
+  // resupply").
+  //
+  // It can only ever RAISE the per-leg need: a plan carrying less than the
+  // requirement is the coverage question, not a resupply one, and the legs are
+  // a statement about the load.
+  var carriedWater = toNumber(
+    input && (input.carriedWaterL != null ? input.carriedWaterL : input.waterCarryL), 0);
+  var waterToCarry = carriedWater > totalWater ? carriedWater : totalWater;
+  var waterPerDay = waterToCarry / tripDays;
   var foodPerDay = foodKg / tripDays;
   var waterCarryCap = toNumber(input && input.waterCarryCapacityL, DEFAULT_WATER_CARRY_L);
   var foodCarryCap = toNumber(input && input.foodCarryCapacityKg, DEFAULT_FOOD_CARRY_KG);
@@ -624,7 +642,7 @@ function calculateScenario(input) {
       });
     }
   }
-  var waterPerLeg = totalWater / numLegs;
+  var waterPerLeg = waterToCarry / numLegs;
   var foodPerLeg = foodKg / numLegs;
 
   return {
@@ -671,6 +689,9 @@ function calculateScenario(input) {
         return out;
       }),
       waterPerLegL: Math.round(waterPerLeg * 10) / 10,
+      // The load the legs were measured against, so a surface can say whether
+      // the overflow came from the trip's need or from what the plan carries.
+      waterToCarryL: Math.round(waterToCarry * 10) / 10,
       foodPerLegKg: Math.round(foodPerLeg * 100) / 100,
       waterCarryCapacityL: Math.round(waterCarryCap * 10) / 10,
       foodCarryCapacityKg: Math.round(foodCarryCap * 100) / 100,
