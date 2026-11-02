@@ -2528,14 +2528,22 @@ async function runTests() {
     t.assert(recHead.indexOf('Switching to Ultralight would save 600 g') !== -1,
       'outside Ultralight the headline is the switch the user has not made yet');
 
+    // A HEAVIER list is not a recommendation (user report: "in recommended mode
+    // it is even recommending heavier elements!"). The comparison is stated as
+    // the reason NOT to switch, and no write is offered for it.
     const addsPlan = Object.assign({}, plan, { dropped: [], dwG: 250,
       added: [{ name: 'Down Parka', cat: 'Clothing', wt: 250 }] });
     const adds = render(withPlan({ delta: addsPlan }));
-    t.assert(adds.indexOf('Ultralight adds 250 g to this pack') !== -1,
-      'a positive delta is stated as an addition, not dressed up as a saving');
+    // `withPlan` defaults to Ultralight, so this is the pack ALREADY on the
+    // lighter list — the caption says so rather than describing a switch.
+    t.assert(adds.indexOf('You are already on the lighter list') !== -1 &&
+      adds.indexOf('would add 250 g') !== -1,
+      'a positive delta is stated as the CONCLUSION it is — the other list is heavier, picks stay');
+    t.assert(adds.indexOf('data-gpa-apply') === -1 && adds.indexOf('data-gpa-mode') === -1,
+      '…and no control offers a heavier list, in either mode');
     t.assert(render(withPlan({ mode: 'recommended', delta: addsPlan }))
-      .indexOf('Switching to Ultralight would add 250 g') !== -1,
-      '…and it keeps the "Switching to…" phrasing outside Ultralight');
+      .indexOf('Ultralight has no lighter pick for this trip') !== -1,
+      '…and outside Ultralight the same conclusion is stated, not a switch to it');
     t.assert(adds.indexOf('>Drops<') === -1,
       'an empty half is not labelled — no heading for a list with no rows');
 
@@ -2543,6 +2551,31 @@ async function runTests() {
     t.assert(notUltra.indexOf('data-gpa-apply') === -1 &&
       notUltra.indexOf('Ultralight itself is set with the Strategy chip') !== -1,
       'outside Ultralight the card offers no bulk write, and names the control that owns the mode');
+
+    // ── SWAPS: advice about the rows the pack ALREADY holds ─────────────
+    // The starters can only name what is missing, and on a plan-filled
+    // checklist that list is empty — which is how a 4-item pack got "pack them
+    // all" and a manual pack got nothing at all (user report).
+    const swapRows = [
+      { name: 'Softshell', wt: 480, to: 'UL Softshell', toWt: 320, savesG: 160, cat: 'Clothing', layer: 'shell' },
+      { name: 'Pack Liner', wt: 60, to: 'Liner Bag', toWt: 30, savesG: 30, cat: 'Other', layer: 'liner' }
+    ];
+    const manualSwaps = render(withPlan({ mode: 'manual', delta: null, swaps: swapRows }));
+    t.assert(manualSwaps.indexOf('Lighter swaps') !== -1 &&
+      manualSwaps.indexOf('data-gpa-swap="0"') !== -1,
+      'MANUAL mode is guided: the card lists the swaps it can make on the pack the user holds');
+    t.assert(manualSwaps.indexOf('UL Softshell') !== -1 &&
+      manualSwaps.indexOf('\u2212160 g') !== -1,
+      'a swap row names the lighter item and the grams it saves');
+    t.assert((manualSwaps.match(/data-gpa-swap="/g) || []).length === 2,
+      'one press per swap row');
+    t.assert(manualSwaps.indexOf('Save 190 g') !== -1,
+      'the block totals the saving from the rows it prints');
+    t.assert(render(withPlan({ mode: 'recommended', swaps: swapRows }))
+      .indexOf('data-gpa-swap="0"') !== -1,
+      'and Recommended offers the same swaps — the pack is the same pack');
+    t.assert(render(withPlan({ mode: 'recommended', swaps: [] })).indexOf('Lighter swaps') === -1,
+      'no swaps, no block — an empty list is not a claim');
 
     // ── The card's own copy must describe its own button ────────────────
     // `applyGearPackAdvice` REMOVES the dropped rows before adding the rest, so
@@ -2557,10 +2590,14 @@ async function runTests() {
     };
     t.assert(btnLabel(ultra) === 'Replace my checklist',
       'a delta that drops rows offers a REPLACE, not "Add all" (got "' + btnLabel(ultra) + '")');
+    // An ADD-ONLY delta can only ever be heavier, so it is never offered for a
+    // write any more — the panel states the fact and leaves the pack alone.
     const addOnlyPlan = Object.assign({}, plan, { dropped: [], dwG: 300 });
-    t.assert(btnLabel(render(withPlan({ delta: addOnlyPlan }))) === 'Add all to checklist',
-      'a delta that only ADDS keeps the additive label — now true of the button');
-    t.assert(render(withPlan({ delta: addOnlyPlan })).indexOf('would be dropped') === -1,
+    const addOnly = render(withPlan({ delta: addOnlyPlan }));
+    t.assert(addOnly.indexOf('The other list would add 300 g') !== -1
+      && btnLabel(addOnly) === '(none)',
+      'a delta that only ADDS is reported, never offered (got "' + btnLabel(addOnly) + '")');
+    t.assert(addOnly.indexOf('would be dropped') === -1,
       'and states no dropping at all when nothing is dropped (was "0 items would be dropped")');
     const oneDropPlan = Object.assign({}, plan, { dropped: [{ name: 'Tent', cat: 'Shelter', wt: 900 }],
       added: [], dwG: -900 });

@@ -3532,6 +3532,76 @@ function _scanTripTemps(dayArr, draft) {
   }
 
   /**
+   * WHERE THE PACK CAN BE LIGHTER WITHOUT LOSING A JOB — the advice card's
+   * swap list, and the half of "advice" the card was missing entirely.
+   *
+   * The card only ever offered what the trip was MISSING. On a checklist the
+   * plan had already filled that list is empty, so the card's answer to a
+   * 4-item pack was "pack them all" — advice that arrives after the decision it
+   * was supposed to inform (user report: "it seems to wait for me to pack stuff
+   * before giving me advice … in manual mode it is not suggesting anything").
+   *
+   * A swap is a fact about the pack the user HOLDS: for each row, is there an
+   * item in the closet that does the same layer's job at a meaningfully lower
+   * weight? The layer decision is the module's own (`_layer` + `_satisfiesLayer`),
+   * the alternative scan is `_bestAltForLayer` (the same one the pack's lighter-
+   * pick hint uses), and the exclusion set is every name already packed — so the
+   * scan can never propose the item itself, nor one that is already in the pack.
+   *
+   * `minSave` keeps the list worth reading: a 3 g "swap" is noise, and a card
+   * that lists it teaches the user to ignore the card.
+   *
+   * @param {{minSave?: number}} [opts]
+   * @returns {Array<{name, wt, to, toWt, savesG, cat, layer}>} heaviest saving first.
+   */
+  function gearPackLighterSwaps(opts) {
+    var out = [];
+    var minSave = Number(opts && opts.minSave) || 50;
+    try {
+      var owned = _getOwnedClosetItems() || [];
+      var packed = _getPackedState() || {};
+      var present = _checklistPresentSet(packed);
+      var rows = [];
+      try { rows = _planGearItems() || []; } catch (_) { rows = []; }
+      rows = rows.slice();
+      var names = Object.keys(present || {});
+      for (var j = 0; j < names.length; j++) {
+        var already = false;
+        var norm = _normGearName(names[j]);
+        for (var p = 0; p < rows.length; p++) {
+          var rn = rows[p] && (rows[p].name || rows[p]._name || rows[p].item) || '';
+          if (rn && _normGearName(rn) === norm) { already = true; break; }
+        }
+        if (!already) rows.push({ name: names[j], _name: names[j], category: '' });
+      }
+      var exclude = _packedKeySet(packed);
+      for (var x = 0; x < names.length; x++) exclude[names[x]] = true;
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        if (!row) continue;
+        var name = row.name || row._name || row.item || '';
+        if (!name) continue;
+        var layer = null;
+        try { layer = row._layer && row._layer.cls ? row._layer : _layer(row); } catch (_) { layer = null; }
+        var cls = layer && layer.cls;
+        if (!cls) continue;
+        var wt = Number(gearRowWeight ? gearRowWeight(row) : 0) || Number(row.wt || row.weight || 0) || 0;
+        if (!(wt > 0)) continue;
+        var alt = _bestAltForLayer(owned, cls, exclude);
+        if (!alt || !(Number(alt.wt) > 0)) continue;
+        var save = wt - Number(alt.wt);
+        if (save < minSave) continue;
+        out.push({
+          name: name, wt: wt, to: alt.name, toWt: Number(alt.wt), savesG: save,
+          cat: row._displayCategory || row.category || '', layer: cls
+        });
+      }
+    } catch (_) { return []; }
+    out.sort(function (a, b) { return b.savesG - a.savesG; });
+    return out;
+  }
+
+  /**
    * Carry + consumables per engine mode, for the strategy menu.
    * Returns `{ recommended: {carryG, consumG, totalG, items, days}, ultralight: {...} }`
    * or null when the engine is unavailable (no GearKit include).
