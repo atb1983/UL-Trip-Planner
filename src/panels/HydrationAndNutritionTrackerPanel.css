@@ -1155,7 +1155,19 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    follows it, each with its own meta line. It takes the full row so the two
    bars are as wide as the strip (user request: move the coverage block into
    hnp-gear-foot in place of the pack sentence and its track). */
-.hnp-gf-cov{flex:1 1 100%;min-width:0;display:flex;flex-direction:column;gap:4px}
+/* The coverage sits on the LEFT and the actions on the RIGHT (user request:
+   "the progress bars are shown to the left and the 2 buttons are placed to the
+   right … so we don't take that much height"): the bars share the row with the
+   buttons instead of claiming a full line of their own, and each bar keeps its
+   numbers BESIDE it — two compact rows, not four stacked. The basis is what
+   lets go first: a narrow sheet still wraps the buttons under the bars rather
+   than squeezing the bars to nothing. */
+.hnp-gf-cov{flex:1 1 220px;min-width:0;display:grid;grid-template-columns:minmax(48px,1fr) auto;align-items:center;column-gap:8px;row-gap:4px}
+/* Both bars and both meta lines drop the card's own spacing: the grid gap is the
+   only space between them. Those margins belong to a full-width block, and
+   keeping them here was what made the pair read as four separate statements. */
+.hnp-gf-cov>.hnp-coverage-block,.hnp-gf-cov>.hnp-coverage-water{grid-column:1;margin-top:0}
+.hnp-gf-cov>.hnp-coverage-meta,.hnp-gf-cov>.hnp-coverage-water-meta{grid-column:2;margin-top:0;justify-content:flex-end;white-space:nowrap}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
