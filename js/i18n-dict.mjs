@@ -3168,6 +3168,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.strongWinds': 'Strong winds {n} km/h',
     'widget.insights.adv.strongWindsSub': 'Wind-blocking layers recommended. Secure tent with extra stakes.',
     'widget.insights.adv.breezy': 'Breezy {n} km/h',
+    'widget.insights.adv.breezyGusts': 'Breezy \u2014 {n} km/h wind, gusts to {g} km/h',
     'widget.insights.adv.breezySub': 'Mild wind. Comfortable for hiking but bring a wind shell.',
     // Says which number is the PEAK, so a gusty slot never reads as a constant
     // wind (user request: the card states steady wind + gusts; the advisory
@@ -11614,6 +11615,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.strongWinds': 'Vientos fuertes de {n} km/h',
     'widget.insights.adv.strongWindsSub': 'Se recomiendan capas cortavientos. Asegura la tienda con estacas extra.',
     'widget.insights.adv.breezy': 'Ventoso {n} km/h',
+    'widget.insights.adv.breezyGusts': 'Ventoso \u2014 {n} km/h de viento, rachas de {g} km/h',
     'widget.insights.adv.breezySub': 'Viento suave. Cómodo para caminar, pero lleva una capa cortavientos.',
     'widget.insights.adv.windSteadyNote': 'El viento constante es de {m} km/h.',
     'widget.insights.adv.freezing': 'Condiciones de congelación: sensación de {n}°C',
