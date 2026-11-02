@@ -147,6 +147,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-mp-emoji{display:flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:15px;line-height:1;}'
     + '.fc-mp-txt{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-secondary,#94a3b8)}'
     + '.fc-mp-now{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--accent,#06b6d4)}'
+    // "Now" is a WORD before the number, not a teal degree the reader has to
+    // decode: the mini strip reads Today · NOW 19° · 21° 15° (user request).
+    + '.fc-mp-now-wrap{display:inline-flex;align-items:baseline;gap:3px}'
+    + '.fc-mp-now-lbl{font:800 9px/1 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
     + '.fc-mp-high{font-family:Sora,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc)}'
     + '.fc-mp-low{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
     + '[data-widget-state="mini"] .fc-card-strip{display:none!important}'
@@ -521,7 +525,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // answers "what is today like", not the question a glance is actually
       // asking — what is it doing outside right now (user request: "include now
       // temp").
-      '<span class="fc-mp-now" data-bind="fc-mp-now" title="' + _esc(_t('at.hero.wx.now', 'Now')) + '">--</span>' +
+      // …and it says NOW in words, right before today's high/low: an unlabelled
+      // teal degree between "Today" and the range read as a third temperature
+      // (user report: "we need to mention the word now … otherwise it is
+      // confusing").
+      '<span class="fc-mp-now-wrap">' +
+        '<span class="fc-mp-now-lbl">' + _esc(_t('at.hero.wx.now', 'Now')) + '</span>' +
+        '<span class="fc-mp-now" data-bind="fc-mp-now" title="' + _esc(_t('at.hero.wx.now', 'Now')) + '">--</span>' +
+      '</span>' +
       '<span class="fc-mp-high" data-bind="fc-mp-high">--</span>' +
       '<span class="fc-mp-low" data-bind="fc-mp-low">--</span>' +
     '</div>';
