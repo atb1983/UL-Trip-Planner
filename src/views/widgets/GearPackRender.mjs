@@ -203,6 +203,35 @@ function _packedRowBadges(g) {
  * The list lives behind the pack's bridge — this module does not read pack
  * storage itself (AGENTS.md §4.3: one owner per key).
  */
+/**
+ * The plan's rows are not gear, and the pack now says so with a band of their
+ * own (user: "visually separate plan-derived rows … perhaps another and
+ * separated category?"). A separate TAXONOMY category was rejected on purpose:
+ * the category answers "what is this?", and the closet dialog, the optimizer's
+ * columns and `audit:gear-parity` all key off it — a plan row IS a Cook &
+ * Hydration item. What differs is PROVENANCE, so provenance is what the pack
+ * separates: one tinted band per group, above the gear sections, naming the
+ * plan and the one rule that is actually different (where the amounts live).
+ * Every row inside still packs and unpacks on its own tick like any other row.
+ *
+ * `count` is the number of rows the band carries; zero renders nothing, so a
+ * pack with no plan rows gains no newly empty band.
+ */
+function _planSectionHtml(rowsHtml, count, tr) {
+  var t = tr || function (_k, fb) { return fb; };
+  if (!count || !rowsHtml) return '';
+  var countTxt = t('widget.gearpack.planSectionCount', '{n} from the plan').replace('{n}', String(count));
+  var countAria = t('widget.gearpack.planSectionCountAria', '{n} rows come from your meal plan').replace('{n}', String(count));
+  return '<div class="gp-sub-sec gp-plan-sec" data-gp-sub-plan="1">' +
+    '<div class="gp-plan-head">' +
+      '<span class="gp-plan-ico" aria-hidden="true">\uD83C\uDF7D\uFE0F</span>' +
+      '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'From your meal plan')) + '</span>' +
+      '<span class="gp-plan-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
+    '</div>' +
+    '<p class="gp-plan-note">' + _esc(t('widget.gearpack.planSectionNote', 'Amounts follow your Hydration & Nutrition plan. Tick these rows to pack them like any other item.')) + '</p>' +
+    rowsHtml +
+  '</div>';
+}
 function _isPlanOwnedRow(g) {
   if (!g) return false;
   if (g._planSource || g._derivedHydration) return true;
@@ -1565,6 +1594,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       try { var subTx = _tax(); if (subTx && typeof subTx.subs === 'function') canonSubs = subTx.subs(_catKey(cn)) || []; } catch (_) {}
       var subBuckets = {};
       var flatRows = '';
+      // Plan-authored rows collect here instead of in `subBuckets`: they get ONE
+      // band above the sections (see `_planSectionHtml`), not a slot among gear.
+      var planRows = '';
+      var planRowsN = 0;
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '"' + (isCatVisible ? '' : ' style="display:none;"') + '>' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
             '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? catPacked + ' packed \u00b7 ' + leftCount + ' left' : totalDisplayCount + (totalDisplayCount === 1 ? ' item' : ' items')) + '</span></span>' +
@@ -2083,7 +2116,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // Water Carry / Food / Electrolyte rows). Their subcategory already
         // carries the section (_rowSub matches the caption token first), so
         // they land beside their siblings and the chip row drops their subs.
-        if (gSub) {
+        // Provenance beats the subcategory: a row the Hydration & Nutrition
+        // plan wrote goes into the plan band, so the gear sections hold only
+        // gear. Its sub still counts as POPULATED, otherwise the empty-sub chip
+        // row below would offer "✚ Hydration" for a sub this band visibly
+        // fills — the exact "populated and empty at once" contradiction the
+        // earlier bucketing fix removed, reintroduced in the other direction.
+        if (planOwned || g._derivedHydration) {
+          planRows += gRowHtml;
+          planRowsN++;
+          if (gSub && !subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0, planOnly: true };
+          if (gSub) subBuckets[gSub].planOnly = true;
+        } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
           subBuckets[gSub].items += gRowHtml;
           subBuckets[gSub].itemsN++;
@@ -2091,6 +2135,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           flatRows += gRowHtml;
         }
       }
+
+      // The plan band renders FIRST in the group body: the rows a surface
+      // computes for you are read before the rows you own, and the band's own
+      // caption says which is which.
+      html += _planSectionHtml(planRows, planRowsN, _tt);
 
       // Render the canonical subcategory sections in taxonomy order. Missing
       // rows render before owned rows inside each section (the pack's
@@ -2117,6 +2166,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
               bucket.missing + bucket.items +
             '</div>';
+          } else if (bucket && bucket.planOnly) {
+            // Filled by the plan band above: an empty section here would
+            // duplicate the band's rows, and an add-chip would call the sub
+            // empty while those rows are on screen.
           } else {
             // Only empty subcategories need an add chip. Populated ones are
             // already visible above, so listing them again makes the row
