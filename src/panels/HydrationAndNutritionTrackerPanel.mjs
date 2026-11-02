@@ -7378,7 +7378,7 @@ function _packOpenHtml() {
         // can still change the record, so it names what pressing it does.
         ? _t('panel.hydrationNutrition.confirmUpdate', 'Update')
         : (!confirmed
-            ? _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm hydration & nutrition & review gear pack')
+            ? _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm & Review Gear Pack')
             : _t('panel.hydrationNutrition.mealsConfirm', 'Confirm hydration & nutrition'));
     } else {
       // ONE CTA, three tabs (user report: "the context footer works, but we
@@ -7389,7 +7389,7 @@ function _packOpenHtml() {
       // states the SAME two jobs here as it does on Meals.
       confirmTxt = confirmed
         ? _t('panel.hydrationNutrition.confirmUpdate', 'Update')
-        : _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm hydration & nutrition & review gear pack');
+        : _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm & Review Gear Pack');
     }
     // Each tab's title describes ITS press: the Meals tab records the plan (it
     // no longer touches the pack), the other two still mark the gear list.

@@ -6994,7 +6994,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // The CTA carries NO counts (user request: remove the duplication) — the
     // state line above states the pair, and the two tick buttons wear the same
     // numbers on their own faces.
-    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Records your meal and water plan[^"]*"[^>]*>[^]*?Confirm hydration &amp; nutrition &amp; review gear pack<\/button>/.test(at.html),
+    t.assert(/data-hnp-gear-confirm aria-pressed="false"[^>]*title="Records your meal and water plan[^"]*"[^>]*>[^]*?Confirm &amp; Review Gear Pack<\/button>/.test(at.html),
       'and on the Meals tab the confirm names BOTH closes when the gear pack is still unreviewed (got '
         + (at.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 260) + ')');
     t.assert(at.html.indexOf('(0/18)') === -1,
