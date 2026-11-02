@@ -8222,8 +8222,10 @@ async function runTests() {
 
     const on = render(true);
     t.assert(on.plan !== '', 'PRECONDITION: the plan row rendered (else this group measures nothing)');
-    t.assert(on.plan.indexOf('Set in the meal planner') !== -1,
-      'the plan row says where it is edited (got ' + on.plan.slice(0, 400) + ')');
+    t.assert(on.plan.indexOf('Set in the meal planner') === -1,
+      'a DERIVED row no longer points at the planner — its stepper is the control (got ' + on.plan.slice(0, 400) + ')');
+    t.assert(on.plan.indexOf('data-gp-swap') === -1,
+      'and offers no Swap: its name states an amount no closet pick can replace');
     t.assert(on.plan.indexOf('data-gp-delete') === -1,
       'and offers no Remove — the planner is the one writer for the row');
     t.assert(on.plan.indexOf('data-gp-wt-name') === -1,
@@ -15220,8 +15222,17 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const waterPop = html.slice(waterIdx, waterRowEnd === -1 ? waterIdx + 4000 : waterRowEnd);
     t.assert(waterPop.indexOf('data-gp-edit=') === -1,
       'the derived row\u2019s details popover offers no Edit \u2014 there is nothing to edit');
-    t.assert(waterPop.indexOf('data-gp-swap=') !== -1 && waterPop.indexOf('data-gp-delete=') !== -1,
-      '\u2026while Swap and Remove stay where they were');
+    // …and a derived row carries NO action of its own (user request: "hide the
+    // SWAP and set in meal planner for hydration & nutrition type of items").
+    // Swap has no closet record to offer here and the pick was renamed away by
+    // the next sync; the note pointed at a trip the row's own stepper already
+    // makes. Nothing is left to say, so the action strip is not drawn.
+    t.assert(waterPop.indexOf('data-gp-swap=') === -1,
+      'the derived row\u2019s details offer no Swap \u2014 there is no closet row to swap');
+    t.assert(waterPop.indexOf('gp-dpa-note') === -1 && waterPop.indexOf('Set in the meal planner') === -1,
+      'and no \u201cSet in the meal planner\u201d note (the stepper on the row is the control)');
+    t.assert(waterPop.indexOf('data-gp-delete=') !== -1,
+      'the Remove fallback stays (this fixture has no planner surface to send the reader to)');
 
     // Clicking a derived row's checkbox PERSISTS like any other row.
     const cbTarget = {
@@ -15265,6 +15276,35 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.8L"') !== -1
       || slot6._innerHTML.indexOf('data-gp-item="Water Carry 1.6L"') !== -1,
       'longer draft re-derives a bigger Water Carry row');
+  });
+
+  // THE CHECKLIST'S AMOUNT OUTRANKS THE ENGINE'S (user report: "when I added a
+  // unit from 1 to 2. in the gear checklist I still see x1 only. we need to sync
+  // pls"). The planner's stepper renames the stored row ("x1" → "x2") through
+  // `syncPlanRows`; the engine re-derives from the scenario, which a step never
+  // writes. So the list has to read the stored amount back, or the press lands in
+  // storage and nowhere on screen.
+  await tester.group('Hydration & Nutrition sync: a stepped amount is what the checklist draws', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        // The engine states 2 tabs for this fixture; the user stepped it to 3.
+        'td_gear_checklist': JSON.stringify({ 'Electrolyte Tabs x3': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x3"') !== -1,
+      'the row draws the STORED count (x3), not the engine\u2019s x2');
+    t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x2"') === -1,
+      'and one amount draws one row \u2014 the plan\u2019s spelling is gone');
+    const at = html.indexOf('data-gp-item="Electrolyte Tabs x3"');
+    const end = html.indexOf('<div class="gp-item', at + 10);
+    const row = html.slice(Math.max(0, at - 240), end === -1 ? at + 1800 : end);
+    t.assert(row.indexOf('15 g') !== -1,
+      'and its grams follow the stored name (3 tabs = 15 g, the planner\u2019s own arithmetic) — got '
+        + row.slice(0, 300));
   });
 
   // PACKING IS THE USER'S ON EVERY ROW (user request: "remove the … AUTO sync

@@ -5917,6 +5917,11 @@
       if (!row) continue;
       var key = _adjustKeyForRow(row);
       var value = (key && _packAdjust[key] != null) ? Number(_packAdjust[key]) : null;
+      // A figure this session has NOT stepped is still the pack's if the user
+      // stepped it in an earlier one: the amount persists as the checklist row's
+      // name, and the plan's number is re-derived from a scenario a step never
+      // writes (see `_carriedFromPack`).
+      if (key && value == null) value = _carriedFromPack(key, rows);
       // `item` is the row's base label — the name without its amount. Without it
       // the amount cannot be restated ("Water Carry 1.0L 1.3L"), so the row is
       // left exactly as the engine wrote it.
@@ -5941,9 +5946,46 @@
     return out.length ? out : null;
   }
 
-  /** The stepper value: the user's own figure, or the plan's (the human share). */
+  /**
+   * The amount a stepped row is CARRYING at, as the PACK states it.
+   *
+   * A step is persisted as the checklist row's name ("Electrolyte Tabs x2"), and
+   * this card's stepper is session state — so a fresh paint re-derived the plan's
+   * number and the two surfaces stated different amounts for one row (user
+   * report: "when I added a unit from 1 to 2. in the gear checklist I still see
+   * x1 only. we need to sync pls"). The pack owns that parse; this asks it
+   * through the same bridge everything else here reads, and the key it answers
+   * with is the row's own `_hydKey` vocabulary (`electrolytes`, not `tabs`).
+   * Null when the pack has no row for the base — the plan's figure then stands.
+   */
+  function _carriedFromPack(key, planRows) {
+    try {
+      var bridge = _packBridge();
+      if (!bridge || typeof bridge.carriedRowFor !== 'function') return null;
+      var rows = planRows || _derivedPackRows() || [];
+      var base = '';
+      for (var i = 0; i < rows.length; i++) {
+        if (_adjustKeyForRow(rows[i]) !== key) continue;
+        base = String(rows[i].item || '');
+        break;
+      }
+      if (!base) return null;
+      var found = bridge.carriedRowFor(base, key === 'tabs' ? 'electrolytes' : key);
+      var grams = found ? Number(found.grams) : 0;
+      if (!(grams > 0)) return null;
+      // Back from grams to the unit this stepper steps in (5 g a tab, 1 kg a
+      // litre) — the same arithmetic `_adjustedDerivedRows` writes.
+      if (key === 'tabs') return Math.round(grams / 5);
+      return Math.round((grams / 1000) * 100) / 100;
+    } catch (_) { return null; }
+  }
+
+  /** The stepper value: the user's own figure, the one the pack is carrying, or
+   *  the plan's (the human share). */
   function _adjustValueFor(key, planRows) {
     if (_packAdjust[key] != null) return Number(_packAdjust[key]);
+    var carried = _carriedFromPack(key, planRows);
+    if (carried != null) return carried;
     var rows = planRows || _derivedPackRows() || [];
     for (var i = 0; i < rows.length; i++) {
       if (_adjustKeyForRow(rows[i]) === key) return _rowAmount(rows[i]);
