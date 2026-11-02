@@ -464,7 +464,7 @@ function _tierWord(which) {
         // exported trip PDF too"). Same resolver as the checklist row.
         var rowQty = _isPlanOwnedRow(row.item) ? _planRowQty(row.item) : 0;
         var rowQtyHtml = rowQty > 1
-          ? ' <span style="display:inline-flex;align-items:center;margin-left:4px;padding:0 5px;border-radius:6px;background:rgba(148,163,184,0.16);color:var(--text-secondary,#94a3b8);font:800 10px/1.7 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;" aria-label="' + _esc(_tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(rowQty))) + '">&times;&nbsp;' + rowQty + '</span>'
+          ? ' <span style="display:inline-flex;align-items:center;margin-left:4px;padding:0 5px;border-radius:6px;background:rgba(148,163,184,0.16);color:var(--text-secondary,#94a3b8);font:800 10px/1.7 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;" aria-label="' + _esc(_tR('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(rowQty))) + '">&times;&nbsp;' + rowQty + '</span>'
           : '';
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat, row.name) + '</span>' +
