@@ -18532,6 +18532,64 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the meal’s emoji is recorded with its authorship and read back');
   });
 
+  await tester.group('a plan row arrives UNPACKED and packs/unpacks by hand', (t) => {
+    /* User request: "do not auto mark as packed automatically those hydration &
+       nutrition items. also allow me to pack and unpack manualy". A plan meal
+       exists on the checklist as a GHOST (no closet record backs it) — the
+       ghost is how the row is DRAWN, and it used to imply `packed` as well, so
+       every plan row arrived green-ticked with nobody having touched it. The
+       tick now comes from the checklist alone, and an un-tick keeps the row so
+       the user can put it back. */
+    const sb = buildSandbox({
+      storage: {
+        // The plan wrote the placeholder; the checklist is EMPTY (nothing packed).
+        'td_gear_packed_missing': JSON.stringify({
+          'Trail mix & jerky': { cat: 'Cook & Hydration', sub: 'Food', wt: 140 },
+        }),
+        'td_gear_plan_rows': JSON.stringify([{ n: 'trail mix & jerky', i: '🥜' }]),
+      },
+      globalIsPluginEnabled: (id) => id === 'hydrationNutrition',
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const rowHtml = () => {
+      const all = String(slot._innerHTML);
+      const at = all.indexOf('data-gp-item="Trail mix &amp; jerky"');
+      return at === -1 ? '' : all.slice(all.lastIndexOf('<div class="gp-item', at));
+    };
+    t.assert(rowHtml() !== '', 'PRECONDITION: the plan row renders');
+    t.assert(rowHtml().indexOf('gp-checked') === -1,
+      'the plan’s placeholder does NOT arrive ticked');
+    t.assert(/aria-checked="false"/.test(rowHtml()),
+      'and its checkbox states unpacked to a screen reader');
+    const prog0 = sb.sandbox.window.gearPackChecklistProgress();
+    t.assert(prog0.packed === 0 && prog0.total >= 1,
+      'the footer counts it as unpacked too (got ' + JSON.stringify(prog0) + ')');
+
+    const mutate = sb.sandbox.window.gearPackChecklistMutation || sb.sandbox.gearPackChecklistMutation;
+    t.assert(typeof mutate === 'function', 'PRECONDITION: the checklist mutation is reachable');
+    if (typeof mutate === 'function') {
+      // Tick it: the checklist is the statement, the row turns green.
+      mutate('toggle', { name: 'Trail mix & jerky', missing: true, inCloset: false });
+      sb.sandbox.window.mountGearPackWidget(slot);
+      t.assert(rowHtml().indexOf('gp-checked') !== -1,
+        'ticking packs it like any other row');
+      t.assert(sb.sandbox.window.gearPackChecklistProgress().packed === 1,
+        'and the footer follows');
+
+      // Untick it: the row STAYS (its ghost is its only record) and goes plain.
+      mutate('toggle', { name: 'Trail mix & jerky', missing: true, inCloset: false });
+      sb.sandbox.window.mountGearPackWidget(slot);
+      t.assert(rowHtml() !== '',
+        'unticking leaves the row on the list, so it can be packed again');
+      t.assert(rowHtml().indexOf('gp-checked') === -1,
+        'and it reads unpacked again');
+      t.assert(sb.sandbox.window.gearPackChecklistProgress().packed === 0,
+        'the footer is back to zero');
+    }
+  });
+
   await tester.group('a plan meal picked twice says × 2 on its checklist row', (t) => {
     const sb = buildSandbox({ storage: {} });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
