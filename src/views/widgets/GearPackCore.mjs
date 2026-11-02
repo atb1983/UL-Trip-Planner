@@ -3962,13 +3962,30 @@ function _scanTripTemps(dayArr, draft) {
     // optimizer's rows, and the band is the trip's COLDEST temp (the plan's
     // own rule: gear is chosen for the worst night, not the afternoon peak).
     if (!gk.matchForBandActivity(item, plan.bandKey, plan.actKey)) return null;
-    var catPlan = plan.categories[_catOfItem(item)];
+    var catKey = _catOfItem(item);
+    var catPlan = plan.categories[catKey];
+    var cls = _engineLayerKey(_layer(item).cls);
+    // THE TRIP'S SHAPE HAS THE LAST WORD, and it is asked here because a badge
+    // is advice FOR THIS TRIP. "Fits the band" is not the whole question: the
+    // shape decides which CATEGORIES a trip has at all (`inShape` — a day trip
+    // has no Sleep or Shelter plan) and which ROLES a category keeps
+    // (`shapeTrimmedLayers` — a day trip drops the pet's bed, the stove and the
+    // headlamp). An owned row for a role the trip does not carry is INVENTORY:
+    // it stays in the list, it just stops claiming to be recommended (user
+    // report: "this is still showing as recommendation even if it's not an
+    // overnight trip!" — a Dog Sleeping Pad carried ✨ on a day hike, because
+    // `dog-sleep` is not in the day ladder so the row fell through to the
+    // "out of the plan → OPTIONAL" branch below, and both engine tiers draw the
+    // same ✨ badge).
+    if (catPlan && catPlan.inShape === false) return null;
+    var shapeTrim = (typeof gk.shapeTrimmedLayers === 'function')
+      ? (gk.shapeTrimmedLayers(plan.shapeKey, catKey) || []) : [];
+    if (shapeTrim.length && shapeTrim.indexOf(cls) !== -1) return null;
     // A category the engine has no plan for (the pack's own Backpack rail, a
     // legacy 'Footwear' / 'Carry' group) still recommends its gear through
     // the matcher alone — it has no requirement ladder to answer to, so the
     // fit that got us here is the whole statement.
     if (!catPlan) return _recTierValue('OPTIONAL');
-    var cls = _engineLayerKey(_layer(item).cls);
     var spec = catPlan.required || { req: [], reasons: {} };
     var pick = _catPick(catPlan.suggestions, cls);
     // In the trip's plan → the engine's tier (a required layer answers with
@@ -4306,6 +4323,19 @@ function _scanTripTemps(dayArr, draft) {
     if (sub.indexOf('tarp') >= 0) return LAYERS.tarp;
     if (sub.indexOf('bivy') >= 0 || sub.indexOf('bivouac') >= 0) return LAYERS.bivy;
     if (sub.indexOf('tent') >= 0 || sub.indexOf('shelter') >= 0) return LAYERS.tent;
+    // The COMPANION's bed is its own role, never the human sleep system's.
+    // `Companion 🐕>Dog Sleep` arrives here as a sub containing 'sleep', so the
+    // generic Sleep rules immediately below claimed it ('sleep' → bag) while the
+    // engine calls the same row `dog-sleep` (GearKit.layerFor's Companion branch
+    // reads the sub first). That one wrong class is what let the row keep a
+    // recommendation the trip does not have: the DAY shape removes the
+    // `dog-sleep` ROLE, and the pack was not presenting one, so the pad fell
+    // through the advice rules as "out of the plan → optional" and the owned row
+    // wore ✨ Recommended on a hike with no night in it (user report). The
+    // category is part of the test so a human `Sleep > Dog Sleep` row cannot fall
+    // into the pet's role.
+    if (_statedCategory(item) === 'Companion'
+      && (sub.indexOf('sleep') >= 0 || sub.indexOf('bed') >= 0)) return LAYERS['dog-sleep'];
     if (sub.indexOf('pad') >= 0 || sub.indexOf('mat') >= 0) return LAYERS.pad;
     if (sub.indexOf('bag') >= 0 || sub.indexOf('quilt') >= 0 || sub.indexOf('sleep') >= 0) return LAYERS.bag;
     if (sub.indexOf('stove') >= 0) return LAYERS.stove;
