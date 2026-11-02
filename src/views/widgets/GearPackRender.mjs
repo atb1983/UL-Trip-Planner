@@ -1905,7 +1905,25 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // changes them, and the plan writes the new count, its weight and this
         // chip together (user request: "let the me-size stepper on the checklist
         // row change a plan row's servings").
-        var planSteppers = planOwned && planQty > 0;
+        //
+        // A DERIVED hydration row does NOT (user report: "the - and + button
+        // don't work"; request: "for hydration perhaps we could hide those
+        // buttons?"). Two structural reasons, either one sufficient:
+        //  1. its amount is baked into its NAME ("Electrolyte Tabs x2", "Water
+        //     Carry 1.0L"), so a press cannot change the number in place — the
+        //     row has to be RENAMED, and the checklist key, the ghost payload
+        //     and the plan's own row move with it. That is why the count on
+        //     screen never followed the press;
+        //  2. the pack only ANNOUNCES the press (`td:plan-servings-step`) and the
+        //     Hydration & Nutrition panel answers it. With that panel unmounted
+        //     there is no listener at all, so the button is a silent no-op — a
+        //     dead control on the surface the user is actually looking at.
+        // The amount's real control is the planner's own pack rows
+        // (`hnp-pack-adj-btn`), which write the count and sync this row; the
+        // checklist keeps the × n chip as a STATEMENT of the amount, not a
+        // second writer. A plan MEAL keeps its stepper: its name is stable, so
+        // a press resolves to exactly one meal (see the × 2 test).
+        var planSteppers = planOwned && planQty > 0 && !g._derivedHydration;
         var planQtyTip = _tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty));
         var planQtyAria = _tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty));
         var planQtyChip = '<span class="gp-qty" title="' + _esc(planQtyTip) + '" aria-label="' + _esc(planQtyAria) + '">&times;&nbsp;' + planQty + '</span>';
@@ -2032,8 +2050,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           // Carry 2.8L"), and the planner rewrites both together. Offering the
           // inline weight picker here let a hand set 3000 g on a row still called
           // "2.8L" — and the next plan sync renamed it back to the plan's figure,
-          // silently discarding the edit. The cell states the plan's number; the
-          // −/+ steppers beside the row are where the user changes it.
+          // silently discarding the edit. The cell states the plan's number and
+          // names the planner as the place that changes it: no derived row has
+          // steppers any more (see `planSteppers`), so the cell must never
+          // promise them.
           (g._derivedHydration
             ? '<span class="gp-weight gp-weight--plan" title="' + _esc(planSteppers
               // Only a row that HAS the step buttons may say so; the amount-shaped
