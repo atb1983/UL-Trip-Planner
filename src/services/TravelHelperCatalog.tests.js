@@ -214,6 +214,82 @@ function tipsCtx(opts) {
       'and "Companion pet" is not offered to that reader');
   }
 
+  // ── 1c. THE STORES THE APP WRITES NOW ────────────────────────────────────
+  // User report: "still not able to show me pet categories when I'm bringing a
+  // pet". Every source group 1b reads is a FLAG written at one moment (deploy
+  // params, mission result, briefing group) or a draft list the gear pipeline
+  // no longer writes. The pet itself lives on the Adventure Team roster and its
+  // gear on the checklist, so a trip with both answered "no pet" here.
+  console.log('\nthe pet in the stores, not only the flags');
+  {
+    const ROSTER = JSON.stringify([{ memberId: 'pet-1', name: 'Rex', emoji: '\uD83D\uDC15', isActive: true }]);
+    const noDog = Object.assign({}, DRAFT);
+    delete noDog.dogComing;
+    const noCrew = Object.assign({}, noDog, { crew: '' });
+
+    const roster = adviceCtx({
+      draft: noCrew, phase: 'active',
+      stored: { crew_partners_list: ROSTER }
+    });
+    t.assert(roster.ctx.dogComing === true,
+      'an active pet on the Adventure Team roster is a pet on the trip');
+    const rosterPool = roster.api.pickHelperAdviceForTrip({}, roster.ctx);
+    t.assert(roster.api.triageLocationAnswers(
+      rosterPool.tips.concat(rosterPool.emergency), 'companionPet') === true,
+      'so "Companion pet" is offered in I have a problem for the roster\u2019s pet');
+
+    // The trip\u2019s OWN crew statement still decides whether that pet travels.
+    const solo = adviceCtx({
+      draft: Object.assign({}, noDog, { crew: 'solo' }), phase: 'active',
+      stored: { crew_partners_list: ROSTER }
+    });
+    t.assert(solo.ctx.dogComing === false,
+      'a SOLO trip keeps the roster\u2019s pet at home (the roster alone is not the trip)');
+    const otherCrew = adviceCtx({
+      draft: Object.assign({}, noDog, { crew: 'person-2' }), phase: 'active',
+      stored: { crew_partners_list: ROSTER }
+    });
+    t.assert(otherCrew.ctx.dogComing === false,
+      'and a trip whose crew names someone else does not carry the pet either');
+
+    const pack = adviceCtx({
+      draft: noDog, phase: 'active',
+      stored: { td_gear_checklist: JSON.stringify({ 'Dog Sleeping Pad': true }) }
+    });
+    t.assert(pack.ctx.dogComing === true,
+      'a checklist row for the pet\u2019s gear is the pet travelling');
+
+    const ghosts = adviceCtx({
+      draft: noDog, phase: 'active',
+      stored: { td_gear_packed_missing: JSON.stringify({ 'Trail Bowl': { cat: 'Companion \uD83D\uDC15', sub: 'Dog Gear' } }) }
+    });
+    t.assert(ghosts.ctx.dogComing === true,
+      'a packed placeholder FILED under Companion counts, whatever it is called');
+
+    const human = adviceCtx({
+      draft: noDog, phase: 'active',
+      stored: { td_gear_checklist: JSON.stringify({ 'Down Quilt': true, 'Rain Shell': true }) }
+    });
+    t.assert(human.ctx.dogComing === false,
+      'a human-only pack is still NO pet \u2014 the evidence is read, not defaulted on');
+
+    // No draft at all: the roster and the pack are all there is.
+    const noDraft = adviceCtx({
+      phase: 'active', noSeam: true,
+      stored: { crew_partners_list: ROSTER }
+    });
+    t.assert(noDraft.ctx.dogComing === true,
+      'a trip with no draft still finds the pet on the roster');
+
+    // A stale `false` cannot cancel a `true` (the contract helperDogComing states).
+    const staleFalse = adviceCtx({
+      draft: noDog, phase: 'active',
+      lastApiResult: { dogComing: true, weather: { current: { temp: 12 } }, missionParams: { dogComing: false } }
+    });
+    t.assert(staleFalse.ctx.dogComing === true,
+      'a stale missionParams false cannot cancel the mission result\u2019s true');
+  }
+
   // ── 2. The phase-derived fallback still stands ───────────────────────────
   console.log('\nfallback: a DEPLOYED trip with no draft is still a trip');
   {

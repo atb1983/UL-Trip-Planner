@@ -234,6 +234,76 @@ function helperDogComing(draft) {
       if (/\b(dog|dogs|puppy|pup|cat|kitten|pet)\b/i.test(name)) return true;
     }
   }
+  // …and the stores the app actually writes, which are not draft fields at all
+  // (see helperPetInStores).
+  if (helperPetInStores(draft)) return true;
+  return false;
+}
+
+/** Is a companion pet on this trip, according to the STORES the app writes?
+ *
+ *  The trip flags are written at one moment each — the deploy params, the
+ *  mission result, the briefing group — and a draft can be absent entirely, so
+ *  a trip with a pet on the Adventure Team roster and its sleeping pad on the
+ *  checklist still answered "no pet" here, and the whole pet branch of
+ *  "I have a problem" disappeared (user report: "still not able to show me pet
+ *  categories when I'm bringing a pet").
+ *
+ *  Three sources, each the OWNER of its fact:
+ *   • `crew_partners_list` — the roster, where a companion pet lives. Gated by
+ *     the trip's own crew statement exactly as the pack's gate is (GearPackCore
+ *     `_tripPartyPets`): `solo` means the pet stays home, an id list means only
+ *     those members, NO statement means the whole roster (the app's historical
+ *     answer).
+ *   • `td_gear_checklist` — the pack (GearPackCore's key), whose rows for closet
+ *     gear are NAMES: a "Dog Sleeping Pad" is the pet travelling.
+ *   • `td_gear_packed_missing` — the not-in-closet placeholders, which carry the
+ *     CATEGORY they were filed under, so a row whose name says nothing still
+ *     counts when it is filed as Companion.
+ */
+function helperPetInStores(draft) {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  var read = function (key) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) { return null; }
+  };
+  var petName = /\b(dog|dogs|puppy|pup|cat|kitten|pet|pets)\b/i;
+  var crew = '';
+  try { crew = String((draft && draft.crew) || '').trim(); } catch (_) { crew = ''; }
+  var soloMode = crew.toLowerCase() === 'solo';
+  var ids = (crew && !soloMode)
+    ? crew.split(',').map(function (id) { return id.trim(); }).filter(Boolean) : null;
+  var partners = read('crew_partners_list');
+  if (!soloMode && Array.isArray(partners)) {
+    for (var p = 0; p < partners.length; p++) {
+      var pt = partners[p];
+      if (!pt || typeof pt !== 'object' || pt.isActive === false) continue;
+      var pid = String(pt.memberId || pt.name || '');
+      if (!pid) continue;
+      if (ids && ids.indexOf(pid) === -1) continue;
+      return true;
+    }
+  }
+  var checklist = read('td_gear_checklist');
+  if (checklist && typeof checklist === 'object' && !Array.isArray(checklist)) {
+    for (var k in checklist) {
+      if (!Object.prototype.hasOwnProperty.call(checklist, k)) continue;
+      if (petName.test(String(k))) return true;
+    }
+  }
+  var ghosts = read('td_gear_packed_missing');
+  if (ghosts && typeof ghosts === 'object') {
+    for (var g in ghosts) {
+      if (!Object.prototype.hasOwnProperty.call(ghosts, g)) continue;
+      var entry = ghosts[g] || {};
+      var cat = String(entry.cat || entry.category || '').toLowerCase();
+      var sub = String(entry.sub || '').toLowerCase();
+      if (cat.indexOf('companion') !== -1 || sub.indexOf('companion') !== -1) return true;
+      if (petName.test(String(g))) return true;
+    }
+  }
   return false;
 }
 
@@ -275,11 +345,16 @@ function resolveHelperContext() {
     ctx.hasTrip = ctx.phase !== 'pre-deploy' && ctx.phase !== 'planning';
 
     // Draft trip data via the ONE draft-key seam (never hardcoded)
+    // Kept for the store read below: a draft's OWN crew statement decides
+    // whether the roster's pet travels, so that read must see the same draft
+    // and not a blank one (see helperPetInStores).
+    var draftObj = null;
     if (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function' && window.localStorage) {
       try {
         var raw = window.localStorage.getItem(window.tdDraftKey());
         if (raw) {
           var d = JSON.parse(raw) || {};
+          draftObj = d;
           // A DRAFT IS A TRIP. The phase alone is not the test: 'pre-deploy'
           // means "planned, not yet departed", and deriving hasTrip from the
           // phase alone told every planning user they had no trip — the panel
@@ -344,7 +419,12 @@ function resolveHelperContext() {
 
           var mp = window.lastApiResult.missionParams;
           if (mp && typeof mp === 'object') {
-            if (mp.dogComing !== undefined) ctx.dogComing = (mp.dogComing === true || mp.dogComing === 'true');
+            // A `false` here must never CANCEL a `true` already read: the mission
+            // params are written at deploy time, so a stale false overrode the
+            // roster's or the briefing's word on the very trip the flag was set
+            // for (the contract helperDogComing states: a `false` anywhere does
+            // not cancel a `true` elsewhere).
+            if (mp.dogComing === true || mp.dogComing === 'true') ctx.dogComing = true;
             if (mp.sleepMode !== undefined && mp.sleepMode !== null) ctx.sleepMode = Number(mp.sleepMode);
           }
         }
@@ -363,6 +443,14 @@ function resolveHelperContext() {
             || helperDogComing((arch.missionParams && typeof arch.missionParams === 'object') ? arch.missionParams : {});
         }
       } catch (_) { /* no archive — the flag stays absent, never defaulted on */ }
+    }
+
+    // …and the STORES, read even when no draft exists at all: the roster is where
+    // a companion lives and the pack is where its gear does. A trip whose draft
+    // was never written (or is gone) used to answer "no pet" with a dog on the
+    // roster and its pad on the checklist (see helperPetInStores).
+    if (!ctx.dogComing) {
+      try { ctx.dogComing = helperPetInStores(draftObj); } catch (_) { /* best-effort */ }
     }
 
     return ctx;
