@@ -316,9 +316,11 @@ async function runTests() {
     // while the gear summary's own export sat one button away (user request:
     // "the gear summary got an export PDF feature, we need to use it and embed
     // the generated pdf into our Export PDF").
-    t.assert(/var packItems = _gpGetGearItems\(\)/.test(mjsSrc)
-      && /if \(Array\.isArray\(packItems\) && packItems\.length\) gear = packItems;/.test(mjsSrc),
-      'the composed export asks GearPackCore._getGearItems for the gear page — the gear summary\'s own list');
+    t.assert(/var packState = _gpGetPackedState\(\) \|\| \{\};/.test(mjsSrc)
+      && /var universe = _gpGetGearItems\(\) \|\| \[\];/.test(mjsSrc)
+      && /if \(!ckey\) continue;/.test(mjsSrc)
+      && /copy\.isPacked = packState\[ckey\] === true;/.test(mjsSrc),
+      'the composed export filters the gear universe by the TRIP\'s checklist — the pack, never the whole closet');
     t.assert(/if \(!gear && mission && Array\.isArray\(mission\.totalList\)/.test(mjsSrc),
       '…and keeps mission.totalList only as the fallback for a caller with no pack of its own');
     t.assert(/var gear = \(mission && Array\.isArray\(mission\.totalList\) && mission\.totalList\.length\) \? mission\.totalList : null;/.test(mjsSrc) === false,

@@ -4154,10 +4154,44 @@ function _jfExportTripPackPdf(state, trip) {
            `mission.totalList` stays as the FALLBACK for a caller with no pack of
            its own, so a context that only has a result still prints something. */
         var gear = null;
+        // THE TRIP'S PACK, not the closet it was chosen from. `_getGearItems()`
+        // is the pack's UNIVERSE (the plan ∪ everything owned), so a page built
+        // from it listed gear this trip never carried — the whole gear closet in
+        // a trip report (user report: "this works but it is exporting the whole
+        // gear closet instead of the packed items"). The checklist is the trip's
+        // own answer: its keys are filtered against the universe so each row
+        // keeps the weight and category the pack resolved, and each carries its
+        // own tick so the page can tag a row that is on the list but not packed.
         try {
-          var packItems = _gpGetGearItems();
-          if (Array.isArray(packItems) && packItems.length) gear = packItems;
-        } catch (_) {}
+          var packState = _gpGetPackedState() || {};
+          var universe = _gpGetGearItems() || [];
+          // Presence in the CHECKLIST, ticked or not: a row the user added and
+          // then unticked is still on the trip's list, and the page tags it
+          // "not packed" rather than dropping it. The lookup is by normalized
+          // name, because a checklist key and a closet name can differ in
+          // punctuation ("Trekking Poles" / "Trekking poles").
+          var checklistKeyFor = function (name) {
+            if (Object.prototype.hasOwnProperty.call(packState, name)) return name;
+            var want = _gpNormGearName(name);
+            if (!want) return '';
+            for (var ck in packState) {
+              if (Object.prototype.hasOwnProperty.call(packState, ck) && _gpNormGearName(ck) === want) return ck;
+            }
+            return '';
+          };
+          var onList = [];
+          for (var pgi = 0; pgi < universe.length; pgi++) {
+            var urow = universe[pgi] || {};
+            var uname = urow.name || urow.item || '';
+            var ckey = checklistKeyFor(uname);
+            if (!ckey) continue;
+            var copy = {};
+            for (var uk in urow) { if (Object.prototype.hasOwnProperty.call(urow, uk)) copy[uk] = urow[uk]; }
+            copy.isPacked = packState[ckey] === true;
+            onList.push(copy);
+          }
+          if (onList.length) gear = onList;
+        } catch (_) { /* no pack store → the result list below */ }
         if (!gear && mission && Array.isArray(mission.totalList) && mission.totalList.length) {
           gear = mission.totalList;
         }
