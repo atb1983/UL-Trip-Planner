@@ -2191,7 +2191,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // via GearKit.matchForBandActivity; OFF shows the whole closet.
       // State lives in the widget (td_gear_qa_relevance); this builder only
       // ships the shell the mount paints.
-      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="Trip fit filter — only gear that fits this trip’s activity and temperature">🎯 Trip fit</button>' +
+      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature">🎯 For this trip</button>' +
       // Context pill (user request): when the search opens from a sub-chip or
       // a group ✕, a clearable pill shows the destination category (+ sub)
       // and filters the results to that category; clicking it (or its ✕)

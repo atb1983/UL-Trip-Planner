@@ -12337,8 +12337,8 @@ async function runTests() {
     slotOn._els['.gp-qa-rel'] = qaRelOn;
     slotOn._els['.gp-qa-pill'] = { hidden: true, innerHTML: '', title: '', setAttribute() {} };
     sbOn.sandbox.window.mountGearPackWidget(slotOn);
-    t.assert(qaRelOn.innerHTML.indexOf('Trip fit') !== -1 && qaRelOn._attrs['aria-pressed'] === 'true',
-      'default paint: aria-pressed=true + "Trip fit" label');
+    t.assert(qaRelOn.innerHTML.indexOf('For this trip') !== -1 && qaRelOn._attrs['aria-pressed'] === 'true',
+      'default paint: aria-pressed=true + "For this trip" label');
 
     qaInputOn.value = 'cloth';
     qaInputOn._handlers.input();
