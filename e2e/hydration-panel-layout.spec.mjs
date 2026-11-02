@@ -1109,15 +1109,29 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // without looking back at the fields.
     await page.fill('#hnp-m-grams', '120');
     await expect(page.locator('#hnp-m-preview-kcal')).toHaveText('380 kcal · 120 g');
-    // The icon is a picker, not a text box: eight 40px tiles, and the value
-    // rides in a hidden field the grid drives.
-    await expect(page.locator('.hnp-icon-pick')).toHaveCount(8);
-    const tile = await page.locator('.hnp-icon-pick').first().boundingBox();
+    // The icon is a picker, not a text box: six 40px quick tiles plus ONE
+    // disclosure for the wall, and the value rides in a hidden field the tiles
+    // drive (user request: a popover instead of a wall of tiles in the form).
+    await expect(page.locator('.hnp-icon-quick .hnp-icon-pick')).toHaveCount(6);
+    await expect(page.locator('[data-hnp-icon-pop]'), 'the wall starts closed').toBeHidden();
+    const tile = await page.locator('.hnp-icon-quick .hnp-icon-pick').first().boundingBox();
     expect(Math.round(tile.width)).toBe(40);
     expect(Math.round(tile.height)).toBe(40);
-    const tileRows = await page.evaluate(() => new Set([...document.querySelectorAll('.hnp-icon-pick')]
+    const tileRows = await page.evaluate(() => new Set([...document.querySelectorAll('.hnp-icon-quick .hnp-icon-pick')]
       .map((n) => Math.round(n.getBoundingClientRect().top))).size);
-    expect(tileRows, 'the eight tiles share one row at desktop width').toBe(1);
+    expect(tileRows, 'the six quick tiles share one row at desktop width').toBe(1);
+    // The wall is one press away and holds the rest of the catalogue.
+    await page.locator('[data-hnp-icon-open]').click();
+    await expect(page.locator('[data-hnp-icon-pop]')).toBeVisible();
+    await expect(page.locator('[data-hnp-icon-open]')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('[data-hnp-icon-pop] .hnp-icon-pick'),
+      'the popover carries a real choice of glyphs').toHaveCount(58);
+    await page.locator('[data-hnp-icon-pop] [data-hnp-icon-pick="🥑"]').click();
+    await expect(page.locator('#hnp-m-icon'), 'a pick from the wall lands in the field').toHaveValue('🥑');
+    await expect(page.locator('[data-hnp-icon-pop]'), 'and closes the wall').toBeHidden();
+    await page.locator('[data-hnp-icon-open]').click();
+    await page.locator('[data-hnp-icon-open]').click();
+    await expect(page.locator('[data-hnp-icon-pop]'), 'the button toggles it shut again').toBeHidden();
     await expect(page.locator('#hnp-m-icon')).toHaveAttribute('type', 'hidden');
     await expect(page.locator('.hnp-field--icon')).toHaveCount(0);
     // The pills carry their glyph: When and Type are read at a glance.
@@ -1156,7 +1170,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await page.setViewportSize({ width: 320, height: 800 });
     const fit = await page.evaluate(() => {
       const form = document.querySelector('form.hnp-form');
-      const picks = document.querySelector('.hnp-icon-picks');
+      const picks = document.querySelector('.hnp-icon-quick');
       return {
         form: form.scrollWidth - form.clientWidth,
         picks: picks.scrollWidth - picks.clientWidth,

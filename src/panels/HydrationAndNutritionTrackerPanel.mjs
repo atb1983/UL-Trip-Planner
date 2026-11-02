@@ -123,7 +123,57 @@
   // Consumption tab VIEW state (the log's own pair, mirroring the shopping
   // list's): how the log is grouped and laid out. Neither writes a trip, a pick
   // or a day — they only decide what the card draws.
-  var _logGroupBy = 'category';
+  // ── How the Shop and Log lists are ORDERED: persisted like the layout ────
+  // Both were session-only, so a reader who orders the shopping list by meal
+  // and the log by trip day found the defaults back on the next visit (user
+  // request: "persist the Shop and Log grouping choices the same way the view
+  // layout is persisted"). Two keys, one per surface, each holding a choice —
+  // never a trip, a pick or a shelf — so a stale value cannot resurrect data.
+  // ONE table for every closed-set view choice the planner keeps: how the two
+  // lists are ordered, how the plan is arranged, which meals it admits, how
+  // they are sorted. Each key holds a choice from a fixed list — never a trip,
+  // a pick or a shelf — and a value outside that list is ignored, so a stale or
+  // hand-edited key cannot leave a card in a state nothing can render.
+  var _PREF_KEYS = {
+    shopGroup: 'td_hnp_group_shop',
+    logGroup: 'td_hnp_group_log',
+    planGroup: 'td_hnp_group_plan',
+    fuel: 'td_hnp_plan_fuel',
+    mode: 'td_hnp_plan_mode',
+    sort: 'td_hnp_plan_sort',
+  };
+  var _PREF_VALUES = {
+    shopGroup: ['aisle', 'meal'],
+    logGroup: ['category', 'day'],
+    planGroup: ['slot', 'day'],
+    fuel: ['any', 'cold', 'hot'],
+    mode: ['blend', 'myMealsOnly', 'recommendations'],
+    sort: ['fit', 'kcal', 'name', 'lightest'],
+  };
+
+  function _readPref(kind, fallback) {
+    var allowed = _PREF_VALUES[kind] || [];
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      var raw = ls ? String(ls.getItem(_PREF_KEYS[kind]) || '') : '';
+      return allowed.indexOf(raw) >= 0 ? raw : fallback;
+    } catch (_) { return fallback; }
+  }
+
+  /** Record one choice. An unknown value is not written — the list is closed,
+   *  and storing a third option would be a key that reads back as the default
+   *  anyway. */
+  function _writePref(kind, value) {
+    var allowed = _PREF_VALUES[kind] || [];
+    if (allowed.indexOf(value) < 0) return _readPref(kind, allowed[0] || '');
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      if (ls) ls.setItem(_PREF_KEYS[kind], value);
+    } catch (_) { /* the session keeps it */ }
+    return value;
+  }
+
+  var _logGroupBy = _readPref('logGroup', 'category');
   // ── The List/Grid layout: ONE choice, three tabs, persisted ──────────────
   // Meals, Log and Shop are the same kind of surface — a list of rows — so the
   // layout is one setting rather than three (user request: "make this available
@@ -157,9 +207,11 @@
   // Which tab is showing (session only, like the library toolbar): the panel is
   // two jobs — plan and shop — and the last one read is the one to reopen on.
   var _activeTab = 'plan';
-  // How the meal plan is laid out (session only): one section per meal time, or
-  // one section per trip day. A view choice — it never changes what is stored.
-  var _groupBy = 'slot';   // slot | day
+  // How the meal plan is laid out: one section per meal time, or one section per
+  // trip day. A view choice — it never changes what is stored — and, like the
+  // other toolbar choices, it is remembered (user request: "class=\"hnp-plan-tools\"
+  // persist the selected options").
+  var _groupBy = _readPref('planGroup', 'slot');   // slot | day
   // Was the cooking-help sheet opened? Session only, like the other view
   // choices: it is a reference the reader pulls up while deciding, not a
   // preference the next visit has to reopen.
@@ -173,12 +225,12 @@
   // Which ideas the Plan offers: everything the planner ranked ('blend'), only
   // the user's own meals ('myMealsOnly'), or only the bundled recommendations.
   // Filtering happens in _slotListHtml on EVERY render — see _modeAllows.
-  var _mode = 'blend';   // blend | myMealsOnly | recommendations
+  var _mode = _readPref('mode', 'blend');   // blend | myMealsOnly | recommendations
   // How the user intends to COOK (session only): `any` shows both, `cold` is a
   // cold-soak trip (no stove, no fuel), `hot` is a cooked trip. A cold-soak
   // meal is not a lesser hot meal — it is the only kind that works without
   // fuel, so this is a SCOPE like the source mode, not a sort.
-  var _fuel = 'any';   // any | cold | hot
+  var _fuel = _readPref('fuel', 'any');   // any | cold | hot
   // ── Shopping list layout (session only) ────────────────────────────────
   // The list answers two questions — "what do I still have to get" and "what
   // do I already have" — as TWO columns of the SAME rows split by ownership:
@@ -186,7 +238,7 @@
   // open, so neither half of the fact is hidden behind a tap.
   // How those rows are ordered: by the aisle you walk, or by the meal that
   // asked for the item. A reading choice — it never changes what is stored.
-  var _shopGroupBy = 'aisle';   // aisle | meal
+  var _shopGroupBy = _readPref('shopGroup', 'aisle');   // aisle | meal
   // Rows or tiles is `_viewMode` (top of the module): tiles are the same rows
   // laid out as a grid — one markup path, so a tile can never behave
   // differently from its row, and one choice, so the three tabs cannot disagree
@@ -216,7 +268,7 @@
   // Plan toolbar state (session only). A filter narrows what the planner
   // OFFERS; it never changes what is stored — the trip's picks stay whole.
   var _planQuery = '';
-  var _planSort = 'fit';   // fit | kcal | name | lightest
+  var _planSort = _readPref('sort', 'fit');   // fit | kcal | name | lightest
   // ── Consumption tracking state (session only) ─────────────────────────────
   // Which calendar day the consumption card is showing. Starts at today, steps
   // with the prev/next date nav; each day is independent in the store.
@@ -4454,7 +4506,7 @@
    * means the pressed state is brought in line here by hand.
    */
   function _setFuel(value, slotEl) {
-    _fuel = (value === 'cold' || value === 'hot') ? value : 'any';
+    _fuel = _writePref('fuel', (value === 'cold' || value === 'hot') ? value : 'any');
     if (slotEl && typeof slotEl.querySelectorAll === 'function') {
       var btns = slotEl.querySelectorAll('[data-hnp-fuel]');
       for (var i = 0; i < btns.length; i++) {
@@ -4478,7 +4530,7 @@
    * state's "Show all meals" — go through this, so they cannot disagree.
    */
   function _setMode(value, slotEl) {
-    _mode = (value === 'myMealsOnly' || value === 'recommendations') ? value : 'blend';
+    _mode = _writePref('mode', (value === 'myMealsOnly' || value === 'recommendations') ? value : 'blend');
     if (slotEl && typeof slotEl.querySelector === 'function') {
       var wrap = slotEl.querySelector('.hnp-plan-mode-wrap');
       if (wrap && wrap.classList && typeof wrap.classList.toggle === 'function') {
@@ -8268,10 +8320,27 @@ function _packOpenHtml() {
     // A new meal starts on the glyph its row will show, so the grid has a
     // selected tile from the first paint instead of reading as "nothing chosen".
     var iconVal = (meal && meal.icon) || '🍽️';
-    // A row of usual suspects instead of a bare text box for one emoji — the
-    // field stays free-text (a custom glyph is still allowed), these are the
-    // one-tap choices.
-    var ICON_PICKS = ['🍽️', '🥣', '🍫', '🌯', '🍜', '🥜', '🥤', '🍚'];
+    // The QUICK row: the glyphs that cover most meals at a glance, so the
+    // common choice is one press and the dialog stays short.
+    var ICON_PICKS = ['🍽️', '🥣', '🍫', '🌯', '🍜', '🥤'];
+    // The WALL: everything else, behind one button (user request: "we need more
+    // emoji here. what about a button that displayed a popover with many
+    // icons? so the dialog is cleaner"). Grazing order — a meal, a snack, a
+    // drink, the ingredients — so a reader scans a run rather than all 40.
+    var iconTile = function (glyph, cls) {
+      return '<button type="button" class="' + cls + '" data-hnp-icon-pick="' + _esc(glyph) + '"' +
+        ' aria-pressed="' + (glyph === iconVal ? 'true' : 'false') + '"' +
+        ' aria-label="' + _esc(_t('panel.hydrationNutrition.useIconAria', 'Use {icon} as the meal icon').replace('{icon}', glyph)) + '">' +
+        _esc(glyph) + '</button>';
+    };
+    var ICON_WALL = [
+      '🥗', '🍲', '🍛', '🍝', '🌮', '🫓', '🥘', '🍕', '🍔', '🌭',
+      '🥪', '🥙', '🍳', '🥚', '🧆', '🍗', '🥩', '🐟', '🦐', '🧀',
+      '🥑', '🍅', '🥕', '🥔', '🌽', '🫘', '🥦', '🍄', '🫑', '🧄',
+      '🍎', '🍌', '🍊', '🍇', '🫐', '🥝', '🥭', '🍑', '🍐', '🍋',
+      '🥜', '🌰', '🍯', '🍚', '🥖', '🍞', '🥯', '🧇', '🍪', '🍩',
+      '☕', '🍵', '🧃', '🥛', '💧', '🧋', '🥃', '🍺'
+    ];
     var kcalVal = meal && meal.kcal ? String(meal.kcal) : '';
     var gramsVal = meal && meal.grams ? String(meal.grams) : '';
     var portionsVal = String((meal && meal.portions) || 1);
@@ -8324,14 +8393,24 @@ function _packOpenHtml() {
         '<div class="hnp-hint" id="hnp-m-portions-hint">' + _esc(_t('panel.hydrationNutrition.fieldPortionsHint', 'The weight above is for ONE of them.')) + '</div>' +
       '</div>' +
       '<div class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
-        '<div class="hnp-icon-picks" role="group" aria-label="' +
+        // The CHOICE is two things: the six common glyphs, then a button that
+        // opens the wall. Eight tiles in the form read as a wall of the same
+        // thing at the same weight and pushed the numbers down the dialog; six
+        // plus one disclosure keeps the row a row (user request).
+        '<div class="hnp-icon-wrap">' +
+        '<div class="hnp-icon-quick">' +
+          ICON_PICKS.map(function (glyph) { return iconTile(glyph, 'hnp-icon-pick'); }).join('') +
+          '<button type="button" class="hnp-icon-more" data-hnp-icon-open="1" aria-haspopup="true"' +
+            ' aria-expanded="false" aria-controls="hnp-m-icon-pop">' +
+            '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.fieldIconMore', 'More icons')) +
+          '</button>' +
+        '</div>' +
+        '<div class="hnp-icon-pop" id="hnp-m-icon-pop" data-hnp-icon-pop="1" hidden>' +
+          '<div class="hnp-icon-picks" role="group" aria-label="' +
             _esc(_t('panel.hydrationNutrition.fieldIconPick', 'Pick an icon')) + '">' +
-          ICON_PICKS.map(function (glyph) {
-            return '<button type="button" class="hnp-icon-pick" data-hnp-icon-pick="' + _esc(glyph) + '"' +
-              ' aria-pressed="' + (glyph === iconVal ? 'true' : 'false') + '"' +
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.useIconAria', 'Use {icon} as the meal icon').replace('{icon}', glyph)) + '">' +
-              _esc(glyph) + '</button>';
-          }).join('') +
+            ICON_WALL.map(function (glyph) { return iconTile(glyph, 'hnp-icon-pick'); }).join('') +
+          '</div>' +
+        '</div>' +
         '</div>' +
         // Hidden, not a second field above the grid: the tiles ARE the choice.
         // It stays in the DOM so the preview and the submit read one value.
@@ -8439,16 +8518,41 @@ function _packOpenHtml() {
         if (digits !== field.value) field.value = digits;
       });
     });
+    // The icon popover: one button opens the wall, a pick closes it, Escape and
+    // a press outside close it too. It is a disclosure (the button states
+    // `aria-expanded`), never a second dialog on top of a dialog.
+    var iconPop = overlay.querySelector('[data-hnp-icon-pop]');
+    var iconOpenBtn = overlay.querySelector('[data-hnp-icon-open]');
+    var setIconPop = function (open) {
+      if (iconPop) iconPop.hidden = !open;
+      if (iconOpenBtn) iconOpenBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    overlay.addEventListener('keydown', function (event) {
+      if (event && event.key === 'Escape' && iconPop && !iconPop.hidden) {
+        event.stopPropagation();
+        setIconPop(false);
+        if (iconOpenBtn && typeof iconOpenBtn.focus === 'function') iconOpenBtn.focus();
+      }
+    });
     overlay.addEventListener('click', function (event) {
       var t = event.target;
       if (!t || typeof t.closest !== 'function') return;
       if (t.closest('[data-hnp-form-cancel]')) { close(); return; }
+      if (t.closest('[data-hnp-icon-open]')) {
+        setIconPop(!!(iconPop && iconPop.hidden));
+        return;
+      }
       var pick = t.closest('[data-hnp-icon-pick]');
       if (pick) {
         var iconInput = overlay.querySelector('#hnp-m-icon');
         if (iconInput) iconInput.value = pick.getAttribute('data-hnp-icon-pick') || '';
+        setIconPop(false);
         paintPreview();
+        return;
       }
+      // A press anywhere else in the dialog puts the wall away, so it never sits
+      // over the field the reader moved on to.
+      if (iconPop && !iconPop.hidden) setIconPop(false);
     });
     overlay.addEventListener('submit', function (event) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
@@ -8855,7 +8959,7 @@ function _packOpenHtml() {
       var groupBtn = target.closest('[data-hnp-groupby]');
       if (groupBtn) {
         var nextGroup = groupBtn.getAttribute('data-hnp-groupby') === 'day' ? 'day' : 'slot';
-        if (nextGroup !== _groupBy) { _groupBy = nextGroup; refresh(); }
+        if (nextGroup !== _groupBy) { _groupBy = _writePref('planGroup', nextGroup); refresh(); }
         return;
       }
 
@@ -9134,7 +9238,7 @@ function _packOpenHtml() {
       if (logGroupBtn) {
         var nextLogGroup = logGroupBtn.getAttribute('data-hnp-log-groupby') === 'day' ? 'day' : 'category';
         _closeMoreMenus();
-        if (nextLogGroup !== _logGroupBy) { _logGroupBy = nextLogGroup; refresh(); }
+        if (nextLogGroup !== _logGroupBy) { _logGroupBy = _writePref('logGroup', nextLogGroup); refresh(); }
         return;
       }
       // The List / Grid choice — ONE handler for the three menus (Meals, Log,
@@ -9198,7 +9302,7 @@ function _packOpenHtml() {
       if (shopGroupBtn) {
         var nextGrouping = shopGroupBtn.getAttribute('data-hnp-shop-groupby') === 'meal' ? 'meal' : 'aisle';
         _closeMoreMenus();
-        if (nextGrouping !== _shopGroupBy) { _shopGroupBy = nextGrouping; refresh(); }
+        if (nextGrouping !== _shopGroupBy) { _shopGroupBy = _writePref('shopGroup', nextGrouping); refresh(); }
         return;
       }
       // (The shopping menu's View pair is the SAME press the one handler above
@@ -9740,6 +9844,15 @@ function _packOpenHtml() {
                 adjBridge.syncPlanRows(adjRows.map(function (r) {
                   return {
                     name: r && r.name,
+                    // The BASE label travels with the name — `syncPlanRows`
+                    // reconciles by base ("Water Carry", whatever the amount),
+                    // so a payload that carried only the amount was skipped row
+                    // by row and answered `{ changed: false }`: the stepper
+                    // moved the figure and the pack never heard about it (user
+                    // report: "if pack sync auto and I change the amount of
+                    // water … I shouldn't need to manually click on add to
+                    // pack"). `item` is the engine's own base, verbatim.
+                    item: r && r.item,
                     weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
                     category: r && r.category,
                     sub: r && r.sub,
@@ -10041,15 +10154,28 @@ function _packOpenHtml() {
           // and ticks whatever the pack's own sync left unpacked.
           try { _autoPackNow({ force: true }); } catch (_) { /* no bridge → nothing to pack */ }
         }
+        var modePayload = modeRows.map(function (r) {
+          return {
+            name: r && r.name,
+            // `item` is the row's BASE label — the key the pack reconciles by.
+            item: r && r.item,
+            weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
+            category: r && r.category,
+            sub: r && r.sub,
+          };
+        });
         if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
-          applied = modeBridge.setPlanMode(nextMode, modeRows.map(function (r) {
-            return {
-              name: r && r.name,
-              weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
-              category: r && r.category,
-              sub: r && r.sub,
-            };
-          }));
+          applied = modeBridge.setPlanMode(nextMode, modePayload);
+        }
+        // …then the plan's own reconcile, which is what RENAMES an amount the
+        // user tuned in MANUAL ("Water Carry 2.8L" → 3.1L) instead of leaving
+        // the old one beside the new: `setPlanMode` only adds names the list
+        // lacks, so without this a flip to AUTO kept both amounts — the reader
+        // who had just set the figure they wanted then carried two water rows
+        // (user request: "if pack sync auto and I change the amount of water …
+        // I shouldn't need to manually click on add to pack").
+        if (nextMode === 'AUTO' && modeBridge && typeof modeBridge.syncPlanRows === 'function' && modePayload.length) {
+          try { modeBridge.syncPlanRows(modePayload); } catch (_) { /* the pack owns the write */ }
         }
         if (applied && typeof window.globalShowToast === 'function') {
           window.globalShowToast(nextMode === 'AUTO'
@@ -10317,7 +10443,7 @@ function _packOpenHtml() {
       // than to the display order.
       var sortSelect = target.closest('[data-hnp-plan-sort]');
       if (sortSelect) {
-        _planSort = String(sortSelect.value || 'fit');
+        _planSort = _writePref('sort', String(sortSelect.value || 'fit'));
         refresh();
         return;
       }
