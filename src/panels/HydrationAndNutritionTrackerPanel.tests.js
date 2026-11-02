@@ -6693,6 +6693,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the press hands the planner\u2019s pick to the pack (got ' + JSON.stringify(at.meals) + ')');
     t.assert(at.meals[0] && at.meals[0].grams === 120,
       'with the plan\u2019s own weight, so the row it stores is not an estimate');
+    // …and HOW MANY servings it stands for: the checklist prints that as × n
+    // beside the name, and the weight alone cannot say "two of these" (user
+    // request: "I was expecting to see Trail mix & jerky x 2").
+    t.assert(at.meals[0] && at.meals[0].servings === 1,
+      'and the servings it stands for, which the checklist prints as × n (got '
+        + JSON.stringify(at.meals[0] && at.meals[0].servings) + ')');
     // A row already on the list is not rewritten here: the bulk write ticks it,
     // and it already carries the facts the one-at-a-time press stored.
     const already = mountWith({ gear: { hasRows: true } });

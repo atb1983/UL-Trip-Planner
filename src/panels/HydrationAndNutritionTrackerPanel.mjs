@@ -8130,6 +8130,14 @@ function _packOpenHtml() {
       return !!bridge.addMealRow({
         name: label,
         grams: grams,
+        // HOW MANY of it the plan picked. The row weighs servings × grams, so the
+        // weight alone cannot say "two of these" — the checklist had no way to
+        // draw that, and a meal picked twice looked exactly like one picked once
+        // (user request: "I was expecting to see Trail mix & jerky x 2"). The
+        // count rides on the row's authorship record and prints as × n beside
+        // the name; the NAME stays the plan's stable label, because it is the key
+        // both lists match on.
+        servings: n,
         icon: String((meal && meal.icon) || '').trim() || undefined,
         packed: alsoPack
       });
@@ -8163,6 +8171,9 @@ function _packOpenHtml() {
       bridge.addMealRow({
         name: label,
         grams: Math.round(Number(meal.grams) * servings),
+        // The same count the weight was computed from, so a servings change moves
+        // the row's weight AND its × n together.
+        servings: Math.round(servings),
         // Presence only: a row this sync creates arrives UNPACKED — ticking it
         // is the checklist's gesture, not the plan's.
         packed: false
