@@ -15203,11 +15203,19 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'Electrolyte Tabs row renders in the checklist');
 
-    // A COUNT-shaped derived row carries the same stepper a plan meal does
-    // (user report: "I added a few electrolites but it doesn't show the
-    // gp-qty-step"). The amount stays the planner's — the press is announced and
-    // the panel writes it — but the CONTROL belongs on the row, or the only way
-    // to change the count is to leave the list.
+    // NO stepper on a DERIVED row (user report: "the - and + button don't
+    // work"; request: "for hydration perhaps we could hide those buttons?").
+    // Two structural reasons, either one sufficient:
+    //  1. the amount is baked into the row's NAME ("Electrolyte Tabs x2",
+    //     "Water Carry 1.0L"), so a press has to RENAME the row — the checklist
+    //     key, the ghost payload and the plan row all move with it, which is
+    //     why the number on screen never followed the press;
+    //  2. the pack only ANNOUNCES the press (`td:plan-servings-step`) and the
+    //     planner panel answers it — with that panel unmounted there is no
+    //     listener, so the button is a silent no-op.
+    // The amount's real control is the planner's own pack rows
+    // (`hnp-pack-adj-btn`); the checklist keeps the × n as a STATEMENT. A plan
+    // MEAL keeps its stepper (its name is stable — see the × 2 test).
     const rowSlice = (marker) => {
       const i = html.indexOf(marker);
       if (i === -1) return '';
@@ -15215,10 +15223,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       return html.slice(Math.max(0, i - 240), end === -1 ? i + 1800 : end);
     };
     const tabsRow = rowSlice('data-gp-item="Electrolyte Tabs x2"');
-    t.assert(tabsRow.indexOf('gp-qty-step') !== -1
-      && tabsRow.indexOf('data-gp-plan-inc="Electrolyte Tabs x2"') !== -1
-      && tabsRow.indexOf('data-gp-plan-dec="Electrolyte Tabs x2"') !== -1,
-      'the tabs row carries the count stepper (×2, − and +)');
+    t.assert(tabsRow.indexOf('&times;&nbsp;2') !== -1,
+      'the tabs row still STATES its count (×2)');
+    t.assert(tabsRow.indexOf('gp-qty-step') === -1
+      && tabsRow.indexOf('data-gp-plan-inc') === -1
+      && tabsRow.indexOf('data-gp-plan-dec') === -1,
+      'but offers no stepper — a derived amount is the planner\'s (got ' + tabsRow.slice(0, 260) + ')');
+    t.assert(tabsRow.indexOf('change the amount in the meal planner') !== -1,
+      'and its weight cell points at the planner, where the amount is edited');
     // …and an AMOUNT-shaped row states no count, so it offers no stepper — and
     // its weight cell no longer promises step buttons it does not have.
     const waterRowSlice = rowSlice('data-gp-item="Water Carry 1.0L"');
