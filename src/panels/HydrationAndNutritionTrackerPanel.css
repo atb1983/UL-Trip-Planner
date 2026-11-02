@@ -976,6 +976,11 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    label is. It toggles — a mis-tap is one click back. */
 .hnp-pack-btn{display:inline-flex;align-items:center;gap:4px}
 .hnp-pack-btn-ico{font-size:11px;line-height:1}
+/* The pack's state on a planner row is TEXT, not a control: the planner keeps
+   the checklist in step and the checklist is where a row is packed, so this
+   wears the button's emerald tint without a cursor or a press target. */
+.hnp-pack-state{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:1px solid rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5;font:800 10.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap}
+.hnp-pack-state.is-short{border-color:rgba(192,132,252,.48);background:rgba(192,132,252,.16);color:#e9d5ff}
 .hnp-pack-btn.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
 .hnp-pack-btn.is-packed:hover{background:rgba(52,211,153,.24)}
 /* Packed, but the ingredients are not bought yet: the app's NOT-IN-CLOSET
@@ -1158,12 +1163,11 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    sticky footer is the one thing worse than no bar at all. */
 .hnp-gear-foot{position:sticky;bottom:0;z-index:4;display:flex;flex-direction:column;margin-top:auto;border-radius:14px;border:1px solid rgba(56,189,248,.24);background:linear-gradient(180deg,rgba(15,23,42,.97),rgba(9,13,22,.99));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 -12px 26px rgba(0,0,0,.36);overflow:hidden}
 .hnp-gf-line{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 12px}
-/* The state line may wrap on a phone (sync switch + sentence + bar do not all
-   share 320px), and the bar takes whatever is left on the line it lands on. */
-.hnp-gf-line--state{flex-wrap:wrap;row-gap:6px}
-/* The actions line owns the separator, so there is exactly ONE divider between
-   the two halves at every width — never a floating rule in a wrapping row. */
-.hnp-gf-line--acts{flex-wrap:wrap;gap:7px;border-top:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02)}
+/* ONE row (user request): where the trip stands, the bar that measures it, the
+   contextual bulk pair where a tab has one, the door and the close-out. It
+   WRAPS rather than growing a second line, so the strip is always one band and
+   there is no divider to fall in the wrong place at a narrow width. */
+.hnp-gf-line--single{flex-wrap:wrap;gap:7px;row-gap:7px}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
@@ -1212,7 +1216,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    its chrome and keeps only the two lines and their divider. */
 .rail-sheet-foot .hnp-gear-foot{border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .rail-sheet-foot .hnp-gf-line{padding:0 0 8px}
-.rail-sheet-foot .hnp-gf-line--acts{padding:8px 0 0}
+.rail-sheet-foot .hnp-gf-line--single{padding:0}
 /* Below a phone's width the two glyphs stop paying for themselves: the label is
    the accessible name and the badge is the count, so the glyph is what goes
    (same trade the gear pack's own foot makes at 560px). */
