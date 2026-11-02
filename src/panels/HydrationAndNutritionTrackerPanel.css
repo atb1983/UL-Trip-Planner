@@ -976,11 +976,6 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    label is. It toggles — a mis-tap is one click back. */
 .hnp-pack-btn{display:inline-flex;align-items:center;gap:4px}
 .hnp-pack-btn-ico{font-size:11px;line-height:1}
-/* The pack's state on a planner row is TEXT, not a control: the planner keeps
-   the checklist in step and the checklist is where a row is packed, so this
-   wears the button's emerald tint without a cursor or a press target. */
-.hnp-pack-state{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:1px solid rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5;font:800 10.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap}
-.hnp-pack-state.is-short{border-color:rgba(192,132,252,.48);background:rgba(192,132,252,.16);color:#e9d5ff}
 .hnp-pack-btn.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
 .hnp-pack-btn.is-packed:hover{background:rgba(52,211,153,.24)}
 /* Packed, but the ingredients are not bought yet: the app's NOT-IN-CLOSET

@@ -5690,7 +5690,6 @@
       // blank in the plan-less state.
       var label = _mealName(meal);
       var displayLabel = _mealDisplayName(meal);
-      var inPack = _packHasMeal(label);
       // CAN I MAKE IT? The same pantry read the idea rows' chip uses (ONE owner,
       // `_mealPantry`), reduced to the one bit a plan row has space for: green
       // when every ingredient line is on the shelf, grey when something is still
@@ -5699,11 +5698,6 @@
       // claim — the dot is simply absent rather than green by default.
       var stock = _mealPantry(meal, _pantryNow());
       var ingredientReady = stock.total > 0 && stock.missing === 0;
-      // PURPLE, the app's "not in your closet" tint, for the same fact one
-      // step further on: this meal is packed, but you cannot cook it yet (user
-      // request: "the In pack button of the row where that meal is missing the
-      // ingredients could be tinted in purple").
-      var packShort = packAvailable && stock.total > 0 && stock.missing > 0;
       var readyNote = stock.total === 0
         ? ''
         : (ingredientReady
@@ -5740,19 +5734,10 @@
           // It is a TOGGLE (user request: "we should be able to toggle this, in
           // case we make a mistake") — the old one-way button went disabled once
           // the row landed, so a mis-tap could only be undone from the pack.
-          // STATE, not a control (user request: "the only action the user can do
-          // is PACK them or unpack them … and pack and unpack is done in the
-          // gear checklist"). The planner keeps the checklist in step; ticking
-          // the row in the bag is the checklist's own gesture, so the fact is
-          // stated here and changed there.
-          (packAvailable && inPack
-            ? '<span class="hnp-pack-state' + (packShort ? ' is-short' : '') + '"' +
-                ' title="' + _esc(packShort
-                  ? _t('panel.hydrationNutrition.packShortHint', 'In your pack — {n} still to buy').replace('{n}', String(stock.missing))
-                  : _t('panel.hydrationNutrition.inPackHint', 'In your gear pack')) + '">' +
-                '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.inPack', 'In pack')) +
-              '</span>'
-            : '') +
+          // No pack control and no pack label (user request: "remove the in pack
+          // buttons we dont need them as we auto sync"). The planner keeps the
+          // checklist in step; whether the row is in the bag is a fact for the
+          // checklist, where it is also the gesture.
           // AUTO owns the servings too: the plan computed them, so they render
           // as state and a press cannot move them (user request: "if auto mode
           // is selected we don't allow the user to change the units" — MANUAL
@@ -6038,17 +6023,10 @@
       var valueText = stepKey ? _fmtAdjustValue(stepKey, _rowAmount(row)) : '';
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
-      // The pack's own state on the row it describes, like the meal rows above —
-      // a READ-ONLY statement now (user request: "the only action the user can do
-      // is PACK them or unpack them … and pack and unpack is done in the gear
-      // checklist"). Presence is the planner's job (it writes the row); the tick
-      // is the checklist's.
-      var inPack = _packHasMeal(String(row.name || ''));
+      // The row states the plan's amount and nothing about the bag: presence is
+      // the sync's job, the tick is the checklist's, and the planner shows
+      // neither (user request: "remove the in pack buttons").
       var planRec = stepKey ? _packAdjust[stepKey] == null : true;
-      var packState = inPack
-        ? '<span class="hnp-pack-state" title="' + _esc(_t('panel.hydrationNutrition.inPackHint', 'In your gear pack')) + '">'
-          + '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.inPack', 'In pack')) + '</span>'
-        : '';
       // The SAME anatomy as a meal row (user: consolidate the gear pack sync
       // with "On this trip" and treat the consumables uniformly): icon, name,
       // then the amount where a meal row holds its servings, and the shared
@@ -6083,7 +6061,6 @@
         // tail rather than the row losing its shape.
         + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + '</span>'
         + '<span class="hnp-row-acts">'
-        + packState
         + (adjustable
           ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
           : '')
@@ -6099,8 +6076,9 @@
     return html;
   }
 
-  /** The "See My Gear Pack" door — one builder for the trip card and the
-   *  simulator card, so the two surfaces name the destination the same way. */
+  /** The "See My Gear Pack" door — one builder for the gear foot (its only home
+   *  since the cards lost theirs), so every surface names the destination the
+   *  same way. */
 function _packOpenHtml() {
      if (_dashboardSurface()) return '';
      return '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
@@ -7399,10 +7377,6 @@ function _packOpenHtml() {
     // the strip states the list its own write produces, which is the meal plus
     // water, tabs, the animals' rows — not the checklist alone (user report:
     // "do we take into account the meals and the carried with the pack items?").
-    var pendingMeals = _packPendingMealLabels().length;
-    var pendingRows = _packPendingRowLabels().length;
-    total += pendingMeals + pendingRows;
-    remaining += pendingMeals + pendingRows;
     var packed = Math.max(0, total - remaining);
     var pct = total > 0 ? Math.round((packed / total) * 100) : 0;
     var confirmed = false;
@@ -7664,6 +7638,9 @@ function _packOpenHtml() {
             + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.backLabel) + '</span>'
             + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
           : '')
+        // The DOOR into the checklist, on every tab: the planner only states the
+        // list and never ticks it, so the way to see and pack it must be here.
+        + _packOpenHtml()
         + '<button type="button" class="hnp-gf-confirm' + (tabConfirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
           + (tabConfirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
       + '</div>'
@@ -7762,44 +7739,87 @@ function _packOpenHtml() {
    * it still shows 1 extra"). The pair is trimmed by the same rule: the hidden
    * row leaves the total, and leaves `remaining` too only while it is unpacked.
    */
+  /**
+   * The labels THIS PLANNER owns in the checklist: the meals it picked and the
+   * hydration & essentials rows it derived — never the user's own gear.
+   *
+   * ONE reader for two jobs: the strip's counts and the removal reconcile below,
+   * so "what this card is about" cannot be two different lists.
+   */
+  function _packSubjectNames() {
+    var names = [];
+    try {
+      var M = _meals();
+      var sel = M ? (M.getSelection(_tripKey()) || {}) : {};
+      Object.keys(sel || {}).forEach(function (id) {
+        if (!(Number(sel[id]) > 0)) return;
+        var meal = _mealById(id);
+        var label = meal ? _mealName(meal) : '';
+        if (label && names.indexOf(label) === -1) names.push(label);
+      });
+    } catch (_) { /* no library → no meal labels */ }
+    try {
+      var rows = _carriedRowNames() || [];
+      for (var i = 0; i < rows.length; i++) {
+        var n = String(rows[i] || '');
+        if (n && names.indexOf(n) === -1) names.push(n);
+      }
+    } catch (_) { /* no derived rows → the meals alone */ }
+    return names;
+  }
+
   function _packSubjectCounts(seam) {
+    // The strip states THIS PANEL'S subject — the meals it picked and the
+    // hydration & essentials rows it derived — never the whole checklist (user
+    // report: "it is counting the gear check elements, where we just need to
+    // show the meals and hydration & essentials"). The pack's own
+    // `packableCount` answers for every row in the bag, so it is the wrong
+    // reader here; `isPacked` is the one seam this needs.
     var out = { total: 0, remaining: 0 };
-    if (!seam) return out;
-    try {
-      var packable = (typeof seam.packableCount === 'function') ? seam.packableCount() : null;
-      if (packable) {
-        out.total = Math.max(0, Number(packable.total) || 0);
-        out.remaining = Math.max(0, Number(packable.remaining) || 0);
-      } else {
-        var pair = seam();
-        if (pair) {
-          out.total = Math.max(0, Number(pair.total) || 0);
-          out.remaining = Math.max(0, out.total - (Number(pair.packed) || 0));
-        }
-      }
-    } catch (_) { return { total: 0, remaining: 0 }; }
-    try {
-      if (_hasPickedMeals() && out.total > 0) {
-        var foodName = '';
-        var rows = _derivedPackRows() || [];
-        for (var i = 0; i < rows.length; i++) {
-          if (rows[i] && rows[i]._hydKey === 'food' && rows[i].name) {
-            foodName = String(rows[i].name);
-            break;
-          }
-        }
-        if (foodName && _packHasMeal(foodName)
-          && (_carriedRowNames() || []).indexOf(foodName) === -1) {
-          out.total = Math.max(0, out.total - 1);
-          var foodPacked = false;
-          try {
-            if (typeof seam.isPacked === 'function') foodPacked = seam.isPacked(foodName) === true;
-          } catch (_) { foodPacked = false; }
-          if (!foodPacked) out.remaining = Math.max(0, out.remaining - 1);
-        }
-      }
-    } catch (_) { /* the pack's own pair stands */ }
+    var names = _packSubjectNames();
+    out.total = names.length;
+    for (var p = 0; p < names.length; p++) {
+      var packed = false;
+      try {
+        if (seam && typeof seam.isPacked === 'function') packed = seam.isPacked(names[p]) === true;
+      } catch (_) { packed = false; }
+      if (!packed) out.remaining++;
+    }
     return out;
+  }
+
+  // The labels this planner has handed to the checklist. Kept so a meal the user
+  // REMOVES can be taken back out through the pack's own remove seam without
+  // ever touching a row of theirs (we only know about the names we wrote).
+  var _syncedPackNames = [];
+
+  /**
+   * Take back the rows this planner wrote for picks that are gone (user report:
+   * "if user removes a meal it is still showing in the gear pack. we need to
+   * auto sync when we add meals or remove them").
+   *
+   * It reconciles against `_packSubjectNames()`, so steppers that drop a meal to
+   * zero, Reset and a re-fill all land here; a name that is still in the subject
+   * (even at a new amount) is left alone, and a name this session never wrote is
+   * not this panel's to remove.
+   */
+  function _syncPackRemovals() {
+    var bridge = _packBridge();
+    if (!bridge || typeof bridge.removeMealRow !== 'function') return 0;
+    var keep = _packSubjectNames();
+    var stale = [];
+    for (var i = 0; i < _syncedPackNames.length; i++) {
+      var name = _syncedPackNames[i];
+      if (!name || keep.indexOf(name) !== -1 || stale.indexOf(name) !== -1) continue;
+      stale.push(name);
+    }
+    _syncedPackNames = keep.slice();
+    if (!stale.length) return 0;
+    var removed = 0;
+    for (var j = 0; j < stale.length; j++) {
+      try { bridge.removeMealRow(stale[j]); removed++; } catch (_) { /* not on the list */ }
+    }
+    return removed;
   }
 
   /**
@@ -7931,6 +7951,9 @@ function _packOpenHtml() {
       var handed = 0;
       try { handed += _packAllPickedMeals(); } catch (_) { /* no bridge */ }
       try { handed += _packAllPendingRows(); } catch (_) { /* no bridge */ }
+      // What this pass owns, so the removal reconcile knows which labels are
+      // this planner's to take back.
+      try { _syncedPackNames = _packSubjectNames(); } catch (_) { /* names stay */ }
       return handed;
     } catch (_) { return 0; }
   }
@@ -8678,6 +8701,10 @@ function _packOpenHtml() {
     // used to open with the planner's picks and the pack's rows disagreeing
     // until the reader touched something. Once per trip — see `_syncPackOnce`.
     _syncPackOnce();
+    // …and a pick that LEFT (removed, stepped to zero, reset) takes its row back
+    // out on every paint, so the checklist never carries a meal this trip does
+    // not (user report). Runs after the add pass, so a rename is not a removal.
+    try { _syncPackRemovals(); } catch (_) { /* the pack owns the write */ }
     // Land on the meal this trip was last reading (per-trip, so switching trips
     // does not open some other trip's meal).
     if (!_selectedMealId) {
