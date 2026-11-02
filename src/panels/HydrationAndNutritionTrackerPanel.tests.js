@@ -3030,6 +3030,103 @@ tester.group('the list groups by meal, and lays out as tiles', (t) => {
     'a tile carries the same one action as its row');
 });
 
+tester.group('the Shop and Log grouping and the shared layout are persisted', (t) => {
+  // User request: "persist the Shop and Log grouping choices the same way the
+  // view layout is persisted". All three are VIEW choices, so all three are one
+  // key each and none of them can hold trip data.
+  const store = mkRichLibrary({});
+  store.getSelection = () => ({ u_1: 1, bar: 1 });
+  const load = (storage) => loadPanel({
+    storage,
+    bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const first = load(withTrip());
+  const slot = mkSlot();
+  first.api.mount(slot);
+  // The handler reads the attribute the CLICKED control carries, so each press
+  // reports its own key: the helper below answers for whichever attr is asked.
+  // One selector per press: the panel's handler chain asks `closest(...)` for
+  // every view control in turn, so a stub that answered all three would be
+  // claimed by the FIRST handler (which then reads an attribute it was not
+  // given and concludes "nothing changed").
+  const click = (attr, value) => slot.clickHandler({
+    target: {
+      closest: (sel) => (sel === '[' + attr + ']'
+        ? { getAttribute: (k) => (k === attr ? value : null) }
+        : null),
+    },
+  });
+
+  click('data-hnp-shop-groupby', 'meal');
+  t.assert(first.win.localStorage.getItem('td_hnp_group_shop') === 'meal',
+    'ordering the list by meal is written to its own key (got '
+      + JSON.stringify(first.win.localStorage.getItem('td_hnp_group_shop')) + ')');
+  click('data-hnp-log-groupby', 'day');
+  t.assert(first.win.localStorage.getItem('td_hnp_group_log') === 'day',
+    'and the log\u2019s "Trip days" is written the same way (got '
+      + JSON.stringify(first.win.localStorage.getItem('td_hnp_group_log')) + ')');
+  click('data-hnp-view', 'grid');
+  t.assert(first.win.localStorage.getItem('td_hnp_view_mode') === 'grid',
+    'the shared layout is written too, so the three tabs reopen as tiles');
+
+  // …and a panel opened with those keys comes back the way it was left: the
+  // Radios are the read path, so a choice that only wrote would look saved and
+  // open on the defaults.
+  const restored = load(Object.assign(withTrip(), {
+    td_hnp_group_shop: 'meal', td_hnp_group_log: 'day', td_hnp_view_mode: 'grid',
+  }));
+  const slot2 = mkSlot();
+  restored.api.mount(slot2);
+  const html = restored.api.getContent();
+  t.assert(/aria-checked="true" data-hnp-shop-groupby="meal"/.test(html),
+    'the checklist reopens ordered by meal');
+  t.assert(/aria-checked="true" data-hnp-log-groupby="day"/.test(html),
+    'the log reopens grouped by trip day');
+  t.assert(/hnp-shop-grid/.test(html) && /hnp-ideas--grid/.test(html),
+    'and both lists reopen as tiles (got ' + (html.match(/hnp-(?:shop-grid|ideas--grid)/g) || ['none']) + ')');
+  t.assert((html.match(/aria-checked="true" data-hnp-view="grid"/g) || []).length === 3,
+    'with all three View menus agreeing that tiles are the choice');
+
+  // A key holding something else is NOT a choice: the default stands rather
+  // than a card whose grouping nothing can render.
+  const junk = load(Object.assign(withTrip(), {
+    td_hnp_group_shop: 'by-colour', td_hnp_group_log: 'by-moon', td_hnp_view_mode: 'tiles',
+  }));
+  const slot3 = mkSlot();
+  junk.api.mount(slot3);
+  const junkHtml = junk.api.getContent();
+  t.assert(/aria-checked="true" data-hnp-shop-groupby="aisle"/.test(junkHtml)
+    && /aria-checked="true" data-hnp-log-groupby="category"/.test(junkHtml)
+    && /aria-checked="true" data-hnp-view="list"/.test(junkHtml),
+    'an unknown stored value falls back to the defaults instead of emptying a list');
+
+  // The plan toolbar's own closed-set choices are remembered the same way
+  // (user request: ".hnp-plan-tools persist the selected options"): which meals
+  // the plan admits, how the trip is cooked, how the plan is arranged and how
+  // the ideas are sorted — all four, read back from their own keys.
+  const tools = load(Object.assign(withTrip(), {
+    td_hnp_plan_fuel: 'cold', td_hnp_plan_mode: 'myMealsOnly',
+    td_hnp_group_plan: 'day', td_hnp_plan_sort: 'name',
+  }));
+  const slot4 = mkSlot();
+  tools.api.mount(slot4);
+  const toolsHtml = tools.api.getContent();
+  t.assert(/data-hnp-fuel="cold" aria-pressed="true"/.test(toolsHtml),
+    'the cooking mode reopens where it was left');
+  t.assert(/<option value="myMealsOnly" selected>/.test(toolsHtml),
+    'so does the source mode');
+  t.assert(/data-hnp-groupby="day" aria-pressed="true"/.test(toolsHtml),
+    'and the plan arrangement');
+  t.assert(/<option value="name" selected>/.test(toolsHtml),
+    'and the sort order');
+  // A press writes the choice back, so the next visit opens the same way.
+  slot4.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
+    ? { getAttribute: (k) => (k === 'data-hnp-fuel' ? 'hot' : null) } : null) } });
+  t.assert(tools.win.localStorage.getItem('td_hnp_plan_fuel') === 'hot',
+    'a press on the cooking mode is written to its key (got '
+      + JSON.stringify(tools.win.localStorage.getItem('td_hnp_plan_fuel')) + ')');
+});
+
 tester.group('an imported list becomes ordinary rows, not a second list', (t) => {
   const store = mkRichLibrary({});
   store.getSelection = () => ({ u_1: 1 });
@@ -4630,7 +4727,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // switch, switched ON. The pack reconciles by base, so the old amount is
     // renamed rather than joined by a second row.
     clickAttr(manual.slot, '[data-hnp-pack-mode]', 'data-hnp-pack-mode', 'AUTO');
-    t.assert(synced.length === 1, 'the AUTO press asks the pack to reconcile the plan\u2019s rows once');
+    // TWO calls, each with one job: `setPlanMode` flips the mode and PACKS the
+    // rows it states, then `syncPlanRows` reconciles by BASE so an amount tuned
+    // in MANUAL is renamed rather than left beside its old spelling.
+    t.assert(synced.length === 2, 'the AUTO press hands the pack the plan\u2019s rows once, then reconciles them');
     const sent = synced[0] || [];
     const water = sent.find((r) => r.name && r.name.indexOf('Water Carry') === 0);
     t.assert(water && water.name === 'Water Carry 3.1L',
@@ -4647,9 +4747,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/hnp-row-name">Pet Water<span class="hnp-row-wt">[^<]+<\/span><\/span>[\s\S]{0,520}?<span class="hnp-pack-adj-val" aria-live="polite">0\.7 L</.test(petStep),
       'the press moves the dog\u2019s water on its own row (got ' + packSec(petStep).slice(0, 700) + ')');
     clickAttr(manual.slot, '[data-hnp-pack-mode]', 'data-hnp-pack-mode', 'AUTO');
-    const sentPet = (synced[1] || []).find((r) => r.name && r.name.indexOf('Pet Water') === 0);
+    const sentPet = (synced[2] || []).find((r) => r.name && r.name.indexOf('Pet Water') === 0);
     t.assert(sentPet && sentPet.name === 'Pet Water 0.7L' && sentPet.weight === 700,
-      'and the pack is handed the pet row at that amount (got ' + JSON.stringify((synced[1] || []).map((r) => r.name)) + ')');
+      'and the pack is handed the pet row at that amount (got ' + JSON.stringify((synced[2] || []).map((r) => r.name)) + ')');
 
     // …and a step taken IN AUTO has to reach the pack, not just the screen: the
     // plan keeps the checklist in step, so a figure that only repainted would be
@@ -4659,9 +4759,20 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const autoStepped = autoMount.api.getContent();
     t.assert(autoStepped.indexOf('3.1 L') !== -1,
       'the AUTO row moves the amount it states (got ' + packSec(autoStepped).slice(0, 400) + ')');
-    const autoSent = (synced[2] || []).find((r) => r.name && r.name.indexOf('Water Carry') === 0);
-    t.assert(synced.length === 3 && autoSent && autoSent.name === 'Water Carry 3.1L' && autoSent.weight === 3100,
-      'and AUTO reconciles the packed row to that amount (got ' + JSON.stringify((synced[2] || []).map((r) => r.name)) + ')');
+    // The LAST hand-over is the reconcile the press itself asked for (the mode
+    // flip's own pair sits earlier in the list).
+    const autoSent = (synced[synced.length - 1] || []).find((r) => r.name && r.name.indexOf('Water Carry') === 0);
+    t.assert(autoSent && autoSent.name === 'Water Carry 3.1L' && autoSent.weight === 3100,
+      'and AUTO reconciles the packed row to that amount (got ' + JSON.stringify((synced[3] || []).map((r) => r.name)) + ')');
+    // The payload has to carry the row's BASE as well as its amount: the pack
+    // reconciles by base ("Water Carry", whatever the litres), so a payload of
+    // names was skipped row by row and answered `{ changed: false }` — the
+    // stepper moved the figure and the checklist never heard about it (user
+    // report: "if pack sync auto and I change the amount of water … I shouldn't
+    // need to manually click on add to pack").
+    t.assert(autoSent && autoSent.item === 'Water Carry',
+      'the hand-over names the base the pack reconciles by, not only the amount (got '
+        + JSON.stringify(autoSent && autoSent.item) + ')');
   });
 
   tester.group('the plan bar, the water bar and the plan-added rows keep their shape', (t) => {

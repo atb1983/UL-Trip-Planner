@@ -761,6 +761,19 @@
 .hnp-icon-pick:hover{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4)}
 .hnp-icon-pick[aria-pressed="true"]{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.65);box-shadow:inset 0 0 0 1px rgba(56,189,248,.35),0 0 0 2px rgba(56,189,248,.18)}
 .hnp-icon-pick:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* The icon choice is a ROW plus one disclosure: the six common glyphs, then the
+   wall behind a button, so the form stays a form instead of becoming a grid of
+   tiles (user request: "a button that displayed a popover with many icons … so
+   the dialog is cleaner"). */
+.hnp-icon-wrap{position:relative}
+.hnp-icon-quick{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.hnp-icon-more{min-height:40px;display:inline-flex;align-items:center;gap:6px;margin:0;padding:0 12px;border-radius:10px;border:1px dashed rgba(56,189,248,.45);background:rgba(56,189,248,.08);color:#bae6fd;font:750 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-icon-more:hover{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.7)}
+.hnp-icon-more:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+/* The wall: bounded height + its own scroll, so 58 glyphs cannot push the
+   Submit button off the dialog. */
+.hnp-icon-pop{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:6;max-height:196px;overflow:auto;padding:9px;border-radius:12px;border:1px solid rgba(56,189,248,.35);background:#0b1220;box-shadow:0 16px 36px rgba(2,6,23,.55)}
+.hnp-icon-pop[hidden]{display:none}
 /* Unit adornment inside the number fields ("kcal" / "g") — a bare 2,350 says
    nothing about what was counted. */
 .hnp-input-wrap{position:relative;display:flex;align-items:center}

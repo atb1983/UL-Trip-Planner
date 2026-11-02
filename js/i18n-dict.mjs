@@ -1375,6 +1375,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.sectionRecipe': 'Recipe',
     'panel.hydrationNutrition.fieldNameHint': 'e.g. Overnight oats & nut butter',
     'panel.hydrationNutrition.fieldIconPick': 'Pick an icon',
+    'panel.hydrationNutrition.fieldIconMore': 'More icons',
     'panel.hydrationNutrition.useIconAria': 'Use {icon} as the meal icon',
     // One example PER LINE: the label says "one per line", so the hint shows a
     // two-line list instead of a dot-separated sentence the field would store
@@ -9986,6 +9987,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.sectionRecipe': 'Receta',
     'panel.hydrationNutrition.fieldNameHint': 'p. ej. Avena nocturna con crema de cacahuete',
     'panel.hydrationNutrition.fieldIconPick': 'Elige un icono',
+    'panel.hydrationNutrition.fieldIconMore': 'Más iconos',
     'panel.hydrationNutrition.useIconAria': 'Usar {icon} como icono de la comida',
     'panel.hydrationNutrition.fieldIngredientsHint': '60 g de avena\n2 cdas de crema de cacahuete',
     'panel.hydrationNutrition.fieldStepsHint': 'Mezcla todo en un tarro\nDéjalo toda la noche',
