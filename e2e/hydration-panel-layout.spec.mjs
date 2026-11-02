@@ -844,10 +844,13 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-card--chosen [data-hnp-pack-mode]'),
       'and none on the picks card it governs').toHaveCount(0);
     // Each row states its own place in the pack (the pack's answer per row),
-    // and AUTO keeps their amounts the plan's — no steppers, nothing to correct.
+    // and AUTO keeps the steppers: the mode decides who writes the checklist,
+    // not who decides how much water to carry (user request: "even pack sync
+    // AUTO allow the user to increase or decrease").
     await expect(strip.locator('.hnp-row--pack [data-hnp-pack-row]').first(),
       'every carried row states whether it is in the pack').toHaveCount(1);
-    await expect(strip.locator('[data-hnp-adj]'), 'AUTO does not hand the rows over').toHaveCount(0);
+    await expect(strip.locator('.hnp-row--pack [data-hnp-adj-dir]').first(),
+      'AUTO hands the rows their steppers too').toBeVisible();
 
     // It is a CONTROL (user request: it was a label that could not switch
     // anything). It flips the mode through the pack's own seam and persists the
