@@ -1626,17 +1626,20 @@ function _ghostRow(name, entry) {
     return false;
   }
 
-  // The three sources the shape is read from, in the order every reader
-  // already used: the passed draft, the live API result, the stored designer
-  // draft. The FIRST source that answers wins — a source that answers "not a
-  // night out" no longer overrides a later source that says otherwise, which
-  // is what made the two booleans able to disagree with each other.
+  // The sources the shape is read from. A SUPPLIED TRIP IS THE ANSWER — the
+  // stored designer draft is only consulted when no draft was handed over,
+  // because then it is the only statement of a trip there is.
+  //
+  // The live API result used to ride beside the passed draft, and whichever
+  // source said "overnight" first won. That is how a finished night out decided
+  // the shape of the next day hike: `window.lastApiResult` is a rendered RESULT
+  // (the pack's item list and the last trip's parameters), never a record of
+  // what THIS trip is, so a stale one recommended the pet's sleeping pad on a
+  // walk with no night in it. Results are gone from this decision entirely.
   function _shapeSources(draft) {
     var out = [];
-    try { if (draft) out.push(draft); } catch (_) {}
-    try {
-      if (typeof window !== 'undefined' && window.lastApiResult) out.push(window.lastApiResult);
-    } catch (_) {}
+    try { if (draft && typeof draft === 'object') out.push(draft); } catch (_) {}
+    if (out.length) return out;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var rawDraft = window.localStorage.getItem('td_shell_designer_draft');
