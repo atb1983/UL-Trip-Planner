@@ -520,19 +520,19 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // Mini-preview: shown when widget is collapsed
     var miniPreview = '<div class="widget-mini-preview fc-mini-preview" id="fc-mini-preview">' +
       '<span class="fc-mp-emoji" aria-hidden="true" data-bind="fc-mp-emoji">' + _conditionIcon('partly-cloudy', 22) + '</span>' +
-      '<span class="fc-mp-txt">' + _t('widget.forecast.today', 'Today') + '</span>' +
-      // NOW, beside the day's range: a collapsed widget that says only "20° / 8°"
-      // answers "what is today like", not the question a glance is actually
-      // asking — what is it doing outside right now (user request: "include now
-      // temp").
-      // …and it says NOW in words, right before today's high/low: an unlabelled
-      // teal degree between "Today" and the range read as a third temperature
-      // (user report: "we need to mention the word now … otherwise it is
-      // confusing").
+      // NOW first, then TODAY, then the range (user request: "it should say Now
+      // [now temp] Today [Max and min] temp"). The order is the sentence: the
+      // reading outside right now, then the day it belongs to, then the high and
+      // low that label. With "Today" first the eye read a day label followed by
+      // two unlabelled degrees and could not tell which pair was the range — the
+      // label has to sit against the numbers it names, not against the emoji.
       '<span class="fc-mp-now-wrap">' +
         '<span class="fc-mp-now-lbl">' + _esc(_t('at.hero.wx.now', 'Now')) + '</span>' +
         '<span class="fc-mp-now" data-bind="fc-mp-now" title="' + _esc(_t('at.hero.wx.now', 'Now')) + '">--</span>' +
       '</span>' +
+      // The label of the PAIR below it: two bare degrees beside "Now 19°" read as
+      // three temperatures until this says whose they are.
+      '<span class="fc-mp-txt">' + _esc(_t('widget.forecast.today', 'Today')) + '</span>' +
       '<span class="fc-mp-high" data-bind="fc-mp-high">--</span>' +
       '<span class="fc-mp-low" data-bind="fc-mp-low">--</span>' +
     '</div>';

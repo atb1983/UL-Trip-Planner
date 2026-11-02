@@ -13644,6 +13644,64 @@ async function runTests() {
       'restore clears the remembered flag');
   });
 
+  await tester.group('a day trip does not recommend the pet sleep system (the shape decides the role)', (t) => {
+    // User report: "this is still showing as recommendation even if it's not an
+    // overnight trip!" — an owned Dog Sleeping Pad wore ✨ on a day hike. Two
+    // faults met: the pack classified a `Companion>Dog Sleep` row as the HUMAN
+    // `bag` role, so the day shape's role trim (which removes `dog-sleep`) never
+    // saw it, and the advice rules then answered "out of the plan → optional".
+    // Both engine tiers draw the same ✨ badge, so the row claimed a
+    // recommendation the trip does not have. The classifier half is pinned by
+    // the drift sweep in GearPackCore.tests.js; this pins the BADGE.
+    const recOn = (html, name) => new RegExp('<span class="gp-name-txt">' + name
+      + '<\\/span> <span class="gp-badge gp-badge-rec[ "]', 'i').test(html);
+    const dayTrip = buildSandbox({
+      gear: [
+        { name: 'Dog Sleeping Pad', category: 'Companion \uD83D\uDC15', subcategory: 'Companion \uD83D\uDC15>Dog Sleep', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Dog Sleeping Pad': true }),
+        'plugin_adventureTeam': 'true',
+        // A quick day out: no night in it, so the pet's bed is not advice.
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', dogComing: true, duration: 'quick', tripType: 'quick',
+          durationHours: 5, tempHigh: 24, tempLow: 20,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), dayTrip.sandbox);
+    const daySlot = buildMockSlot();
+    dayTrip.sandbox.window.mountGearPackWidget(daySlot);
+    const dayHtml = daySlot._innerHTML;
+    t.assert(dayHtml.indexOf('data-gp-item="Dog Sleeping Pad"') !== -1,
+      'the owned pad still renders — it is the user\'s row, not a hidden one');
+    t.assert(!recOn(dayHtml, 'Dog Sleeping Pad'),
+      'a non-overnight trip does not badge the pet sleep pad as recommended');
+
+    // The control: a night out DOES carry the role, so this is the shape gate
+    // and not "the Companion category never recommends anything".
+    const nightTrip = buildSandbox({
+      gear: [
+        { name: 'Dog Sleeping Pad', category: 'Companion \uD83D\uDC15', subcategory: 'Companion \uD83D\uDC15>Dog Sleep', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Dog Sleeping Pad': true }),
+        'plugin_adventureTeam': 'true',
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', dogComing: true, durationDays: 2, nights: 1,
+          tempHigh: 24, tempLow: 20,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), nightTrip.sandbox);
+    const nightSlot = buildMockSlot();
+    nightTrip.sandbox.window.mountGearPackWidget(nightSlot);
+    t.assert(recOn(nightSlot._innerHTML, 'Dog Sleeping Pad'),
+      'an overnight trip still recommends the pad (the shape, not the item, decides)');
+  });
+
   await tester.group('Best-for recommendations mirror the Gear Optimizer (shared GearKit)', async (t) => {
     // The band is the trip's COLDEST temp (strategyPlan's own rule): gear is
     // chosen for the worst night, not the afternoon peak. A trip whose low

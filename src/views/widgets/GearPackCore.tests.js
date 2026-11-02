@@ -1418,6 +1418,13 @@ async function runTests() {
       ['Clothing', 'Bottoms', 'Trail Pants'],
       ['Clothing', 'Socks', 'Ankle Liner Socks'],
       ['Clothing', 'Shoes', 'Trail Running Shoes'],
+      // The COMPANION's bed, which the pack used to file as the human `bag`
+      // role because the sub contains 'sleep' — that mis-class kept a day trip
+      // from trimming the `dog-sleep` role, and the owned pad kept a ✨
+      // "Recommended" badge on a hike with no night in it (user report). In the
+      // corpus so the two classifiers cannot drift back.
+      ['Companion', 'Dog Gear', 'Dog Harness'],
+      ['Companion', 'Dog Sleep', 'Dog Sleeping Pad'],
       ['Sleep', 'Pad', 'Light Sleeping Pad'],
       ['Sleep', 'Bag', 'Summer Quilt'],
       ['Sleep', 'Top', 'Light Sleep Tee'],
