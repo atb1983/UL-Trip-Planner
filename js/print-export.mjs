@@ -1625,13 +1625,6 @@
       if (hydrationBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: hydrationBody });
       var pitchBody = _pitchPageBody(pack.pitch);
       if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
-      /* AFTER THE TRIP, the kit still has to be looked after — and the steps are
-         the same ones the wrap hub's Gear care card lists (the rules live in
-         js/gear-care.mjs, which this module only asks). Placed after the gear /
-         food / pitch pages: it is what you do when you get home, so it reads
-         last, after everything that describes the trip itself. */
-      var careBody = _carePageBody(pack.care);
-      if (careBody) pluginSections.push({ title: _gt('print.pack.care', 'Gear Care'), html: careBody });
       /* WHERE THE GEAR GOES, after the gear page that lists WHAT it is: the two
          are the same question and the map is the half a table cannot answer. Its
          own sheet travels with the section (see `buildReportHtml`), so the page
@@ -1646,6 +1639,14 @@
           });
         }
       }
+      /* AFTER THE TRIP, the kit still has to be looked after — and the steps are
+         the same ones the wrap hub's Gear care card lists (the rules live in
+         js/gear-care.mjs, which this module only asks). LAST, after every page
+         that describes the trip and after the map: it is the only section that is
+         about what happens once you are home, so it belongs at the end of the
+         document (user request: "the Gear care section should be last"). */
+      var careBody = _carePageBody(pack.care);
+      if (careBody) pluginSections.push({ title: _gt('print.pack.care', 'Gear Care'), html: careBody });
       return openTripReport(mission, pluginSections);
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openTripPackPdf failed:', e && e.message); } catch (_) {}

@@ -81,9 +81,25 @@ export function factsFromTrip(input) {
     || draft.tripType === 'overnight' || draft.duration === 'overnight'
     || (nights > 0) || (days > 1));
 
-  var act = String(draft.activity || draft.act || '').toLowerCase();
-  var cycling = /cycl|bike|bici/.test(act)
-    || _has(hay, ['cycling jersey', 'padded cycling', 'cycling shorts', 'bike', 'bicicleta']);
+  // The trip's ACTIVITY, from every shape an archived record can hold it in:
+  // the draft's own `activity`/`act`, the mission params an older entry nests,
+  // or the trip object itself. It can also be a LIST, so it is joined first —
+  // `String(['Hike'])` matches nothing, which read as "no activity known".
+  var actRaw = draft.activity || draft.act
+    || (draft.missionParams && draft.missionParams.activity)
+    || (draft.trip && draft.trip.activity) || '';
+  var act = (Array.isArray(actRaw) ? actRaw.join(' ') : String(actRaw || '')).toLowerCase();
+  // CYCLING is a fact about the TRIP first, and only a fallback from the pack
+  // when the trip states no activity at all. The gear NEEDLES are items that
+  // only a ride carries — the bare word "bike" matched a bike multi-tool or a
+  // bike lock in a walker's closet, which is how a walking trip was handed
+  // chain-and-brake advice (user report: "it is showing some cycling advice
+  // when the trip is just walking activity").
+  // `bik` (not `bike`): a trip recorded as "Mountain biking" is a ride, and the
+  // word a record uses for the sport is not always the noun for the object.
+  var cycling = /cycl|bik|bici|mtb/.test(act)
+    || (!act && _has(hay, ['cycling jersey', 'padded cycling', 'cycling shorts',
+      'bike helmet', 'bike lock', 'bike computer', 'bicycle', 'bicicleta']));
 
   var companion = !!(draft.companion || draft.pet || draft.hasPet)
     || _has(hay, ['dog', 'perro', 'pet ', 'companion']);

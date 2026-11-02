@@ -51,6 +51,21 @@ t('wet weather brings the membrane item even with no shell in the list', () => {
   ok(ids(items).indexOf('membrane') !== -1, 'a wet trip asks for the membrane care');
 });
 
+t('the activity is a fact about the TRIP, from any shape the record holds it in', () => {
+  // A walking trip whose closet happens to hold a bike lock or a bike tool was
+  // handed chain-and-brake advice (user report: "it is showing some cycling
+  // advice when the trip is just walking activity"): the bare word "bike" in
+  // the gear list was enough to call the trip a ride.
+  eq(ids(planForTrip({
+    draft: { activity: 'hike' },
+    gearNames: ['Bike lock', 'Bike multi-tool', 'Daypack 20-25 L']
+  })).indexOf('bike'), -1, 'a hike stays a hike, whatever the closet holds');
+  ok(ids(planForTrip({ draft: { activity: ['Cycling'] }, gearNames: [] })).indexOf('bike') !== -1,
+    'an activity stored as a LIST still counts');
+  ok(ids(planForTrip({ draft: { missionParams: { activity: 'Mountain biking' } }, gearNames: [] })).indexOf('bike') !== -1,
+    'and so does one nested in the mission params');
+});
+
 t('a bike trip gets drivetrain care; a hike does not', () => {
   ok(ids(planForTrip({ draft: { activity: 'cycling' }, gearNames: [] })).indexOf('bike') !== -1,
     'cycling activity → bike care');
