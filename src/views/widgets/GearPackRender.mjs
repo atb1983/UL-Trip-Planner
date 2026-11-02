@@ -1146,10 +1146,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       if (real[gk]) continue;
       // A PLAN-DERIVED placeholder is not something the reader forgot: the meal
       // planner authored it on purpose (user request: "don't count as ghost
-      // Hydration and nutrition elements coming from the meal planner"). Its
-      // authorship is written on the entry (`src: 'plan'`), so this warning
-      // only speaks about rows the user packed by hand.
+      // Hydration and nutrition elements coming from the meal planner", and
+      // again: "hidratatio & nutrition rows shouldn't show or be part of the
+      // ghosts items"). AUTHORSHIP is asked from the pack's own list, not from
+      // the entry's marker: a placeholder written before the marker existed —
+      // or by a writer that did not know — still belongs to the plan, and this
+      // card was offering to "add to closet" a row whose amount the plan
+      // computes.
       if ((ghostMap[gk] || {}).src === 'plan') continue;
+      if (_isPlanOwnedRow({ _name: String(gk) })) continue;
       ghosts.push(gk);
     }
     var details = [];
@@ -1796,7 +1801,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // — nothing is auto-packed, and a plan row is packed and unpacked with
         // the same tick as gear the user owns (user rule: "we allow to pack and
         // unpack hydration & nutrition items as normal items").
-        var isPacked = _packedKeyHas(packedKeys, g._name);
+        // A GHOST IS PACKED BY DEFINITION — `_mergeGhostRows` only hands over
+        // entries the checklist has not unticked (user report: "Pack all seems
+        // to work but doesn't mark the checkboxes as green" — the bulk write
+        // registers the placeholder and the row kept drawing an empty tick).
+        var isPacked = _packedKeyHas(packedKeys, g._name) || g._ghost === true;
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
