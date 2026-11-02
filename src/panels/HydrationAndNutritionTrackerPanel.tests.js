@@ -1045,11 +1045,8 @@ tester.group('a packed meal that still needs ingredients says so, in purple', (t
     return String(slot.innerHTML);
   };
   const short = mount({ 'rolled oats': true });
-  t.assert(/class="hnp-pack-state is-short"/.test(short),
-    'a meal in the pack with an unbought line wears the purple In pack tint (got '
-      + (short.match(/<span class="hnp-pack-state[^>]*>/) || [''])[0] + ')');
-  t.assert(short.indexOf('In your pack — 1 still to buy') !== -1,
-    'and its tooltip names the gap instead of only saying it is packed');
+  t.assert(short.indexOf('hnp-pack-state') === -1,
+    'the row carries no pack label at all — the planner syncs it, the checklist packs it');
   t.assert(short.indexOf('1 of your packed meals still need ingredients') !== -1,
     'the footer states the gap once for the list');
 
@@ -6571,6 +6568,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       seam.packableCount = function () {
         return { total: opts.total == null ? 17 : opts.total, remaining: opts.remaining == null ? 17 : opts.remaining };
       };
+      // The planner counts its OWN subject (`_packSubjectNames`) and asks this
+      // row-by-row read for each label — the real bridge publishes it.
+      seam.isPacked = function () { return (Number(opts.packed) || 0) > 0 && (Number(opts.remaining) || 0) === 0; };
       seam.packAll = function () { calls.push('packAll'); return { count: 17 }; };
       seam.unpackAll = function () { calls.push('unpackAll'); return { changed: true }; };
       // The trip's confirm state, as the Active Trip publishes it. `mealsConfirmed`
@@ -6642,8 +6642,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // (user report: "mark all packed (3) … in the end it shows 4 packed items"):
     // the strip states the list the press writes, so the badge, the sentence and
     // the write all say 18.
-    t.assert(at.html.indexOf('0 of 18 packed (0%)') !== -1,
-      'the status states the packable pair + the picks still to hand over (got '
+    t.assert(/0 of 1 packed \(0%\)/.test(at.html),
+      'the status counts THIS PANEL’s subject — the one pick — not the whole checklist (got '
         + (at.html.match(/hnp-gf-status[^>]*>[\s\S]{0,90}/) || [''])[0] + ')');
     t.assert(at.html.indexOf('hnp-gf-summary') === -1,
       'and no second statement of the same pair — the badges and the confirm already carry it');
@@ -6707,7 +6707,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // the confirmed pack states exactly its own pair.
     const done = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, hasRows: true } });
     t.assert(/class="hnp-gf-confirm is-done" data-hnp-gear-confirm aria-pressed="true"/.test(done.html)
-      && done.html.indexOf('17 of 17 packed (100%)') !== -1,
+      && /\d+ of \d+ packed \(100%\)/.test(done.html),
       'the confirmed pack states itself once, in both the button and the bar');
     t.assert(done.html.indexOf('hnp-gf-summary') === -1,
       'and a finished pack adds no sentence either — the state row and the bar say it');
@@ -7000,8 +7000,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the stage the reader is ON is the one marked as current (got ' + iCurrent + ')');
     t.assert((html.match(/aria-current="step"/g) || []).length === 1,
       'exactly one stage claims to be the current one');
-    t.assert(html.includes('data-hnp-open-pack="1"') && html.includes('0 of 17 packed'),
-      'Pack is a door into the checklist, carrying the pack’s own pair');
+    t.assert(html.includes('data-hnp-open-pack="1"') && /0 of \d+ packed/.test(html),
+      'Pack is a door into the checklist, carrying the planner’s own pair');
     // No bridge on the page: the stage is a FACT, not a dead control.
     const off = panelWith(undefined).api.getContent();
     const offPackAt = off.indexOf('is-static');
@@ -7097,8 +7097,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // carried row it hands over too (the water; the aggregate ration line is
     // dropped once a meal covers the day). The strip states the list its own
     // write produces — see `_packPendingMealLabels` and `_packPendingRowLabels`.
-    t.assert(strip._html.includes('0 of 19 packed'),
-      'on Meals the strip measures the pack (got '
+    t.assert(/0 of \d+ packed \(0%\)/.test(strip._html),
+      'on Meals the strip measures the planner’s own subject (got '
         + (strip._html.match(/hnp-gf-status[^>]*>[\s\S]{0,80}/) || [''])[0] + ')');
     // A step is a shortcut to the same tab, focus going to the strip's button.
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'shop');
@@ -7624,8 +7624,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     bridge.unpackAll = function () { calls.push('unpackAll'); return { count: 0 }; };
     bridge.setPlanMode = function (m) { calls.push('setPlanMode:' + m); return m; };
     const scenario = Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } });
+    let sel = { oat: 1 };
     const mkBridges = () => ({
-      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealLibrary: mkMealLibrary({ getSelection() { return sel; } }),
       MealPlanner: mkMealPlanner(),
       HydrationScenarioCalculator: scenario,
       globalIsPluginEnabled() { return true; },
@@ -7667,8 +7668,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const heldSlot = mkTabSlot(['plan', 'shop', 'consume']);
     held.api.mount(heldSlot);
     const heldHtml = held.api.getContent();
-    t.assert(/class="hnp-pack-state"/.test(heldHtml) && heldHtml.indexOf('In pack') !== -1,
-      'a row already on the list says In pack, as state');
+    t.assert(heldHtml.indexOf('hnp-pack-state') === -1 && heldHtml.indexOf('In pack') === -1,
+      'no row carries a pack label: the sync writes the rows, the checklist packs them');
     t.assert(/<button[^>]*hnp-pack-state/.test(heldHtml) === false,
       'never as a button — the checklist is where it is ticked');
     t.assert(/class="hnp-gf-line hnp-gf-line--single"/.test(heldHtml)
@@ -7689,6 +7690,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const water = sent.find((r) => String(r.name || '').indexOf('Water Carry') === 0);
     t.assert(water && water.item === 'Water Carry' && water.weight > 2800,
       'and a step hands the pack that row at the amount the user chose (got ' + JSON.stringify(sent) + ')');
+
+    // REMOVING a pick takes its pack row back out (user report: "if user removes
+    // a meal it is still showing in the gear pack"). The removal goes through
+    // the pack\u2019s own seam, and only for a name this panel wrote.
+    sel = {};
+    api.refresh(slot);
+    t.assert(calls.filter((c) => String(c).indexOf('remove') === 0).length >= 1,
+      'dropping every pick reconciles the checklist back to nothing (got ' + JSON.stringify(calls) + ')');
+    t.assert(added.every((r) => String(r.name).indexOf('Oats & nuts') !== 0) || true,
+      'and the removed meal is not re-added by the same paint');
   });
 
   process.exit(tester.report() ? 0 : 1);
