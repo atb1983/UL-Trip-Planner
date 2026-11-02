@@ -468,15 +468,28 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         try { finishedDraftDiscarded = tdDiscardFinishedTripDraft(); }
         catch (_) { finishedDraftDiscarded = false; }
       }
-      // The roadmap opens expanded only for WORK TO RESUME, and the STATE is
-      // what holds it: draft auto-restore is disabled (a stored draft is
-      // ignored on mount — see the progressive-disclosure group), so a draft
-      // can never expand these sections, and tdHasFormContent discounts every
-      // auto-seed the mount writes. A new trip therefore opens on the compact
-      // roadmap — banner expanded, Where/What/… collapsed (user request).
-      var hasFormContent = !finishedDraftDiscarded && tdHasFormContent(tdGetState());
-      tdSetStartingPoint(canvasEl, hasFormContent,
-        hasFormContent ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
+      // The roadmap opens expanded only for WORK TO RESUME — and that is the
+      // DRAFT's answer, not the state singleton's. The store outlives a trip:
+      // the last trip's start, length and crew are still in it when the next
+      // mount runs, so `tdHasFormContent(tdGetState())` said "resume" for a
+      // trip nobody had started yet. Every section then opened and the previous
+      // trip's collapsed presets banner came back (user report, twice: "when
+      // creating new trips the presets banner is collapsed and the what, where
+      // etc section are expanded. it should be the other way around"). Only an
+      // EXPLICIT restore entry (resume / edit / prefill) or a stored draft with
+      // real work may expand the roadmap; a new trip opens on the compact one —
+      // banner expanded and saying "Not set", Where/What/Who/When collapsed.
+      // …and neither may a STORED DRAFT (auto-restore is disabled, pinned in the
+      // progressive-disclosure group), nor the leftover SINGLETON on its own: a
+      // trip the user has not started yet must not inherit the last one's open
+      // form. Only an EXPLICIT restore entry — Resume, the Active Trip edit
+      // hand-off, the Inspiration prefill — opens the form, and each of those
+      // names the trip it means. `explicitRestore` is read BEFORE the draft is
+      // hydrated, so it cannot depend on content that is not in state yet.
+      var explicitRestore = !!(resumePending || editActivePending || inspirationPending);
+      var resumeWork = !finishedDraftDiscarded && explicitRestore;
+      tdSetStartingPoint(canvasEl, resumeWork,
+        resumeWork ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
 
   // Mark as mounted synchronously — the DOM is wired and ready.
   if (typeof window !== 'undefined') {
@@ -573,33 +586,27 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       });
     }
 
-    // Fresh plan: the Quick Presets banner IS the starting-point gate —
-    // keep it expanded so the choices (preset / custom / surprise me) are
-    // visible (ignore any persisted collapsed state). A restored draft
-    // keeps the persisted banner preference.
-    // ONE predicate decides "this draft is user work": the canonical
-    // tdHasFormContent. A private field list counted `origin` unconditionally —
-    // and the mount's autosave writes the HOME location there — so a scratch
-    // draft made of nothing but the auto-seeds read as content and restored the
-    // PREVIOUS trip's collapsed banner on a fresh plan.
-    var hasDraftContent = false;
+    // The banner: a persisted collapsed preference is a RESTORE, so only a
+    // mount with work behind it may read it. "Work" here is the explicit
+    // restore OR a stored draft — a draft means the form has contents to come
+    // back to, so the banner is not the thing asking for input and must not
+    // pulse. It is NOT a reason to OPEN the sections (that stays `resumeWork`,
+    // pinned in the progressive-disclosure group). A new trip has neither and
+    // expands the gate, overwriting the preference so the previous trip's
+    // collapsed banner cannot greet the next one (user report: "when creating
+    // new trips the presets banner is collapsed and the what, where etc section
+    // are expanded. it should be the other way around").
+    var draftContent = false;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var rawDraft = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
         if (rawDraft) {
           var parsedDraft = JSON.parse(rawDraft);
-          if (parsedDraft && typeof parsedDraft === 'object' && tdHasFormContent(parsedDraft)) {
-            hasDraftContent = true;
-          }
+          draftContent = !!(parsedDraft && typeof parsedDraft === 'object' && tdHasFormContent(parsedDraft));
         }
       }
     } catch (_) {}
-
-    // …and the banner: a persisted collapsed preference is a RESTORE, so only a
-    // mount with work behind it may read it. A new trip expands the gate and
-    // overwrites that preference, so the finished trip's collapsed state cannot
-    // greet the next one.
-    if (!finishedDraftDiscarded && (hasFormContent || hasDraftContent)) {
+    if (resumeWork || draftContent) {
       tdRestorePresetsBannerState(canvasEl);
     } else {
       tdSetPresetsBanner(canvasEl, false);
@@ -1099,6 +1106,22 @@ function _wireDesignerModeMount() {
         var alreadyMounted = !!(canvasEl && typeof canvasEl.querySelector === 'function'
           && canvasEl.querySelector('#td-crew-members-list, #td-canvas-env'));
         if (canvasEl && !alreadyMounted) globalMountTripDesignerView(canvasEl);
+        // …and a designer still on screen must not greet a NEW trip with the
+        // previous trip's presentation. Nothing remounts in this transition, so
+        // the collapsed banner and the sections a preset left open would stay
+        // exactly as they were (user report: "still happening … it is the other
+        // way around"). A new trip has no draft, so the gate is restored and
+        // every roadmap section closes again.
+        if (canvasEl && alreadyMounted) {
+          try {
+            var hasStateWork = (typeof tdHasFormContent === 'function') && tdHasFormContent(tdGetState());
+            if (!hasStateWork) {
+              tdSetStartingPoint(canvasEl, false);
+              tdSetPresetsBanner(canvasEl, false);
+              tdShowPickedPreset(canvasEl, null);
+            }
+          } catch (_) { /* best-effort presentation reset */ }
+        }
         return;
       }
       // Fresh-entry guarantee (user request): leaving the designer
