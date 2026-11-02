@@ -2019,7 +2019,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               // (its own rule: only Edit is meaningless for it).
               fullHtml: (planOwned && !g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
               actionsHtml:
-                ((planOwned && !g._derivedHydration) ? '' : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>') +
+                // Swap asks the closet for a substitute for THIS row. A
+                // Hydration & Nutrition row has no closet record to swap
+                // (its name states an amount the plan computed), so the
+                // button opened a picker whose choice the next sync renamed
+                // away (user request: "hide the SWAP and set in meal planner
+                // for hydration & nutrition type of items"). Same for any
+                // other plan row, as before.
+                ((planOwned || g._derivedHydration) ? '' : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>') +
                 // Ghost rows (packed NOT-IN-CLOSET placeholders) offer
                 // "+ Add to Closet" instead of "Edit" — the item isn't in the
                 // closet, so editing a non-existent row is the wrong action;
@@ -2053,9 +2060,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 // says whether the row is IN the bag, which is not the plan's
                 // question. With the planner plugin off there is nothing to open,
                 // so the escape hatch stays (see `_planRowsEditableElsewhere`).
-                (_isPlanOwnedRow(g) && _planRowsEditableElsewhere()
-                  ? '<span class="gp-dpa gp-dpa-note" title="' + _esc(_tt('widget.gearpack.planRowManagedTip', 'This row comes from your Hydration & Nutrition plan — change the amount, or take it out, in the meal planner')) + '">&#127890; ' + _esc(_tt('widget.gearpack.planRowManaged', 'Set in the meal planner')) + '</span>'
-                  : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
+                // A DERIVED row states neither (user request: "hide the SWAP and
+                // set in meal planner for hydration & nutrition type of items"):
+                // the note named a trip the row's own stepper already makes — the
+                // amount is changed ON the row — so with nothing left to say the
+                // action strip is not drawn at all. The Remove fallback stays for
+                // a surface with no planner to send the reader to.
+                (g._derivedHydration
+                  ? (_planRowsEditableElsewhere()
+                    ? ''
+                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
+                  : (_isPlanOwnedRow(g) && _planRowsEditableElsewhere()
+                    ? '<span class="gp-dpa gp-dpa-note" title="' + _esc(_tt('widget.gearpack.planRowManagedTip', 'This row comes from your Hydration & Nutrition plan — change the amount, or take it out, in the meal planner')) + '">&#127890; ' + _esc(_tt('widget.gearpack.planRowManaged', 'Set in the meal planner')) + '</span>'
+                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>'))
             }) +
           '</div>' +
         '</div>';

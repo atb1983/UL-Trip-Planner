@@ -7768,5 +7768,46 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the removed meal is not re-added by the same paint');
   });
 
+  // THE STEPPER STARTS FROM WHAT THE PACK CARRIES (user report: "when I added a
+  // unit from 1 to 2. in the gear checklist I still see x1 only. we need to sync
+  // pls"). A step is persisted as the checklist row's name and this card's
+  // adjustment is session state, so a fresh paint used to snap back to the plan's
+  // figure and the two surfaces stated different amounts for one row. The pack
+  // owns that parse and answers through its bridge; the planner reads it.
+  await tester.group('a stepped amount survives a repaint — the pack\u2019s figure is the start', (t) => {
+    const ROWS = [
+      { name: 'Electrolyte Tabs x5', item: 'Electrolyte Tabs', weight: 25, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'electrolytes' },
+    ];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: Object.assign(function () { return { total: 1, packed: 0 }; }, {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return true; },
+          planSyncState(rows) { return { mode: 'AUTO', total: (rows || []).length, present: (rows || []).length, packed: 0, added: true }; },
+          syncPlanRows() { return { changed: true }; },
+          // The pack's answer: this row is on the checklist at 2 tabs (10 g).
+          carriedRowFor(item, key) {
+            return String(item) === 'Electrolyte Tabs' && key === 'electrolytes'
+              ? { name: 'Electrolyte Tabs x2', grams: 10 }
+              : null;
+          },
+        }),
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    t.assert(html.indexOf('2 tabs') !== -1,
+      'the card states the count the pack is carrying, not the plan\u2019s x5 (got '
+        + ((html.match(/hnp-pack-adj-val[^>]*>[^<]*/g) || ['none']).join(' | ')) + ')');
+    t.assert(html.indexOf('hnp-pack-adj-val" aria-live="polite">5 tabs') === -1,
+      'and the stepper itself never states the plan\u2019s figure (the carry advisory below may '
+        + 'compare the two, which is its job)');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

@@ -494,6 +494,60 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     finally { _pruningFoodRations = false; }
   }
 
+  /**
+   * The CHECKLIST row a derived row's amount lives in, when the user has stepped
+   * it.
+   *
+   * A derived row's amount is baked into its NAME ("Electrolyte Tabs x2"), and
+   * the planner's stepper persists a step by RENAMING that stored row
+   * (`syncPlanRows` reconciles by base). So the stored key carrying this row's
+   * base IS the user's figure — the engine re-derives from the scenario, which a
+   * step never writes. Returns `{ name, grams }`, or null when the checklist
+   * holds no row for this base.
+   *
+   * `grams` is the SAME arithmetic the planner's step writes
+   * (`_adjustedDerivedRows` in the hydration panel: 5 g a tab, 1 kg a litre)
+   * read back from the name, because the name is the only durable statement of
+   * the amount — the row's ghost is pruned once the derived row is drawn (see
+   * `_setRenderedExtraRows`). A test pins the two together.
+   *
+   * The stored name must wear the shape the plan writes for that row family
+   * (` x2`, ` 1.5L`, ` 0.20kg`): a user's own item that merely starts with the
+   * same words ("Water Carry Bottle") is their gear, not this row's amount.
+   */
+  function _derivedCarriedRow(row, checklist) {
+    try {
+      var item = String((row && row.item) || '');
+      var base = _normGearName(item);
+      if (!base) return null;
+      var key = String((row && row._hydKey) || '');
+      var shape = key === 'electrolytes'
+        ? /^ x(\d+)$/
+        : (key === 'petFood' ? /^ (\d+(?:\.\d+)?)kg$/ : /^ (\d+(?:\.\d+)?)L$/);
+      var picks = [];
+      for (var k in (checklist || {})) {
+        if (!Object.prototype.hasOwnProperty.call(checklist, k)) continue;
+        var n = _normGearName(k);
+        if (!n || n.indexOf(base) !== 0) continue;
+        var m = shape.exec(String(k).slice(item.length));
+        if (!m) continue;
+        var amount = Number(m[1]);
+        if (!(amount > 0)) continue;
+        picks.push({ name: k, grams: Math.round(key === 'electrolytes' ? amount * 5 : amount * 1000) });
+      }
+      if (!picks.length) return null;
+      // A PACKED entry wins when the list holds two spellings: a rename that has
+      // not reached this surface yet leaves the old one behind, and the row the
+      // user ticked is the one on screen.
+      var packedSet = _getPackedState() || {};
+      for (var i = 0; i < picks.length; i++) {
+        var pk = _checklistKeyFor(packedSet, picks[i].name);
+        if (pk && packedSet[pk] === true) return picks[i];
+      }
+      return picks[0];
+    } catch (_) { return null; }
+  }
+
   // Shared add-to-pack helper for the quick-add results (single source of
   // truth for adding closet gear to the pack). seedItems = the mount's
   // currently displayed pack (the old quick-add seeded totalList with it);
@@ -4750,7 +4804,20 @@ function _gpRunPackAll(names, opts) {
       }
       for (var hri = 0; hri < _hydRows.length; hri++) {
         var hr = _hydRows[hri];
-        if (_hydManualPack && !_hydChecklistNorm[_normGearName(hr.name)]) {
+        // THE CHECKLIST'S AMOUNT OUTRANKS THE ENGINE'S. The planner's stepper
+        // renames the stored row ("Electrolyte Tabs x1" → "x2", see
+        // `syncPlanRows`) and writes the grams into its ghost, and that stored
+        // row is the only DURABLE record of the figure the user chose — the
+        // engine re-derives from the scenario, which a step never writes. This
+        // list used to redraw the plan's number over it, so a press read as lost
+        // and the checklist kept saying "x1" (user report: "I added a unit from
+        // 1 to 2. in the gear checklist I still see x1 only").
+        var _hydCarried = _derivedCarriedRow(hr, _hydChecklist);
+        if (_hydCarried) {
+          hr.name = _hydCarried.name;
+          if (_hydCarried.grams > 0) hr.weight = _hydCarried.grams;
+        }
+        if (_hydManualPack && !_hydCarried && !_hydChecklistNorm[_normGearName(hr.name)]) {
           // In MANUAL mode the user owns the list, so a derived row renders only
           // once it is IN the checklist. Check the normalized name so a row packed
           // under a different spelling (stale keys, user-edited amount) still
@@ -9079,6 +9146,19 @@ function _gpRunPackAll(names, opts) {
           }
         }
         return counts;
+      } catch (_) { return null; }
+    };
+    // THE AMOUNT A DERIVED ROW IS CARRYING AT, for a caller that keeps the
+    // PLAN's figure (the hydration panel's stepper). A step is persisted as the
+    // checklist row's NAME — the plan's number is re-derived from the scenario
+    // and a step never writes it — so a surface that only re-derives shows the
+    // plan's amount again on the next paint while the pack shows the user's.
+    // Same reader as the mount, so the two cannot parse the stored name
+    // differently (user report: "I added a unit from 1 to 2. in the gear
+    // checklist I still see x1 only. we need to sync pls").
+    window.gearPackChecklistProgress.carriedRowFor = function (item, hydKey) {
+      try {
+        return _derivedCarriedRow({ item: String(item || ''), _hydKey: String(hydKey || '') }, _getPackedState() || {});
       } catch (_) { return null; }
     };
     // The BULK half of the same bridge. `setPacked` is per-NAME, so the only
