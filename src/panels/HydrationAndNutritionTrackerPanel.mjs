@@ -3235,13 +3235,10 @@
   /** The consumable item names for the current trip/day — derived pack rows
    *  (water, electrolytes, pet water, pet food) plus the picked meals.
    *
-   *  The engine's aggregate "Food Rations" row is NOT one of them (user request:
-   *  "remove [Food Rations] — we have already the meals, we don't need to show
-   *  this anymore"). The row exists so the PACK carries calories on a day the
-   *  picks do not cover; the consumption card is a list of what the walker eats
-   *  today, and there the meals are the food — a rations line beside them reads
-   *  as a second, unmatching meal. The pack section still states it (and still
-   *  greys it out when the meals already answer it).
+   *  The engine derives no aggregate food row: the plan's food is the MEALS it
+   *  lists (user request: "remove [Food Rations] — we have already the meals, we
+   *  don't need to show this anymore"). The consumption card is a list of what
+   *  the walker eats today, and there the meals are the food.
    *  This is the single list the card renders from; the store holds the boolean
    *  per item per day. Returns {name, icon, isMeal} objects.
    *
@@ -5801,28 +5798,10 @@
   }
 
   /**
-   * The rows the plan derives (Water Carry / Food Rations / Electrolyte Tabs),
-   * as the hydration engine states them for this trip — the same rows the pack
-   * draws, since both read the one scenario.
+   * The rows the plan derives (Water Carry / Electrolyte Tabs, plus the
+   * animals' rows), as the hydration engine states them for this trip — the
+   * same rows the pack draws, since both read the one scenario.
    */
-  /**
-   * True when the meals picked for this trip already cover the day's calories —
-   * the one case where the engine's aggregate Food Rations row describes food
-   * the pack is already carrying meal by meal.
-   */
-  function _mealCoverage() {
-    var out = { covered: false, kcal: 0, target: 0 };
-    try {
-      var res = _planResult();
-      var plan = res && res.plan;
-      if (!plan || !plan.chosen) return out;
-      out.covered = plan.chosen.coversDay === true;
-      out.kcal = Math.round(Number(plan.chosen.kcalPerDay) || 0);
-      out.target = Math.round(Number(plan.kcalPerDay) || 0);
-    } catch (_) { /* no planner → not covered */ }
-    return out;
-  }
-
   function _derivedPackRows() {
     try {
       var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
@@ -5899,10 +5878,9 @@
    * The rows the card's bulk action writes — ONE subject for the button's count,
    * its title, the section's verdict and the press itself.
    *
-   * It is the plan's own row list, unchanged: the engine derives no aggregate
-   * "Food Rations" row (the plan's food is its MEALS), so there is nothing left
-   * to hold back from the display, the count or the write. The filter that used
-   * to sit here is gone with the row it excluded.
+   * It is the plan's own row list: the engine derives no aggregate "Food
+   * Rations" row (the plan's food is its MEALS), so the list the card draws is
+   * the list the press hands over.
    */
   function _bulkSubjectRows() {
     return _adjustedDerivedRows() || [];
@@ -6248,9 +6226,9 @@ function _packOpenHtml() {
 
   /**
    * The picks card's SECOND section: the rows the pack carries alongside the
-   * meals (Water Carry / Food Rations / Electrolyte Tabs / the animals' rows),
-   * under the same section head as the meals and in the same `.hnp-row` frame —
-   * plus the mode, what the checklist holds and what is ticked.
+   * meals (Water Carry / Electrolyte Tabs / the animals' rows), under the same
+   * section head as the meals and in the same `.hnp-row` frame — plus the mode,
+   * what the checklist holds and what is ticked.
    *
    * The verdict itself is `gearPackPlanSyncState`, read through the pack's
    * published bridge — it used to read `window.GearPackCore`, which nothing
@@ -6258,25 +6236,6 @@ function _packOpenHtml() {
    * made "Add to pack" do nothing). The mode chip and the MANUAL steppers are
    * the two controls; both write through that bridge, never to a checklist key.
    */
-  /**
-   * The rows this section SHOWS: the plan's carried rows without the aggregate
-   * "Food Rations" one.
-   *
-   * Food is the MEALS' subject on this card — they state what the day is short
-   * of. There is no aggregate rations row to hide from this section: the engine
-   * derives none (user request: "we shouldn't add that generic food row … remove
-   * it from the engine"), which is why this returns the plan's rows unchanged.
-   * Kept as a named seam so the three call sites read as "the card's rows" and a
-   * future exclude-one-row rule has one place to live.
-   */
-  function _carryRowsForDisplay(rows) {
-    var out = [];
-    for (var i = 0; i < (rows || []).length; i++) {
-      if (rows[i]) out.push(rows[i]);
-    }
-    return out;
-  }
-
   function _packSection() {
     // The DASHBOARD shows these rows too (user request: "this should be shown
     // in the dashboard mode as well (without the add to pack or in pack
@@ -6298,9 +6257,8 @@ function _packOpenHtml() {
     // no checklist to write) or the "See My Gear Pack" door (nothing to open).
     if (!_packAvailable()) {
       var offRows = _adjustedDerivedRows();
-      if (!offRows) return null;
-      var keepRows = _carryRowsForDisplay(offRows);
-      if (!keepRows.length) return null;
+      if (!offRows || !offRows.length) return null;
+      var keepRows = offRows;
       return {
         html: '<div class="hnp-sec" data-hnp-sec="pack">'
           + '<div class="hnp-sec-head">'
@@ -6332,7 +6290,7 @@ function _packOpenHtml() {
       // resolves every pack key per surface), so the card's action is a doorway
       // and the trip never inherits the rows.
       if (!_hasTrip()) {
-        var simRows = _carryRowsForDisplay(rows);
+        var simRows = rows;
         if (!simRows.length) return null;
         // The scenario's rows are READ-ONLY state on this surface: they are the
         // plan's projection, not entries the user placed, and the simulator has
@@ -6355,15 +6313,7 @@ function _packOpenHtml() {
       }
       var bridge = _packBridge();
       if (!bridge || typeof bridge.planSyncState !== 'function') return null;
-      // A day the MEALS already cover needs no aggregate "Food Rations" row on
-      // top of them: the pack would carry the same calories twice (user: "the
-      // gear pack sync shows the food rations but we already have the meals, so
-      // it is duplicated info. perhaps we could make it gray out"). The row is
-      // not REMOVED — it may already be in the checklist, and a strip that hides
-      // a real entry is a worse lie than a duplicate. It leaves the WRITE
-      // subject (the button stops offering it), renders muted with its reason,
-      // and the verdict counts only what the button would actually pack.
-      var subjectRows = _carryRowsForDisplay(rows);
+      var subjectRows = rows;
       if (!subjectRows.length) return null;
       var names = [];
       for (var i = 0; i < subjectRows.length; i++) {
@@ -7856,13 +7806,10 @@ function _packOpenHtml() {
   /**
    * The pack's pair for THIS panel's subject.
    *
-   * `packableCount()` counts the pack's whole universe, and that universe still
-   * carries the plan's aggregate "Food Rations" row after the meals have
-   * superseded it. This panel leaves that row out of everything it DRAWS
-   * (`_bulkSubjectRows`), so a strip that counted it promised a row the reader
-   * could not find (user report: three visible elements, badges 1 and 3 — "here
-   * it still shows 1 extra"). The pair is trimmed by the same rule: the hidden
-   * row leaves the total, and leaves `remaining` too only while it is unpacked.
+   * `packableCount()` counts the pack's whole universe, so the pair is trimmed
+   * to what THIS planner owns (`_packSubjectNames`): a strip that counted rows
+   * the card does not draw promised rows the reader could not find (user report:
+   * three visible elements, badges 1 and 3 — "here it still shows 1 extra").
    */
   /**
    * The labels THIS PLANNER owns in the checklist: the meals it picked and the
@@ -7997,8 +7944,8 @@ function _packOpenHtml() {
    * The CARRIED rows the plan asks for that the checklist does not have yet.
    *
    * `_bulkSubjectRows` is the exact list the "Carried with the pack" section
-   * draws (the derived rows, minus the aggregate ration line the meals already
-   * cover), so this can never count a row the card does not show. User report:
+   * draws (the derived rows), so this can never count a row the card does not
+   * show. User report:
    * "do we take into account the meals and the carried with the pack items? I'm
    * expecting in this case to be a total of 3" — one pick plus water and tabs
    * read "0 of 1", because the strip counted the checklist alone while its own
