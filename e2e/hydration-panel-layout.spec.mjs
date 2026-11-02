@@ -1671,9 +1671,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-gear-foot [data-hnp-gear-pack-all]'),
       'nor a bulk pack pair: the checklist is where a row is ticked').toHaveCount(0);
 
-    // The pack's state is still stated — as text on the row it describes.
-    await expect(card.locator('.hnp-pack-state').first(), 'the row says In pack')
-      .toContainText('In pack');
+    // …and no row states the pack at all: the planner states the PLAN, and the
+    // checklist holds the tick (user request: "remove the in pack buttons we
+    // dont need them as we auto sync").
+    await expect(card.locator('.hnp-pack-state'), 'no row states the pack either')
+      .toHaveCount(0);
     // …and the strip is ONE row carrying the door and the close-out.
     const foot = page.locator('.rail-sheet-foot .hnp-gear-foot');
     await expect(foot.locator('.hnp-gf-line--single')).toHaveCount(1);
