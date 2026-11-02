@@ -146,6 +146,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-mini-preview{display:none;gap:10px;align-items:center}'
     + '.fc-mp-emoji{display:flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:15px;line-height:1;}'
     + '.fc-mp-txt{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-secondary,#94a3b8)}'
+    + '.fc-mp-now{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--accent,#06b6d4)}'
     + '.fc-mp-high{font-family:Sora,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc)}'
     + '.fc-mp-low{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
     + '[data-widget-state="mini"] .fc-card-strip{display:none!important}'
@@ -516,6 +517,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var miniPreview = '<div class="widget-mini-preview fc-mini-preview" id="fc-mini-preview">' +
       '<span class="fc-mp-emoji" aria-hidden="true" data-bind="fc-mp-emoji">' + _conditionIcon('partly-cloudy', 22) + '</span>' +
       '<span class="fc-mp-txt">' + _t('widget.forecast.today', 'Today') + '</span>' +
+      // NOW, beside the day's range: a collapsed widget that says only "20° / 8°"
+      // answers "what is today like", not the question a glance is actually
+      // asking — what is it doing outside right now (user request: "include now
+      // temp").
+      '<span class="fc-mp-now" data-bind="fc-mp-now" title="' + _esc(_t('at.hero.wx.now', 'Now')) + '">--</span>' +
       '<span class="fc-mp-high" data-bind="fc-mp-high">--</span>' +
       '<span class="fc-mp-low" data-bind="fc-mp-low">--</span>' +
     '</div>';
@@ -958,6 +964,18 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         }
       }
       setHtml('fc-mp-emoji', _conditionIcon(mpCond, 22));
+      // The CURRENT reading, from whatever shape this forecast carries it in:
+      // an explicit "now", the day's live current block, or the first hourly
+      // slot. A missing reading stays `--` rather than borrowing the high, which
+      // would state a temperature nobody measured.
+      var mpNow = null;
+      try {
+        if (typeof d0.currentTemp === 'number') mpNow = d0.currentTemp;
+        else if (typeof d0.now === 'number') mpNow = d0.now;
+        else if (d0.current && typeof d0.current.temp === 'number') mpNow = d0.current.temp;
+        else if (d0.hourly && d0.hourly[0] && d0.hourly[0].slot && typeof d0.hourly[0].slot.temp === 'number') mpNow = d0.hourly[0].slot.temp;
+      } catch (_) { mpNow = null; }
+      setText('fc-mp-now', mpNow != null ? Math.round(mpNow) + '°' : '--');
       setText('fc-mp-high', mpHigh != null ? Math.round(mpHigh) + '°' : '--');
       setText('fc-mp-low', mpLow != null ? Math.round(mpLow) + '°' : '--');
     }

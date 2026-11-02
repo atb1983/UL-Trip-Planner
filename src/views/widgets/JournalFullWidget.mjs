@@ -4236,7 +4236,23 @@ function _jfExportTripPackPdf(state, trip) {
           } catch (_) { careNames = []; }
           carePayload = { draft: trip || mission || {}, gearNames: careNames, wet: _jfTripWasWet(trip || mission) };
         }
-        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload });
+        /* …and THE SHEET ITSELF: the hydration panel's own food & water payload
+           (meals with recipes, packed state, the shopping split and every logged
+           day). `PrintExport` renders it with the same builder the panel's print
+           uses, so the PDF's nutrition page IS the panel's sheet instead of a
+           thinner second version, and the logged days get their own page (user
+           request: "add the consumption log pages to the trip PDF"). Data only:
+           the panel owns the stores, this module owns the document. */
+        var mealsPayload = null;
+        if (_enabled('hydrationNutrition')) {
+          try {
+            if (typeof window.hnpPrintTripReport === 'function'
+              && typeof window.hnpPrintTripReport.payload === 'function') {
+              mealsPayload = window.hnpPrintTripReport.payload(trip && (trip.id || trip.tripId || trip.tripKey));
+            }
+          } catch (_) { mealsPayload = null; }
+        }
+        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload, meals: mealsPayload });
       }
       if (!opened && typeof window.PrintExport.openJournalPdf === 'function') {
         opened = window.PrintExport.openJournalPdf(payload);
