@@ -2067,10 +2067,12 @@ function _ghostRow(name, entry) {
   // list from them — an unpacked legacy row stays the user's, which is the
   // honest answer when nothing recorded otherwise. An explicitly stored empty
   // list is left alone: presence of the key, not its contents, decides.
-  // Each entry is EITHER a name (the original shape) or `{ n, i }` — a name
-  // plus the glyph the row was written with. The key's meaning is unchanged
-  // ("the rows a plan wrote"); the object form only adds an optional icon, and
-  // the reader accepts both so a checklist written before it keeps working.
+  // Each entry is EITHER a name (the original shape) or `{ n, i, q }` — a name
+  // plus the glyph the row was written with and, when the plan stated one, how
+  // many servings the row stands for ("Trail mix & jerky" × 2 is ONE row). The
+  // key's meaning is unchanged ("the rows a plan wrote"); the object form only
+  // adds optional facts, and the reader accepts every shape so a checklist
+  // written before them keeps working.
   function _planRowEntryName(entry) {
     if (entry && typeof entry === 'object') return _normGearName(entry.n != null ? entry.n : entry.name);
     return _normGearName(entry);
@@ -2103,19 +2105,50 @@ function _ghostRow(name, entry) {
     return out;
   }
 
+  /** name → servings the plan stated, read from the same list (never a key).
+   *  A meal picked three times is ONE checklist row whose weight is three
+   *  servings; the count is what tells the reader that, so it lives beside the
+   *  name in the plan's own authorship record.
+   */
+  function _readPlanRowQtys() {
+    var out = {};
+    try {
+      var raw = _gearGet('td_gear_plan_rows');
+      if (raw == null) return out;
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return out;
+      for (var i = 0; i < arr.length; i++) {
+        var e = arr[i];
+        if (!e || typeof e !== 'object') continue;
+        var q = Math.round(Number(e.q) || 0);
+        if (!(q > 1)) continue;
+        var n = _planRowEntryName(e);
+        if (n) out[n] = q;
+      }
+    } catch (_) { /* unreadable list → no counts */ }
+    return out;
+  }
+
   function _setPlanRows(names, surface) {
     try {
       var list = [];
       var icons = _readPlanRowIcons();
+      var qtys = _readPlanRowQtys();
       for (var i = 0; i < (names || []).length; i++) {
         var n = _normGearName(names[i]);
         if (!n || list.indexOf(n) !== -1) continue;
         list.push(n);
       }
-      // Icons travel with the names they belong to, and a name that left the
-      // list takes its icon with it — the map is never a second, wider list.
+      // Icons and counts travel with the names they belong to, and a name that
+      // left the list takes both with it — the map is never a second, wider
+      // list.
       var payload = list.map(function (n) {
-        return icons[n] ? { n: n, i: icons[n] } : n;
+        var e = icons[n] ? { n: n, i: icons[n] } : n;
+        if (qtys[n] > 1) {
+          if (typeof e === 'string') e = { n: n };
+          e.q = qtys[n];
+        }
+        return e;
       });
       _gearSet('td_gear_plan_rows', JSON.stringify(payload), surface);
     } catch (_) {}
@@ -2157,26 +2190,40 @@ function _ghostRow(name, entry) {
   }
 
   /** Remember that a plan wrote this row (called only by the mutation below).
-   *  `icon` is the glyph the writing surface drew the row with (a meal's emoji),
-   *  kept beside the name so the checklist can draw the same picture. */
-  function _rememberPlanRow(name, icon) {
+   *  `icon` is the glyph the writing surface drew the row with (a meal's emoji)
+   *  and `qty` the servings it stands for (the pack's rows are ONE per pick, so
+   *  "two of these" is a count, not a second row). Both are kept beside the name
+   *  so the checklist can draw the same picture and the same amount. */
+  function _rememberPlanRow(name, icon, qty) {
     var n = _normGearName(name);
     if (!n) return;
     var list = _getPlanRows();
     var had = list.indexOf(n) !== -1;
     if (!had) list.push(n);
-    if (had && !icon) return;                 // nothing new to write
-    if (icon) {
+    var wantIcon = icon ? String(icon) : '';
+    var wantQty = Math.round(Number(qty) || 0);
+    var icons = _readPlanRowIcons();
+    var qtys = _readPlanRowQtys();
+    var iconChanged = !!wantIcon && icons[n] !== wantIcon;
+    var qtyChanged = wantQty > 1 ? qtys[n] !== wantQty : !!qtys[n];
+    if (iconChanged) icons[n] = wantIcon;
+    if (wantQty > 1) qtys[n] = wantQty;
+    else if (qtys[n]) delete qtys[n];
+    if (iconChanged || qtyChanged) {
       // Written BEFORE the list so `_setPlanRows`' merge picks it up; the two
-      // writes are one list, never a separate icon key.
-      var icons = _readPlanRowIcons();
-      if (icons[n] !== String(icon)) {
-        icons[n] = String(icon);
-        var payload = list.map(function (k) { return icons[k] ? { n: k, i: icons[k] } : k; });
-        try { _gearSet('td_gear_plan_rows', JSON.stringify(payload)); } catch (_) {}
-        return;
-      }
+      // writes are one list, never a separate icon/count key.
+      var payload = list.map(function (k) {
+        var e = icons[k] ? { n: k, i: icons[k] } : k;
+        if (qtys[k] > 1) {
+          if (typeof e === 'string') e = { n: k };
+          e.q = qtys[k];
+        }
+        return e;
+      });
+      try { _gearSet('td_gear_plan_rows', JSON.stringify(payload)); } catch (_) {}
+      return;
     }
+    if (had) return;                          // nothing new to write
     _setPlanRows(list);
   }
 
@@ -2186,6 +2233,16 @@ function _ghostRow(name, entry) {
     if (!n) return '';
     var icons = _readPlanRowIcons();
     return icons[n] || '';
+  }
+
+  /** The servings a plan wrote for this row, or 0 when it stated none (or one).
+   *  ONE is the default and prints nothing: a single serving is what a row
+   *  already looks like, so the count only appears when it says something. */
+  function gearPackPlanRowQty(name) {
+    var n = _normGearName(name);
+    if (!n) return 0;
+    var qtys = _readPlanRowQtys();
+    return Number(qtys[n]) > 1 ? Math.round(qtys[n]) : 0;
   }
 
   /** Forget it again — the row left the checklist, or the trip did. */
@@ -6820,7 +6877,7 @@ function _scanTripTemps(dayArr, draft) {
       // Authorship, recorded BEFORE the ghost branch below can decline to store
       // one: an unpacked plan row has no ghost, and this is the only durable
       // record that the plan — not the user — put it on the checklist.
-      if (opts.src === 'plan') _rememberPlanRow(name, opts.icon);
+      if (opts.src === 'plan') _rememberPlanRow(name, opts.icon, opts.servings);
       // THE ROW'S FILING IS RE-STATED BY ITS PLAN, not only when the placeholder
       // is created. `cat`/`sub` are written by `_ghostPayload` on CREATION alone,
       // so a ghost stored with the old meal default ('Cook & Hydration > Food')
@@ -7307,8 +7364,9 @@ function _scanTripTemps(dayArr, draft) {
       // dropped the icon would go back to the category fallback.
       if (gearPackIsPlanRow(name)) {
         var planIco = gearPackPlanRowIcon(name);
+        var planQty = gearPackPlanRowQty(name);
         _forgetPlanRow(name);
-        _rememberPlanRow(newName, planIco);
+        _rememberPlanRow(newName, planIco, planQty);
       }
       // The plan rows are the trip-side copy of the same list — renamed here so
       // the row the user just edited is not drawn twice under two spellings.
@@ -7401,4 +7459,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
+export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };

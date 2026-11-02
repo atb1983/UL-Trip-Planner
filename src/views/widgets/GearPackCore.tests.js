@@ -431,6 +431,50 @@ async function runTests() {
       'the seed is persisted, so the migration runs once');
   });
 
+  // ── HOW MANY of a row the plan picked ─────────────────────────────────
+  // A meal picked twice is ONE checklist row whose weight is servings × grams,
+  // so the weight cannot say "two of these" (user request: "I was expecting to
+  // see Trail mix & jerky x 2"). The count rides on the plan's authorship
+  // record — never in the NAME, which is the key both lists match on.
+  await tester.group('the pack records how many servings a plan row stands for', (t) => {
+    const sb = buildCore({ storage: {}, lastApiResult: null });
+    const api = sb.api;
+    t.assert(api.gearPackPlanRowQty('Trail mix & jerky') === 0,
+      'nothing is counted before a plan states one');
+
+    api.gearPackChecklistMutation('add', {
+      name: 'Trail mix & jerky', unpacked: true, src: 'plan', weight: 280, servings: 2,
+    });
+    t.assert(api.gearPackPlanRowQty('trail mix & jerky') === 2,
+      'two servings are remembered beside the row’s authorship (got '
+        + api.gearPackPlanRowQty('trail mix & jerky') + ')');
+    const stored = JSON.parse(sb.storage['td_gear_plan_rows']);
+    t.assert(stored.length === 1 && stored[0] && stored[0].q === 2,
+      'and persisted in the ONE plan-row key, not a second one (got ' + JSON.stringify(stored) + ')');
+
+    // A servings change restates the count: one serving prints nothing, because
+    // a single serving is what a row already looks like.
+    api.gearPackChecklistMutation('add', {
+      name: 'Trail mix & jerky', unpacked: true, src: 'plan', weight: 140, servings: 1,
+    });
+    t.assert(api.gearPackPlanRowQty('Trail mix & jerky') === 0,
+      'back to one serving drops the count (got ' + api.gearPackPlanRowQty('Trail mix & jerky') + ')');
+
+    api.gearPackChecklistMutation('add', {
+      name: 'Trail mix & jerky', unpacked: true, src: 'plan', weight: 420, servings: 3,
+    });
+    // …and the planner renames a derived row when its amount moves, so the
+    // count has to travel with the authorship or it is lost on the next tune.
+    api.gearPackChecklistMutation('rename', { name: 'Trail mix & jerky', newName: 'Trail mix' });
+    t.assert(api.gearPackPlanRowQty('Trail mix') === 3
+      && api.gearPackPlanRowQty('Trail mix & jerky') === 0,
+      'a renamed plan row keeps its count (got ' + api.gearPackPlanRowQty('Trail mix') + ')');
+
+    api.gearPackChecklistMutation('remove', { name: 'Trail mix' });
+    t.assert(api.gearPackPlanRowQty('Trail mix') === 0,
+      'and removing the row forgets it');
+  });
+
   // ── Estimation is the ENGINE's job, and this module holds no table ────
   // This module used to carry `TYPICAL_LAYER_WEIGHTS`, a 31-key duplicate of
   // the engine's own `TYPICAL_LAYER_ESTIMATE`, and the two had already drifted

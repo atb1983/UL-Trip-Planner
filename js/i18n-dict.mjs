@@ -2306,6 +2306,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.badge.syncRowAria': 'Packed automatically by Hydration & Nutrition sync',
     'widget.gearpack.modal.unpackKept': '{n} item(s) stay packed — Hydration & Nutrition sync is AUTO.',
     'widget.gearpack.badge.planAddedTip': 'Added by your Hydration & Nutrition plan — it is not in your gear closet yet',
+    // HOW MANY of a row the plan picked (a meal chosen twice is one row of two
+    // servings): the count prints beside the name as × 2, and the two aria/title
+    // strings say it in words — a bare × 2 is a symbol, not a sentence.
+    'widget.gearpack.qtyChipAria': '{n} servings',
+    'widget.gearpack.qtyChipTip': 'This row carries {n} servings — change the amount in the meal planner',
     'widget.gearPack.advisory.toggleAria': 'Collapse or expand the backpack advisory',
     'widget.gearPack.advisory.toggleTitle': 'Collapse/Expand',
     // The Base Pack Weight advice, moved here from the Weight Breakdown
@@ -10924,6 +10929,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.badge.syncRowAria': 'Empacado automáticamente por la sincronización de Hidratación y Nutrición',
     'widget.gearpack.modal.unpackKept': '{n} elemento(s) siguen empacados — la sincronización de Hidratación y Nutrición está en AUTO.',
     'widget.gearpack.badge.planAddedTip': 'Añadido por tu plan de Hidratación y Nutrición — todavía no está en tu armario de equipo',
+    'widget.gearpack.qtyChipAria': '{n} raciones',
+    'widget.gearpack.qtyChipTip': 'Esta fila lleva {n} raciones — cambia la cantidad en el planificador de comidas',
     'widget.gearPack.advisory.toggleAria': 'Contraer o expandir el aviso de la mochila',
     'widget.gearPack.advisory.toggleTitle': 'Contraer/Expandir',
     'widget.gearPack.advisory.selectToCalculate': 'Selecciona artículos en la lista para calcular tu peso base frente al objetivo de 4,5 kg.',

@@ -18346,6 +18346,41 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the meal’s emoji is recorded with its authorship and read back');
   });
 
+  await tester.group('a plan meal picked twice says × 2 on its checklist row', (t) => {
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    bridge.addMealRow({ name: 'Trail mix & jerky', grams: 280, servings: 2 });
+    t.assert(bridge.planRowQty('Trail mix & jerky') === 2,
+      'the servings are recorded with the row’s authorship (got '
+        + bridge.planRowQty('Trail mix & jerky') + ')');
+    t.assert(/import \{[^}]*\bgearPackPlanRowQty\b[^}]*\} from '[^']*GearPackCore\.mjs'/.test(mjsSrc),
+      'planRowQty is IMPORTED by the widget, not resolved from the harness');
+    bridge.addMealRow({ name: 'Oat porridge', grams: 240, servings: 1 });
+    t.assert(bridge.planRowQty('Oat porridge') === 0,
+      'one serving states no count — a single serving is what a row already looks like');
+
+    // The ROW itself: the count rides beside the name, where the row's other
+    // facts live, so it cannot be read as part of the item's label.
+    const r = buildSandbox({ gear: [] });
+    vm.runInContext(stripEsm(mjsSrc), r.sandbox);
+    r.sandbox.window.gearPackChecklistProgress = {
+      isPlanRow: (n) => n === 'Trail mix & jerky',
+      planRowQty: (n) => (n === 'Trail mix & jerky' ? 2 : 0),
+    };
+    const cat = r.sandbox.LAYERS || {};
+    const html = r.sandbox._buildItems(
+      { 'Cook & Hydration': [{ _name: 'Trail mix & jerky', name: 'Trail mix & jerky', category: 'Cook & Hydration', weight: 280, _layer: cat.food }] },
+      ['Trail mix & jerky'], {}, [], null, false, null, {});
+    const at = html.indexOf('data-gp-item="Trail mix &amp; jerky"');
+    t.assert(at !== -1, 'the plan row renders (got ' + html.slice(0, 240) + ')');
+    const row = html.slice(at, html.indexOf('class="gp-item', at + 10));
+    t.assert(row.indexOf('gp-qty') !== -1 && row.indexOf('&times;&nbsp;2') !== -1,
+      'and carries the count beside its name (got ' + row.slice(0, 340) + ')');
+    t.assert(row.indexOf('aria-label="2 servings"') !== -1,
+      'with the count spelled out for a screen reader (got ' + row.slice(0, 340) + ')');
+  });
+
   await tester.group('a plan meal on the checklist stands in for the aggregate Food Rations row', (t) => {
     // User: "it is not necessary to have this row anymore … as we have the
     // individual meals' rows". The aggregate row charges the bag for calories

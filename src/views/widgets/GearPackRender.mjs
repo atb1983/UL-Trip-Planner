@@ -282,6 +282,27 @@ function _planRowIcon(g) {
   return '';
 }
 
+/**
+ * How many servings the plan stated for this row (0 when it said nothing or
+ * picked one).
+ *
+ * The pack keeps ONE row per pick whose weight is servings × grams, so the
+ * count is the only thing that tells a meal picked twice from a meal picked
+ * once. Asked from the owner through the bridge, like the glyph above — this
+ * module never reads pack storage itself.
+ */
+function _planRowQty(g) {
+  if (!g) return 0;
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.planRowQty === 'function') {
+      var n = Math.round(Number(bridge.planRowQty(g._name || g.name || g.item)) || 0);
+      return n > 1 ? n : 0;
+    }
+  } catch (_) { /* no bridge → no count */ }
+  return 0;
+}
+
 function _planRowsEditableElsewhere() {
   try {
     if (typeof window === 'undefined') return false;
@@ -1812,6 +1833,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // badge, the frame and the thumbnail all state the same row.
         var planOwned = _isPlanOwnedRow(g);
         var planIco = (planOwned && !g.icon) ? _planRowIcon(g) : '';
+        // …and HOW MANY of it the plan picked. A meal chosen twice is one row
+        // weighing two servings, which the weight alone cannot say (user
+        // request: "I was expecting to see Trail mix & jerky x 2"). The count
+        // rides beside the name, where the other facts about the row live.
+        var planQty = planOwned ? _planRowQty(g) : 0;
+        var planQtyHtml = planQty > 1
+          ? '<span class="gp-qty" title="' + _esc(_tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty))) + '" aria-label="' + _esc(_tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty))) + '">&times;&nbsp;' + planQty + '</span>'
+          : '';
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml() + (autoSynced ? _syncBadgeHtml() : '');
           // `gp-item-auto` is the derived-row selector in the DOM (alongside
@@ -1933,7 +1962,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
             '</div>') +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + planQtyHtml + '</span>' +
             '<span class="gp-sub">' + _esc(subTxt) + '</span>' +
           '</div>' +
           wornBtnHtml +
