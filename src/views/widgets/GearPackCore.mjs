@@ -6213,6 +6213,22 @@ function _scanTripTemps(dayArr, draft) {
               { rainPercent: (wxCtx && wxCtx.rain) || 0, windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null,
                 precipMm: (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null,
                 snowMm: (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null }) || []);
+        // The ENGINE's shape trim, asserted at the render boundary: a day trip
+        // has no night in it, so the pet's bed and the sleep system are not
+        // advice for it (user report: "you are showing Dog Sleeping Pad … for a
+        // non overnight trip"). `suggestFor` and `strategyPlan` already trim, so
+        // this pass changes nothing for them — it closes the paths that read a
+        // kit row from a source the shape policy never reached.
+        try {
+          if (gk && typeof gk.shapeTrimmedLayers === 'function') {
+            var drawnTrim = gk.shapeTrimmedLayers(tripShape, kcCat) || [];
+            if (drawnTrim.length) {
+              kSugs = kSugs.filter(function (sug) {
+                return drawnTrim.indexOf(sug && sug.layer) === -1;
+              });
+            }
+          }
+        } catch (_) { /* the engine keeps the answer */ }
         if (!kSugs.length) continue;
         // Dedupe by layer — prefer `must` (e.g. two dog entries both match
         // a warm band; the essential one wins). One recommendation row per
