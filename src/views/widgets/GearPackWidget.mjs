@@ -4778,46 +4778,14 @@ function _gpRunPackAll(names, opts) {
       // pack string uses is passed in (they used to render English-only) — and
       // the same one the planner writes its checklist keys with.
       var _hydRows = deriveHydrationRows(_gpHydResult(), _tGp);
-      // THE PLAN'S MEALS ARE THE FOOD (user: "it is not necessary to have this row
-      // anymore … as we have the individual meals' rows"). Once a meal the plan
-      // wrote is on the checklist, the aggregate Food Rations row stands down:
-      // keeping it charges the bag for the same calories twice, and the meal
-      // rows already state their own grams. Water Carry / Electrolyte Tabs and the
-      // animals' rows stay — nothing else on the list carries those.
-      //
-      // The test is AUTHORSHIP, not the presence of any checklist row: a user's
-      // own snacks are not the plan's answer for the day, so they must not
-      // suppress the rations row the plan computed.
-      try {
-        var _hydBases = [
-          _tGp('widget.gearPack.waterCarry', 'Water Carry'),
-          _tGp('widget.gearPack.foodRations', 'Food Rations'),
-          _tGp('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
-          _tGp('widget.gearPack.petWater', 'Pet Water'),
-          _tGp('widget.gearPack.petFood', 'Pet Food')
-        ].map(function (b) { return _normGearName(b); }).filter(Boolean);
-        var _planMealRows = 0;
-        var _planNames = gearPackPlanRowNames();
-        for (var _pni = 0; _pni < _planNames.length; _pni++) {
-          var _pn = String(_planNames[_pni] || '');
-          if (!_pn) continue;
-          var _isBase = false;
-          for (var _pbi = 0; _pbi < _hydBases.length; _pbi++) {
-            if (_hydBases[_pbi] && _pn.indexOf(_hydBases[_pbi]) === 0) { _isBase = true; break; }
-          }
-          if (!_isBase) { _planMealRows++; break; }
-        }
-        // …and the PLAN'S OWN PICKS answer it from the store as well, not only
-        // from the checklist: a meal chosen before the authorship key existed (or
-        // one the pack has not written yet) recorded no plan row, so the test above
-        // kept the aggregate beside a full day of meals (user report: "remove
-        // this, we have individual meals so it is not needed"). Any pick at all is
-        // the plan's answer for the day's food.
-        if (!_planMealRows && _planHasMealPicks()) _planMealRows = 1;
-        if (_planMealRows > 0) {
-          _hydRows = _hydRows.filter(function (hr) { return hr && hr._hydKey !== 'food'; });
-        }
-      } catch (_) { /* no authorship list → keep the aggregate row */ }
+      // NO FOOD-ROW SUPPRESSION HERE, and nothing to suppress: the engine derives
+      // the plan's food as the MEALS it lists, so `deriveHydrationRows` states no
+      // aggregate rations row at all (user request: "we shouldn't add that generic
+      // food row … remove it from the engine"). This mount used to decide whether
+      // to drop that row by asking who wrote the checklist rows, which is a
+      // question with no subject left. Stored rations entries an OLDER build wrote
+      // are still taken off the checklist by `_prunePlanFoodRations` — a stored
+      // row is not re-derived, so removing it needs that separate pass.
       var _hydManualPack = _readHydrationPackMode() === 'MANUAL';
       var _hydChecklist = _getPackedState() || {};
       var _hydChecklistNorm = {};
