@@ -3773,6 +3773,20 @@ function _scanTripTemps(dayArr, draft) {
     return which === 'OPTIONAL' ? 'optional' : 'recommended';
   }
 
+  // How good a catalogue row is as THE answer for its ROLE, used when two
+  // categories offer the same role (see the kit block's `kitWinners`).
+  //
+  // `must` first: the requirement ladder's own severity — two dog entries can
+  // match one warm band, and the essential one is the answer. The catalogue's
+  // `recommended` flag second: it is the engine's "this is the definitive pick"
+  // mark (the same one the optimizer's chip paints), so the flagged row wins
+  // over an unflagged alternative. Everything else ties, and the FIRST category
+  // in plan order keeps the row — insertion order is the catalogue's own.
+  function _kitRoleScore(sug) {
+    if (!sug) return -1;
+    return (sug.must ? 2 : 0) + (sug.recommended === true ? 1 : 0);
+  }
+
   function _recTier(spec, layerKey, pick) {
     // ONE vocabulary, owned by GearKit: 'recommended' | 'optional'. A present
     // pick carries `recommended: true` only when it is the definitive answer
@@ -6171,6 +6185,23 @@ function _scanTripTemps(dayArr, draft) {
       for (var kfi = 0; kfi < kitCats.length; kfi++) {
         if (kitCats[kfi] !== 'Clothing') kitPlan.push(kitCats[kfi]);
       }
+      // ONE recommendation row per ROLE for the whole kit block — not one per
+      // category. The bucket below used to be per category, and that is
+      // exactly how a catalogue slip becomes a double recommendation: the pack
+      // carried `Pack Liner` (filed under `Other`) AND `Waterproof Pack Liner`
+      // (filed under `Essentials`), two names the classifier files under one
+      // `liner` role, because each won its own category's bucket and no
+      // per-category rule could ever compare them (user report). The pack
+      // sections a row by category, so the collision is invisible to every
+      // layer cap — the role is the only key that sees both.
+      //
+      // The winner keeps the precedence the per-category bucket already used
+      // (`must` first — two dog entries can match one warm band, and the
+      // essential one wins), now with the catalogue's own `recommended` flag as
+      // the tiebreak: a role's answer is its flagged row, never a weight or
+      // insertion-order accident.
+      var kitWinners = {};
+      var kitWinnerOrder = [];
       for (var kci = 0; kci < kitPlan.length; kci++) {
         var kcCat = kitPlan[kci];
         var kcPlan = plan && plan.categories ? plan.categories[kcCat] : null;
@@ -6199,72 +6230,87 @@ function _scanTripTemps(dayArr, draft) {
           }
         } catch (_) { /* the engine keeps the answer */ }
         if (!kSugs.length) continue;
-        // Dedupe by layer — prefer `must` (e.g. two dog entries both match
-        // a warm band; the essential one wins). One recommendation row per
-        // layer keeps the pack list scannable (the optimizer's matrix can
-        // stack chips in one cell; the pack shows one row per slot).
-        var bestByLayer = {};
+        // Collect every role this category offers. Nothing is drawn here —
+        // see the render pass after the loop.
         for (var ksj = 0; ksj < kSugs.length; ksj++) {
           var ks = kSugs[ksj];
           if (!ks || !ks.layer) continue;
-          var cur = bestByLayer[ks.layer];
-          if (!cur || (ks.must && !cur.must)) bestByLayer[ks.layer] = ks;
-        }
-        for (var kl in bestByLayer) {
-          if (!Object.prototype.hasOwnProperty.call(bestByLayer, kl)) continue;
-          var pick = bestByLayer[kl];
-          var layerObj = SUG_LAYER_MAP[kl] || LAYERS.accessory;
-          // Already covered by a trip/closet item for this layer? (The
-          // generic layer has-flags mirror _satisfiesLayer; sleep/shelter
-          // keep their own base checks below where relevant.)
-          var covered = false;
-          for (var cov = 0; cov < allItems.length; cov++) {
-            if (allItems[cov] && (_satisfiesLayer(allItems[cov], layerObj.cls, rank, kcCat)
-              || (kcCat === 'Sleep' && kl === 'acc' && _isAnyTempSleepAccessory(allItems[cov])))) { covered = true; break; }
+          var cur = kitWinners[ks.layer];
+          if (!cur) {
+            kitWinners[ks.layer] = { cat: kcCat, plan: kcPlan, sug: ks };
+            kitWinnerOrder.push(ks.layer);
+            continue;
           }
-          if (covered) continue;
-          // The row's TIER is the catalog entry's own — the same `must` flag
-          // the optimizer's suggestion chip for this item paints (1 source of
-          // truth, so a recommended row can never arrive unflagged).
-          var kitTier = _recTier(kcPlan && kcPlan.required, kl, pick);
-          // The carry layer's row belongs to the BACKPACK category, not to the
-          // catalog category it is suggested from (the 'Backpack' entry sits
-          // under Essentials in SUGGEST). Notebooking it as Essentials is what
-          // made a backpack recommendation read 'Essentials > Backpack' while
-          // every surface displays it under its own Backpack group (user
-          // report: "we don't have this anymore … Backpack has its own
-          // category").
-          var rowCat = (layerObj && layerObj.cls === 'carry')
-            ? _backpackMeta('key', 'Backpack')
-            : kcCat;
-          missing.push({
-            _name: pick.name,
-            name: pick.name,
-            // The kit block pushes directly (it does not go through
-            // `pushIfMissing`), so its rows claim their trigger here.
-            _trigger: layerTrigger(kcPlan && kcPlan.required, kl),
-            // The catalog's OWN grams, so a row reads its real weight rather
-            // than a per-layer estimate. The engine now reads the catalog
-            // first too (`estimatedWeight`), so this and the estimate agree by
-            // construction instead of by the table happening to agree.
-            wt: _parseGrams(pick.wt),
-            category: rowCat,
-            _reason: _kitRecReason(kcCat, kl, pick, wxCtx, draft, kitTier),
-            _isMissing: true,
-            _must: kitTier === _recTierValue('RECOMMENDED'),
-            _badge: kitTier,
-            _thumb: pick.icon || '📦',
-            _layer: layerObj
-            // A shelter recommendation is displayed in its CANONICAL category.
-            // The bivy used to be re-homed into the Sleep card with the other
-            // overnight sleep recommendations, which meant the Shelter card
-            // showed nothing but accessories on a hot night and the pack, the
-            // closet and the optimizer disagreed about where a bivy lives
-            // (user: "match the gear optimizer's categories and subcategories
-            // and the gear closet — one source of truth"). `category` above is
-            // already the canonical one, so there is nothing to remap.
-          });
+          if (_kitRoleScore(ks) > _kitRoleScore(cur.sug)) {
+            kitWinners[ks.layer] = { cat: kcCat, plan: kcPlan, sug: ks };
+          }
         }
+      }
+
+      // Render pass, AFTER every category has been collected: a row is shown
+      // once, in the category that won its role. Rendering inside the
+      // collection loop (the first attempt at this) let an early category
+      // paint its row before a LATER category's `must` row could outrank it,
+      // so the duplicate came back through the back door — the winner has to
+      // be known before anything is drawn.
+      for (var kli = 0; kli < kitWinnerOrder.length; kli++) {
+        var kl = kitWinnerOrder[kli];
+        var win = kitWinners[kl];
+        if (!win) continue;
+        var winCat = win.cat;
+        var pick = win.sug;
+        var winPlan = win.plan;
+        var layerObj = SUG_LAYER_MAP[kl] || LAYERS.accessory;
+        // Already covered by a trip/closet item for this layer? (The
+        // generic layer has-flags mirror _satisfiesLayer; sleep/shelter
+        // keep their own base checks below where relevant.)
+        var covered = false;
+        for (var cov = 0; cov < allItems.length; cov++) {
+          if (allItems[cov] && (_satisfiesLayer(allItems[cov], layerObj.cls, rank, winCat)
+            || (winCat === 'Sleep' && kl === 'acc' && _isAnyTempSleepAccessory(allItems[cov])))) { covered = true; break; }
+        }
+        if (covered) continue;
+        // The row's TIER is the catalog entry's own — the same `must` flag
+        // the optimizer's suggestion chip for this item paints (1 source of
+        // truth, so a recommended row can never arrive unflagged).
+        var kitTier = _recTier(winPlan && winPlan.required, kl, pick);
+        // The carry layer's row belongs to the BACKPACK category, not to the
+        // catalog category it is suggested from (the 'Backpack' entry sits
+        // under Essentials in SUGGEST). Notebooking it as Essentials is what
+        // made a backpack recommendation read 'Essentials > Backpack' while
+        // every surface displays it under its own Backpack group (user
+        // report: "we don't have this anymore … Backpack has its own
+        // category").
+        var rowCat = (layerObj && layerObj.cls === 'carry')
+          ? _backpackMeta('key', 'Backpack')
+          : winCat;
+        missing.push({
+          _name: pick.name,
+          name: pick.name,
+          // The kit block pushes directly (it does not go through
+          // `pushIfMissing`), so its rows claim their trigger here.
+          _trigger: layerTrigger(winPlan && winPlan.required, kl),
+          // The catalog's OWN grams, so a row reads its real weight rather
+          // than a per-layer estimate. The engine now reads the catalog
+          // first too (`estimatedWeight`), so this and the estimate agree by
+          // construction instead of by the table happening to agree.
+          wt: _parseGrams(pick.wt),
+          category: rowCat,
+          _reason: _kitRecReason(winCat, kl, pick, wxCtx, draft, kitTier),
+          _isMissing: true,
+          _must: kitTier === _recTierValue('RECOMMENDED'),
+          _badge: kitTier,
+          _thumb: pick.icon || '📦',
+          _layer: layerObj
+          // A shelter recommendation is displayed in its CANONICAL category.
+          // The bivy used to be re-homed into the Sleep card with the other
+          // overnight sleep recommendations, which meant the Shelter card
+          // showed nothing but accessories on a hot night and the pack, the
+          // closet and the optimizer disagreed about where a bivy lives
+          // (user: "match the gear optimizer's categories and subcategories
+          // and the gear closet — one source of truth"). `category` above is
+          // already the canonical one, so there is nothing to remap.
+        });
       }
     }
 

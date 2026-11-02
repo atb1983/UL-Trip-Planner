@@ -1588,6 +1588,70 @@ async function runTests() {
       'overnight trip includes Sleep recommendations');
   });
 
+  await tester.group('_detectMissingMandatory: ONE recommendation row per ROLE, across categories', (t) => {
+    // The `Pack Liner` / `Waterproof Pack Liner` slip, reproduced: two catalogue
+    // rows the classifier files under the same `liner` role, filed from two
+    // categories. The old dedupe was a per-CATEGORY bucket, so each won its own
+    // bucket and the pack advised both — no layer cap could see them, because
+    // the pack sections a row by category (user report).
+    const { api, sandbox } = buildCore();
+    const realPlan = sandbox.window.GearKit.strategyPlan;
+    sandbox.window.GearKit.strategyPlan = function (mode, opts) {
+      const plan = realPlan(mode, opts);
+      if (!plan || !plan.categories) return plan;
+      const ensure = (key) => {
+        if (!plan.categories[key]) plan.categories[key] = { inShape: true };
+        plan.categories[key].inShape = true;
+        plan.categories[key].suggestions = plan.categories[key].suggestions || [];
+        return plan.categories[key];
+      };
+      ensure('Essentials').suggestions.push({ name: 'Waterproof Pack Liner', layer: 'liner', wt: '45 g', recommended: true });
+      ensure('Other').suggestions.push({ name: 'Pack Liner', layer: 'liner', wt: '60 g' });
+      return plan;
+    };
+    const items = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    const rows = api._detectMissingMandatory(items, { tempHigh: 18, tempLow: 8, rain: 0, precip: '0%' }, { dogComing: true });
+    // `/pack liner/`, not `/liner/`: "Light Gloves / Liners" is a real Clothing
+    // row and matching it would count a row this test never meant to look at.
+    const linerRows = rows.filter((r) => /pack liner/i.test(String(r.name || r._name || '')));
+    t.assert(linerRows.length === 1,
+      'two catalogue rows for one role produce ONE row (got ' + linerRows.length + ': '
+        + linerRows.map((r) => r.name).join(', ') + ')');
+    t.assert(linerRows.length === 1 && linerRows[0].name === 'Waterproof Pack Liner',
+      'the catalogue\'s flagged row wins the role over the unflagged one (got '
+        + (linerRows[0] && linerRows[0].name) + ')');
+    t.assert(rows.some((r) => r.category === 'Companion'),
+      'the rest of the kit block still renders — dedupe drops a duplicate, not the rows');
+
+    // Precedence is the per-category bucket's rule, kept: `must` outranks the
+    // flag, so the essential row is the answer wherever it is filed.
+    const core2 = buildCore();
+    const realPlan2 = core2.sandbox.window.GearKit.strategyPlan;
+    core2.sandbox.window.GearKit.strategyPlan = function (mode, opts) {
+      const plan = realPlan2(mode, opts);
+      if (!plan || !plan.categories) return plan;
+      const ensure = (key) => {
+        if (!plan.categories[key]) plan.categories[key] = { inShape: true };
+        plan.categories[key].inShape = true;
+        plan.categories[key].suggestions = plan.categories[key].suggestions || [];
+        return plan.categories[key];
+      };
+      ensure('Essentials').suggestions.push({ name: 'Waterproof Pack Liner', layer: 'liner', wt: '45 g', recommended: true });
+      ensure('Other').suggestions.push({ name: 'Pack Liner', layer: 'liner', wt: '60 g', must: true });
+      return plan;
+    };
+    const rows2 = core2.api._detectMissingMandatory(items, { tempHigh: 18, tempLow: 8, rain: 0, precip: '0%' }, { dogComing: true });
+    const pick2 = rows2.filter((r) => /pack liner/i.test(String(r.name || r._name || '')));
+    t.assert(pick2.length === 1 && pick2[0].name === 'Pack Liner',
+      'a `must` row outranks the flagged one for the same role (got '
+        + pick2.map((r) => r.name).join(', ') + ')');
+  });
+
   await tester.group('_detectMissingMandatory: a stated UV index asks for EYE protection (its own role)', (t) => {
     // User request: recommend sunglasses as sun protection. The pack's forecast
     // context already carries the trip's worst UV index (`uvi`, from the same
