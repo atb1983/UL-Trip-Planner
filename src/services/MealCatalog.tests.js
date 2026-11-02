@@ -171,7 +171,9 @@ const path = require('node:path');
     assert.strictEqual(meal.slot, added[id][0], `${id} is a ${added[id][0]}`);
     assert.strictEqual(meal.kind, added[id][1], `${id} is ${added[id][1]}`);
   }
-  assert.strictEqual(BUNDLED_MEALS.length, 16, 'the bundled library holds 16 meals');
+  // 18: the two NO-COOK meals (trail mix & jerky, cheese & crackers) joined the
+  // library so a trip that needs no stove and no soak has an honest option.
+  assert.strictEqual(BUNDLED_MEALS.length, 18, 'the bundled library holds 18 meals');
 
   // ── 6. The weight band is DERIVED, never stored ─────
   // A stored band (the retired `ultra` tag) goes stale the moment the weight

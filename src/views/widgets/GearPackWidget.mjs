@@ -488,6 +488,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     if (_pruningFoodRations) return 0;
     _pruningFoodRations = true;
     try {
+      // The planner states the day as individual MEALS, so an aggregate rations
+      // row it wrote has no owner left once meals are picked — that is when this
+      // prune runs, and the panel no longer hands it over in the first place
+      // (`_bulkSubjectRows` excludes it). A closet item the user named "Food
+      // Rations" is still exempt below.
       if (!_planHasMealPicks()) return 0;
       var base = _normGearName(_tGp('widget.gearPack.foodRations', 'Food Rations'));
       if (!base) return 0;
@@ -9086,7 +9091,11 @@ function _gpRunPackAll(names, opts) {
             })) { counts.added++; counts.changed = true; }
             continue;
           }
-          if (now.packed) continue;                 // the user's tick: never rewritten
+          // A plan row is READ-ONLY in the checklist (it is packed or unpacked,
+          // never edited), so a new AMOUNT is the plan speaking, not an override
+          // of the user's tick: the row is renamed and keeps its tick, which is
+          // why "Electrolyte Tabs x1" becomes "x2" while staying packed (user
+          // report: "I added 2 tabs … you updated the weight but not the x1").
           if (now.key !== want.name) {
             var ren = gearPackChecklistMutation('rename', { name: now.key, newName: want.name });
             if (ren && ren.changed) { counts.renamed++; counts.changed = true; }
@@ -9102,7 +9111,7 @@ function _gpRunPackAll(names, opts) {
           if (!Object.prototype.hasOwnProperty.call(byBase, sb)) continue;
           if (desired[sb]) continue;
           var stale = byBase[sb];
-          if (stale.packed) continue;
+          if (stale.packed) continue;   // a ticked row is the user's, never dropped
           if (gearPackChecklistMutation('remove', { name: stale.key })) {
             counts.removed++;
             counts.changed = true;

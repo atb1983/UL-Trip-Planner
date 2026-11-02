@@ -344,14 +344,55 @@
     } catch (_) { return _esc(v); }
   }
 
+  /**
+   * A trip length in words, never a fraction of a day.
+   *
+   * `0.1 days` was printed in the report's stat card because the raw number was
+   * stringified (user report: "it says 0.1 daysDuration"). Under a day the unit
+   * the reader wants is hours, and a whole day is written as "1 day" rather than
+   * "1 days".
+   */
+  function _durationLabel(days) {
+    var d = Number(days);
+    if (!isFinite(d) || d <= 0) return '';
+    if (d < 1) {
+      var hours = Math.round(d * 24);
+      return hours > 0 ? hours + (hours === 1 ? ' hour' : ' hours') : '';
+    }
+    return Math.round(d * 10) / 10 + (d === 1 ? ' day' : ' days');
+  }
+
+  /**
+   * The crew as NAMES. A crew list can arrive as member ids (`__self__`,
+   * `prt-1791556949298-j5n0`); printing those verbatim put
+   * "prt-1791556949298-j5n0,__self__" in the trip report (user report). `__self__`
+   * is the reader, so it reads "You"; an id nobody resolved to a name is dropped
+   * — an opaque key is not a name.
+   */
+  function _crewLabel(v) {
+    var raw = String(v == null ? '' : v).trim();
+    if (!raw) return '';
+    var parts = raw.split(',');
+    var names = [];
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (!p) continue;
+      if (p === '__self__') { if (names.indexOf('You') === -1) names.push('You'); continue; }
+      if (/^(prt|exp)-[a-z0-9-]+$/i.test(p)) continue;
+      if (names.indexOf(p) === -1) names.push(p);
+    }
+    return names.join(', ');
+  }
+
   function _statCardsHtml(m) {
     var cards = [];
-    if (m.durationDays) cards.push({ ico: '📅', val: _esc(String(m.durationDays)) + (m.durationDays === 1 ? ' day' : ' days'), lbl: 'Duration' });
+    // 📅 for whole days, ⏱️ under one: the icon is the unit's own statement.
+    if (_durationLabel(m.durationDays)) cards.push({ ico: (Number(m.durationDays) < 1 ? '⏱️' : '📅'), val: _esc(_durationLabel(m.durationDays)), lbl: 'Duration' });
     if (m.distance) cards.push({ ico: '📏', val: _fmtDistance(m.distance, true), lbl: 'Distance' });
     if (m.ascent) cards.push({ ico: '⬆️', val: _fmtElevation(m.ascent), lbl: 'Elevation Gain' });
     if (m.weight) cards.push({ ico: '🎒', val: _esc(String(m.weight)) + ' kg', lbl: 'Pack Weight' });
     if (m.ulTarget) cards.push({ ico: '🎯', val: _esc(String(m.ulTarget)) + ' kg', lbl: 'UL Target' });
-    if (m.crew) cards.push({ ico: '👥', val: _esc(String(m.crew)), lbl: 'Crew' });
+    if (_crewLabel(m.crew)) cards.push({ ico: '👥', val: _esc(_crewLabel(m.crew)), lbl: 'Crew' });
     if (!cards.length) return '';
     return '<div class="stat-row">' + cards.map(function (c) {
       return '<div class="stat-card"><span class="stat-ico">' + c.ico + '</span><div class="stat-info"><span class="stat-val">' + c.val + '</span><span class="stat-lbl">' + c.lbl + '</span></div></div>';
@@ -640,10 +681,10 @@
     var activityLabel = _esc(m.activity);
 
     var chips = [];
-    if (m.durationDays) chips.push('<span class="chip">' + _esc(String(m.durationDays)) + (m.durationDays === 1 ? ' day' : ' days') + '</span>');
+    if (_durationLabel(m.durationDays)) chips.push('<span class="chip">' + _esc(_durationLabel(m.durationDays)) + '</span>');
     if (m.distance) chips.push('<span class="chip">' + _fmtDistance(m.distance, true) + '</span>');
     if (m.ascent) chips.push('<span class="chip">+' + _fmtElevation(m.ascent) + ' gain</span>');
-    if (m.crew) chips.push('<span class="chip">' + _esc(String(m.crew)) + '</span>');
+    if (_crewLabel(m.crew)) chips.push('<span class="chip">' + _esc(_crewLabel(m.crew)) + '</span>');
     if (m.weight) chips.push('<span class="chip">Pack ' + _esc(String(m.weight)) + ' kg</span>');
     if (m.ulTarget) chips.push('<span class="chip">UL ' + _esc(String(m.ulTarget)) + ' kg</span>');
 

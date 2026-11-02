@@ -1664,8 +1664,13 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
       HydrationScenarioCalculator: scenarioBridge(),
     },
   });
-  const html = load.api.getContent();
-  t.assert(/class="hnp-coverage-block"/.test(html), 'the picks card opens with a coverage block');
+  // The coverage block lives in the FOOT now (user request: "move the
+  // hnp-coverage-block … into the hnp-gear-foot"), so the read goes through a
+  // mounted slot: the foot is part of the panel's own markup there.
+  const covSlot = mkSlot();
+  load.api.mount(covSlot);
+  const html = String(covSlot.innerHTML);
+  t.assert(/class="hnp-coverage-block"/.test(html), 'the gear foot states the day\u2019s coverage as a block');
   t.assert(html.indexOf('--hnp-pct:62%') !== -1, 'the fill is the covered share of the day (got ' +
     JSON.stringify((/--hnp-pct:(\d+)%/.exec(html) || [])[0]) + ')');
   t.assert(/hnp-coverage-pct">62%</.test(html), 'the percentage is stated once, in Sora');
@@ -1674,14 +1679,17 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
 
   // A full day switches the tone, and nothing can overflow the track.
   plan.chosen = { count: 4, kcalPerDay: 3000, gramsPerDay: 500, gramsTotal: 1500, coverage: 1.27, coversDay: true };
-  const full = loadPanel({
+  const fullLoad = loadPanel({
     storage: withTrip(),
     bridges: {
       MealLibrary: mkMealLibrary({ getSelection() { return { oat: 3 }; } }),
       MealPlanner: mkMealPlanner(() => plan),
       HydrationScenarioCalculator: scenarioBridge(),
     },
-  }).api.getContent();
+  });
+  const fullSlot = mkSlot();
+  fullLoad.api.mount(fullSlot);
+  const full = String(fullSlot.innerHTML);
   t.assert(/class="hnp-coverage-block is-full"/.test(full), 'past 100% the bar reads as covered, not as a bug');
   t.assert(full.indexOf('--hnp-pct:100%') !== -1, 'the fill clamps at 100%');
   t.assert(/hnp-coverage-pct">12\d%</.test(full), 'while the label keeps the real percentage');
@@ -1745,7 +1753,11 @@ tester.group('no trip: the picks are real, under the draft bucket', (t) => {
     storage: {},
     bridges: { MealLibrary: store, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
-  const html = api.getContent();
+  // Mounted, not just built: the coverage block lives in the foot now, so a
+  // body-only read cannot see the figure the foot states.
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = String(slot.innerHTML);
 
   t.assert(seenKey === 'draft:current', 'a trip-less panel reads the draft bucket (got ' + seenKey + ')');
   // The picks card is the trip's card, fed by the same read — so the scenario
@@ -2420,8 +2432,8 @@ tester.group('the Add meal dialog asks slot/kind as pills and folds the recipe a
     addBody.indexOf('<select id="hnp-m-slot"') === -1,
     'slot and kind are native radio groups, not selects');
   t.assert((addBody.match(/type="radio" id="hnp-m-slot-/g) || []).length === 3 &&
-    (addBody.match(/type="radio" id="hnp-m-kind-/g) || []).length === 2,
-    'three meal times and two kinds, each once');
+    (addBody.match(/type="radio" id="hnp-m-kind-/g) || []).length === 3,
+    'three meal times and three kinds (cold soak, hot, no cook), each once');
   t.assert(addBody.indexOf('role="radiogroup"') !== -1 && addBody.indexOf('aria-labelledby="hnp-m-slot-label"') !== -1,
     'each pill group is a named radio group');
   t.assert(/<details class="hnp-recipe">/.test(addBody) && !/<details class="hnp-recipe" open>/.test(addBody),
@@ -2717,7 +2729,7 @@ tester.group('the meal dialog previews the meal live and icon picks fill the fie
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-meal]' ? {} : null) } });
   t.assert(typeof overlay._handlers.input === 'function', 'the dialog wires its live preview');
   overlay._handlers.input({});
-  t.assert(previewName.textContent === 'Oats' && previewMeta.textContent === 'Breakfast · Cold meal' &&
+  t.assert(previewName.textContent === 'Oats' && previewMeta.textContent === 'Breakfast · Cold-soak meal' &&
     previewKcal.textContent === '520 kcal · 110 g',
     'typing mirrors the name, slot/type and kcal into the preview (got ' +
     JSON.stringify([previewName.textContent, previewMeta.textContent, previewKcal.textContent]) + ')');
@@ -3199,7 +3211,7 @@ tester.group('the shopping list shows progress and ticks off from the row itself
   t.assert(/hnp-hero-sub">1 to buy · 1 already owned</.test(hero),
     'the sentence above the bar is the measure in words (got '
       + (hero.match(/hnp-hero-sub">([^<]*)/) || ['', 'none'])[1] + ')');
-  t.assert(shopCardOf(api).indexOf('hnp-progress') === -1,
+  t.assert(!/class="hnp-progress[ "]/.test(shopCardOf(api)),
     'and the card states no second measure of the same list');
   t.assert(/class="hnp-shop-main" data-hnp-own="almonds" aria-pressed="false"/.test(html),
     'the item itself is the toggle (icon + name), so ticking is not aimed at a far-edge pill');
@@ -4448,7 +4460,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the wand is not a sibling of the name cell');
 
     const manual = mount('MANUAL');
-    const manualHtml = manual.api.getContent();
+    const manualSlot = mkSlot();
+    manual.api.mount(manualSlot);
+    const manualHtml = String(manualSlot.innerHTML);
     t.assert(/class="hnp-btn hnp-btn--quiet hnp-autofill hnp-autofill--plan"/.test(manualHtml),
       'MANUAL offers auto-fill, wearing its own plan modifier');
     const css = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
@@ -4852,7 +4866,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'every row states hot or cold');
     // The ROW's own word is Hot/Cold — the meal, not the trip's gear. "Cold
     // soak" is a technique the filter no longer claims (it is "No stove").
-    t.assert(html.indexOf('</span> Cold</span>') !== -1 && html.indexOf('</span> Hot</span>') !== -1,
+    t.assert(html.indexOf('</span> Cold soak</span>') !== -1 && html.indexOf('</span> Hot</span>') !== -1,
       'in words, not colour alone');
 
     const pick = (value) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
@@ -5734,15 +5748,21 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       { id: 't1', name: 'Bites', slot: 'trail', kcal: 420, grams: 100, icon: '🍪' },
       { id: 'd1', name: 'Couscous', slot: 'dinner', kcal: 450, grams: 130, icon: '🍲' },
     ];
+    // A LONG day (over ~1,200 kcal): under that the fill draws only from the
+    // trail slot, because a short outing is fed with snacks rather than a
+    // sit-down breakfast (user request: "if I hike for 3 hours I prefer to have
+    // some trail mix or small snacks rather than a cold soaked oat meal"). The
+    // day-by-day and variation rules are what this group measures, so the plan
+    // is a full day's worth of energy.
     const plan = {
       days: 2,
-      kcalPerDay: 500,
+      kcalPerDay: 2100,
       chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
       slots: [
-        { key: 'breakfast', kcalTarget: 200, ideas: [
+        { key: 'breakfast', kcalTarget: 700, ideas: [
           { meal: meals[0], fit: 'spot', servings: 1 }, { meal: meals[1], fit: 'close', servings: 1 }] },
-        { key: 'trail', kcalTarget: 200, ideas: [{ meal: meals[2], fit: 'spot', servings: 1 }] },
-        { key: 'dinner', kcalTarget: 200, ideas: [{ meal: meals[3], fit: 'spot', servings: 1 }] },
+        { key: 'trail', kcalTarget: 700, ideas: [{ meal: meals[2], fit: 'spot', servings: 1 }] },
+        { key: 'dinner', kcalTarget: 700, ideas: [{ meal: meals[3], fit: 'spot', servings: 1 }] },
       ],
     };
     // A store with the REAL day plan contract: one total per meal, split over
@@ -5792,7 +5812,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       for (let d = 0; d < plan.days; d++) dayKcal[d] += (Number(days[id][d]) || 0) * kcalOf(id);
     });
     t.assert(writes.length > 0, 'the fill wrote day servings (got ' + JSON.stringify(writes) + ')');
-    // THE TARGET IS A FLOOR. A 500 kcal day cannot be met by one of these meals,
+    // THE TARGET IS A FLOOR. A day cannot always be met by one of these meals,
     // so the fill keeps adding until it is met — under it is the failure the
     // user reported, over by a serving is the accepted side of the error.
     t.assert(dayKcal[0] >= plan.kcalPerDay && dayKcal[1] >= plan.kcalPerDay,
@@ -6622,8 +6642,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // 1. Dashboard (and any surface that is not the Active Trip): no foot. The
     //    planner's own rail tab is not the trip's pack.
     const dash = mountWith({ mode: 'dashboard' });
-    t.assert(dash.html.indexOf('hnp-gear-foot') === -1,
-      'the dashboard planner renders no gear foot (the pack is the Active Trip\u2019s decision)');
+    // The dashboard gets the strip's MEASUREMENT and none of its pack actions
+    // (user request: "in the dashboard mode we also need to show this footer but
+    // hide the show gear pack and confirm cta buttons").
+    t.assert(dash.html.indexOf('hnp-gear-foot') !== -1
+      && dash.html.indexOf('data-hnp-open-pack') === -1
+      && dash.html.indexOf('data-hnp-gear-confirm') === -1,
+      'the dashboard foot measures the day with no pack door and no close-out');
 
     // 1b. But the TRIP is what decides, not the shell's mode string. Reading
     //     `globalShellMode` at paint time deleted the whole footer whenever that
@@ -6642,9 +6667,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // (user report: "mark all packed (3) … in the end it shows 4 packed items"):
     // the strip states the list the press writes, so the badge, the sentence and
     // the write all say 18.
-    t.assert(/0 of 1 packed \(0%\)/.test(at.html),
-      'the status counts THIS PANEL’s subject — the one pick — not the whole checklist (got '
-        + (at.html.match(/hnp-gf-status[^>]*>[\s\S]{0,90}/) || [''])[0] + ')');
+    t.assert(/class="hnp-gf-cov"/.test(at.html) && /hnp-coverage-block/.test(at.html),
+      'the foot states the day\u2019s coverage in place of the pack sentence (got '
+        + (at.html.match(/hnp-gf-cov[^>]*>[\s\S]{0,90}/) || [''])[0] + ')');
     t.assert(at.html.indexOf('hnp-gf-summary') === -1,
       'and no second statement of the same pair — the badges and the confirm already carry it');
     // The CTA carries NO counts (user request: remove the duplication) — the
@@ -6655,8 +6680,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + (at.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 260) + ')');
     t.assert(at.html.indexOf('(0/18)') === -1,
       'no packed/total pair survives in the CTA (the status line and the badges state it)');
-    t.assert(at.html.indexOf('role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"') !== -1,
-      'the bar is a real progressbar with its value on it (no colour-only state)');
+    t.assert(/class="hnp-coverage-block[^"]*" role="img" aria-label="\d+% of the day/.test(at.html),
+      'the coverage bar states its share in words (no colour-only state)');
 
     // 3. Pack All → the pack's own bulk write, and the press reports the count.
     // …and the MEALS go with it. This press is the drawn version of ticking
@@ -6707,7 +6732,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // the confirmed pack states exactly its own pair.
     const done = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, hasRows: true } });
     t.assert(/class="hnp-gf-confirm is-done" data-hnp-gear-confirm aria-pressed="true"/.test(done.html)
-      && /\d+ of \d+ packed \(100%\)/.test(done.html),
+      && /hnp-coverage-block/.test(done.html),
       'the confirmed pack states itself once, in both the button and the bar');
     t.assert(done.html.indexOf('hnp-gf-summary') === -1,
       'and a finished pack adds no sentence either — the state row and the bar say it');
@@ -6781,15 +6806,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     //    line if you need 2 and use the 2 lines correctly"). Line 1 states
     //    where the trip is, line 2 is the control row, and the divider belongs
     //    to the second line so there is exactly one rule at every width.
-    const stateLine = (at.html.match(/class="hnp-gf-line hnp-gf-line--state"[\s\S]*?<\/div>/) || [''])[0];
-    t.assert(stateLine.indexOf('hnp-gf-mode') === -1 || at.html.indexOf('hnp-gf-mode') < at.html.indexOf('hnp-gf-status'),
-      'and the sync switch LEADS the footer when it renders (user request: first)');
-    const actsLine = (at.html.match(/class="hnp-gf-line hnp-gf-line--acts"[\s\S]*?<\/div>\s*<\/footer>/) || [''])[0];
-    const actsRule = (/\.hnp-gf-line--acts\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
-    const stateRule = (/\.hnp-gf-line--state\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
-    const trackRule = (/\.hnp-gf-track\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
-    t.assert(/flex:1 1 80px/.test(trackRule),
-      'and the bar takes the slack on the line it lands on (got "' + trackRule.slice(0, 110) + '")');
+    // ONE row now: the coverage block takes the whole width and the actions
+    // follow it, because there is no longer a sentence + track line to share.
+    const covRule = (/\.hnp-gf-cov\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
+    t.assert(/flex:1 1 100%/.test(covRule),
+      'the coverage block takes the whole strip row (got "' + covRule.slice(0, 110) + '")');
     t.assert(/\.hnp-gf-confirm\{[^}]*margin:0 0 0 auto/.test(cssSrc),
       'the green close-out is pushed to the far end of the action row');
     // On the sheet, where the foot actually renders, the strip is the frame: the
@@ -7097,15 +7118,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // carried row it hands over too (the water; the aggregate ration line is
     // dropped once a meal covers the day). The strip states the list its own
     // write produces — see `_packPendingMealLabels` and `_packPendingRowLabels`.
-    t.assert(/0 of \d+ packed \(0%\)/.test(strip._html),
-      'on Meals the strip measures the planner’s own subject (got '
-        + (strip._html.match(/hnp-gf-status[^>]*>[\s\S]{0,80}/) || [''])[0] + ')');
+    t.assert(/hnp-coverage-block/.test(strip._html),
+      'on Meals the strip measures the day (got '
+        + (strip._html.match(/hnp-gf-cov[^>]*>[\s\S]{0,80}/) || [''])[0] + ')');
     // A step is a shortcut to the same tab, focus going to the strip's button.
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'shop');
     t.assert(slot.buttons[1].getAttribute('aria-current') === 'step',
       'clicking the Shop stage switches the panel to Shopping');
-    t.assert(strip._html.includes('in the basket'),
-      'and the gear strip states the TAB’s own measure (got ' + strip._html.slice(0, 200) + ')');
+    t.assert(strip._html.includes('hnp-coverage-block'),
+      'and the strip keeps stating the day’s coverage on Shopping (got ' + strip._html.slice(0, 200) + ')');
+    t.assert(!strip._html.includes('in the basket'),
+      'the basket sentence is gone: the coverage block is the strip\u2019s measure now');
     // ONE statement per tab (user request: remove the duplication): no second
     // line restating the count in the opposite direction.
     t.assert(!strip._html.includes('hnp-gf-summary') && !strip._html.includes('already owned'),
@@ -7133,12 +7156,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     clickAttr(slot, '[data-hnp-tab]', 'data-hnp-tab', 'consume');
     // The day is the scenario's WATER row plus the picked meal — the derived
     // Food Rations row is not a day item (see _consumeItems).
-    t.assert(strip._html.includes('1 of 2 logged today'),
-      'on Consumption it counts the day instead (got ' + strip._html.slice(0, 200) + ')');
+    t.assert(strip._html.includes('hnp-coverage-block'),
+      'on Consumption the strip states the day\u2019s coverage too (got ' + strip._html.slice(0, 200) + ')');
+    t.assert(!strip._html.includes('hnp-gf-status'),
+      'and no second count restating the tab\u2019s own list');
     t.assert(!strip._html.includes('still to log'),
       'and states the remainder once, not twice');
-    t.assert(strip._html.includes('aria-valuenow="50" aria-label="1 of 2 logged today"'),
-      'the bar carries that same sentence as its accessible name (got '
+    t.assert(/class="hnp-coverage-block[^"]*" role="img" aria-label="\d+% of the day/.test(strip._html),
+      'the bar carries its share as an accessible name (got '
         + strip._html.slice(0, 240) + ')');
     t.assert(strip._html.indexOf('hnp-gf-mode') === -1,
       'and the Consumption strip carries no pack-sync switch either');

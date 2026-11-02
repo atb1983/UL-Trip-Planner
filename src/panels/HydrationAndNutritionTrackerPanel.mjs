@@ -120,6 +120,9 @@
   // then keeps its foot at the end of its own body, which is what the unit
   // suites and a pre-rendered page see.
   var _sheetFootEl = null;
+  // The day's coverage block, built by the card and PAINTED by the foot (the
+  // strip is a sibling of the scrollable body, so it is painted after it).
+  var _footCoverage = '';
   // Consumption tab VIEW state (the log's own pair, mirroring the shopping
   // list's): how the log is grouped and laid out. Neither writes a trip, a pick
   // or a day — they only decide what the card draws.
@@ -1841,12 +1844,20 @@
    * surfaces cannot word or tint "hot" differently. A meal with no stated kind
    * is cold-soak by the library's own default, which is what the list shows.
    */
-  function _cookChipHtml(isHot) {
-    var label = isHot
+  function _cookChipHtml(kind) {
+    // THREE answers, not two (user request: "it would be nice to know the
+    // difference between meals that I do need to cold soak … hot and no cooking
+    // meals"): a cold SOAK needs water and time, a hot meal needs a stove, and a
+    // no-cook meal needs neither. The old chip called all three "Cold".
+    var k = kind === 'hot' ? 'hot' : (kind === 'nocook' ? 'nocook' : 'cold');
+    var label = k === 'hot'
       ? _t('panel.hydrationNutrition.kindShortHot', 'Hot')
-      : _t('panel.hydrationNutrition.kindShortCold', 'Cold');
-    return '<span class="hnp-idea-cook ' + (isHot ? 'is-hot' : 'is-cold') + '">' +
-      '<span aria-hidden="true">' + (isHot ? '🔥' : '❄️') + '</span> ' + _esc(label) + '</span>';
+      : (k === 'nocook'
+        ? _t('panel.hydrationNutrition.kindShortNocook', 'No cook')
+        : _t('panel.hydrationNutrition.kindShortCold', 'Cold soak'));
+    var ico = k === 'hot' ? '🔥' : (k === 'nocook' ? '🥜' : '❄️');
+    return '<span class="hnp-idea-cook ' + (k === 'hot' ? 'is-hot' : (k === 'nocook' ? 'is-nocook' : 'is-cold')) + '">' +
+      '<span aria-hidden="true">' + ico + '</span> ' + _esc(label) + '</span>';
   }
 
   /** One details-pane number: value over label, like the hero pills. */
@@ -2202,9 +2213,15 @@
         '<strong class="hnp-cook-head-title">' +
           _esc(_t('panel.hydrationNutrition.cookStepOf', 'Step {n} of {m}')
             .replace('{n}', String(at + 1)).replace('{m}', String(total))) + '</strong>' +
-        '<span class="hnp-cook-head-note">' + _esc(cookOn
-          ? _t('panel.hydrationNutrition.cookOn', 'Cooking')
-          : _t('panel.hydrationNutrition.cookOff', 'Cold soak')) + '</span>' +
+        // A no-cook meal is not a cold soak: it asks for nothing at all, and the
+        // guide says so instead of telling the reader to wait for water to be
+        // absorbed (user report: "we are treating that meal as cold soaked, when
+        // we don't really need to cook some of them").
+        '<span class="hnp-cook-head-note">' + _esc(meal.kind === 'nocook'
+          ? _t('panel.hydrationNutrition.cookNone', 'No cooking — eat as is')
+          : (cookOn
+            ? _t('panel.hydrationNutrition.cookOn', 'Cooking')
+            : _t('panel.hydrationNutrition.cookOff', 'Cold soak'))) + '</span>' +
       '</div>' +
       '<button type="button" class="hnp-cook-reset" data-hnp-cook-reset="1"' +
         ' aria-label="' + _esc(_t('panel.hydrationNutrition.cookResetAria', 'Start this guide again from the first step')) + '"' +
@@ -2481,7 +2498,7 @@
       // line is the taxonomy the head has no room for.
       '<div class="hnp-details-meta hnp-details-meta--lead hnp-details-chips">' +
         '<span class="hnp-details-slot">' + _esc(_slotName(meal.slot)) + '</span>' +
-        _cookChipHtml(meal.kind === 'hot') +
+        _cookChipHtml(meal.kind) +
         // Every trait plus the derived weight band, as chips: the row can only
         // show two, and this is the pane with room for the whole answer.
         _mealTraitChips(meal) +
@@ -4462,6 +4479,16 @@
     tripKey = tripKey || _tripKey();
     var off = _dismissedIds();
     var slots = plan.slots || [];
+    // A SHORT outing is not fed with a sit-down meal (user request: "if I hike
+    // for 3 hours I prefer to have some trail mix or small snacks rather than a
+    // cold soaked oat meal. perhaps the rule is more little meals than 1 big
+    // meal"). Under ~1,200 kcal for the day the fill draws ONLY from the trail
+    // slot, so the list it writes is snacks and not a breakfast-and-dinner day.
+    var shortKcal = Number(plan.kcalPerDay) || 0;
+    if (shortKcal > 0 && shortKcal <= 1200) {
+      var trailOnly = slots.filter(function (s) { return String((s && s.key) || '') === 'trail'; });
+      if (trailOnly.length) slots = trailOnly;
+    }
     // What the trip already holds, read once per fill. This is the difference
     // between "fill the empty meal times" and "replace the day": a pick that
     // still fits the CURRENT mode is the user's answer for that meal time, and
@@ -5074,10 +5101,12 @@
           var isHot = meal.kind === 'hot';
           var cookLabel = isHot
             ? _t('panel.hydrationNutrition.kindShortHot', 'Hot')
-            : _t('panel.hydrationNutrition.kindShortCold', 'Cold');
+            : (meal.kind === 'nocook'
+              ? _t('panel.hydrationNutrition.kindShortNocook', 'No cook')
+              : _t('panel.hydrationNutrition.kindShortCold', 'Cold soak'));
           // ONE builder for the row and the details pane (`_cookChipHtml`), so
           // "Hot" is the same word, icon and tint on both surfaces.
-          var cookChip = _cookChipHtml(isHot);
+          var cookChip = _cookChipHtml(meal.kind);
           // Built first, escaped ONCE: an attribute is text, so the pieces are
           // joined as plain strings and the whole label goes through `_esc`.
           var detailAria = _t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name) +
@@ -5663,8 +5692,13 @@
     // carried more than the plan recommends, or when they manually adjusted a
     // row away from the recommendation. Default hidden.
     var carryLimits = _carryLimitsHtml(plan, chosen);
+    // The day's coverage is the FOOT's now (user request: move the calorie and
+    // water bars out of the card and into the strip), so the card keeps the
+    // picks and the strip states how much of the day they cover. Remembered here
+    // because the strip is painted AFTER the body it belongs to.
     var coverage = _coverageBlockHtml(plan, scen);
-    var h = coverage;
+    _footCoverage = coverage;
+    var h = '';
     if (!ids.length) {
       var empty = hasPlan
         ? _t('panel.hydrationNutrition.chosenEmpty', 'No meals picked yet — tap one of the ideas above to start this trip’s list.')
@@ -5675,7 +5709,7 @@
     // with nothing picked (the state the pack section is most useful in —
     // nothing is in the pack yet) rendered no verdict at all.
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
-      planBar + _mealsSectionHtml(coverage + '<div class="hnp-empty">' + _esc(empty) + '</div>', 0)
+      planBar + _mealsSectionHtml('<div class="hnp-empty">' + _esc(empty) + '</div>', 0)
         + (pack ? pack.html : '') + carryLimits,
       _chosenFootHtml(plan));
     }
@@ -5875,8 +5909,11 @@
    * elements added to the pack. are you adding an additional one?").
    */
   function _bulkSubjectRows() {
-    var rows = _adjustedDerivedRows() || [];
-    return _hasPickedMeals() ? _carryRowsForDisplay(rows) : rows;
+    // The aggregate Food Rations row is never part of this card's subject: the
+    // plan lists the MEALS it means, and a rations total beside them charges same
+    // food twice (user request: "we have individual meals. we don't need that
+    // Food Rations generic row"). It leaves the display AND the write.
+    return _carryRowsForDisplay(_adjustedDerivedRows() || []);
   }
 
   function _carriedRowNames() {
@@ -7328,11 +7365,27 @@ function _packOpenHtml() {
       // surface that is nothing BUT a footer. The panel's own end-of-body foot is
       // the floor: with no pack to report on, the strip says exactly what the
       // body would have said.
-      if (_dashboardSurface()) return _closeFootHtml();
+      if (_dashboardSurface()) {
+        // The DASHBOARD is the simulator: it gets the strip's MEASUREMENT (the
+        // day's coverage) but not the two actions — there is no trip pack to
+        // open and nothing to confirm (user request: "in the dashboard mode we
+        // also need to show this footer but hide the show gear pack and confirm
+        // cta buttons").
+        if (!_footCoverage) return _closeFootHtml();
+        return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
+          + '<div class="hnp-gf-line hnp-gf-line--single"><div class="hnp-gf-cov">' + _footCoverage + '</div></div>'
+          + '</footer>';
+      }
       var doorOnly = _packAvailable() ? _packOpenHtml() : '';
-      if (!doorOnly) return _closeFootHtml();
+      // The day's coverage is the strip's MEASURE wherever the plan can state
+      // one — a trip with no pack still covers (or falls short of) a day, so the
+      // block is not conditional on a checklist existing.
+      var covOnly = _footCoverage
+        ? '<div class="hnp-gf-line hnp-gf-line--single"><div class="hnp-gf-cov">' + _footCoverage + '</div>' + doorOnly + '</div>'
+        : (doorOnly ? '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>' : '');
+      if (!covOnly) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-        + '<div class="hnp-gf-line hnp-gf-line--acts">' + doorOnly + '</div>'
+        + covOnly
         + '</footer>';
     }
     // The PROGRESS, the two bulk ticks and the confirm all read the pack's own
@@ -7352,9 +7405,12 @@ function _packOpenHtml() {
       // whole markup — footer gone, nothing to press. The DOOR and the panel's
       // close-out do not read the seam, so they are what it shows instead.
       var noSeamActions = _packAvailable() ? _packOpenHtml() : '';
-      if (!noSeamActions) return _closeFootHtml();
+      var covNoSeam = _footCoverage
+        ? '<div class="hnp-gf-line hnp-gf-line--single"><div class="hnp-gf-cov">' + _footCoverage + '</div>' + noSeamActions + '</div>'
+        : (noSeamActions ? '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>' : '');
+      if (!covNoSeam) return _closeFootHtml();
       return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-        + '<div class="hnp-gf-line hnp-gf-line--acts">' + noSeamActions + '</div>'
+        + covNoSeam
         + '</footer>';
     }
     // The COUNTS describe the list `packAll` would write — not the gear
@@ -7618,10 +7674,16 @@ function _packOpenHtml() {
       // tab has one, the door into the checklist and the one close-out. The
       // second line went with the pack's bulk pair.
       + '<div class="hnp-gf-line hnp-gf-line--single">'
-        + '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>'
-        + '<div class="hnp-gf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'
-          + statePct + '" aria-label="' + _esc(stateMain) + '"><div class="hnp-gf-fill'
-          + (tab === 'plan' && confirmed ? ' is-done' : (statePct > 0 ? '' : ' warn')) + '" style="width:' + statePct + '%"></div></div>'
+        // The day's coverage lives HERE now (user request: "move the
+        // hnp-coverage-block … into the hnp-gear-foot instead of hnp-gf-status and
+        // hnp-gf-track"): the same calorie bar and water bar the card used to
+        // carry, so the strip answers "how much of the day do we have?" with the
+        // numbers rather than a pack sentence about rows. The pack sentence is
+        // the fallback for a surface with no plan to measure (`_footCoverage` is
+        // empty when the planner could not build one).
+        + '<div class="hnp-gf-cov">'
+          + (_footCoverage || '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>')
+        + '</div>'
         // A ✓ for "all packed" and a ☐ for "all unpacked": the two glyphs the
         // rows themselves wear, so the bulk gesture is the drawn version of
         // ticking one box. WHICH two gestures those are is answered per tab in
@@ -8349,7 +8411,8 @@ function _packOpenHtml() {
     }
     var en = (meal && meal.en) || {};
     var nameVal = en.name || (meal && meal.name) || '';
-    var kind = (meal && meal.kind) === 'hot' ? 'hot' : 'cold';
+    var kind = (meal && meal.kind) === 'hot' ? 'hot'
+      : ((meal && meal.kind) === 'nocook' ? 'nocook' : 'cold');
     var slotVal = (meal && meal.slot) || 'breakfast';
     /**
      * Slot and kind as PILL PICKERS, built from real radio inputs.
@@ -8363,19 +8426,24 @@ function _packOpenHtml() {
     // Each pill carries its glyph: the three slots and two kinds are read at a
     // glance, and the icon column below is about the meal, not about WHEN.
     var SLOT_ICO = { breakfast: '🥣', trail: '🥾', dinner: '🍲' };
-    var KIND_ICO = { cold: '🥗', hot: '🔥' };
+    // Three kinds, because "needs no stove" and "needs no cooking at all" are
+    // different facts (user request: "there are some meals that don't need to be
+    // cooked at all neither cold nor hot. i.e. trail mix + jerky").
+    var KIND_ICO = { cold: '❄️', hot: '🔥', nocook: '🥜' };
     var slotPicks = ['breakfast', 'trail', 'dinner'].map(function (s) {
       return '<input type="radio" id="hnp-m-slot-' + s + '" name="hnp-m-slot" value="' + s + '"' +
         (slotVal === s ? ' checked' : '') + ' />' +
         '<label for="hnp-m-slot-' + s + '"><span class="hnp-pick-ico" aria-hidden="true">' +
           SLOT_ICO[s] + '</span>' + _esc(_slotName(s)) + '</label>';
     }).join('');
-    var kindPicks = ['cold', 'hot'].map(function (k) {
+    var kindPicks = ['cold', 'hot', 'nocook'].map(function (k) {
       return '<input type="radio" id="hnp-m-kind-' + k + '" name="hnp-m-kind" value="' + k + '"' +
         (kind === k ? ' checked' : '') + ' />' +
         '<label for="hnp-m-kind-' + k + '"><span class="hnp-pick-ico" aria-hidden="true">' +
           KIND_ICO[k] + '</span>' +
-          _esc(k === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) +
+          _esc(k === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
+            : (k === 'nocook' ? _t('panel.hydrationNutrition.kindNocook', 'No-cook meal')
+              : _t('panel.hydrationNutrition.kindCold', 'Cold-soak meal'))) +
         '</label>';
     }).join('');
     // A new meal starts on the glyph its row will show, so the grid has a
@@ -8416,7 +8484,9 @@ function _packOpenHtml() {
             _esc(nameVal || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal')) + '</span>' +
           '<span class="hnp-meal-preview-meta" id="hnp-m-preview-meta">' +
             _esc(_slotName(slotVal)) + ' · ' +
-            _esc(kind === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal')) +
+            _esc(kind === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
+              : (kind === 'nocook' ? _t('panel.hydrationNutrition.kindNocook', 'No-cook meal')
+                : _t('panel.hydrationNutrition.kindCold', 'Cold-soak meal'))) +
           '</span>' +
         '</span>' +
         // Both per-serving numbers, one chip: the preview answers "how big is
@@ -8544,7 +8614,10 @@ function _packOpenHtml() {
       var metaEl = overlay.querySelector('#hnp-m-preview-meta');
       if (metaEl) {
         metaEl.textContent = _slotName(choice('hnp-m-slot', 'breakfast')) + ' · ' +
-          (choice('hnp-m-kind', 'cold') === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal') : _t('panel.hydrationNutrition.kindCold', 'Cold meal'));
+          (choice('hnp-m-kind', 'cold') === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
+            : (choice('hnp-m-kind', 'cold') === 'nocook'
+              ? _t('panel.hydrationNutrition.kindNocook', 'No-cook meal')
+              : _t('panel.hydrationNutrition.kindCold', 'Cold-soak meal')));
       }
       var kcal = Math.round(Number(val('hnp-m-kcal')));
       var grams = Math.round(Number(val('hnp-m-grams')));
@@ -8633,7 +8706,10 @@ function _packOpenHtml() {
       if (!isFinite(portions) || portions < 1 || portions > 50) portions = 1;
       var patch = {
         slot: choice('hnp-m-slot', 'breakfast') || 'breakfast',
-        kind: choice('hnp-m-kind', 'cold') === 'hot' ? 'hot' : 'cold',
+        kind: (function () {
+          var picked = choice('hnp-m-kind', 'cold');
+          return picked === 'hot' || picked === 'nocook' ? picked : 'cold';
+        })(),
         kcal: kcal,
         grams: grams,
         portions: portions,
@@ -9768,6 +9844,16 @@ function _packOpenHtml() {
         // reset the water, electrolites etc to the recommendation"): a tuned
         // Water Carry left over from a hand-made day is not this fill's answer.
         _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
+        // A DISTINCT sound for a distinct act (user request): a fill writes the
+        // trip's whole day, so it should not sound like a saved field.
+        // `playSound` IS the master switch — a muted user hears nothing.
+        if (filled > 0) {
+          try {
+            if (window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+              window.NotificationCenter.playSound('create');
+            }
+          } catch (_) { /* no audio in this host */ }
+        }
         if (typeof window.globalShowToast === 'function') {
           if (filled > 0) {
             window.globalShowToast('✓ ' + (filled === 1
@@ -9867,8 +9953,19 @@ function _packOpenHtml() {
       if (decBtn) {
         var decId = decBtn.getAttribute('data-hnp-dec');
         var decStore = _meals();
-        withStore(function () { decStore.setSelectionCount(tripKey, decId, Math.max(0, Number(decStore.getSelection(tripKey)[decId] || 0) - 1)); });
+        var decNext = 0;
+        withStore(function () {
+          decNext = Math.max(0, Number(decStore.getSelection(tripKey)[decId] || 0) - 1);
+          decStore.setSelectionCount(tripKey, decId, decNext);
+        });
         _syncPackWeight(decId);
+        // Stepping a meal to ZERO removes it from the trip, so its checklist row
+        // goes with it (user report: "if I remove this row I still see it in my
+        // gear checklist"). Through the pack's own remove seam, which clears the
+        // row's ghost/weight too — a meal the trip will not eat must not weigh.
+        if (!decNext) {
+          try { var decMeal = _mealById(decId); if (decMeal) _removeFromPack(decMeal, { silent: true }); } catch (_) { /* no pack */ }
+        }
         refresh();
         return;
       }
@@ -10310,6 +10407,11 @@ function _packOpenHtml() {
           withStore(function () { servingsStore.setSelectionCount(_tripKey(), servingsId, count); });
         }
         _syncPackWeight(servingsId);
+        // Typing 0 into the servings field is a removal, exactly like stepping
+        // to zero: the checklist row leaves with the pick.
+        if (!count) {
+          try { var typedMeal = _mealById(servingsId); if (typedMeal) _removeFromPack(typedMeal, { silent: true }); } catch (_) { /* no pack */ }
+        }
         return;
       }
       var fileEl = target.closest('[data-hnp-meal-file]');
