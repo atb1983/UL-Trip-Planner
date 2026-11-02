@@ -35,7 +35,7 @@
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply, _hasPackPreApply,
   _restorePackPreApply, _catOrder, _catKey, _catLabel, _isPluginEnabled,
-  gearPackPlanRowNames, _readDraft, _getPackedState, _gk } from '/js/widgets/GearPackCore.mjs';
+  gearPackPlanRowNames, _readDraft,  _getPackedState, _gk, gearPackLighterSwaps } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
 // through GearPackCore's `_gk` seam — the same bridge every weight read in this
@@ -384,9 +384,19 @@ function gearPackAdviceModel(ctx) {
       }
     }
   } catch (_) { meals = null; }
+  // ── SWAPS: the half of the card that is about the pack the user HOLDS ──
+  // The starters can only ever say what is MISSING, and on a checklist the plan
+  // already filled that list is empty — so the card's whole answer to a 4-item
+  // pack was "pack them all", and a MANUAL pack (which the optimizer fills with
+  // nothing) read as "no advice" (user report: "it seems to wait for me to pack
+  // stuff before giving me advice … in manual mode it is not suggesting
+  // anything"). A swap is advice about a row that is already there.
+  var swaps = [];
+  try { swaps = gearPackLighterSwaps() || []; } catch (_) { swaps = []; }
   return {
     mode: mode,
     needsForecast: needsForecast,
+    swaps: swaps,
     progress: progress,
     meals: meals,
     // {total, remaining} of what the card's bulk write covers, or null.
@@ -471,6 +481,26 @@ function _deltaBlockHtml(m, delta) {
   // describing a switch that had already happened. Same comparison, two words:
   // in Ultralight it is what Ultralight does to the pack the user is holding.
   var isUl = m.mode === 'ultralight';
+  // A mode whose list is HEAVIER is not a mode to recommend, and the card used
+  // to say "Switching to Ultralight would add 240 g" beside a button offering
+  // to do exactly that (user report: "in recommended mode it is even
+  // recommending heavier elements!"). The comparison is still worth stating —
+  // it is the reason NOT to switch — so it is stated as a conclusion, with no
+  // write offered, and the swaps above it are where the pack really loses
+  // weight.
+  if (dwG > 0) {
+    return '<div class="gpa-block">'
+      + '<div class="gpa-headline">' + _esc(_t(
+        isUl ? 'widget.gearPack.advice.deltaAlreadyLightest' : 'widget.gearPack.advice.deltaUltraHeavier',
+        isUl ? 'You are already on the lighter list' : 'Ultralight has no lighter pick for this trip')) + '</div>'
+      + '<p class="gpa-note">' + _esc(_t(
+        isUl ? 'widget.gearPack.advice.deltaAlreadyLightestHint' : 'widget.gearPack.advice.deltaUltraHeavierHint',
+        isUl
+          ? 'The other list would add {wt}, so this pack stays as it is.'
+          : 'Its list would add {wt}, so your picks stay — the swaps above are where this pack loses weight.',
+        { wt: _fmtWt(dwG) })) + '</p>'
+      + '</div>';
+  }
   // `dwG` is a NET figure, so a swap that trades one item for another of the
   // same weight lands on exactly 0. That case took the `else` branch and
   // rendered "Ultralight adds 0 g to this pack" — a headline asserting a
@@ -540,6 +570,56 @@ function _deltaBlockHtml(m, delta) {
     + '<div class="gpa-headline">' + _esc(headline) + '</div>'
     + (rows ? '<ul class="gpa-rows">' + rows + '</ul>' : '')
     + rebuild + actions + '</div>';
+}
+
+/**
+ * The SWAPS block: rows the pack already answers, each with the lighter closet
+ * item that does the same job.
+ *
+ * Every number is the OWNER's — the row's weight and the alternative's come
+ * from `gearPackLighterSwaps` (which reads the pack and the closet), so a
+ * "saves 180 g" here is the arithmetic the write below actually performs. The
+ * card does not decide what is substitutable for what; the layer rule does.
+ *
+ * The press REPLACES one row with the other through the pack's own checklist
+ * mutation, so a swap is one write and one Undo, not a remove the user has to
+ * remember to add back.
+ */
+function _swapsHtml(m) {
+  var list = (m && Array.isArray(m.swaps)) ? m.swaps : [];
+  if (!list.length) return '';
+  var rows = '';
+  var total = 0;
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i] || {};
+    if (!s.name || !s.to) continue;
+    var save = Number(s.savesG) || 0;
+    total += save;
+    var aria = _t('widget.gearPack.advice.swapAria', 'Swap {from} for {to}', { from: s.name, to: s.to });
+    rows += '<li class="gpa-row gpa-row--swap">'
+      + '<span class="gpa-name">' + _esc(s.name) + '</span>'
+      + (Number(s.wt) > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(s.wt)) + '</span>' : '')
+      + '<span class="gpa-to">\u2192 ' + _esc(s.to) + '</span>'
+      + (Number(s.toWt) > 0 ? '<span class="gpa-wt">' + _esc(_fmtWt(s.toWt)) + '</span>' : '')
+      + (save > 0 ? '<span class="gpa-save">\u2212' + _esc(_fmtWt(save)) + '</span>' : '')
+      + '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini" data-gpa-swap="' + i
+      + '" title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '">'
+      + _esc(_t('widget.gearPack.advice.swapCta', 'Swap')) + '</button>'
+      + '</li>';
+  }
+  if (!rows) return '';
+  return '<div class="gpa-block gpa-swaps">'
+    + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.swapTitle', 'Lighter swaps')) + '</div>'
+    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.swapHint',
+      'These rows already cover their job — swapping keeps the job and drops the grams.')) + '</p>'
+    + '<ul class="gpa-rows">' + rows + '</ul>'
+    + '<p class="gpa-note gpa-note--total">' + _esc(_t('widget.gearPack.advice.swapTotal',
+      'Save {wt} by swapping {n}', {
+        wt: _fmtWt(total),
+        n: list.length,
+        nOne: list.length === 1 ? 1 : 0
+      })) + '</p>'
+    + '</div>';
 }
 
 function _stateNote(mode) {
@@ -1159,6 +1239,9 @@ function _darkLightHtml() {
 }
 
 function _gpaBodyHtml(m) {
+  // Advice about the rows that are ALREADY there, offered in every un-gated
+  // mode: it is a fact about this pack, not about a strategy.
+  var swaps = (m && m.needsForecast) ? '' : _swapsHtml(m);
   var body;
   var packed = Number((m.progress || {}).packed) || 0;
   // The delta's OWN write (Ultralight's Replace) only exists when there is a
@@ -1231,6 +1314,10 @@ function _gpaBodyHtml(m) {
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.manualCoveredHint',
         'Everything this trip asks for is already on your checklist \u2014 tick items off as you pack them.')) + '</p>'
       + '</div>');
+    // …and the SWAPS, in the mode that had no advice at all. A manual pack is
+    // built by the user, so "what is missing" is often nothing while "what could
+    // be lighter" is not (user report: manual mode suggested nothing).
+    body += swaps;
     if (starters) body += '<p class="gpa-note">' + _esc(_stateNote('manual')) + '</p>';
   } else if (!m.delta || m.delta.identical) {
     // The engine's comparison is between the two AUTO lists. "No change" means
@@ -1240,14 +1327,14 @@ function _gpaBodyHtml(m) {
     // three items read as "the lightest option" the moment ONE of them was
     // ticked. `_strategyModeDelta`'s own note already says what the honest
     // report is: the two modes agree here.
-    body = starters + allAdded + '<div class="gpa-empty">'
+    body = starters + swaps + allAdded + '<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.setTitle', 'Nothing worth swapping')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.setHint',
         'Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.')) + '</p>'
       + '</div>';
   } else {
     var note = _stateNote(m.mode);
-    body = starters + allAdded + (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
+    body = starters + swaps + allAdded + (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
   }
 
   // The recovery is the card's, and it is persistent rather than a one-render
@@ -1365,6 +1452,41 @@ function applyGearPackAdvice(model) {
  * @param {object} group — one `_groupStarters` entry.
  * @returns {boolean} true when at least one row was written.
  */
+/**
+ * Apply ONE lighter swap: replace the row the pack carries with the lighter
+ * closet item for the same layer.
+ *
+ * It is a REPLACE, not an add: leaving the heavier row behind would make the
+ * card's "−180 g" a claim about a pack that then weighs 180 g more. The Undo
+ * snapshot is taken first, exactly like the card's other writes.
+ *
+ * @param {{name: string, to: string, cat?: string, toWt?: number, savesG?: number}} swap
+ * @returns {boolean} true when the checklist changed.
+ */
+function applyGearPackAdviceSwap(swap) {
+  var s = swap || {};
+  if (!s.name || !s.to) return false;
+  try { _setPackPreApply(); } catch (_) {}
+  var changed = 0;
+  try { if (gearPackChecklistMutation('remove', { name: s.name }).changed) changed++; } catch (_) {}
+  try {
+    if (gearPackChecklistMutation('add', {
+      name: s.to, category: s.cat, weight: s.toWt
+    }).changed) changed++;
+  } catch (_) {}
+  if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+    try {
+      window.globalShowToast(
+        _t('widget.gearPack.advice.swapDone', '\uD83C\uDF92 Swapped'),
+        _t('widget.gearPack.advice.swapDoneHint', '{from} \u2192 {to} \u00b7 {wt} saved', {
+          from: s.name, to: s.to, wt: _fmtWt(Number(s.savesG) || 0)
+        })
+      );
+    } catch (_) {}
+  }
+  return changed > 0;
+}
+
 function applyGearPackAdviceStarters(group) {
   var items = group && Array.isArray(group.items) ? group.items : [];
   if (!items.length) return false;
@@ -1566,6 +1688,21 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
   // The complete-list write. Bound unconditionally — `_gpaCard` only finds it
   // when that state rendered it, so there is never a control here that writes a
   // list the user cannot see.
+  // One press per swap row — the pack's own replace write, snapshot first, so
+  // the Undo the card already offers covers it like every other write here.
+  var swapBtns = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap]') : [];
+  for (var swi = 0; swi < swapBtns.length; swi++) {
+    (function (btn) {
+      btn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var idx = parseInt(btn.getAttribute('data-gpa-swap') || '', 10);
+        var swap = (idx >= 0 && model.swaps && model.swaps[idx]) ? model.swaps[idx] : null;
+        if (!swap) return;
+        applyGearPackAdviceSwap(swap);
+        repaint();
+      });
+    }(swapBtns[swi]));
+  }
   var packAllBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-pack-all]') : null;
   if (packAllBtn && packAllBtn.addEventListener) {
     packAllBtn.addEventListener('click', function (ev) {
@@ -1701,5 +1838,5 @@ function unmountGearPackAdvice(hostEl) {
 
 export {
   mountGearPackAdvice, unmountGearPackAdvice, buildGearPackAdviceHtml, gearPackAdviceModel,
-  applyGearPackAdvice, applyGearPackAdviceStarters
+  applyGearPackAdvice, applyGearPackAdviceStarters, applyGearPackAdviceSwap
 };

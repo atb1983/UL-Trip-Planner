@@ -4443,6 +4443,28 @@ function _gpRunPackAll(names, opts) {
       if (!srRaw) continue;
       var srName = _resolvePackNameForRow(strategyMissing, srRaw);
       if (_packedKeyHas(_adviceListedNames, srName)) continue;
+      // A recommendation HEAVIER than the kit already answering its layer is a
+      // downgrade dressed as a suggestion (user report: "in recommended mode it
+      // is even recommending heavier elements!"). The layer is the engine's own
+      // answer (`_layer`), and the comparison is against the rows this pack
+      // actually carries, so the card can only ever propose "as light or
+      // lighter" for a job the user has already answered.
+      try {
+        var srLayer = null;
+        if (typeof _layer === 'function') srLayer = sr._layer && sr._layer.cls ? sr._layer : _layer(sr);
+        var srWt = Number(sr.wt != null ? sr.wt : sr.weight) || 0;
+        if (srLayer && srLayer.cls && srWt > 0) {
+          var srHeavier = false;
+          for (var hw = 0; hw < allItems.length; hw++) {
+            var hi = allItems[hw];
+            if (!hi) continue;
+            if (!_satisfiesLayer(hi, srLayer.cls, rank, sr._displayCategory || _catOfItem(sr))) continue;
+            var hwG = Number(hi.wt != null ? hi.wt : hi.weight) || 0;
+            if (hwG > 0 && hwG < srWt) { srHeavier = true; break; }
+          }
+          if (srHeavier) continue;
+        }
+      } catch (_) { /* unreadable pack keeps the engine's suggestion */ }
       starterRows.push({
         name: srName,
         cat: sr._displayCategory || _catOfItem(sr),
@@ -7432,6 +7454,15 @@ function _gpRunPackAll(names, opts) {
       // override would be decided by style-element insertion order.
       '.gp-em-side [data-gp-em-advice]:empty { display:none; } ' +
       '.gc-card.gpa-card { border-top-color:var(--accent-purple,#a78bfa); background:radial-gradient(130% 100% at 85% -12%,rgba(167,139,250,0.16),transparent 55%),linear-gradient(175deg,rgba(24,32,54,0.95) 0%,rgba(18,25,45,0.92) 100%); } ' +
+      // SWAP rows (Pack advice, user request: guide the pack you already hold).
+      // One row = the heavier item, the arrow, the lighter one, the saving and
+      // the press. Weight cells are tabular so the column reads as a column, and
+      // the press is a 44px target like every other control in the card.
+      '.gpa-row--swap { display:flex; align-items:center; gap:6px; flex-wrap:wrap; } ' +
+      '.gpa-row--swap .gpa-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gpa-wt--before { opacity:0.55; text-decoration:line-through; font-variant-numeric:tabular-nums; } ' +
+      '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; } ' +
+      '.gpa-btn--mini { min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +
       '.gpa-head { display:flex; align-items:center; gap:8px; } ' +
       '.gpa-title { font-weight:800; font-size:12.5px; color:var(--text-primary,#f8fafc); } ' +
       '.gpa-mode { margin-left:auto; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +

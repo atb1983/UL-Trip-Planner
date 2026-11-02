@@ -2401,6 +2401,20 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.startHint': 'Nothing is packed yet. These are the items this trip asks for — pick a category to see them.',
     'widget.gearPack.advice.startHintSome': 'These are the items this trip asks for that are not in your pack yet — pick a category to see them.',
     'widget.gearPack.advice.forecastTag': 'Forecast',
+    // The swaps block: advice about the rows that are ALREADY in the pack, so a
+    // manual pack (and a checklist the plan already filled) has something to
+    // say instead of "pack them all".
+    'widget.gearPack.advice.swapTitle': 'Lighter swaps',
+    'widget.gearPack.advice.swapHint': 'These rows already cover their job — swapping keeps the job and drops the grams.',
+    'widget.gearPack.advice.swapCta': 'Swap',
+    'widget.gearPack.advice.swapAria': 'Swap {from} for {to}',
+    'widget.gearPack.advice.swapTotal': 'Save {wt} by swapping {n}',
+    'widget.gearPack.advice.swapDone': '🎒 Swapped',
+    'widget.gearPack.advice.swapDoneHint': '{from} → {to} · {wt} saved',
+    'widget.gearPack.advice.deltaUltraHeavier': 'Ultralight has no lighter pick for this trip',
+    'widget.gearPack.advice.deltaUltraHeavierHint': 'Its list would add {wt}, so your picks stay — the swaps above are where this pack loses weight.',
+    'widget.gearPack.advice.deltaAlreadyLightest': 'You are already on the lighter list',
+    'widget.gearPack.advice.deltaAlreadyLightestHint': 'The other list would add {wt}, so this pack stays as it is.',
     // Mode-NEUTRAL wording on purpose: this block renders while the pack is
     // Recommended AND Ultralight, so naming either mode's list here would state
     // the other one (`audit:pack-mode-copy` measures exactly that class).
@@ -10999,6 +11013,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.startHint': 'Todavía no hay nada empacado. Estos son los artículos que pide este viaje — elige una categoría para verlos.',
     'widget.gearPack.advice.startHintSome': 'Estos son los artículos que pide este viaje y que aún no están en tu mochila — elige una categoría para verlos.',
     'widget.gearPack.advice.forecastTag': 'Previsión',
+    'widget.gearPack.advice.swapTitle': 'Cambios más ligeros',
+    'widget.gearPack.advice.swapHint': 'Estas filas ya cubren su función — cambiarlas mantiene la función y quita los gramos.',
+    'widget.gearPack.advice.swapCta': 'Cambiar',
+    'widget.gearPack.advice.swapAria': 'Cambiar {from} por {to}',
+    'widget.gearPack.advice.swapTotal': 'Ahorra {wt} cambiando {n}',
+    'widget.gearPack.advice.swapDone': '🎒 Cambiado',
+    'widget.gearPack.advice.swapDoneHint': '{from} → {to} · {wt} ahorrados',
+    'widget.gearPack.advice.deltaUltraHeavier': 'Ultraligero no tiene una opción más ligera para este viaje',
+    'widget.gearPack.advice.deltaUltraHeavierHint': 'Su lista añadiría {wt}, así que se mantienen tus elecciones — los cambios de arriba son donde esta mochila pierde peso.',
+    'widget.gearPack.advice.deltaAlreadyLightest': 'Ya estás en la lista más ligera',
+    'widget.gearPack.advice.deltaAlreadyLightestHint': 'La otra lista añadiría {wt}, así que esta mochila se queda como está.',
     'widget.gearPack.advice.allAddedTitle': 'Nada más que añadir',
     'widget.gearPack.advice.allAddedHint': 'Todos los artículos que pide este viaje ya están en tu lista.',
     'widget.gearPack.advice.allPackedTitle': 'Nada más que preparar',
