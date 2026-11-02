@@ -61,6 +61,8 @@ globalThis.tdHasFormContent = function tdHasFormContent(state) {
     !tdStartIsSeedValue(state));
 };
 
+
+
 globalThis.tdFormatDateToISO = function tdFormatDateToISO(date) {
   var pad = function (n) { return String(n).padStart(2, '0'); };
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +

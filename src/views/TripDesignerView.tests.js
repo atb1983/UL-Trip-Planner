@@ -6514,6 +6514,48 @@ async function runTests() {
       'reset: no attention highlight on the roadmap');
   });
 
+  // Group 23g — A NEW trip opens on the expanded gate with the roadmap shut,
+  // even when the state singleton still carries the trip before it. The store
+  // outlives a trip, so "work to resume" read from it opened every section and
+  // restored the previous trip's collapsed banner (user report: "the id presets
+  // banner is collapsed and the what, where etc section are expanded. it should
+  // be the other way around").
+  await tester.group('a new trip: preset gate EXPANDED + roadmap collapsed, leftovers and all', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+
+    // Leftovers from the previous trip, exactly as the singleton keeps them:
+    // a chosen length, a start that is no longer "now", and a collapsed banner
+    // preference from the last session.
+    st.durationDays = 3;
+    st.startDate = '2026-09-01T09:00';
+    try {
+      sb.sandbox.window.localStorage.removeItem('td_shell_designer_draft');
+      sb.sandbox.window.localStorage.setItem('td_presets_collapsed', 'true');
+    } catch (_) {}
+
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    await new Promise(function (r) { setTimeout(r, 10); });
+
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']) {
+      const sec = sb.canvas.querySelector(id);
+      t.assert(sec && sec.classList.contains('collapsed'),
+        'new trip: ' + id + ' is collapsed even with state left over from the last trip');
+    }
+    const banner = sb.canvas.querySelector('#td-presets-banner');
+    t.assert(banner && !banner.classList.contains('collapsed'),
+      'and the preset gate is EXPANDED, not the previous trip\'s collapsed one');
+    const toggle = sb.canvas.querySelector('#td-presets-toggle');
+    t.assert(toggle && toggle.getAttribute('aria-expanded') === 'true',
+      'aria-expanded=true on the gate');
+    const notset = sb.canvas.querySelector('#td-preset-notset');
+    t.assert(notset && notset.getAttribute('hidden') === null,
+      'and its header says Not set');
+  });
+
   // Group 14 — T.10 Progress indicator (bar + summary text + green-when-done).
   // Mirrors the unified-text format from proposal/trip_designer_mockup.html:553
   // ("{X}/{Y} required — Destination optional" or "All required set —
