@@ -686,195 +686,6 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(page.locator('.hnp-foot .hnp-footnote')).toHaveCount(0);
   });
 
-  test('Add to pack writes the pack\u2019s own checklist, ticked, through the published bridge', async ({ page }) => {
-    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanelOnTrip(page);
-
-    // The panel is a CLASSIC include and cannot import GearPackCore, so this
-    // bridge is its ONLY way into the pack. It used to read
-    // `window.GearPackCore`, which nothing publishes (the module is ESM), so
-    // the button was dead in the served app while every unit test passed.
-    const bridge = await page.evaluate(() => ({
-      present: !!window.gearPackChecklistProgress,
-      canAdd: typeof (window.gearPackChecklistProgress || {}).addMealRow === 'function',
-      canAsk: typeof (window.gearPackChecklistProgress || {}).hasRow === 'function',
-      phantomCore: typeof window.GearPackCore,
-    }));
-    expect(bridge.present, 'the pack publishes its bridge on this page').toBe(true);
-    expect(bridge.canAdd, 'including the meal seam').toBe(true);
-    expect(bridge.canAsk, 'and the presence read the label needs').toBe(true);
-    expect(bridge.phantomCore, 'no phantom Core global is involved').toBe('undefined');
-
-    // AUTO owns the rows (its press is the plan's own), so the write the USER
-    // makes is the MANUAL one: the chip is the switch between the two. It LEADS
-    // the sheet footer's state line now (user request: "the pack sync … should
-    // be the first one"), Meals tab only — it decides whether this tab's plan
-    // writes the checklist, which is a meals question.
-    const chip = page.locator('.hnp-gf-mode [data-hnp-pack-mode]');
-    await chip.click();
-    await expect(chip, 'the switch is in MANUAL, so the rows are the user’s').toHaveText('MANUAL');
-
-    const row = page.locator('.hnp-card--chosen .hnp-row--pick').first();
-    // The pack key is the meal's own text: the row's name CONTAINS its weight
-    // (`Overnight oats with almonds480 g`), so the label to read is the title.
-    const name = (await row.locator('.hnp-row-main').getAttribute('title')).trim();
-    await row.locator('[data-hnp-pack]').click();
-
-    // The write reached the pack's ONE key as a TICKED row, with the
-    // placeholder a ticked unowned row is drawn from: the explicit press is the
-    // user saying "this goes in my bag" (user request), so it must count
-    // towards "n of m packed" AND be drawable — a meal is not in the closet,
-    // so the tick registers the ghost the checklist reads its category, weight
-    // and glyph from, exactly as ticking a row by hand does.
-    const pack = await page.evaluate(() => ({
-      checklist: JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'),
-      ghosts: JSON.parse(localStorage.getItem('td_gear_packed_missing') || '{}'),
-    }));
-    expect(pack.checklist[name], 'the meal is in the checklist, packed').toBe(true);
-    expect(pack.ghosts[name], 'and carried by a placeholder, so the ticked row is drawn')
-      .toBeTruthy();
-    expect(pack.ghosts[name] && pack.ghosts[name].src,
-      'the placeholder still names the plan as its author').toBe('plan');
-
-    // The row states the fact now, as a PRESSED toggle — not a dead disabled
-    // button: a mis-tap must be one click back (user request), and the 🎒 names
-    // the surface it writes.
-    const packBtn = row.locator('[data-hnp-pack]');
-    await expect(packBtn).toHaveText(/In pack/);
-    await expect(packBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(packBtn).not.toBeDisabled();
-    await expect(packBtn).toHaveClass(/is-packed/);
-    await expect(packBtn).toContainText('🎒');
-
-    // …and the second click takes the row back out through the same bridge.
-    await packBtn.click();
-    const afterRemove = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
-    expect(afterRemove[name], 'the second click removes the row from the checklist').toBeUndefined();
-    await expect(packBtn).toHaveText(/Add to pack/);
-    await expect(packBtn).not.toHaveClass(/is-packed/);
-
-    // …and the ROW is the only way a meal reaches the checklist by hand now: the
-    // footer's bulk "Add to gear list" was removed (user request: "remove the
-    // Add to gear list button as we already have the mark all packed"), so this
-    // press is the whole journey back in.
-    await packBtn.click();
-    const afterReAdd = await page.evaluate(() => JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'));
-    expect(afterReAdd[name], 'the row puts the picked meal back, packed again').toBe(true);
-    await expect(packBtn).toHaveText(/In pack/);
-  });
-
-  test('Mark all packed puts the day\u2019s picks on the list, ticked, as complete rows', async ({ page }) => {
-    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanelOnTrip(page);
-
-    // The footer's bulk press is the drawn version of ticking every row (user
-    // request: "same with this button"). Two defects lived here, and both are
-    // only visible in STORAGE — a panel that paints "packed" over an empty
-    // checklist looks identical to one that packed it: the press ticked only
-    // what was already listed (a pick nobody had synchronised stayed out), and
-    // the placeholder it stored for a plan meal weighed 0 g, was filed under
-    // Essentials and wore the category glyph, while the row's own 🎒 stored the
-    // meal's weight, filing and emoji.
-    const names = await page.evaluate(() => {
-      // Empty the pack: the picks are then NOT on the list, which is the state
-      // the bulk press has to fix. AUTO keeps the derived consumable rows in its
-      // subject, so the press stays enabled with nothing on the checklist.
-      ['td_gear_checklist', 'td_gear_plan_rows', 'td_gear_packed_missing']
-        .forEach((k) => localStorage.removeItem(k));
-      window.dispatchEvent(new CustomEvent('td:gear-closet-changed'));
-      // The names the checklist is keyed by: the meal's own title (the row's
-      // text carries its weight too), not the ids the selection map holds.
-      return Array.from(document.querySelectorAll('.hnp-row--pick'))
-        .map((el) => {
-          const main = el.querySelector('.hnp-row-main');
-          return main ? String(main.getAttribute('title') || '').trim() : '';
-        })
-        .filter(Boolean);
-    });
-    expect(names.length, 'the trip has a picked meal to hand over').toBeGreaterThan(0);
-
-    const packAll = page.locator('[data-hnp-gear-pack-all]');
-    await expect(packAll, 'the bulk press is offered with the derived rows to pack')
-      .toBeEnabled();
-    await packAll.click();
-
-    const written = await page.evaluate(() => ({
-      checklist: JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'),
-      ghosts: JSON.parse(localStorage.getItem('td_gear_packed_missing') || '{}'),
-    }));
-    for (const name of names) {
-      expect(written.checklist[name], 'the press lists and ticks ' + name).toBe(true);
-      const ghost = written.ghosts[name];
-      expect(ghost, 'and stores the row the checked item is drawn from: ' + name).toBeTruthy();
-      expect(Number(ghost && ghost.wt), 'which weighs the meal, not 0 g: ' + name)
-        .toBeGreaterThan(0);
-      expect(ghost && ghost.cat, 'and is filed where the meal belongs: ' + name)
-        .not.toBe('Essentials');
-      expect(ghost && ghost.icon, 'wearing the meal\u2019s own glyph: ' + name).toBeTruthy();
-      expect(ghost && ghost.src, 'and naming the plan as its author: ' + name).toBe('plan');
-    }
-    // The row states the fact afterwards, so the press is visible without
-    // reopening the list.
-    await expect(page.locator('[data-hnp-gear-pack-all]'), 'and there is nothing left to pack')
-      .toBeDisabled();
-  });
-
-  test('the pack verdict for the plan’s derived rows paints, and its chip flips the mode', async ({ page }) => {
-    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
-    await openPanelOnTrip(page);
-
-    // The second SECTION of the picks card states the pack's verdict for Water
-    // Carry / Food Rations / Electrolyte Tabs — one card, two sections (user:
-    // consolidate the sync with "On this trip" and treat the rows uniformly),
-    // so every consumable is an `.hnp-row--pack` like the meal rows above it.
-    // The verdict used to read `window.GearPackCore` — a global nothing
-    // publishes — so it never painted; this is the surface that proves the
-    // bridge reaches it.
-    const strip = page.locator('.hnp-card--chosen [data-hnp-sec="pack"]');
-    await expect(strip, 'the verdict is on the picks card').toBeVisible();
-    await expect(strip).toContainText('Carried with the pack');
-    await expect(strip.locator('.hnp-row--pack').first()).toContainText('Water Carry');
-    // The switch is NOT in the section, and no longer on the picks card either:
-    // it leads the sheet footer's state line (user request: "the pack sync …
-    // should be the first one"), where it governs the footer's counts as well as
-    // the rows above it. One copy, in the one place that answers for the strip.
-    const chip = page.locator('.rail-sheet-foot .hnp-gf-mode [data-hnp-pack-mode]');
-    await expect(chip, 'the switch leads the footer’s state line').toHaveText('AUTO');
-    await expect(strip.locator('.hnp-pack-chip'), 'with no second copy in the section').toHaveCount(0);
-    await expect(page.locator('.hnp-card--chosen [data-hnp-pack-mode]'),
-      'and none on the picks card it governs').toHaveCount(0);
-    // Each row states its own place in the pack (the pack's answer per row),
-    // and AUTO keeps the steppers: the mode decides who writes the checklist,
-    // not who decides how much water to carry (user request: "even pack sync
-    // AUTO allow the user to increase or decrease").
-    await expect(strip.locator('.hnp-row--pack [data-hnp-pack-row]').first(),
-      'every carried row states whether it is in the pack').toHaveCount(1);
-    await expect(strip.locator('.hnp-row--pack [data-hnp-adj-dir]').first(),
-      'AUTO hands the rows their steppers too').toBeVisible();
-
-    // It is a CONTROL (user request: it was a label that could not switch
-    // anything). It flips the mode through the pack's own seam and persists the
-    // choice on the owner's key — not a second copy of the state.
-    await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    await chip.click();
-    await expect(chip).toHaveText('MANUAL');
-    await expect(chip).toHaveAttribute('aria-pressed', 'false');
-    expect(await page.evaluate(() => localStorage.getItem('htfp_pack_mode')),
-      'the choice is persisted on GearPackCore\u2019s own key').toBe('MANUAL');
-    // …and the rows follow it: MANUAL is the user's own list, so they gain the
-    // −/+ the plan's amounts do not need.
-    await expect(strip.locator('[data-hnp-adj]').first(), 'MANUAL hands the rows their steppers').toBeVisible();
-
-    // …and AUTO covers the MEALS too (user: "if AUTO we add them to the gear
-    // pack automatically as well"): switching it back on writes the picks.
-    await chip.click();
-    await expect(chip).toHaveText('AUTO');
-    const packedNames = await page.evaluate(() =>
-      Object.keys(JSON.parse(localStorage.getItem('td_gear_checklist') || '{}')));
-    expect(packedNames.some((n) => /Overnight oats/.test(n)),
-      'the meal picked for this trip is in the checklist (got ' + JSON.stringify(packedNames) + ')').toBe(true);
-  });
-
   test('the plan scopes to cold-soak or hot, and each row says which', async ({ page }) => {
     await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
     await openPanel(page);
@@ -1807,14 +1618,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       await shopTab.click();
       await page.waitForTimeout(250);
       await expect(foot, 'the strip is still there on Shopping').toBeVisible();
-      await expect(foot.locator('.hnp-gf-line--state'), 'and measures this tab').toContainText('in the basket');
+      await expect(foot.locator('.hnp-gf-line--single'), 'and measures this tab').toContainText('in the basket');
       await expect(foot.locator('.hnp-gf-summary'),
         'with no second sentence the basket line already states').toHaveCount(0);
       await expect(foot.locator('.hnp-gf-mode'),
-        'and the pack-sync switch is a Meals-tab control, not a Shopping one').toHaveCount(0);
+        'and no pack-sync switch, on this tab or any other').toHaveCount(0);
       await page.locator('[data-hnp-tab="plan"]').first().click();
       await page.waitForTimeout(250);
-      await expect(foot.locator('.hnp-gf-mode'), 'back on Meals the switch returns').toHaveCount(1);
+      await expect(foot.locator('.hnp-gf-line--single'), 'back on Meals the strip is the same one row')
+        .toHaveCount(1);
     }
 
     // Closing the panel takes its strip with it: a live button for a surface
@@ -1828,4 +1640,45 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(left && (left.hidden || left.empty), 'the strip is emptied and hidden with the panel (got '
       + JSON.stringify(left) + ')').toBe(true);
   });
+
+  test('the planner syncs the checklist itself, and never ticks a row', async ({ page }) => {
+    await page.addInitScript(seed(), { locale: 'en', trip: TRIP, meals: USER_MEALS });
+    await openPanelOnTrip(page);
+
+    // The planner has no pack-sync MODE, no per-row toggle and no bulk tick pair
+    // any more: it hands the trip's meals and the plan's rows to the checklist
+    // on mount, leaves them UNPACKED, and the checklist is where a row is packed
+    // (user request: "pack and unpack is done in the gear checklist").
+    const pack = await page.evaluate(() => ({
+      checklist: JSON.parse(localStorage.getItem('td_gear_checklist') || '{}'),
+      mode: localStorage.getItem('htfp_pack_mode'),
+    }));
+    const names = Object.keys(pack.checklist);
+    expect(names.some((n) => /Overnight oats/.test(n)),
+      'the trip’s picked meal reaches the checklist without a press (got '
+        + JSON.stringify(names) + ')').toBe(true);
+    expect(names.some((n) => /Water Carry/.test(n)),
+      'and so does the water the plan derives').toBe(true);
+    for (const name of names) {
+      expect(pack.checklist[name], 'and every synced row lands UNPACKED: ' + name).toBe(false);
+    }
+    expect(pack.mode, 'with no sync mode written by the planner').toBe(null);
+
+    const card = page.locator('.hnp-card--chosen');
+    await expect(card.locator('[data-hnp-pack]'), 'no row offers a pack toggle').toHaveCount(0);
+    await expect(card.locator('[data-hnp-pack-row]'), 'nor does a carried row').toHaveCount(0);
+    await expect(page.locator('[data-hnp-pack-mode]'), 'and there is no sync switch').toHaveCount(0);
+    await expect(page.locator('.hnp-gear-foot [data-hnp-gear-pack-all]'),
+      'nor a bulk pack pair: the checklist is where a row is ticked').toHaveCount(0);
+
+    // The pack's state is still stated — as text on the row it describes.
+    await expect(card.locator('.hnp-pack-state').first(), 'the row says In pack')
+      .toContainText('In pack');
+    // …and the strip is ONE row carrying the door and the close-out.
+    const foot = page.locator('.rail-sheet-foot .hnp-gear-foot');
+    await expect(foot.locator('.hnp-gf-line--single')).toHaveCount(1);
+    await expect(foot.locator('[data-hnp-open-pack]')).toHaveCount(1);
+    await expect(foot.locator('[data-hnp-gear-confirm]')).toHaveCount(1);
+  });
+
 });

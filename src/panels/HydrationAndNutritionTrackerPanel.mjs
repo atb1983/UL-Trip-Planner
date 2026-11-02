@@ -2664,18 +2664,11 @@
         : '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-save-copy="' + _esc(meal.id) + '">' +
           '＋ ' + _esc(_t('panel.hydrationNutrition.saveToMyMeals', 'Save to My meals')) + '</button>';
     }
-    // Available in BOTH trip states, exactly as the picked row is: the pack is a
-    // device-level checklist, not a trip's, so a meal picked for a scenario can
-    // be packaged without creating a trip first. NOT on the dashboard, which is
-    // no trip state at all but the sandbox (see `_packAvailable`) — there the
-    // item is absent rather than explained: a "Gear pack is off" line would
-    // blame a plugin for a surface that has no pack.
-    if (packAvailable) {
-      menuItems += '<button type="button" class="hnp-menu-item" role="menuitem" data-hnp-pack="' + _esc(meal.id) + '"' +
-        (inPack ? ' disabled' : '') + '>' +
-        '🎒 ' +
-        _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) + '</button>';
-    } else if (!_dashboardSurface()) {
+    // NO pack item here any more (user request: the planner keeps the checklist
+    // in step by itself, and packing is done in the gear checklist). What stays
+    // is the one fact the reader still needs when the plugin is off: why the
+    // pack's rows are not moving.
+    if (!packAvailable && !_dashboardSurface()) {
       // Not available is a FACT the reader needs: the pack action was here a
       // moment ago and the plugin is off. A silently missing item reads as a
       // bug; a disabled one that says why is an instruction.
@@ -5665,13 +5658,11 @@
     // picks, their steppers and the clear action all stay.
     var hasPlan = !!(plan && plan.chosen);
     var pack = _packSection();
-    var autoMode = !!(pack && pack.auto);
     var planBar = _planBarHtml(plan);
     // Carry limits are a nice-to-have alert: only shown when the user has
     // carried more than the plan recommends, or when they manually adjusted a
     // row away from the recommendation. Default hidden.
     var carryLimits = _carryLimitsHtml(plan, chosen);
-    var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
     var coverage = _coverageBlockHtml(plan, scen);
     var h = coverage;
     if (!ids.length) {
@@ -5749,33 +5740,31 @@
           // It is a TOGGLE (user request: "we should be able to toggle this, in
           // case we make a mistake") — the old one-way button went disabled once
           // the row landed, so a mis-tap could only be undone from the pack.
-          (packAvailable
-            ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + (inPack && packShort ? ' is-short' : '') + '"' +
-                ' data-hnp-pack="' + _esc(id) + '"' +
-                ' aria-pressed="' + (inPack ? 'true' : 'false') + '"' +
-                (autoMode ? ' disabled' : '') +
-                ' title="' + _esc(autoMode ? lockLabel : (inPack
-                  ? (packShort
-                    ? _t('panel.hydrationNutrition.packShortHint', 'In your pack — {n} still to buy').replace('{n}', String(stock.missing))
-                    : _t('panel.hydrationNutrition.inPackHint', 'In your gear pack — click to take it out'))
-                  : _t('panel.hydrationNutrition.toPackHint', 'Add this meal to your gear pack'))) + '">' +
-                '<span class="hnp-pack-btn-ico" aria-hidden="true">🎒</span> ' +
-                _esc(inPack ? _t('panel.hydrationNutrition.inPack', 'In pack') : _t('panel.hydrationNutrition.toPack', 'Add to pack')) +
-              '</button>'
+          // STATE, not a control (user request: "the only action the user can do
+          // is PACK them or unpack them … and pack and unpack is done in the
+          // gear checklist"). The planner keeps the checklist in step; ticking
+          // the row in the bag is the checklist's own gesture, so the fact is
+          // stated here and changed there.
+          (packAvailable && inPack
+            ? '<span class="hnp-pack-state' + (packShort ? ' is-short' : '') + '"' +
+                ' title="' + _esc(packShort
+                  ? _t('panel.hydrationNutrition.packShortHint', 'In your pack — {n} still to buy').replace('{n}', String(stock.missing))
+                  : _t('panel.hydrationNutrition.inPackHint', 'In your gear pack')) + '">' +
+                '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.inPack', 'In pack')) +
+              '</span>'
             : '') +
           // AUTO owns the servings too: the plan computed them, so they render
           // as state and a press cannot move them (user request: "if auto mode
           // is selected we don't allow the user to change the units" — MANUAL
           // hands both lists back).
           '<button type="button" class="hnp-step" data-hnp-dec="' + _esc(id) + '"' +
-            (autoMode ? ' disabled' : '') + ' title="' + _esc(autoMode ? lockLabel : _t('panel.hydrationNutrition.less', 'One serving less of {name}').replace('{name}', label)) + '" aria-label="' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.less', 'One serving less of {name}').replace('{name}', label)) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.less', 'One serving less of {name}').replace('{name}', label)) + '">−</button>' +
           '<input class="hnp-servings" type="number" min="0" max="99" inputmode="numeric"' +
             ' data-hnp-servings="' + _esc(id) + '" value="' + Number(chosen[id]) + '"' +
-            (autoMode ? ' disabled' : '') +
             ' aria-label="' + _esc(_t('panel.hydrationNutrition.servingsAria', 'Servings of {name}').replace('{name}', label)) + '" />' +
           '<button type="button" class="hnp-step" data-hnp-inc="' + _esc(id) + '"' +
-            (autoMode ? ' disabled' : '') + ' title="' + _esc(autoMode ? lockLabel : _t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '" aria-label="' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '">+</button>' +
         '</span></div>';
     }
@@ -6018,11 +6007,7 @@
    * Carry"), never a bare +/−, and each row's value is a live region so a
    * stepping press is announced rather than silently repainting.
    */
-  function _packRowsHtml(rows, canStep, auto, showPack) {
-    // `showPack` is the caller's answer to "is there a pack to write this row
-    // to". FALSE on both read-only surfaces (the simulator and the gear-manager-
-    // off card): a toggle there would be a control with no checklist behind it.
-    var packWritable = showPack !== false;
+  function _packRowsHtml(rows, canStep) {
     var icons = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' };
     var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
     // One snapshot of today's consumption so every row shares the same read.
@@ -6053,39 +6038,27 @@
       var valueText = stepKey ? _fmtAdjustValue(stepKey, _rowAmount(row)) : '';
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
-      // The pack's own state on the row it describes, like the meal rows above
-      // (user request: "add the In pack button to those rows that were packed").
-      // AUTO owns the row: the plan put it there, so it renders as state and
-      // can only be changed after switching to MANUAL (user request).
+      // The pack's own state on the row it describes, like the meal rows above —
+      // a READ-ONLY statement now (user request: "the only action the user can do
+      // is PACK them or unpack them … and pack and unpack is done in the gear
+      // checklist"). Presence is the planner's job (it writes the row); the tick
+      // is the checklist's.
       var inPack = _packHasMeal(String(row.name || ''));
-      var packLabel = inPack
-        ? _t('panel.hydrationNutrition.inPack', 'In pack')
-        : _t('panel.hydrationNutrition.toPack', 'Add to pack');
-      var lockLabel = _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.');
-      // The simulator's rows state what the scenario WOULD carry: the amount and
-      // nothing else. The dashboard now HAS a pack of its own (the gear store
-      // keeps the simulator's documents separate from the trip's), but these
-      // rows are the scenario's projection, not entries the user placed — the
-      // card's "Add all to pack" is what writes them, into the sandbox pack.
-var packBtn = (_packAvailable() && packWritable)
-? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-pack-btn' + (inPack ? ' is-packed' : '') + '"'
-          + ' data-hnp-pack-row="' + _esc(String(row.name || '')) + '"'
-          + ' aria-pressed="' + (inPack ? 'true' : 'false') + '"'
-          + (auto ? ' disabled' : '')
-          + ' title="' + _esc(auto ? lockLabel : (inPack
-            ? _t('panel.hydrationNutrition.inPackHint', 'In your gear pack — click to take it out')
-            : _t('panel.hydrationNutrition.toPackHint', 'Add this meal to your gear pack'))) + '">'
-          + '<span class="hnp-pack-btn-ico" aria-hidden="true">🎒</span> ' + _esc(packLabel) + '</button>'
+      var planRec = stepKey ? _packAdjust[stepKey] == null : true;
+      var packState = inPack
+        ? '<span class="hnp-pack-state" title="' + _esc(_t('panel.hydrationNutrition.inPackHint', 'In your gear pack')) + '">'
+          + '<span aria-hidden="true">🎒</span> ' + _esc(_t('panel.hydrationNutrition.inPack', 'In pack')) + '</span>'
         : '';
       // The SAME anatomy as a meal row (user: consolidate the gear pack sync
       // with "On this trip" and treat the consumables uniformly): icon, name,
-      // then the amount where a meal row holds its servings, and — in MANUAL
-      // only — the shared `.hnp-step` pair. AUTO keeps the rows but not the
-      // steps, because there the plan owns those amounts.
-      // AUTO's rows are the plan's RECOMMENDATION, so they carry the ✨ marker
-      // the auto-fill button uses: the number came from the planner, not from a
-      // hand (user request: "add a magic wand to those rows").
-      var wand = auto
+      // then the amount where a meal row holds its servings, and the shared
+      // `.hnp-step` pair.
+      // A row still carrying the plan's own amount wears the ✨ marker the
+      // auto-fill button uses: the number came from the planner, not from a hand
+      // (user request: "add a magic wand to those rows"). A row the user has
+      // stepped away from the recommendation drops it — the wand would be a lie
+      // about a figure they chose.
+      var wand = planRec
         ? '<span class="hnp-row-wand" title="' + _esc(_t('panel.hydrationNutrition.recommended', 'Recommended by the plan')) + '" aria-hidden="true">✨</span>'
         : '';
       // What this row WEIGHS, beside the amount it is named with (user request:
@@ -6100,7 +6073,7 @@ var packBtn = (_packAvailable() && packWritable)
       // its own opacity), so a row wearing the class was drawn as a 14×14 dot
       // and the whole "Carried with the pack" block collapsed (user report:
       // "the layout seems broken"). The row's own frame is `.hnp-row--pack`.
-      html += '<div class="hnp-row hnp-row--pack' + (auto ? ' is-auto' : '') + '"'
+      html += '<div class="hnp-row hnp-row--pack' + (planRec ? ' is-auto' : '') + '"'
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
         // The wand rides INSIDE the name cell: `.hnp-row` is a three-column
@@ -6110,7 +6083,7 @@ var packBtn = (_packAvailable() && packWritable)
         // tail rather than the row losing its shape.
         + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + '</span>'
         + '<span class="hnp-row-acts">'
-        + packBtn
+        + packState
         + (adjustable
           ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
           : '')
@@ -6289,19 +6262,11 @@ function _packOpenHtml() {
       if (!_hasTrip()) {
         var simRows = _carryRowsForDisplay(rows);
         if (!simRows.length) return null;
-        // The MODE is the pack's own setting, so this surface states it too
-        // (user request). The rows above stay read-only — the scenario's rows
-        // are the plan's projection — but the switch is about the checklist the
-        // dashboard's Gear Pack widget holds, which on this surface is the
-        // SIMULATOR's own document (`td_gear_sim_*`), never the trip's.
-        var simBridge = _packBridge();
-        // MANUAL is the user's own list, so the two controls that WRITE it are
-        // offered there and only there (user request: "if manual mode I should
-        // be able to see the in pack button and the - and + buttons"): the row's
-        // 🎒 packs that one row into the SIMULATOR's checklist, and the steppers
-        // move the amount the row would be named with. AUTO keeps the plan's
-        // figures and offers neither — the plan owns those rows.
-        var simManual = !dashboard && _packMode() === 'MANUAL';
+        // The scenario's rows are READ-ONLY state on this surface: they are the
+        // plan's projection, not entries the user placed, and the simulator has
+        // no trip pack to create them in. There is no mode chip any more — the
+        // planner syncs the trip's checklist automatically (see `_syncPackNow`)
+        // and packing itself is the checklist's own gesture.
         return {
           html: '<div class="hnp-sec" data-hnp-sec="pack">'
             + '<div class="hnp-sec-head">'
@@ -6309,13 +6274,11 @@ function _packOpenHtml() {
             + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Hydration & essentials')) + '</span>'
             + '<span class="hnp-sec-count">' + simRows.length + '</span>'
             + '</div>'
-            + _packRowsHtml(simRows, simManual, !simManual, simManual)
+            + _packRowsHtml(simRows, false)
             // The "See My Gear Pack" door moved to the sheet's footer strip
             // (user request): the strip is on screen on every tab, so the card
             // does not need to repeat it.
             + '</div>',
-          auto: !dashboard && _packMode() !== 'MANUAL',
-          canFlip: !dashboard && !!(simBridge && typeof simBridge.setPlanMode === 'function'),
         };
       }
       var bridge = _packBridge();
@@ -6337,7 +6300,6 @@ function _packOpenHtml() {
       if (!names.length) return null;
       var sync = bridge.planSyncState(names.map(function (n) { return { name: n }; }));
       if (!sync || !sync.total) return null;
-      var auto = sync.mode !== 'MANUAL';
       // The mode itself lives on the card's control bar (`_packChipHtml`), because it
       // governs the meals above as well as these rows.
       // MANUAL is the user's own list, so the plan's rows land only when they
@@ -6353,7 +6315,7 @@ function _packOpenHtml() {
       // is GONE (user request). It restated what the rows already state — each
       // row's own 🎒 button says whether it is in the pack — and the one thing
       // worth reading here is the way to the checklist, which stays.
-      var rowsHtml = _packRowsHtml(subjectRows, canSync, auto);
+      var rowsHtml = _packRowsHtml(subjectRows, canSync);
       // The two notes that used to sit here are GONE (user request): "Already
       // added · 0 of 4 packed" restated the rows above it, and the kcal line
       // explained an absence the progress bar already stated. The rows' own
@@ -6401,37 +6363,9 @@ function _packOpenHtml() {
         + _carryWarnHtml(planRows, subjectRows)
         + (openHtml ? '<div class="hnp-sec-acts">' + openHtml + '</div>' : '')
         + '</div>';
-      // The section's own verdict carries the MODE it was painted from, so the
-      // card head's chip and the section can never state different modes.
-      return { html: sectionHtml, auto: auto, canFlip: typeof bridge.setPlanMode === 'function' };
+      return { html: sectionHtml };
     } catch (_) { /* no pack bridge → no section */ }
     return null;
-  }
-
-  /**
-   * The AUTO/MANUAL chip, on the CARD HEAD — not in the pack section — because
-   * the choice governs the whole card: AUTO keeps the pack's checklist in step
-   * with the plan's derived rows AND with the meals picked above them; MANUAL
-   * hands both lists to the user.
-   *
-   * Its state is the pack section's OWN verdict (`auto` / `canFlip`), so the
-   * chip and the rows it governs cannot state different modes. A label when the
-   * bridge cannot write: a dead button is worse than a word.
-   */
-  function _packChipHtml(auto, canFlip) {
-    var mode = auto ? 'AUTO' : 'MANUAL';
-    var modeNote = _t('panel.hydrationNutrition.packModeNote',
-      'AUTO keeps this checklist in step with the plan; MANUAL is yours to add.');
-    if (!canFlip) {
-      return '<span class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" title="' + _esc(modeNote) + '">' + mode + '</span>';
-    }
-    var chipLabel = _t('panel.hydrationNutrition.packModeAria',
-      'Gear Pack sync mode: {mode}. Click to switch to {next}.')
-      .replace('{mode}', mode)
-      .replace('{next}', auto ? 'MANUAL' : 'AUTO');
-    return '<button type="button" class="hnp-pack-chip' + (auto ? ' is-auto' : ' is-manual') + '" data-hnp-pack-mode="' + (auto ? 'MANUAL' : 'AUTO') + '"'
-      + ' aria-pressed="' + (auto ? 'true' : 'false') + '"'
-      + ' title="' + _esc(modeNote) + '" aria-label="' + _esc(chipLabel) + '">' + mode + '</button>';
   }
 
   /**
@@ -7534,24 +7468,12 @@ function _packOpenHtml() {
     // a manual bulk tick would fight the mode that just wrote it. The same rule
     // the rows above follow — AUTO rows render their pack button disabled with
     // this title.
-    var syncMode = _packMode();
-    var syncBridge = _packBridge();
-    var bulk = {
-      fwdAttr: ' data-hnp-gear-pack-all',
-      backAttr: ' data-hnp-gear-unpack-all',
-      fwdN: remaining,
-      backN: packed,
-      fwdLabel: _t('panel.hydrationNutrition.gearPackAll', 'Mark all packed'),
-      backLabel: _t('panel.hydrationNutrition.gearUnpackAll', 'Mark all unpacked'),
-      fwdTitle: _t('panel.hydrationNutrition.gearPackAllTitle', 'Mark all {n} items still to pack')
-        .replace('{n}', String(remaining)),
-      backTitle: _t('panel.hydrationNutrition.gearUnpackAllTitle', 'Mark all {n} packed items as unpacked')
-        .replace('{n}', String(packed)),
-      empty: _t('panel.hydrationNutrition.gearEmptyTitle', 'Add gear in Edit Pack to pack a list first'),
-      // AUTO owns the ticks, so the pair stands down together.
-      locked: syncMode === 'AUTO',
-      lockTitle: _t('panel.hydrationNutrition.autoLock', 'AUTO sync owns this — switch to MANUAL to change it.'),
-    };
+    // NO BULK PAIR ON THE MEALS TAB (user request: remove "Mark all packed" /
+    // "Mark all unpacked"). Packing a row is the gear checklist's own gesture,
+    // made where the checklist is; the Meals tab states the plan, hands the rows
+    // over, and ticks nothing. Shopping and Log keep their own pair below — that
+    // one is about the list the tab is measuring, not about the pack.
+    var bulk = null;
     // A tab whose own subject cannot be read at all (no library, no store) keeps
     // the pack's pair rather than offering a write it cannot count — the same
     // honest fallback the state line above makes.
@@ -7667,25 +7589,6 @@ function _packOpenHtml() {
     var confirmTitle = tab === 'plan'
       ? _t('panel.hydrationNutrition.mealsConfirmTitle', 'Records your meal and water plan as ready.')
       : _t('panel.hydrationNutrition.gearFootSub', 'Marks your gear list ready and unlocks Start Trip.');
-    // The pack's sync switch, read from its owner (`htfp_pack_mode`) through the
-    // bridge — never a copy here. No readable mode, no chip: this strip states
-    // facts, and a chip that cannot say which mode the list is in would be a
-    // badge with no question behind it.
-    //
-    // MEALS TAB ONLY (user request: "only show it in the meal's tab context").
-    // The switch decides whether the PLAN writes this trip's rows into the
-    // checklist — that is a meals question, and on Shopping or Consumption it
-    // read as a control for the list being measured there. It also leads the
-    // footer there (user request: "the pack sync … should be the first one"),
-    // because it is the one thing that changes what the rest of the strip
-    // counts.
-    var modeChip = (tab === 'plan' && syncMode)
-      ? '<span class="hnp-gf-mode">'
-          + '<span class="hnp-plan-bar-label"><span class="hnp-plan-bar-ico" aria-hidden="true">🎒</span>'
-            + _esc(_t('panel.hydrationNutrition.packSyncLabel', 'Pack sync')) + '</span>'
-          + _packChipHtml(syncMode !== 'MANUAL', !!(syncBridge && typeof syncBridge.setPlanMode === 'function'))
-        + '</span>'
-      : '';
     // ── The strip is CONTEXT-AWARE: its state line measures the ACTIVE TAB ──
     // (user request: "shall the footer also be context aware? I think it
     // should"). One shape on all three tabs — icon, a sentence with the counts,
@@ -7736,36 +7639,31 @@ function _packOpenHtml() {
     // and the two buttons that remain are the tick pair they were confused
     // with.
     return '<footer class="hnp-gear-foot" aria-label="' + _esc(_t('panel.hydrationNutrition.gearFootLabel', 'Gear pack')) + '">'
-      + '<div class="hnp-gf-line hnp-gf-line--state">'
-        // FIRST in the footer on the Meals tab (user request), and absent on the
-        // other two: it is the control that decides whether this tab's plan
-        // writes the checklist, so it belongs to the tab it governs.
-        + modeChip
+      // ONE row (user request: "simplify the hnp-gear-foot in 1 row"): where the
+      // trip stands, the bar that measures it, the contextual bulk pair where a
+      // tab has one, the door into the checklist and the one close-out. The
+      // second line went with the pack's bulk pair.
+      + '<div class="hnp-gf-line hnp-gf-line--single">'
         + '<span class="hnp-gf-status"><span class="hnp-gf-ico" aria-hidden="true">' + stateIco + '</span>' + _esc(stateMain) + '</span>'
         + '<div class="hnp-gf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'
           + statePct + '" aria-label="' + _esc(stateMain) + '"><div class="hnp-gf-fill'
           + (tab === 'plan' && confirmed ? ' is-done' : (statePct > 0 ? '' : ' warn')) + '" style="width:' + statePct + '%"></div></div>'
-      + '</div>'
-      + '<div class="hnp-gf-line hnp-gf-line--acts">'
         // A ✓ for "all packed" and a ☐ for "all unpacked": the two glyphs the
         // rows themselves wear, so the bulk gesture is the drawn version of
         // ticking one box. WHICH two gestures those are is answered per tab in
         // `bulk` above: all packed on Meals, all bought on Shopping, all logged
         // on Log. Their badges are the only counts on this row — the
         // confirm deliberately carries none.
-        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--write"' + bulk.fwdAttr
-          + (bulk.locked
-              ? ' disabled aria-disabled="true" title="' + _esc(bulk.lockTitle) + '"'
-              : (bulk.fwdN > 0 ? ' title="' + _esc(bulk.fwdTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"')) + '>'
-          + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgCheck', '\u2713') + '</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.fwdLabel) + '</span>'
-          + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.fwdN + '</span></button>'
-        + '<button type="button" class="hnp-gf-btn hnp-gf-btn--reverse"' + bulk.backAttr
-          + (bulk.locked
-              ? ' disabled aria-disabled="true" title="' + _esc(bulk.lockTitle) + '"'
-              : (bulk.backN > 0 ? ' title="' + _esc(bulk.backTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"')) + '>'
-          + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.backLabel) + '</span>'
-          + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
-        + _packOpenHtml()
+        + (bulk
+          ? '<button type="button" class="hnp-gf-btn hnp-gf-btn--write"' + bulk.fwdAttr
+            + (bulk.fwdN > 0 ? ' title="' + _esc(bulk.fwdTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"') + '>'
+            + '<span class="hnp-gf-btn-ico" aria-hidden="true">' + _svgIcon('svgCheck', '\u2713') + '</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.fwdLabel) + '</span>'
+            + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.fwdN + '</span></button>'
+          + '<button type="button" class="hnp-gf-btn hnp-gf-btn--reverse"' + bulk.backAttr
+            + (bulk.backN > 0 ? ' title="' + _esc(bulk.backTitle) + '"' : ' disabled aria-disabled="true" title="' + _esc(bulk.empty) + '"') + '>'
+            + '<span class="hnp-gf-btn-ico" aria-hidden="true">\u2610</span><span class="hnp-gf-btn-lbl">' + _esc(bulk.backLabel) + '</span>'
+            + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
+          : '')
         + '<button type="button" class="hnp-gf-confirm' + (tabConfirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
           + (tabConfirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
       + '</div>'
@@ -7851,24 +7749,6 @@ function _packOpenHtml() {
     var b = _packBridge();
     if (!b || typeof b.hasRow !== 'function') return false;
     try { return b.hasRow(label) === true; } catch (_) { return false; }
-  }
-
-  /**
-   * The pack's AUTO/MANUAL switch, read from its owner (`htfp_pack_mode` via
-   * the bridge) — never a copy here. `planSyncState([])` returns the mode with
-   * an empty row list, so the read works before any row is derived.
-   */
-  function _packMode() {
-    var bridge = _packBridge();
-    if (!bridge) return '';
-    try {
-      if (typeof bridge.planSyncState === 'function') {
-        var sync = bridge.planSyncState([]);
-        if (sync && sync.mode) return String(sync.mode);
-      }
-      if (typeof bridge.planMode === 'function') return String(bridge.planMode() || '');
-    } catch (_) { /* no bridge → no mode */ }
-    return '';
   }
 
   /**
@@ -8029,44 +7909,39 @@ function _packOpenHtml() {
   }
 
   /**
-   * AUTO means the PLAN owns this trip's checklist, so the plan's rows arrive
-   * PACKED — on a new trip too (user report: "the elements packed were only
-   * added to the checklist but never packed … it should pack all the meals and
-   * nutrition automatically"). One pass does the whole subject:
+   * The planner's ONE automatic sync: every meal picked for this trip and every
+   * consumable row the plan derives is handed to the gear checklist, so the two
+   * lists cannot disagree (user request: "we always sync automatically with the
+   * gear pack (if available) … it is always in sync!").
    *
-   *   1. hand over the picks and the carried rows the checklist lacks, PACKED
-   *      (the same `addMealRow` write each row's button makes, with its tick);
-   *   2. run the pack's own bulk tick, because a row the pack's sync added on
-   *      its own landed UNPACKED — presence is not packing, and AUTO says both.
+   * Presence only. The rows land UNPACKED, because packing is the checklist's
+   * own gesture — the user's, made where the checklist is (user request: "the
+   * only action the user can do is PACK them or unpack them … and pack and
+   * unpack is done in the gear checklist") — and a row already on the list is
+   * never re-ticked or rewritten here.
    *
-   * MANUAL never reaches here: there the list is the user's, and nothing may
-   * tick it for them.
+   * There is no mode left to consult: the planner used to keep an AUTO/MANUAL
+   * switch (`htfp_pack_mode`) that this surface read and wrote, and the two
+   * lists drifted the moment the switch was MANUAL. The sync is unconditional
+   * now, which is why this reads as a pass rather than as a branch.
    */
-  function _autoPackNow(opts) {
-    var force = !!(opts && opts.force);
+  function _syncPackNow() {
     try {
-      // `force` is the chip flipping TO AUTO: the mode is written after these
-      // rows are handed over, so reading it here would answer MANUAL and skip
-      // the very pass the flip just promised.
-      if (!_packAvailable() || (!force && _packMode() !== 'AUTO')) return 0;
+      if (!_packAvailable()) return 0;
       var handed = 0;
-      try { handed += _packAllPickedMeals({ packed: true }); } catch (_) { /* no bridge */ }
-      try { handed += _packAllPendingRows({ packed: true }); } catch (_) { /* no bridge */ }
-      var seam = _gearSeam();
-      if (seam && typeof seam.packAll === 'function') {
-        try { seam.packAll(); } catch (_) { /* the pack owns the write */ }
-      }
+      try { handed += _packAllPickedMeals(); } catch (_) { /* no bridge */ }
+      try { handed += _packAllPendingRows(); } catch (_) { /* no bridge */ }
       return handed;
     } catch (_) { return 0; }
   }
 
-  // The trip the AUTO pass already ran for. `mount` is also `refresh`, so the
-  // pass must not re-run on every repaint of the same trip — only on a NEW one
-  // (user report: "when the user creates a new trip … it should pack all the
-  // meals and nutrition automatically"). A mode change calls `_autoPackNow`
-  // directly, which is the only other entry point it needs.
+  // The trip the sync already ran for. `mount` is also `refresh`, so the pass
+  // must not re-run on every repaint of the same trip — only on a NEW one (user
+  // report: "when the user creates a new trip … it should pack all the meals
+  // and nutrition automatically"). A write that changes the subject calls
+  // `_syncPackNow` directly, which is the only other entry point it needs.
   var _autoPackTrip = null;
-  function _autoPackOnce() {
+  function _syncPackOnce() {
     var key = '';
     try { key = String(_tripKey() || ''); } catch (_) { key = ''; }
     if (_autoPackTrip === key) return 0;
@@ -8087,7 +7962,7 @@ function _packOpenHtml() {
       } catch (_) { needs = false; }
     }
     if (!needs) return 0;
-    return _autoPackNow();
+    return _syncPackNow();
   }
 
   function _packAllPickedMeals(opts) {
@@ -8179,13 +8054,13 @@ function _packOpenHtml() {
   /**
    * Keep the pack's copy of a meal in step with the plan.
    *
-   * "Add to pack" writes the row's weight once, from servings × grams. Changing
-   * the servings afterwards used to leave the pack carrying the old number —
-   * the plan and the pack disagreed about the same meal, which is the one thing
-   * a pack exists to get right. A row already in the pack is re-weighed; a row
-   * that is NOT is added in AUTO only, because there the plan keeps the
-   * checklist in step (user: "AUTO should affect the meals rows as well")
-   * while MANUAL is the user's own list.
+   * The planner lists every meal it picks, so this weight write is the other
+   * half of that promise: "Add to pack" used to record the row's weight once,
+   * from servings × grams, and changing the servings afterwards left the pack
+   * carrying the old number — the plan and the pack disagreed about the same
+   * meal, which is the one thing a pack exists to get right. A row already on
+   * the list is re-weighed; a row that is not is added, since the sync is
+   * unconditional now (there is no MANUAL list for the planner to stay out of).
    */
   function _syncPackWeight(id) {
     try {
@@ -8200,15 +8075,12 @@ function _packOpenHtml() {
       // Zero servings means it left the plan, not that it weighs nothing: the
       // pack row stays as the user last packed it.
       if (servings <= 0) return;
-      var inPack = _packHasMeal(label);
-      if (!inPack && _packMode() !== 'AUTO') return;
       bridge.addMealRow({
         name: label,
         grams: Math.round(Number(meal.grams) * servings),
-        // A row AUTO creates arrives packed (the plan owns the list); a row that
-        // is already there is only re-weighed, so its tick — either way — stays
-        // the user's decision.
-        packed: !inPack && _packMode() === 'AUTO'
+        // Presence only: a row this sync creates arrives UNPACKED — ticking it
+        // is the checklist's gesture, not the plan's.
+        packed: false
       });
     } catch (_) { /* no pack bridge → nothing to coordinate */ }
   }
@@ -8802,11 +8674,10 @@ function _packOpenHtml() {
     // First paint of a trip that now exists adopts what was built without it,
     // before the body is measured (the same step `refresh` runs).
     _adoptMockTrip((fn) => fn());
-    // AUTO packs its own subject BEFORE the first paint: on a fresh trip the
-    // rows used to reach the checklist unpacked, so the strip read "0 of N"
-    // over a mode that claims the plan owns the ticks (user report). Once per
-    // trip — see `_autoPackOnce`.
-    _autoPackOnce();
+    // The plan's rows reach the checklist BEFORE the first paint: a fresh trip
+    // used to open with the planner's picks and the pack's rows disagreeing
+    // until the reader touched something. Once per trip — see `_syncPackOnce`.
+    _syncPackOnce();
     // Land on the meal this trip was last reading (per-trip, so switching trips
     // does not open some other trip's meal).
     if (!_selectedMealId) {
@@ -8962,7 +8833,7 @@ function _packOpenHtml() {
       var focused = (typeof document !== 'undefined' && document) ? document.activeElement : null;
       var focusKey = null;
       if (focused && slotEl.contains(focused) && focused.getAttribute) {
-        var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-pack', 'data-hnp-own'];
+        var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-own'];
         for (var i = 0; i < attrs.length; i++) {
           var v = focused.getAttribute(attrs[i]);
           if (v) { focusKey = '[' + attrs[i] + '="' + v.replace(/"/g, '\\"') + '"]'; break; }
@@ -9863,7 +9734,7 @@ function _packOpenHtml() {
         // so it is not out of sync, same if we click on reset").
         try {
           Object.keys(_chosenNow()).forEach(function (fillId) { _syncPackWeight(fillId); });
-          if (_packAvailable() && _packMode() === 'AUTO') _autoPackNow();
+          _syncPackNow();
         } catch (_) { /* no pack on this surface → nothing to sync */ }
         // Filling the day is the plan taking over the trip, so the amounts go
         // back to its recommendation too (user request: "Auto-fill … should
@@ -9995,14 +9866,14 @@ function _packOpenHtml() {
           var adjNext = Math.round(Math.round((adjStart + adjDir * adjStep) * 100) / 100 * adjScale) / adjScale;
           var adjMin = adjKey === 'tabs' ? 1 : (adjLitres ? 0.1 : 0.01);
           _packAdjust[adjKey] = Math.max(adjMin, adjNext);
-          // AUTO keeps the checklist in step, so a stepper press there has to
-          // reach the pack too: a figure that only repainted would be renamed
-          // back by the next reconcile, which is the stepper not working and
-          // saying it did (user request: "even pack sync AUTO allow the user to
-          // increase or decrease"). `syncPlanRows` reconciles by base, so the
-          // row the pack already carries is RENAMED at the chosen amount rather
-          // than joined by a second one — the same write MANUAL's Add makes.
-          if (_packMode() === 'AUTO') {
+          // The checklist is ALWAYS in step, so a stepper press has to reach the
+          // pack too: a figure that only repainted would be renamed back by the
+          // next reconcile, which is the stepper not working and saying it did
+          // (user request: "even pack sync AUTO allow the user to increase or
+          // decrease"). `syncPlanRows` reconciles by base, so the row the pack
+          // already carries is RENAMED at the chosen amount rather than joined
+          // by a second one.
+          if (_packAvailable()) {
             try {
               var adjBridge = _packBridge();
               var adjRows = _adjustedDerivedRows() || [];
@@ -10132,56 +10003,6 @@ function _packOpenHtml() {
         refresh();
         return;
       }
-      var gearPackAllBtn = target.closest ? target.closest('[data-hnp-gear-pack-all]') : null;
-      if (gearPackAllBtn) {
-        if (gearPackAllBtn.disabled) return;
-        // The MEALS go in first, through the same seam each row's 🎒 uses. This
-        // press is the drawn version of ticking every row, so a meal the planner
-        // picked that is not on the list yet has to reach it — packed — instead
-        // of being left out while the bulk write ticks the gear around it (user
-        // request: "same with this button"). It is the USER's press, not the
-        // plan's, so MANUAL does not hold it back: MANUAL governs the automatic
-        // sync, exactly as it does for the row's own button.
-        var gaMeals = 0;
-        var gaRows = 0;
-        if (_packBridge()) {
-          try { gaMeals = _packAllPickedMeals({ packed: true }); } catch (_) { gaMeals = 0; }
-          // The CARRIED rows go with the meals: the strip counted them in
-          // "Mark all N", so the press has to hand them over too — otherwise
-          // the promise (3) and the write (1) disagree in the other direction.
-          try { gaRows = _packAllPendingRows(); } catch (_) { gaRows = 0; }
-        }
-        var gaSeam = _gearSeam();
-        var gaRes = null;
-        if (gaSeam && typeof gaSeam.packAll === 'function') {
-          try { gaRes = gaSeam.packAll(); } catch (_) { gaRes = null; }
-        }
-        var gaCount = Math.max(0, Number(gaRes && gaRes.count) || 0) || (gaMeals + gaRows);
-        if (typeof window.globalShowToast === 'function') {
-          // The press reports what it CHANGED: a bulk write that announces
-          // nothing reads exactly like a dead button.
-          window.globalShowToast('🎒 ' + _t('panel.hydrationNutrition.gearPackAll', 'Pack All'),
-            gaCount
-              ? _t('panel.hydrationNutrition.gearPackAllToast', '{n} checklist item(s) packed.').replace('{n}', String(gaCount))
-              : _t('panel.hydrationNutrition.gearPackAllNone', 'No items in your checklist yet.'));
-        }
-        refresh();
-        return;
-      }
-      var gearUnpackAllBtn = target.closest ? target.closest('[data-hnp-gear-unpack-all]') : null;
-      if (gearUnpackAllBtn) {
-        if (gearUnpackAllBtn.disabled) return;
-        var guSeam = _gearSeam();
-        if (guSeam && typeof guSeam.unpackAll === 'function') {
-          try { guSeam.unpackAll(); } catch (_) { /* the pack owns the write */ }
-        }
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('🔄 ' + _t('panel.hydrationNutrition.gearUnpackAll', 'Unpack All'),
-            _t('panel.hydrationNutrition.gearUnpackToast', 'Pack cleared.'));
-        }
-        refresh();
-        return;
-      }
       var gearConfirmBtn = target.closest ? target.closest('[data-hnp-gear-confirm]') : null;
       if (gearConfirmBtn) {
         // The pack is OPTIONAL: an empty one confirms exactly like a full one,
@@ -10295,129 +10116,6 @@ function _packOpenHtml() {
         refresh();
         return;
       }
-      // The Gear Pack sync chip: flip AUTO ⇄ MANUAL through the pack's own
-      // seam. AUTO asks it to add the plan's derived rows, because that is what
-      // AUTO promises; MANUAL only records the choice. The rows handed over are
-      // the ADJUSTED ones, so a figure tuned in MANUAL is what AUTO adopts.
-      // AUTO also covers the MEALS section above — the chip governs the whole
-      // card — so switching it on packs every meal picked for this trip.
-      var modeBtn = target.closest('[data-hnp-pack-mode]');
-      if (modeBtn) {
-        var nextMode = modeBtn.getAttribute('data-hnp-pack-mode') === 'MANUAL' ? 'MANUAL' : 'AUTO';
-        var modeBridge = _packBridge();
-        var modeRows = _adjustedDerivedRows() || [];
-        var applied = null;
-        if (nextMode === 'AUTO') {
-          // AUTO means the PLAN owns this trip, so switching it on fills the
-          // trip as well as the checklist: the best meal for every meal time,
-          // then every picked meal and the derived consumable rows (water, the
-          // electrolyte tabs, the animals' water and food) into the pack.
-          var autoPlan = _planResult();
-          try {
-            withStore(function () { _autoFill(autoPlan && autoPlan.plan); });
-          } catch (_) { /* no plan yet → nothing to fill */ }
-          // AUTO packs what it hands over — the meals AND the carried rows —
-          // and ticks whatever the pack's own sync left unpacked.
-          try { _autoPackNow({ force: true }); } catch (_) { /* no bridge → nothing to pack */ }
-        }
-        var modePayload = modeRows.map(function (r) {
-          return {
-            name: r && r.name,
-            // `item` is the row's BASE label — the key the pack reconciles by.
-            item: r && r.item,
-            weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
-            category: r && r.category,
-            sub: r && r.sub,
-          };
-        });
-        if (modeBridge && typeof modeBridge.setPlanMode === 'function') {
-          applied = modeBridge.setPlanMode(nextMode, modePayload);
-        }
-        // …then the plan's own reconcile, which is what RENAMES an amount the
-        // user tuned in MANUAL ("Water Carry 2.8L" → 3.1L) instead of leaving
-        // the old one beside the new: `setPlanMode` only adds names the list
-        // lacks, so without this a flip to AUTO kept both amounts — the reader
-        // who had just set the figure they wanted then carried two water rows
-        // (user request: "if pack sync auto and I change the amount of water …
-        // I shouldn't need to manually click on add to pack").
-        if (nextMode === 'AUTO' && modeBridge && typeof modeBridge.syncPlanRows === 'function' && modePayload.length) {
-          try { modeBridge.syncPlanRows(modePayload); } catch (_) { /* the pack owns the write */ }
-        }
-        if (applied && typeof window.globalShowToast === 'function') {
-          window.globalShowToast(nextMode === 'AUTO'
-            ? _t('panel.hydrationNutrition.packModeAutoToast', 'Gear Pack sync is AUTO — the plan keeps your checklist in step.')
-            : _t('panel.hydrationNutrition.packModeManualToast', 'Gear Pack sync is MANUAL — you add the rows yourself.'), 'success');
-        }
-        refresh();
-        return;
-      }
-      // A consumable row's own pack control (Water Carry, Electrolyte Tabs,
-      // the animals' rows). Removing takes out that ONE row; adding asks the
-      // plan's reconcile for the whole derived set, so the amounts and names
-      // are the plan's own rather than a second hand-built row.
-      var packRowBtn = target.closest ? target.closest('[data-hnp-pack-row]') : null;
-      if (packRowBtn) {
-        if (packRowBtn.disabled) return;
-        var packRowName = packRowBtn.getAttribute('data-hnp-pack-row');
-        var rowBridge = _packBridge();
-        if (!rowBridge || !packRowName) return;
-        var rowWasPacked = _packHasMeal(packRowName);
-        var rowOk = false;
-        if (rowWasPacked) {
-          try { rowOk = !!rowBridge.removeMealRow(packRowName); } catch (_) { rowOk = false; }
-        } else if (typeof rowBridge.addMealRow === 'function') {
-          // ONE row. The press names a row, so it may only write that row —
-          // `syncPlanRows` reconciles the WHOLE derived set, which is how a tap
-          // on the first row's 🎒 landed every row beside it on the checklist
-          // (user report: "I clicked on the first row´s add to pack but it adds
-          // all the rest instead"). `addMealRow` is the pack's single-row
-          // write: it names the plan as the row's author (so the checklist keeps
-          // it read-only) and lands it unpacked, like the meal rows above.
-          var rowNow = null;
-          var rowList = _adjustedDerivedRows() || [];
-          for (var ri = 0; ri < rowList.length; ri++) {
-            if (rowList[ri] && String(rowList[ri].name || '') === packRowName) { rowNow = rowList[ri]; break; }
-          }
-          try {
-            rowOk = !!rowBridge.addMealRow({
-              name: packRowName,
-              grams: rowNow ? Number(rowNow.weight != null ? rowNow.weight : rowNow.wt) || 0 : 0,
-              category: rowNow && rowNow.category,
-              sub: rowNow && rowNow.sub
-            });
-          } catch (_) { rowOk = false; }
-        }
-        if (rowOk && typeof window.globalShowToast === 'function') {
-          window.globalShowToast('✓ ' + _t(rowWasPacked
-            ? 'panel.hydrationNutrition.unpackToast'
-            : 'panel.hydrationNutrition.packToast', rowWasPacked
-            ? 'Removed from your gear checklist'
-            : 'Added to your gear checklist'), 'success');
-        }
-        refresh();
-        return;
-      }
-      var packBtn = target.closest('[data-hnp-pack]');
-      if (packBtn) {
-        var packId = packBtn.getAttribute('data-hnp-pack');
-        var meal = _mealById(packId);
-        var packStore = _meals();
-        var count = packStore ? Number(packStore.getSelection(tripKey)[packId] || 1) : 1;
-        // The ROW's own presence decides the direction, not the button's
-        // captured state: a repaint could have happened behind the tap.
-        var wasPacked = meal ? _packHasMeal(_mealName(meal)) : false;
-        if (meal && wasPacked) {
-          if (_removeFromPack(meal) && typeof window.globalShowToast === 'function') {
-            window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.unpackToast', 'Removed from your gear checklist'), 'success');
-          }
-        } else if (meal && _addToPack(meal, count, { packed: true })) {
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.packToast', 'Added to your gear checklist'), 'success');
-          }
-        }
-        refresh();
-        return;
-      }
       // ONE control for "I have this": the pantry. There is no separate bought
       // state to tick against, so the row toggle and the Put back pill are the
       // same write in two directions.
@@ -10511,16 +10209,12 @@ function _packOpenHtml() {
             });
           }
           withStore(function () { clearStore.clearTrip(tripKey); });
-          // A cleared trip is a MANUAL one (user request): the plan no longer
-          // owns a list that does not exist, and the next pick is the user's
-          // decision rather than something AUTO re-packs behind them. The
-          // amounts go back to the engine's recommendation with it, so the
-          // first row the user reads is the plan's answer, not their old tweak.
+          // The amounts go back to the engine's recommendation with the picks, so
+          // the first row the user reads after a reset is the plan's answer
+          // rather than their old tweak. There is no sync mode to stand down any
+          // more: the planner's rows are simply not there to sync.
           _packAdjust = { water: null, food: null, tabs: null, petWater: null, petFood: null };
           var clearBridge = _packBridge();
-          if (clearBridge && typeof clearBridge.setPlanMode === 'function') {
-            try { clearBridge.setPlanMode('MANUAL', []); } catch (_) { /* no pack → nothing to persist */ }
-          }
           // …and every row this card put on the checklist leaves with the trip
           // (user request: the reset covers the whole card — the meals AND what
           // the pack carried for them, which nothing else ever removed).
