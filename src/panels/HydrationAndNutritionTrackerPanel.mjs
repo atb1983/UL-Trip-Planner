@@ -124,7 +124,36 @@
   // list's): how the log is grouped and laid out. Neither writes a trip, a pick
   // or a day — they only decide what the card draws.
   var _logGroupBy = 'category';
-  var _logView = 'list';
+  // ── The List/Grid layout: ONE choice, three tabs, persisted ──────────────
+  // Meals, Log and Shop are the same kind of surface — a list of rows — so the
+  // layout is one setting rather than three (user request: "make this available
+  // for the Meals, Logs, and Shop … it should be persisted and it applies to the
+  // 3 tabs"). `td_hnp_view_mode` is this panel's own key: it holds a view
+  // choice, never a trip, a pick or a shelf, so reading it back cannot resurrect
+  // stale data from an older build.
+  var _VIEW_KEY = 'td_hnp_view_mode';
+  var _viewMode = _readViewMode();
+
+  function _readViewMode() {
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      return (ls && ls.getItem(_VIEW_KEY) === 'grid') ? 'grid' : 'list';
+    } catch (_) { return 'list'; }
+  }
+
+  /** Write the choice for all three tabs at once. Storage may be unavailable
+   *  (private mode, a sandboxed frame), so the session keeps the choice even
+   *  when the write fails — the press still worked, it just does not survive a
+   *  reload. */
+  function _writeViewMode(mode) {
+    var next = mode === 'grid' ? 'grid' : 'list';
+    _viewMode = next;
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      if (ls) ls.setItem(_VIEW_KEY, next);
+    } catch (_) { /* the session keeps it */ }
+    return next;
+  }
   // Which tab is showing (session only, like the library toolbar): the panel is
   // two jobs — plan and shop — and the last one read is the one to reopen on.
   var _activeTab = 'plan';
@@ -158,9 +187,10 @@
   // How those rows are ordered: by the aisle you walk, or by the meal that
   // asked for the item. A reading choice — it never changes what is stored.
   var _shopGroupBy = 'aisle';   // aisle | meal
-  // Rows or tiles. Tiles are the same rows laid out as a grid — one markup
-  // path, so a tile can never behave differently from its row.
-  var _shopMode = 'list';   // list | grid
+  // Rows or tiles is `_viewMode` (top of the module): tiles are the same rows
+  // laid out as a grid — one markup path, so a tile can never behave
+  // differently from its row, and one choice, so the three tabs cannot disagree
+  // about it.
   // ── No-trip SIMULATOR: a PROJECTION of the shared scenario ──────────────
   // Without a created trip the panel used to be a dead end: targets dashed out
   // and only the library to manage. The simulator gives it a live plan from
@@ -2658,6 +2688,27 @@
   }
 
   /**
+   * The List / Grid pair — ONE builder for the three menus (Meals in the plan
+   * hero's ⋯, Log in the log's ⋯, Shop in the list's ⋯).
+   *
+   * The three read and write the same `_viewMode`, so choosing tiles on one tab
+   * lays the other two out as tiles too (user request: "it applies to the 3
+   * tabs"). One builder is what keeps the three copies of the pair from
+   * disagreeing about which choice is checked.
+   */
+  function _viewRadiosHtml() {
+    var grid = _viewMode === 'grid';
+    var radio = function (value, ico, label, checked) {
+      return '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
+        ' aria-checked="' + (checked ? 'true' : 'false') + '" data-hnp-view="' + value + '">' +
+        '<span class="hnp-menu-ico" aria-hidden="true">' + ico + '</span>' + _esc(label) +
+      '</button>';
+    };
+    return radio('list', '\u2630', _t('panel.hydrationNutrition.shopViewList', 'List'), !grid)
+      + radio('grid', '\u25A6', _t('panel.hydrationNutrition.shopViewGrid', 'Grid'), grid);
+  }
+
+  /**
    * The hero banner — the SAME shape as the Gear Closet's `.gc-hero`
    * (icon tile + Sora title + stat pills on the shared
    * `.panel-hero-tinted` tint contract), so the two panels open alike.
@@ -2809,7 +2860,6 @@
    */
   function _shopMenuHtml(buyCount, ownedCount) {
     var grouped = _shopGroupBy === 'meal' ? 'meal' : 'aisle';
-    var grid = _shopMode === 'grid';
     var item = function (role, attr, ico, label, checked) {
       return '<button type="button" class="hnp-menu-item" role="menuitem' + (role || '') + '"' +
         (checked == null ? '' : ' aria-checked="' + (checked ? 'true' : 'false') + '"') +
@@ -2834,8 +2884,7 @@
           radio('data-hnp-shop-groupby', 'meal', '🍽️', _t('panel.hydrationNutrition.shopGroupMeals', 'By meal'), grouped === 'meal') +
           '<div class="hnp-menu-sep" role="separator"></div>' +
           '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
-          radio('data-hnp-shop-layout', 'list', '\u2630', _t('panel.hydrationNutrition.shopViewList', 'List'), !grid) +
-          radio('data-hnp-shop-layout', 'grid', '\u25A6', _t('panel.hydrationNutrition.shopViewGrid', 'Grid'), grid) +
+          _viewRadiosHtml() +
           '<div class="hnp-menu-sep" role="separator"></div>' +
           item('', 'data-hnp-copy-list', '📋', _t('panel.hydrationNutrition.copyList', 'Copy list')) +
           // The list's OWN doors — the plan hero's menu carries no second copy
@@ -2871,7 +2920,6 @@
    */
   function _logMenuHtml() {
     var grouped = _logGroupBy === 'day' ? 'day' : 'category';
-    var grid = _logView === 'grid';
     var radio = function (attr, value, ico, label, checked) {
       return '<button type="button" class="hnp-menu-item" role="menuitemradio"' +
         ' aria-checked="' + (checked ? 'true' : 'false') + '" ' + attr + '="' + value + '">' +
@@ -2894,8 +2942,7 @@
           radio('data-hnp-log-groupby', 'day', '📅', _t('panel.hydrationNutrition.logGroupDays', 'Trip days'), grouped === 'day') +
           '<div class="hnp-menu-sep" role="separator"></div>' +
           '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
-          radio('data-hnp-log-layout', 'list', '\u2630', _t('panel.hydrationNutrition.logViewList', 'List'), !grid) +
-          radio('data-hnp-log-layout', 'grid', '\u25A6', _t('panel.hydrationNutrition.logViewGrid', 'Grid'), grid) +
+          _viewRadiosHtml() +
           '<div class="hnp-menu-sep" role="separator"></div>' +
           item('data-hnp-log-copy', '📋', _t('panel.hydrationNutrition.logCopy', 'Copy log')) +
           item('data-hnp-log-reset', '\u21BA', _t('panel.hydrationNutrition.logClear', 'Clear this day')) +
@@ -3345,7 +3392,7 @@
       '<div class="hnp-consume-track">' +
         '<span class="hnp-consume-track-fill" style="width:' + pct + '%"></span>' +
       '</div>' +
-      '<ul class="hnp-consumption-list' + (_logView === 'grid' ? ' hnp-consumption-list--grid' : '') + '">' +
+      '<ul class="hnp-consumption-list' + (_viewMode === 'grid' ? ' hnp-consumption-list--grid' : '') + '">' +
         _consumeRowsHtml(cat, items, state) + '</ul>' +
       '</section>';
   }
@@ -3786,7 +3833,13 @@
       '<button type="button" class="hnp-btn hnp-btn--quiet hnp-more-toggle" data-hnp-more-toggle="1"' +
         ' aria-haspopup="true" aria-expanded="false" aria-label="' + _esc(label) + '"' +
         ' title="' + _esc(label) + '">⋯</button>' +
-      '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>';
+      '<div class="hnp-more-list" data-hnp-more-list="1" role="menu" hidden>' +
+      // The MEALS tab's own View pair: the plan's lists are the same kind of
+      // surface the log and the shopping list are, and this menu is the plan's
+      // one ⋯ — so the layout choice lives here too, on the shared state.
+      '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
+      _viewRadiosHtml() +
+      '<div class="hnp-menu-sep" role="separator"></div>';
     if (hiddenCount) {
       h += item('data-hnp-restore-hidden="1"', '↺',
         _t('panel.hydrationNutrition.heroResetHidden', 'Reset hidden recommendations ({n})')
@@ -4758,7 +4811,7 @@
                   : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')))));
         h += '<div class="hnp-empty">' + _esc(emptyCopy) + '</div>';
       } else {
-        h += '<div class="hnp-ideas">';
+        h += '<div class="hnp-ideas' + (_viewMode === 'grid' ? ' hnp-ideas--grid' : '') + '">';
         for (var j = 0; j < ideas.length; j++) {
           var idea = ideas[j];
           var meal = idea.meal;
@@ -6193,7 +6246,7 @@ function _packOpenHtml() {
       else buy.push(items[i]);
     }
     var grouped = _shopGroupBy === 'meal' ? 'meal' : 'aisle';
-    var grid = _shopMode === 'grid';
+    var grid = _viewMode === 'grid';
     // ONE state for "I have this": the shelf. A bought item IS owned, so the
     // list is simply the items not on it — there is no separate check mark that
     // could disagree with the shelf. The two views below are one filter over it.
@@ -9084,11 +9137,16 @@ function _packOpenHtml() {
         if (nextLogGroup !== _logGroupBy) { _logGroupBy = nextLogGroup; refresh(); }
         return;
       }
-      var logLayoutBtn = target.closest('[data-hnp-log-layout]');
-      if (logLayoutBtn) {
-        var nextLogLayout = logLayoutBtn.getAttribute('data-hnp-log-layout') === 'grid' ? 'grid' : 'list';
+      // The List / Grid choice — ONE handler for the three menus (Meals, Log,
+      // Shop), because it is ONE setting: a press on any tab lays all three out
+      // that way and persists the choice (user request: "it applies to the 3
+      // tabs"). Writing through `_writeViewMode` is what makes the choice
+      // survive the panel closing.
+      var viewBtn = target.closest('[data-hnp-view]');
+      if (viewBtn) {
+        var nextView = viewBtn.getAttribute('data-hnp-view') === 'grid' ? 'grid' : 'list';
         _closeMoreMenus();
-        if (nextLogLayout !== _logView) { _logView = nextLogLayout; refresh(); }
+        if (nextView !== _viewMode) { _writeViewMode(nextView); refresh(); }
         return;
       }
       if (target.closest('[data-hnp-log-copy]')) {
@@ -9143,13 +9201,8 @@ function _packOpenHtml() {
         if (nextGrouping !== _shopGroupBy) { _shopGroupBy = nextGrouping; refresh(); }
         return;
       }
-      var shopLayoutBtn = target.closest('[data-hnp-shop-layout]');
-      if (shopLayoutBtn) {
-        var nextLayout = shopLayoutBtn.getAttribute('data-hnp-shop-layout') === 'grid' ? 'grid' : 'list';
-        _closeMoreMenus();
-        if (nextLayout !== _shopMode) { _shopMode = nextLayout; refresh(); }
-        return;
-      }
+      // (The shopping menu's View pair is the SAME press the one handler above
+      // reads: all three menus emit `data-hnp-view`.)
       if (target.closest('[data-hnp-shop-import]')) {
         _closeMoreMenus();
         var shopFile = slotEl.querySelector('[data-hnp-shop-file]');

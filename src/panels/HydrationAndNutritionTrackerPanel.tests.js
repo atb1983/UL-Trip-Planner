@@ -2979,8 +2979,13 @@ tester.group('copy, export, import and the view controls live behind the hero\u2
   t.assert(menu.indexOf('data-hnp-shop-import') === -1, 'the menu no longer carries the import action');
   t.assert(/aria-checked="true" data-hnp-shop-groupby="aisle"/.test(menu), 'Aisles is the checked order');
   t.assert(/aria-checked="false" data-hnp-shop-groupby="meal"/.test(menu), 'By meal is one choice away');
-  t.assert(/aria-checked="true" data-hnp-shop-layout="list"/.test(menu), 'rows are the checked layout');
-  t.assert(/aria-checked="false" data-hnp-shop-layout="grid"/.test(menu), 'and tiles are the alternative');
+  t.assert(/aria-checked="true" data-hnp-view="list"/.test(menu), 'rows are the checked layout');
+  t.assert(/aria-checked="false" data-hnp-view="grid"/.test(menu), 'and tiles are the alternative');
+  // ONE choice, three menus: the Meal plan's hero ⋯ and the Log's ⋯ carry the
+  // same pair on the same state, so the checked answer is the same in all
+  // three (user request: "it applies to the 3 tabs").
+  t.assert((api.getContent().match(/aria-checked="true" data-hnp-view="list"/g) || []).length === 3,
+    'the Meals, Log and Shop menus all state the same checked layout');
   t.assert(menu.indexOf('data-hnp-buy-all="1"') === -1, 'mark-all is no longer in the list menu either');
   t.assert(menu.indexOf('data-hnp-reset-shop="1"') !== -1, 'start-over is there while something is owned');
   t.assert(menu.indexOf('role="menuitem"') !== -1, 'the actions are menu items, not a second toolbar');
@@ -3016,7 +3021,7 @@ tester.group('the list groups by meal, and lays out as tiles', (t) => {
   t.assert(byMeal.indexOf('hnp-shop-group-name">Trail bar<') !== -1, 'and the second meal gets its own');
   t.assert(byMeal.indexOf('hnp-shop-group-name">Dry goods<') === -1, 'the aisle headings step aside');
 
-  clickAttr(slot, '[data-hnp-shop-layout]', 'data-hnp-shop-layout', 'grid');
+  clickAttr(slot, '[data-hnp-view]', 'data-hnp-view', 'grid');
   const tiles = shopCardOf(api);
   t.assert(/class="hnp-shop-grid"/.test(tiles) && /class="hnp-shop-tile/.test(tiles),
     'Grid lays the same items out as tiles');
