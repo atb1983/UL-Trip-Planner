@@ -4295,6 +4295,7 @@ async function runTests() {
       'Pack All persists the owned rows and the "not in closet" rows alike ('
         + Object.keys(packed).length + ' of ' + (ownedRows + missingRows) + ')');
 
+
     // The half that was silently missing: a name the user does not own must be
     // remembered as a GHOST, or the next render has no source for the row.
     t.assert(Object.keys(ghosts).length > 0,
@@ -14438,6 +14439,40 @@ await tester.group('quick-add adds to the checklist WITHOUT packing, then scroll
       'the \uFF0B Add search-result path scrolls to and highlights its row as well');
   });
 
+await tester.group('a plan row is never offered as a closet gap', (t) => {
+    // User request: "hidratatio & nutrition rows shouldn't show or be part of the
+    // ghosts items". A placeholder the PLAN wrote is not something the reader
+    // forgot to add — the plan authored it, and "+ Add to Closet" would ask them
+    // to own a row whose amount the planner computes. AUTHORSHIP is asked from
+    // the pack's own row list, so an entry written before the `src` marker
+    // existed is covered too.
+    const sb = buildSandbox({ gear: [] });
+    sb.sandbox.window.localStorage.setItem('td_gear_plan_rows', JSON.stringify(['trail mix & jerky']));
+    sb.sandbox.window.localStorage.setItem('td_gear_checklist', JSON.stringify({ 'Trail mix & jerky': true }));
+    sb.sandbox.window.localStorage.setItem('td_gear_packed_missing',
+      JSON.stringify({ 'Trail mix & jerky': { cat: 'Cook & Hydration', sub: 'Food', wt: 280 } }));
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const packed = { 'Trail mix & jerky': true };
+    const advisory = sb.sandbox._buildBackpackAdvisory([], packed);
+    t.assert(advisory.indexOf('gw-ghost-warn') === -1,
+      'a plan-authored placeholder raises no NOT-IN-CLOSET warning (got ' + advisory.slice(0, 200) + ')');
+    t.assert(sb.sandbox._gpGhostDetailsSnapshot().length === 0,
+      'and it is not one of the ghost items the View-all modal lists');
+    // …while a hand-packed placeholder beside it still is: the rule is
+    // authorship, not "no ghosts at all".
+    sb.sandbox.window.localStorage.setItem('td_gear_packed_missing', JSON.stringify({
+      'Trail mix & jerky': { cat: 'Cook & Hydration', sub: 'Food', wt: 280 },
+      'Mystery Item': { cat: 'Essentials', wt: 90 },
+    }));
+    const packedBoth = { 'Trail mix & jerky': true, 'Mystery Item': true };
+    const advisory2 = sb.sandbox._buildBackpackAdvisory([], packedBoth);
+    t.assert(advisory2.indexOf('gw-ghost-warn') !== -1,
+      'a row the user packed by hand still warns (got ' + advisory2.slice(0, 200) + ')');
+    const listed = sb.sandbox._gpGhostDetailsSnapshot().map((g) => g.name);
+    t.assert(listed.indexOf('Mystery Item') !== -1 && listed.indexOf('Trail mix & jerky') === -1,
+      'and only that row is listed (got ' + JSON.stringify(listed) + ')');
+  });
+
 await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all modal (moved from the Weight card)', (t) => {
     // The warning is advice about the PACK, so it lives in the pack's own
     // advisory card now (Edit Pack modal) instead of inside the Weight card,
@@ -15305,6 +15340,33 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(row.indexOf('15 g') !== -1,
       'and its grams follow the stored name (3 tabs = 15 g, the planner\u2019s own arithmetic) — got '
         + row.slice(0, 300));
+  });
+
+  // PACK ALL TICKS WHAT IT PACKED (user report: "Pack all seems to work but
+  // doesn't mark the checkboxes as green"). The bulk write marks the checklist
+  // and registers a placeholder for every row it packed that is not in the
+  // closet — a ghost MEANS packed — so the repaint must show every one of those
+  // rows ticked, not only the ones the checklist spelled out.
+  await tester.group('Pack All leaves every row on the list ticked', (t) => {
+    const sb = buildSandbox({
+      gear: [{ name: 'Tent', category: 'Shelter', weight: 900 }],
+      storage: { 'td_shell_designer_draft': '{"origin":"Sierra"}' },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const before = [...String(slot._innerHTML).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
+    t.assert(before.length > 1,
+      'precondition: the list has rows to pack (' + before.length + ')');
+    const res = sb.sandbox.window.gearPackChecklistProgress.packAll();
+    t.assert(res && res.changed, 'precondition: Pack All wrote the checklist');
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const after = String(slot._innerHTML);
+    const rows = [...after.matchAll(/<div class="gp-item([^"]*)" data-gp-item="([^"]+)"/g)];
+    const unticked = rows.filter((m) => m[1].indexOf('gp-checked') === -1).map((m) => m[2]);
+    t.assert(rows.length > 0, 'precondition: the repaint drew rows');
+    t.assert(unticked.length === 0,
+      'every row on the list reads ticked after Pack All (off: ' + JSON.stringify(unticked.slice(0, 6)) + ')');
   });
 
   // PACKING IS THE USER'S ON EVERY ROW (user request: "remove the … AUTO sync
