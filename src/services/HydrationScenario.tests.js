@@ -419,6 +419,44 @@ function assert(condition, message) {
     'a one-leg trip puts all water on that leg');
   assert(shortTrip.resupply.waterCarryCapacityL === 3,
     'default water carry capacity is 3L');
+
+  // ── WHAT THE PLAN CARRIES, not only what the body needs ────────────────
+  // The legs used to measure the BODY's requirement alone, so stepping the
+  // Water Carry row up changed a pack row and left resupply silent — "I added
+  // too much water" produced no advice at all (user report). `carriedWaterL` is
+  // the load, so a plan carrying more than one leg's cap is exactly the case
+  // resupply exists to flag.
+  const carriedTrip = sandbox.calculateScenario({
+    duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild',
+    userWeight: 68, resupplyDays: 1, carriedWaterL: 8
+  });
+  assert(carriedTrip.waterPerDay === 8,
+    'the per-day need is the LOAD when the plan carries more than the body needs (got '
+      + carriedTrip.waterPerDay + ')');
+  assert(carriedTrip.resupply.waterToCarryL === 8,
+    'the resupply plan states the load it measured (got ' + carriedTrip.resupply.waterToCarryL + ')');
+  assert(carriedTrip.resupply.totalResupplyPoints === 1,
+    'carrying 8 L against the 3 L cap needs a resupply point (got '
+      + carriedTrip.resupply.totalResupplyPoints + ')');
+  assert(carriedTrip.resupply.legsNeedingResupply[0].waterShortfallL === 5,
+    'and the shortfall is the amount over the cap (8 − 3 = 5, got '
+      + carriedTrip.resupply.legsNeedingResupply[0].waterShortfallL + ')');
+  const uncarriedTrip = sandbox.calculateScenario({
+    duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild',
+    userWeight: 68, resupplyDays: 1
+  });
+  assert(uncarriedTrip.resupply.totalResupplyPoints === 0,
+    'without a stated load the same trip still fits — the flag is evidence, not a default');
+  assert(uncarriedTrip.resupply.waterToCarryL === uncarriedTrip.totalWater,
+    'and an unstated load is the trip\u2019s own requirement');
+  // A SMALLER stated load never lowers the need: the trip still needs what it
+  // needs, and a bag under that is the coverage question, not a resupply one.
+  const underCarried = sandbox.calculateScenario({
+    duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild',
+    userWeight: 68, resupplyDays: 1, carriedWaterL: 0.5
+  });
+  assert(underCarried.resupply.waterToCarryL === underCarried.totalWater,
+    'a load under the requirement does not shrink the need it is measured against');
   // The ENGINE's whole leg split, for the carry bars: every leg states its need
   // and whether it crossed a cap, so a surface can draw "heaviest leg vs cap"
   // without re-deriving the boundary rule.

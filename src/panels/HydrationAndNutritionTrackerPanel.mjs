@@ -1224,6 +1224,32 @@
    * bridge is not loaded yet — the panel then states that it has no targets
    * rather than showing zeros as if they were measurements.
    */
+  /**
+   * The scenario plus the water this plan actually CARRIES.
+   *
+   * `calculateScenario` derives the trip's water REQUIREMENT from the body, so a
+   * user stepping the Water Carry row up was changing a pack row and nothing
+   * else — the resupply legs kept measuring the body's need against the 3 L cap
+   * and stayed quiet while the bag held 8 L (user report: "if I add too much
+   * water, I don't see anything related to resupply"). The stepper value IS the
+   * load, so it is handed to the engine, which raises the per-leg need to it and
+   * flags the legs that cannot be carried. Read from `_packAdjust` only (the
+   * user's own hand): the derived rows are computed FROM a scenario, and asking
+   * them here would be the loop this avoids.
+   */
+  function _withCarriedWater(scenario) {
+    try {
+      var litres = Number(_packAdjust && _packAdjust.water);
+      if (!(litres > 0) || !scenario || typeof scenario !== 'object') return scenario;
+      var out = {};
+      for (var k in scenario) {
+        if (Object.prototype.hasOwnProperty.call(scenario, k)) out[k] = scenario[k];
+      }
+      out.carriedWaterL = litres;
+      return out;
+    } catch (_) { return scenario; }
+  }
+
   function _scenario() {
     try {
       var calc = _scenarioBridge();
@@ -1231,7 +1257,7 @@
       var scenario = (typeof calc.readTripDraftScenario === 'function')
         ? calc.readTripDraftScenario()
         : calc.normalizeScenario({});
-      return calc.calculate(scenario);
+      return calc.calculate(_withCarriedWater(scenario));
     } catch (_) { return null; }
   }
 
@@ -1251,7 +1277,7 @@
     try {
       var api = _simApi();
       if (!api) return null;
-      return api.calculate(api.dashboardScenario(_draft()));
+      return api.calculate(_withCarriedWater(api.dashboardScenario(_draft())));
     } catch (_) { return null; }
   }
 
@@ -5816,7 +5842,7 @@
       // this is the one scenario the rest of the card was already claiming.
       if (_hasTrip()) {
         if (typeof hsc.readTripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
-        result = hsc.calculate(hsc.readTripDraftScenario());
+        result = hsc.calculate(_withCarriedWater(hsc.readTripDraftScenario()));
       } else {
         result = _simScenario();
       }
