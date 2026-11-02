@@ -457,8 +457,11 @@ async function runTests() {
     api.gearPackChecklistMutation('add', {
       name: 'Trail mix & jerky', unpacked: true, src: 'plan', weight: 140, servings: 1,
     });
-    t.assert(api.gearPackPlanRowQty('Trail mix & jerky') === 0,
-      'back to one serving drops the count (got ' + api.gearPackPlanRowQty('Trail mix & jerky') + ')');
+    t.assert(api.gearPackPlanRowQty('Trail mix & jerky') === 1,
+      'back to one serving states no recorded count — a plan row IS one serving (got '
+        + api.gearPackPlanRowQty('Trail mix & jerky') + ')');
+    t.assert(api.gearPackPlanRowQty('Rain Shell') === 0,
+      'a row no plan wrote states no amount at all');
 
     api.gearPackChecklistMutation('add', {
       name: 'Trail mix & jerky', unpacked: true, src: 'plan', weight: 420, servings: 3,
@@ -472,7 +475,7 @@ async function runTests() {
 
     api.gearPackChecklistMutation('remove', { name: 'Trail mix' });
     t.assert(api.gearPackPlanRowQty('Trail mix') === 0,
-      'and removing the row forgets it');
+      'and removing the row forgets it (no longer a plan row, so no amount)');
   });
 
   // ── Estimation is the ENGINE's job, and this module holds no table ────

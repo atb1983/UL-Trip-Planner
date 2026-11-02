@@ -5927,6 +5927,25 @@ function _gpRunPackAll(names, opts) {
       // Simple mode (data-gp-worn-simple — unowned recommendation rows):
       // toggles Worn ↔ Carry only, since there is no real closet item to
       // carry a consumable weightType.
+      // A plan MEAL's servings stepper: the pack does not own the amount (the
+      // planner does), so the press is ANNOUNCED, not written here — see the
+      // panel's `td:plan-servings-step` handler. The row keeps its name, so the
+      // event names it.
+      var planStepBtn = e.target.closest('[data-gp-plan-inc], [data-gp-plan-dec]');
+      if (planStepBtn) {
+        e.stopPropagation();
+        var planStepName = planStepBtn.getAttribute('data-gp-plan-inc') || planStepBtn.getAttribute('data-gp-plan-dec') || '';
+        var planStepDelta = planStepBtn.hasAttribute('data-gp-plan-inc') ? 1 : -1;
+        if (planStepName) {
+          try {
+            window.dispatchEvent(new CustomEvent('td:plan-servings-step', {
+              detail: { name: planStepName, delta: planStepDelta }
+            }));
+          } catch (_) { /* no CustomEvent (older harness) — nothing to announce */ }
+        }
+        return;
+      }
+
       var wornBtn = e.target.closest('[data-gp-worn]');
       if (wornBtn) {
         e.stopPropagation();
@@ -8234,6 +8253,14 @@ function _gpRunPackAll(names, opts) {
       // The COUNT a plan row stands for (× 2, × 3): a quiet mono chip, because it
       // qualifies the name rather than being a status of its own. Tabular figures
       // so a changing count never shifts the name. '.gp-qty { display:inline-flex; align-items:center; margin-left:4px; padding:0 5px; border-radius:6px; background:rgba(148,163,184,0.16); color:var(--text-secondary,#94a3b8); font:800 10px/1.7 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.2px; vertical-align:middle; } ' +
+      // The stepper around it (plan MEALS only — the pack does not own the
+      // amount, the planner does). Two 24px buttons with invisible 44px targets
+      // (AGENTS.md §5.2), so the chip stays quiet while the control is reachable.
+      '.gp-qty-step { display:inline-flex; align-items:center; gap:2px; margin-left:2px; vertical-align:middle; } ' +
+      '.gp-qty-btn { position:relative; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; margin:0; padding:0; border-radius:6px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05); color:var(--text-secondary,#94a3b8); font:800 13px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
+      '.gp-qty-btn::after { content:\'\'; position:absolute; inset:-10px -6px; border-radius:8px; } ' +
+      '.gp-qty-btn:hover { border-color:rgba(56,189,248,.45); background:rgba(56,189,248,.12); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-qty-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // …and the tick it cannot take back: the same green, cursor and hover gone,
       // so the row reads as a state rather than as an unused checkbox.
       '.gp-cb.gp-cb--synced { cursor:default; border-color:rgba(52,211,153,0.55); background:rgba(52,211,153,0.14); color:#6ee7b7; } ' +

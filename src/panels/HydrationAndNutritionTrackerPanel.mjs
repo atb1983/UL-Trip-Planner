@@ -8749,8 +8749,61 @@ function _packOpenHtml() {
 
   // ═══ Mount / unmount ═════════════════════════════════════════════════════
 
+  // ── Servings, changed from the GEAR CHECKLIST ──────────────────────────────
+  //
+  // The pack draws the row; the planner owns its amount. The row's stepper
+  // announces a press (`td:plan-servings-step`, dispatched by the pack) and this
+  // panel answers it: it resolves the meal by the row's NAME (the one string the
+  // two lists share), moves the pick's serving count, and lets the existing
+  // weight sync restate the row's grams and its × n. One writer for the amount —
+  // the same store the card's own −/+ presses.
+  var _planStepListener = null;
+
+  function _planServingsStep(rowName, delta) {
+    var label = String(rowName || '');
+    var step = Number(delta) || 0;
+    if (!label || !step) return false;
+    var M = _meals();
+    if (!M || typeof M.setSelectionCount !== 'function') return false;
+    // The checklist only carries rows this plan PUT there, so the picks are the
+    // whole search space — no library walk, and no id from outside the trip.
+    var sel = _chosenNow();
+    var id = null;
+    Object.keys(sel || {}).forEach(function (mid) {
+      if (id) return;
+      var meal = _mealById(mid);
+      if (meal && _mealName(meal) === label) id = mid;
+    });
+    if (!id) return false;
+    var cur = Math.max(0, Math.round(Number(sel[id]) || 0));
+    var next = Math.max(0, cur + step);
+    if (next === cur) return false;
+    try { M.setSelectionCount(_tripKey(), id, next); } catch (_) { return false; }
+    // Zero servings means the meal left the plan: its row goes with it, or the
+    // checklist would keep a row the planner no longer asks for.
+    if (next > 0) {
+      _syncPackWeight(id);
+    } else {
+      var gone = _mealById(id);
+      if (gone) _removeFromPack(gone, { silent: true });
+    }
+    return true;
+  }
+
   function mount(slotEl, props) {
     if (!slotEl) return false;
+    // ONE listener per panel, re-armed on every mount and released by unmount:
+    // the gear checklist's servings stepper announces a press, this panel owns
+    // the answer (see `_planServingsStep`).
+    if (!_planStepListener) {
+      _planStepListener = function (e) {
+        var d = (e && e.detail) || {};
+        try { _planServingsStep(d.name, d.delta); } catch (_) { /* a bad press changes nothing */ }
+      };
+      try { window.addEventListener('td:plan-servings-step', _planStepListener); } catch (_) {
+        _planStepListener = null;
+      }
+    }
     // The strip is the shell's, so it survives this panel's body repaints; we
     // hold the element and repaint INTO it (never a string handed over once).
     // An EXPLICIT props object decides — `null` in it means "no strip on this
@@ -10545,6 +10598,12 @@ function _packOpenHtml() {
     // A selection belongs to this visit; a stale id would reopen a deleted
     // meal's pane on the next mount.
     _selectedMealId = null;
+    // The checklist's servings stepper is a WINDOW listener: it must not outlive
+    // the panel that answers it (a dead panel would swallow the press silently).
+    if (_planStepListener) {
+      try { window.removeEventListener('td:plan-servings-step', _planStepListener); } catch (_) {}
+      _planStepListener = null;
+    }
     // A countdown belongs to the pane that was showing it: the panel is going
     // away, so its clock goes with it (and the guide reopens at the step the
     // reader left, from the same stored map).
