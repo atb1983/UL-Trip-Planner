@@ -878,7 +878,12 @@ function _ghostRow(name, entry) {
     var checklistUnpacked = _untickedKeySet();
     for (var gk in ghosts) {
       if (!Object.prototype.hasOwnProperty.call(ghosts, gk) || !ghosts[gk]) continue;
-      if (checklistUnpacked[_normGearName(gk)] === true) continue;
+      // …but a PLAN row is drawn whether or not it is ticked: unticking it is
+      // the user saying "not in the bag yet", and dropping the row would leave
+      // no checkbox to tick again (user request: plan rows must be packable and
+      // unpackable BY HAND). Its tick comes from the checklist (see the
+      // renderer), never from the placeholder's presence.
+      if (checklistUnpacked[_normGearName(gk)] === true && !gearPackIsPlanRow(gk)) continue;
       var dup = false;
       for (var i = 0; i < list.length; i++) {
         if (list[i] && (list[i].name || list[i].item || '') === gk) { dup = true; break; }
@@ -1050,7 +1055,14 @@ function _ghostRow(name, entry) {
       // ghost map behind) for anyone who already hit it, instead of waiting for
       // them to pack and unpack the row once more. Same rule in
       // `_mergeGhostRows`, which paints the row itself.
-      if (e.source === 'ghost' && explicitlyUnpacked[e.key] !== true) packed++;
+      // …except a PLAN's own row. Its ghost exists so the row can be DRAWN (the
+      // plan writes it, no closet record backs it), not because the user packed
+      // it — counting it here ticked the footer for rows whose checkbox was
+      // unticked (user request: "do not auto mark as packed automatically those
+      // hydration & nutrition items"). Plan rows are packed from the checklist
+      // alone, exactly as their row renders.
+      if (e.source === 'ghost' && explicitlyUnpacked[e.key] !== true
+          && !gearPackIsPlanRow(e.name || e.key)) packed++;
     }
     var total = universe.length;
     // Checklist entries the universe no longer lists (a removed recommendation,
@@ -6879,7 +6891,13 @@ function _scanTripTemps(dayArr, draft) {
         }
       } else {
         delete used[name];
-        removeGhost();
+        // A PLAN row keeps its ghost when the user UNTICKS it: the ghost is how
+        // the row is DRAWN (no closet record backs it), so deleting it on the
+        // untick removed the row — and with it the checkbox needed to put it
+        // back (user request: "also allow me to pack and unpack manualy"). The
+        // checklist's `false` is what paints it unpacked; the renderer reads
+        // the tick from the checklist alone for a plan row.
+        if (!gearPackIsPlanRow(name)) removeGhost();
       }
       _setPlanPacked(plan, name, state[key] === true);
     } else if (action === 'set') {
@@ -6909,7 +6927,9 @@ function _scanTripTemps(dayArr, draft) {
         }
       } else {
         delete used[name];
-        removeGhost();
+        // Same rule as `toggle`: a plan row is drawn FROM its ghost, so an
+        // unpack keeps the placeholder and drops only the tick.
+        if (!gearPackIsPlanRow(name)) removeGhost();
       }
       _setPlanPacked(plan, name, wantPacked);
       // A no-op set must not invalidate the gear confirmation: a "check all"

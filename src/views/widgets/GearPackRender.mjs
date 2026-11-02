@@ -1805,7 +1805,20 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // entries the checklist has not unticked (user report: "Pack all seems
         // to work but doesn't mark the checkboxes as green" — the bulk write
         // registers the placeholder and the row kept drawing an empty tick).
-        var isPacked = _packedKeyHas(packedKeys, g._name) || g._ghost === true;
+        // Does a PLAN own this row, and what glyph did it write? Asked once: the
+        // badge, the frame, the thumbnail and the TICK all state the same row.
+        // Hoisted above `isPacked`: whether a ghost means "packed" depends on
+        // who wrote it (see the tick below).
+        var planOwned = _isPlanOwnedRow(g);
+        // A Hydration & Nutrition row is NEVER packed by its own presence. A
+        // plan-added placeholder is written so the row EXISTS on the list, not
+        // so it counts as in the bag — the ghost used to imply `packed`, which
+        // is why a plan meal arrived green-ticked without the user touching it
+        // (user request: "do not auto mark as packed automatically those
+        // hydration & nutrition items … also allow me to pack and unpack
+        // manualy"). The checklist is the only statement that counts for a
+        // plan row; every other ghost keeps "a ghost IS a packed placeholder".
+        var isPacked = _packedKeyHas(packedKeys, g._name) || (g._ghost === true && !planOwned);
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
@@ -1816,7 +1829,6 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         var tierCls = '';
         // Does a PLAN own this row, and what glyph did it write? Asked once: the
         // badge, the frame and the thumbnail all state the same row.
-        var planOwned = _isPlanOwnedRow(g);
         var planIco = (planOwned && !g.icon) ? _planRowIcon(g) : '';
         // …and HOW MANY of it the plan picked. A meal chosen twice is one row
         // weighing two servings, which the weight alone cannot say (user
