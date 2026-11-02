@@ -8240,10 +8240,15 @@ async function runTests() {
        the user's report "nothing changed": every meal the planner adds is one of
        these until it is packed. */
     t.assert(on.meal !== '', 'PRECONDITION: the unpacked plan row rendered');
-    t.assert(on.meal.indexOf('Set in the meal planner') !== -1,
-      'an unpacked plan row is read-only too (got ' + on.meal.slice(0, 400) + ')');
-    t.assert(on.meal.indexOf('data-gp-delete') === -1,
-      'with no Remove on it either');
+    // …and it states NOTHING (user request: "dont show those options if its a
+    // hidratation & nutrition item"). The note, Swap, Remove and "+ Add to
+    // Closet" all described a row whose amount only the plan can change; the
+    // tick and the −/+ steppers are the row's own controls.
+    t.assert(on.meal.indexOf('Set in the meal planner') === -1
+      && on.meal.indexOf('data-gp-delete') === -1
+      && on.meal.indexOf('open-gear-closet') === -1
+      && on.meal.indexOf('data-gp-swap') === -1,
+      'an unpacked plan row offers no actions at all (got ' + on.meal.slice(0, 400) + ')');
 
     /* The escape hatch: with the planner plugin OFF there is no surface to send
        the user to, so an orphaned plan row must stay removable or it is stuck on
@@ -18431,6 +18436,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         'td_gear_plan_rows': JSON.stringify([{ n: 'chia & coconut pudding', i: '🥣' }]),
       },
       gear: [{ name: 'Tent', category: 'Shelter', weight: 900 }],
+      // The planner is ON, which is when a plan row is edited there and has no
+      // checklist actions of its own (the Remove fallback exists only for the
+      // plugin-off case, where there is no surface to send the user to).
+      globalIsPluginEnabled: (id) => id === 'hydrationNutrition',
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -18458,10 +18467,18 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the row draws the glyph the plan recorded for it (got ' + row.slice(0, 320) + ')');
     t.assert(row.indexOf('data-gp-swap') === -1 && row.indexOf('data-gp-detail-full') === -1,
       'and its details offer neither Swap nor Full Details');
-    t.assert(row.indexOf('data-gp-delete') !== -1 && row.indexOf('open-gear-closet') !== -1,
-      'while Remove and Add to Closet stay');
-
+    // The plan row's own slice ENDS at the next row: assertions about ITS
+    // controls must not read a neighbour's (the hand-packed "Mystery Item"
+    // below keeps `+ Add to Closet`, and the slice used to run to the end of
+    // the document when no next row was found).
     const otherAt = html.indexOf('data-gp-item="Mystery Item"');
+    const planRow = html.slice(html.lastIndexOf('<div class="gp-item', rowAt),
+      otherAt > rowAt ? html.lastIndexOf('<div class="gp-item', otherAt) : html.length);
+    t.assert(planRow.indexOf('data-gp-delete') === -1
+      && planRow.indexOf('open-gear-closet') === -1
+      && planRow.indexOf('gp-dpa-note') === -1,
+      'and no action strip at all — not Remove, not Add to Closet, no planner note (got '
+      + planRow.slice(0, 400) + ')');
     const other = html.slice(otherAt, html.indexOf('class="gp-item', otherAt + 10));
     t.assert(other.indexOf('NOT IN CLOSET') !== -1 && other.indexOf('data-gp-swap') !== -1,
       'a hand-packed placeholder keeps the old badge and its actions');

@@ -24,17 +24,19 @@ globalThis.tdShowPickedPreset = function tdShowPickedPreset(canvasEl, label) {
 
 globalThis.tdRefreshPresetHeader = function tdRefreshPresetHeader(canvasEl) {
   if (!canvasEl) return;
-  var toggle = canvasEl.querySelector('#td-presets-toggle');
   var picked = canvasEl.querySelector('#td-preset-picked');
   var notset = canvasEl.querySelector('#td-preset-notset');
-  if (!toggle || !picked || !notset) return;
+  if (!picked || !notset) return;
   try {
-    var collapsed = (typeof toggle.getAttribute === 'function')
-      ? toggle.getAttribute('aria-expanded') === 'false' : false;
+    // "— Not set" is the GATE's own state, not a collapsed-only badge: a new
+    // trip opens with the banner EXPANDED (the preset choices are the point)
+    // and nothing picked, and that header has to say so instead of leaving a
+    // blank strip (user request). ONE condition — no pick — for both banner
+    // states; picking a starting point replaces it with the picked label.
     var hasPick = (typeof picked.hasAttribute === 'function')
       ? !picked.hasAttribute('hidden') && !!picked.textContent
       : !!picked.textContent;
-    if (collapsed && !hasPick) notset.removeAttribute('hidden');
+    if (!hasPick) notset.removeAttribute('hidden');
     else notset.setAttribute('hidden', '');
   } catch (_) { /* best-effort header badge — never block the banner */ }
 };

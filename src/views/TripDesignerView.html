@@ -2879,12 +2879,11 @@
     text-transform: uppercase;
   }
 
-  /* "— Not set" badge — visible only while the banner is collapsed AND no
-     preset has been picked (user request). Mirrors the picked-label pill
-     but stays neutral/amber so the open starting-point gate reads clearly. */
-  .presets-banner:not(.collapsed) .td-preset-notset {
-    display: none;
-  }
+  /* "— Not set" badge — shown whenever NO preset has been picked, the
+     EXPANDED banner included (user request: a new trip opens on the open
+     gate, and its header should say where the plan stands). The picked label
+     takes its place once a starting point is chosen — tdRefreshPresetHeader
+     is the one owner of that choice, so the CSS never second-guesses it. */
   .td-preset-notset[hidden] {
     display: none;
   }

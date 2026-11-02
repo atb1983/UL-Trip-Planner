@@ -6558,6 +6558,20 @@ async function runTests() {
     t.assert(!banner.classList.contains('collapsed'), 'initially expanded (not collapsed)');
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true initially');
 
+    // A new trip opens on the OPEN gate, and its header states where the plan
+    // stands: no preset picked → "— Not set" (it used to be a collapsed-only
+    // badge, so the expanded gate showed a blank header). The four roadmap
+    // sections are collapsed at the same time — the banner is the one thing
+    // asking for input.
+    const notsetEl = sb.canvas.querySelector('#td-preset-notset');
+    t.assert(notsetEl && notsetEl.getAttribute('hidden') === null,
+      'expanded gate with no pick shows the Not set badge');
+    for (const id of ['#td-sec-where', '#td-sec-what', '#td-sec-who', '#td-sec-when']) {
+      const sec = sb.canvas.querySelector(id);
+      t.assert(sec && sec.classList.contains('collapsed'),
+        'new trip: ' + id + ' starts collapsed');
+    }
+
     (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(banner.classList.contains('collapsed'), 'collapsed class added after click');
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'false', 'aria-expanded is false when collapsed');
@@ -13083,6 +13097,26 @@ async function runTests() {
       'user-typed trip name counts as content (only auto names are excluded)');
     t.assert(sb4.sandbox.tdHasFormContent({ tripName: 'Outing in Madrid' }) === false,
       'auto-generated trip name does NOT count as content');
+
+    // (e) The mount's NOW seed is NOT work — even once it is STALE. The seed
+    //     is written to the minute as (now + SOON), so a designer reopened
+    //     later recomputed a different "now"; the old exact comparison read the
+    //     stale seed as user work, and a NEW trip opened with every section
+    //     expanded and the previous trip's collapsed banner restored.
+    const staleSeed = new Date(Date.now() + 30 * 60000 - 60 * 60000);
+    const staleIso = staleSeed.getFullYear() + '-' + String(staleSeed.getMonth() + 1).padStart(2, '0')
+      + '-' + String(staleSeed.getDate()).padStart(2, '0') + 'T'
+      + String(staleSeed.getHours()).padStart(2, '0') + ':' + String(staleSeed.getMinutes()).padStart(2, '0');
+    t.assert(sb4.sandbox.tdHasFormContent({ startDate: staleIso, startSeedISO: staleIso }) === false,
+      'a STALE NOW seed is still not user work — the stamp recognises it exactly');
+    // Without the stamp a long-stale value is indistinguishable from a start
+    // the user set, so it counts as work (the conservative side: never hide a
+    // plan the user made). A mount always stamps what it seeds, so the state
+    // this build writes never lands here.
+    t.assert(sb4.sandbox.tdHasFormContent({ startDate: staleIso }) === true,
+      'an unstamped start far from the seed counts as work');
+    t.assert(sb4.sandbox.tdHasFormContent({ startDate: FUTURE_START }) === true,
+      'a start the user actually set still counts as work');
   });
 
   await tester.group('crew roster: same person under __self__ + real id renders ONCE (real entry wins)', (t) => {

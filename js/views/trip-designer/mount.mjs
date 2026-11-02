@@ -306,6 +306,10 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   }
   if (state && !state.startDate) {
     state.startDate = tdStartISOForSegment('now');
+    // Stamp the seed: tdHasFormContent must be able to tell the mount's own
+    // "now" from a start the user moved, or a reused state singleton makes a
+    // NEW trip look like work to resume (banner collapsed, every section open).
+    state.startSeedISO = state.startDate;
     // Highlight the NOW chip visually so the user sees the default selection.
     tdSetStartSegment(canvasEl, 'now');
     // Also highlight the default duration chip (Quick 2-3h).
