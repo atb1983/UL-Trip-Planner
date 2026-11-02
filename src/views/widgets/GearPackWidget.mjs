@@ -6876,9 +6876,12 @@ function _gpRunPackAll(names, opts) {
       if (!relEl) return;
       relEl.setAttribute('aria-pressed', _qaRelevanceOn ? 'true' : 'false');
       if (_qaRelevanceOn) {
-        relEl.innerHTML = '🎯 Trip fit';
+        // "For this trip", not "Trip fit" (user request): the label states the
+        // QUESTION the filter answers — what belongs on THIS trip — in the words
+        // a person uses, rather than naming the filter mechanism.
+        relEl.innerHTML = '🎯 For this trip';
         relEl.title = 'Only gear that fits this trip’s activity and temperature — click to show all gear';
-        relEl.setAttribute('aria-label', 'Trip fit filter on — only gear that fits this trip’s activity and temperature. Click to show all gear');
+        relEl.setAttribute('aria-label', 'For this trip — only gear that fits this trip’s activity and temperature. Click to show all gear');
       } else {
         relEl.innerHTML = '🎯 All gear';
         relEl.title = 'Showing every closet item — click to fit this trip’s activity and temperature';
