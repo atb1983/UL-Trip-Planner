@@ -5766,14 +5766,13 @@
       var hydKey = String(row._hydKey || '');
       var stepKey = steps[hydKey] || null;
       if (stepKey && !(_rowAmount(row) > 0)) stepKey = null;
-      // AUTO owns the amounts, so its rows state the figure but carry no
-      // `data-hnp-adj`: a row that advertises an adjuster it does not have is a
-      // promise the markup cannot keep (and the one thing distinguishing the
-      // two modes in the DOM). `canStep` is the caller's answer to "may this
-      // surface write amounts at all" — MANUAL with a pack sync seam — and it
-      // was previously IGNORED here, so AUTO rows shipped steppers their own
-      // mode says the plan owns (user request / failing assertion: "AUTO offers
-      // no steppers — the plan already owns those rows").
+      // `canStep` is the caller's answer to "may this surface write amounts at
+      // all" — a surface with a pack sync seam to hand them to. It is NOT the
+      // mode (user request: "even pack sync AUTO allow the user to increase or
+      // decrease"): AUTO keeps the CHECKLIST in step, it does not overrule the
+      // person about how much water to carry, so its rows carry the same −/+
+      // and the press reconciles the packed row (`syncPlanRows`) instead of
+      // waiting to be undone by the next reconcile.
       var adjustable = !!stepKey && !!canStep;
       // `item` is the base label; a row of a shape this panel does not know
       // keeps the name the engine gave it (which already states its amount)
@@ -6072,9 +6071,13 @@ function _packOpenHtml() {
       // governs the meals above as well as these rows.
       // MANUAL is the user's own list, so the plan's rows land only when they
       // say so — the same shape the full planner has (steppers, then one Add
-      // button). AUTO keeps the list in step already, so neither is offered
-      // there: two ways to write the same rows would be two places to disagree.
-      var canSync = !auto && typeof bridge.syncPlanRows === 'function';
+      // button). AUTO writes as you go, so it offers no second Add button —
+      // but it DOES keep the steppers (user request: "even pack sync AUTO allow
+      // the user to increase or decrease"): the mode decides who writes the
+      // checklist, not who decides the amount. A step in AUTO reconciles the
+      // packed row through the same `syncPlanRows` seam, so the figure on
+      // screen and the row in the pack stay one number.
+      var canSync = typeof bridge.syncPlanRows === 'function';
       // The "In your checklist · n of n" pill that used to close this section
       // is GONE (user request). It restated what the rows already state — each
       // row's own 🎒 button says whether it is in the pack — and the one thing
@@ -9669,6 +9672,29 @@ function _packOpenHtml() {
           var adjNext = Math.round(Math.round((adjStart + adjDir * adjStep) * 100) / 100 * adjScale) / adjScale;
           var adjMin = adjKey === 'tabs' ? 1 : (adjLitres ? 0.1 : 0.01);
           _packAdjust[adjKey] = Math.max(adjMin, adjNext);
+          // AUTO keeps the checklist in step, so a stepper press there has to
+          // reach the pack too: a figure that only repainted would be renamed
+          // back by the next reconcile, which is the stepper not working and
+          // saying it did (user request: "even pack sync AUTO allow the user to
+          // increase or decrease"). `syncPlanRows` reconciles by base, so the
+          // row the pack already carries is RENAMED at the chosen amount rather
+          // than joined by a second one — the same write MANUAL's Add makes.
+          if (_packMode() === 'AUTO') {
+            try {
+              var adjBridge = _packBridge();
+              var adjRows = _adjustedDerivedRows() || [];
+              if (adjBridge && typeof adjBridge.syncPlanRows === 'function' && adjRows.length) {
+                adjBridge.syncPlanRows(adjRows.map(function (r) {
+                  return {
+                    name: r && r.name,
+                    weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
+                    category: r && r.category,
+                    sub: r && r.sub,
+                  };
+                }));
+              }
+            } catch (_) { /* the pack owns the write */ }
+          }
           refresh();
         }
         return;

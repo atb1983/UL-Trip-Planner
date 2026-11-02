@@ -4601,11 +4601,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(html.indexOf('data-hnp-pack-sync="1"') === -1,
       'and no second Add button sits beside the rows \u2014 the footer owns the one write');
 
-    // AUTO keeps the checklist in step by itself: two ways to write the same
-    // rows would be two places to disagree.
-    const auto = mount('AUTO').api.getContent();
-    t.assert(auto.indexOf('Adjust before adding') === -1 && auto.indexOf('data-hnp-adj="water"') === -1,
-      'AUTO offers no steppers \u2014 the plan already owns those rows');
+    // AUTO keeps the checklist in step by itself, so it offers no second Add
+    // button — but the AMOUNT is still the user's call (user request: "even pack
+    // sync AUTO allow the user to increase or decrease"). The mode decides who
+    // writes the checklist, not who decides how much water to carry.
+    const autoMount = mount('AUTO');
+    const auto = autoMount.api.getContent();
+    t.assert(auto.indexOf('Adjust before adding') === -1 && auto.indexOf('data-hnp-adj="water"') !== -1,
+      'AUTO offers the same steppers \u2014 the plan owns the row, not the amount');
     t.assert(auto.indexOf('data-hnp-pack-sync="1"') === -1, 'and no second Add button beside it');
 
     // A press moves the figure the SAME number the row's name and grams state:
@@ -4642,6 +4645,18 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const sentPet = (synced[1] || []).find((r) => r.name && r.name.indexOf('Pet Water') === 0);
     t.assert(sentPet && sentPet.name === 'Pet Water 0.7L' && sentPet.weight === 700,
       'and the pack is handed the pet row at that amount (got ' + JSON.stringify((synced[1] || []).map((r) => r.name)) + ')');
+
+    // …and a step taken IN AUTO has to reach the pack, not just the screen: the
+    // plan keeps the checklist in step, so a figure that only repainted would be
+    // renamed back by the next reconcile (user request: "even pack sync AUTO
+    // allow the user to increase or decrease").
+    press(autoMount.slot, 'water', 1);
+    const autoStepped = autoMount.api.getContent();
+    t.assert(autoStepped.indexOf('3.1 L') !== -1,
+      'the AUTO row moves the amount it states (got ' + packSec(autoStepped).slice(0, 400) + ')');
+    const autoSent = (synced[2] || []).find((r) => r.name && r.name.indexOf('Water Carry') === 0);
+    t.assert(synced.length === 3 && autoSent && autoSent.name === 'Water Carry 3.1L' && autoSent.weight === 3100,
+      'and AUTO reconciles the packed row to that amount (got ' + JSON.stringify((synced[2] || []).map((r) => r.name)) + ')');
   });
 
   tester.group('the plan bar, the water bar and the plan-added rows keep their shape', (t) => {
