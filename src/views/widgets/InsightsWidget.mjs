@@ -473,7 +473,21 @@ import {
       } else if (wind >= 25) {
         advisories.push({ icon: '🌬️', title: _t('widget.insights.adv.strongWinds', 'Strong winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.strongWindsSub', 'Wind-blocking layers recommended. Secure tent with extra stakes.') + _windSteadyNote(wind, windNow) });
       } else if (wind >= 15) {
-        advisories.push({ icon: '🍃', title: _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: wind }), sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') + _windSteadyNote(wind, windNow) });
+        // `wind` is the PEAK the window reaches, so a 6 km/h afternoon with 15
+        // km/h gusts read "Breezy 15 km/h" right beside a card stating Wind 6
+        // km/h (user report: "the real conditions are Wind 6 km/ Gusts 15 km/h").
+        // The rung still fires on the peak — that is the number a wind shell
+        // answers — but the title now says WHICH number is which: the sustained
+        // reading first, the gust that crossed the rung second.
+        var breezyNow = (typeof windNow === 'number' && isFinite(windNow)) ? Math.round(windNow) : null;
+        var breezyPeak = Math.round(wind);
+        advisories.push({
+          icon: '🍃',
+          title: (breezyNow != null && breezyNow < breezyPeak)
+            ? _t('widget.insights.adv.breezyGusts', 'Breezy \u2014 {n} km/h wind, gusts to {g} km/h', { n: breezyNow, g: breezyPeak })
+            : _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: breezyPeak }),
+          sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') + _windSteadyNote(wind, windNow)
+        });
       }
 
       // Cold temperature advisories
