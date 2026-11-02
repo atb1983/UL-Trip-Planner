@@ -17512,6 +17512,18 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       src.indexOf('function _tR'));
     t.assert(sections.indexOf('gp-badge-missing') === -1 && sections.indexOf('_recBadge') === -1,
       'the summary section renderer holds NO badge markup of its own \u2014 so it cannot drift again');
+
+    // …and it resolves its OWN strings through the module's resolver. The
+    // servings chip called `_tt`, an alias that only exists inside the row
+    // builder (`var _tt = opts.t || …`), so opening the summary threw
+    // "ReferenceError: _tt is not defined" at this line and the modal never
+    // rendered (measured in the browser, from the Gear Edit / Hydration foot
+    // path). No output assertion could see it: the throw happens before any
+    // markup exists.
+    t.assert(sections.indexOf('_tt(') === -1,
+      'the summary never calls the row builder\u2019s local `_tt` alias \u2014 a name it does not have');
+    t.assert(sections.indexOf('_tR(') !== -1,
+      'its strings go through the module\u2019s own _tR resolver');
   });
 
 
