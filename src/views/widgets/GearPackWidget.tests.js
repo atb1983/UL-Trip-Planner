@@ -7900,6 +7900,21 @@ async function runTests() {
     t.assert(html.indexOf('&#128146;') === -1 && html.indexOf('gp-worn-toggle--pack') === -1,
       'the old Pack label + chapel icon + --pack class are gone');
 
+    // The pill's tooltip states the WEIGHT CONSEQUENCE, not just the class
+    // (user: "the worn/consumable/carry toggle is important for weight
+    // calculation but not obviously explorable"). The three roles move an item's
+    // grams between the weight card's three buckets; the pill is the control that
+    // moves them and used to say only "click to change". Every string comes from
+    // `countsAsPill.tip`, so row, recommendation row and both popovers agree.
+    t.assert(/title="Counts As: Carried in pack — counts in Packable Base/.test(html),
+      'the Carry pill names the bucket its weight lands in');
+    t.assert(/title="Counts As: Worn — counts in Worn &amp; Carried, not Packable Base/.test(html),
+      'the Worn pill says the weight leaves Packable Base');
+    t.assert(/title="Counts As: Consumable — counts in Consumables/.test(html),
+      'the Consumable pill names the consumables bucket');
+    t.assert(html.indexOf('— click to change"') === -1,
+      'no pill falls back to the old "click to change"-only tooltip');
+
     // Click the Carry pill → Worn → Consumable → Carry (full cycle).
     //
     // THE PERSISTED VALUE IS `td_gear_worn_state`, and cycle 2 is the whole
