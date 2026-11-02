@@ -423,59 +423,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     _setUsedState(used);
   }
 
-  // Shared add-to-pack helper for the quick-add results (single source of
-  // truth for adding closet gear to the pack). seedItems = the mount's
-  // currently displayed pack (the old quick-add seeded totalList with it);
-  // passing it preserves the filtered trip view instead of falling back to
-  // the WHOLE closet when totalList is missing.
-  //
-  // `opts.unpacked` = ADD TO THE CHECKLIST without packing (user request: the
-  // quick-add bar's ＋ Add was packing the item automatically — it no longer
-  // does). Adding a candidate to the list is not the act of putting
-  // it in the bag, so it joins as an UNPACKED row (presence in the checklist,
-  // no tick) the user then ticks. A row that is ALREADY in the checklist keeps
-  // its own state — re-adding something the user has ticked must not silently
-  // unpack it — and the explicit pack paths (the recommendation's Pack CTA)
-  // keep passing no opts, because there the act IS packing.
   /**
-   * Does the meal planner have ANY pick for this trip?
+   * Take a STORED aggregate Food Rations row off the checklist.
    *
-   * The Food Rations row is the aggregate answer for the day's FOOD; individual
-   * meals answer the same question the moment they are chosen, so the aggregate
-   * stands down (user: "remove this, we have individual meals so it is not
-   * needed"). Read from the STORE, not from the checklist: authorship
-   * (`td_gear_plan_rows`) is a durable record but not a complete one — a pick made
-   * before that key existed wrote no plan row, which is how a 0.10 kg rations row
-   * survived beside a full day of meals.
-   */
-  function _planHasMealPicks() {
-    try {
-      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
-      if (!M || typeof M.getSelection !== 'function') return false;
-      var keys = [''];
-      try { if (typeof window.tdDraftKey === 'function') keys.push(String(window.tdDraftKey() || '')); } catch (_) { /* no draft key */ }
-      try { if (typeof M.mealTripKey === 'function') keys.push(String(M.mealTripKey() || '')); } catch (_) { /* no trip key */ }
-      for (var k = 0; k < keys.length; k++) {
-        var sel = null;
-        try { sel = M.getSelection(keys[k]) || {}; } catch (_) { sel = null; }
-        if (!sel) continue;
-        for (var id in sel) {
-          if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
-          if (Number(sel[id]) > 0) return true;
-        }
-      }
-    } catch (_) { return false; }
-    return false;
-  }
-
-  /**
-   * Take the plan's AGGREGATE Food Rations row off the checklist once the plan
-   * has picked meals.
+   * The engine states the plan's food as the MEALS it lists, so it derives no
+   * aggregate rations row at all (user request: "we shouldn't add that generic
+   * food row … remove it from the engine"). Nothing re-derives this row, which
+   * is why it needs this pass rather than a render filter: an entry an OLDER
+   * build wrote is a checklist row (a packed placeholder, "NOT IN CLOSET") and
+   * keeps rendering as "Food Rations 0.10kg" over a list nothing draws it from
+   * (user report: "I still see this generated. remove it").
    *
-   * The render filter in `_buildItems` only hides a row it DERIVES; a row the
-   * plan already wrote is a checklist entry (a packed placeholder, "NOT IN
-   * CLOSET"), and it kept rendering as "Food Rations 0.10kg" beside a day of
-   * individual meals (user report: "I still see this generated. remove it").
    * The row is the plan's own, so it is removed through the ONE owner
    * (`gearPackChecklistMutation('remove')`, which clears its ghost/worn/used
    * entries with it) — a hand-made entry with the same name is left alone.
@@ -488,12 +446,6 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     if (_pruningFoodRations) return 0;
     _pruningFoodRations = true;
     try {
-      // The planner states the day as individual MEALS, so an aggregate rations
-      // row it wrote has no owner left once meals are picked — that is when this
-      // prune runs, and the panel no longer hands it over in the first place
-      // (`_bulkSubjectRows` excludes it). A closet item the user named "Food
-      // Rations" is still exempt below.
-      if (!_planHasMealPicks()) return 0;
       var base = _normGearName(_tGp('widget.gearPack.foodRations', 'Food Rations'));
       if (!base) return 0;
       var planNames = gearPackPlanRowNames() || [];
@@ -542,6 +494,20 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     finally { _pruningFoodRations = false; }
   }
 
+  // Shared add-to-pack helper for the quick-add results (single source of
+  // truth for adding closet gear to the pack). seedItems = the mount's
+  // currently displayed pack (the old quick-add seeded totalList with it);
+  // passing it preserves the filtered trip view instead of falling back to
+  // the WHOLE closet when totalList is missing.
+  //
+  // `opts.unpacked` = ADD TO THE CHECKLIST without packing (user request: the
+  // quick-add bar's ＋ Add was packing the item automatically — it no longer
+  // does). Adding a candidate to the list is not the act of putting
+  // it in the bag, so it joins as an UNPACKED row (presence in the checklist,
+  // no tick) the user then ticks. A row that is ALREADY in the checklist keeps
+  // its own state — re-adding something the user has ticked must not silently
+  // unpack it — and the explicit pack paths (the recommendation's Pack CTA)
+  // keep passing no opts, because there the act IS packing.
   function _addItemToPack(slotEl, props, name, cat, wt, seedItems, sub, opts) {
     if (!name) return;
     opts = opts || {};
@@ -3566,20 +3532,8 @@ function _gpRunPackAll(names, opts) {
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.packAll', '✅ Pack All'), _tGpFormat('widget.gearpack.modal.packedItems', '{n} checklist item(s) packed.', { n: result.count }));
       },
       onUnpackAll: function () {
-        var res = gearPackChecklistMutation('unpackAll');
+        gearPackChecklistMutation('unpackAll');
         _gpRefreshSideStackCards();
-        var kept = (res && Number(res.keptSynced)) || 0;
-        // SAY WHAT DID NOT HAPPEN (user request: "we could show a warning saying
-        // that (x) elements couldn't be marked as unpacked due to the pack sync
-        // option set to auto"). Under AUTO the plan keeps its rows, so a press
-        // that silently left them behind would read as a partial failure.
-        if (kept > 0) {
-          if (window.globalShowToast) {
-            window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'),
-              _tGpFormat('widget.gearpack.modal.unpackKept', '{n} item(s) stay packed — Hydration & Nutrition sync is AUTO.', { n: kept }));
-          }
-          return;
-        }
         if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'), _tGp('widget.gearpack.modal.packCleared', 'Pack cleared.'));
       },
       onSummary: function () {
@@ -4191,9 +4145,9 @@ function _gpRunPackAll(names, opts) {
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
-    // The plan's AGGREGATE Food Rations row leaves the checklist BEFORE anything
-    // is read below, so the paint cannot draw a row this mount just decided the
-    // plan no longer needs (see `_prunePlanFoodRations`).
+    // A stored aggregate Food Rations row leaves the checklist BEFORE anything
+    // is read below, so the paint cannot draw a row nothing derives any more
+    // (see `_prunePlanFoodRations`).
     _prunePlanFoodRations();
     // A closet photo can 404 after it was saved. Reveal the item's own glyph
     // rather than leaving a broken-image box on a row the user is choosing from
@@ -8217,7 +8171,6 @@ function _gpRunPackAll(names, opts) {
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).
-      '.gp-badge-sync { background:rgba(52,211,153,0.14); color:#6ee7b7; border:1px solid rgba(52,211,153,0.45); } ' +
       // The COUNT a plan row stands for (× 2, × 3): a quiet mono chip, because it
       // qualifies the name rather than being a status of its own. Tabular figures
       // so a changing count never shifts the name. '.gp-qty { display:inline-flex; align-items:center; margin-left:4px; padding:0 5px; border-radius:6px; background:rgba(148,163,184,0.16); color:var(--text-secondary,#94a3b8); font:800 10px/1.7 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.2px; vertical-align:middle; } ' +
@@ -8231,8 +8184,6 @@ function _gpRunPackAll(names, opts) {
       '.gp-qty-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // …and the tick it cannot take back: the same green, cursor and hover gone,
       // so the row reads as a state rather than as an unused checkbox.
-      '.gp-cb.gp-cb--synced { cursor:default; border-color:rgba(52,211,153,0.55); background:rgba(52,211,153,0.14); color:#6ee7b7; } ' +
-      '.gp-cb.gp-cb--synced:hover { border-color:rgba(52,211,153,0.55); background:rgba(52,211,153,0.14); } ' +
       '.gp-item.gp-hyd-sync { background:rgba(56,189,248,0.16); border-color:rgba(56,189,248,0.85); box-shadow:0 0 0 2px rgba(56,189,248,0.35), 0 0 18px rgba(56,189,248,0.25); } ' +
       '.gp-act-pack { color:#4ade80 !important; background:rgba(34,197,94,0.12) !important; border-color:rgba(34,197,94,0.3) !important; } ' +
       '.gp-txt-incloset { color:#4ade80; font-weight:700; } ' +

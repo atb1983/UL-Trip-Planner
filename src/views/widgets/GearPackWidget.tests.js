@@ -4306,19 +4306,16 @@ async function runTests() {
         + anyGhost + ' → ' + packed[anyGhost] + ')');
 
     // Unpack All clears both maps, so the row comes back UNPACKED rather than
-    // stuck on — except the rows the PLAN's AUTO sync keeps (user request: "it
-    // must be packed and read only. it cannot be unpacked … same applies to
-    // meals, pet food and pet water"). Those are the derived Water Carry /
-    // Electrolyte rows (Food Rations is no longer derived), and the press
-    // reports how many it kept.
+    // stuck on — plan rows included (user request: "we allow to pack and unpack
+    // hydration & nutrition items as normal items"). Nothing is kept behind.
     foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
     const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    const keptNames = Object.keys(cleared);
-    t.assert(keptNames.every((n) => /Water Carry|Electrolyte Tabs|Pet /.test(n)),
-      'Unpack All clears the "not in closet" rows with the rest of the pack — only the plan\u2019s own rows '
-        + 'stay under AUTO sync (left: ' + JSON.stringify(keptNames) + ')');
-    t.assert(keptNames.length > 0 && !keptNames.some((n) => n === anyGhost),
-      'and the ghosted unowned row is NOT one of them (' + anyGhost + ')');
+    const leftNames = Object.keys(cleared);
+    t.assert(leftNames.length === 0,
+      'Unpack All clears every row, plan rows and "not in closet" rows alike (left: '
+        + JSON.stringify(leftNames) + ')');
+    t.assert((JSON.parse(sb.storage['td_gear_packed_missing'] || '{}'))[anyGhost] === undefined,
+      'and the ghost goes with it (' + anyGhost + ')');
   });
 
   // The reported duplication: one press of Pack All rendered each plan-derived
@@ -15270,13 +15267,12 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'longer draft re-derives a bigger Water Carry row');
   });
 
-  // AUTO SYNC OWNS A PACKED PLAN ROW (user request: "this row for instance should
-  // have a sync auto badge, and it must be packed and read only. it cannot be
-  // unpacked or anything using the pack all … same applies to meals, pet food and
-  // pet water"). A plan row the sync has packed is DRAWN as a state, not a
-  // control: ticked, no `data-gp-cb` (the delegated handlers key off it),
-  // aria-disabled, and badged AUTO sync. MANUAL hands the same row back.
-  await tester.group('Hydration & Nutrition sync: a packed plan row is read-only under AUTO', (t) => {
+  // PACKING IS THE USER'S ON EVERY ROW (user request: "remove the … AUTO sync
+  // [badge]. we allow to pack and unpack hydration & nutrition items as normal
+  // items"). The sync writes a plan row's NAME and amount, not its tick, so the
+  // row is an ordinary checkbox in both modes — ticked when packed, pressable
+  // either way — and nothing claims the sync keeps it there.
+  await tester.group('Hydration & Nutrition sync: a plan row packs and unpacks like any other row', (t) => {
     const sevenths = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra"}',
@@ -15291,17 +15287,17 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(at !== -1, 'precondition: the derived row renders');
     const row = html.slice(at - 500, at + 1400);
     const cbTag = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(row) || [])[0] || '';
-    t.assert(/gp-cb--synced/.test(cbTag) && /aria-checked="true"/.test(cbTag)
-      && /aria-disabled="true"/.test(cbTag) && !/data-gp-cb/.test(cbTag),
-      'the synced row is ticked, disabled and carries NO data-gp-cb — nothing to press (got '
+    t.assert(/aria-checked="true"/.test(cbTag) && /data-gp-cb/.test(cbTag)
+      && !/aria-disabled/.test(cbTag) && cbTag.indexOf('gp-cb--synced') === -1,
+      'AUTO: a packed plan row is an ordinary ticked control — data-gp-cb, no disabled state (got '
         + cbTag.slice(0, 220) + ')');
-    t.assert(/gp-badge-sync[^>]*>[^<]*AUTO sync</.test(row),
-      'and it states its sync with the AUTO sync badge');
-    t.assert(mjsSrc.indexOf('.gp-badge-sync {') !== -1 && mjsSrc.indexOf('.gp-cb.gp-cb--synced {') !== -1,
-      'the badge and the read-only tick have styles (a class nobody paints is not a state)');
+    t.assert(row.indexOf('gp-badge-sync') === -1 && row.indexOf('AUTO sync') === -1,
+      'and it makes no claim that a sync keeps it packed');
+    t.assert(mjsSrc.indexOf('gp-badge-sync') === -1 && mjsSrc.indexOf('gp-cb--synced') === -1,
+      'the badge and the read-only tick are gone from the stylesheet too');
 
-    // MANUAL gives the row back to the user — same pack, same tick, but a real
-    // checkbox and no sync claim.
+    // MANUAL: the same row, the same control. The mode decides who WRITES the
+    // row, not who may untick it.
     const sManual = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra"}',
@@ -15316,9 +15312,9 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const atM = htmlM.indexOf('data-gp-item="Water Carry 1.0L"');
     const rowM = htmlM.slice(atM - 500, atM + 1400);
     const cbM = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(rowM) || [])[0] || '';
-    t.assert(cbM.indexOf('gp-cb--synced') === -1 && /data-gp-cb/.test(cbM)
-      && rowM.indexOf('gp-badge-sync') === -1,
-      'MANUAL: an ordinary tickable checkbox with no sync badge (got ' + cbM.slice(0, 200) + ')');
+    t.assert(/data-gp-cb/.test(cbM) && cbM.indexOf('gp-cb--synced') === -1
+      && /aria-checked="true"/.test(cbM) && rowM.indexOf('gp-badge-sync') === -1,
+      'MANUAL: the identical tickable checkbox (got ' + cbM.slice(0, 200) + ')');
   });
 
   await tester.group('Hydration & Nutrition sync: hover highlight + scenario re-sync events', (t) => {
@@ -18394,13 +18390,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const htmlS = String(slotS._innerHTML);
     const rowSAt = htmlS.indexOf('data-gp-item="Chia &amp; coconut pudding"');
     const rowS = rowSAt === -1 ? '' : htmlS.slice(htmlS.lastIndexOf('<div class="gp-item', rowSAt), htmlS.indexOf('class="gp-item', rowSAt + 10));
-    t.assert(rowS.indexOf('gp-cb--synced') !== -1,
-      'precondition: the sync keeps this plan row packed, so it is drawn read-only');
-    t.assert(/gp-badge-sync[^>]*>[^<]*AUTO sync/.test(rowS),
-      'so the row names WHO keeps it packed, next to the plan that set the amount (got '
-        + rowS.slice(0, 420) + ')');
+    t.assert(rowS.indexOf('gp-cb--synced') === -1 && /data-gp-cb/.test(rowS),
+      'a packed plan row is a normal tick — nothing tells the user it is locked');
+    t.assert(rowS.indexOf('gp-badge-sync') === -1 && rowS.indexOf('AUTO sync') === -1,
+      'and no badge claims the sync keeps it packed (got ' + rowS.slice(0, 420) + ')');
     t.assert(rowS.indexOf('Hydration / Nutrition') !== -1,
-      'and still names the plan — the sync badge is an addition, never a swap');
+      'while the row still names the plan that set the amount');
 
     // The GLYPH travels through the bridge too, and the module really IMPORTS
     // its reader: the harness injects the Core source as globals, so a missing

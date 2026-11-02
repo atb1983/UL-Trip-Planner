@@ -709,46 +709,47 @@ async function runTests() {
       'malformed mode/checklist falls back to AUTO + empty map, never to a false claim of being packed');
   });
 
-  // A SUPERSEDED AGGREGATE FOOD ROW IS NOT COUNTED BACK IN (user report: "it is
-  // again showing 4 elements. when I have in fact 3"). The mount stops deriving
-  // Food Rations once the plan's meals carry the day, but the ENTRY the plan
-  // wrote earlier is still in the checklist — and the present-keys pass pushed
-  // any entry the universe no longer lists back into the total. The count has to
-  // recognise the row, in every surface that reads it, or the footer keeps
-  // describing a row nothing draws.
-  await tester.group('a Food Rations entry the plan\u2019s meals superseded is not counted back in', (t) => {
+  // NO SPECIAL CASE FOR ANY ONE ROW NAME (user request: "remove the now-dead
+  // Food Rations suppression machinery … keeping only the stale-checklist
+  // cleanup"). The engine states the plan's food as its MEALS, so it derives no
+  // aggregate rations row, and the count is the plain universe rule: the drawn
+  // subject plus any checklist entry the universe does not list. A rations entry
+  // an OLDER build wrote is removed from the checklist by the widget's
+  // `_prunePlanFoodRations`, which is the ONLY place that row is still known — if
+  // it is present here at all, it is a checklist row like any other and counts.
+  await tester.group('a checklist entry the universe does not list counts back in, whatever its name', (t) => {
     const seed = () => ({
       'td_gear_checklist': JSON.stringify({
         'Water Carry 1.0L': true, 'Food Rations 0.10kg': true, 'Electrolyte Tabs x2': true,
       }),
     });
 
-    // No picks: the aggregate row is a real row and must count.
-    const noPicks = buildCore({ storage: seed() });
-    noPicks.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Food Rations 0.10kg', 'Electrolyte Tabs x2']);
-    t.assert(noPicks.api.gearPackChecklistProgress().total === 3,
-      'with no meal picks the aggregate row counts (got '
-        + JSON.stringify(noPicks.api.gearPackChecklistProgress()) + ')');
+    // Drawn subject holds all three: three rows, three counted.
+    const drawn = buildCore({ storage: seed() });
+    drawn.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Food Rations 0.10kg', 'Electrolyte Tabs x2']);
+    t.assert(drawn.api.gearPackChecklistProgress().total === 3,
+      'the aggregate row counts like any other drawn row (got '
+        + JSON.stringify(drawn.api.gearPackChecklistProgress()) + ')');
 
-    // Meals picked: the mount no longer draws it, so neither may the count.
-    const picked = buildCore({ storage: seed() });
-    picked.sandbox.window.MealLibrary = { getSelection() { return { oats: 1 }; } };
-    picked.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Electrolyte Tabs x2']);
-    const prog = picked.api.gearPackChecklistProgress();
-    t.assert(prog.total === 2 && prog.packed === 2,
-      'once the plan has meals, the stale rations entry is not counted (got ' + JSON.stringify(prog) + ')');
+    // A stale entry the list does NOT draw still counts: it is in the checklist
+    // the user ticks, and the prune is what takes it out of storage.
+    const stale = buildCore({ storage: seed() });
+    stale.api._setRenderedSubjectRows(['Water Carry 1.0L', 'Electrolyte Tabs x2']);
+    const prog = stale.api.gearPackChecklistProgress();
+    t.assert(prog.total === 3 && prog.packed === 3,
+      'an entry the universe does not list is counted, not silently dropped (got '
+        + JSON.stringify(prog) + ')');
 
-    // OWNED gear is the user's own list: their own "Food Rations" row stays.
+    // …and a row the user OWNS is the same rule again: no name is special.
     const owned = buildCore({
       storage: Object.assign(seed(), {
         'td_gear_checklist': JSON.stringify({ 'Food Rations 0.10kg': true }),
         'td_gear_closet': JSON.stringify([{ name: 'Food Rations 0.10kg', category: 'Cook & Hydration', weight: 100 }]),
       }),
     });
-    owned.sandbox.window.MealLibrary = { getSelection() { return { oats: 1 }; } };
     owned.api._setRenderedSubjectRows(['Food Rations 0.10kg']);
     t.assert(owned.api.gearPackChecklistProgress().total === 1,
-      'a row the user OWNS is never suppressed (got '
+      'a row the user owns counts once (got '
         + JSON.stringify(owned.api.gearPackChecklistProgress()) + ')');
   });
 
@@ -3863,12 +3864,11 @@ async function runTests() {
       'the grid actually produced rows to compare (got ' + checkedRows + ')');
   });
 
-  // AUTO SYNC KEEPS ITS ROWS (user request: "it must be packed and read only. it
-  // cannot be unpacked or anything using the pack all … same applies to meals,
-  // pet food and pet water"). Under AUTO the plan owns the checklist, so Unpack
-  // All must leave its rows packed and SAY how many it kept — otherwise the press
-  // reports a change it never made.
-  await tester.group('Unpack All leaves an AUTO pack\u2019s plan rows packed, and counts them', (t) => {
+  // PACK AND UNPACK ARE THE USER'S, ON EVERY ROW (user request: "we allow to pack
+  // and unpack hydration & nutrition items as normal items"). The sync writes a
+  // plan row's NAME and amount, not its tick, so Unpack All empties the checklist
+  // whatever the mode — there is no row it leaves behind and none to report.
+  await tester.group('Unpack All empties every row, plan rows included', (t) => {
     const seed = () => ({
       'htfp_pack_mode': 'AUTO',
       'td_gear_checklist': JSON.stringify({ Tent: true, 'Water Carry 1.0L': true }),
@@ -3878,22 +3878,20 @@ async function runTests() {
     const auto = buildCore({ storage: seed() });
     const res = auto.api.gearPackChecklistMutation('unpackAll');
     const after = auto.api._getPackedState();
-    t.assert(after['Water Carry 1.0L'] === true,
-      'the plan row stays packed (got ' + JSON.stringify(after) + ')');
-    t.assert(!Object.prototype.hasOwnProperty.call(after, 'Tent'),
-      'while the user\u2019s own row is unpacked (got ' + JSON.stringify(after) + ')');
-    t.assert(res.keptSynced === 1,
-      'and the press reports the one row it kept (got ' + res.keptSynced + ')');
+    t.assert(Object.keys(after).length === 0,
+      'AUTO empties the plan row with the rest (got ' + JSON.stringify(after) + ')');
+    t.assert(res.changed === true,
+      'and the press reports the change it made');
 
     const manual = buildCore({ storage: Object.assign(seed(), { 'htfp_pack_mode': 'MANUAL' }) });
-    const resM = manual.api.gearPackChecklistMutation('unpackAll');
-    t.assert(Object.keys(manual.api._getPackedState()).length === 0 && resM.keptSynced === 0,
-      'MANUAL still empties the whole pack — the user owns the list there');
+    manual.api.gearPackChecklistMutation('unpackAll');
+    t.assert(Object.keys(manual.api._getPackedState()).length === 0,
+      'MANUAL empties the whole pack too — the mode no longer decides who can untick');
 
     const cleared = buildCore({ storage: seed() });
     cleared.api.gearPackChecklistMutation('clear');
     t.assert(Object.keys(cleared.api._getPackedState()).length === 0,
-      'and `clear` (a fresh trip / reset) is not a pack edit — it empties everything');
+      'and `clear` (a fresh trip / reset) still empties everything');
   });
 
   // An unpack that empties the CHECKLIST but leaves the ghost map behind left
