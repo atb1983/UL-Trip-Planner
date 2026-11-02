@@ -1476,12 +1476,22 @@ function splitConsumables(result) {
 
 /**
  * Derive the Gear Pack's AUTO consumable rows from a scenario result —
- * Water Carry, Food Rations and Electrolyte Tabs for the humans, plus Pet Water
- * and Pet Food for the animals — as plain pack items the checklist renders like
- * any other consumable row. `t(key, fallback)` is an optional i18n lookup; when
- * omitted the English fallbacks are used. The returned rows carry
+ * Water Carry and Electrolyte Tabs for the humans, plus Pet Water and Pet Food
+ * for the animals — as plain pack items the checklist renders like any other
+ * consumable row. `t(key, fallback)` is an optional i18n lookup; when omitted
+ * the English fallbacks are used. The returned rows carry
  * `_derivedHydration: true` so the pack can mark them AUTO and keep them out of
  * persisted checklist storage.
+ *
+ * THERE IS NO HUMAN "Food Rations" ROW, and its absence is the decision (user
+ * request: "we shouldn't add that generic food row … remove it from the
+ * engine"). The plan's food is the MEALS it lists; an aggregate rations line
+ * beside them states the same food twice, under a name the walker cannot eat,
+ * and it was the one row the planner already refused to draw, count or write
+ * (see `_carryRowsForDisplay` in the hydration panel). The trip's food WEIGHT
+ * is unaffected: the meals are the rows, and the requirement side still comes
+ * from `GearKit.consumableLoad` — a row is a surface, not a source of grams.
+ * The animals' rows stay because a pet's food has no meal rows of its own.
  *
  * Humans and animals are SEPARATE rows (`splitConsumables`): the totals include
  * both, so a pack that listed the aggregate AND the animals would carry the
@@ -1515,23 +1525,6 @@ function deriveHydrationRows(result, t) {
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'water',
-      _badge: 'auto'
-    });
-  }
-  if (split.humanFoodKg > 0) {
-    rows.push({
-      name: t('widget.gearPack.foodRations', 'Food Rations') + ' ' + split.humanFoodKg.toFixed(2) + 'kg',
-      item: t('widget.gearPack.foodRations', 'Food Rations'),
-      weight: Math.round(split.humanFoodKg * 1000),
-      category: 'Cook & Hydration',
-      // Plan-computed rations file under Food (the canonical Cook &
-      // Hydration sub that already exists in the taxonomy) — not the
-      // legacy Nutrition label, so the row renders beside other Food items.
-      subcategory: 'Cook & Hydration>Food',
-      sub: 'Food',
-      weightType: 'consumable',
-      _derivedHydration: true,
-      _hydKey: 'food',
       _badge: 'auto'
     });
   }

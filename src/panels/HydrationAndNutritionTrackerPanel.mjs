@@ -5787,13 +5787,16 @@
             _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '">+</button>' +
         '</span></div>';
     }
-    // The SHORT-of-target note explains a row the user can SEE (the pack keeps
-    // its "Food Rations" row for the rest). The mirror sentence — "these meals
-    // cover the day, so the pack does not add Food Rations" — explained an
-    // ABSENCE, restating the progress bar directly above it, and it was the one
-    // note a complete plan carried (user: "I think this note could go").
+    // The SHORT-of-target note now points at the ACT the reader can take. It
+    // used to explain a row the user could see ("the pack keeps its Food
+    // Rations row for the rest") — that row is gone from the engine (user
+    // request: "we shouldn't add that generic food row … remove it from the
+    // engine"), so copy that named it would be promising something no surface
+    // draws. The mirror sentence — "these meals cover the day" — explained an
+    // ABSENCE, restating the progress bar directly above it (user: "I think
+    // this note could go").
     if (hasPlan && !plan.chosen.coversDay && _packAvailable()) {
-      h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day, so the pack keeps its “Food Rations” row for the rest.')) + '</div>';
+      h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day — add another meal to cover the rest.')) + '</div>';
     }
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
       planBar + _mealsSectionHtml(h, ids.length)
