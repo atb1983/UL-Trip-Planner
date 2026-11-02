@@ -692,7 +692,7 @@
 /* When the head carries both, the chip takes the free space and the count sits
    beside it; on its own the count keeps the right edge (its base rule). */
 
-.hnp-step[disabled],.hnp-servings[disabled],.hnp-pack-btn[disabled]{opacity:.45;cursor:not-allowed}
+.hnp-step[disabled],.hnp-servings[disabled]{opacity:.45;cursor:not-allowed}
 .hnp-chosen-clear{min-height:32px;color:var(--text-tertiary,#64748b)}
 .hnp-chosen-clear:hover{color:var(--text-secondary,#94a3b8)}
 /* ── Add/Edit meal dialog (the shared modal's body) ──────────────────────── */
@@ -971,18 +971,6 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-consumed-btn[aria-pressed="true"]:hover{background:rgba(52,211,153,.24)}
 .hnp-consumed-btn .hnp-consumed-ico{font-size:12px;line-height:1}
 .hnp-row--consumed{box-shadow:inset 0 0 0 1px rgba(52,211,153,.35)}
-/* The plan row's gear-pack toggle: the 🎒 names the surface it writes, and a
-   packed row wears the pack's green, so "already there" is readable before the
-   label is. It toggles — a mis-tap is one click back. */
-.hnp-pack-btn{display:inline-flex;align-items:center;gap:4px}
-.hnp-pack-btn-ico{font-size:11px;line-height:1}
-.hnp-pack-btn.is-packed{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
-.hnp-pack-btn.is-packed:hover{background:rgba(52,211,153,.24)}
-/* Packed, but the ingredients are not bought yet: the app's NOT-IN-CLOSET
-   purple, because it means the same thing one step on — the row is on the list
-   but what it needs is not in hand. */
-.hnp-pack-btn.is-packed.is-short{border-color:rgba(192,132,252,.48);background:rgba(192,132,252,.16);color:#e9d5ff}
-.hnp-pack-btn.is-packed.is-short:hover{background:rgba(192,132,252,.26)}
 .hnp-chosen-warn{display:flex;align-items:flex-start;gap:6px;margin:6px 0 8px;padding:12px 9px;border-radius:8px;border:1px solid rgba(192,132,252,.34);background:rgba(192,132,252,.1);color:#e9d5ff;font:600 11.5px/1.4 Inter,system-ui,sans-serif}
 .hnp-chosen-foot .hnp-chosen-warn{flex:1 0 100%;margin:0 0 2px}
 /* A carry that has left the plan's recommendation is a CAUTION, not the
