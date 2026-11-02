@@ -15227,25 +15227,39 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // the caption (_subCaption reads the row's own subcategory). The forcing is
     // gone, so section and caption can no longer disagree.
     //
-    // Inconsistency fix (user report): the rows used to render FLAT (outside
-    // every gp-sub-sec) while the empty-sub chip row below still offered
-    // "✚ Hydration" — the group read as both populated and empty. They now
-    // bucket into their canonical sections like every other row, so the chips
-    // for their subs disappear.
-    t.assert(cookGroup.indexOf('data-gp-sub="Hydration"') !== -1,
-      'the Hydration sub-section renders (Water Carry + Electrolyte bucket into it)');
-    const hydSecEnd = cookGroup.indexOf('gp-sub-empty-row');
-    const hydSec = cookGroup.slice(cookGroup.indexOf('data-gp-sub="Hydration"'),
-      cookGroup.indexOf('data-gp-sub="Food"') === -1 ? hydSecEnd : cookGroup.indexOf('data-gp-sub="Food"'));
-    t.assert(hydSec.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && hydSec.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'Water Carry + Electrolyte Tabs sit INSIDE the Hydration sub-section');
-    // Every derived row this engine states is a HYDRATION row, so the Food sub
-    // is not forced by a derived row any more — and the chips that offered a
-    // populated sub while its rows sat flat are gone with it.
-    const cookChipRow = hydSecEnd === -1 ? '' : cookGroup.slice(hydSecEnd);
+    // PLAN vs GEAR (user request): the plan's rows used to sit inside the gear
+    // sections, so a Water Carry read as a closet item that happened to be
+    // computed — badges could not fix a structural confusion. They now have a
+    // band of their own, ABOVE the gear sections. Deliberately NOT a new
+    // taxonomy category: the category answers "what is this?" and the closet,
+    // the optimizer and the parity gate all key off it; a plan row IS a Cook &
+    // Hydration item. What differs is provenance, so provenance is what the
+    // pack separates.
+    t.assert(cookGroup.indexOf('data-gp-sub-plan="1"') !== -1,
+      'the plan rows render in a band of their own');
+    const planStart = cookGroup.indexOf('data-gp-sub-plan="1"');
+    const firstGearSec = cookGroup.indexOf('data-gp-sub="');
+    t.assert(planStart !== -1 && (firstGearSec === -1 || planStart < firstGearSec),
+      'and that band comes BEFORE the first gear section in the group');
+    const planBand = firstGearSec === -1 ? cookGroup.slice(planStart) : cookGroup.slice(planStart, firstGearSec);
+    t.assert(planBand.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+      && planBand.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
+      'Water Carry + Electrolyte Tabs sit INSIDE the plan band');
+    t.assert(planBand.indexOf('From your meal plan') !== -1
+      && planBand.indexOf('Amounts follow your Hydration &amp; Nutrition plan') !== -1,
+      'the band names the plan and states where the amounts are edited');
+    t.assert((html.match(/data-gp-sub-plan="1"/g) || []).length === 1,
+      'ONE band per group, not one per plan row');
+    t.assert((html.match(/data-gp-item="Water Carry 1\.0L"/g) || []).length === 1,
+      'a plan row renders once — moved into the band, never duplicated beside it');
+    // The sub those rows name still counts as POPULATED: an add-chip would
+    // claim the sub is empty while the band visibly fills it.
+    const cookChipRow = cookGroup.indexOf('gp-sub-empty-row') === -1 ? '' : cookGroup.slice(cookGroup.indexOf('gp-sub-empty-row'));
     t.assert(cookChipRow.indexOf('data-gp-add-sub="Hydration"') === -1,
-      'no add-chip for the now-populated Hydration sub');
+      'no add-chip for a sub the plan band already fills');
+    t.assert(cookGroup.indexOf('data-gp-sub="Hydration"') === -1
+      || cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') > cookGroup.indexOf('data-gp-sub="Hydration"'),
+      'a gear Hydration section holds gear only — the plan rows are not inside it');
     // 'Nutrition' is RETIRED (user request: "remove nutrition"): it named the
     // same job as Food, so the taxonomy publishes it no longer and the pack must
     // not resurrect it as an EMPTY section either — an add-chip for a sub no
@@ -15269,6 +15283,9 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // markup carries the var the rule consumes.
     t.assert(mjsSrc.indexOf('.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color') !== -1,
       'the stylesheet gives derived rows a solid border in their own layer color');
+    t.assert(mjsSrc.indexOf('.gp-sub-sec.gp-plan-sec {') !== -1
+      && mjsSrc.indexOf('.gp-plan-note {') !== -1,
+      'and the plan band has its own frame + note rule — the visual separation is styled, not just classed');
     t.assert(/data-gp-item="Water Carry 1\.0L" data-gp-derived-hydration="1" style="--gp-layer-color:[^"]+"/.test(html),
       'and the derived row itself carries the --gp-layer-color the rule reads');
     t.assert(html.indexOf('>AUTO<') === -1,

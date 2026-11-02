@@ -8269,6 +8269,21 @@ function _gpRunPackAll(names, opts) {
       // owned — no background tint, no ghost pulse (those mean NOT IN CLOSET).
       '.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color, #f472b6); } ' +
       '.gp-badge-auto { background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); } ' +
+      // The plan band (user: "visually separate plan-derived rows … perhaps
+      // another and separated category?"). The rows stay ordinary Cook &
+      // Hydration items — the category is unchanged — but the SURFACE states
+      // where they came from: one dashed cyan frame around the band, a caption
+      // naming the plan, and one sentence stating the only rule that differs
+      // (amounts are edited in the planner; the tick is the user's). Cyan matches
+      // the `Hydration / Nutrition` badge on every row inside, so frame, caption
+      // and badge are one signal rather than three competing ones. No background
+      // tint on the rows themselves: a tint already means NOT IN CLOSET here.
+      '.gp-sub-sec.gp-plan-sec { margin:2px 0 10px; padding:8px 9px 7px; border:1px dashed rgba(56,189,248,0.4); border-radius:12px; background:linear-gradient(180deg, rgba(56,189,248,0.07), rgba(56,189,248,0.015)); } ' +
+      '.gp-plan-head { display:flex; align-items:center; gap:6px; } ' +
+      '.gp-plan-ico { font-size:12px; line-height:1; } ' +
+      '.gp-plan-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#7dd3fc; font:850 9.5px/1.2 Inter,system-ui,sans-serif; letter-spacing:.6px; text-transform:uppercase; } ' +
+      '.gp-plan-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.16); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
+      '.gp-plan-note { margin:3px 0 7px; color:var(--text-tertiary,#64748b); font:600 9px/1.35 Inter,system-ui,sans-serif; } ' +
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).
