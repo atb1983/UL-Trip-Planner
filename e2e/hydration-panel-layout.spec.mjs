@@ -1543,7 +1543,7 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       'the headings name meals now').not.toHaveText(/Dry goods|Produce|Other/);
 
     await toggle.click();
-    await menu.locator('[data-hnp-shop-layout="grid"]').click();
+    await menu.locator('[data-hnp-view="grid"]').click();
     // The tiles are the CARD's (the hero is the strip above it).
     const shopCard = page.locator('#hnp-tab-shop');
     await expect(shopCard.locator('.hnp-shop-grid').first()).toBeVisible();

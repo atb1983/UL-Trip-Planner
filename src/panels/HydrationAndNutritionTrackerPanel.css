@@ -160,6 +160,12 @@
    item's MIN-content, so a long meal name sized the track (MEASURED: 390.5px
    track in a 292px card) and the row overflowed the panel. */
 .hnp-ideas{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+/* ONE layout for the three lists (Meals, Log, Shop): tiles are the same rows
+   laid out in a wider grid, so the chosen layout cannot change what a row
+   does — only how many fit on a line (user request: a View choice that applies
+   to all three tabs). `auto-fill` with a 240px floor keeps a wide sheet to
+   three or four columns and a 375px phone to one, without a breakpoint. */
+.hnp-ideas--grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 /* ── Batch selection ────────────────────────────────────────────────────────
    A real checkbox per row (keyboard + native AT) and a bar that appears once
    something is ticked. The 30×44 label is the hit area; the 18px box is the
