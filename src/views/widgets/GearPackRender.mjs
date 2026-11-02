@@ -53,13 +53,35 @@ import { resolveText } from '/js/i18n-bridge.mjs';
  */
 export function countsAsPill(countsAs) {
   var type = (countsAs === 'worn' || countsAs === 'consumable') ? countsAs : 'carry';
+  /* `tip` states the CONSEQUENCE of the class, not just the class (user: "the
+     worn/consumable/carry toggle is important for weight calculation but not
+     obviously explorable"). The three roles move an item's grams BETWEEN the
+     weight card's three buckets, and the pill used to explain itself with
+     "click to change" alone — so the control with the largest effect on the
+     number above it said the least about what it does. The sentence still opens
+     with "Counts As:" (the state, as before) and then names the bucket. ONE
+     owner for the wording: the checklist row pill, the recommendation row pill
+     and BOTH detail popovers print this string, so no surface can describe the
+     weight effect differently from another. */
   if (type === 'worn') {
-    return { cls: ' is-worn', label: '&#128085; Worn', word: 'Worn' };
+    return {
+      cls: ' is-worn', label: '&#128085; Worn', word: 'Worn',
+      tip: resolveText('widget.gearpack.countsAsTip.worn',
+        'Counts As: Worn — counts in Worn & Carried, not Packable Base. Click to change.'),
+    };
   }
   if (type === 'consumable') {
-    return { cls: ' gp-worn-toggle--cons', label: '&#127861; Consumable', word: 'Consumable' };
+    return {
+      cls: ' gp-worn-toggle--cons', label: '&#127861; Consumable', word: 'Consumable',
+      tip: resolveText('widget.gearpack.countsAsTip.consumable',
+        'Counts As: Consumable — counts in Consumables, not Packable Base. Click to change.'),
+    };
   }
-  return { cls: ' gp-worn-toggle--carry', label: '&#127890; Carry', word: 'Carried in pack' };
+  return {
+    cls: ' gp-worn-toggle--carry', label: '&#127890; Carry', word: 'Carried in pack',
+    tip: resolveText('widget.gearpack.countsAsTip.carry',
+      'Counts As: Carried in pack — counts in Packable Base, the weight on your back. Click to change.'),
+  };
 }
 
 function _recBadge(reason) {
@@ -1765,7 +1787,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
-          '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="Counts As: ' + _esc(mPill.word) + ' \u2014 click to change">' + mPill.label + '</span>' +
+          '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
@@ -1800,7 +1822,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                   // the optimizer popover use, so the three cannot drift; the
                   // `.gid-badge-counts-as` classes it emits are already styled in
                   // the shared popover stylesheet.
-                  '<span class="gid-badge gid-badge-counts-as' + mPill.cls + '" title="' + _esc('Counts As: ' + mPill.word) + '">' + mPill.label + '</span>' +
+                  '<span class="gid-badge gid-badge-counts-as' + mPill.cls + '" title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
                 '</div>' +
                 '<div class="gid-meta-row">' +
                   '<span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || 'Auto-flagged') + '</span>' +
@@ -1963,7 +1985,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // `countsAsPill`, shared with the pack list row so the two cannot drift.
         var countsAsP = countsAsPill(countsAsType);
         var wornBtnHtml =
-          '<span class="gp-worn-toggle' + countsAsP.cls + '" data-gp-worn="' + _esc(g._name) + '" title="Counts As: ' + _esc(countsAsP.word) + ' — click to change">' +
+          '<span class="gp-worn-toggle' + countsAsP.cls + '" data-gp-worn="' + _esc(g._name) + '" title="' + _esc(countsAsP.tip) + '">' +
             countsAsP.label +
           '</span>';
 
@@ -2042,7 +2064,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                   // resolver the row's own pill uses two blocks up, so the popover
                   // cannot describe a different role than the row it opens from,
                   // and `countsAsPill` is the single owner of the three words.
-                  '<span class="gid-badge gid-badge-counts-as' + countsAsP.cls + '" title="' + _esc('Counts As: ' + countsAsP.word) + '">' + countsAsP.label + '</span>' +
+                  '<span class="gid-badge gid-badge-counts-as' + countsAsP.cls + '" title="' + _esc(countsAsP.tip) + '">' + countsAsP.label + '</span>' +
                 '</div>' +
                 '<div class="gid-meta-row">' +
                   (g.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
