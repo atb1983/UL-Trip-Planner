@@ -896,6 +896,11 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
   // than a second renderer, so the global is part of the panel's contract.
   t.assert(typeof win.hnpPrintTripReport === 'function',
     'and the shareable trip sheet is published for the Trip Summary');
+  // …and its PAYLOAD, so the composed trip PDF prints the same sheet from the
+  // same data instead of gathering a second copy (the document itself lives in
+  // js/print-export.mjs — this panel owns the stores, not the page).
+  t.assert(typeof win.hnpPrintTripReport.payload === 'function',
+    'the payload behind that sheet is published beside it, for the trip PDF');
   // Which surface it opens on is the CALLER'S decision (AGENTS.md §4.4): the
   // dashboard rail mounts it in the right column like the Gear Closet, and the
   // Active Trip's `globalShowPanel` branch passes `{ fullscreen: true }` for the

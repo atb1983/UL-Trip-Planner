@@ -1114,6 +1114,194 @@
   }
 
   /**
+   * The trip's FOOD & WATER sheet — meals with their recipes, what the pack
+   * carries, the shopping split and every logged day.
+   *
+   * The panel used to render this itself, into a print window of its own, so the
+   * composed trip PDF embedded a DIFFERENT (thinner) nutrition page and there
+   * were two answers to one question (user request: "move the hydration panel's
+   * trip-report renderer into PrintExport and use it for the pack PDF's
+   * nutrition page"). The panel still owns the STORES and the engine; it hands
+   * over a plain payload (`window.hnpTripReportPayload`) and this module owns
+   * the document.
+   *
+   * Every string is escaped here: meal names, notes and ingredient lines are the
+   * user's own text and a printed page is an output boundary like any other.
+   */
+  function _tripMealsBody(m) {
+    var p = (m && typeof m === 'object') ? m : {};
+    var meals = Array.isArray(p.meals) ? p.meals : [];
+    var carried = Array.isArray(p.carried) ? p.carried : [];
+    var shop = (p.shop && typeof p.shop === 'object') ? p.shop : {};
+    var toBuy = Array.isArray(shop.toBuy) ? shop.toBuy : [];
+    var owned = Array.isArray(shop.owned) ? shop.owned : [];
+    if (!meals.length && !carried.length && !toBuy.length && !owned.length) return '';
+
+    var head = function (key, fallback, count) {
+      return '<div class="section-head" style="margin:16px 0 6px;"><h2>' + _esc(_gt(key, fallback)) + '</h2>' +
+        (count ? '<span class="sec-count">' + _esc(String(count)) + '</span>' : '') + '</div>';
+    };
+    var out = '';
+    if (meals.length) {
+      out += head('panel.hydrationNutrition.reportMeals', 'Meals', meals.length);
+      for (var i = 0; i < meals.length; i++) {
+        var meal = meals[i] || {};
+        var ings = Array.isArray(meal.ingredients) ? meal.ingredients : [];
+        var steps = Array.isArray(meal.steps) ? meal.steps : [];
+        var ingRows = '';
+        for (var g = 0; g < ings.length; g++) {
+          var ing = ings[g] || {};
+          ingRows += '<li>' + (ing.owned ? '\u2611' : '\u2610') + ' ' + _esc(String(ing.label || '')) +
+            ' <span class="gear-tag' + (ing.owned ? '' : ' cons') + '">' + _esc(ing.owned
+              ? _gt('panel.hydrationNutrition.reportOwned', 'Already owned')
+              : _gt('panel.hydrationNutrition.reportToBuy', 'To buy')) + '</span></li>';
+        }
+        var stepRows = '';
+        for (var s = 0; s < steps.length; s++) {
+          stepRows += '<li>' + _esc(String(steps[s] || '')) + '</li>';
+        }
+        out += '<div class="care-item">' +
+          '<div class="section-head" style="margin:10px 0 4px;"><h2>' +
+            _esc(String(meal.icon || '\uD83C\uDF7D') + ' ' + String(meal.name || 'Meal')) + '</h2>' +
+            '<span class="sec-count">' + _esc(String(Number(meal.servings) || 0)) + ' \u00d7</span>' +
+            '<span class="sec-count">' + _esc(meal.packed
+              ? _gt('panel.hydrationNutrition.printPacked', 'packed')
+              : _gt('panel.hydrationNutrition.printNotPacked', 'not packed')) + '</span></div>' +
+          (ingRows ? '<ul class="care-steps" style="list-style:none;padding-left:0">' + ingRows + '</ul>' : '') +
+          (stepRows ? '<ol class="care-steps">' + stepRows + '</ol>' : '') +
+          (meal.notes ? '<p class="care-why">' + _esc(String(meal.notes)) + '</p>' : '') +
+        '</div>';
+      }
+    }
+    if (carried.length) {
+      out += head('panel.hydrationNutrition.reportCarried', 'Hydration & essentials', carried.length);
+      out += '<div class="gear-wrap"><table class="gear">';
+      for (var c = 0; c < carried.length; c++) {
+        var row = carried[c] || {};
+        out += '<tr><td class="gear-cell">' + _esc(String(row.icon || '\uD83C\uDF92') + ' ' + String(row.name || '')) +
+          ' <span class="gear-tag' + (row.packed ? '' : ' cons') + '">' + _esc(row.packed
+            ? _gt('panel.hydrationNutrition.printPacked', 'packed')
+            : _gt('panel.hydrationNutrition.printNotPacked', 'not packed')) + '</span></td></tr>';
+      }
+      out += '</table></div>';
+    }
+    if (toBuy.length || owned.length) {
+      out += head('panel.hydrationNutrition.reportShop', 'Shopping list', toBuy.length + owned.length);
+      for (var b = 0; b < toBuy.length; b++) {
+        var aisle = toBuy[b] || {};
+        var items = Array.isArray(aisle.items) ? aisle.items : [];
+        if (!items.length) continue;
+        out += '<div class="section-head" style="margin:8px 0 4px;"><h2>' + _esc(String(aisle.aisle || '')) + '</h2></div>';
+        out += '<div class="gear-wrap"><table class="gear">';
+        for (var it = 0; it < items.length; it++) {
+          var line = items[it] || {};
+          out += '<tr><td class="gear-cell">\u2610 ' + _esc(String(line.label || '')) +
+            (line.meal ? ' <span class="gear-tag">' + _esc(String(line.meal)) + '</span>' : '') + '</td></tr>';
+        }
+        out += '</table></div>';
+      }
+      if (owned.length) {
+        out += '<div class="section-head" style="margin:8px 0 4px;"><h2>' +
+          _esc(_gt('panel.hydrationNutrition.reportOwned', 'Already owned')) + '</h2></div>';
+        out += '<div class="gear-wrap"><table class="gear">';
+        for (var ow = 0; ow < owned.length; ow++) {
+          out += '<tr><td class="gear-cell">\u2611 ' + _esc(String((owned[ow] || {}).label || '')) + '</td></tr>';
+        }
+        out += '</table></div>';
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The CONSUMPTION LOG page — what was actually eaten and drunk, per trip day,
+   * with every row of the day (a logged day is judged by what did NOT get
+   * ticked, so the untouched rows belong on the page).
+   *
+   * Its own page rather than the tail of the menu page (user request: "add the
+   * consumption log pages to the trip PDF so the exported report includes what
+   * was actually eaten and drunk").
+   */
+  function _tripLogBody(m) {
+    var days = (m && Array.isArray(m.days)) ? m.days : [];
+    if (!days.length) return '';
+    var out = '';
+    for (var i = 0; i < days.length; i++) {
+      var day = days[i] || {};
+      var groups = Array.isArray(day.groups) ? day.groups : [];
+      out += '<div class="care-item">' +
+        '<div class="section-head" style="margin:10px 0 4px;"><h2>\uD83D\uDCC5 ' +
+          _esc(String(day.label || '')) + '</h2>' +
+          '<span class="sec-count">' + _esc(_gt('panel.hydrationNutrition.logDayRow', '{x} of {y} logged')
+            .replace('{x}', String(Number(day.done) || 0))
+            .replace('{y}', String(Number(day.total) || 0))) + '</span></div>';
+      for (var g = 0; g < groups.length; g++) {
+        var grp = groups[g] || {};
+        var rows = Array.isArray(grp.items) ? grp.items : [];
+        if (!rows.length) continue;
+        out += '<div class="section-head" style="margin:8px 0 4px;"><h2>' +
+          _esc(String(grp.icon || '\u2022') + ' ' + String(grp.label || '')) + '</h2></div>';
+        out += '<div class="gear-wrap"><table class="gear">';
+        for (var r = 0; r < rows.length; r++) {
+          var row = rows[r] || {};
+          out += '<tr><td class="gear-cell">' + (row.eaten ? '\u2611' : '\u2610') + ' ' +
+            _esc(String(row.icon || '\u2022') + ' ' + String(row.name || '')) +
+            ' <span class="gear-tag' + (row.eaten ? '' : ' cons') + '">' + _esc(row.eaten
+              ? _gt('panel.hydrationNutrition.consumeEaten', 'Eaten')
+              : _gt('panel.hydrationNutrition.consumeNotEaten', 'Not eaten')) + '</span></td></tr>';
+        }
+        out += '</table></div>';
+      }
+    }
+    return out;
+  }
+
+  /** The whole food & water sheet as ONE document — the panel's own print, and
+   *  the same body the composed trip PDF embeds (ONE renderer). */
+  function buildTripMealsPageHtml(m) {
+    var p = (m && typeof m === 'object') ? m : {};
+    var body = _tripMealsBody(p);
+    var log = _tripLogBody(p);
+    var title = String(p.title || _gt('panel.hydrationNutrition.tripReportTitle', 'Trip food & water sheet'));
+    var meta = String(p.meta || '');
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + _esc(title) + '</title>',
+      '<style>' + _buildStyles() + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">\uD83C\uDF7D This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">\uD83C\uDF7D Hydration &amp; Nutrition</div>' +
+        (meta ? '<div class="meta">' + _esc(meta) + '</div>' : '') +
+        '<h1>' + _esc(title) + '</h1></div>',
+      body || '<p>No meals picked yet.</p>',
+      (log ? '<div class="section-head" style="margin:18px 0 6px;"><h2>' +
+        _esc(_gt('panel.hydrationNutrition.reportLog', 'Consumption log')) + '</h2></div>' + log : ''),
+      '<p class="meta" style="font-size:10px;color:#64748b;">' +
+        _esc(_gt('panel.hydrationNutrition.reportFooter', 'Planning estimate, not a medical prescription. Drink to thirst and adjust for conditions.')) + '</p>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> \u2022 Hydration &amp; Nutrition</div>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  function openTripMealsReport(m) {
+    try {
+      var html = buildTripMealsPageHtml(m);
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var w = null;
+      try { w = window.open('', '_blank', 'width=820,height=1100'); } catch (_) { w = null; }
+      if (w) {
+        _writeAndPrint(w, html);
+        return true;
+      }
+      return _printInHiddenIframe(html);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openTripMealsReport failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
+  /**
    * Gear CARE page body — what the kit you used needs at home.
    *
    * The RULES are not here. `js/gear-care.mjs` owns them (pure, tested) and
@@ -1621,8 +1809,19 @@
       /* WHAT THE PACK IS FOR, beside WHAT IT WEIGHS: the food and water the trip
          has to carry. The payload is the planner's own answer (see
          `_hydrationPageBody`), so this page cannot disagree with the panel. */
-      var hydrationBody = _hydrationPageBody(pack.hydration);
-      if (hydrationBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: hydrationBody });
+      /* The FOOD & WATER sheet when the caller handed one over (the hydration
+         panel's own payload): it carries the recipes, the packed state, the
+         shopping split and — on its own page below — every logged day, where
+         `_hydrationPageBody` states totals only. ONE renderer for the panel's
+         print and this PDF, so a page cannot be richer than the other. */
+      var mealsBody = _tripMealsBody(pack.meals);
+      if (mealsBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: mealsBody });
+      else {
+        var hydrationBody = _hydrationPageBody(pack.hydration);
+        if (hydrationBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: hydrationBody });
+      }
+      var logBody = _tripLogBody(pack.meals);
+      if (logBody) pluginSections.push({ title: _gt('panel.hydrationNutrition.reportLog', 'Consumption log'), html: logBody });
       var pitchBody = _pitchPageBody(pack.pitch);
       if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
       /* WHERE THE GEAR GOES, after the gear page that lists WHAT it is: the two
@@ -1739,6 +1938,10 @@
     openPitchPdf: openPitchPdf,
     openCalendarPdf: openCalendarPdf,
     openTripPackPdf: openTripPackPdf,
+    /* The trip's food & water sheet: the ONE renderer behind the hydration
+       panel's print and the composed trip PDF's nutrition + consumption pages. */
+    buildTripMealsPageHtml: buildTripMealsPageHtml,
+    openTripMealsReport: openTripMealsReport,
     /* Exposed like `buildPitchPageHtml` so the page can be rendered (and
        tested) without opening a print window. */
     buildCarePageHtml: _carePageBody

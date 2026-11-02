@@ -270,8 +270,17 @@ async function runTests() {
     // page the trip left out would answer for a list the document does not
     // contain. `true` resolves the payload from the map's own module.
     t.assert(mjsSrc.indexOf('window.PrintExport.openTripPackPdf') !== -1
-      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload })') !== -1,
-      'composed export passes gated journal + gear + pitch + hydration + care to the shared pack renderer');
+      && mjsSrc.indexOf('openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload, meals: mealsPayload })') !== -1,
+      'composed export passes gated journal + gear + pitch + hydration + care + consumption logs to the shared pack renderer');
+    // The CONSUMPTION LOGS (user request: "add the consumption log pages to the
+    // trip PDF"). The planner owns those stores, so the payload is asked of its
+    // own bridge (`hnpPrintTripReport.payload`) rather than rebuilt here, and
+    // it follows the hydration page's plugin gate.
+    t.assert(/var mealsPayload = null;[\s\S]{0,400}if \(_enabled\('hydrationNutrition'\)\)/.test(mjsSrc),
+      'the consumption-log payload is gated on the hydrationNutrition plugin');
+    t.assert(mjsSrc.indexOf("typeof window.hnpPrintTripReport.payload === 'function'") !== -1
+      && mjsSrc.indexOf('mealsPayload = window.hnpPrintTripReport.payload(') !== -1,
+      'and its rows come from the planner\'s own payload bridge');
     // The Gear care page (user request: the aftercare steps travel with the
     // trip). The RULES are js/gear-care.mjs's (`window.GearCare`), shared with
     // the wrap card — this module only hands over the facts the export already
@@ -323,6 +332,11 @@ async function runTests() {
       'the composed export filters the gear universe by the TRIP\'s checklist — the pack, never the whole closet');
     t.assert(/if \(!gear && mission && Array\.isArray\(mission\.totalList\)/.test(mjsSrc),
       '…and keeps mission.totalList only as the fallback for a caller with no pack of its own');
+    // The food & water sheet travels as the PANEL's payload and is rendered by
+    // PrintExport — the same builder the panel's own print uses, so the PDF page
+    // and the sheet cannot be two documents (user request).
+    t.assert(/hnpPrintTripReport\.payload/.test(mjsSrc) && /meals: mealsPayload/.test(mjsSrc),
+      'the composed export carries the hydration panel\'s payload for its food & water page');
     t.assert(/var gear = \(mission && Array\.isArray\(mission\.totalList\) && mission\.totalList\.length\) \? mission\.totalList : null;/.test(mjsSrc) === false,
       'the result list is no longer the export\'s primary gear source');
   });

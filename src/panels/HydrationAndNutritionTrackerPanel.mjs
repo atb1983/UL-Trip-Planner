@@ -3546,10 +3546,176 @@
    * One implementation, published as `window.hnpPrintTripReport`, so the Trip
    * Summary can print the same sheet without a second renderer.
    */
+  /**
+   * The trip's food & water sheet as PLAIN DATA.
+   *
+   * The DOCUMENT is `js/print-export.mjs`'s (`buildTripMealsPageHtml` /
+   * `openTripMealsReport`): this panel owns the stores and the engine, so it
+   * gathers; the print module owns the page, so it renders. That split is what
+   * lets the composed trip PDF carry the SAME sheet the panel prints instead of
+   * a thinner second version (user request: "move the hydration panel's
+   * trip-report renderer into PrintExport and use it for the pack PDF's
+   * nutrition page").
+   *
+   * Nothing here formats HTML: names, servings, packed state, ingredients with
+   * their owned/to-buy answer, the shopping split and every logged day come out
+   * as objects the renderer can escape in one place.
+   */
+  function _tripReportPayload(tripKey) {
+    var M = _meals();
+    var key = tripKey || _tripKey();
+    var chosen = M ? (M.getSelection(key) || {}) : {};
+    var pantry = M ? (M.getPantry(key) || {}) : {};
+    var bridge = _packBridge();
+    var packedOf = function (label) {
+      if (!bridge || typeof bridge.hasRow !== 'function') return false;
+      try { return bridge.hasRow(label) === true; } catch (_) { return false; }
+    };
+    var ownedLine = function (line) {
+      var k = null;
+      try {
+        k = (M && typeof M.normalizeItemKey === 'function')
+          ? M.normalizeItemKey(line) : String(line || '').toLowerCase();
+      } catch (_) { k = String(line || '').toLowerCase(); }
+      return !!(pantry && k && pantry[k]);
+    };
+
+    var meals = [];
+    var picks = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
+    for (var i = 0; i < picks.length; i++) {
+      var meal = _mealById(picks[i]);
+      if (!meal) continue;
+      var ings = [];
+      var method = [];
+      var notes = '';
+      try { ings = _mealIngredients(meal) || []; } catch (_) { ings = []; }
+      try { method = _mealMethod(meal) || []; } catch (_) { method = []; }
+      try { notes = _mealNotes(meal) || ''; } catch (_) { notes = ''; }
+      var steps = [];
+      for (var s = 0; s < method.length; s++) {
+        var stepTxt = method[s];
+        if (stepTxt && typeof stepTxt === 'object') stepTxt = stepTxt.text || stepTxt.label || stepTxt.step || '';
+        if (String(stepTxt || '').trim()) steps.push(String(stepTxt));
+      }
+      var ingredients = [];
+      for (var g = 0; g < ings.length; g++) {
+        ingredients.push({ label: String(ings[g] || ''), owned: ownedLine(ings[g]) });
+      }
+      meals.push({
+        name: _mealDisplayName(meal),
+        icon: meal.icon || '\uD83C\uDF7D',
+        servings: Number(chosen[picks[i]]) || 0,
+        packed: packedOf(_mealName(meal)),
+        ingredients: ingredients,
+        steps: steps,
+        notes: notes,
+      });
+    }
+
+    var carried = [];
+    var carriedRows = _bulkSubjectRows() || [];
+    for (var c = 0; c < carriedRows.length; c++) {
+      var row = carriedRows[c];
+      if (!row || !row.name) continue;
+      carried.push({
+        name: String(row.name),
+        icon: row._hydKey === 'electrolytes' ? '\uD83E\uDDC2'
+          : row._hydKey === 'water' ? '\uD83D\uDCA7'
+          : row._hydKey === 'petWater' ? '\uD83D\uDC15'
+          : row._hydKey === 'petFood' ? '\uD83E\uDDB4' : '\uD83C\uDF92',
+        packed: packedOf(row.name),
+      });
+    }
+
+    var shopItems = [];
+    try { shopItems = _shopItems(chosen) || []; } catch (_) { shopItems = []; }
+    var buyByAisle = {};
+    var owned = [];
+    for (var si = 0; si < shopItems.length; si++) {
+      var item = shopItems[si] || {};
+      var line = { label: String(item.label || ''), meal: String(item.meal || '') };
+      if (ownedLine(item.label)) owned.push({ label: line.label });
+      else {
+        var aisleKey = _aisleOf(item.label);
+        if (!buyByAisle[aisleKey]) buyByAisle[aisleKey] = { aisle: _aisleName(aisleKey), items: [] };
+        buyByAisle[aisleKey].items.push(line);
+      }
+    }
+    var toBuy = [];
+    var walk = _aisleOrder();
+    for (var a = 0; a < walk.length; a++) {
+      if (buyByAisle[walk[a]]) toBuy.push(buyByAisle[walk[a]]);
+    }
+
+    var store = _consumeStore();
+    var allState = {};
+    try { allState = (store && typeof store.getConsumptionState === 'function') ? (store.getConsumptionState() || {}) : {}; } catch (_) { allState = {}; }
+    var dates = Object.keys(allState).sort();
+    var days = [];
+    var totalConsumed = 0;
+    var totalItems = 0;
+    for (var d = 0; d < dates.length; d++) {
+      var dateISO = dates[d];
+      var day = allState[dateISO] || {};
+      var dayItems = _consumeItems(dateISO) || [];
+      if (!dayItems.length) continue;
+      var done = 0;
+      for (var n = 0; n < dayItems.length; n++) if (day[dayItems[n].name] === true) done++;
+      totalConsumed += done;
+      totalItems += dayItems.length;
+      var grouped = _consumeGroupedItems(dateISO);
+      var groups = [];
+      for (var cc = 0; cc < _CONSUME_CATEGORIES.length; cc++) {
+        var cat = _CONSUME_CATEGORIES[cc];
+        var catItems = grouped[cat.key] || [];
+        if (!catItems.length) continue;
+        var rows = [];
+        for (var ri = 0; ri < catItems.length; ri++) {
+          var it = catItems[ri];
+          rows.push({
+            name: String(it.name || ''),
+            icon: it.icon || _CONSUME_ICON[cat.key] || '\u2022',
+            eaten: day[it.name] === true,
+          });
+        }
+        groups.push({ label: _t(cat.labelKey, cat.key), icon: _CONSUME_ICON[cat.key] || '\u2022', items: rows });
+      }
+      days.push({
+        label: _consumeDateLabel(dateISO),
+        dayNo: _consumeDayNumber(dateISO, _consumeTripWindow()) || null,
+        done: done,
+        total: dayItems.length,
+        groups: groups,
+      });
+    }
+
+    var dd = _draft() || {};
+    var tripLabel = String(dd.destination || dd.tripName || dd.name || '').trim();
+    var date = '';
+    try { date = new Date().toLocaleDateString(_locale()); } catch (_) { date = ''; }
+    return {
+      title: _t('panel.hydrationNutrition.tripReportTitle', 'Trip food & water sheet'),
+      meta: [tripLabel, date].filter(Boolean).join(' \u00b7 '),
+      meals: meals,
+      carried: carried,
+      shop: { toBuy: toBuy, owned: owned },
+      days: days,
+      totals: { consumed: totalConsumed, total: totalItems, days: days.length },
+    };
+  }
+
   function _printTripReport(tripKey) {
     var toast = function (msg, kind) {
       if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, kind || 'info');
     };
+    // ONE renderer: the sheet lives in js/print-export.mjs, so this print and the
+    // composed trip PDF cannot produce two different documents. The panel hands
+    // over its payload; the print module owns the page.
+    try {
+      if (typeof window !== 'undefined' && window.PrintExport
+        && typeof window.PrintExport.openTripMealsReport === 'function'
+        && window.PrintExport.openTripMealsReport(_tripReportPayload(tripKey))) return;
+    } catch (_) { /* fall through to the inline sheet below */ }
     var M = _meals();
     var key = tripKey || _tripKey();
     var chosen = M ? (M.getSelection(key) || {}) : {};
@@ -10597,6 +10763,13 @@ function _packOpenHtml() {
     // it is the summary's documented door).
     window.hnpPrintTripReport = function hnpPrintTripReport(tripKey) {
       try { _printTripReport(tripKey || _tripKey()); return true; } catch (_) { return false; }
+    };
+    // The PAYLOAD behind that sheet, so the composed trip PDF can print the same
+    // content without a second gatherer (a property of the existing global, not
+    // a new one: one contract, two halves — print it, or hand it to the document
+    // owner). Returns plain data; nothing here renders HTML.
+    window.hnpPrintTripReport.payload = function hnpTripReportPayload(tripKey) {
+      try { return _tripReportPayload(tripKey || undefined); } catch (_) { return null; }
     };
     // Auto-fill seam for the Trip Designer: after a trip is created or edited,
     // the designer calls this to auto-fill the meal plan's picks from the plan's
