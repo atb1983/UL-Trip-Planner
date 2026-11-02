@@ -11,6 +11,29 @@
  */
 import { resolveText } from '../../i18n-bridge.mjs';
 
+/**
+ * Is this startDate the mount's OWN "now" seed rather than a choice?
+ *
+ * The seed is written once (state.startDate empty) as now + TD_SOON_MINUTES, to
+ * the MINUTE. A designer reopened an hour later recomputes a different "now",
+ * so an exact comparison read a trip's stale seed as user work — a NEW trip
+ * then opened with every section expanded and the previous trip's collapsed
+ * Quick Presets banner restored (user report). The mount stamps the value it
+ * wrote (startSeedISO) and that answers exactly; the window covers state
+ * carrying no stamp (an older draft). Anything the user moved — SOON is 30 min
+ * out, TODAY 90 — sits outside it.
+ */
+var TD_START_SEED_WINDOW_MS = 20 * 60 * 1000;
+function tdStartIsSeedValue(state) {
+  var start = state && state.startDate;
+  if (!start) return true;
+  if (state.startSeedISO && start === state.startSeedISO) return true;
+  var a = Date.parse(start);
+  var b = Date.parse(tdStartISOForSegment('now'));
+  if (isNaN(a) || isNaN(b)) return false;
+  return Math.abs(a - b) <= TD_START_SEED_WINDOW_MS;
+}
+
 globalThis.tdHasFormContent = function tdHasFormContent(state) {
   if (!state) return false;
   // The mount auto-prefills origin from the home location (coords or a
@@ -31,10 +54,11 @@ globalThis.tdHasFormContent = function tdHasFormContent(state) {
     (state.origin && state.origin !== 'My Location' &&
       !tdLooksLikeCoords(state.origin) &&
       (!homeName || state.origin !== homeName)) ||
-    // When-section-only drafts: a duration ≠ the 0.1d seed or a start
-    // ≠ the 'now' seed is explicit user work.
+    // When-section-only drafts: a duration ≠ the 0.1d seed or a start that
+    // is not the mount's own seed is explicit user work (see
+    // tdStartIsSeedValue — an exact comparison counted a STALE seed as work).
     (typeof state.durationDays === 'number' && state.durationDays !== 0.1) ||
-    (state.startDate && state.startDate !== tdStartISOForSegment('now')));
+    !tdStartIsSeedValue(state));
 };
 
 globalThis.tdFormatDateToISO = function tdFormatDateToISO(date) {

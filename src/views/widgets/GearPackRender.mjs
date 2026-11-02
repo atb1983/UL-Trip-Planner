@@ -2028,60 +2028,37 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               // (its own rule: only Edit is meaningless for it).
               fullHtml: (planOwned && !g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
               actionsHtml:
-                // Swap asks the closet for a substitute for THIS row. A
-                // Hydration & Nutrition row has no closet record to swap
-                // (its name states an amount the plan computed), so the
-                // button opened a picker whose choice the next sync renamed
-                // away (user request: "hide the SWAP and set in meal planner
-                // for hydration & nutrition type of items"). Same for any
-                // other plan row, as before.
-                ((planOwned || g._derivedHydration) ? '' : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>') +
-                // Ghost rows (packed NOT-IN-CLOSET placeholders) offer
-                // "+ Add to Closet" instead of "Edit" — the item isn't in the
-                // closet, so editing a non-existent row is the wrong action;
-                // promoting it to the closet is the correct one (user review:
-                // "when a new closet item is created from a ghost via
-                // '+ Add to Closet', reuse the ghost name and delete the
-                // ghost map entry immediately"). Same open-gear-closet seam
-                // as the missing-row button; the handler resolves the name
-                // via data-gp-item and the save callback clears the ghost
-                // map entry on the spot.
-                (g._ghost
-                  ? (opts.canCreateCloset === false
-                    ? ''
-                    : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
-                  // A plan-derived row (Water Carry, Food Rations, Electrolyte
-                  // Tabs) has no closet entry to edit: its name and amount come
-                  // from the Hydration & Nutrition plan and follow the side
-                  // card. Offering ✏️ Edit opened a dialog whose save could not
-                  // change the row the user was looking at (user report: "this
-                  // shouldn't be editable using the item details Edit button").
-                  : (g._derivedHydration
-                    ? ''
-                    : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>')) +
-                // ONE writer per row. A row the plan owns (a planner meal, Water
-                // Carry, Food Rations, Electrolyte Tabs, the animals' rows) is
-                // edited in the planner: removing it here desynced the two lists
-                // — the planner kept asking for a row the checklist no longer had,
-                // and AUTO re-added it on the next sync (user request: "elements
-                // from the meal planner should be readonly in the gear checklist so
-                // we avoid any issues"). The pack tick above stays the user's: it
-                // says whether the row is IN the bag, which is not the plan's
-                // question. With the planner plugin off there is nothing to open,
-                // so the escape hatch stays (see `_planRowsEditableElsewhere`).
-                // A DERIVED row states neither (user request: "hide the SWAP and
-                // set in meal planner for hydration & nutrition type of items"):
-                // the note named a trip the row's own stepper already makes — the
-                // amount is changed ON the row — so with nothing left to say the
-                // action strip is not drawn at all. The Remove fallback stays for
-                // a surface with no planner to send the reader to.
-                (g._derivedHydration
+                // ONE rule for a Hydration & Nutrition row: NO actions. Every
+                // button here was wrong for one — Swap asked the closet for a
+                // substitute of a row the plan computes (and the next sync
+                // renamed the choice away); ✏️ Edit opened a dialog whose save
+                // could not change the row; "+ Add to Closet" offered to own a
+                // name whose amount the planner owns; the "Set in the meal
+                // planner" note only restated that. The plan row's OWN controls
+                // are the tick and the −/+ steppers, and the full plan lives in
+                // the panel (user request: "dont show those options if its a
+                // hidratation & nutrition item"). Authorship is asked through
+                // `_isPlanOwnedRow` — `_planSource` alone missed rows written
+                // before that marker existed. The Remove fallback stays for the
+                // one case with no planner to send the reader to.
+                ((planOwned || _isPlanOwnedRow(g))
                   ? (_planRowsEditableElsewhere()
                     ? ''
                     : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
-                  : (_isPlanOwnedRow(g) && _planRowsEditableElsewhere()
-                    ? '<span class="gp-dpa gp-dpa-note" title="' + _esc(_tt('widget.gearpack.planRowManagedTip', 'This row comes from your Hydration & Nutrition plan — change the amount, or take it out, in the meal planner')) + '">&#127890; ' + _esc(_tt('widget.gearpack.planRowManaged', 'Set in the meal planner')) + '</span>'
-                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>'))
+                  // A row the USER packs: Swap asks the closet for a
+                  // substitute; a ghost (packed NOT-IN-CLOSET placeholder) has
+                  // no closet record, so it is promoted instead of edited
+                  // (user review: "when a new closet item is created from a
+                  // ghost via '+ Add to Closet', reuse the ghost name and delete
+                  // the ghost map entry immediately"); an owned row is edited;
+                  // Remove takes it out of the pack.
+                  : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
+                    (g._ghost
+                      ? (opts.canCreateCloset === false
+                        ? ''
+                        : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
+                      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>') +
+                    '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
             }) +
           '</div>' +
         '</div>';
