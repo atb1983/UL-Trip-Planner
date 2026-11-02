@@ -6806,11 +6806,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     //    line if you need 2 and use the 2 lines correctly"). Line 1 states
     //    where the trip is, line 2 is the control row, and the divider belongs
     //    to the second line so there is exactly one rule at every width.
-    // ONE row now: the coverage block takes the whole width and the actions
-    // follow it, because there is no longer a sentence + track line to share.
+    // ONE row, two columns (user request: "the progress bars are shown to the
+    // left and the 2 buttons are placed to the right … so we don't take that
+    // much height"): the coverage block leads the row and takes the free width,
+    // the actions sit on its right on the SAME row, and each bar keeps its
+    // numbers beside it instead of stacking four statements.
     const covRule = (/\.hnp-gf-cov\{([^}]*)\}/.exec(cssSrc) || ['', ''])[1];
-    t.assert(/flex:1 1 100%/.test(covRule),
-      'the coverage block takes the whole strip row (got "' + covRule.slice(0, 110) + '")');
+    t.assert(/flex:1 1 220px/.test(covRule) && /display:grid/.test(covRule),
+      'the coverage block leads the row and takes the free width (got "' + covRule.slice(0, 110) + '")');
+    t.assert(/\.hnp-gf-cov>\.hnp-coverage-block[^{]*\{[^}]*margin-top:0/.test(cssSrc),
+      'and the bars drop the card\u2019s own spacing so the pair stays compact');
     t.assert(/\.hnp-gf-confirm\{[^}]*margin:0 0 0 auto/.test(cssSrc),
       'the green close-out is pushed to the far end of the action row');
     // On the sheet, where the foot actually renders, the strip is the frame: the

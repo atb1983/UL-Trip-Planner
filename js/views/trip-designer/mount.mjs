@@ -464,6 +464,12 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         try { finishedDraftDiscarded = tdDiscardFinishedTripDraft(); }
         catch (_) { finishedDraftDiscarded = false; }
       }
+      // The roadmap opens expanded only for WORK TO RESUME, and the STATE is
+      // what holds it: draft auto-restore is disabled (a stored draft is
+      // ignored on mount — see the progressive-disclosure group), so a draft
+      // can never expand these sections, and tdHasFormContent discounts every
+      // auto-seed the mount writes. A new trip therefore opens on the compact
+      // roadmap — banner expanded, Where/What/… collapsed (user request).
       var hasFormContent = !finishedDraftDiscarded && tdHasFormContent(tdGetState());
       tdSetStartingPoint(canvasEl, hasFormContent,
         hasFormContent ? { expand: TD_FORM_SECTION_IDS.slice() } : undefined);
@@ -567,21 +573,17 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     // keep it expanded so the choices (preset / custom / surprise me) are
     // visible (ignore any persisted collapsed state). A restored draft
     // keeps the persisted banner preference.
+    // ONE predicate decides "this draft is user work": the canonical
+    // tdHasFormContent. A private field list counted `origin` unconditionally —
+    // and the mount's autosave writes the HOME location there — so a scratch
+    // draft made of nothing but the auto-seeds read as content and restored the
+    // PREVIOUS trip's collapsed banner on a fresh plan.
     var hasDraftContent = false;
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var rawDraft = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
         if (rawDraft) {
           var parsedDraft = JSON.parse(rawDraft);
-          // ONE predicate decides "this draft is user work": the canonical
-          // tdHasFormContent. This check used to carry its OWN field list, which
-          // counted `origin` unconditionally — and the mount's autosave writes
-          // the HOME location there — so a scratch draft made of nothing but the
-          // auto-seeds read as content and restored the PREVIOUS trip's collapsed
-          // banner on a fresh plan (user report: after finishing a trip with a
-          // route, Quick Presets opened collapsed). tdHasFormContent already
-          // discounts every auto-seed, so it cannot drift from the roadmap rule
-          // that uses it three lines below.
           if (parsedDraft && typeof parsedDraft === 'object' && tdHasFormContent(parsedDraft)) {
             hasDraftContent = true;
           }
@@ -589,8 +591,11 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       }
     } catch (_) {}
 
-    if (!finishedDraftDiscarded
-        && (hasFormContent || hasDraftContent || tdHasFormContent(tdGetState()))) {
+    // …and the banner: a persisted collapsed preference is a RESTORE, so only a
+    // mount with work behind it may read it. A new trip expands the gate and
+    // overwrites that preference, so the finished trip's collapsed state cannot
+    // greet the next one.
+    if (!finishedDraftDiscarded && (hasFormContent || hasDraftContent)) {
       tdRestorePresetsBannerState(canvasEl);
     } else {
       tdSetPresetsBanner(canvasEl, false);
