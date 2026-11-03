@@ -2577,6 +2577,33 @@ async function runTests() {
     t.assert(render(withPlan({ mode: 'recommended', swaps: [] })).indexOf('Lighter swaps') === -1,
       'no swaps, no block — an empty list is not a claim');
 
+    // ONE ANSWER PER SLOT (user report: "two separated blocks with swaps with
+    // different styles and suggestions"). The mode's own trade outranks the
+    // row scan: a row it already replaces is not given a SECOND replacement, and
+    // a candidate it already brings in is not offered again.
+    const tradeDelta = {
+      dwG: -200, drops: [], adds: [],
+      swap: { dropped: [{ name: 'Softshell', wt: 480 }], added: [{ name: 'Windshirt', wt: 56 }] }
+    };
+    const unified = render(withPlan({
+      mode: 'ultralight',
+      delta: tradeDelta,
+      swaps: [
+        { name: 'Softshell', wt: 480, to: 'UL Softshell', toWt: 320, savesG: 160 },
+        { name: 'Sun Hat', wt: 45, to: 'Windshirt', toWt: 40, savesG: 5 },
+        { name: 'Pack Liner', wt: 60, to: 'Liner Bag', toWt: 30, savesG: 30 }
+      ]
+    }));
+    t.assert(unified.indexOf('UL Softshell') === -1,
+      'a row the mode already trades is not offered a second, different swap');
+    t.assert(unified.indexOf('Sun Hat') === -1,
+      '…nor is a candidate the mode already brings in');
+    t.assert(unified.indexOf('Pack Liner') !== -1 && unified.indexOf('Liner Bag') !== -1,
+      'the swaps the mode does not cover still stand');
+    t.assert(unified.indexOf('The block below applies your chosen mode') !== -1
+      && unified.indexOf('this applies the mode to the whole list') !== -1,
+      'each block names the scope of the other, so the two read as one answer');
+
     // ── The card's own copy must describe its own button ────────────────
     // `applyGearPackAdvice` REMOVES the dropped rows before adding the rest, so
     // the control is a replace. It was labelled "Add all to checklist" in every
