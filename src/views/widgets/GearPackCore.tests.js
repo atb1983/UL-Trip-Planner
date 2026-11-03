@@ -4356,6 +4356,47 @@ async function runTests() {
       'the lighter item of the SAME role is still offered (got ' + JSON.stringify(swaps) + ')');
   });
 
+  // A CONSUMABLE IS NOT A SWAP (user report: "very bad gear item swap … trying
+  // to change water for a dog collapsible bowl"). A plan row states an AMOUNT
+  // the planner owns, and a bowl is not a lighter version of water — the pair
+  // "saved" 65 g by deleting the dog's drink.
+  await tester.group('gearPackLighterSwaps never offers to swap a consumable', function (t) {
+    const storage = {
+      td_gear_closet: JSON.stringify([
+        { name: 'Dog Collapsible Bowl', category: 'Companion', subcategory: 'Companion>Dog Gear', weight: 35 },
+        { name: 'UL Trail Runners', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 230 },
+        { name: 'Trail Runner Lite', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 100 },
+      ]),
+      td_gear_checklist: JSON.stringify({
+        'Pet Water 0.1L': true,
+        'Oat porridge': true,
+        'UL Trail Runners': true,
+      }),
+      td_gear_plan_rows: JSON.stringify(['pet water 0.1l', 'oat porridge']),
+    };
+    const swaps = buildCore({ storage }).api.gearPackLighterSwaps();
+    t.assert(!swaps.some(function (s) { return /^Pet Water/.test(s.name) || s.name === 'Oat porridge'; }),
+      'a consumable row is never a swap source (got ' + JSON.stringify(swaps) + ')');
+    t.assert(!swaps.some(function (s) { return s.to === 'Dog Collapsible Bowl'; }),
+      'and no plan row is offered the dog bowl as its lighter replacement (got ' + JSON.stringify(swaps) + ')');
+    t.assert(swaps.some(function (s) { return s.name === 'UL Trail Runners' && s.to === 'Trail Runner Lite'; }),
+      'gear that does the same job is still offered (got ' + JSON.stringify(swaps) + ')');
+
+    // …and the CONSUMABLE half stands on its own: a plan row whose authorship
+    // record was never written (an older build) must still be kept out, so the
+    // guard does not depend on `td_gear_plan_rows` being complete.
+    const orphan = buildCore({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Dog Collapsible Bowl', category: 'Companion', subcategory: 'Companion>Dog Gear', weight: 35 },
+        ]),
+        td_gear_checklist: JSON.stringify({ 'Pet Water 0.1L': true }),
+      },
+    }).api.gearPackLighterSwaps();
+    t.assert(!orphan.some(function (o) { return o.to === 'Dog Collapsible Bowl'; }),
+      'a consumable with no authorship record is still never swapped (got ' + JSON.stringify(orphan) + ')');
+  });
+
   // ADVICE BEFORE PACKING (user request: "do not wait for the user to pack for
   // showing those swap suggestions. as soon as it is in the gear checklist we
   // could make suggestions … so the user doesn't take in and off elements").
