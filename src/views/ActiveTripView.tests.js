@@ -14689,6 +14689,24 @@ tester.group('Group 36f — finish preview modal: full summary, Cancel leaves th
   tester.assert(!!overlay1 && /at-fp-card/.test((overlay1.children[0] && overlay1.children[0].className) || ''),
     'modal card is mounted inside the overlay');
 
+  // ── Full screen, remembered (user request: "allow to make this dialog full
+  //    screen (and persist it)") ──
+  const card1 = overlay1.children[0];
+  const fs1 = els['at-fp-fullscreen'];
+  tester.assert(!!fs1, 'the dialog head carries a full-screen toggle');
+  tester.assert(fs1.getAttribute('aria-pressed') === 'false'
+    && (card1._cls || []).indexOf('at-fp-card--full') === -1,
+    'it opens at the dialog size when nothing was remembered');
+  tester.assert(sandboxWindow.localStorage.getItem('td_finish_preview_fullscreen') === null,
+    'and remembers nothing until the reader asks');
+  fs1.dispatch('click', { stopPropagation: function () {} });
+  tester.assert(fs1.getAttribute('aria-pressed') === 'true'
+    && (card1._cls || []).indexOf('at-fp-card--full') !== -1
+    && (overlay1._cls || []).indexOf('at-fp-overlay--full') !== -1,
+    'pressing it expands the card AND the overlay');
+  tester.assert(sandboxWindow.localStorage.getItem('td_finish_preview_fullscreen') === '1',
+    'and the choice is persisted for the next open');
+
   // Cancel → modal closes, the trip is NOT finished.
   els['at-fp-cancel'].dispatch('click');
   tester.assert(finishCalls === 0, 'Cancel closes without finishing (calls: ' + finishCalls + ')');
@@ -14701,6 +14719,14 @@ tester.group('Group 36f — finish preview modal: full summary, Cancel leaves th
   });
   tester.assert(opened2 === true, 'modal reopens after cancel');
   const overlay2 = lastOverlay();
+  const fs2 = els['at-fp-fullscreen'];
+  tester.assert(!!fs2 && fs2.getAttribute('aria-pressed') === 'true'
+    && (overlay2.children[0]._cls || []).indexOf('at-fp-card--full') !== -1,
+    'the next open restores the remembered full-screen state');
+  fs2.dispatch('click', { stopPropagation: function () {} });
+  tester.assert(fs2.getAttribute('aria-pressed') === 'false'
+    && sandboxWindow.localStorage.getItem('td_finish_preview_fullscreen') === '0',
+    'and pressing again collapses it, persisting the other choice');
   overlay2.dispatch('keydown', { key: 'Escape', keyCode: 27, preventDefault: function () {} });
   tester.assert(finishCalls === 0, 'Escape cancels the preview without finishing');
   tester.assert(overlay2._removed === true, 'Escape removes the modal overlay');

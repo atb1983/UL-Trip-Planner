@@ -8838,6 +8838,13 @@
   .at-fp-body {
     overflow-y: auto;
     padding: 16px 20px;
+    /* A DEFINITE height, not content-sized. The mounted Trip Details sheet is a
+       different height on every tab (a long Briefing, a one-card Gear care) and
+       the dialog used to grow/shrink with it, so every tab press resized the
+       whole modal (user request: "do not change the size of the dialog when we
+       change the tabs"). The body scrolls; the chrome never moves. */
+    height: clamp(320px, 56vh, 640px);
+    box-sizing: border-box;
   }
   .at-fp-foot {
     display: flex;
@@ -8859,6 +8866,32 @@
     background: rgba(148, 163, 184, 0.14);
     color: #cbd5e1;
     border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  /* The full-screen toggle (user request: "allow to make this dialog full screen
+     (and persist it)"). 44px so it is a real touch target, and it sits at the
+     right end of the head row. */
+  .at-fp-fs {
+    flex: 0 0 auto;
+    margin-left: auto;
+    align-self: center;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(148, 163, 184, 0.12);
+    color: #cbd5e1;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .at-fp-fs:hover { background: rgba(148, 163, 184, 0.2); }
+  .at-fp-fs:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
+  .at-fp-fs[aria-pressed="true"] {
+    border-color: rgba(34, 211, 238, 0.5);
+    color: var(--accent, #22d3ee);
   }
   .at-fp-finish { background: linear-gradient(135deg, #10b981, #047857); color: #fff; }
   .at-fp-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
@@ -8893,5 +8926,22 @@
     .at-fp-card { max-height: 94vh; border-radius: 16px 16px 0 0; }
     .at-fp-foot { flex-direction: column-reverse; }
     .at-fp-btn { width: 100%; }
+  }
+  /* FULL SCREEN — declared AFTER the narrow-sheet rules above so the expanded
+     state wins on a phone too (same specificity, later rule). The card fills the
+     overlay and the body takes the remaining height instead of its fixed
+     clamp, so the long tabs finally get the room. */
+  .at-fp-overlay--full { padding: 0; }
+  .at-fp-card--full {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border: none;
+    border-radius: 0;
+  }
+  .at-fp-card--full .at-fp-body {
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
   }
 </style>

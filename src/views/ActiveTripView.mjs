@@ -9788,7 +9788,14 @@ function atShowFinishPreview(opts) {
   card.innerHTML =
     '<div class="at-fp-head"><span class="at-fp-head-ico" aria-hidden="true">🏁</span>' +
     '<div class="at-fp-head-t"><h3 id="at-fp-title">' + atFinishEsc(_atT('at.finish.title', 'Finish this trip?')) + '</h3>' +
-    '<p id="at-fp-sub">' + atFinishEsc(_atT('at.finish.sub', 'Review the trip summary below — this is how your finished trip will be recorded.')) + '</p></div></div>' +
+    '<p id="at-fp-sub">' + atFinishEsc(_atT('at.finish.sub', 'Review the trip summary below — this is how your finished trip will be recorded.')) + '</p></div>' +
+    // The preview is the trip's whole record inside a dialog a few hundred
+    // pixels tall, so the reader can ask for the room — and KEEP it (user
+    // request: "allow to make this dialog full screen (and persist it)").
+    '<button type="button" class="at-fp-fs" id="at-fp-fullscreen" aria-pressed="false"' +
+    ' title="' + atFinishEsc(_atT('at.finish.fullscreen', 'Full screen')) + '"' +
+    ' aria-label="' + atFinishEsc(_atT('at.finish.fullscreen', 'Full screen')) + '">' +
+    '<span aria-hidden="true">⤢</span></button></div>' +
     '<div class="at-fp-body">' + chipsHtml + '<div class="at-fp-host" id="at-fp-host"></div></div>' +
     '<div class="at-fp-foot">' +
     '<button type="button" class="at-fp-btn at-fp-cancel" id="at-fp-cancel">' + atFinishEsc(_atT('at.finish.cancel', 'Cancel')) + '</button>' +
@@ -9810,6 +9817,66 @@ function atShowFinishPreview(opts) {
     return false;
   }
   doc.body.appendChild(overlay);
+  // ── FULL SCREEN, REMEMBERED ─────────────────────────────────────────
+  // UI state, not trip data: one boolean under `td_finish_preview_fullscreen`
+  // ('1' / '0' — an app-owned key, no user data in it), read at open and
+  // written on the press. A blocked storage keeps the toggle working for the
+  // open dialog; it simply is not remembered.
+  var AT_FP_FS_KEY = 'td_finish_preview_fullscreen';
+  var _fpReadFs = function () {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return false;
+      return window.localStorage.getItem(AT_FP_FS_KEY) === '1';
+    } catch (_) { return false; }
+  };
+  var _fpWriteFs = function (on) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      window.localStorage.setItem(AT_FP_FS_KEY, on ? '1' : '0');
+    } catch (_) { /* storage blocked — the dialog still works, unremembered */ }
+  };
+  var _fpToggleCls = function (el, cls, on) {
+    if (!el) return;
+    // add/remove rather than `toggle(cls, force)`: the force argument is newer
+    // than the classList callers this app ships against, and a silent no-op
+    // there would leave the button pressed with the dialog still short.
+    try {
+      if (el.classList && typeof el.classList.add === 'function'
+        && typeof el.classList.remove === 'function') {
+        if (on) el.classList.add(cls); else el.classList.remove(cls);
+        return;
+      }
+    } catch (_) {}
+    try {
+      var parts = String(el.className || '').split(/\s+/).filter(function (c) { return c && c !== cls; });
+      if (on) parts.push(cls);
+      el.className = parts.join(' ');
+    } catch (_) {}
+  };
+  var fsBtn = null;
+  try { if (typeof card.querySelector === 'function') fsBtn = card.querySelector('#at-fp-fullscreen'); } catch (_) {}
+  var _fpSetFs = function (on) {
+    _fpToggleCls(card, 'at-fp-card--full', on);
+    _fpToggleCls(overlay, 'at-fp-overlay--full', on);
+    if (!fsBtn) return;
+    var label = on ? _atT('at.finish.fullscreenExit', 'Exit full screen')
+      : _atT('at.finish.fullscreen', 'Full screen');
+    try {
+      fsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      fsBtn.setAttribute('title', label);
+      fsBtn.setAttribute('aria-label', label);
+    } catch (_) {}
+  };
+  _fpSetFs(_fpReadFs());
+  if (fsBtn && typeof fsBtn.addEventListener === 'function') {
+    fsBtn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      var on = false;
+      try { on = fsBtn.getAttribute('aria-pressed') !== 'true'; } catch (_) { on = false; }
+      _fpSetFs(on);
+      _fpWriteFs(on);
+    });
+  }
   var mounted = atTryMountFinishSummary(host, entry);
   if (!mounted) host.innerHTML = atFinishCompactHtml(entry);
   var cancelBtn = null;
