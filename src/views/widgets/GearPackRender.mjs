@@ -139,6 +139,20 @@ function _planAddedBadgeHtml() {
     '">' + _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) + '</span>';
 }
 
+// Does this row wear the ✨ mark? THE PICK wears it, and only the pick.
+//
+// `_badge` alone is a SEVERITY: `OPTIONAL` is a layer the plan wants just in
+// case, and `_pick` is the engine's answer to "is this row the item named for
+// that layer". Printing the same glyph for both made a compatible alternative
+// the reader added state the same claim as the engine's own choice (user: "✨
+// still appears on a compatible alternative you added yourself … I added a not
+// fit for this trip item so it shouldn't show that emoji at all").
+function _wearsRecMark(row) {
+  var r = row || {};
+  if (r._badge === _tierWord('RECOMMENDED')) return true;
+  return r._badge === _tierWord('OPTIONAL') && r._pick === true;
+}
+
 function _packedRowBadges(g) {
   var row = g || {};
   // The ghost reason is resolved ONLY for a ghost row. The first version resolved
@@ -161,7 +175,13 @@ function _packedRowBadges(g) {
   // (user: "if something is not in closet and we pack it, don't change the badge
   // to recommended"). The tint stays purple (missing).
   if (row._ghost) {
-    var tiered = row._must === true || row._badge === _tierWord('OPTIONAL');
+    // The mark means THE PICK, so only a RECOMMENDED row may wear it. An
+    // OPTIONAL row is a compatible ALTERNATIVE for the layer — a row the
+    // reader added themselves — and wearing the pick's glyph claimed the
+    // engine had chosen it (user: "✨ still appears on a compatible
+    // alternative you added yourself … I added a not fit for this trip item
+    // so it shouldn't show that emoji at all").
+    var tiered = row._must === true || _wearsRecMark(row);
     // The plan's own rows name their author (user request: "those elements were
     // added by the hydration and nutrition so it should say so instead of Not
     // in closet"). AUTHORSHIP is asked from the pack's own list, not from the
@@ -192,10 +212,12 @@ function _packedRowBadges(g) {
   if (row._derivedHydration) {
     return { html: _hydrationBadgeHtml(), cls: '' };
   }
-  // Both engine tiers land on the same badge. An untiered row (the user's own
-  // gear, no engine verdict) still gets no badge: this removes a severity, it
-  // does not badge every row.
-  if (row._badge === _tierWord('RECOMMENDED') || row._badge === _tierWord('OPTIONAL')) {
+  // ONLY the engine's PICK is badged. `OPTIONAL` is the tier of a compatible
+  // alternative for the same layer, and printing the pick's ✨ on it made two
+  // different claims look identical — an item the reader added that is not the
+  // pick read as the recommendation (user: "I added a not fit for this trip item
+  // so it shouldn't show that emoji at all"). No tier → no badge, unchanged.
+  if (_wearsRecMark(row)) {
     return { html: _recBadge(), cls: ' gp-item-rec' };
   }
   return { html: '', cls: '' };
@@ -1970,13 +1992,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           badgeHtml = _planAddedBadgeHtml();
           tierCls = ' gp-item-planadded';
         }
-        // Both engine tiers land on the same badge, and the `!isManual` gate
-        // is gone: it made the distinction half-dead exactly where the user hit
-        // it — a MANUAL pack could show red REQUIRED but never the yellow
-        // RECOMMENDED next to it, so there was nothing to distinguish FROM.
-        // An untiered row (the user's own gear, no engine verdict) still gets
-        // no badge: this removes a severity, it does not badge every row.
-        else if (g._badge === _tierWord('RECOMMENDED') || g._badge === _tierWord('OPTIONAL')) {
+        // ONLY the engine's PICK is badged — see `_packedRowBadges`. An
+        // OPTIONAL row is the compatible alternative for a layer, so it reaches
+        // this chain and leaves it bare: the reader put it there, the engine did
+        // not pick it, and the same ✨ on both made one glyph say two things.
+        else if (_wearsRecMark(g)) {
           var recBadges = _packedRowBadges(g);
           badgeHtml = recBadges.html;
           tierCls = recBadges.cls;

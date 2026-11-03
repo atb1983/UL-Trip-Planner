@@ -19491,6 +19491,41 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + last.style.maxHeight + ')');
   });
 
+  await tester.group('only the engine PICK wears the recommended mark', (t) => {
+    // User report: "✨ still appears on a compatible alternative you added
+    // yourself, not just on the engine's pick ... I added a not fit for this trip
+    // item so it shouldn't show that emoji at all". `OPTIONAL` is the tier of a
+    // COMPATIBLE ALTERNATIVE for a layer; the mark means "the engine picked
+    // this", so it is reserved for RECOMMENDED and an alternative is drawn bare.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const badges = sb.sandbox._packedRowBadges;
+    t.assert(typeof badges === 'function', 'the one badge owner is reachable');
+
+    const alt = badges({ _badge: 'optional' });
+    t.assert(alt.html === '' && alt.cls === '',
+      'a compatible alternative carries no mark and no recommendation tint (got '
+        + JSON.stringify(alt) + ')');
+    const pickOpt = badges({ _badge: 'optional', _pick: true });
+    t.assert(pickOpt.html.indexOf('gp-badge-rec') !== -1 && pickOpt.cls.indexOf('gp-item-rec') !== -1,
+      'while the PICK of a just-in-case layer still wears it — severity and pick are different '
+        + 'questions (got ' + JSON.stringify(pickOpt) + ')');
+    const pick = badges({ _badge: 'recommended' });
+    t.assert(pick.html.indexOf('gp-badge-rec') !== -1 && pick.cls.indexOf('gp-item-rec') !== -1,
+      'while the engine PICK still wears it (got ' + JSON.stringify(pick) + ')');
+    const untiered = badges({});
+    t.assert(untiered.html === '' && untiered.cls === '',
+      'and an untiered row stays bare, as before');
+
+    // The badge owner must not quietly regain an OPTIONAL branch.
+    const start = mjsSrc.indexOf('function _packedRowBadges');
+    const owner = start === -1 ? '' : mjsSrc.slice(start, start + 6000);
+    t.assert(owner.indexOf("_tierWord('OPTIONAL')") === -1,
+      'no OPTIONAL branch is left inside the badge owner');
+    t.assert(renderSrc.indexOf('else if (_wearsRecMark(g))') !== -1,
+      'and the checklist row chain asks the ONE mark rule');
+  });
+
   return tester.report();
 }
 

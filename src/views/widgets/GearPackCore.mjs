@@ -4055,7 +4055,12 @@ function _scanTripTemps(dayArr, draft) {
     // legacy 'Footwear' / 'Carry' group) still recommends its gear through
     // the matcher alone — it has no requirement ladder to answer to, so the
     // fit that got us here is the whole statement.
-    if (!catPlan) return _recTierValue('OPTIONAL');
+    if (!catPlan) {
+      // No plan for this category: the band × activity matcher alone got here,
+      // so this row FITS but is not the engine's chosen item → no pick mark.
+      item._pick = false;
+      return _recTierValue('OPTIONAL');
+    }
     var spec = catPlan.required || { req: [], reasons: {} };
     var pick = _catPick(catPlan.suggestions, cls);
     // In the trip's plan → the engine's tier (a required layer answers with
@@ -4067,7 +4072,25 @@ function _scanTripTemps(dayArr, draft) {
     // to take. Choosing the pick is a SET question and is answered by the
     // pack's shared `selectStrategyItems` projection (see GearPackWidget's
     // auto-list pass), which is the same policy the Gear Optimizer applies.
-    if (spec.req.indexOf(cls) !== -1 || pick) return _recTier(spec, cls, pick);
+    // IS THIS ROW THE ENGINE'S PICK for the layer? This is a different question
+    // from the TIER: a just-in-case layer is OPTIONAL however good its item is,
+    // so severity alone cannot tell the pick from a compatible alternative. The
+    // catalogue names one item per layer (`pick`), and this row is the pick when
+    // its name matches it — or when the catalogue names none, which leaves this
+    // row as the only answer the layer has. `_pick` travels with the item, so
+    // the render can reserve its ✨ mark for the pick (user: "✨ still appears on
+    // a compatible alternative you added yourself … I added a not fit for this
+    // trip item so it shouldn't show that emoji at all").
+    if (spec.req.indexOf(cls) !== -1 || pick) {
+      // The layer IS in the plan, and the band × activity gate above already
+      // passed, so this row answers a layer the trip asks for: it is the pick.
+      // The TIER is a separate question (a just-in-case layer is OPTIONAL even
+      // for its pick), which is why `_pick` is recorded rather than inferred
+      // from `_badge` at the render.
+      item._pick = true;
+      return _recTier(spec, cls, pick);
+    }
+    item._pick = false;
     return _recTierValue('OPTIONAL');
   }
 
