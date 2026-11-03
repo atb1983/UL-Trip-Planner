@@ -4585,6 +4585,53 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and an over-carry is the other direction of the same note (got ' + packSec(both).slice(-500) + ')');
   });
 
+  tester.group('a stepped amount reaches a checklist even when the pack strip is hidden', (t) => {
+    // User report: the side card stated Water Carry 1.3 L while the gear
+    // checklist still drew the plan's 0.4 L — "but here it is not updated". The
+    // sync refused to run whenever `_packAvailable()` was false, and that
+    // predicate answers "does this panel DRAW the pack strip" (false on the
+    // dashboard, and false when the panel's gear-manager flag is off) — not "is
+    // a checklist listening". The BRIDGE is the honest test, and it fails closed
+    // on its own, so a step now reaches the pack on every surface that has one.
+    const ROWS = [
+      { name: 'Water Carry 1.3L', item: 'Water Carry', weight: 1300, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const synced = [];
+    const bridge = {
+      addMealRow() { return { changed: true }; },
+      hasRow() { return false; },
+      planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+      setPlanMode(next) { return next; },
+      syncPlanRows(rows) { synced.push(rows); return { changed: true }; },
+    };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        // The strip is OFF on this card, but the checklist beside it is real.
+        globalIsPluginEnabled() { return false; },
+        gearPackChecklistProgress: bridge,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? 'water' : (k === 'data-hnp-adj-dir' ? '1' : null)) }
+          : null),
+      },
+    });
+    t.assert(synced.length > 0,
+      'the step hands the adjusted rows to the checklist (got ' + synced.length + ' calls)');
+    const names = (synced[synced.length - 1] || []).map((r) => r && r.name);
+    t.assert(names.length === 1 && /^Water Carry [\d.]+L$/.test(String(names[0]))
+      && names[0] !== 'Water Carry 1.3L',
+      'with the stepped amount in the row NAME, which is what the pack reads (got '
+        + JSON.stringify(names) + ')');
+  });
+
   tester.group('\u201cAll in your pack\u201d covers the whole card, and clearing empties it', (t) => {
     const meal = { id: 'm1', name: 'Oatmeal', kind: 'cold', kcal: 520, grams: 120, icon: '🥣' };
     const ROWS = [

@@ -5981,7 +5981,14 @@
    * click on add to pack").
    */
   function _syncDerivedRowsToPack() {
-    if (!_packAvailable()) return;
+    // THE BRIDGE IS THE TEST, not `_packAvailable()`. That predicate answers
+    // "does this panel DRAW the pack strip" — and it answers false on the
+    // dashboard, where the gear checklist is a WIDGET beside the card rather
+    // than a strip inside it. Using it here meant a step wrote nothing: the side
+    // card stated 1.3 L while the checklist kept re-deriving the plan's 0.4 L
+    // (user report: a Water Carry row at 1.30 kg here, "but here it is not
+    // updated" in the pack). `_packBridge()` already fails closed when no
+    // checklist is listening, so it is the honest guard.
     try {
       var bridge = _packBridge();
       var rows = _adjustedDerivedRows() || [];
