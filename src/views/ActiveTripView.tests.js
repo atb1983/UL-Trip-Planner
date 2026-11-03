@@ -21476,6 +21476,26 @@ tester.group('Group 51 — two explicit doors out of a logged trip, and a stamp 
   });
 });
 
+// The archive recorded the ACTIVITY from the server RESULT, which does not echo
+// the planner's activity — so a finished trip archived an empty one and Trip
+// Facts printed "🏷️ Activity —" over a trip the user had planned (user report).
+// The draft is the subject they actually chose.
+tester.group('the archive records the activity the draft carried', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const draft = {
+    activity: 'hike', origin: 'Roncesvalles', startDate: '2026-10-01T06:30:00Z',
+    durationDays: 2, ascent: 940,
+  };
+  // A server result that answers the plan but not the activity: exactly the
+  // shape the finish path hands the compose step.
+  const result = { origin: 'Roncesvalles', startDate: '2026-10-01T06:30:00Z' };
+  const entry = sb.window.atComposeArchiveEntry(draft, result);
+  tester.assert(!!entry && entry.activity === 'hike',
+    'the entry keeps the draft\'s activity (got "' + (entry && entry.activity) + '")');
+  tester.assert(!!entry && entry.ascent === 940,
+    '…alongside the draft ascent, which already preferred the draft');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
