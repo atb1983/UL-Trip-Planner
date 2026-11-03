@@ -7924,7 +7924,12 @@ function _gpRunPackAll(names, opts) {
       // one taking its place, and each carries its OWN weight at its own right
       // edge — "450 g" belongs to the name above it, "130 g" to the one below.
       // The saving and the press keep their own columns right of both lines.
-      '.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; column-gap:8px; padding:6px 0; } ' +
+      // TWO CLASSES, deliberately: `.gpa-row` below sets `display:flex` and
+      // is emitted LATER in this payload, so at equal specificity it won the
+      // cascade and every column here was inert — the row packed left and
+      // neither the weights nor the ⇄ press reached the right edge. The pair
+      // selector makes the column layout win on specificity, not on order.
+      '.gpa-row.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; column-gap:8px; padding:6px 0; } ' +
       '.gpa-row--swap .gpa-swap-lines { min-width:0; display:flex; flex-direction:column; gap:2px; } ' +
       '.gpa-row--swap .gpa-swap-line { display:flex; align-items:baseline; gap:8px; min-width:0; font-size:11px; line-height:1.35; } ' +
       // A line's weight never wraps: a number broken after its unit reads as a

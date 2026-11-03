@@ -19170,7 +19170,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // The layout half: a three-column grid, no grid areas, an unbroken figure per
     // line, and a 44px target for the glyph.
-    const block = /'(\.gpa-row--swap \{[^']*)'/.exec(mjsSrc);
+    const block = /'(\.gpa-row\.gpa-row--swap \{[^']*)'/.exec(mjsSrc);
     t.assert(!!block && /grid-template-columns:\s*minmax\(0,1fr\) auto auto/.test(block[1]),
       'the row is the two-line block plus the saving and press columns');
     t.assert(!!block && block[1].indexOf('grid-template-areas') === -1,
