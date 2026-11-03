@@ -1193,6 +1193,27 @@ async function runTests() {
       'and the list stays for the rows still to add');
   });
 
+  // A SWAP IS A REPLACE (user report: "this doesn't swap it adds the new item
+  // without removing the old one"). The press was remove-then-add, and the two
+  // halves wrote different lists, so the heavier row survived beside the lighter
+  // one. It is now the pack's own replace action — one write, one slot.
+  await tester.group('a swap press REPLACES the row instead of adding beside it', (t) => {
+    const storage = { td_gear_checklist: JSON.stringify({ 'Fleece / Grid Jacket': true }) };
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, { storage });
+    const ok = sb.applyGearPackAdviceSwap({
+      name: 'Fleece / Grid Jacket', wt: 250,
+      to: 'Light Fleece / Grid Layer', toWt: 130, savesG: 120,
+      cat: 'Clothing', layer: 'fleece', present: true, packed: true,
+    });
+    t.assert(ok === true, 'the press reports a real write');
+    const after = JSON.parse(storage.td_gear_checklist || '{}');
+    t.assert(!Object.prototype.hasOwnProperty.call(after, 'Fleece / Grid Jacket'),
+      'the heavier row leaves the checklist (got ' + JSON.stringify(after) + ')');
+    t.assert(after['Light Fleece / Grid Layer'] === true,
+      'and the lighter one takes its SLOT \u2014 still ticked, because the source was');
+  });
+
   return tester.report();
 }
 

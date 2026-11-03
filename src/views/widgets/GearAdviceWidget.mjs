@@ -1647,19 +1647,30 @@ function applyGearPackAdviceSwap(swap) {
   var s = swap || {};
   if (!s.name || !s.to) return false;
   try { _setPackPreApply(); } catch (_) {}
-  var changed = 0;
-  try { if (gearPackChecklistMutation('remove', { name: s.name }).changed) changed++; } catch (_) {}
+  // ONE WRITE, and it is the pack's own REPLACE. This was remove-then-add, and
+  // the two halves did not act on the same list: `remove` splices
+  // `_planGearItems()` while `add` writes the trip's own record
+  // (`_planListForMutation`), so the row leaving the pack was deleted from a
+  // COPY — the heavier item stayed, the lighter one landed beside it, and the
+  // card's “−120 g” described a pack that had just grown by 130 g (user report:
+  // "this doesn't swap it adds the new item without removing the old one").
+  // `swap` renames the plan row IN PLACE and moves the checklist slot, ghost,
+  // worn state and weight override with it, so the pair is one decision.
+  var res = null;
   try {
-    if (gearPackChecklistMutation('add', {
-      name: s.to, category: s.cat, weight: s.toWt,
-      // The replacement takes the SOURCE's place: a row the user had ticked
-      // comes back ticked, and one they had only put on the list — or that the
-      // pack had merely recommended — comes back unticked. The card advises
-      // BEFORE packing precisely so nothing has to be taken out of the bag
-      // again, so it must never pack a row the user had not packed.
-      unpacked: s.packed !== true
-    }).changed) changed++;
-  } catch (_) {}
+    res = gearPackChecklistMutation('swap', {
+      sourceName: s.name,
+      targetName: s.to,
+      category: s.cat,
+      weight: s.toWt,
+      // The replacement takes the SOURCE's slot: a row the user had ticked comes
+      // back ticked, and one they had only listed — or that the pack had merely
+      // recommended — comes back unticked. The card advises BEFORE packing
+      // precisely so nothing has to come out of the bag again.
+      wasPacked: s.packed === true
+    });
+  } catch (_) { res = null; }
+  var changed = !!(res && res.changed);
   if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
     try {
       window.globalShowToast(
@@ -1670,7 +1681,7 @@ function applyGearPackAdviceSwap(swap) {
       );
     } catch (_) {}
   }
-  return changed > 0;
+  return changed;
 }
 
 function applyGearPackAdviceStarters(group) {
@@ -1891,17 +1902,20 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       repaint();
     });
   }
-  // The complete-list write. Bound unconditionally — `_gpaCard` only finds it
-  // when that state rendered it, so there is never a control here that writes a
-  // list the user cannot see.    // One press per swap row — the pack's own replace write, snapshot first,
-  // like every other write this card makes.
+  // One press per swap row — the pack's own replace write, snapshot first, like
+  // every other write this card makes.
   var swapBtns = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap]') : [];
   for (var swi = 0; swi < swapBtns.length; swi++) {
     (function (btn) {
       btn.addEventListener('click', function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         var idx = parseInt(btn.getAttribute('data-gpa-swap') || '', 10);
-        var swap = (idx >= 0 && model.swaps && model.swaps[idx]) ? model.swaps[idx] : null;
+        // THE RENDERED LIST, not the model's raw scan: `_swapsHtml` prints
+        // `_liveSwaps(m)` (the rows the mode's own trade does not already
+        // cover), so indexing `model.swaps` resolved a pair one row away from
+        // the one under the reader's finger whenever the two lists differed.
+        var live = _liveSwaps(model);
+        var swap = (idx >= 0 && live[idx]) ? live[idx] : null;
         if (!swap) return;
         applyGearPackAdviceSwap(swap);
         repaint();
