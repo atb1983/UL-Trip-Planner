@@ -2367,6 +2367,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // that same comparison must not describe the two lists with a second
     // vocabulary. `{n}` is a real count (never the trip's total), `{wt}` a
     // GearKit-formatted weight, `{mode}` the strategy's own label.
+    'widget.gearPack.toast.removed': '✕ Removed',
+    'widget.gearPack.toast.removedBody': 'Removed {name} from this trip’s checklist.',
+    'widget.gearPack.toast.undo': '↺ Undo',
+    'widget.gearPack.toast.undoAria': 'Undo removing {name} from this trip’s checklist',
     'widget.gearPack.advice.title': 'Pack advice',
     'widget.gearPack.advice.showing': 'Showing {mode}',
     'widget.gearPack.advice.toggleAria': 'Collapse or expand the pack advice',
@@ -11028,6 +11032,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // palabras del chip de delta de arriba (`delta.drops` / `delta.adds`):
     // una tarjeta que promueve esa misma comparación no debe describir las dos
     // listas con un segundo vocabulario.
+    'widget.gearPack.toast.removed': '✕ Quitado',
+    'widget.gearPack.toast.removedBody': 'Se quitó {name} de la lista de este viaje.',
+    'widget.gearPack.toast.undo': '↺ Deshacer',
+    'widget.gearPack.toast.undoAria': 'Deshacer quitar {name} de la lista de este viaje',
     'widget.gearPack.advice.title': 'Consejo de mochila',
     'widget.gearPack.advice.showing': 'Mostrando {mode}',
     'widget.gearPack.advice.toggleAria': 'Contraer o expandir el consejo de mochila',

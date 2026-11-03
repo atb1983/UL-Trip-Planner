@@ -1651,6 +1651,16 @@
     const meta = _TOAST_META[variant] || _TOAST_META.info;
     const label = body ? (title || meta.label) : meta.label;
     const text = body || title || message || '';
+    // An optional single ACTION turns the toast from a report into a recovery
+    // surface: the gear pack's remove toast offers Undo through it. Purely
+    // additive — every existing caller passes no action and gets exactly the
+    // toast it had, ✕ and auto-hide included.
+    const _actionOpt = ((type && typeof type === 'object' && type.action)
+      || (duration && typeof duration === 'object' && duration.action) || null);
+    const action = (_actionOpt && typeof _actionOpt === 'object' && _actionOpt.label) ? _actionOpt : null;
+    const _escToast = (s) => (typeof window.escapeHtml === 'function')
+      ? window.escapeHtml(String(s == null ? '' : s))
+      : String(s == null ? '' : s);
 
     let toast = document.getElementById('app-toast');
     if (!toast) {
@@ -1668,6 +1678,11 @@
         '<span class="toast-title">' + String(label) + '</span>' +
         '<span class="toast-msg">' + String(text) + '</span>' +
       '</span>' +
+      (action
+        ? '<button type="button" class="toast-action"' +
+          (action.ariaLabel ? ' aria-label="' + _escToast(action.ariaLabel) + '"' : '') +
+          '>' + _escToast(action.label) + '</button>'
+        : '') +
       '<button type="button" class="toast-close" aria-label="Dismiss">✕</button>';
 
     let scrim = document.getElementById('toast-scrim');
@@ -1686,6 +1701,18 @@
     if (closeBtn) {
       closeBtn.onclick = dismiss;
       closeBtn.style.display = sticky ? '' : '';
+    }
+    // The action runs ONCE and takes the toast with it: a recovery that stays on
+    // screen after it was taken can be pressed again, which would replay a
+    // change the state no longer supports.
+    const actionBtn = toast.querySelector('.toast-action');
+    if (actionBtn) {
+      actionBtn.onclick = (ev) => {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        clearTimeout(toast._hideTimer);
+        dismiss();
+        try { if (typeof action.onPress === 'function') action.onPress(); } catch (_) {}
+      };
     }
 
     void toast.offsetWidth;

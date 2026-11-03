@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-10-31T19:02:51.151Z
+  Generated: 2026-11-03T11:39:11.502Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -1873,6 +1873,34 @@ button, input, select, textarea, label, form { margin: 0; }
 .toast-notification .toast-close:hover {
   background: rgba(255, 255, 255, 0.15);
   color: var(--text-primary, #ffffff);
+}
+
+/* The toast's optional ACTION (e.g. Undo). It sits beside the ✕ so neither
+   control carries two jobs: the action is the recovery, the ✕ is the dismissal. */
+.toast-notification .toast-action {
+  flex-shrink: 0;
+  align-self: flex-start;
+  padding: 3px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  background: rgba(6, 182, 212, 0.14);
+  color: var(--accent-cyan, #7dd3fc);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.toast-notification .toast-action:hover {
+  background: rgba(6, 182, 212, 0.26);
+  color: #e0f2fe;
+}
+
+.toast-notification .toast-action:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
 }
 
 .toast-notification:focus-within {
