@@ -18903,6 +18903,62 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the row\u2019s own press stores the identical shape (got ' + JSON.stringify(direct) + ')');
   });
 
+  await tester.group('one item under two role names draws ONE row', (t) => {
+    // User report, verbatim: "we have [Sunglasses (Eye Protection)] and
+    // [Sunglasses]". The catalog files ONE physical item under two roles —
+    // `Sunglasses` (Clothing · Accessories) and `Sunglasses (Eye Protection)`
+    // (Essentials · Eyewear) — because each role needs its own answer, and both
+    // rows are gated on the same stated UV reading, so a sunny trip advised two
+    // pairs of shades. The list's twin guard compared NAMES and these differ,
+    // so it could not see them.
+    //
+    // The rule: a row is the same ITEM as a visible one when its name is that
+    // name plus a role qualifier. It is deliberately NOT "compare the bases":
+    // a parenthetical also disambiguates VARIANTS, and collapsing those would
+    // hide a row the trip actually needs.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const base = sb.sandbox._gearBaseName;
+
+    t.assert(base('Sunglasses (Eye Protection)') === sb.sandbox._normGearName('Sunglasses'),
+      'the qualifier is stripped BEFORE normalizing, so the base is the item name (got '
+        + base('Sunglasses (Eye Protection)') + ')');
+    t.assert(base('Sunglasses') === sb.sandbox._normGearName('Sunglasses'),
+      'an unqualified name is its own base');
+
+    // ── The reported pair, from the owned side ──
+    const owned = { sunglasses: true };
+    const ownedBases = { sunglasses: true };
+    t.assert(sb.sandbox._itemAlreadyVisible(owned, ownedBases, 'Sunglasses (Eye Protection)') === true,
+      'THE REPORT: the Eyewear catalog row is not drawn beside the owned Sunglasses row');
+    t.assert(sb.sandbox._itemAlreadyVisible(owned, ownedBases, 'Sunglasses') === true,
+      'and an exact-name twin is still suppressed (the rule it extends)');
+
+    // ── …and from the catalog side, when the OWNED row carries the qualifier ──
+    const ownedQ = {};
+    ownedQ[sb.sandbox._normGearName('Sunglasses (Eye Protection)')] = true;
+    const ownedQBases = { sunglasses: true };
+    t.assert(sb.sandbox._itemAlreadyVisible(ownedQ, ownedQBases, 'Sunglasses') === true,
+      'a visible qualified row covers the plain catalog row too — one row either way round');
+
+    // ── The anti-collapse floor: variants keep both rows ──
+    const twoP = {};
+    twoP[sb.sandbox._normGearName('Tent (2P)')] = true;
+    const twoPBases = { tent: true };
+    t.assert(sb.sandbox._itemAlreadyVisible(twoP, twoPBases, 'Tent (3P)') === false,
+      'two variants of one noun are NOT the same item — a 3P tent is still offered beside a 2P');
+    t.assert(sb.sandbox._itemAlreadyVisible(owned, ownedBases, 'Sunglasses Case') === false,
+      'and a different item that merely starts with the name is untouched');
+
+    // ── Structural pin: BOTH gap-fill filters must ask the guard ──
+    // One branch (the GearKit projection) and the no-GearKit fallback are the
+    // two places a missing row reaches the list; a guard on one of them leaves
+    // the duplicate on the other path. 1 declaration + 2 call sites.
+    const calls = (mjsSrc.match(/_itemAlreadyVisible\(/g) || []).length;
+    t.assert(calls === 3,
+      'both gap-fill filters use one guard (expected 3 occurrences, got ' + calls + ')');
+  });
+
   return tester.report();
 }
 

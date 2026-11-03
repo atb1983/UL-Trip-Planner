@@ -45,6 +45,46 @@ var _planMealNames = {};
 // reason as the names: the bridge half is attached once, outside the mount.
 var _planMealFacts = {};
 
+// ── One item, two names ────────────────────────────────────────────────
+// The catalog files ONE physical item under two roles when each role needs its
+// own answer: `Sunglasses` (Clothing · Accessories) and `Sunglasses (Eye
+// Protection)` (Essentials · Eyewear) are the same pair of shades, offered
+// together because both are gated on the same stated UV reading. Two rows for
+// one item is what the user reported ("we have Sunglasses (Eye Protection) and
+// Sunglasses"), and the twin guard below could not see it: it compares NAMES,
+// and these two differ.
+//
+// `_gearBaseName` strips a trailing parenthetical QUALIFIER, so a row is
+// identified by its item rather than by the role word the catalog appended.
+// The guard deliberately only fires when one name IS the other plus a
+// qualifier — never when both carry one — because a parenthetical also
+// disambiguates VARIANTS ('Tent (2P)' vs 'Tent (3P)'), and collapsing those
+// would hide a row the trip actually needs.
+// Takes the RAW name: `_normGearName` drops punctuation, so stripping the
+// parenthetical has to happen first or the qualifier is gone before it can be
+// recognised.
+function _gearBaseName(name) {
+  return _normGearName(String(name || '').replace(/\([^)]*\)/g, ' '));
+}
+
+/** Is this missing/gap-fill row already ON SCREEN under another name?
+ *  `visibleNames` holds the normalized names of the rows the list drew;
+ *  `visibleBases` holds their qualifier-stripped bases. */
+function _itemAlreadyVisible(visibleNames, visibleBases, name) {
+  var full = _normGearName(name);
+  if (!full) return false;
+  if (visibleNames[full]) return true;
+  var base = _gearBaseName(name);
+  if (!base) return false;
+  if (base === full) {
+    // This row carries no qualifier of its own, so a visible QUALIFIED row is
+    // what could already cover it (the mirror of the case below).
+    return !!visibleBases[full];
+  }
+  // 'Sunglasses (Eye Protection)' beside a visible 'Sunglasses'.
+  return !!visibleNames[base];
+}
+
 // The engine's two tier words, read through the core's own engine handle. The
 // widget held its own 'must' / 'auto' comparisons, which is how a vocabulary
 // rename can leave half a surface still speaking the retired words.
@@ -4677,9 +4717,15 @@ function _gpRunPackAll(names, opts) {
           // one row per category/layer using the SAME mode + band + activity;
           // the simulator already consumes this policy.
           var _visibleNames = {};
+          var _visibleBases = {};
           for (var vni = 0; vni < filtered.length; vni++) {
             var vniName = filtered[vni] && (filtered[vni]._name || filtered[vni].name || filtered[vni].item);
-            if (vniName) _visibleNames[_normGearName(vniName)] = true;
+            var vniKey = _normGearName(vniName);
+            if (vniKey) {
+              _visibleNames[vniKey] = true;
+              var vniBase = _gearBaseName(vniName);
+              if (vniBase) _visibleBases[vniBase] = true;
+            }
           }
           if (_gkStrategy && typeof _gkStrategy.selectStrategyItems === 'function' && _sharedBand) {
             var _missingCandidates = [];
@@ -4714,15 +4760,16 @@ function _gpRunPackAll(names, opts) {
               if (!mn) return false;
               var mk = _normGearName(mn);
               // A visible owned/picked row is already the answer for its role;
-              // never render its missing twin beside it.
-              return !_visibleNames[mk] && !!_missingSelected[mk];
+              // never render its missing twin beside it — including the twin
+              // that is the same ITEM under a role-qualified name.
+              return !_itemAlreadyVisible(_visibleNames, _visibleBases, mn) && !!_missingSelected[mk];
             });
           } else {
             // Keep the no-GearKit fallback honest as well: a direct visible
             // row must not be duplicated by a same-named missing projection.
             missingItems = missingItems.filter(function (m) {
               var mn = m && (m._name || m.name || m.item);
-              return !mn || !_visibleNames[_normGearName(mn)];
+              return !mn || !_itemAlreadyVisible(_visibleNames, _visibleBases, mn);
             });
           }
           _publishMissing(missingItems);
