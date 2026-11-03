@@ -6608,7 +6608,7 @@ tester.group('Group 24-C — atDeployWarningReasons is the single warning source
   // Scoped to the live function body so it cannot be satisfied by a match that
   // runs past the end of the function.
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
-  const deployStart = atSrc.indexOf('function globalDeployMission()');
+  const deployStart = atSrc.indexOf('function globalDeployMission(opts)');
   const deployBody = deployStart === -1 ? ''
     : atSrc.slice(deployStart, atSrc.indexOf('\nfunction ', deployStart + 10));
   tester.assert(deployBody.length > 0
@@ -19388,6 +19388,21 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
   tester.assert(saved && saved.packedComplete === true && saved.tripState === 'active',
     'accepting the soft caution confirms the pack + starts the trip (confirm-or-ignore in one step)');
 
+  // …but a deploy whose caller already stated the pack in its own card must not
+  // ask a second time (user request: "if start anyway do not show the second
+  // dialog … we already shown that the gearpack is not confirmed inside the
+  // dialog"). `{ gearAcknowledged: true }` is that handshake: no dialog, the
+  // acknowledgement is recorded exactly as the caution's own Start-anyway writes
+  // it, and the start continues.
+  const depAck = makeSandboxWithGear('low');
+  depAck.win.globalDeployMission({ gearAcknowledged: true });
+  tester.assert(depAck.dialogs.length === 0,
+    'a deploy whose card already listed the pack raises no second dialog (got '
+      + depAck.dialogs.length + ')');
+  const savedAck = JSON.parse(depAck.ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(savedAck && savedAck.packedComplete === true && savedAck.tripState === 'active',
+    'it records the pack acknowledgement and starts the trip');
+
   // User request: a THIRD action, "Confirm Pack & Continue", which confirms
   // the pack through the app's OWN confirm gesture and then continues. "Start
   // anyway" is deliberately left alone (pinned immediately above) — it stays
@@ -20866,15 +20881,24 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   tester.assert(sandbox.tdTripConfirmState.tripState === 'active',
     'and on a serious list the primary press starts it (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
 
-  // 5. It is NOT a bypass of the other gates: an unconfirmed pack still asks
-  //    through the same start dialog it always does, and the trip stays
-  //    pre-deploy until that question is answered.
+  // 5. No second ask (user request): the card this press lives on ALREADY
+  //    listed the unconfirmed pack as one of its own rows, so repeating the
+  //    whole question in a second dialog would be one decision asked twice.
+  //    The press starts the trip and records the acknowledgement the row
+  //    already implied.
   const d4 = open({ packedComplete: false });
+  tester.assert((d4.items || []).some(function (it) {
+    return it && String(it.name || '').indexOf('Gear pack not confirmed') !== -1;
+  }), 'the card this press lives on names the unconfirmed pack');
   d4.onExtra();
-  tester.assert(shown && /unconfirmed gear pack/i.test(String(shown.title || '')),
-    'an unconfirmed pack still asks before starting (got ' + JSON.stringify(shown && shown.title) + ')');
-  tester.assert(sandbox.tdTripConfirmState.tripState === 'pre-deploy',
-    'and the trip does not start behind that question');
+  tester.assert(!shown || !/unconfirmed gear pack/i.test(String(shown.title || '')),
+    'so the start press does not re-ask it (got ' + JSON.stringify(shown && shown.title) + ')');
+  tester.assert(sandbox.tdTripConfirmState.tripState === 'active',
+    'and that one press starts the trip (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
+  tester.assert(sandbox.tdTripConfirmState.packedComplete === true,
+    'recording the pack acknowledgement the card already asked for');
+  // …while a deploy that was NOT sent from that card still asks — pinned in the
+  // group above (`dep.win.globalDeployMission()` with no options).
 
   // 6. Source pin: the start action routes through the ONE start seam rather
   //    than re-implementing the transition, whichever slot it occupies.
@@ -20884,8 +20908,10 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   tester.assert(/confirmLabel:[\s\S]*?_startLabel/.test(reviewBlock)
     && /var _startLabel = _atT\('at\.score\.dialog\.startAnyway'/.test(reviewBlock),
     'the label is a translated key (the button is user-facing copy)');
-  tester.assert(startBody.indexOf('window.globalDeployMission()') !== -1,
+  tester.assert(startBody.indexOf('window.globalDeployMission(') !== -1,
     'the start-anyway press calls globalDeployMission — the single start transition');
+  tester.assert(/window\.globalDeployMission\(\{\s*gearAcknowledged:/.test(startBody),
+    '…telling it the card already listed the unconfirmed pack (so it must not ask again)');
   tester.assert(startBody.indexOf("tripState = 'active'") === -1,
     '…and never flips tripState itself (one owner for the transition)');
   tester.assert(atvSrc.split("tdTripConfirmState.tripState = 'active'").length === 2,
