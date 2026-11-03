@@ -4335,6 +4335,27 @@ async function runTests() {
       'without the engine the seam answers null (never a fabricated weight)');
   });
 
+  // SAME JOB OR NO SWAP (user report: "trying to tell me that you can swap a UL
+  // trail runner (footwear) for a cycling beanie (accessory)"). A swap keeps the
+  // ROLE, so the candidate must resolve to the same layer class AND the same
+  // category as the row it replaces; the closet's own lighter trail runner is
+  // still offered.
+  await tester.group('gearPackLighterSwaps only pairs items that do the same job', function (t) {
+    const storage = {
+      td_gear_closet: JSON.stringify([
+        { name: 'UL Trail Runners', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 230 },
+        { name: 'Trail Runner Lite', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 100 },
+        { name: 'Cycling Beanie', category: 'Accessories', subcategory: 'Accessories>Head', weight: 35 },
+      ]),
+      td_gear_checklist: JSON.stringify({ 'UL Trail Runners': true }),
+    };
+    const swaps = buildCore({ storage }).api.gearPackLighterSwaps();
+    t.assert(!swaps.some(function (s) { return s.to === 'Cycling Beanie' || s.name === 'Cycling Beanie'; }),
+      'a hat is never offered as footwear (got ' + JSON.stringify(swaps) + ')');
+    t.assert(swaps.some(function (s) { return s.name === 'UL Trail Runners' && s.to === 'Trail Runner Lite'; }),
+      'the lighter item of the SAME role is still offered (got ' + JSON.stringify(swaps) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
