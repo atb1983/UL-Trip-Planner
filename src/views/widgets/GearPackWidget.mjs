@@ -1598,20 +1598,12 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       if (window.globalShowToast) window.globalShowToast('\u2715 Removed', name + ' removed from the pack.');
     };
 
-    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
-      window.globalShowConfirmDialogV2({
-        title: 'Remove item?',
-        message: 'Remove "' + name + '" from your trip pack?',
-        confirmLabel: 'Remove',
-        cancelLabel: 'Cancel',
-        type: 'danger',
-        onConfirm: doDelete
-      });
-    } else if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
-      window.globalShowConfirmDialog('Remove item?', 'Remove "' + name + '" from your trip pack?', 'Remove', 'Cancel', doDelete);
-    } else {
-      doDelete();
-    }
+    // NO CONFIRMATION (user request: "in the gear checklist we don't need to
+    // confirm 'remove' because we only remove it from the checklist"). This
+    // press takes a row off THIS trip's list; it never deletes the item from
+    // the closet, so there is nothing destructive to confirm — and the dialog
+    // sat between the user and an action they had already stated.
+    doDelete();
   }
 
   // V3 parity: mobile sticky summary bar (body-level so it survives the
@@ -4209,8 +4201,45 @@ function _gpRunPackAll(names, opts) {
       pop.hidden = false;
       if (rowEl.classList) rowEl.classList.add('popover-open');
       try {
+        // Reset whatever the PREVIOUS open left behind: a modal open lays out a
+        // viewport-anchored fixed box, the card's open an absolutely-positioned
+        // one, and the two must not inherit each other's geometry.
+        pop.style.position = '';
+        pop.style.maxHeight = '';
+        pop.style.overflowY = '';
         if (rowEl.getBoundingClientRect) {
           var rowRect = rowEl.getBoundingClientRect();
+          // ── INSIDE THE EDIT PACK MODAL'S SCROLL BODY ──────────────────────
+          // `.gp-em-body` is `overflow:auto`, and its bottom edge IS the
+          // footer's top edge — so a panel opened from a row down there was cut
+          // off on exactly the line it vanished under, and read as "shows behind
+          // the footer" (user report). While a row is open in there the panel is
+          // anchored to the VIEWPORT instead: `position:fixed` sits outside that
+          // scroll box and above the footer, and a bounded height keeps it on
+          // screen whichever way it has to flip.
+          var inModalBody = !!(rowEl.closest && rowEl.closest('.gp-em-body'));
+          var vpW = (typeof window !== 'undefined' && window.innerWidth) || 0;
+          var vpH = (typeof window !== 'undefined' && window.innerHeight) || 0;
+          if (inModalBody && vpW && vpH) {
+            pop.style.position = 'fixed';
+            pop.style.left = 'auto';
+            pop.style.right = Math.max(8, Math.round(vpW - rowRect.right)) + 'px';
+            pop.style.maxHeight = Math.round(vpH - 24) + 'px';
+            pop.style.overflowY = 'auto';
+            pop.style.visibility = 'hidden';
+            pop.style.top = Math.round(rowRect.bottom + 4) + 'px';
+            pop.style.bottom = 'auto';
+            var fixH = pop.offsetHeight || 0;
+            var vpBelow = (vpH - 12) - rowRect.bottom;
+            var vpAbove = rowRect.top - 12;
+            if (fixH && vpBelow < fixH && vpAbove > vpBelow) {
+              pop.style.top = 'auto';
+              pop.style.bottom = Math.round((vpH - rowRect.top) + 4) + 'px';
+            }
+            pop.style.visibility = '';
+            _syncGpPopCardClass(slotEl, rootOverride);
+            return wasOpen;
+          }
           var clipEl = _gpPopClipBox(rowEl);
           var clipRect = (clipEl && clipEl.getBoundingClientRect) ? clipEl.getBoundingClientRect() : null;
           var roomBelow = ((clipRect ? clipRect.bottom : window.innerHeight) - 6) - rowRect.bottom;
@@ -4253,6 +4282,49 @@ function _gpRunPackAll(names, opts) {
       if (rows[rj] && rows[rj].classList) rows[rj].classList.remove('popover-open');
     }
     _syncGpPopCardClass(slotEl);
+  }
+
+  // ── ONE outside-click owner for the row detail panel ─────────────────────
+  // User request: "if clicking outside the popover we should dismiss it". Bound
+  // to the DOCUMENT, because the panels live in two trees: the card inside the
+  // slot (whose own click branch already closes them) and the Edit Pack modal,
+  // which is teleported to <body> — a listener on the slot never sees the
+  // second one, so a click on the footer or the backdrop left the panel open.
+  //
+  // The excluded targets are the ones whose own handler OWNS the toggle: the
+  // panel itself, an open row, and the row shapes that open one. Everything
+  // else (a footer button, the backdrop, another card, the page) dismisses —
+  // without preventDefault, so the pressed control still does its job.
+  var _gpDetailDocSlot = null;
+  var _gpDetailDocWired = false;
+  function _gpOutsideDetailTarget(t) {
+    if (!t || !t.closest) return false;
+    return !!(t.closest('.gp-detail-pop') || t.closest('.popover-open') ||
+      t.closest('[data-gp-item]') || t.closest('.gp-qa-result') ||
+      t.closest('.gp-em-dw-row') || t.closest('.gp-strat-pop'));
+  }
+  function _gpCloseEveryDetailPop() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    var pops = document.querySelectorAll('.gp-detail-pop');
+    for (var i = 0; i < pops.length; i++) {
+      if (pops[i] && !pops[i].hidden) pops[i].hidden = true;
+    }
+    var rows = document.querySelectorAll('.popover-open');
+    for (var r = 0; r < rows.length; r++) {
+      if (rows[r] && rows[r].classList) rows[r].classList.remove('popover-open');
+    }
+    // The `gp-pop-open` lift goes with them, or the shells keep their
+    // `overflow:visible; z-index:60` for the rest of the session.
+    var shells = document.querySelectorAll('.gp-pop-open');
+    for (var sh = 0; sh < shells.length; sh++) {
+      if (shells[sh] && shells[sh].classList) shells[sh].classList.remove('gp-pop-open');
+    }
+  }
+  function _gpOnDocDetailClick(e) {
+    var t = e && e.target;
+    if (!t) return;
+    if (_gpOutsideDetailTarget(t)) return;
+    _gpCloseEveryDetailPop();
   }
 
   function mountGearPackWidget(slotEl, props) {
@@ -6995,6 +7067,14 @@ function _gpRunPackAll(names, opts) {
     // every live mount (registered above), and are bound on first mount.
     _gpWirePackListChannel();
     _gpWireEnvelopeChannel();
+    // The detail panel's outside-click owner (see `_gpOnDocDetailClick`): the
+    // slot is remembered so a card mount is enough to arm it, and the flag keeps
+    // one binding for the session however often the pack re-renders.
+    _gpDetailDocSlot = slotEl;
+    if (typeof document !== 'undefined' && document.addEventListener && !_gpDetailDocWired) {
+      _gpDetailDocWired = true;
+      document.addEventListener('click', _gpOnDocDetailClick, true);
+    }
     if (typeof document !== 'undefined' && document.addEventListener && !_gpHydDocWired) {
       _gpHydDocWired = true;
       document.addEventListener('td:hydration-changed', _gpHydOnChange);
