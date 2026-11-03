@@ -5992,8 +5992,8 @@
     try {
       var bridge = _packBridge();
       var rows = _adjustedDerivedRows() || [];
-      if (!bridge || typeof bridge.syncPlanRows !== 'function' || !rows.length) return;
-      bridge.syncPlanRows(rows.map(function (r) {
+      if (!bridge || !rows.length) return;
+      var payload = rows.map(function (r) {
         return {
           name: r && r.name,
           item: r && r.item,
@@ -6001,7 +6001,29 @@
           category: r && r.category,
           sub: r && r.sub
         };
-      }));
+      });
+      // The plan's OWN reconcile when the pack publishes one…
+      var counts = null;
+      if (typeof bridge.syncPlanRows === 'function') {
+        try { counts = bridge.syncPlanRows(payload); } catch (_) { counts = null; }
+      }
+      // …and the quick-add path when it did not take the rows. `syncPlanRows`
+      // reconciles by BASE ("Water Carry") and can legitimately write nothing —
+      // no matching base, or a surface that does not publish the seam — and the
+      // step then stayed on the card while the checklist kept the plan's number
+      // (user report: "still the same … the water row"). A step is one decision,
+      // so the row is stated directly instead of being handed over and dropped.
+      if (!counts || counts.changed !== true) {
+        for (var wi = 0; wi < payload.length; wi++) {
+          var wRow = payload[wi];
+          if (!wRow || !wRow.name) continue;
+          try {
+            bridge.addMealRow({
+              name: wRow.name, grams: wRow.weight, category: wRow.category, sub: wRow.sub
+            });
+          } catch (_) { /* the pack owns the write */ }
+        }
+      }
     } catch (_) { /* the pack owns the write */ }
   }
 

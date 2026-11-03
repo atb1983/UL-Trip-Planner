@@ -4632,6 +4632,49 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(names) + ')');
   });
 
+  tester.group('a stepped amount lands even when the pack cannot reconcile the row', (t) => {
+    // User report (second round): the step changed the card and the checklist
+    // still stated the plan's amount. `syncPlanRows` reconciles by BASE and can
+    // legitimately write nothing — so the press now states the row through the
+    // quick-add path when the reconcile reports no change.
+    const ROWS = [
+      { name: 'Water Carry 1.3L', item: 'Water Carry', weight: 1300, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const added = [];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow(row) { added.push(row && row.name); return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState() { return { mode: 'AUTO', total: 1, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          // The reconcile runs but changes nothing: this is the state that used
+          // to swallow the press.
+          syncPlanRows() { return { added: 0, renamed: 0, removed: 0, changed: false }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? 'water' : (k === 'data-hnp-adj-dir' ? '1' : null)) }
+          : null),
+      },
+    });
+    // The mount's own AUTO sync states the plan's row first; the STEP's write
+    // is the one that has to land after it, carrying the new amount.
+    const last = String(added[added.length - 1] || '');
+    t.assert(added.length > 0 && /^Water Carry [\d.]+L$/.test(last) && last !== 'Water Carry 1.3L',
+      'the stepped row is written anyway, with the stepped amount in its name (got '
+        + JSON.stringify(added) + ')');
+  });
+
   tester.group('\u201cAll in your pack\u201d covers the whole card, and clearing empties it', (t) => {
     const meal = { id: 'm1', name: 'Oatmeal', kind: 'cold', kcal: 520, grams: 120, icon: '🥣' };
     const ROWS = [
