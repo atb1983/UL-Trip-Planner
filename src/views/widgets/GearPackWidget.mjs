@@ -7835,32 +7835,36 @@ function _gpRunPackAll(names, opts) {
       '.gp-em-side [data-gp-em-advice]:empty { display:none; } ' +
       '.gc-card.gpa-card { border-top-color:var(--accent-purple,#a78bfa); background:radial-gradient(130% 100% at 85% -12%,rgba(167,139,250,0.16),transparent 55%),linear-gradient(175deg,rgba(24,32,54,0.95) 0%,rgba(18,25,45,0.92) 100%); } ' +
       // SWAP rows (Pack advice, user request: guide the pack you already hold).
-      // One row = the heavier item, the arrow, the lighter one, the saving and
-      // the press. Weight cells are tabular so the column reads as a column, and
-      // the press is a 44px target like every other control in the card.
-      // TWO LINES PER SWAP, and NOTHING truncated (user report: "it is cutting
-      // off and it is ugly"). Line 1: the row and what it saves. Line 2: the
-      // candidate, the before → after weights, and the press. The press used to
-      // span BOTH lines, which took ~70px out of line 1 and ~70px out of line 2
-      // on the narrowest cards — the name and the candidate then ellipsised
-      // exactly where the item's identity lives ("Dog Pack / Carry → Dog
-      // Collapsible…"). It now owns a cell on the second line only, both text
-      // cells wrap rather than clip, and the weights read as a change.
-      '.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"name save save" "to wt cta"; align-items:center; column-gap:6px; row-gap:2px; padding:4px 0; font-size:11px; } ' +
-      '.gpa-row--swap .gpa-name { grid-area:name; min-width:0; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; } ' +
-      '.gpa-row--swap .gpa-to { grid-area:to; min-width:0; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; } ' +
-      // The SAVE is one unbroken figure. Without this the minus sign and the
-      // unit broke onto a second line while the weights beside it stayed on
-      // one — the same row stating "−195" over "g" next to a tidy "230 g"
-      // (user report: "−195 g shows in 2 lines whereas 230 g is shown in 1, so
-      // it feels weird").
-      '.gpa-row--swap .gpa-save { grid-area:save; justify-self:end; white-space:nowrap; } ' +
-      '.gpa-row--swap .gpa-wt-pair { grid-area:wt; justify-self:end; display:inline-flex; align-items:baseline; gap:3px; font-size:10px; color:var(--text-tertiary,#94a3b8); font-variant-numeric:tabular-nums; white-space:nowrap; } ' +
-      '.gpa-row--swap .gpa-wt-pair .gpa-wt { margin-left:0; } ' +
-      // Two weights side by side are two numbers; the arrow makes the pair read
-      // as the change the press makes ('280 g → 35 g').
-      '.gpa-row--swap .gpa-wt-pair .gpa-wt + .gpa-wt::before { content:"\u2192"; margin-right:3px; color:var(--text-muted,#64748b); } ' +
-      '.gpa-row--swap .gpa-btn { grid-area:cta; justify-self:end; align-self:center; } ' +
+      // A swap is TWO STACKED LINES (user request: "lets have 2 rows, on the top
+      // the old item, and below the new item and a delta and swap button to the
+      // right (just an icon)"). Line 1 is the item leaving the pack, line 2 the
+      // one taking its place, and each carries its OWN weight at its own right
+      // edge — "450 g" belongs to the name above it, "130 g" to the one below.
+      // The saving and the press keep their own columns right of both lines.
+      '.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; column-gap:8px; padding:6px 0; } ' +
+      '.gpa-row--swap .gpa-swap-lines { min-width:0; display:flex; flex-direction:column; gap:2px; } ' +
+      '.gpa-row--swap .gpa-swap-line { display:flex; align-items:baseline; gap:8px; min-width:0; font-size:11px; line-height:1.35; } ' +
+      // A line's weight never wraps: a number broken after its unit reads as a
+      // different value (user report: "-195 g shows in 2 lines whereas 230 g is
+      // shown in 1, so it feels weird").
+      '.gpa-row--swap .gpa-swap-line .gpa-wt { margin-left:auto; flex:none; font-size:10px; font-variant-numeric:tabular-nums; color:var(--text-tertiary,#94a3b8); white-space:nowrap; } ' +
+      '.gpa-row--swap .gpa-swap-old .gpa-name { min-width:0; overflow-wrap:anywhere; } ' +
+      '.gpa-row--swap .gpa-swap-new .gpa-to { min-width:0; overflow-wrap:anywhere; color:var(--text-primary,#f8fafc); font-weight:650; } ' +
+      // BOTH weights share ONE right edge, so the two figures read as a
+      // column instead of drifting with the length of the name beside them.
+      // The base row lets the candidate name grow (right for the old
+      // single-line shape) — which ate every pixel the weight's
+      // `margin-left:auto` needed, leaving `130 g` floating mid-row under a
+      // flush `450 g` (caught on the rendered card, not by the numbers).
+      '.gpa-row--swap .gpa-swap-line .gpa-name, .gpa-row--swap .gpa-swap-line .gpa-to { flex:0 1 auto; } ' +
+      // The arrow belongs to the REPLACEMENT line, so the lower line reads as
+      // "what takes over" — and it stays a style, not text to be narrated.
+      '.gpa-row--swap .gpa-swap-new .gpa-to::before { content:"\u2192"; margin-right:6px; color:var(--text-muted,#64748b); font-weight:400; } ' +
+      // One unbroken figure, for the same reason as the weights.
+      '.gpa-row--swap .gpa-save { justify-self:end; align-self:center; white-space:nowrap; } ' +
+      // Icon-only, still a 44px target: the two lines above already name what is
+      // swapped, so the press states it to assistive tech and shows the glyph.
+      '.gpa-row--swap .gpa-swap-ico { justify-self:end; align-self:center; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:16px; line-height:1; } ' +
       '.gpa-wt--before { opacity:0.55; text-decoration:line-through; font-variant-numeric:tabular-nums; } ' +
       '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; white-space:nowrap; } ' +
       '.gpa-btn--mini { min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +

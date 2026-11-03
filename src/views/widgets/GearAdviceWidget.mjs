@@ -704,21 +704,31 @@ function _swapsHtml(m) {
     var save = Number(s.savesG) || 0;
     total += save;
     var aria = _t('widget.gearPack.advice.swapAria', 'Swap {from} for {to}', { from: s.name, to: s.to });
-    // Two lines, not six cells (user request: "try to make the rows more
-    // condensed"). The two weights share ONE cell as a before → after pair, so
-    // the row reads `name · saving / → candidate · 230 → 35 g` and the press sits
-    // beside both lines instead of pushing a third onto narrow cards.
+    // TWO STACKED LINES (user request: "lets have 2 rows, on the top the old
+    // item, and below the new item and a delta and swap button to the right").
+    // Line 1 is the item leaving the pack, line 2 the one taking its place, so
+    // the row reads as a before/after instead of a sentence that has to be
+    // parsed left to right. Each line carries its OWN weight at its right edge —
+    // the pair is no longer two numbers crammed across a shared cell — and the
+    // saving plus the press sit in their own columns to the right of both.
     rows += '<li class="gpa-row gpa-row--swap">'
+      + '<span class="gpa-swap-lines">'
+      + '<span class="gpa-swap-line gpa-swap-old">'
       + '<span class="gpa-name">' + _esc(s.name) + '</span>'
-      + '<span class="gpa-to">\u2192 ' + _esc(s.to) + '</span>'
-      + '<span class="gpa-wt-pair">'
       + (Number(s.wt) > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(s.wt)) + '</span>' : '')
+      + '</span>'
+      + '<span class="gpa-swap-line gpa-swap-new">'
+      + '<span class="gpa-to">' + _esc(s.to) + '</span>'
       + (Number(s.toWt) > 0 ? '<span class="gpa-wt">' + _esc(_fmtWt(s.toWt)) + '</span>' : '')
       + '</span>'
+      + '</span>'
       + (save > 0 ? '<span class="gpa-save">\u2212' + _esc(_fmtWt(save)) + '</span>' : '')
-      + '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini" data-gpa-swap="' + i
+      // An ICON-ONLY press: the row already says what it swaps, so a word would
+      // only repeat it. The pair it acts on is in the accessible name, and the
+      // glyph is pinned to the 44px target the rest of the card uses.
+      + '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini gpa-swap-ico" data-gpa-swap="' + i
       + '" title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '">'
-      + _esc(_t('widget.gearPack.advice.swapCta', 'Swap')) + '</button>'
+      + '\u21C4</button>'
       + '</li>';
   }
   if (!rows) return '';
