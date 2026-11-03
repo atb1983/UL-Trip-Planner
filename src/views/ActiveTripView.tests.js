@@ -19428,6 +19428,11 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
     'the soft-caution dialog offers Confirm Pack & Continue as its extra action');
   tester.assertEq(depExtra.dialogs[0].confirmLabel, 'Start anyway',
     'and Start anyway keeps its place as the primary confirm action');
+  // Row ORDER (user request: "place the start anyway first and then confirm
+  // pack & continue"): the extra takes the right-hand slot here, so the plain
+  // decision reads first and the pack action sits beside it.
+  tester.assertEq(depExtra.dialogs[0].extraAfterConfirm, true,
+    'and asks the shared dialog to place the extra AFTER Confirm (Start anyway leads the row)');
   tester.assertEq(depExtra.dialogs[0].closeOnly, true,
     'with no Cancel beside them — the ✕ stays the way out');
   depExtra.dialogs[0].onExtra();

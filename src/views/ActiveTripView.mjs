@@ -15763,6 +15763,12 @@ function globalDeployMission(opts) {
     message: _gearCaution.detail + '. You can review and confirm the pack from the gear checklist.',
     items: [{ name: 'Gear pack not confirmed — ' + _gearCaution.text, emoji: '🎒' }],
     confirmLabel: 'Start anyway',
+    // Row order (user request: "place the start anyway first and then confirm
+    // pack & continue"): the extra normally sits left of Confirm, but here the
+    // confirm IS the plain decision and the extra is the one that carries on
+    // with the pack — so the extra takes the right-hand slot and the row reads
+    // in the order the choice reads.
+    extraAfterConfirm: true,
     // Optional third action (user request): confirm the pack FIRST, then start.
     // "Start anyway" already records the confirmation in one step, but it does
     // so SILENTLY — it is the ignore-the-caution path. This button instead
