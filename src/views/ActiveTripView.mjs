@@ -4373,7 +4373,8 @@ function atHydrateOverview(canvas, draft) {
     // Trip Score is insights-owned (user request 2026-08): the hero ring
     // hides with the insights plugin off (same gate as the score widget).
     if (scoreRing.style) {
-      scoreRing.style.display = insightsOn ? '' : 'none';
+      // …and the finished page retires it (see atHeroControlsRetired).
+      scoreRing.style.display = (insightsOn && !atHeroControlsRetired()) ? '' : 'none';
     }
     if (!scoreAvailable) {
       // No forecast → no number, no hazard color (user request 2026-09):
@@ -4444,11 +4445,13 @@ function atHydrateOverview(canvas, draft) {
   }
   var wxEl = canvas.querySelector('#at-hero-weather');
   if (wxEl && wxEl.style) {
-    wxEl.style.display = wxPluginOn ? '' : 'none';
+    wxEl.style.display = (wxPluginOn && !atHeroControlsRetired()) ? '' : 'none';
   }
   var sepEl = canvas.querySelector('.ha-telemetry-sep');
   if (sepEl && sepEl.style) {
-    sepEl.style.display = wxPluginOn ? '' : 'none';
+    // The separator goes with the block it divides — a lone rule beside the
+    // score ring would be the only thing left of the telemetry strip.
+    sepEl.style.display = (wxPluginOn && !atHeroControlsRetired()) ? '' : 'none';
   }
   // Weather snapshot — read from the draft + its effort grade.
   var intensity = effortGradeOf(draft);
@@ -7401,6 +7404,10 @@ function atUpdateCanvasTools() {
   if (typeof document === 'undefined') return;
   var bar = document.getElementById('at-filters-bar');
   if (!bar) return;
+  // The filter bar retires with the trip (see atHeroControlsRetired): the wrap
+  // page's cards are actions, so there is nothing for a category filter to
+  // filter, and a "0" count on a finished trip reads as broken chrome.
+  if (bar.style) bar.style.display = atHeroControlsRetired() ? 'none' : '';
   var tools = document.getElementById('at-canvas-tools');
   var catContainer = document.getElementById('at-cat-pills');
   // The chip/rail wiring lives here because this function IS the canvas's
@@ -9882,6 +9889,21 @@ function atWrapMilestoneStats() {
     }
   } catch (_) {}
   return { earned: earned, total: total };
+}
+
+/** True on the wrap page — the finished trip. ONE predicate for the three live
+ *  controls that retire with it (user request: "hide #at-hero-weather and
+ *  #at-ov-score and #at-filters-bar if the trip is finished").
+ *
+ *  None of the three has a job after the trip: the weather hero opens the
+ *  briefing for a window that has passed, the score ring duplicates the number
+ *  the wrap cards already state, and the filter bar filters a grid whose cards
+ *  are now actions rather than filterable widgets. It is a FUNCTION and not an
+ *  inline check because three separate passes write these elements' `display`
+ *  (the score hydrate, the weather hydrate, the canvas-tools pass) — each
+ *  asking the same question is what keeps them from disagreeing. */
+function atHeroControlsRetired() {
+  try { return atDeriveTripState() === 'complete'; } catch (_) { return false; }
 }
 
 function atHydrateWrapHub(canvas) {
@@ -13311,11 +13333,11 @@ function atHydrateHeroWeather(canvas, draft) {
 
   var wxEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-hero-weather') : null;
   if (wxEl && wxEl.style) {
-    wxEl.style.display = wxPluginOn ? '' : 'none';
+    wxEl.style.display = (wxPluginOn && !atHeroControlsRetired()) ? '' : 'none';
   }
   var sepEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.ha-telemetry-sep') : null;
   if (sepEl && sepEl.style) {
-    sepEl.style.display = wxPluginOn ? '' : 'none';
+    sepEl.style.display = (wxPluginOn && !atHeroControlsRetired()) ? '' : 'none';
   }
   // Trip Score is insights-owned (user request 2026-08): the hero score
   // ring hides with the insights plugin off; the weather plugin does NOT
@@ -13323,7 +13345,7 @@ function atHydrateHeroWeather(canvas, draft) {
   // off). Same gate as the score widget + slot.
   var scoreEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-ov-score') : null;
   if (scoreEl && scoreEl.style) {
-    scoreEl.style.display = atIsPluginEnabled('insights') ? '' : 'none';
+    scoreEl.style.display = (atIsPluginEnabled('insights') && !atHeroControlsRetired()) ? '' : 'none';
   }
 
   var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now') : null;
