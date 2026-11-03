@@ -494,6 +494,44 @@ function clickEvent(target) {
     'and renders the bare class (no stray modifier) — existing callers unchanged');
 }
 
+
+// ── 5b-3. Action ORDER — extra before Confirm by default, opt-out ──
+// The row has always read [extra][Confirm]. A caller whose Confirm is the plain
+// decision may ask for the opposite order so the row reads the way the choice
+// reads (user request: "place the start anyway first and then confirm pack &
+// continue").
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Start with an unconfirmed gear pack?', message: 'M', closeOnly: true,
+    confirmLabel: 'Start anyway',
+    extraLabel: 'Confirm Pack & Continue', extraTone: 'positive',
+    extraAfterConfirm: true,
+  });
+  flushRaf();
+  const card = doc.getElementById('gconfirm-overlay').children[0];
+  const confirmAt = card.innerHTML.indexOf('id="gconfirm-confirm-btn"');
+  const extraAt = card.innerHTML.indexOf('id="gconfirm-extra-btn"');
+  assert(confirmAt !== -1 && extraAt !== -1, 'both actions still render');
+  assert(confirmAt < extraAt,
+    'extraAfterConfirm places the extra AFTER Confirm (Start anyway leads the row)');
+  assert((card.innerHTML.match(/id="gconfirm-extra-btn"/g) || []).length === 1,
+    '…and the extra is still drawn exactly once');
+
+  // Default unchanged: existing three-way dialogs keep the extra on the left.
+  const { doc: doc2, win: win2, flushRaf: flush2 } = makeHarness();
+  win2.globalShowConfirmDialogV2({
+    title: 'Import?', message: 'M', confirmLabel: 'Save & import',
+    extraLabel: 'Discard & import', cancelLabel: 'Cancel',
+  });
+  flush2();
+  const card2 = doc2.getElementById('gconfirm-overlay').children[0];
+  const confirmAt2 = card2.innerHTML.indexOf('id="gconfirm-confirm-btn"');
+  const extraAt2 = card2.innerHTML.indexOf('id="gconfirm-extra-btn"');
+  assert(extraAt2 !== -1 && extraAt2 < confirmAt2,
+    'omitting the flag keeps the extra before Confirm — existing callers unchanged');
+}
+
 // ── 5c. No extra button when extraLabel is omitted (backward compat) ─
 {
   const { doc, win, flushRaf } = makeHarness();
