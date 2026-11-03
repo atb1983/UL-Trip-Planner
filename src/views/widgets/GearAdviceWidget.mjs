@@ -1527,7 +1527,13 @@ function applyGearPackAdviceSwap(swap) {
   try { if (gearPackChecklistMutation('remove', { name: s.name }).changed) changed++; } catch (_) {}
   try {
     if (gearPackChecklistMutation('add', {
-      name: s.to, category: s.cat, weight: s.toWt
+      name: s.to, category: s.cat, weight: s.toWt,
+      // The replacement takes the SOURCE's place: a row the user had ticked
+      // comes back ticked, and one they had only put on the list — or that the
+      // pack had merely recommended — comes back unticked. The card advises
+      // BEFORE packing precisely so nothing has to be taken out of the bag
+      // again, so it must never pack a row the user had not packed.
+      unpacked: s.packed !== true
     }).changed) changed++;
   } catch (_) {}
   if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
