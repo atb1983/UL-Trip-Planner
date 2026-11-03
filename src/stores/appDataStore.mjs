@@ -267,6 +267,9 @@ var appDataStore = (function () {
           // …and a category/subcategory pair that disagrees about which
           // category the row belongs in.
           if (healGearCategories(window.cachedGearItems)) healedMem = true;
+          // …and the bands of the app's OWN seeded starter gear, which follow
+          // the catalog when the catalog's ratings change.
+          if (healSampleGearBands(window.cachedGearItems)) healedMem = true;
           if (healedMem) {
             _persistGearCache(window.cachedGearItems);
           }
@@ -283,6 +286,7 @@ var appDataStore = (function () {
             var healedStored = healGearTags(p);
             if (healGearSubcategories(p)) healedStored = true;
             if (healGearCategories(p)) healedStored = true;
+            if (healSampleGearBands(p)) healedStored = true;
             if (healedStored) {
               _persistGearCache(p);
             }
@@ -405,6 +409,64 @@ var appDataStore = (function () {
       item.category = pair.category;
       if (item.subcategory != null) item.subcategory = pair.subcategory;
       changed = true;
+    }
+    return changed;
+  }
+
+  /**
+   * Heal the temperature / activity BANDS of the app's own seeded gear — the
+   * starter closet written by `globalGenerateSampleGear` — against the canonical
+   * catalog row of the same name (user report: "the best for temperatures are
+   * very unrealistic … some normal down jacket that is best for <0°C · 0–2°C,
+   * but also the UL down jacket version that is good at the same values").
+   *
+   * A seeded item's `bestForTemp`/`bestForActivity` are a COPY of a catalog row,
+   * so retuning the catalog (a lighter UL garment now covers a warmer, narrower
+   * window) leaves every already-seeded closet claiming the old bands — the
+   * closet chips, the pack's detail popover and the advice all read the stored
+   * copy. This refreshes that copy in one pass, and ONLY for items tagged
+   * `sample`: user-owned gear is never touched, because its bands are the user's
+   * own judgement rather than the catalog's.
+   *
+   * The mapping is the engine's (`GearKit.catalogRouteFor` + `catalogBandsFor`,
+   * the same pair the seeder uses), so the heal and `globalGenerateSampleGear`
+   * cannot disagree about what a row means. Dirty-detecting like the other
+   * heals: a clean load never rewrites storage and a second pass is a no-op, and
+   * an item with no catalog twin is left byte-identical.
+   *
+   * The server's own copies keep their stored bands until an item is next saved
+   * (the browser heals on every read of the fetched cache) — the same contract
+   * as `healGearSubcategories`/`healGearCategories`.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one item's bands changed
+   */
+  function healSampleGearBands(items) {
+    if (!Array.isArray(items)) return false;
+    var kit = null;
+    try { kit = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null; } catch (_) { kit = null; }
+    if (!kit || typeof kit.catalogRouteFor !== 'function' || typeof kit.catalogBandsFor !== 'function') return false;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.name) continue;
+      var tags = Array.isArray(item.tags) ? item.tags : String(item.tags == null ? '' : item.tags).split(/[;,]/);
+      var isSample = false;
+      for (var t = 0; t < tags.length; t++) {
+        if (String(tags[t]).trim() === 'sample') { isSample = true; break; }
+      }
+      if (!isSample) continue;
+      var route = kit.catalogRouteFor(item.name);
+      if (!route) continue;
+      var bands = kit.catalogBandsFor(route.catKey, route.row);
+      if (item.bestForTemp !== bands.bestForTemp) {
+        item.bestForTemp = bands.bestForTemp;
+        changed = true;
+      }
+      if (item.bestForActivity !== bands.bestForActivity) {
+        item.bestForActivity = bands.bestForActivity;
+        changed = true;
+      }
     }
     return changed;
   }
@@ -540,6 +602,7 @@ var appDataStore = (function () {
     healGearTags: healGearTags,
     healGearSubcategories: healGearSubcategories,
     healGearCategories: healGearCategories,
+    healSampleGearBands: healSampleGearBands,
     getCrewMembers: getCrewMembers,
     setCrewMembers: setCrewMembers,
     getCrewCount: getCrewCount,

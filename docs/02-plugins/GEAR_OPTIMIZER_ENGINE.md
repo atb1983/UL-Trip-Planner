@@ -333,8 +333,13 @@ Pinned in `GearKit.tests.js` and `GearPackWidget.tests.js`: the phone is Essenti
 in every mode, and a role is never both `req` and `optional`.
 
 The catalogue carries a **separate** flag, `recommended: true`, meaning "this is
-THE pick for this band" (the Down Jacket is the only `static` below 3 °C) — not
-"this is required". `_recTier` has two branches and both are pinned.
+THE pick for this band" (the Down Jacket is the only `static` row the catalogue
+offers below 0 °C, and the only one Recommended offers at 0–2 °C — Ultralight
+adds its lighter `UL Down Jacket` there, which is what makes the two modes name
+different garments at those two bands) — not "this is required". A UL row is
+lighter *and* less warm, so its band window stops where the ordinary row's
+starts; the modes differ by warmth, not only by grams. `_recTier` has two
+branches and both are pinned.
 
 Consumers read the tier, never re-derive it: the Gear Pack stamps
 `_badge = tier` on every row it adds; the Optimizer paints it on the cell's
