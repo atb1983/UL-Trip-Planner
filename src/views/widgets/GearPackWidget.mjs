@@ -4457,6 +4457,42 @@ function _gpRunPackAll(names, opts) {
     _gpCloseEveryDetailPop();
   }
 
+  // The SLOT a row answers: its category plus its subcategory caption, which is
+  // the pair the checklist files a row under and the pair a swap keeps. The
+  // subcategory is read through the ONE caption owner (`_subCaption`) so the
+  // stored `Clothing>Static` shape and the normalised 'Static' agree.
+  function _adviceSlotKeyOf(row) {
+    var r = row || {};
+    var cat = String(r.category || r.cat || '').split(/[>\u203a]/).pop().trim();
+    var sub = '';
+    try { sub = _subCaption(r) || ''; } catch (_) { sub = ''; }
+    if (!sub) {
+      var raw = r.subcategory;
+      var token = Array.isArray(raw) ? String(raw[0] || '') : String(raw || '');
+      var parts = token.split('>');
+      sub = parts.length > 1 ? String(parts[parts.length - 1] || '').trim() : '';
+    }
+    return (cat + '|' + sub).toLowerCase();
+  }
+
+  // Does anything the pack already carries answer this row's slot?
+  function _adviceSlotAnswered(layer, row, solvingRows) {
+    var list = Array.isArray(solvingRows) ? solvingRows : [];
+    if (!list.length) return false;
+    var key = _adviceSlotKeyOf(row);
+    // No filing to compare with → fall back to the engine's LAYER, which is the
+    // job the row does. A row with neither is not matched here (its name was
+    // already checked).
+    var layerCls = (layer && layer.cls) || (row && row._layer && row._layer.cls) || '';
+    for (var i = 0; i < list.length; i++) {
+      var other = list[i] || {};
+      if (key && key !== '|' && _adviceSlotKeyOf(other) === key) return true;
+      var otherLayer = (other._layer && other._layer.cls) || '';
+      if (layerCls && otherLayer && otherLayer === layerCls) return true;
+    }
+    return false;
+  }
+
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -4778,7 +4814,30 @@ function _gpRunPackAll(names, opts) {
         if (Object.prototype.hasOwnProperty.call(_apSet, _apN)) _adviceListedNames[_apN] = true;
       }
     }
+    // ── A SLOT THE PACK ALREADY ANSWERS IS NOT A STARTER ──────────────────
+    // A recommendation for the same CATEGORY + SUBCATEGORY as a row the pack
+    // already carries is not \"what this trip still needs\" — it is a
+    // REPLACEMENT, and that is the swap block's job (user: \"if the user adds
+    // some elements i.e. static jacket and then switches to Recommendations
+    // mode, we shouldn't show a recommended item for the same
+    // category+subcategory — that is what the pack advice swap feature is
+    // for\"). Presence by NAME was already checked; this is presence by SLOT,
+    // because the user's static jacket and the catalogue's are different names
+    // for one job.
+    var _adviceSolvingRows = [];
+    for (var _asI = 0; _asI < (strategySource || []).length; _asI++) {
+      var _asIt = strategySource[_asI] || {};
+      var _asName = _resolvePackNameForRow(strategySource, _asIt._name || _asIt.name || _asIt.item || '');
+      if (!_asName || !_packedKeyHas(_adviceListedNames, _asName)) continue;
+      _adviceSolvingRows.push(_asIt);
+    }
+    for (var _asM = 0; _asM < (missingItems || []).length; _asM++) {
+      var _asMiss = missingItems[_asM] || {};
+      var _asMissName = _asMiss._name || _asMiss.name || _asMiss.item || '';
+      if (_asMissName && _packedKeyHas(_adviceListedNames, _asMissName)) _adviceSolvingRows.push(_asMiss);
+    }
     var starterRows = [];
+
     for (var sri = 0; sri < (strategyMissing || []).length; sri++) {
       var sr = strategyMissing[sri];
       if (!sr) continue;
@@ -4786,6 +4845,8 @@ function _gpRunPackAll(names, opts) {
       if (!srRaw) continue;
       var srName = _resolvePackNameForRow(strategyMissing, srRaw);
       if (_packedKeyHas(_adviceListedNames, srName)) continue;
+      // …and a row whose SLOT is already answered is a swap, not a starter.
+      if (_adviceSlotAnswered(sr._layer, sr, _adviceSolvingRows)) continue;
       // A recommendation HEAVIER than the kit already answering its layer is a
       // downgrade dressed as a suggestion (user report: "in recommended mode it
       // is even recommending heavier elements!"). The layer is the engine's own
@@ -9743,5 +9804,5 @@ function _gpRunPackAll(names, opts) {
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { mountGearPackWidget, unmountGearPackWidget };
+export { _adviceSlotKeyOf, _adviceSlotAnswered, mountGearPackWidget, unmountGearPackWidget };
 

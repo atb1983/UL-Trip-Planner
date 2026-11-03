@@ -19526,6 +19526,34 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the checklist row chain asks the ONE mark rule');
   });
 
+  await tester.group('a slot the pack already answers is a swap, not a starter', (t) => {
+    // User request: "if the user adds some elements i.e. static jacket and then
+    // switches to Recommendations mode, we shouldn't show a recommended item for
+    // the same category+subcategory — that is what the pack advice swap feature
+    // is for". Presence by NAME was already checked; this is presence by SLOT.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const answered = sb.sandbox._adviceSlotAnswered;
+    const keyOf = sb.sandbox._adviceSlotKeyOf;
+    t.assert(typeof answered === 'function' && typeof keyOf === 'function',
+      'the slot rule is reachable');
+
+    const mine = { name: 'My Static Jacket', category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Static' };
+    const sameSlot = { name: 'Fleece / Grid Jacket', category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Static' };
+    const otherSlot = { name: 'Rain Shell', category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Shell' };
+    t.assert(answered(null, sameSlot, [mine]) === true,
+      'a recommendation for the category+subcategory the pack already carries is NOT offered');
+    t.assert(answered(null, otherSlot, [mine]) === false,
+      'a row answering a different subcategory is still offered');
+    t.assert(answered(null, sameSlot, []) === false,
+      'and an empty pack answers nothing, so nothing is filtered');
+
+    const mineLayer = { name: 'Mine', _layer: { cls: 'insulation' } };
+    const theirsLayer = { name: 'Theirs', _layer: { cls: 'insulation' } };
+    t.assert(answered({ cls: 'insulation' }, theirsLayer, [mineLayer]) === true,
+      'the engine LAYER is the fallback when neither row carries a filing');
+  });
+
   return tester.report();
 }
 
