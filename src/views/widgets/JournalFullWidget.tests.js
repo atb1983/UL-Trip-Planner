@@ -2457,6 +2457,25 @@ async function runTests() {
     if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'Escape closes the modal');
+
+    // AN ARCHIVED RECORD IS NOT THE LIVE JOURNAL (user report: the wrap hub's
+    // "Trail Journal" card opened a BLANK modal over a finished trip whose log
+    // the trip summary showed). The live editor renders `_readState()`, and the
+    // finish teardown clears that store — so a record must open through the
+    // surface that reads `trip.days` and offers its own Edit.
+    const archived = { timestamp: 1, tripName: 'Ciudad Real Loop', days: { D1: { notes: 'Rain all afternoon' } } };
+    editorCalls.length = 0;
+    sb.window.journalOpenEditModal(atSlot, { trip: archived, _archiveEntry: archived });
+    const recOv = bodyChildren.find((el) => el.className.indexOf('je-em') !== -1);
+    t.assert(recOv, 'the modal opens over a finished trip\u2019s record too');
+    const recMain = recOv.querySelector('[data-je-em-main]');
+    t.assert(editorCalls.length === 0,
+      'the LIVE editor is not mounted over a record (it would render empty)');
+    t.assert(recMain && recMain.innerHTML.indexOf('Ciudad Real Loop') !== -1,
+      'the modal loads the record\u2019s own journal instead');
+    if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
+    t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
+      'and it still closes');
   });
 
   // Audit 2026-09 J5: _jfTT(en, es) routed through globalT(en) and a
