@@ -4729,13 +4729,6 @@
   // the global mode while rendering. The comparison remains available when
   // the simulator drawer is closed; its persisted temperature/activity still
   // describe the strategy being compared.
-  // manual → recommended → ultralight → manual: the hero chip's one-step order.
-  var _modeOrder = ['manual', 'recommended', 'ultralight'];
-  function _nextMode() {
-    var i = _modeOrder.indexOf(_mode);
-    return _modeOrder[(i + 1) % _modeOrder.length];
-  }
-
   function _ultralightSavingsHtml() {
     if (_mode !== 'ultralight') return '';
     // ONLY with the live simulator showing (user request). The line weighs two
@@ -5970,28 +5963,21 @@
       actsChips += '<button type="button" class="gop-act-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + '</button>';
     }
 
-    // Primary controls are intentionally visible. The old mode badge only
-    // reported state while the actual setter lived in ⋯; the active mode is
-    // now one of three real buttons, with the selected button carrying the
-    // existing #gop-mode-now id for compatibility with the panel's state
-    // readers. _softRefreshAll rebuilds the controls after every change.
+    // The three modes are ONE control: a real segmented switch in the hero.
+    // The container keeps #gop-mode-switch and the selected button keeps
+    // #gop-mode-now — the ids the panel's state readers already use — and the
+    // ⋯ popover no longer carries a second copy of the same choice. The hero
+    // used to state the mode in a chip that rotated on tap beside that copy
+    // (user request: merge them). _softRefreshAll rebuilds it after a pick.
     var modeButtonsHtml = '';
     var modeOptions = [
       { key: 'manual', icon: '🖐️', label: _t('panel.gearOptimizer.modeManual', 'Manual') },
       { key: 'recommended', icon: '✨', label: _t('panel.gearOptimizer.modeRecommended', 'Recommended') },
       { key: 'ultralight', icon: '🪶', label: _t('panel.gearOptimizer.modeUltralight', 'Ultralight') },
     ];
-    // The hero states the ACTIVE strategy, because the setter itself lives in
-    // the ⋯ popover: without it the panel gave no hint which of the three was
-    // in force unless the user opened the options (user request). Reuses the
-    // same `strategyUsed` wording the pack-summary modal already speaks, so
-    // the feature names the strategy ONE way, and falls back to the first
-    // option if a persisted mode ever stops matching the table above.
-    var activeModeOption = modeOptions[0];
     for (var mo = 0; mo < modeOptions.length; mo++) {
       var modeOption = modeOptions[mo];
       var modeActive = _mode === modeOption.key;
-      if (modeActive) activeModeOption = modeOption;
       modeButtonsHtml += '<button type="button" class="gop-mode-btn gop-mode-now gop-mode-now--' + modeOption.key + (modeActive ? ' active' : '') + '"' +
         (modeActive ? ' id="gop-mode-now" aria-pressed="true"' : ' aria-pressed="false"') +
         ' data-mode="' + modeOption.key + '">' + modeOption.icon + ' ' + _esc(modeOption.label) + '</button>';
@@ -6015,18 +6001,13 @@
         '<span class="gop-control-state">' + (_simEnabled ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + '</span>' +
       '</button>');
 
-    // Mode, view layout and the simulator live INSIDE the "View options"
-    // popover, not in a visible toolbar (user request: the panel states a lot
-    // and the chrome should stay clean; the discovery cost is accepted). Every
-    // control keeps its id, its data-attribute and its wiring — only its DEPTH
-    // changed, which is why the ⋯ button's own click handler could already
-    // close the popover on a mode pick. Each is its own labelled section, so
-    // the popover reads as three scenario controls plus the analysis tools.
+    // View layout and the simulator live INSIDE the "View options" popover,
+    // not in a visible toolbar (user request: the panel states a lot and the
+    // chrome should stay clean; the discovery cost is accepted). The MODE
+    // switch is the one exception: it moved into the hero, where the rotating
+    // strategy chip used to state the same thing (user request: merge them), so
+    // the popover now reads as two scenario controls plus the analysis tools.
     var scenarioSectionsHtml =
-      '<div class="gop-ov-section">' +
-        '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.optMode', 'Optimization Mode') + '</div>' +
-        '<div class="gop-segmented" id="gop-mode-switch">' + modeButtonsHtml + '</div>' +
-      '</div>' +
       (viewControlsHtml
         ? '<div class="gop-ov-section">' +
             '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.viewLayout', 'View Layout') + '</div>' +
@@ -6064,16 +6045,6 @@
       '</div>' +
     '</div>';
 
-    // The hero chip's ROTATION (user request: "allow to change the strategy
-    // tapping here … rotate the strategies"). Labels come from the same dict
-    // keys the ⋯ popover's buttons use, so a rotate and a direct pick name the
-    // strategy identically.
-    var _nextModeKey = _nextMode();
-    var _nextModeLabel = _t('panel.gearOptimizer.mode' + _nextModeKey.charAt(0).toUpperCase() + _nextModeKey.slice(1), _nextModeKey);
-    var _strategyChipAria = _t('panel.gearOptimizer.strategyRotateAria', 'Change the strategy. Currently {current} — switch to {next}.')
-      .replace('{current}', activeModeOption.label).replace('{next}', _nextModeLabel);
-    var _strategyChipHint = _t('panel.gearOptimizer.strategyRotateHint', 'Tap to switch to {next}').replace('{next}', _nextModeLabel);
-
     var html = '<div class="gop-hero-zone">' +
       '<div class="gop-hero panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-hero-top">' +
@@ -6082,16 +6053,13 @@
             '<div class="gop-hero-title-group">' +
               '<div class="gop-hero-title">' + _t('panel.gearOptimizer.title', 'Gear Optimizer') + '</div>' +
               '<div class="gop-hero-subtitle">' + _t('panel.gearOptimizer.subtitle', 'Multi-season layering matrix &amp; adaptive gap solver') + '</div>' +
-              // Which strategy is in force, AND a control that changes it (user
-              // request). A real <button>: Enter/Space already dispatch click, so
-              // there is no keydown twin to double-fire. It rotates manual →
-              // recommended → ultralight → manual; the three explicit buttons
-              // stay in the ⋯ popover for a direct pick.
-              '<button type="button" class="gop-hero-strategy gop-hero-strategy--' + _escAttr(activeModeOption.key) + '" id="gop-hero-strategy" data-gop-strategy="' + _escAttr(activeModeOption.key) + '"' +
-                ' aria-label="' + _escAttr(_strategyChipAria) + '" title="' + _escAttr(_strategyChipHint) + '">' +
-                activeModeOption.icon + ' ' +
-                _t('panel.gearOptimizer.strategyUsed', 'Strategy: {mode}').replace('{mode}', _esc(activeModeOption.label)) +
-              '</button>' +
+              // The mode switch itself, in the hero. Three toggle buttons in
+              // one labelled group: the active one carries aria-pressed="true"
+              // and #gop-mode-now, so the panel's state readers and a screen
+              // reader agree about which list is in force. Real buttons —
+              // Enter/Space already dispatch click, so there is no keydown
+              // twin to double-fire.
+              '<div class="gop-segmented gop-hero-segmented" id="gop-mode-switch" role="group" aria-label="' + _escAttr(_t('panel.gearOptimizer.optMode', 'Optimization Mode')) + '">' + modeButtonsHtml + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="gop-hero-actions">' +
@@ -7493,6 +7461,22 @@
       })(viewBtns[vb]);
     }
 
+    // The mode switch is the HERO control, so its wiring does not depend on
+    // the ⋯ popover existing at all. One write path per pick (_mode → filters
+    // → save → soft refresh), and deliberately no popover bookkeeping: the
+    // popover is not part of this choice any more.
+    var modeBtns = container.querySelectorAll('[data-mode]');
+    for (var mb = 0; mb < modeBtns.length; mb++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          _mode = btn.getAttribute('data-mode');
+          if (_mode === 'manual') _clearManualViewFilters();
+          _saveState();
+          _softRefreshAll();
+        });
+      })(modeBtns[mb]);
+    }
+
     var ovBtn = container.querySelector('#gop-overflow-btn');
     var ovPop = container.querySelector('#gop-overflow-popover');
     if (ovBtn && ovPop) {
@@ -7502,35 +7486,6 @@
         if (hidden) ovPop.removeAttribute('hidden'); else ovPop.setAttribute('hidden', '');
         ovBtn.setAttribute('aria-expanded', hidden ? 'true' : 'false');
       });
-      // Mode buttons live in this popover (they used to sit in a visible
-      // toolbar above the matrix), so this block owns their wiring and closes
-      // the popover on a pick.
-      var modeBtns = container.querySelectorAll('[data-mode]');
-      for (var mb = 0; mb < modeBtns.length; mb++) {
-        (function (btn) {
-          btn.addEventListener('click', function () {
-            _mode = btn.getAttribute('data-mode');
-            if (_mode === 'manual') _clearManualViewFilters();
-            _saveState();
-            ovPop.setAttribute('hidden', '');
-            ovBtn.setAttribute('aria-expanded', 'false');
-            _softRefreshAll();
-          });
-        })(modeBtns[mb]);
-      }
-      // The hero strategy chip ROTATES the strategy (user request). It performs
-      // the SAME writes the three popover buttons do, so a tap and a direct pick
-      // cannot diverge.
-      var heroStrategyBtn = container.querySelector('#gop-hero-strategy');
-      if (heroStrategyBtn) {
-        heroStrategyBtn.addEventListener('click', function (ev) {
-          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-          _mode = _nextMode();
-          if (_mode === 'manual') _clearManualViewFilters();
-          _saveState();
-          _softRefreshAll();
-        });
-      }
       // The simulator entry point is visible in the primary toolbar. Keeping
       // the lookup on the container also means the old id remains a stable
       // seam for the simulator's existing state readers.
