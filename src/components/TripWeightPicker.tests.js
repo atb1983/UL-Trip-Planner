@@ -339,6 +339,31 @@ async function runTests() {
     valEl2.value = '7,5';
     (valEl2._clickHandlers.input || []).forEach((fn) => fn());
     t.assert(api.getValue() === 7.5, 'a comma decimal is parsed as a point (got ' + api.getValue() + ' g)');
+    // A WEIGHT FIELD HOLDS A NUMBER (user request: "don't allow to type non
+    // numbers"). Non-numeric keystrokes are stripped AS THEY ARE TYPED, not
+    // merely ignored on commit — the field used to show "12k g" while the model
+    // held 12, so the readout and the pack disagreed until blur.
+    valEl2.value = '12k g';
+    (valEl2._clickHandlers.input || []).forEach((fn) => fn());
+    t.assert(valEl2.value === '12', 'typed letters and spaces are stripped (got '
+      + JSON.stringify(valEl2.value) + ')');
+    t.assert(api.getValue() === 12, 'and the model takes the number that is left (got '
+      + api.getValue() + ' g)');
+    valEl2.value = '1.2.3';
+    (valEl2._clickHandlers.input || []);
+    (valEl2._clickHandlers.input || []).forEach((fn) => fn());
+    // One separator survives ('1.23'), and the readout then states what the
+    // MODEL holds — grams round to one decimal, so '1.2'. Two assertions: the
+    // write path never sees "1.2.3" as a number, and the field never keeps it.
+    t.assert(api.getValue() === 1.2, 'a second decimal separator cannot reach the model (got '
+      + api.getValue() + ' g)');
+    t.assert(valEl2.value === '1.2', 'and the field shows the parsed value, not the raw text (got '
+      + JSON.stringify(valEl2.value) + ')');
+    valEl2.value = '-5';
+    (valEl2._clickHandlers.input || []).forEach((fn) => fn());
+    t.assert(valEl2.value === '5', 'no sign: a weight is not negative (got '
+      + JSON.stringify(valEl2.value) + ')');
+
     valEl2.value = '99999';
     (valEl2._clickHandlers.blur || []).forEach((fn) => fn());
     t.assert(api.getValue() === 10000, 'typed 99999 clamps to the 10000 g max (got ' + api.getValue() + ')');
