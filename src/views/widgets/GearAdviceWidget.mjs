@@ -13,9 +13,9 @@
  * `_strategyModeDelta`'s — the engine call the strategy chip's own delta
  * already renders, promoted from a chip to a card. It WRITES only through
  * `gearPackChecklistMutation`, and the one bulk write captures
- * `_setPackPreApply` FIRST so the one-shot `_restorePackPreApply` Undo is
- * available (spec §9.4 — the recovery moved off the popover, which no longer
- * writes at all).
+ * `_setPackPreApply` FIRST, so the pack's own restore seam always has a map to
+ * return to (spec §9.4). The card itself offers NO Undo control — see
+ * `_gpaBodyHtml`.
  *
  * The card carries NO strategy selector (spec §9.1d). It states the mode it is
  * answering and names the chip, which renders in this same modal's checklist
@@ -33,8 +33,8 @@
  */
 
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
-  gearPackChecklistMutation, _setPackPreApply, _hasPackPreApply,
-  _restorePackPreApply, _catOrder, _catKey, _catLabel, _isPluginEnabled,
+  gearPackChecklistMutation, _setPackPreApply,
+  _catOrder, _catKey, _catLabel, _isPluginEnabled,
   gearPackPlanRowNames, _readDraft,  _getPackedState, _gk, gearPackLighterSwaps,
   _normGearName, _subCaption, LAYER_CLS_SUB, _thumb } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
@@ -328,7 +328,7 @@ function _groupStarters(rows) {
  *   progress: {packed: number, total: number},
  *   packable: (null|{total: number, remaining: number}),
  *   delta: (null|{dropped: Array, added: Array, dwG: number, identical: boolean}),
- *   canUndo: boolean, starters: Array, canSwitchMode: boolean}}
+ *   starters: Array, canSwitchMode: boolean}}
  */
 function gearPackAdviceModel(ctx) {
   var host = ctx || {};
@@ -382,8 +382,6 @@ function gearPackAdviceModel(ctx) {
   if (!needsForecast && mode !== 'manual' && MODE_LABELS[mode]) {
     try { delta = _strategyModeDelta('ultralight'); } catch (_) { delta = null; }
   }
-  var canUndo = false;
-  try { canUndo = _hasPackPreApply() === true; } catch (_) {}
   // ── MEALS: has the Hydration & Nutrition planner been used for this trip? ──
   // The pack's food comes FROM that planner: no picks means the checklist is
   // carrying the engine's baseline ration, and the card said nothing about it,
@@ -429,7 +427,6 @@ function gearPackAdviceModel(ctx) {
     // {total, remaining} of what the card's bulk write covers, or null.
     packable: packable,
     delta: delta,
-    canUndo: canUndo,
     starters: _groupStarters(host.starters),
     // The shortcut exists only where the host can honour it: it writes through
     // the SAME pair the strategy chip writes through, so the card is a shortcut
@@ -1498,28 +1495,22 @@ function _gpaBodyHtml(m) {
     body = starters + swaps + allAdded + (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
   }
 
-  // The recovery is the card's, and it is persistent rather than a one-render
-  // acknowledgement (spec §9.4). It states what the control does, not when
-  // something happened — the snapshot outlives this render.
-  // Not a live region: this is a persistent control, not an event. `role="status"`
-  // would re-announce "Undo … Undo" on every repaint of a card that repaints on
-  // each checklist tick.
-  var undo = m.canUndo
-    ? '<div class="gpa-undo"><span class="gpa-undo-lbl">'
-      + _esc(_t('widget.gearPack.advice.undoLabel', 'Undo the last pack change'))
-      + '</span><button type="button" class="gpa-btn gpa-btn--undo" data-gpa-undo aria-label="'
-      + _esc(_t('widget.gearPack.advice.undoAria', 'Undo the last pack change')) + '">\u21BA '
-      + _esc(_t('widget.gearPack.advice.undo', 'Undo')) + '</button></div>'
-    : '';
+  // NO Undo control. It was a one-shot restore of the pre-write checklist, and
+  // it did not hold up in use: the snapshot is captured by any of the card's
+  // writes, so a press could restore a map that was not the change the reader
+  // had just made, and the card went on offering it after the state it described
+  // had moved on (user report: "remove the Undo … it is not working as
+  // expected"). The snapshot seam itself stays — the pack's own strategy apply
+  // still captures and restores through it — but this card no longer surfaces a
+  // control for it.
 
   // The dark-window advice leads: it is the one line that changes what to PUT
   // IN the pack, and the card's own news below it is about the list as it
   // stands.
   var darkAdvice = _darkLightHtml();
-  // The meals step rides BELOW the pack's own news and above the recovery
-  // control: it is adjacent advice, not a replacement for what this card
-  // already answered about the pack.
-  return darkAdvice + body + _mealsNudgeHtml(m) + undo;
+  // The meals step rides BELOW the pack's own news: it is adjacent advice, not a
+  // replacement for what this card already answered about the pack.
+  return darkAdvice + body + _mealsNudgeHtml(m);
 }
 
 function buildGearPackAdviceHtml(model) {
@@ -1768,15 +1759,6 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
     applyBtn.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       applyGearPackAdvice(model);
-      repaint();
-    });
-  }
-  var undoBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-undo]') : null;
-  if (undoBtn && undoBtn.addEventListener) {
-    undoBtn.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      // One-shot inside the owner: a second press cannot replay a stale map.
-      try { _restorePackPreApply(); } catch (_) {}
       repaint();
     });
   }
