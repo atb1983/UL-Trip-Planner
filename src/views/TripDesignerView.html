@@ -6075,6 +6075,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    /* The tiles all share the row's height, so the column has to be CENTRED in
+       whichever box it lands in — top-aligned content reads as a tile whose
+       label sits high whenever its own content is a line shorter (the Custom
+       tile, whose sub-label is hidden). */
+    justify-content: center;
     gap: 4px;
     /* Reset the legacy unscoped `_forms.css` `button { margin-top:
        25px }` leak — same as .td-int-opt / .td-qa-btn: without this
@@ -6159,10 +6164,28 @@
     }
   }
 
+  /* A FIXED BOX, not a font metric. An emoji glyph and an inline SVG at the same
+     font-size do not share an ink box — the emoji sits on the font's baseline,
+     the SVG is its own viewBox — so the name under them moved a pixel or two
+     between tiles (user report: "some of the activity text and intensity text
+     are a bit more displayed up or down"). The icon is now one measured square
+     and the label column aligns against that square, not against whatever each
+     glyph happened to draw. */
   .td-activity-opt .ai {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
     font-size: 20px;
     line-height: 1;
     flex-shrink: 0;
+  }
+
+  .td-activity-opt .ai > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   .td-activity-opt .an {
@@ -6193,6 +6216,12 @@
     margin-top: -2px;
     color: var(--td-text-tertiary, #64748b);
   }
+
+  /* `.al { display: inline-flex }` outranks the UA's `[hidden] { display: none }`,
+     so the Custom tile kept an EMPTY sub-label row: 4 px of gap under its name
+     and its whole column a line lower than its neighbours. An empty label is not
+     a label. */
+  .td-activity-opt .al[hidden] { display: none; }
 
   .td-activity-opt .al.low::before,
   .td-activity-opt .al.mod::before,
