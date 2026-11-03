@@ -9173,7 +9173,14 @@ async function runTests() {
       && /window\.GearSwapDialog\.shell/.test(mjsSrc)
       && /window\.GearSwapDialog\.css/.test(mjsSrc),
       'swap drawer consumed from the SHARED GearSwapDialog bridge (shell + css)');
-    t.assert(/data-gp-apply/.test(mjsSrc) && /data-gp-magic/.test(mjsSrc), 'picker has Replace + magic lightest buttons');
+    // User request: the "Auto-Pick Lightest" press is GONE — the lightest
+    // candidate is preselected when the drawer opens instead.
+    t.assert(/data-gp-apply/.test(mjsSrc), 'picker has the Replace press');
+    t.assert(!/data-gp-magic/.test(mjsSrc),
+      'no Auto-Pick Lightest button — the lightest candidate is picked automatically');
+    t.assert(mjsSrc.indexOf('_gpLightest(_gpVisibleList(item, filtered, wxCtx))') !== -1
+      && mjsSrc.indexOf('_gpUpdateSelected(slotEl, gpAutoPick, item._name') !== -1,
+      '…and the open path preselects it');
     t.assert(/gp-mobile-summary/.test(mjsSrc), 'mobile sticky summary CSS/bar exists');
     t.assert(/data-gp-focus-qa/.test(mjsSrc), 'group header add-icon focuses quick add');
     // Packed row treatment (user request): ONE strike across the WHOLE row
@@ -9666,6 +9673,13 @@ async function runTests() {
       'closet candidates offered by default (same category first)');
     t.assert(tbody.innerHTML.indexOf('gp-temp') !== -1 && tbody.innerHTML.indexOf('LIGHTEST') !== -1 && tbody.innerHTML.indexOf('&#129430;') === -1,
       'rows carry temp badges + lightest marker (🪶 as surrogate pair, not the legacy HTML entity)');
+    // The lightest candidate is preselected ON OPEN (user request: the
+    // Auto-Pick Lightest button is removed and applied automatically). Picking
+    // is not applying, so Replace still waits for its own press.
+    t.assert(overlay.querySelector('[data-gp-apply]').disabled === false,
+      'Replace is ready on open — a candidate is already picked');
+    t.assert(overlay.querySelector('[data-gp-sel-meta]').innerHTML.indexOf('280') !== -1,
+      'and the pick is the lightest candidate (Down jacket 280 g)');
     t.assert(tbody.innerHTML.indexOf('range_lt0') === -1 || tbody.innerHTML.indexOf('0\u20132\u00b0C') !== -1 || tbody.innerHTML.indexOf('0–2°C') !== -1,
       'rated items show a real band label in the Temp column');
 
@@ -9687,13 +9701,12 @@ async function runTests() {
     t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1,
       'search still narrows after the chip toggle (only the matching row remains)');
 
-    // Magic ✨ picks the lightest visible item → Replace enabled.
-    const magicTarget = { closest: function (sel) { return sel === '[data-gp-magic]' ? { getAttribute() { return null; } } : null; } };
-    card.fire('click', { target: magicTarget });
+    // The pick survives the chip toggle (it is not cleared by filtering): the
+    // selected card still states the lightest item, and Replace is still live.
+    t.assert(overlay.querySelector('[data-gp-sel-meta]').innerHTML.indexOf('280') !== -1,
+      'the preselected pick is still shown in the Selected card');
     t.assert(overlay.querySelector('[data-gp-apply]').disabled === false,
-      'magic enables Replace with the lightest item');
-    const selMeta = overlay.querySelector('[data-gp-sel-meta]').innerHTML;
-    t.assert(selMeta.indexOf('280') !== -1, 'lightest pick (Down jacket 280 g) shown in the Selected card');
+      'and Replace stays enabled with it');
   });
 
   await tester.group('Gear Picker: "Show already-packed" chip reveals packed items (IN PACK micro)', (t) => {
@@ -10708,7 +10721,8 @@ async function runTests() {
       'closet alternatives rendered as picker rows');
     t.assert(tbody.innerHTML.indexOf('saved') !== -1 || tbody.innerHTML.indexOf('heavier') !== -1,
       'weight delta labels rendered');
-    t.assert(applyBtn.disabled === true, 'Replace disabled before a pick');
+    t.assert(applyBtn.disabled === false,
+      'Replace is ready on open — the lightest candidate is already picked (no Auto-Pick press)');
 
     // Pick the Down jacket row, then Replace.
     const optTarget = {
@@ -19088,6 +19102,40 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a trade this checklist has already made states nothing');
     t.assert(none.indexOf('data-gpa-mode') === -1,
       'and offers no switch that would change nothing');
+  });
+
+  await tester.group('a plan-derived hydration row claims no closet record', (t) => {
+    // User request: on a Hydration & Nutrition row — which the meal planner
+    // computes and the closet knows nothing about — hide "Full Details" and
+    // "In your closet". Both described a gear item that does not exist.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
+      ],
+      storage: Object.assign({ 'td_gear_pack_strategy': 'recommended' }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const sliceRow = function (name) {
+      const at = html.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      const next = html.indexOf('data-gp-item="', at + 10);
+      return html.slice(html.lastIndexOf('<div class="gp-item', at), next === -1 ? html.length : next);
+    };
+    const m = html.match(/data-gp-item="(Water Carry [\d.]+L)"/);
+    const derivedName = m ? m[1] : '';
+    t.assert(derivedName !== '',
+      'precondition: the plan derives a water row (got ' + html.slice(0, 200) + ')');
+    const derived = sliceRow(derivedName);
+    t.assert(derived !== '' && derived.indexOf('data-gp-detail-full') === -1,
+      'its details do NOT offer Full Details (there is no gear item behind it)');
+    t.assert(derived !== '' && derived.indexOf('In your closet') === -1,
+      'and it never claims to be in the closet');
+    const owned = sliceRow('Tent');
+    t.assert(owned.indexOf('data-gp-detail-full') !== -1 && owned.indexOf('In your closet') !== -1,
+      'an owned row keeps both — the guard did not over-reach (got ' + owned.slice(0, 400) + ')');
   });
 
   return tester.report();

@@ -43,9 +43,16 @@
   // surface binds against.
   function shell(o) {
     o = o || {};
+    // DEFAULT SCOPE IS THE WHOLE CATEGORY (user request: "by default … same
+    // category should be enabled"). The subcategory chip starts OFF because the
+    // drawer already ranks the source's own subcategory first, so narrowing to
+    // it would hide the rest of the category the picker is there to offer. The
+    // pack resets these same two defaults on every open (see
+    // `_openSwapDrawer`) — stating them in the markup too means a surface that
+    // adopts this shell cannot open with a filter the picker did not apply.
     var chipsRow = o.chips !== false
       ? '<div class="gp-chips">' +
-          '<button type="button" class="gp-chip on" data-gp-chip-sub="">&#127919; Same Subcategory</button>' +
+          '<button type="button" class="gp-chip" data-gp-chip-sub="">&#127919; Same Subcategory</button>' +
           '<button type="button" class="gp-chip on" data-gp-chip-cat="">&#128230; Same Category</button>' +
           '<button type="button" class="gp-chip" data-gp-chip-packed="">&#128270; Show Already-Packed</button>' +
         '</div>'
@@ -91,7 +98,10 @@
               '<input type="text" class="gp-search-input" data-gp-search="" placeholder="Search gear closet by name, brand, or tag\u2026" autocomplete="off" aria-label="Search your gear closet" />' +
               '<button type="button" class="gp-clear" data-gp-clear="" hidden>&#10005; Clear</button>' +
             '</div>' +
-            '<button type="button" class="gp-magic" data-gp-magic="" title="Auto-select lightest item" aria-label="Auto-select lightest item">&#129686; Auto-Pick Lightest</button>' +
+            // NO "Auto-Pick Lightest" press (user request: "remove this button
+            // and apply it automatically"). The lightest visible candidate is
+            // preselected when the drawer opens — picking is not applying, so
+            // Replace stays the deliberate second press.
           '</div>' +
           chipsRow +
           '<div class="gp-list">' +
@@ -162,8 +172,6 @@
       '.gp-swap-overlay .gp-search-input:focus { border-color:#06b6d4; box-shadow:0 0 0 3px rgba(6,182,212,0.22); background:rgba(255,255,255,0.06); } ' +
       '.gp-swap-overlay .gp-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.08); border:none; color:var(--text-secondary,#cbd5e1); cursor:pointer; font-size:10px; font-weight:800; padding:4px 10px; border-radius:6px; font-family:inherit; } ' +
       '.gp-swap-overlay .gp-clear:hover { color:#fff; background:rgba(255,255,255,0.18); } ' +
-      '.gp-swap-overlay .gp-magic { height:42px; padding:0 16px; flex-shrink:0; border-radius:12px; font-size:11.5px; font-weight:850; cursor:pointer; border:1px solid rgba(245,158,11,0.45); background:rgba(245,158,11,0.14); color:#fbbf24; display:flex; align-items:center; gap:6px; transition:all 0.15s ease; font-family:inherit; } ' +
-      '.gp-swap-overlay .gp-magic:hover { background:rgba(245,158,11,0.26); border-color:#fbbf24; transform:translateY(-1px); box-shadow:0 0 16px rgba(245,158,11,0.3); } ' +
       '.gp-swap-overlay .gp-chips { display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; scrollbar-width:thin; padding-bottom:2px; } ' +
       '.gp-swap-overlay .gp-chips .gp-chip { flex:1 1 auto; white-space:nowrap; } ' +
       '.gp-swap-overlay .gp-chip { font-size:10.5px; font-weight:750; padding:6px 14px; border-radius:100px; cursor:pointer; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-family:inherit; transition:all 0.14s ease; } ' +

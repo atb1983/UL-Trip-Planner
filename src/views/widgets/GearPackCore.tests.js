@@ -4415,6 +4415,65 @@ async function runTests() {
       'the pair that saves the most keeps the slot (got ' + JSON.stringify(toLite) + ')');
   });
 
+  await tester.group('a swap keeps the checklist slot it replaces', (t) => {
+    // THE REPORT: "the replace item doesn't seem to work — I don't see it
+    // swapped out in my gear checklist when I pressed replace". The swap wrote
+    // the replacement's tick ONLY when the source row was packed, so replacing
+    // an added-but-unticked row deleted that row's checklist entry and wrote
+    // nothing in its place — and because the manual list is
+    // `_checklistPresentSet`, BOTH rows then vanished from it.
+    const storage = {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'UL Windbreaker': false, Tent: true }),
+    };
+    const { api } = buildCore({
+      storage,
+      lastApiResult: { totalList: [{ name: 'UL Windbreaker', category: 'Clothing', weight: 85 }] },
+    });
+    const res = api.gearPackChecklistMutation('swap', {
+      sourceName: 'UL Windbreaker', targetName: 'UL Softshell', category: 'Clothing', weight: 320,
+    });
+    const stored = JSON.parse(storage.td_gear_checklist);
+    t.assert(res.changed === true, 'the swap is a recorded change');
+    t.assert(stored['UL Softshell'] === false,
+      'the replacement takes the replaced row\'s slot, still unpacked (got ' + JSON.stringify(stored) + ')');
+    t.assert(!('UL Windbreaker' in stored),
+      'and the row it replaced is gone (got ' + JSON.stringify(stored) + ')');
+    t.assert(stored.Tent === true, 'a neighbour row keeps its own tick');
+
+    // A PACKED source still hands its tick to the replacement.
+    const storage2 = {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'UL Windbreaker': true }),
+    };
+    const { api: api2 } = buildCore({
+      storage: storage2,
+      lastApiResult: { totalList: [{ name: 'UL Windbreaker', category: 'Clothing', weight: 85 }] },
+    });
+    api2.gearPackChecklistMutation('swap', {
+      sourceName: 'UL Windbreaker', targetName: 'UL Softshell', category: 'Clothing', weight: 320,
+    });
+    const stored2 = JSON.parse(storage2.td_gear_checklist);
+    t.assert(stored2['UL Softshell'] === true && !('UL Windbreaker' in stored2),
+      'a packed row still swaps packed (got ' + JSON.stringify(stored2) + ')');
+
+    // Replacing a row with ITSELF must not delete the row it keeps.
+    const storage3 = {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'UL Windbreaker': false }),
+    };
+    const { api: api3 } = buildCore({
+      storage: storage3,
+      lastApiResult: { totalList: [{ name: 'UL Windbreaker', category: 'Clothing', weight: 85 }] },
+    });
+    api3.gearPackChecklistMutation('swap', {
+      sourceName: 'UL Windbreaker', targetName: 'UL Windbreaker', category: 'Clothing', weight: 85,
+    });
+    const stored3 = JSON.parse(storage3.td_gear_checklist);
+    t.assert(stored3['UL Windbreaker'] === false,
+      'a same-name replace never deletes the row it should keep (got ' + JSON.stringify(stored3) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }

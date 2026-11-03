@@ -7415,6 +7415,10 @@ function _scanTripTemps(dayArr, draft) {
       var target = opts.targetName || '';
       if (!target) return result;
       var sourceKey = _checklistKeyFor(state, source);
+      // PRESENCE, not the tick. `_checklistKeyFor` hands back the display name
+      // for an entry the map does not hold, so hasOwnProperty is the only
+      // honest test that the row was a slot on the checklist at all.
+      var sourceOnChecklist = !!source && Object.prototype.hasOwnProperty.call(state, sourceKey);
       var packedSource = state[sourceKey] === true || opts.wasPacked === true;
       var swapped = false;
       for (var si = 0; si < plan.length; si++) {
@@ -7434,8 +7438,19 @@ function _scanTripTemps(dayArr, draft) {
         result.changed = true;
       }
       var sourceMissing = !swapped;
-      if (packedSource) state[_checklistKeyFor(state, target)] = true;
-      delete state[sourceKey];
+      var targetKey = _checklistKeyFor(state, target);
+      if (packedSource) state[targetKey] = true;
+      // A REPLACEMENT KEEPS THE SLOT (user report: "the replace item doesn't
+      // seem to work — I don't see it swapped out in my gear checklist"). The
+      // tick used to be written ONLY when the source was packed, so replacing a
+      // row the user had added but not yet ticked deleted its checklist entry
+      // and wrote nothing in its place — and since the manual list is
+      // `_checklistPresentSet`, BOTH rows then vanished from it. A swap replaces
+      // a row, so the target inherits the source's presence at the same tick.
+      else if (sourceOnChecklist) state[targetKey] = false;
+      // Deleting the source is what makes this a swap — but never when it IS
+      // the target under another spelling, or it removes the row just written.
+      if (_normGearName(source) !== _normGearName(target)) delete state[sourceKey];
       var sourceWorn = worn[_checklistKeyFor(worn, source)] === true;
       if (sourceWorn) worn[target] = true;
       else if (sourceMissing && opts.wornLayer) worn[target] = true;
