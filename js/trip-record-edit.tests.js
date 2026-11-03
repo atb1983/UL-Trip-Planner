@@ -62,8 +62,16 @@ function finishedTrip() {
     quickNotes: [{ text: 'rained all morning' }],
     review: {
       gear: [
-        { name: 'Softshell', cat: 'Clothing', g: 480, worn: true, unused: false, ico: '🧥' },
-        { name: 'UL Down Jacket', cat: 'Sleep', g: 320, worn: false, unused: true, ico: '🧥' },
+        { name: 'Softshell', cat: 'Clothing', g: 480, worn: true, unused: false,      ico: '🧥',
+      // A reason is part of the row's shape too — '' when none was given, so
+      // every reader can test one value instead of three shapes.
+      reason: ''
+    },
+        { name: 'UL Down Jacket', cat: 'Sleep', g: 320, worn: false, unused: true,      ico: '🧥',
+      // A reason is part of the row's shape too — '' when none was given, so
+      // every reader can test one value instead of three shapes.
+      reason: ''
+    },
         { name: 'Camp Stove', cat: 'Cook & Hydration', g: 260, worn: false, unused: false },
         { name: 'Sleep Mask / Earplugs', cat: 'Essentials', g: 25, worn: false, unused: true }
       ],
@@ -92,7 +100,11 @@ group('gearRows / deadWeightKg: read the record, derive the weight', (t) => {
   const trip = finishedTrip();
   const rows = M.gearRows(trip);
   t.assertEq(rows.length, 4, 'every row is read');
-  t.assertEq(rows[0], { name: 'Softshell', cat: 'Clothing', g: 480, worn: true, unused: false, ico: '🧥' },
+  t.assertEq(rows[0], { name: 'Softshell', cat: 'Clothing', g: 480, worn: true, unused: false,      ico: '🧥',
+      // A reason is part of the row's shape too — '' when none was given, so
+      // every reader can test one value instead of three shapes.
+      reason: ''
+    },
     'a row keeps its name, category, weight, role, verdict and glyph');
   t.assertEq(rows[2].ico, '', 'a record without a glyph reads as an empty glyph, not a guess');
   // 320 + 25 = 345 g of what was carried and never used.
@@ -216,6 +228,48 @@ group('the caller can decide what to save', (t) => {
   t.assertEq(audited.editedAfterTripAt, 11, 'the newest edit is the stamp');
   t.assert(JSON.stringify(audited).indexOf('"quickNotes"') !== -1,
     'the rest of the entry travels with it (it is the whole record)');
+});
+
+// ── 6. Why an item came home unused ─────────────────────────────────────────
+// A reason is written on the ITEM's own row, never into the trip-wide note
+// list: the next reader has to know which item it describes. It is a note
+// about a verdict, not a verdict — the used/unused answer and the dead weight
+// derived from it must not move when one is added.
+group('setReason writes the answer on the ITEM row', (t) => {
+  const M = loadModule({});
+  const trip = finishedTrip();
+  const before = JSON.stringify(trip);
+  const next = M.setReason(trip, 'camp stove', 'Never got cold enough', 21);
+  t.assertEq(JSON.stringify(trip), before, 'the entry handed in is untouched');
+  const rowOf = (e) => e.review.gear.filter((r) => r.name === 'Camp Stove')[0] || {};
+  t.assertEq(rowOf(next).reason, 'Never got cold enough',
+    'the reason lands on the row it is about (matched case-insensitively)');
+  t.assertEq(next.editedAfterTripAt, 21, 'and the edit is stamped');
+  t.assertEq(M.gearRows(next).filter((r) => r.reason).length, 1,
+    'gearRows reports it for exactly the answered row');
+  t.assertEq(M.gearRows(next).filter((r) => r.reason)[0].reason,
+    'Never got cold enough', 'in one shape, so every reader tests one value');
+
+  const audited = M.setUnused(trip, 'Camp Stove', true, 5);
+  const explained = M.setReason(audited, 'Camp Stove', 'Too heavy for the ridge', 6);
+  t.assertEq(rowOf(explained).unused, true,
+    'adding a reason does not flip the used/unused answer');
+  t.assertEq(M.deadWeightKg(explained), M.deadWeightKg(audited),
+    'and the dead weight derived from the flags is unchanged');
+
+  const cleared = M.setReason(explained, 'Camp Stove', '   ', 7);
+  t.assert(!('reason' in rowOf(cleared)),
+    'an empty answer CLEARS the reason (a stored \'\' would read as answered)');
+  t.assertEq(cleared.editedAfterTripAt, 7, 'clearing is a stamped edit too');
+
+  t.assertEq(M.setReason(trip, 'Hovercraft', 'nope', 8), null,
+    'a name the trip never carried is refused (no invented row)');
+  t.assertEq(M.setReason({ id: 'no-pack' }, 'Camp Stove', 'why', 8), null,
+    'an entry with no pack is refused');
+  const longRow = M.gearRows(M.setReason(trip, 'Camp Stove', 'x'.repeat(600), 9))
+    .filter((r) => r.name === 'Camp Stove')[0] || {};
+  t.assertEq(String(longRow.reason || '').length, M.MAX_REASON_CHARS,
+    'the answer is bounded on write');
 });
 
 if (failures.length) {

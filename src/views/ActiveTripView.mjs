@@ -17673,6 +17673,20 @@ function atShowArchivedPackReview(entry, opts) {
       rows += '<li class="at-dw-audit-row is-neutral" data-pack-role="' + (it.worn ? 'worn' : 'carry') + '">' +
         '<span class="at-dw-audit-ico" aria-hidden="true">' + atFinishEsc(rowIco) + '</span>' +
         '<span class="at-dw-audit-name">' + atFinishEsc(it.name) + '</span>' +
+        // WHY IT CAME HOME UNUSED (user request: "it would be great if the user
+        // has the option of adding the reason of not using it"). The answer
+        // belongs to THIS item, so it is written on this item's row — the icon
+        // opens a two-line box right under it. Only an unused row asks: a used
+        // item has nothing to explain.
+        (editable && it.unused
+          ? '<button type="button" class="at-dw-audit-reason-btn"' +
+              ' data-at-pack-reason="' + atFinishEsc(it.name) + '"' +
+              ' aria-expanded="false"' +
+              ' aria-label="' + atFinishEsc(_atT('wrapHub.gear.reasonCtaAria', 'Add the reason this item was not used')) + '"' +
+              ' title="' + atFinishEsc(_atT('wrapHub.gear.reasonCtaAria', 'Add the reason this item was not used')) + '">' +
+              '\uD83D\uDCDD' +
+            '</button>'
+          : '') +
         '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(atDwWeightLabel(rowG / 1000)) + '</span>' +
         // The ROLE is its own fact and its own tag: a worn jacket can still be
         // "used" or "never used", and those answer different questions (was it
@@ -17702,6 +17716,32 @@ function atShowArchivedPackReview(entry, opts) {
           : (it.unused
             ? '<span class="at-dw-audit-tag is-bad">\u2696\uFE0F ' + _atT('wrapHub.gear.packUnused', 'Unused') + '</span>'
             : '<span class="at-dw-audit-tag is-ok">\u2713 ' + _atT('wrapHub.gear.packUsed', 'Used') + '</span>')) +
+        // The answer already given is shown as its own full-width line, so the
+        // fact and the note read together instead of the note hiding behind
+        // another tap.
+        (it.reason
+          ? '<span class="at-dw-audit-reason">\uD83D\uDCDD ' + atFinishEsc(it.reason) + '</span>'
+          : '') +
+        // …and the box that writes it. It ships collapsed and closed is the
+        // default: the audit opens as a list of verdicts, not a form.
+        (editable && it.unused
+          ? '<form class="at-dw-audit-reasonbox" data-at-pack-reasonbox hidden' +
+              ' data-at-pack-name="' + atFinishEsc(it.name) + '">' +
+              '<textarea class="at-dw-audit-reasoninput" data-at-pack-reasoninput rows="2"' +
+                ' maxlength="280"' +
+                ' aria-label="' + atFinishEsc(_atT('wrapHub.gear.reasonCtaAria', 'Add the reason this item was not used')) + '"' +
+                ' placeholder="' + atFinishEsc(_atT('wrapHub.gear.reasonPlaceholder', 'e.g. never got cold enough to need it')) + '">' +
+                atFinishEsc(it.reason || '') + '</textarea>' +
+              '<div class="at-dw-audit-reasonacts">' +
+                '<button type="button" class="at-dw-audit-reasoncancel" data-at-pack-reasoncancel>' +
+                  atFinishEsc(_atT('wrapHub.gear.reasonCancel', 'Cancel')) +
+                '</button>' +
+                '<button type="submit" class="at-dw-audit-reasonsave">' +
+                  atFinishEsc(_atT('wrapHub.gear.reasonSave', 'Save reason')) +
+                '</button>' +
+              '</div>' +
+            '</form>'
+          : '') +
         '</li>';
     }
   }
@@ -17764,6 +17804,74 @@ function atShowArchivedPackReview(entry, opts) {
         if (typeof options.onSaved === 'function') { try { options.onSaved(next); } catch (_) {} }
       });
     })(toggles[ti]);
+  }
+
+  // THE REASON BOXES. One disclosure per unused item: the icon opens the box
+  // under that row and closes it again, and the box's own submit is the only
+  // thing that writes. Saves go through the same door as a verdict flip
+  // (`M.setReason` → atUpdateArchivedTrip → re-render on the edited entry), so
+  // the stamp, the totals and the rows can never disagree.
+  var reasonBtns = overlay.querySelectorAll('[data-at-pack-reason]');
+  for (var ri = 0; ri < reasonBtns.length; ri++) {
+    (function (btn) {
+      btn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var rowEl = btn.closest ? btn.closest('.at-dw-audit-row') : null;
+        var boxEl = (rowEl && rowEl.querySelector) ? rowEl.querySelector('[data-at-pack-reasonbox]') : null;
+        if (!boxEl) return;
+        var open = boxEl.hasAttribute('hidden');
+        if (open) boxEl.removeAttribute('hidden');
+        else boxEl.setAttribute('hidden', '');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          var ta0 = boxEl.querySelector ? boxEl.querySelector('[data-at-pack-reasoninput]') : null;
+          if (ta0 && typeof ta0.focus === 'function') { try { ta0.focus(); } catch (_) {} }
+        }
+      });
+    })(reasonBtns[ri]);
+  }
+  var reasonForms = overlay.querySelectorAll('[data-at-pack-reasonbox]');
+  for (var rf = 0; rf < reasonForms.length; rf++) {
+    (function (formEl, btnEl) {
+      var reasonName = formEl.getAttribute('data-at-pack-name') || '';
+      var cancelEl = formEl.querySelector ? formEl.querySelector('[data-at-pack-reasoncancel]') : null;
+      if (cancelEl) {
+        cancelEl.addEventListener('click', function (ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          formEl.setAttribute('hidden', '');
+          if (btnEl) btnEl.setAttribute('aria-expanded', 'false');
+        });
+      }
+      formEl.addEventListener('submit', function (ev) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        var taEl = formEl.querySelector ? formEl.querySelector('[data-at-pack-reasoninput]') : null;
+        var nextR = null;
+        try { nextR = M.setReason(rec, reasonName, taEl ? taEl.value : ''); } catch (_) { nextR = null; }
+        var wroteR = nextR ? atUpdateArchivedTrip(nextR, rec) : 0;
+        if (!nextR || !wroteR) {
+          // Never leave a box looking saved: a cleared field and a failed write
+          // look identical otherwise.
+          try {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('\u26A0\uFE0F ' + _atT('wrapHub.record.auditFailedTitle', 'Could not save'),
+                _atT('wrapHub.record.auditFailed', 'This trip’s record was not found — nothing was changed.'));
+            }
+          } catch (_) {}
+          return;
+        }
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('\uD83D\uDCDD ' + _atT('wrapHub.gear.reasonSaved', 'Reason saved \u2713'),
+              _atT('wrapHub.gear.reasonHint', 'Saved with the trip and counted as an edit after the trip.'));
+          }
+        } catch (_) {}
+        try {
+          if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-archived-pack');
+        } catch (_) { /* already gone */ }
+        atShowArchivedPackReview(nextR, { editable: true, onSaved: options.onSaved });
+        if (typeof options.onSaved === 'function') { try { options.onSaved(nextR); } catch (_) {} }
+      });
+    })(reasonForms[rf], reasonBtns[rf] || null);
   }
   return true;
 }
