@@ -371,6 +371,38 @@ async function runTests() {
       'an explicit weight is still honoured, not replaced by the typical one');
   });
 
+  // ── One shape for a stored sub ─────────────────────────────────────────
+  // User report: "it added it with the wrong subcategory … it does it with any
+  // element" — the pack-advice starter press handed the mutation the BARE sub
+  // ('Shell'), which no caption reader can use (they all split a
+  // 'Category>Sub' pair), so "UL Windbreaker" was filed as Accessory · Detail.
+  // The dark-window lamp press passed the PAIR, which the ghost path then
+  // prefixed a second time. One entry point, one shape.
+  await tester.group('an added row stores its sub as a Category>Sub pair', (t) => {
+    const bare = buildCore({ storage: {}, lastApiResult: null });
+    const res = bare.api.gearPackChecklistMutation('add', {
+      name: 'UL Windbreaker', category: 'Clothing', sub: 'Shell', weight: 85,
+    });
+    const row = (res.planItems || []).filter(function (r) { return (r.name || r.item) === 'UL Windbreaker'; })[0] || null;
+    t.assert(!!row && row.subcategory === 'Clothing>Shell',
+      'a bare sub is stored as the taxonomy pair, so the row can caption itself (got '
+        + JSON.stringify(row && row.subcategory) + ')');
+
+    const pair = buildCore({ storage: {}, lastApiResult: null });
+    const res2 = pair.api.gearPackChecklistMutation('add', {
+      name: 'Headlamp', category: 'Essentials', sub: 'Essentials>Headlamp', weight: 60,
+      ghost: true, missing: true, inCloset: false,
+    });
+    const g = res2.ghosts.Headlamp || null;
+    t.assert(!!g && g.sub === 'Headlamp',
+      'the ghost keeps the BARE token the summary buckets by (got '
+        + JSON.stringify(g) + ')');
+    const row2 = (res2.planItems || []).filter(function (r) { return (r.name || r.item) === 'Headlamp'; })[0] || null;
+    t.assert(!!row2 && row2.subcategory === 'Essentials>Headlamp',
+      'and a sub that already carries its category is not prefixed again on the plan entry (got '
+        + JSON.stringify(row2 && row2.subcategory) + ')');
+  });
+
   // ── Who wrote a checklist row ──────────────────────────────────────────
   // The gear checklist states a plan's rows as read-only (their amount is the
   // planner's), but an UNPACKED plan row has no ghost entry, so before this key

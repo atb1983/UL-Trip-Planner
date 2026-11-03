@@ -683,9 +683,51 @@
    *  (`_ghostSubOwnedBy`, used by `_mergeGhostRows`). */
   function _ghostSub(opts) {
     var o = opts || {};
-    if (o.sub) return String(o.sub);
+    // The ghost keeps the BARE token: the plan entry and the ghost `sub` are two
+    // shapes by contract (the row's `subcategory` is the `Category>Sub` pair the
+    // caption readers split, the ghost's `sub` is the token the summary buckets
+    // by — see `_ghostSubOwnedBy`), so the composition belongs to the entry that
+    // stores a pair, not here.
+    if (o.sub) return _subBare(o.sub);
     var layerCls = o.layer || (o.item && o.item._layer && o.item._layer.cls) || '';
     return LAYER_CLS_SUB[layerCls] || '';
+  }
+
+  /** The BARE subcategory of a stored token: the tail of `Category>Sub`.
+   *
+   *  Storage writes PAIRS (`'Clothing>Shell'`) because every reader splits on
+   *  `>` (`_subCaption`) and the closet stores them that way; callers however
+   *  speak in the taxonomy's own vocabulary (`tx.subs(cat)` answers bare
+   *  tokens). This is the one place the two are reconciled, so no caller has to
+   *  know which shape the other uses. */
+  function _subBare(sub) {
+    var raw = Array.isArray(sub) ? sub.join(';') : String(sub == null ? '' : sub);
+    var segments = raw.split(';');
+    for (var i = 0; i < segments.length; i++) {
+      var seg = String(segments[i]).trim();
+      if (!seg) continue;
+      var bits = seg.split('>');
+      var tail = String(bits[bits.length - 1]).trim();
+      if (tail) return tail;
+    }
+    return '';
+  }
+
+  /** The STORED shape of a sub: `Category>Sub`, never a bare token.
+   *
+   *  Two writers disagreed about this and both were wrong in their own way: the
+   *  pack-advice starter press passed the BARE sub (`'Shell'`), which no reader
+   *  can caption (they all require a `>`), so every row it added was filed by a
+   *  name-derived layer — "UL Windbreaker", a Clothing › Shell item, captioned
+   *  Accessory · Detail (user report: "it added it with the wrong subcategory …
+   *  it does it with any element"); the dark-window lamp press passed the PAIR
+   *  (`'Essentials>Headlamp'`), which the ghost path then prefixed AGAIN. One
+   *  entry point, one shape, applied where the write receives it. */
+  function _subFull(cat, sub) {
+    var bare = _subBare(sub);
+    if (!bare) return '';
+    var key = cat ? _catKey(cat) : '';
+    return key ? key + '>' + bare : bare;
   }
 
   /** Is `sub` a subcategory the CATEGORY actually declares?
@@ -709,7 +751,9 @@
   function _ghostSubOwnedBy(cat, sub) {
     var tx = _tax();
     if (!tx || typeof tx.subs !== 'function') return !!sub;
-    var want = String(sub || '').trim().toLowerCase();
+    // The BARE token is what the taxonomy declares, so a `Category>Sub` pair is
+    // compared by its tail — the shape `_subFull` now stores everywhere.
+    var want = _subBare(sub).toLowerCase();
     if (!want) return false;
     var list = [];
     try { list = tx.subs(cat) || []; } catch (_) { return true; }
@@ -7061,6 +7105,15 @@ function _scanTripTemps(dayArr, draft) {
 
     if (action === 'add') {
       if (!name) return result;
+      // The caller's sub is reduced to the taxonomy's BARE token here, and the
+      // `Category>Sub` pair is composed only where a stored FILING is written —
+      // see `_subFull`. Two callers disagreed about the shape and both were
+      // wrong: the starter press passed the bare token (stored as-is, which no
+      // caption reader can read, so "UL Windbreaker" — Clothing › Shell — was
+      // captioned Accessory · Detail: user report "it added it with the wrong
+      // subcategory … it does it with any element") and the lamp press passed
+      // the pair (which the ghost path then prefixed again).
+      if (opts.sub) opts = Object.assign({}, opts, { sub: _subBare(opts.sub) });
       // Authorship, recorded BEFORE the ghost branch below can decline to store
       // one: an unpacked plan row has no ghost, and this is the only durable
       // record that the plan — not the user — put it on the checklist.
@@ -7103,7 +7156,7 @@ function _scanTripTemps(dayArr, draft) {
           if (!opts.unpacked && ax.packed !== true) {
             ax.packed = true;
             ax.weight = Number(opts.weight) || ax.weight;
-            if (opts.sub) ax.subcategory = opts.sub;
+            if (opts.sub) ax.subcategory = _subFull(opts.category, opts.sub);
           }
           // An UNPACKED row can still have a caller-owned weight: a meal's row
           // is grams × servings, and the servings live in the meal plan, not in
@@ -7114,7 +7167,7 @@ function _scanTripTemps(dayArr, draft) {
             var synced = Number(opts.weight);
             if (synced > 0 && Number(ax.weight) !== synced) {
               ax.weight = synced;
-              if (opts.sub) ax.subcategory = opts.sub;
+              if (opts.sub) ax.subcategory = _subFull(opts.category, opts.sub);
               result.changed = true;
             }
           }
@@ -7125,12 +7178,16 @@ function _scanTripTemps(dayArr, draft) {
       if (!found) {
         var addEntry = {
           name: name, item: name, category: opts.category || 'Essentials',
-          subcategory: opts.sub || '', weight: _ghostWeight({ wt: opts.weight, sub: opts.sub }, name),
+          // THE PAIR, never the bare token: every caption reader splits on '>',
+          // and a row filed with 'Shell' alone renders its name-derived layer
+          // label instead of its own subcategory.
+          subcategory: opts.sub ? _subFull(opts.category, opts.sub) : '',
+          weight: _ghostWeight({ wt: opts.weight, sub: opts.sub }, name),
           packed: !opts.unpacked
         };
         if (opts.ghost) {
           addEntry._ghost = true;
-          addEntry.subcategory = opts.sub ? (opts.category || 'Essentials') + '>' + opts.sub : undefined;
+          addEntry.subcategory = opts.sub ? _subFull(opts.category, opts.sub) : undefined;
           _insertAtCategoryStart(plan, addEntry, opts.category);
         } else {
           _insertAtCategorySub(plan, addEntry, opts.category, opts.sub);
