@@ -919,8 +919,14 @@ async function runTests() {
     sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true });
     t.assert(slot._innerHTML.indexOf('Sierra High Route') === -1,
       'no hardcoded place name leaks into the summary hero');
-    t.assert(slot._innerHTML.indexOf('Trip Journal') !== -1,
+    // The fallback is still GENERIC, and it is now the short one: the hero shows
+    // the trip's own name when the record has one (user request: a finished trip
+    // read "Trip Journal" instead of the trip), so the nameless case must not
+    // borrow the journal tool's title.
+    t.assert(slot._innerHTML.indexOf('<h4>Trip</h4>') !== -1,
       'the honest generic title stands in for the missing name');
+    t.assert(slot._innerHTML.indexOf('Read-Only Summary') === -1,
+      'the kicker no longer claims a read-only surface the card made editable');
   });
 
   await tester.group('mountJournalFull: mode === edit renders editable form with save & cancel', (t) => {
