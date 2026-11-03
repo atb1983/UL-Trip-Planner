@@ -3583,7 +3583,25 @@ function _scanTripTemps(dayArr, draft) {
           var rn = rows[p] && (rows[p].name || rows[p]._name || rows[p].item) || '';
           if (rn && _normGearName(rn) === norm) { already = true; break; }
         }
-        if (!already) rows.push({ name: ownedByNorm[norm] || names[j], _name: names[j], category: '' });
+        if (!already) {
+          // A packed row the plan does not list is still a REAL item: the closet
+          // knows its category, sub and weight, and the swap scan needs all
+          // three to decide what does the same job. Omitting them left the row
+          // classifiable only by its name, which is how a footwear row ended up
+          // in the generic `accessory` bucket.
+          var _ownedMatch = null;
+          for (var _om = 0; _om < owned.length; _om++) {
+            var _omName = owned[_om] && (owned[_om].name || owned[_om].item);
+            if (_omName && _normGearName(_omName) === norm) { _ownedMatch = owned[_om]; break; }
+          }
+          rows.push({
+            name: (_ownedMatch && (_ownedMatch.name || _ownedMatch.item)) || names[j],
+            _name: names[j],
+            category: (_ownedMatch && (_ownedMatch.category || _ownedMatch.categoryType)) || '',
+            subcategory: (_ownedMatch && (_ownedMatch.subcategory || _ownedMatch.subCategory || _ownedMatch.layer)) || '',
+            weight: _ownedMatch ? _ownedMatch.weight : undefined,
+          });
+        }
       }
       var exclude = _packedKeySet(packed);
       for (var x = 0; x < names.length; x++) exclude[names[x]] = true;
@@ -3600,6 +3618,32 @@ function _scanTripTemps(dayArr, draft) {
         if (!(wt > 0)) continue;
         var alt = _bestAltForLayer(owned, cls, exclude);
         if (!alt || !(Number(alt.wt) > 0)) continue;
+        // SAME JOB, OR IT IS NOT A SWAP (user report: the card offered "UL Trail
+        // Runners → Cycling Beanie" — footwear for a hat). `_satisfiesLayer`
+        // answers "could this cover that requirement at all", which is the right
+        // question for a MISSING-slot hint and the wrong one here: its generic
+        // `accessory` fallback lets any unclassified item satisfy any
+        // unclassified row. A swap keeps the ROLE, so the alternative must
+        // resolve to the same layer class, the same canonical category, and the
+        // same sub-caption when both carry one.
+        var altRow = null;
+        for (var ao = 0; ao < owned.length; ao++) {
+          var aoName = owned[ao] && (owned[ao].name || owned[ao].item);
+          if (aoName && _normGearName(aoName) === _normGearName(alt.name)) { altRow = owned[ao]; break; }
+        }
+        if (!altRow) continue;
+        var altLayer = null;
+        try { altLayer = _layer(altRow); } catch (_) { altLayer = null; }
+        if (!altLayer || altLayer.cls !== cls) continue;
+        var rowCat = _catKey(row._displayCategory || row.category || '');
+        var altCat = _catKey(altRow.category || altRow._displayCategory || altRow.categoryType || '');
+        if (String(rowCat) !== String(altCat)) continue;
+        var rowSubKey = _normGearName(_subCaption(row) || '');
+        var altSubKey = _normGearName(_subCaption(altRow) || '');
+        if (rowSubKey && altSubKey && rowSubKey !== altSubKey) continue;
+        // Nothing in common justifies the pair: both sitting in the same
+        // "Other" fallback is not a shared job.
+        if (!rowSubKey && !altSubKey && (!rowCat || String(rowCat) === 'Other')) continue;
         var save = wt - Number(alt.wt);
         if (save < minSave) continue;
         out.push({

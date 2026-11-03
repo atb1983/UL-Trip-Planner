@@ -7458,8 +7458,17 @@ function _gpRunPackAll(names, opts) {
       // One row = the heavier item, the arrow, the lighter one, the saving and
       // the press. Weight cells are tabular so the column reads as a column, and
       // the press is a 44px target like every other control in the card.
-      '.gpa-row--swap { display:flex; align-items:center; gap:6px; flex-wrap:wrap; } ' +
-      '.gpa-row--swap .gpa-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      // TWO LINES PER SWAP (user request: "try to make the rows more condensed").
+      // Line 1: the row and what it saves. Line 2: the candidate and the
+      // before → after weights as ONE tabular cell. The press spans both lines
+      // and keeps its 44px target, so condensing never shrinks the touch area.
+      '.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"name save cta" "to wt cta"; align-items:center; column-gap:6px; padding:2px 0; font-size:11px; } ' +
+      '.gpa-row--swap .gpa-name { grid-area:name; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gpa-row--swap .gpa-to { grid-area:to; } ' +
+      '.gpa-row--swap .gpa-save { grid-area:save; justify-self:end; } ' +
+      '.gpa-row--swap .gpa-wt-pair { grid-area:wt; justify-self:end; display:inline-flex; align-items:baseline; gap:3px; font-size:10px; color:var(--text-tertiary,#94a3b8); font-variant-numeric:tabular-nums; } ' +
+      '.gpa-row--swap .gpa-wt-pair .gpa-wt { margin-left:0; } ' +
+      '.gpa-row--swap .gpa-btn { grid-area:cta; align-self:center; } ' +
       '.gpa-wt--before { opacity:0.55; text-decoration:line-through; font-variant-numeric:tabular-nums; } ' +
       '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; } ' +
       '.gpa-btn--mini { min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +

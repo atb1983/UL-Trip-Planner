@@ -596,11 +596,17 @@ function _swapsHtml(m) {
     var save = Number(s.savesG) || 0;
     total += save;
     var aria = _t('widget.gearPack.advice.swapAria', 'Swap {from} for {to}', { from: s.name, to: s.to });
+    // Two lines, not six cells (user request: "try to make the rows more
+    // condensed"). The two weights share ONE cell as a before → after pair, so
+    // the row reads `name · saving / → candidate · 230 → 35 g` and the press sits
+    // beside both lines instead of pushing a third onto narrow cards.
     rows += '<li class="gpa-row gpa-row--swap">'
       + '<span class="gpa-name">' + _esc(s.name) + '</span>'
-      + (Number(s.wt) > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(s.wt)) + '</span>' : '')
       + '<span class="gpa-to">\u2192 ' + _esc(s.to) + '</span>'
+      + '<span class="gpa-wt-pair">'
+      + (Number(s.wt) > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(s.wt)) + '</span>' : '')
       + (Number(s.toWt) > 0 ? '<span class="gpa-wt">' + _esc(_fmtWt(s.toWt)) + '</span>' : '')
+      + '</span>'
       + (save > 0 ? '<span class="gpa-save">\u2212' + _esc(_fmtWt(save)) + '</span>' : '')
       + '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini" data-gpa-swap="' + i
       + '" title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '">'
