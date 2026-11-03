@@ -998,7 +998,14 @@ var JF_CARE_CSS = ''
   + '.jfd-care-reset:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.jfd-care-item{margin:0 0 14px}'
   + '.jfd-care-item:last-child{margin-bottom:0}'
-  + '.jfd-care-head{display:flex;align-items:center;gap:6px;font:800 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}'
+  // The head is the DISCLOSURE (user request: "by default this should be
+  // collapsed … the user can click and expand it so it can see all the steps").
+  // A real <button>, so Enter/Space and the focus ring are native, and a 44px
+  // target because it is the only thing to hit on a phone.
+  + '.jfd-care-head{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin:0;padding:6px 0;border:0;background:none;font:800 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);text-align:left;cursor:pointer}'
+  + '.jfd-care-head:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:8px}'
+  + '.jfd-care-chev{flex:0 0 auto;font-size:10px;line-height:1;color:var(--text-tertiary,#64748b)}'
+  + '.jfd-care-body[hidden]{display:none}'
   + '.jfd-care-pct{margin-left:auto;font:800 10px/1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'
   + '.jfd-care-why{margin:4px 0 6px;font-size:11px;line-height:1.45;color:var(--text-tertiary,#94a3b8);font-style:italic}'
   + '.jfd-care-steps{margin:0 0 0 16px;padding:0;display:flex;flex-direction:column;gap:5px}'
@@ -1057,6 +1064,12 @@ function _jfCarePlanFor(trip, mp) {
   } catch (_) { return []; }
 }
 
+// Which care items the user has OPENED. Kept on the module rather than the DOM:
+// ticking a step remounts this tab, and a disclosure that slammed shut on every
+// tick would be a worse surface than the flat list it replaced. Every item starts
+// CLOSED (user request: "by default this should be collapsed").
+var _jfCareOpen = Object.create(null);
+
 function _jfBuildCareTab(trip, mp) {
   var items = _jfCarePlanFor(trip, mp);
   var tripKey = gcCareTripKey(trip || mp || {});
@@ -1100,13 +1113,23 @@ function _jfBuildCareTab(trip, mp) {
         '<span class="jfd-care-txt">' + _esc(_jfT(steps[s].key, steps[s].text)) + '</span>' +
       '</button></li>';
     }
+    var itemId = String(it.id == null ? ('item' + i) : it.id);
+    var bodyId = 'jfd-care-body-' + itemId.replace(/[^A-Za-z0-9_-]/g, '');
+    var open = _jfCareOpen[itemId] === true;
     html += '<section class="jfd-care-item">' +
-      '<div class="jfd-care-head"><span aria-hidden="true">' + _esc(it.icon || '') + '</span>' +
+      '<button type="button" class="jfd-care-head"' +
+        ' data-jfc-care-toggle="' + _esc(itemId) + '"' +
+        ' aria-expanded="' + (open ? 'true' : 'false') + '"' +
+        ' aria-controls="' + bodyId + '">' +
+        '<span aria-hidden="true">' + _esc(it.icon || '') + '</span>' +
         '<span>' + _esc(_jfT(it.titleKey, it.title)) + '</span>' +
         (steps.length ? '<span class="jfd-care-pct">' + itemProg.done + ' / ' + itemProg.total + '</span>' : '') +
+        '<span class="jfd-care-chev" aria-hidden="true">' + (open ? '\u25BE' : '\u25B8') + '</span>' +
+      '</button>' +
+      '<div class="jfd-care-body" id="' + bodyId + '"' + (open ? '' : ' hidden') + '>' +
+        '<p class="jfd-care-why">' + _esc(_jfT(it.whyKey, it.why)) + '</p>' +
+        (lis ? '<ol class="jfd-care-steps">' + lis + '</ol>' : '') +
       '</div>' +
-      '<p class="jfd-care-why">' + _esc(_jfT(it.whyKey, it.why)) + '</p>' +
-      (lis ? '<ol class="jfd-care-steps">' + lis + '</ol>' : '') +
     '</section>';
   }
   return html + '</div>';
@@ -3201,6 +3224,25 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         if (!t || typeof t.closest !== 'function') return;
         var host = t.closest('[data-jfc-care]');
         if (!host) return;
+        // Open/close a care item. Done IN PLACE (no remount): the disclosure is
+        // pure presentation, and the open set is remembered so a tick's repaint
+        // keeps the item open.
+        var toggle = t.closest('[data-jfc-care-toggle]');
+        if (toggle) {
+          var tId = toggle.getAttribute('data-jfc-care-toggle') || '';
+          var nowOpen = toggle.getAttribute('aria-expanded') !== 'true';
+          if (tId) _jfCareOpen[tId] = nowOpen;
+          toggle.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+          var sec = toggle.parentNode;
+          var cbody = sec && sec.querySelector ? sec.querySelector('.jfd-care-body') : null;
+          if (cbody) {
+            if (nowOpen) cbody.removeAttribute('hidden');
+            else cbody.setAttribute('hidden', '');
+          }
+          var chev = toggle.querySelector ? toggle.querySelector('.jfd-care-chev') : null;
+          if (chev) chev.textContent = nowOpen ? '\u25BE' : '\u25B8';
+          return;
+        }
         var reset = t.closest('[data-jfc-care-reset]');
         var step = reset ? null : t.closest('[data-jfc-care-step]');
         if (!reset && !step) return;

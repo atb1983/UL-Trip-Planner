@@ -61,24 +61,26 @@
 // changes sw.js's bytes — it imports this constant — so the corrected policy is
 // picked up. RULE: any edit to the tile/connect hosts that the worker fetches
 // needs a bump here.
-var CACHE_VERSION = '2026-11-01a';    // bump: shell/static answered from the PREVIOUS build
-// (user report: "I'm not seeing a few of your changes … did you rebuild prod?").
-// Static requests are stale-while-revalidate, so the first load after a deploy
-// is served from the OLD cache and revalidated in the background — a returning
-// client sees the previous build until a second reload, and a `.mjs` widget
-// file (public/js/widgets/*.mjs matches STATIC_EXT_RE) keeps the old code long
-// enough to read as a dead button. Activate sweeps every `td-` cache that does
-// not end with this string, so one bump publishes the whole shell at once.
+var CACHE_VERSION = '2026-11-03a';    // bump: a mixed module graph, not a code defect
+// (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
+// provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
+// source and in the built mirror — but a `.mjs` widget file matches
+// STATIC_EXT_RE, so static is stale-while-revalidate: the worker answered the
+// PREVIOUS build's GearPackCore.mjs from cache while GearAdviceWidget.mjs (the
+// new importer) came fresh, and an ESM graph that pairs old module with new
+// importer is a hard LinkError, not a stale pixel. Activate sweeps every `td-`
+// cache that does not end with this string, so one bump publishes the whole
+// shell at once and the graph is whole again.
+// Also true of the previous bump: shell/static answered from the PREVIOUS build
+// ("I'm not seeing a few of your changes … did you rebuild prod?").
 // COST: `td-tiles-…` carries the same suffix, so downloaded offline map areas
 // are purged with it. That is the trade this knob makes, and it is why the
 // version is bumped per release rather than per edit.
-// bump: the worker reinstalls under the corrected
-                                      // tile policy (see above). Prior: '2026-10-23f', the
-                                      // picks card as ONE card of meals + carried consumables
-                                      // ('e' its two-section form, 'd' the panel rewrite and the
-                                      // closet-cache refresh). Before that: the Packed Items card
-                                      // removal, the tile response rebuild, and the stale gear
-                                      // exporter.
+// Prior: '2026-11-01a' (the worker reinstalls under the corrected tile policy);
+// before that '2026-10-23f', the picks card as ONE card of meals + carried
+// consumables ('e' its two-section form, 'd' the panel rewrite and the
+// closet-cache refresh). Earlier: the Packed Items card removal, the tile
+// response rebuild, and the stale gear exporter.
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
 
 // Tile hosts (the base layers declared in src/utils/Config.mjs MAP_CONFIG.tiles

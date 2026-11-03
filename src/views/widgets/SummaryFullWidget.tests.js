@@ -775,10 +775,15 @@ async function runTests() {
     let html = slot._innerHTML;
     t.assert(html.indexOf('src="javascript:') === -1 && html.indexOf('sf-hero-banner') === -1,
       'javascript: cover URL never renders as a banner img');
-    // Stats-only draft with nothing header-worthy: the name still renders
-    // (it is the anchor), but no fabricated chips appear.
+    // The trip's own IDENTITY is header-worthy (user report: a stats-only
+    // header "showed only this … a bit dull"), so the activity renders as a
+    // chip. What must NOT appear is a chip for a fact the draft does not hold —
+    // the old lone 🌤️ emoji asserted weather the payload never had.
     t.assert(html.indexOf('Bad Photo Trip') !== -1, 'name renders');
-    t.assert(html.indexOf('sf-hero-chip') === -1, 'no fabricated header chips when data is absent');
+    t.assert(html.indexOf('sf-hero-chip') !== -1 && html.indexOf('🥾') !== -1,
+      'the trip activity renders as a header chip');
+    t.assert(html.indexOf('🌤️') === -1 && html.indexOf('🧭') === -1 && html.indexOf('⛺') === -1,
+      'no fabricated weather/route/pitch chips when the draft holds none');
   });
 
   // The Gear Performance card is the post-trip audit of the SAME used-state
