@@ -262,6 +262,28 @@
 .stats-badge-status.earned { background: rgba(16,185,129,0.15); color: var(--success, #10b981); border: 1px solid rgba(16,185,129,0.30); }
 .stats-badge-status.locked { background: rgba(255,255,255,0.04); color: var(--text-tertiary, #64748b); border: 1px solid rgba(255,255,255,0.06); }
 .stats-badge-status--no-margin { margin: 0; }
+/* Distance to a locked badge's threshold. Only badges whose row publishes a
+   numeric target (trips/km) render this; event badges show no progress rather
+   than a guessed one. */
+.stats-badge-progress {
+  display: flex; flex-direction: column; gap: 4px; margin-top: 7px; text-align: left;
+}
+.stats-badge-progress-lbl {
+  font-size: 9px; font-weight: 800; letter-spacing: 0.3px;
+  color: var(--text-tertiary, #64748b); font-variant-numeric: tabular-nums;
+}
+.stats-badge-progress-track {
+  display: block; height: 3px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08); overflow: hidden;
+}
+.stats-badge-progress-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--warning, #f59e0b), var(--accent, #06b6d4));
+  transition: width .5s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stats-badge-progress-fill { transition: none; }
+}
 
 /* ── Trip log table ─────────────────────────────────────────────── */
 .stats-table { width: 100%; border-collapse: collapse; }
@@ -348,10 +370,13 @@
 }
 
 /* ── Condensed view ─────────────────────────────────────────────── */
-.stats-condensed-hero { padding: 16px 16px 6px; display: flex; flex-direction: column; gap: 10px; }
+/* Hero rows (top row, sub line, progress track) breathe on ONE rhythm: the
+   flex gap. No child carries its own vertical margin, so the spacing is the
+   same in every panel that reuses this hero grammar. */
+.stats-condensed-hero { padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 14px; }
 .stats-condensed-icon { font-size: 24px; margin-bottom: 2px; display: block; }
 .stats-condensed-title { font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 850; color: var(--text-primary, #f8fafc); letter-spacing: -0.2px; }
-.stats-condensed-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; font-weight: 600; }
+.stats-condensed-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); font-weight: 600; }
 
 .stats-condensed-metrics { display: flex; gap: 6px; padding: 8px 16px 8px; }
 .stats-condensed-metric {

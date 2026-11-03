@@ -54,6 +54,57 @@ function _apTripKm(rec, fallback) {
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /**
+   * ONE category catalogue for the whole panel: the filter chips, the badge
+   * cards, the list cells and the detail subpanel read their label + emblem
+   * from here. The card and the list cell used to print the raw `cat` id
+   * uppercased ("MILESTONE"), so a Spanish user got the chip translated and
+   * the badge it filters in English.
+   */
+  function _catCatalog() {
+    return {
+      milestone: { emoji: '\u{1F3C6}', label: _t('panel.stats.cat.milestone', 'Milestone') },
+      distance:  { emoji: '\u{1F4CF}', label: _t('panel.stats.cat.distance', 'Distance') },
+      elevation: { emoji: '\u26F0', label: _t('panel.stats.cat.elevation', 'Elevation') },
+      gear:      { emoji: '\u{1F392}', label: _t('panel.stats.cat.gear', 'Gear') },
+      weather:   { emoji: '\u26C8', label: _t('panel.stats.cat.weather', 'Weather') },
+      social:    { emoji: '\u{1F465}', label: _t('panel.stats.cat.social', 'Social') },
+      time:      { emoji: '\u{1F319}', label: _t('panel.stats.cat.time', 'Time') }
+    };
+  }
+
+  function _catInfo(id) {
+    var key = id || 'milestone';
+    return _catCatalog()[key] || { emoji: '\u{1F3C6}', label: key };
+  }
+
+  /**
+   * Progress toward a badge's own threshold, or null when the badge carries no
+   * numeric target. The repository only publishes trips/km targets — the rest
+   * are event badges ("any trip with …") whose distance to unlock is not
+   * knowable from the row, so no progress is invented for them.
+   */
+  function _badgeProgress(badge, stats) {
+    var t = badge && badge.threshold;
+    if (!t || !(t.target > 0)) return null;
+    if (t.type !== 'trips' && t.type !== 'km') return null;
+    var cur = t.type === 'trips' ? (stats.tripsCount || 0) : (stats.totalDistance || 0);
+    return {
+      cur: Math.min(cur, t.target),
+      target: t.target,
+      pct: Math.max(0, Math.min(100, Math.round((cur / t.target) * 100))),
+      unit: t.type === 'trips' ? _t('panel.stats.unitTrips', 'trips') : _t('panel.stats.unitKm', 'km')
+    };
+  }
+
+  function _badgeProgressHtml(prog) {
+    if (!prog) return '';
+    return '<div class="stats-badge-progress">'
+      + '<span class="stats-badge-progress-lbl">' + prog.cur + ' / ' + prog.target + ' ' + prog.unit + '</span>'
+      + '<span class="stats-badge-progress-track" aria-hidden="true"><span class="stats-badge-progress-fill" style="width:' + prog.pct + '%;"></span></span>'
+      + '</div>';
+  }
+
   /** Current UI locale ('en' | 'es') — mirrors tdGetLocale() in index-shell.html. */
   function _achLocale() {
     try {
@@ -171,8 +222,15 @@ function _apTripKm(rec, fallback) {
     }
     var statusText = badgeObj.earned ? _t('panel.stats.unlockedOn', 'Unlocked on') + ' ' + dateStr : _t('panel.stats.notUnlocked', 'Not yet unlocked');
     var statusCls = badgeObj.earned ? 'earned' : 'locked';
-    var statusLabel = badgeObj.earned ? _t('panel.stats.earned', 'Earned') : (badgeObj.progress || _t('panel.stats.locked', 'Locked'));
-    var catLabel = badgeObj.cat || 'milestone';
+    // A locked badge with a published threshold says how far along the user
+    // is; the rest say only that it is locked. (The old code read
+    // `badgeObj.progress`, a field no surface ever writes, so every locked
+    // badge read "Locked" — and the category printed the raw id.)
+    var lockedProg = badgeObj.earned ? null : _badgeProgress(badgeObj, _readStats());
+    var statusLabel = badgeObj.earned
+      ? _t('panel.stats.earned', 'Earned')
+      : (lockedProg ? lockedProg.cur + ' / ' + lockedProg.target + ' ' + lockedProg.unit : _t('panel.stats.locked', 'Locked'));
+    var catLabel = _catInfo(badgeObj.cat).label;
 
     var detailHtml = '<div class="sp-detail-wrap">'
       + '<div class="sp-detail-hero">'
@@ -195,7 +253,10 @@ function _apTripKm(rec, fallback) {
 
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       window.globalRightInspector.openSubPanel('badge-detail', { title: title, icon: emoji, props: { html: detailHtml, badge: badgeObj } });
+      return true;
     }
+    // Caller decides how to acknowledge the tap when there is no inspector.
+    return false;
   }
 
   function _buildCatMeta(badges) {
@@ -206,19 +267,11 @@ function _apTripKm(rec, fallback) {
       catCounts[cat] = (catCounts[cat] || 0) + 1;
       if (badges[i].earned) catEarned[cat] = (catEarned[cat] || 0) + 1;
     }
-    var catMap = {
-      milestone: { emoji: '\u{1F3C6}', label: _t('panel.stats.cat.milestone', 'Milestone') },
-      distance:  { emoji: '\u{1F4CF}', label: _t('panel.stats.cat.distance', 'Distance') },
-      elevation: { emoji: '\u26F0', label: _t('panel.stats.cat.elevation', 'Elevation') },
-      gear:      { emoji: '\u{1F392}', label: _t('panel.stats.cat.gear', 'Gear') },
-      weather:   { emoji: '\u26C8', label: _t('panel.stats.cat.weather', 'Weather') },
-      social:    { emoji: '\u{1F465}', label: _t('panel.stats.cat.social', 'Social') },
-      time:      { emoji: '\u{1F319}', label: _t('panel.stats.cat.time', 'Time') }
-    };
     var result = [];
     for (var key in catCounts) {
       if (catCounts.hasOwnProperty(key)) {
-        result.push({ id: key, emoji: (catMap[key] || {}).emoji || '\u{1F3C6}', label: (catMap[key] || {}).label || key, count: catCounts[key], earned: catEarned[key] || 0 });
+        var info = _catInfo(key);
+        result.push({ id: key, emoji: info.emoji, label: info.label, count: catCounts[key], earned: catEarned[key] || 0 });
       }
     }    result.sort(function (a, b) { return b.count - a.count; });
     return { total: badges.length, list: result };
@@ -246,9 +299,15 @@ function _apTripKm(rec, fallback) {
     for (var i = 0; i < badges.length; i++) {
       if (badges[i].earned) earnedCount++;
     }
-    var totalCount = badges.length || 12;
+    // No fabricated catalogue size: an empty repository reads as zero badges.
+    // (`badges.length || 12` claimed twelve badges the app never defined and
+    // made the empty state below unreachable — `totalCount <= 0` was never
+    // true.)
+    var totalCount = badges.length;
     var percent = totalCount > 0 ? Math.round((earnedCount / totalCount) * 100) : 0;
-    var level = stats.level || 'Trailblazer';
+    // The level pill is the user's real ladder rung; when the stats repository
+    // has none, the pill is omitted instead of inventing "Trailblazer".
+    var level = stats.level || '';
     var nearest = _findNearestUnlock(badges, stats);
     var catMeta = _buildCatMeta(badges);
 
@@ -286,13 +345,13 @@ function _apTripKm(rec, fallback) {
       + '<div class="stats-condensed-top">'
       +   '<span class="stats-condensed-icon" aria-hidden="true">\u{1F3C6}</span>'
       +   '<div class="stats-condensed-title">' + _t('stats.panel.achievements.title', 'Achievements') + '</div>'
-      +   '<span class="stats-condensed-level stats-cl-trophy">' + _esc(level) + '</span>'
+      +   (level ? '<span class="stats-condensed-level stats-cl-trophy">' + _esc(level) + '</span>' : '')
       + '</div>'
       + '<div class="stats-condensed-sub">'
       +   earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.unlocked', 'unlocked')
       +   (catMeta.total > 0 ? ' \u00B7 ' + catMeta.list.length + ' ' + _t('panel.stats.categories', 'categories') : '')
       + '</div>'
-      + '<div class="stats-cd-track" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _t('panel.stats.achProgress', 'Achievements progress') + '"><span class="stats-cd-fill" style="width:' + percent + '%;"></span></div>'
+      + '<div class="stats-cd-track" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-valuetext="' + _t('panel.stats.achProgressOf', '{e} of {t} unlocked').replace(/\{e\}/g, String(earnedCount)).replace(/\{t\}/g, String(totalCount)) + '" aria-label="' + _t('panel.stats.achProgress', 'Achievements progress') + '"><span class="stats-cd-fill" style="width:' + percent + '%;"></span></div>'
       + '</div>';
 
     // Mini metric tiles (3-across) — match the Stats condensed row
@@ -354,7 +413,7 @@ function _apTripKm(rec, fallback) {
       +       '<button type="button" class="stats-hero-stat stats-hs-green">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
       +       '<button type="button" class="stats-hero-stat stats-hs-cyan">\u{1F31F} <strong data-count-up="' + percent + '">' + percent + '%</strong> ' + _t('panel.stats.pillUnlocked', 'Unlocked') + '</button>'
       +       '<button type="button" class="stats-hero-stat stats-hs-purple">\u{1F4CB} <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</button>'
+      +       (level ? '<button type="button" class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</button>' : '')
       +     '</div>'
       +     '<div class="stats-next-card">'
       +     (nearest && earnedCount < totalCount
@@ -408,15 +467,20 @@ function _apTripKm(rec, fallback) {
       var cardCls = bd.earned ? 'stats-badge-card earned' : 'stats-badge-card locked';
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
-      var catName = (bd.cat || 'milestone').toUpperCase();
-      html += '<div class="' + cardCls + '" style="animation-delay:' + ((bi * 25) % 300) + 'ms" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" data-badge-name="' + _esc(bd.name || bd.id) + '" data-badge-desc="' + _esc(bd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(bd.name || bd.id) + '">'
+      var catInfo = _catInfo(bd.cat);
+      var cardAria = (bd.name || bd.id) + ' \u2014 ' + (bd.earned ? _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked'));
+      // A locked badge keeps its own emblem; the footer status already says
+      // "Locked". Printing the same \u{1F512} on every locked card told the
+      // user nothing about which badge they were looking at.
+      html += '<div class="' + cardCls + '" style="animation-delay:' + ((bi * 25) % 300) + 'ms" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" data-badge-name="' + _esc(bd.name || bd.id) + '" data-badge-desc="' + _esc(bd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(cardAria) + '">'
         + '<div class="stats-badge-stage">'
-        +   '<span class="stats-badge-cat-tag">' + _esc(catName) + '</span>'
-        +   '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.earned ? bd.emoji : '\u{1F512}') + '</span>'
+        +   '<span class="stats-badge-cat-tag">' + _esc(catInfo.label) + '</span>'
+        +   '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.emoji || '\u{1F512}') + '</span>'
         + '</div>'
         + '<div class="stats-badge-body">'
         +   '<div class="stats-badge-name">' + _esc(bd.name || bd.id) + '</div>'
         +   '<div class="stats-badge-desc">' + _esc(bd.desc || '') + '</div>'
+        +   (bd.earned ? '' : _badgeProgressHtml(_badgeProgress(bd, stats)))
         + '</div>'
         + '<div class="stats-badge-footer">'
         +   '<div class="' + statusCls + '">' + statusText + '</div>'
@@ -443,12 +507,20 @@ function _apTripKm(rec, fallback) {
       var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
       html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '" data-badge-name="' + _esc(lbd.name || lbd.id) + '" data-badge-desc="' + _esc(lbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(lbd.name || lbd.id) + '">'
         + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + (lbd.earned ? lbd.emoji : '\u{1F512}') + '</div><div class="stats-trip-name">' + _esc(lbd.name || lbd.id) + '</div></div></td>'
-        + '<td><span class="stats-badge-cat-tag" style="position:static;">' + _esc((lbd.cat || 'milestone').toUpperCase()) + '</span></td>'
+        + '<td><span class="stats-badge-cat-tag" style="position:static;">' + _esc(_catInfo(lbd.cat).label) + '</span></td>'
         + '<td><div class="stats-badge-desc" style="-webkit-line-clamp:1;">' + _esc(lbd.desc || '') + '</div></td>'
         + '<td><div class="' + lstatusCls + '">' + lstatusText + '</div></td>'
         + '</tr>';
     }
     html += '</tbody></table></div>'; // end list
+
+    // Shared no-match state: filtering to zero used to leave a blank sheet
+    // (only the sr-only status said anything). Toggled by filterBadges().
+    html += '<div class="stats-empty stats-ach-no-match" id="achievements-no-match" hidden>'
+      + '<div class="stats-empty-icon" aria-hidden="true">\u{1F50D}</div>'
+      + '<div class="stats-empty-title">' + _t('panel.stats.noMatchTitle', 'No badges match') + '</div>'
+      + '<div class="stats-empty-desc">' + _t('panel.stats.noMatchDesc', 'Clear the search or pick another category.') + '</div>'
+      + '</div>';
 
     html += '</div>'; // end stats-main
     html += '</div></div>'; // end stats-manager / sheet-full-only
@@ -695,6 +767,8 @@ function _apTripKm(rec, fallback) {
           live.textContent = _t('panel.stats.badgesShown', '{n} of {m} badges shown')
             .replace(/\{n\}/g, String(shown)).replace(/\{m\}/g, String(visEls.length));
         }
+        var noMatch = slotEl.querySelector('#achievements-no-match');
+        if (noMatch) noMatch.hidden = shown > 0;
       }
     }
 
@@ -734,9 +808,13 @@ function _apTripKm(rec, fallback) {
     // Badge item clicks (grid cards & list rows)
     function onBadgeClick(idx, cardEl) {
       if (!isNaN(idx) && badges[idx]) {
-        _openBadgeDetailSubpanel(badges[idx]);
+        var opened = _openBadgeDetailSubpanel(badges[idx]);
         if (badges[idx].earned) _celebrateEarned(slotEl, cardEl, badges[idx]);
-        if (typeof window.globalShowToast === 'function') {
+        // The detail subpanel IS the acknowledgement, so the "Badge selected:
+        // …" toast only ran alongside it — saying the same thing twice. Keep
+        // it as the fallback for hosts with no inspector bridge, where the tap
+        // would otherwise do nothing visible.
+        if (!opened && typeof window.globalShowToast === 'function') {
           var name = badges[idx].name || badges[idx].id;
           var toastText = _t('panel.stats.badgeSelected', 'Badge selected: {name}').replace(/\{name\}/g, name);
           window.globalShowToast('\u{1F3C6} ' + toastText, 'info');
