@@ -19298,6 +19298,73 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the row is off the checklist straight away (got ' + JSON.stringify(checklist) + ')');
   });
 
+  await tester.group('a removal offers a dismissable Undo that puts the row back', (t) => {
+    // User request: "Add a dismissable Undo to the remove toast so a checklist
+    // removal can be taken back." The toast carries the recovery (one press) and
+    // the shared close / auto-hide still dismiss it without restoring anything.
+    const run = function (checklist) {
+      const sb = buildSandbox({
+        packedItems: { 'Puffy Jacket': true },
+        storage: { 'td_gear_checklist': JSON.stringify(checklist) },
+      });
+      const toasts = [];
+      sb.sandbox.window.globalShowToast = function (title, opts) { toasts.push({ title: title, opts: opts }); };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      slot._card.fire('click', {
+        target: {
+          closest: function (sel) {
+            return sel === '[data-gp-delete]'
+              ? { getAttribute: function () { return 'Puffy Jacket'; } }
+              : null;
+          },
+        },
+      });
+      return { sb: sb, toast: toasts[toasts.length - 1] || {} };
+    };
+    const stored = (sb) => JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+
+    // The row the user added but had NOT ticked yet.
+    const loose = run({ 'Puffy Jacket': false, 'Rain Shell': true });
+    const opts = loose.toast.opts || {};
+    t.assert(!!opts.action && opts.action.label,
+      'the removal toast carries an Undo action (got ' + JSON.stringify(loose.toast) + ')');
+    t.assert(typeof opts.action.onPress === 'function',
+      'that can actually run — a label with no handler is an inert control');
+    t.assert(opts.duration === 8000 && opts.variant === 'info',
+      'it states its own lifetime, so the recovery is dismissable rather than permanent');
+    t.assert(String(opts.message).indexOf('Puffy Jacket') !== -1,
+      'and it names the row that was removed (got ' + opts.message + ')');
+    t.assert(stored(loose.sb)['Puffy Jacket'] === undefined,
+      'the row is off the checklist before the Undo is pressed');
+
+    // UNDO restores the TICK the row had: an unticked row is not put in the bag,
+    // and no other row moves.
+    opts.action.onPress();
+    const back = stored(loose.sb);
+    t.assert(back['Puffy Jacket'] === false,
+      'Undo puts the unticked row back UNTICKED (got ' + JSON.stringify(back) + ')');
+    t.assert(back['Rain Shell'] === true,
+      'and leaves every other row exactly as it was');
+
+    // …and a row that WAS ticked comes back ticked: the restore preserves the
+    // bag, it does not decide it.
+    const packed = run({ 'Puffy Jacket': true });
+    (packed.toast.opts || {}).action.onPress();
+    t.assert(stored(packed.sb)['Puffy Jacket'] === true,
+      'a packed row comes back packed (got ' + JSON.stringify(stored(packed.sb)) + ')');
+
+    // The toast itself is the shared include's, so the half that lives there is
+    // pinned at its source: an action button, rendered beside the ✕ and wired to
+    // run once.
+    const core = fs.readFileSync(path.join(__dirname, '..', '..', 'utils', 'GlobalCore.html'), 'utf8');
+    t.assert(core.indexOf('class="toast-action"') !== -1 && core.indexOf('action.onPress') !== -1,
+      'the shared toast renders the action button and runs it (GlobalCore)');
+    t.assert(/toast\.querySelector\('\.toast-close'\)/.test(core),
+      'the ✕ dismissal is still there beside it');
+  });
+
   await tester.group('the detail panel closes on a click outside it, and escapes the modal footer', (t) => {
     // User requests: "if clicking outside the popover we should dismiss it" and
     // "shows behind the footer … can you fix this so it shows over it as well".

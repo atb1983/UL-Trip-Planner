@@ -1590,12 +1590,89 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
   function _deleteItemFromPack(slotEl, props, name) {
     if (!name) return;
     var doDelete = function () {
+      // ── CAPTURE, THEN REMOVE ─────────────────────────────────────────────
+      // `remove` takes the checklist entry, the plan row, the ghost payload and
+      // the row's Counts-As / used decisions with it. The Undo on the toast is a
+      // RECOVERY, so it replays exactly what this press is about to take: the
+      // tick state (an unticked row must not come back ticked), the placeholder
+      // authorship (a ghost is "packed and not in the closet", with its tier in
+      // its payload) and the two per-row choices.
+      var wasPacked = false;
+      var ghost = null;
+      var row = null;
+      var countsAs = null;
+      var usedVal;
+      try {
+        var state = _getPackedState() || {};
+        wasPacked = _packedKeyHas(_packedKeySet(state), name);
+      } catch (_) { wasPacked = false; }
+      try {
+        var ghosts = _getGhostPacked() || {};
+        var ghostKey = _checklistKeyFor(ghosts, name);
+        ghost = ghostKey ? ghosts[ghostKey] : null;
+      } catch (_) { ghost = null; }
+      try {
+        var list = _getGearItems() || [];
+        for (var li = 0; li < list.length; li++) {
+          var ln = list[li] && (list[li].name || list[li].item || list[li]._name);
+          if (ln && _normGearName(ln) === _normGearName(name)) { row = list[li]; break; }
+        }
+      } catch (_) { row = null; }
+      try { countsAs = _rowCountsAs(name, row); } catch (_) { countsAs = null; }
+      try {
+        var usedMap = _getUsedState() || {};
+        var usedKey = _checklistKeyFor(usedMap, name);
+        usedVal = usedKey ? usedMap[usedKey] : undefined;
+      } catch (_) { usedVal = undefined; }
+
       try {
         gearPackChecklistMutation('remove', { name: name });
       } catch (_) {}
       mountGearPackWidget(slotEl, props);
       _refreshSideWidgets();
-      if (window.globalShowToast) window.globalShowToast('\u2715 Removed', name + ' removed from the pack.');
+
+      var undoRemove = function () {
+        try {
+          gearPackChecklistMutation('add', {
+            name: name,
+            category: (ghost && ghost.cat) || (row && _catOfItem(row)) || '',
+            sub: (ghost && ghost.sub) || (row && _subCaption(row)) || '',
+            weight: (ghost && ghost.wt) || (row && (row.weight || row.wt)) || 0,
+            // The row's OWN tick, not "packed": membership is the user's list,
+            // the tick is the bag, and a removal that returns ticked would put
+            // the item back in the pack behind their back.
+            unpacked: !wasPacked,
+            // A placeholder comes back a placeholder, with the tier it carried.
+            ghost: !!ghost,
+            must: !!(ghost && ghost.must),
+            rec: !!(ghost && ghost.rec)
+          });
+        } catch (_) {}
+        try { if (countsAs) _setCountsAs(name, countsAs); } catch (_) {}
+        try { if (usedVal !== undefined) _setUsedState(name, usedVal); } catch (_) {}
+        mountGearPackWidget(slotEl, props);
+        _refreshSideWidgets();
+      };
+
+      if (window.globalShowToast) {
+        window.globalShowToast(
+          _tGp('widget.gearPack.toast.removed', '\u2715 Removed'),
+          {
+            variant: 'info',
+            message: _tGpFormat('widget.gearPack.toast.removedBody',
+              'Removed {name} from this trip\u2019s checklist.', { name: name }),
+            // Long enough to notice and reach, short enough to clear itself: the
+            // ✕ dismisses it, and the Undo press takes it away immediately.
+            duration: 8000,
+            action: {
+              label: _tGp('widget.gearPack.toast.undo', '\u21BA Undo'),
+              ariaLabel: _tGpFormat('widget.gearPack.toast.undoAria',
+                'Undo removing {name} from this trip\u2019s checklist', { name: name }),
+              onPress: undoRemove
+            }
+          }
+        );
+      }
     };
 
     // NO CONFIRMATION (user request: "in the gear checklist we don't need to
