@@ -2660,7 +2660,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     };
   }
 
-  function _refreshEditModalCompanion(ov, mode, repaint, starterList, needsForecast) {
+  function _refreshEditModalCompanion(ov, mode, repaint, starterList, needsForecast, startersKnown) {
     if (!ov) return;
     var activeMode = String(mode == null ? 'edit' : mode);
     var wEl = ov.querySelector ? ov.querySelector('[data-gp-em-weight]') : null;
@@ -2733,6 +2733,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
             // like `missingItems`), so the card offers the same list the pack's
             // "still need" CTAs already offer instead of a second opinion.
             starters: starterList || [],
+            // …and whether that list was actually PUBLISHED. An empty array
+            // read from a slot with no mount record is "not computed", and the
+            // manual card's completion claim must not be printed over it — see
+            // the manual branch in `_gpaBodyHtml`.
+            startersKnown: startersKnown !== false,
             onSetMode: _gpApplyStrategyFromAdvice,
             // Whether the auto lists are gated. The card answers the mode the
             // pack is really running from this, so the caption and the list can
@@ -9104,6 +9109,18 @@ function _gpRunPackAll(names, opts) {
       // and the advice card both read: a mount entry is dropped on unmount, so a
       // torn-down surface resolves to no list rather than to another pack's.
       var footEntry = _gpMountEntry(session && session.slot, false);
+      // …and when THIS slot has no record — the modal can be opened for a
+      // surface that mounted before the pack did, or that re-mounted since —
+      // the ONE live pack mount is the same trip's list. Without this the card
+      // read "no record" as "nothing to add" and told a manual pack holding
+      // almost nothing that the trip was covered, until the next pack write
+      // re-mounted the widget (user report: the trip's list appeared only after
+      // an unrelated item was ticked).
+      if (!footEntry) {
+        var liveMounts = _gpLiveMounts();
+        if (liveMounts.length === 1) footEntry = liveMounts[0];
+      }
+      var footStartersKnown = !!footEntry;
       var footMissing = footEntry && footEntry.missingItems ? footEntry.missingItems : [];
       var footStarters = footEntry && footEntry.starterItems ? footEntry.starterItems : [];
       // Whether the auto lists are shut out, read from the gate's ONE owner
@@ -9135,7 +9152,7 @@ function _gpRunPackAll(names, opts) {
           }
         }
       };
-      _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters, footNeedsForecast);
+      _refreshEditModalCompanion(element, tabMode, repaintFromCard, footStarters, footNeedsForecast, footStartersKnown);
       // …and NOT in summary mode: the footer is the pack's write surface, so a
       // read-only review renders nothing into it (the controller hides it too, and
       // this is the second half of the same decision — an empty footer with stale

@@ -19173,6 +19173,54 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the advice wrote nothing onto the checklist on its own');
   });
 
+  await tester.group('a manual pack that holds ONE row still gets the trip\u2019s list', (t) => {
+    // User report: in manual mode the card said "Nothing else this trip asks
+    // for / everything is already on your checklist" on a pack that held almost
+    // nothing — and the trip's list appeared only after ticking something, even
+    // an unrelated item. The claim is only true when the advice list was really
+    // computed AND came back empty, so the packed state cannot be what decides
+    // it: a pack holding one row must still be told what else the trip asks for.
+    const GEAR = [
+      { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+      { name: 'Hiking Pants', category: 'Clothing', weight: 300 },
+      { name: 'Trail Runners', category: 'Clothing', weight: 260 },
+      { name: 'Merino Socks', category: 'Clothing', weight: 60 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+    ];
+    const build = (checklist) => {
+      const sb = buildSandbox({
+        gear: GEAR,
+        storage: {
+          'td_gear_pack_strategy': 'manual',
+          'td_gear_checklist': JSON.stringify(checklist),
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 8, tempHigh: 16, activity: 'hike' }),
+        },
+      });
+      const md = buildModalDoc();
+      sb.sandbox.document = md.document;
+      sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+      sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+      const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+      return ov.querySelector('[data-gp-em-advice]')._innerHTML;
+    };
+
+    for (const [label, checklist] of [
+      ['one trip row packed', { 'Merino Socks': true }],
+      ['one row the trip never asked for', { 'Some Test Jacket': true }],
+    ]) {
+      const advice = build(checklist);
+      t.assert(advice.indexOf('Nothing else this trip asks for') === -1,
+        'with ' + label + ' the card does not claim the trip is covered (got: '
+          + advice.slice(0, 220) + ')');
+      t.assert(advice.indexOf('gpa-starters') !== -1,
+        'and it still offers what the trip asks for (with ' + label + ')');
+    }
+  });
+
   await tester.group('a swap row is two stacked lines, with an icon-only press', (t) => {
     // User request: "lets have 2 rows, on the top the old item, and below the new
     // item and a delta and swap button to the right (just an icon)". The row used
