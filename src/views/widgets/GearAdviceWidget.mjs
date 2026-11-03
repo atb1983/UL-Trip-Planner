@@ -1143,11 +1143,13 @@ function _packAllButtonHtml(opts) {
  * the checklist (user: "all recommendations were added to your checklist, you
  * can pack them all").
  *
- * So the state is stated and the move is offered, through the SAME bulk writer
- * the Edit Pack footer already uses (`packAll` on the checklist owner) — the
- * card is a second CALLER of one write, never a second writer. `primary` steps
- * the button back to the ghost treatment when the card also carries Ultralight's
- * Replace, which is the same one-primary-button rule the starter block follows.
+ * ONLY the all-packed half is still printed. "Nothing left to add" — the
+ * headline, its note and the bulk write under it — is gone by request ("hide
+ * this, it is not really that useful"): it announced that the trip's list was
+ * covered on the one screen where the checklist beside the card already shows
+ * every row, and the card's own swaps/meals lines carry whatever is left to say.
+ * The bulk write keeps its other home, the unticked-checklist state
+ * (`_emptyPackReadyHtml`), where it is the card's only action.
  *
  * @param {object} m — the advice model.
  * @param {{primary?: boolean}} [opts]
@@ -1178,18 +1180,11 @@ function _allAddedHtml(m, opts) {
         'Every item this trip asks for is on your checklist and ticked off.')) + '</p>'
       + '</div>';
   }
-  var o = opts || {};
-  return '<div class="gpa-block gpa-done">'
-    // Mode-NEUTRAL wording, and that is a decision rather than a shrug: this
-    // block renders while the pack is Recommended AND while it is Ultralight, so
-    // naming either mode's list here would state the other one
-    // (`audit:pack-mode-copy` measures exactly that class).
-    + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.allAddedTitle',
-      'Nothing left to add')) + '</div>'
-    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.allAddedHint',
-      'Every item this trip asks for is already on your checklist.')) + '</p>'
-    + _packAllButtonHtml({ primary: o.primary !== false })
-    + '</div>';
+  // Nothing left to ADD is not said. Being told the list is covered was the
+  // reported noise — the checklist beside the card already shows every row —
+  // and the state carries no write of its own once the list is covered.
+  void opts;
+  return '';
 }
 
 /**
@@ -1518,11 +1513,19 @@ function _gpaBodyHtml(m) {
     // three items read as "the lightest option" the moment ONE of them was
     // ticked. `_strategyModeDelta`'s own note already says what the honest
     // report is: the two modes agree here.
-    body = starters + swaps + allAdded + '<div class="gpa-empty">'
+    // …and when the trip's list is COVERED and there is nothing else to say, the
+    // card stays quiet: printing this box in place of the hidden completion line
+    // would be the same dead end in older words.
+    // (`!m.delta` on purpose: when the engine DID compare the two lists, its
+    // verdict is information — "they pick the same items" — and only the
+    // completion line is noise. With no comparison at all there is nothing left
+    // to say once the list is covered.)
+    var covered = !m.delta && !starters && !allAdded && !swaps;
+    body = starters + swaps + allAdded + (covered ? '' : ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.setTitle', 'Nothing worth swapping')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.setHint',
         'Recommendations and Ultralight pick the same items for these conditions, so there is no trade to offer.')) + '</p>'
-      + '</div>';
+      + '</div>'));
   } else {
     var note = _stateNote(m.mode);
     body = starters + swaps + allAdded + (note ? '<p class="gpa-note">' + _esc(note) + '</p>' : '') + _deltaBlockHtml(m, m.delta);
