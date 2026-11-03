@@ -3766,7 +3766,18 @@
 
     const magicWandBtn = topDoc.getElementById('magic-wand-trigger');
     if (magicWandBtn) {
-      magicWandBtn.addEventListener('click', () => window.globalAutoRecommendGearFields(true));
+      magicWandBtn.addEventListener('click', () => {
+        // A press that rewrites the form says so out loud. `playSound` IS the
+        // sound-effects master switch (it reads the preference and is a silent
+        // no-op when the user muted it), so there is no second preference read
+        // here — and 'click' is the one quiet tick the vocabulary has for it.
+        try {
+          if (window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+            window.NotificationCenter.playSound('click');
+          }
+        } catch (_) {}
+        window.globalAutoRecommendGearFields(true);
+      });
     }
 
     const nameInputEl = topDoc.getElementById('edit-gear-name');
