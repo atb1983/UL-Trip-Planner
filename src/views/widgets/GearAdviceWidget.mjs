@@ -739,8 +739,6 @@ function _swapsHtml(m) {
   if (!rows) return '';
   return '<div class="gpa-block gpa-swaps">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.swapTitle', 'Lighter swaps')) + '</div>'
-    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.swapHint',
-      'These rows already cover their job — swapping keeps the job and drops the grams.')) + '</p>'
     + '<ul class="gpa-rows">' + rows + '</ul>'
     + '<p class="gpa-note gpa-note--total">' + _esc(_t('widget.gearPack.advice.swapTotal',
       'Save {wt} by swapping {n}', {
@@ -748,21 +746,12 @@ function _swapsHtml(m) {
         n: list.length,
         nOne: list.length === 1 ? 1 : 0
       })) + '</p>'
-    // The two blocks are one answer in two scopes, so the card says which is
-    // which instead of leaving the reader to reconcile them.
-    + ((m && m.delta && !m.delta.identical)
-      ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.swapScope',
-        'The block below applies your chosen mode to every row at once.')) + '</p>'
-      : '')
     + '</div>';
 }
 
 function _stateNote(mode) {
   if (mode === 'manual') {
     return _t('widget.gearPack.advice.manualNote', 'You picked every item yourself, so these are the only suggestions left.');
-  }
-  if (mode === 'recommended') {
-    return _t('widget.gearPack.advice.recommendedNote', 'Showing recommendations does not change your pack — it lists what the engine suggests.');
   }
   return '';
 }

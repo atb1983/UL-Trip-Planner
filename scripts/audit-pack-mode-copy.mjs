@@ -260,13 +260,6 @@ export const MODE_WORDED = {
       + 'what a sweep that stopped supplying `onSetMode` would do',
     reason: 'the same shortcut declined, pointing at the chip that does it instead',
   },
-  'widget.gearPack.advice.recommendedNote': {
-    kind: 'state', mode: 'recommended',
-    reason: 'states what Recommended does ("does not change your pack"), so it is only '
-      + 'true while the pack is Recommended \u2014 and it is the one string that made this '
-      + 'detector report itself: "your pack" contains the MANUAL label, which is exactly '
-      + 'why naming a mode has to be a registered decision',
-  },
   'widget.gearPack.advice.deltaSavesHere': {
     kind: 'resident', mode: 'ultralight',
     reason: 'states Ultralight\u2019s effect on THIS pack; only true while the pack is Ultralight',

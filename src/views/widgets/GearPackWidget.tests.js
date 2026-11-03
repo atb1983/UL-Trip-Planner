@@ -2608,9 +2608,12 @@ async function runTests() {
       '…nor is a candidate the mode already brings in');
     t.assert(unified.indexOf('Pack Liner') !== -1 && unified.indexOf('Liner Bag') !== -1,
       'the swaps the mode does not cover still stand');
-    t.assert(unified.indexOf('The block below applies your chosen mode') !== -1
+    // ONE scope sentence, not two (user request: "remove duplicated info shown
+    // to the user, it is very verbose"): the swaps block repeated the delta's
+    // own sentence in different words right above it.
+    t.assert(unified.indexOf('The block below applies your chosen mode') === -1
       && unified.indexOf('this applies the mode to the whole list') !== -1,
-      'each block names the scope of the other, so the two read as one answer');
+      'the per-row vs whole-list scope is stated once, by the block that does the whole list');
 
     // ── The card's own copy must describe its own button ────────────────
     // `applyGearPackAdvice` REMOVES the dropped rows before adding the rest, so

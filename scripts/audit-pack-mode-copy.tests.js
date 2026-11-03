@@ -203,6 +203,19 @@ function auditFixture(cfg = {}, opts = {}) {
     read: makeRead(files),
     sources,
     legacyLiterals: [],
+    // The fixture surface keeps rendering this probe note in every mode, because
+    // the state-lie rule needs a registered per-mode string that appears where it
+    // does not belong. The STRING itself was retired from the product (the card
+    // no longer says "showing recommendations does not change your pack" — its
+    // head caption already states the mode), so its registration belongs with the
+    // fixture that needs it rather than in the shipped registry, where it would
+    // be an entry nothing on the card resolves.
+    modeWorded: Object.assign({}, MODE_WORDED, {
+      'widget.gearPack.advice.recommendedNote': {
+        kind: 'state', mode: 'recommended',
+        reason: 'test probe: the fixture renders this note in every mode so the state-lie rule has a string to catch',
+      },
+    }),
     ...(opts.runAudit || {}),
   });
   return { findings, cells, scanned, kinds: findings.map((f) => f.kind) };
