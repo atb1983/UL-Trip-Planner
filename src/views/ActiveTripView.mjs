@@ -8445,6 +8445,9 @@ function atApplySummaryRecapChrome(step) {
   var targets = [];
   try { targets.push(document.querySelector('.at-hero .ha-tel-cell.ha-tel-wx')); } catch (_) {}
   try { targets.push(document.getElementById('at-ov-score')); } catch (_) {}
+  // The live "Now" reading retires with the recap too, even where its parent
+  // cell is not the one being hidden (user request).
+  try { targets.push(document.querySelector('.wx-temp-now')); } catch (_) {}
   try { targets.push(document.getElementById('td-canvas-map-card')); } catch (_) {}
   for (var i = 0; i < targets.length; i++) {
     var el = targets[i];
@@ -9986,6 +9989,26 @@ function atHydrateWrapHub(canvas) {
   var cardCare = wrapHub.querySelector('#at-wrap-card-care');
   if (cardCare) {
     cardCare.classList.remove('at-wrap-card-hidden');
+    // A TAP IS THE REVIEW (user request: "if the user taps here, consider it
+    // reviewed"). Care is still advice rather than a checklist the user owes —
+    // but the card is a door, and once the reader has been through it the wrap
+    // page can stop asking. Same flag shape as the pack audit and the journal,
+    // so the three cards settle the same way.
+    var careReviewed = false;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        careReviewed = window.localStorage.getItem('td_active_trip_care_reviewed') === '1';
+      }
+    } catch (_) {}
+    if (careReviewed) {
+      cardCare.className = 'at-wrap-card status-done';
+      var careBadgeEl = wrapHub.querySelector('#at-wrap-badge-care');
+      if (careBadgeEl) {
+        careBadgeEl.className = 'at-wrap-card-badge emerald';
+        careBadgeEl.textContent = _atT('wrapHub.care.reviewed', '✓ Reviewed');
+      }
+      readyCount++;
+    }
     var careItems = [];
     try { careItems = atCarePlan(); } catch (_) { careItems = []; }
     var careCountEl = wrapHub.querySelector('[data-bind="at-wrap-care-count"]');
@@ -10600,10 +10623,19 @@ function atWireWrapHub(canvas) {
 
   // HNP card → open the Hydration & Nutrition panel (same surface the
   // dashboard and Active Trip use for per-day consumption tracking).
-  // Gear care card → the aftercare plan for the trip that just ended. No
-  // "reviewed" flag: care is advice, not a task the record has to admit to.
+  // Gear care card → the aftercare plan for the trip that just ended, and the
+  // tap records the review (user request) — the card stops asking once the
+  // reader has been through it.
   wireAction('#at-wrap-card-care', function () {
-    try { atShowGearCareModal(canvas); } catch (_) {}
+    try {
+      atShowGearCareModal(canvas);
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('td_active_trip_care_reviewed', '1');
+        }
+      } catch (_) { /* private mode — the card simply keeps asking */ }
+      atHydrateWrapHub(canvas);
+    } catch (_) {}
   });
 
   wireAction('#at-wrap-card-hnp', function () {
@@ -13370,7 +13402,10 @@ function atHydrateHeroWeather(canvas, draft) {
 
   var wxTempEl = (typeof canvas.querySelector === 'function') ? canvas.querySelector('.wx-temp-now') : null;
   if (wxTempEl && wxTempEl.style) {
-    wxTempEl.style.display = wxPluginOn ? '' : 'none';
+    // "Now" is a LIVE reading: on the summary page the trip is over, so the chip
+    // retires with the weather cell and the score ring (user request). Same
+    // predicate as the other two, so a later pass cannot leave it behind.
+    wxTempEl.style.display = (wxPluginOn && !atHeroControlsRetired()) ? '' : 'none';
   }
 
   atSetBind(canvas, 'at-header-wx-icon', icon);
@@ -19324,6 +19359,11 @@ if (typeof window !== 'undefined') {
   // Single archive-entry builder (compose without persisting) — exported for
   // tests asserting the finish preview equals the archived summary.
   window.atComposeArchiveEntry = atComposeArchiveEntry;
+  // The badge-attribution rule has ONE implementation, and the summary's
+  // Achievements card reads it here rather than re-deriving it: the card used to
+  // list every badge the account ever unlocked ("5 earned" over a trip that
+  // earned none).
+  window.atArchivedEarnedBadges = atArchivedEarnedBadges;
   window.atComposeFinishEntry = atComposeFinishEntry;
   atInit();
 }

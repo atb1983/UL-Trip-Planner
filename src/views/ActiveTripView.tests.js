@@ -16559,6 +16559,14 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
         // The journal card's BADGE is written directly (not through a
         // data-bind), so it needs its own capture — the ✓ state is what the
         // reviewed-flag test reads.
+        if (sel === '#at-wrap-badge-care') {
+          const careBadge = mkNode();
+          Object.defineProperty(careBadge, 'textContent', {
+            set: function (v) { writes['care-badge'] = v; },
+            get: function () { return writes['care-badge'] || ''; },
+          });
+          return careBadge;
+        }
         if (sel === '#at-wrap-badge-journal') {
           const badgeNode = mkNode();
           Object.defineProperty(badgeNode, 'textContent', {
@@ -16618,6 +16626,15 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
   }, true);
   tester.assert(String(reviewed['journal-badge'] || '').indexOf('Reviewed') !== -1,
     'opening the log alone marks it reviewed — no entry is required (got "' + reviewed['journal-badge'] + '")');
+
+  // A TAP ON THE CARE CARD IS THE REVIEW (user request): the card stops asking
+  // once the reader has opened the aftercare plan.
+  const careReviewed = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('td_active_trip_care_reviewed', '1');
+  }, true);
+  tester.assert(String(careReviewed['care-badge'] || '').indexOf('Reviewed') !== -1,
+    'the care card settles once it has been opened (got "' + careReviewed['care-badge'] + '")');
 
   const notes = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
@@ -21494,6 +21511,19 @@ tester.group('the archive records the activity the draft carried', function () {
     'the entry keeps the draft\'s activity (got "' + (entry && entry.activity) + '")');
   tester.assert(!!entry && entry.ascent === 940,
     '…alongside the draft ascent, which already preferred the draft');
+});
+
+// The live "Now" reading and the score ring retire with the trip (user
+// request), through the same predicate as the weather cell and filter bar.
+tester.group('the finished page retires the live weather chip and the score ring', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const wxBlock = (/var wxTempEl = [\s\S]{0,600}?\n  \}/.exec(src) || [''])[0];
+  tester.assert(wxBlock.indexOf('.wx-temp-now') !== -1 && wxBlock.indexOf('atHeroControlsRetired') !== -1,
+    'the live temperature chip hides on the finished page');
+  tester.assert(src.indexOf("targets.push(document.querySelector('.wx-temp-now'))") !== -1,
+    '…and the summary recap chrome hides it too');
+  tester.assert(src.indexOf("window.localStorage.setItem('td_active_trip_care_reviewed', '1')") !== -1,
+    'tapping the care card records the review');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register

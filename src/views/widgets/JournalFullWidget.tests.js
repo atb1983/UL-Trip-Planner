@@ -1327,10 +1327,13 @@ async function runTests() {
         globalIsPluginEnabled: function () { return true; },
         AchievementRepository: {
           getAll: function () {
+            // earnedAt is what attributes a badge to a trip: the card lists the
+            // ones earned inside the record's own window (user request: only what
+            // this trip earned, not every badge the account holds).
             return [
-              { icon: '🏔️', name: 'Summit Seeker', earned: true },
-              { icon: '🌙', name: 'Night Owl', earned: false },
-              { icon: '🗺️', name: 'Mile Maker', earned: true },
+              { emoji: '🏔️', name: 'Summit Seeker', earned: true, earnedAt: '2026-04-10T12:00:00Z' },
+              { emoji: '🌙', name: 'Night Owl', earned: false, earnedAt: null },
+              { emoji: '🗺️', name: 'Mile Maker', earned: true, earnedAt: '2026-04-11T09:30:00Z' },
             ];
           },
         },
@@ -1356,11 +1359,12 @@ async function runTests() {
     t.assert(html.indexOf('12 km/h') !== -1, 'weather card shows the stored wind');
     t.assert(html.indexOf('5%') !== -1, 'weather card shows the stored precipitation');
 
-    // Achievements: only EARNED badges render.
+    // Achievements: only the badges THIS trip earned render.
     t.assert(html.indexOf('Achievements') !== -1, 'achievements section renders');
-    t.assert(html.indexOf('Summit Seeker') !== -1, 'earned badge renders');
+    t.assert(html.indexOf('Summit Seeker') !== -1, 'a badge earned during the trip renders');
     t.assert(html.indexOf('Mile Maker') !== -1, 'second earned badge renders');
     t.assert(html.indexOf('Night Owl') === -1, 'unearned badge is NOT rendered');
+    t.assert(html.indexOf('2 on this trip') !== -1, 'the chip counts this trip\'s badges');
   });
 
   await tester.group('Trip Details journal tab shows ALL logged values (crew chips, pitch, hydration, tags/notes)', (t) => {
@@ -2879,6 +2883,7 @@ async function runTests() {
     const trip = {
       name: 'Ridge Loop',
       activity: 'Hike',
+      km: 22.4,
       ascent: 940,
       origin: 'Puerto de la Ragua',
       destination: 'Refugio de Poqueira',
@@ -2936,6 +2941,53 @@ async function runTests() {
       'Trip Facts reads the archived ascent (not the "—" the second chain spelling produced)');
     t.assert(all.indexOf('📅 When') !== -1,
       'Trip Insight states when the trip ran');
+  });
+
+  await tester.group('achievements are the trip\'s own, and records are its numbers', (t) => {
+    const sb = buildSandbox({ localStorage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // Two earned badges: one inside the trip window, one months before it. The
+    // card must list the first and not claim the second.
+    sb.window.AchievementRepository = {
+      getAll: () => ([{
+        id: 'first_trip', name: 'First Steps', emoji: '🥾', earned: true,
+        earnedAt: '2026-10-01T18:00:00Z',
+      }, {
+        id: 'hundred_km', name: 'Century Club', emoji: '💯', earned: true,
+        earnedAt: '2026-01-05T10:00:00Z',
+      }, {
+        id: 'pioneer', name: 'Pioneer', emoji: '🏆', earned: false, earnedAt: null,
+      }]),
+    };
+    const trip = {
+      name: 'Ridge Loop', km: 22.4, ascent: 940, durationDays: 2,
+      startTs: Date.parse('2026-10-01T06:30:00Z'),
+      completedAt: Date.parse('2026-10-02T17:05:00Z'),
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('First Steps') !== -1,
+      'a badge earned during the trip is listed');
+    t.assert(html.indexOf('Century Club') === -1,
+      'a badge earned before the trip is NOT claimed as this trip\'s');
+    t.assert(html.indexOf('1 on this trip') !== -1,
+      'the card states how many this trip earned');
+    t.assert(html.indexOf('Trip records') !== -1 && html.indexOf('Time on trail') !== -1,
+      'the records card states the time spent on the trail');
+    t.assert(html.indexOf('22.4 km') !== -1 && html.indexOf('+940 m') !== -1,
+      '…and the distance and ascent the record carries');
+
+    // A record that earned nothing says so instead of listing the account.
+    const noneSlot = buildMockSlot();
+    sb.window.mountJournalFull(noneSlot, {
+      mode: 'summary', readOnly: true,
+      trip: { name: 'Quiet one', startTs: Date.parse('2026-11-01T06:00:00Z'), completedAt: Date.parse('2026-11-01T18:00:00Z') },
+    });
+    t.assert(noneSlot._innerHTML.indexOf('No badge was earned on this trip') !== -1,
+      'a dated record with nothing earned says exactly that');
+    t.assert(noneSlot._innerHTML.indexOf('First Steps') === -1,
+      '…and does not fall back to the account\'s badge list');
   });
 
   const success = tester.report();
