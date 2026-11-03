@@ -21703,6 +21703,40 @@ tester.group('the finished page retires the live weather chip and the score ring
     'tapping the care card records the review');
 });
 
+// The packed-gear review lets the reader say WHY an item came home unused
+// (user request: "it would be great if the user has the option of adding the
+// reason of not using it"). The answer is written on that item's own record row
+// through the archived-edit seam, so the note travels with the thing it is
+// about instead of landing in a trip-wide journal.
+tester.group('the packed gear review can record why an item was not used', function () {
+  const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const cssText = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const fn = (/function atShowArchivedPackReview\(entry, opts\)[\s\S]*?\n\}/.exec(src) || [''])[0];
+  tester.assert(fn.indexOf('data-at-pack-reason="') !== -1
+    && fn.indexOf('data-at-pack-reasonbox') !== -1,
+    'an unused row ships the reason control and the box it opens');
+  tester.assert(/editable && it\.unused[\s\S]{0,320}data-at-pack-reason=/.test(fn),
+    'only an UNUSED row asks for a reason — a used item has nothing to explain');
+  tester.assert(fn.indexOf('M.setReason(rec, reasonName') !== -1,
+    'the save goes through the one archived-edit door');
+  tester.assert(fn.indexOf('atUpdateArchivedTrip(nextR, rec)') !== -1,
+    'and the edited record is written back through the same history seam a verdict uses');
+  tester.assert(fn.indexOf('atFinishEsc(it.reason') !== -1,
+    'a recorded reason is escaped at the output boundary');
+  tester.assert(fn.indexOf("_atT('wrapHub.gear.reasonCtaAria'") !== -1,
+    'the icon-only control carries an accessible name');
+  tester.assert(/at-dw-audit-reasonbox\[hidden\]\s*\{\s*display: none;/.test(cssText),
+    'the shipped box is actually closed by its hidden attribute');
+  tester.assert(/\.at-dw-audit-reasoninput:focus-visible/.test(cssText),
+    'the field takes a visible focus ring');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+  ['wrapHub.gear.reasonCtaAria', 'wrapHub.gear.reasonPlaceholder', 'wrapHub.gear.reasonSave',
+    'wrapHub.gear.reasonCancel', 'wrapHub.gear.reasonSaved', 'wrapHub.gear.reasonHint'].forEach(function (key) {
+    const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
+    tester.assert(hits === 2, key + ' exists in EN + ES (got ' + hits + ')');
+  });
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

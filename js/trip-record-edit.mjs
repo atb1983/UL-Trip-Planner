@@ -22,6 +22,12 @@
  *     flags (`deadWeightKg`), never stored as an independent number that could
  *     drift from the rows above it.
  *
+ *   • SAY WHY (`setReason`) — the answer to "so why did it come home unused?".
+ *     It is written on that ITEM's row (`review.gear[i].reason`), so the note
+ *     travels with the thing it is about instead of landing in a trip-wide
+ *     journal where the next reader cannot tell which item it describes. Same
+ *     row, same stamp, same derived totals.
+ *
  * BOTH stamp `editedAfterTripAt`, which every surface reads
  * (`editedAfterTrip`) to say "edited after the trip" next to the number. That
  * stamp is the honest half: a correction is allowed, an invisible one is not.
@@ -54,6 +60,10 @@
   // The list is bounded too: this is a "the thing I forgot" door, not a second
   // journal. Past this, further notes are refused rather than silently dropped.
   var MAX_NOTES = 50;
+  // A reason is one line of hindsight, not a second note: bounded so a row
+  // cannot turn a history list into an essay, and short enough to read in the
+  // row it belongs to.
+  var MAX_REASON_CHARS = 280;
 
   function _clone(entry) {
     if (!entry || typeof entry !== 'object') return null;
@@ -87,7 +97,10 @@
         g: Number(r.g) || 0,
         worn: r.worn === true,
         unused: r.unused === true,
-        ico: String(r.ico || '')
+        ico: String(r.ico || ''),
+        // "Why did it come home unused?" — empty string when no answer was
+        // given, so every reader can test one value instead of three shapes.
+        reason: String(r.reason == null ? '' : r.reason)
       });
     }
     return out;
@@ -187,9 +200,47 @@
     return next;
   }
 
+  /**
+   * Set (or CLEAR) one row's reason for not being used. Returns the NEW entry,
+   * or null when the name is not in the record or the entry carries no pack.
+   *
+   * An empty body deletes the key rather than storing `''`: a stored empty
+   * string reads as "a reason was given" to every `reason ? …` reader, so the
+   * only honest way to clear an answer is to remove it. The edit is stamped
+   * like every other door on this module, and nothing but that row's `reason`
+   * moves — the used/unused flag is a separate answer and stays put.
+   */
+  function setReason(entry, name, text, now) {
+    var want = String(name == null ? '' : name).trim().toLowerCase();
+    if (!want) return null;
+    var body = String(text == null ? '' : text).replace(/\r\n/g, '\n').trim();
+    if (body.length > MAX_REASON_CHARS) body = body.slice(0, MAX_REASON_CHARS).trim();
+    var next = _clone(entry);
+    if (!next) return null;
+    var review = (next.review && typeof next.review === 'object') ? next.review : null;
+    var gear = (review && Array.isArray(review.gear)) ? review.gear : null;
+    if (!gear) return null;
+    var found = false;
+    for (var i = 0; i < gear.length; i++) {
+      var r = gear[i];
+      if (!r || typeof r !== 'object') continue;
+      if (String(r.name == null ? '' : r.name).trim().toLowerCase() !== want) continue;
+      if (body) r.reason = body;
+      else delete r.reason;
+      found = true;
+    }
+    if (!found) return null;
+    var at = _now(now);
+    next.review.auditedAt = at;
+    next.editedAfterTripAt = at;
+    return next;
+  }
+
   var TripRecordEdit = {
     MAX_NOTE_CHARS: MAX_NOTE_CHARS,
     MAX_NOTES: MAX_NOTES,
+    MAX_REASON_CHARS: MAX_REASON_CHARS,
+    setReason: setReason,
     gearRows: gearRows,
     deadWeightKg: deadWeightKg,
     notes: notes,
