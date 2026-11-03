@@ -765,6 +765,59 @@ async function runTests() {
       'and a gated pack is manual too: no trade, no mode it cannot honour');
   });
 
+  await tester.group('a swap is offered while its row is still UNTICKED', (t) => {
+    // User report: "Im packing a heavier pack … it should detect that I already
+    // have in my checklist a heavier pack and suggest a swap, right? it only does
+    // that if I mark the heavier pack as 'packed'". The model HAD the swap — the
+    // scan reads presence, not the tick — but the empty-pack branch rendered only
+    // the starters, so the card withheld advice it already held until the first
+    // tick. The block now composes with that branch.
+    const sandbox = buildSandbox(createDom(), {
+      storage: { td_gear_pack_strategy: 'manual', td_gear_checklist: JSON.stringify({ 'Aether 65 Backpack': false }) },
+    });
+    const model = (over) => Object.assign({
+      mode: 'manual',
+      needsForecast: false,
+      canUndo: false,
+      canSwitchMode: false,
+      progress: { packed: 0, total: 1, pct: 0 },
+      packable: { total: 1, remaining: 1 },
+      delta: null,
+      starters: [{
+        key: 'Backpack', cat: 'Backpack', label: 'Backpack',
+        items: [{ id: 0, icon: '🎒', name: 'Daypack 20–25 L', sub: 'Pack', wt: 450, must: false, rec: true, why: '', trigger: '' }],
+      }],
+      swaps: [{
+        name: 'Aether 65 Backpack', wt: 1800, to: 'Daypack 20–25 L', toWt: 450, savesG: 1350,
+        cat: 'Backpack', layer: 'carry', present: true, packed: false,
+      }],
+    }, over || {});
+
+    const html = sandbox.sb.buildGearPackAdviceHtml(model());
+    t.assert(html.indexOf('gpa-block gpa-swaps') !== -1,
+      'nothing ticked, and the swap block still renders');
+    t.assert(html.indexOf('Aether 65 Backpack') !== -1 && html.indexOf('Daypack 20–25 L') !== -1,
+      'it names the row on the list and the lighter pick that replaces it');
+    t.assert(html.indexOf('data-gpa-swap="0"') !== -1,
+      'and carries the one-press write, so the advice is actionable where it appears');
+    // COMPOSED, not replaced: the list of what the trip still asks for is a
+    // different question and keeps its own block above the swaps.
+    t.assert(html.indexOf('gpa-block gpa-starters') !== -1
+      && html.indexOf('gpa-block gpa-starters') < html.indexOf('gpa-block gpa-swaps'),
+      'the starters keep their block, and the swaps follow it');
+
+    // The same advice survives the transition: ticking the row is not what makes
+    // it exist, so the block is there before AND after.
+    const ticked = sandbox.sb.buildGearPackAdviceHtml(model({ progress: { packed: 1, total: 1, pct: 100 } }));
+    t.assert(ticked.indexOf('gpa-block gpa-swaps') !== -1 && ticked.indexOf('data-gpa-swap="0"') !== -1,
+      'and it is the same block once the row is ticked, not a second kind of advice');
+
+    // No rows on the list → no scan → nothing to say, and the card must not
+    // invent an empty swap block under the empty state.
+    const bare = sandbox.sb.buildGearPackAdviceHtml(model({ starters: [], swaps: [] }));
+    t.assert(bare.indexOf('gpa-swaps') === -1, 'an empty scan prints no swap block');
+  });
+
   await tester.group('the empty pack states the count the button PACKS, not the pack universe', (t) => {
     // User report: the card said "22 items are on your checklist" while the
     // footer beside it offered to pack "21 remaining", and the press then packed

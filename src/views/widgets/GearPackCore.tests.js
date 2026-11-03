@@ -4415,6 +4415,34 @@ async function runTests() {
       'the pair that saves the most keeps the slot (got ' + JSON.stringify(toLite) + ')');
   });
 
+  // THE HEAVY PACK ON THE LIST (user report: "Im packing a heavier pack … it
+  // should detect that I already have in my checklist a heavier pack and suggest
+  // a swap, right? it only does that if I mark the heavier pack as 'packed'").
+  // The scan already read PRESENCE rather than the tick, so the swap is a fact
+  // about the row — the card's empty-pack branch was what dropped it. Both halves
+  // are pinned: the advice exists before any tick, and it names the closet's own
+  // lighter pack rather than the trip's catalog row.
+  await tester.group('a heavier pack is advised against while it is still unticked', function (t) {
+    const storage = {
+      td_gear_pack_strategy: 'manual',
+      td_gear_closet: JSON.stringify([
+        { name: 'Aether 65 Backpack', category: 'Backpack', subcategory: 'Backpack 🎒>Pack', weight: 1800 },
+        { name: 'Daypack 20–25 L', category: 'Backpack', subcategory: 'Backpack 🎒>Pack', weight: 450 },
+      ]),
+      td_gear_checklist: JSON.stringify({ 'Aether 65 Backpack': false }),
+    };
+    const swaps = buildCore({ storage }).api.gearPackLighterSwaps();
+    const row = swaps.filter(function (s) { return s.name === 'Aether 65 Backpack'; })[0];
+    t.assert(!!row && row.to === 'Daypack 20–25 L',
+      'the UNTICKED heavy pack is offered the lighter pack of the same role (got '
+        + JSON.stringify(swaps) + ')');
+    t.assert(!!row && row.present === true && row.packed === false,
+      'and the advice states on-list-but-not-ticked, so the write preserves the row');
+    t.assert(!!row && row.savesG === 1350,
+      'the stated saving is the two closet weights\u2019 difference (got '
+        + (row && row.savesG) + ')');
+  });
+
   await tester.group('a swap keeps the checklist slot it replaces', (t) => {
     // THE REPORT: "the replace item doesn't seem to work — I don't see it
     // swapped out in my gear checklist when I pressed replace". The swap wrote
