@@ -19018,6 +19018,32 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the advice wrote nothing onto the checklist on its own');
   });
 
+  await tester.group('a swap row is two lines, and nothing in it is cut off', (t) => {
+    // User report, over `Dog Pack / Carry → Dog Collapsible Bowl`: "we might need
+    // to have this in 2 lines. as right now it is cutting off and it is ugly".
+    //
+    // The row WAS two lines, but the press spanned both of them — so on a narrow
+    // card it took its width twice, and the two text cells (which were
+    // `nowrap` + ellipsis) clipped exactly where the item's name lives.
+    const block = /'(\.gpa-row--swap \{[^']*)'/.exec(mjsSrc);
+    t.assert(!!block, 'the swap row rule is present');
+    t.assert(/grid-template-areas:\"name save save\" \"to wt cta\"/.test(block[1]),
+      'the press owns its own cell on the second line rather than spanning both (got "'
+        + (block ? block[1].slice(0, 160) : '') + '")');
+    const rule = (sel) => {
+      const m = new RegExp('\\' + sel + ' \\{([^}]*)\\}').exec(mjsSrc);
+      return m ? m[1] : '';
+    };
+    const toRule = rule('.gpa-row--swap .gpa-to');
+    t.assert(/white-space:normal/.test(toRule) && !/white-space:nowrap/.test(toRule),
+      'the candidate name WRAPS instead of being clipped (got "' + toRule + '")');
+    t.assert(/overflow-wrap:anywhere/.test(toRule) && !/text-overflow:ellipsis/.test(toRule),
+      'and a long one breaks rather than ending in an ellipsis');
+    const nameRule = rule('.gpa-row--swap .gpa-name');
+    t.assert(/white-space:normal/.test(nameRule) && !/text-overflow:ellipsis/.test(nameRule),
+      'the row\u2019s own name wraps too \u2014 the one line with the most room is the one that needed it');
+  });
+
   return tester.report();
 }
 
