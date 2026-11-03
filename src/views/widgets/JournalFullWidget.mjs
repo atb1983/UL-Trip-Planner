@@ -855,6 +855,38 @@ function _jfFirstNum() {
   return null;
 }
 
+/** How long the trip spent on the trail, from the record's own window. Days and
+ *  hours only — a summary is not a stopwatch — and '' when the record has no
+ *  usable pair, so the row is skipped instead of reading "0 min". */
+function _jfTripElapsedText(trip, mp) {
+  try {
+    function firstMs() {
+      for (var i = 0; i < arguments.length; i++) {
+        var v = arguments[i];
+        if (v == null || v === '') continue;
+        var n = (typeof v === 'number') ? v : Date.parse(String(v));
+        if (!isFinite(n) || n <= 0) continue;
+        return n < 1e12 ? n * 1000 : n;
+      }
+      return null;
+    }
+    var from = firstMs(trip && trip.startTs, trip && trip.startDate,
+      trip && trip.missionParams && trip.missionParams.startDate,
+      mp && mp.startTs, mp && mp.startDate);
+    var to = firstMs(trip && trip.endTs, trip && trip.completedAt, trip && trip.timestamp,
+      mp && mp.endTs, mp && mp.completedAt);
+    if (from == null || to == null || to <= from) return '';
+    var mins = Math.round((to - from) / 60000);
+    if (mins < 60) return mins + ' min';
+    var hrs = Math.floor(mins / 60);
+    var remMin = mins % 60;
+    if (hrs < 24) return hrs + ' h' + (remMin ? ' ' + remMin + ' min' : '');
+    var d = Math.floor(hrs / 24);
+    var remH = hrs % 24;
+    return d + ' d' + (remH ? ' ' + remH + ' h' : '');
+  } catch (_) { return ''; }
+}
+
 function _jfFormatDateTime(val, withTime) {
   if (!val) return '';
   // EPOCH UNITS ARE DECIDED ONCE, and a numeric STRING is an epoch too: the
@@ -2048,29 +2080,127 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     html += _collapsibleCard('pitch', '⛺ Pitch Guide', 'Campsite quality', _pitchBody);
   }
 
-  // Achievements (achievements plugin): the badges the user actually earned
-  // (canonical AchievementRepository.getAll → earned flag).
+  // TRIP RECORDS (user request: "it would be nice having records … time spent in
+  // the trip, kms done, days"). Every number is read from THIS record — no
+  // goals, no comparison to other trips — and a missing one is omitted rather
+  // than printed as a dash: a record card that ranks the user is a different
+  // feature, and one that shows five dashes is not a record.
+  if (_briefPluginOn('insights')) {
+    var _recRows = '';
+    var _recTime = _jfTripElapsedText(trip, mp);
+    if (_recTime) {
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl">⏱️ ' +
+        _esc(_jfT('widget.journal.records.time', 'Time on trail')) +
+        '</span><span class="jfd-val">' + _esc(_recTime) + '</span></div>';
+    }
+    if (dist != null && dist > 0) {
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl">📏 ' +
+        _esc(_jfT('widget.journal.records.distance', 'Distance')) +
+        '</span><span class="jfd-val">' + _esc(String(Math.round(dist * 10) / 10)) + ' km</span></div>';
+    }
+    if (elev != null) {
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl">⛰️ ' +
+        _esc(_jfT('widget.journal.records.ascent', 'Ascent')) +
+        '</span><span class="jfd-val">+' + _esc(String(elev)) + ' m</span></div>';
+    }
+    if (days) {
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl">🗓️ ' +
+        _esc(_jfT('widget.journal.records.days', 'Days')) +
+        '</span><span class="jfd-val">' + _esc(String(duration || days)) + '</span></div>';
+    }
+    if (_recRows) {
+      html += _collapsibleCard('records', '📊 ' + _jfT('widget.journal.records.title', 'Trip records'), '', _recRows);
+    }
+  }
+
+  // Achievements (achievements plugin): THIS trip's badges, never the account's.
+  // The flat list of everything ever unlocked answered a question nobody asks on
+  // a trip record — the card said "5 earned" over a trip that earned none. The
+  // record's own window (startTs/startDate … endTs/completedAt) is the
+  // attribution rule, and it has ONE owner: `atArchivedEarnedBadges` in the
+  // Active Trip view, which the wrap hub's milestones review already reads. That
+  // seam is used when the view is loaded; the local copy below is for the
+  // standalone mounts (HistoryPanel, sandbox tests) where it is not, and states
+  // the same rule deliberately.
   if (_briefPluginOn('achievements')) {
-    var _earned = [];
-    try {
-      if (typeof window !== 'undefined' && window.AchievementRepository &&
-          typeof window.AchievementRepository.getAll === 'function') {
-        var _allB = window.AchievementRepository.getAll();
-        if (Array.isArray(_allB)) {
-          for (var _bi = 0; _bi < _allB.length; _bi++) {
-            var _b = _allB[_bi] || {};
-            if (_b.earned) _earned.push(_b);
-          }
+    function _tripBadgesLocal(entry) {
+      var out = { trip: [], earned: 0, total: 0, dated: false };
+      try {
+        var repo = (typeof window !== 'undefined') ? window.AchievementRepository : null;
+        if (!repo || typeof repo.getAll !== 'function') return out;
+        var rows = repo.getAll();
+        if (!Array.isArray(rows)) return out;
+        out.total = rows.length;
+        var rec = entry || {};
+        var startMs = Number(rec.startTs);
+        if (!isFinite(startMs) || startMs <= 0) {
+          var sd = rec.startDate || (rec.missionParams && rec.missionParams.startDate);
+          startMs = sd ? new Date(sd).getTime() : NaN;
         }
+        var endMs = Number(rec.endTs || rec.completedAt || rec.timestamp);
+        if (!isFinite(endMs) || endMs <= 0) endMs = Date.now();
+        var dated = isFinite(startMs) && startMs > 0 && endMs >= startMs;
+        out.dated = dated;
+        for (var i = 0; i < rows.length; i++) {
+          var b = rows[i];
+          if (!b || !b.earned) continue;
+          out.earned++;
+          if (!dated || !b.earnedAt) continue;
+          var at = new Date(b.earnedAt).getTime();
+          if (!isFinite(at)) continue;
+          if (at >= startMs && at <= endMs) out.trip.push(b);
+        }
+      } catch (_) { /* a repo that refused leaves the card empty, not wrong */ }
+      return out;
+    }
+    var _ach = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atArchivedEarnedBadges === 'function') {
+        _ach = window.atArchivedEarnedBadges(trip);
       }
-    } catch (_) {}
-    if (_earned.length) {
+    } catch (_) { _ach = null; }
+    if (!_ach || !_ach.total) _ach = _tripBadgesLocal(trip);
+    // The account's level is the one piece of global context worth carrying:
+    // it says where these badges sit, without listing badges that predate the
+    // trip. Read from the same repository the Achievements panel reads.
+    var _achLevel = '';
+    try {
+      var _us = (typeof window !== 'undefined') ? window.UserStatsRepository : null;
+      if (_us && typeof _us.getStats === 'function') {
+        var _st = _us.getStats();
+        if (_st && _st.level) _achLevel = String(_st.level);
+      }
+    } catch (_) { _achLevel = ''; }
+
+    if (_ach && _ach.total) {
       var _achBody = '';
-      for (var _ei = 0; _ei < _earned.length; _ei++) {
-        var _be = _earned[_ei];
-        _achBody += '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_be.icon || '🎖️') + ' ' + _esc(_be.name || _be.title || 'Badge') + '</span><span class="jfd-val">✓</span></div>';
+      if (_achLevel) {
+        _achBody += '<div class="jfd-row"><span class="jfd-lbl">🏅 ' +
+          _esc(_jfT('widget.journal.ach.level', 'Level')) +
+          '</span><span class="jfd-val">' + _esc(_achLevel) + '</span></div>';
       }
-      html += _collapsibleCard('achievements', '🎖️ Achievements', _earned.length + ' earned', _achBody);
+      var _achTrip = Array.isArray(_ach.trip) ? _ach.trip : [];
+      for (var _ei = 0; _ei < _achTrip.length; _ei++) {
+        var _be = _achTrip[_ei] || {};
+        _achBody += '<div class="jfd-row"><span class="jfd-lbl">' +
+          _esc(_be.emoji || _be.icon || '🎖️') + ' ' +
+          _esc(_be.name || _be.title || 'Badge') +
+          '</span><span class="jfd-val">✓</span></div>';
+      }
+      // The honest half: a dated record that earned nothing says so, and the
+      // overall count stays available as context rather than as a trophy list.
+      if (_ach.dated && !_achTrip.length) {
+        _achBody += '<div class="jfd-row"><span class="jfd-lbl">' +
+          _esc(_jfT('widget.journal.ach.none', 'No badge was earned on this trip.')) +
+          '</span><span class="jfd-val"></span></div>';
+      }
+      _achBody += '<div class="jfd-row"><span class="jfd-lbl">🎖️ ' +
+        _esc(_jfT('widget.journal.ach.unlocked', 'unlocked overall')) +
+        '</span><span class="jfd-val">' + _ach.earned + ' / ' + _ach.total + '</span></div>';
+      var _achChip = _achTrip.length
+        ? _achTrip.length + ' ' + _jfT('widget.journal.ach.onTrip', 'on this trip')
+        : '';
+      html += _collapsibleCard('achievements', '🎖️ ' + _jfT('widget.journal.ach.title', 'Achievements'), _achChip, _achBody);
     }
   }
 
@@ -3356,18 +3486,58 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '</div>') : '') +
 
       (_summaryWeatherOn ? ('<!-- Section: Weather Reality -->' +
-      '<div class="drawer-section-card weather jfs-collapsible">' +
-        '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
-          '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : '--') + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
-        '</button>' +
-        '<div class="dsc-body">' +
-        '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' + _esc(dayData.weatherCondition || dayData.actualCondition || '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' + (dayData.actualMinTemp ? _esc(dayData.actualMinTemp) + '°C' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">☀️ Day High</span><span class="dsc-val">' + (dayData.actualMaxTemp ? _esc(dayData.actualMaxTemp) + '°C' : '--') + '</span></div>' +
-        (dayData.weatherNotes ? '<div class="dsc-note">' + _esc(dayData.weatherNotes) + '</div>' : '') +
-        '</div>' +
-      '</div>') : '') +
+      (function () {
+        // ACTUAL FIRST, FORECAST AS THE FALLBACK, AND THE DELTA BETWEEN THEM (user
+        // report: this card was three dashes). A finished record usually carries
+        // the plan's weather but no logged observation — so the card now says
+        // WHICH it is showing, and prints the difference wherever both exist,
+        // which is the whole point of a "reality" card.
+        var _wd = (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days))
+          ? (trip.days[activeDayKey] || {}) : {};
+        var _ws = (mp.weather && mp.weather.current) || (trip && trip.weather && trip.weather.current) || {};
+        var _condA = _jfFirstText(dayData.weatherCondition, dayData.actualCondition);
+        var _condP = _jfFirstText(_wd.predictedCondition, _ws.condition);
+        var _loA = _jfFirstNum(dayData.actualMinTemp);
+        var _hiA = _jfFirstNum(dayData.actualMaxTemp);
+        var _loP = _jfFirstNum(_wd.predictedMinTemp, _ws.lo);
+        var _hiP = _jfFirstNum(_wd.predictedMaxTemp, _ws.temp, _ws.hi);
+        function _wxTag(hasActual) {
+          if (!hasActual && !_condP && _loP == null && _hiP == null) return '';
+          return '<span class="jfd-src-tag">' + _esc(hasActual
+            ? _jfT('widget.journal.weather.logged', 'logged')
+            : _jfT('widget.journal.weather.forecast', 'forecast')) + '</span>';
+        }
+        function _wxDelta(a, p, unit) {
+          if (a == null || p == null) return '';
+          var d = Math.round((Number(a) - Number(p)) * 10) / 10;
+          if (!isFinite(d)) return '';
+          var sign = d > 0 ? '+' : (d < 0 ? '\u2212' : '\u00b1');
+          return ' <span class="jfd-delta">' + sign + _esc(String(Math.abs(d))) + unit + '</span>';
+        }
+        function _wxTemp(a, p) {
+          if (a != null) return _esc(String(Math.round(Number(a)))) + '\u00b0C';
+          if (p != null) return _esc(String(Math.round(Number(p)))) + '\u00b0C';
+          return '--';
+        }
+        var _condTxt = _condA || _condP;
+        var _headTxt = _hiA != null ? Math.round(_hiA) + '\u00b0C'
+          : (_hiP != null ? Math.round(_hiP) + '\u00b0C' : '--');
+        return '<div class="drawer-section-card weather jfs-collapsible">' +
+          '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
+            '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
+            '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + _headTxt + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
+          '</button>' +
+          '<div class="dsc-body">' +
+          '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' +
+            (_condTxt ? _esc(_condTxt) : '--') + ' ' + _wxTag(!!_condA) + '</span></div>' +
+          '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' +
+            _wxTemp(_loA, _loP) + _wxDelta(_loA, _loP, '\u00b0') + ' ' + _wxTag(_loA != null) + '</span></div>' +
+          '<div class="dsc-row"><span class="dsc-lbl">☀️ Day High</span><span class="dsc-val">' +
+            _wxTemp(_hiA, _hiP) + _wxDelta(_hiA, _hiP, '\u00b0') + ' ' + _wxTag(_hiA != null) + '</span></div>' +
+          (dayData.weatherNotes ? '<div class="dsc-note">' + _esc(dayData.weatherNotes) + '</div>' : '') +
+          '</div>' +
+        '</div>';
+      })()) : '') +
 
       // Pitch & Camp Comfort (pitch plugin, mirrors the editor's Section 10)
       // so Trip Details shows the campsite rows + night notes the user
@@ -3401,6 +3571,36 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<div class="dsc-row"><span class="dsc-lbl">🔥 Calories</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">💪 Protein</span><span class="dsc-val">' + (protNum != null ? protNum + ' g' : '--') + '</span></div>' +
         '<div class="dsc-row"><span class="dsc-lbl">🍞 Food Weight</span><span class="dsc-val">' + (foodNum != null ? foodNum + ' kg' : '--') + '</span></div>' +
+        (function () {
+          // PLAN → REALITY (user request: "should show the delta (reality)"). One
+          // row per metric, and only where the record carries BOTH numbers: a
+          // delta against a plan this trip never had is arithmetic about nothing.
+          var _hp = null;
+          try { _hp = _jfHydrationPayload(trip); } catch (_) { _hp = null; }
+          var _sc = (_hp && _hp.scenario) ? _hp.scenario : null;
+          if (!_sc) return '';
+          var _rows = '';
+          function _deltaRow(ico, label, actual, planned, unit, digits) {
+            var a = (actual == null || actual === '') ? null : Number(actual);
+            var p = (planned == null || planned === '') ? null : Number(planned);
+            if (a == null || p == null || !isFinite(a) || !isFinite(p)) return;
+            var d = Math.round((a - p) * 10) / 10;
+            var sign = d > 0 ? '+' : (d < 0 ? '\u2212' : '\u00b1');
+            function fmt(v) {
+              var n = digits ? Math.round(v * 10) / 10 : Math.round(v);
+              return String(n);
+            }
+            _rows += '<div class="dsc-row"><span class="dsc-lbl">' + ico + ' ' + _esc(label) +
+              ' <span class="jfd-src-tag">' + _esc(_jfT('widget.journal.records.planToReality', 'plan \u2192 reality')) + '</span></span>' +
+              '<span class="dsc-val">' + fmt(p) + ' \u2192 ' + fmt(a) + ' ' + _esc(unit) +
+              ' <span class="jfd-delta">' + sign + fmt(Math.abs(d)) + ' ' + _esc(unit) + '</span></span></div>';
+          }
+          _deltaRow('🥤', _jfT('widget.journal.records.water', 'Water'), waterNum, _sc.totalWater, 'L', true);
+          _deltaRow('🧂', _jfT('widget.journal.records.electro', 'Electrolytes'), electroNum, _sc.electrolytes, _jfT('widget.journal.records.tabs', 'tabs'), false);
+          _deltaRow('🔥', _jfT('widget.journal.records.calories', 'Calories'), calNum, _sc.totalCalories, 'kcal', false);
+          _deltaRow('🍞', _jfT('widget.journal.records.food', 'Food weight'), foodNum, _sc.foodKg, 'kg', true);
+          return _rows;
+        })() +
         (dayData.hydrationNotes ? '<div class="dsc-note">' + _esc(dayData.hydrationNotes) + '</div>' : '') +
         '</div>' +
       '</div>') : '') +
