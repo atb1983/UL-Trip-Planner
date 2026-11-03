@@ -1135,8 +1135,13 @@ async function runTests() {
       + JSON.stringify((record.totalList || []).map((r) => r.name || r.item)) + ')');
     t.assert(!!added && added.category === 'Clothing',
       'with its category (got ' + JSON.stringify(added) + ')');
-    t.assert(!!added && /Shell/.test(String(added.subcategory || '')),
-      'and its own subcategory, so the row files under Clothing \u203A Shell instead of a name-derived guess (got '
+    // The stored token is the taxonomy PAIR. A bare 'Shell' satisfied a /Shell/
+    // test while no caption reader could use it — the row then rendered its
+    // name-derived layer label ('Accessory · Detail'), which is exactly the
+    // report this group pins (user report: "it added it with the wrong
+    // subcategory … it does it with any element").
+    t.assert(!!added && String(added.subcategory || '') === 'Clothing>Shell',
+      'and its own subcategory in the shape every reader captions, so the row files under Clothing \u203A Shell instead of a name-derived guess (got '
       + JSON.stringify(added && added.subcategory) + ')');
   });
 
