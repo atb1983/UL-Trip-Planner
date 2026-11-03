@@ -4923,11 +4923,6 @@
     // "breakfast / on the trail / dinner" as three uppercase lines was the one
     // place in the panel where a section had no picture at all.
     var slotIcons = { breakfast: '🍳', trail: '🥜', dinner: '🍲' };
-    // Picked meals are counted ONCE, in the FIRST meal time that offers them.
-    // The planner may rank the same meal under two slots (a trail mix in 'trail'
-    // and in 'snack'), and counting it in both would print a day's calories
-    // twice — the bar has to be a measure, not a guess.
-    var countedPicks = {};
     var fitNames = {
       spot: _t('panel.hydrationNutrition.fitSpot', 'on target'),
       close: _t('panel.hydrationNutrition.fitClose', 'close'),
@@ -4975,13 +4970,6 @@
         if (!_mealMatchesQuery(meal, query)) return false;
         return true;
       });
-      // "Add the best option" — one tap for the planner's own recommendation,
-      // at the servings it computed to hit the slot's target. Picked BEFORE the
-      // sort, so changing the display order does not change the recommendation.
-      var best = null;
-      for (var b = 0; b < ideas.length; b++) {
-        if (!best || _fitRank(ideas[b].fit) < _fitRank(best.fit)) best = ideas[b];
-      }
       if (_planSort === 'kcal') {
         ideas.sort(function (a, c) { return (Number(a.kcalTotal) || 0) - (Number(c.kcalTotal) || 0); });
       } else if (_planSort === 'name') {
@@ -4994,54 +4982,6 @@
           return (Number(a.meal && a.meal.grams) || 0) - (Number(c.meal && c.meal.grams) || 0);
         });
       }
-      var addBest = '';
-      if (best && best.meal) {
-        var bestCount = Math.max(1, Math.round(Number(best.servings) || 1));
-        var bestName = _mealDisplayName(best.meal);
-        var bestLabel = _t('panel.hydrationNutrition.addBestAria', 'Add the best option, {name} ({n} servings)')
-          .replace('{name}', bestName).replace('{n}', String(bestCount));
-        addBest = '<button type="button" class="hnp-slot-add"' +
-          (dayTag === null
-            ? ' data-hnp-add-many="' + _esc(best.meal.id) + '" data-hnp-count="' + bestCount + '"'
-            : ' data-hnp-add-day="' + _esc(best.meal.id) + '" data-hnp-day="' + dayTag + '"') +
-          ' title="' + _esc(bestLabel) + '" aria-label="' + _esc(bestLabel) + '">＋ ' +
-          // The LABEL says what the tap does ("Add best"), the aria/title say how
-          // much ("Add the best option, Overnight oats (2 servings)"). "＋ Add 2
-          // servings" read as a serving stepper, which it is not (user request).
-          _esc(_t('panel.hydrationNutrition.addBestShort', 'Add best')) +
-          '</button>';
-      }
-      // How much of this meal time's target the TRIP already covers, in the same
-      // per-serving × picked-servings basis the picks card and the rows state.
-      // Derived from the slot's own idea list (not the filtered one), so typing
-      // in the search box cannot make the bar move — it measures the plan, not
-      // the view.
-      var slotPicked = 0;
-      var slotHasKcal = false;
-      var slotIdeas = slot.ideas || [];
-      for (var si = 0; si < slotIdeas.length; si++) {
-        var slotMeal = slotIdeas[si] && slotIdeas[si].meal;
-        if (!slotMeal) continue;
-        var slotKcal = Number(slotMeal.kcal) || 0;
-        if (slotKcal > 0) slotHasKcal = true;
-        if (countedPicks[slotMeal.id]) continue;
-        var slotServings = Number((chosen || {})[slotMeal.id]) || 0;
-        if (slotServings <= 0 || slotKcal <= 0) continue;
-        countedPicks[slotMeal.id] = true;
-        slotPicked += slotKcal * slotServings;
-      }
-      var slotPct = (slot.kcalTarget > 0 && slotPicked > 0)
-        ? Math.min(100, Math.round((slotPicked / slot.kcalTarget) * 100)) : 0;
-      var slotTrack = (slot.kcalTarget > 0 && slotHasKcal)
-        ? '<div class="hnp-slot-track' + (slotPicked >= slot.kcalTarget ? ' is-full' : '') + '"' +
-            ' role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + slotPct + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.slotPickedAria', '{picked} of {target} kcal picked for {slot}')
-              .replace('{picked}', String(Math.round(slotPicked)))
-              .replace('{target}', String(slot.kcalTarget))
-              .replace('{slot}', String(slotNames[slot.key] || slot.key))) + '">' +
-            '<span class="hnp-slot-track-fill" style="width:' + slotPct + '%"></span>' +
-          '</div>'
-        : '';
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
         '<span class="hnp-slot-ico" aria-hidden="true">' + _esc(slotIcons[slot.key] || '🍽️') + '</span>' +
         '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
@@ -5050,7 +4990,7 @@
         (slot.kcalTarget > 0
           ? '<span class="hnp-slot-target">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(slot.kcalTarget))) + '</span>'
           : '') +
-        addBest + '</div>' + slotTrack;
+        '</div>';
       if (!ideas.length) {
         // Name the filter that emptied the slot. "Nothing in your library for
         // this slot yet" is wrong when the library HAS meals and the source
@@ -5959,7 +5899,9 @@
       }
       if (key === 'tabs') {
         var tabsN = Math.round(value);
-        copy.name = item + ' x' + tabsN;
+        // One tab is the row itself: the suffix only says something above 1
+        // (user request: "Electrolyte tabs x1" → "Electrolyte tabs").
+        copy.name = item + (tabsN > 1 ? ' x' + tabsN : '');
         copy.weight = tabsN * 5;
       } else {
         var litres = (key === 'water' || key === 'petWater');
@@ -8046,6 +7988,14 @@ function _packOpenHtml() {
     var alsoPack = !!(opts && opts.packed);
     var bridge = _packBridge();
     if (!bridge || typeof bridge.addMealRow !== 'function') return 0;
+    // DERIVED ROWS RECONCILE BY BASE FIRST. Their amount lives in the NAME
+    // ("Water Carry 2.8L"), so handing the new spelling to `addMealRow` — which
+    // adds by exact name — left the previous amount on the checklist and grew
+    // it by one row on every water change (user report: "it adds a new row of
+    // water carry every time I make a change"). `syncPlanRows` renames the row
+    // the pack already carries, and the `_packHasMeal` check below then skips
+    // it instead of adding a twin.
+    try { _syncDerivedRowsToPack(); } catch (_) { /* the pack owns the write */ }
     var rows = _bulkSubjectRows() || [];
     var seen = {};
     var added = 0;

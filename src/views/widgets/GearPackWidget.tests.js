@@ -6410,8 +6410,11 @@ async function runTests() {
     // "some row shows ~280 g", which is why it drifted quietly.)
     t.assert(html.indexOf('~120 g') !== -1,
       'a missing bottom row shows the CATALOG weight for that item (120 g), not the layer average');
-    t.assert(html.indexOf('~520 g') !== -1,
-      'a missing shoe row shows the catalog 520 g, where the layer average said 350 g');
+    // Below zero the catalog's shoe is `Insulated Boots` (700 g) — the 520 g
+    // trail shoe starts at 0–2 °C now, so quoting its grams here would name a
+    // garment the trip is not being told to bring.
+    t.assert(html.indexOf('~700 g') !== -1,
+      'a missing sub-zero shoe row shows the catalog 700 g of the insulated boot');
     t.assert(html.indexOf('~350 g') === -1,
       'no missing row falls back to a layer average the catalog contradicts');
     // User request: "gp-worn-toggle is-worn is not working — the button I
@@ -13566,6 +13569,30 @@ async function runTests() {
       'the renamed row weighs the new amount (got ' + JSON.stringify(planGhosts) + ')');
     t.assert(counts && counts.changed === true && counts.renamed === 2 && counts.added === 1 && counts.removed === 1,
       'and the answer states what it did (got ' + JSON.stringify(counts) + ')');
+
+    // DUPLICATE SPELLINGS OF ONE BASE. Older builds added a fresh row on every
+    // water change, so a checklist can hold two amounts of one base. The
+    // reconcile keeps the plan's current name, drops the unticked leftovers and
+    // leaves a ticked row alone (that tick is the user's).
+    const sbDup = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({
+          'Water Carry 2.8L': false,
+          'Water Carry 3.1L': false,
+          'Water Carry 4.0L': true,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbDup.sandbox);
+    sbDup.sandbox.window.gearPackChecklistProgress.syncPlanRows([
+      { name: 'Water Carry 3.4L', item: 'Water Carry', weight: 3400, category: 'Cook & Hydration', sub: 'Hydration' },
+    ]);
+    const dupList = JSON.parse(sbDup.storage['td_gear_checklist'] || '{}');
+    const waterNames = Object.keys(dupList).filter(function (n) { return n.indexOf('Water Carry') === 0; });
+    t.assert(waterNames.length === 2 && dupList['Water Carry 3.4L'] === false && dupList['Water Carry 4.0L'] === true,
+      'one base collapses to the plan\u2019s name plus the user\u2019s ticked row (got ' + JSON.stringify(waterNames) + ')');
   });
 
   await tester.group('Pack All packs the checklist, never the whole gear closet', (t) => {
@@ -14282,7 +14309,7 @@ async function runTests() {
     const coldSlot = buildMockSlot();
     cold.sandbox.window.mountGearPackWidget(coldSlot);
     const coldHtml = coldSlot._innerHTML;
-    const coldLayers = ['Merino Base Layer', 'Insulated Pants', 'Trail Running Shoes',
+    const coldLayers = ['Merino Base Layer', 'Insulated Pants', 'Insulated Boots',
       'Merino Wool Hiking Socks', 'Softshell', 'Down Jacket',
       'Thermal Gloves / Wind Mitts', 'Warm Beanie'];
     const missingCold = coldLayers.filter(function (n) { return coldHtml.indexOf(n) !== -1; });

@@ -152,10 +152,6 @@
    consumption lane: same track, same fill, amber while short and green once the
    picks reach it (the accessible name carries the two figures, so the bar is
    never colour-only). */
-.hnp-slot-track{height:4px;margin:-2px 0 8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
-.hnp-slot-track-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#fbbf24,#38bdf8);transition:width .3s ease}
-.hnp-slot-track.is-full .hnp-slot-track-fill{background:linear-gradient(90deg,#34d399,#a3e635)}
-@media (prefers-reduced-motion:reduce){.hnp-slot-track-fill{transition:none}}
 /* minmax(0,1fr), not a bare grid: an `auto` track never shrinks below its
    item's MIN-content, so a long meal name sized the track (MEASURED: 390.5px
    track in a 292px card) and the row overflowed the panel. */
@@ -459,9 +455,6 @@
    "Recommended" badge and its picked count: the button belongs to that family
    of advice, while the row frame stays neutral so the selection tints
    (`.is-selected` / `.is-pick-checked`) remain the only row-level colour. */
-.hnp-slot-add{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:24px;margin:0 0 0 2px;padding:0 8px;border-radius:999px;border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.18);color:#fcd34d;font:800 10.5px/1 Sora,Inter,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}
-.hnp-slot-add:hover{background:rgba(245,158,11,.3);border-color:rgba(245,158,11,.75)}
-.hnp-slot-add:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* ── The meal detail, rendered in the right inspector's sub-panel ─────────
    `openSubPanel` supplies its own head (icon + meal name + ✕) and padding, so
    these rules style the BODY only. The classes are prefixed `.hnp-` and are
@@ -1331,7 +1324,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
      the tiles. The shop row's item button IS the tick target (the checkbox box
      lives inside it), so it takes the floor instead of its 36px desktop
      rhythm; "＋ Add N servings" is a per-row action beside the meal's name. */
-  .hnp-shop-more .hnp-more-toggle,.hnp-row--shop .hnp-shop-main,.hnp-slot-add{min-height:44px}
+  .hnp-shop-more .hnp-more-toggle,.hnp-row--shop .hnp-shop-main{min-height:44px}
   .hnp-shop-tile-main{min-height:92px}
 }
 @media (prefers-reduced-motion:reduce){.hnp-idea,.hnp-btn,.hnp-step,.hnp-progress-fill,.hnp-recipe-caret,.hnp-pick>label,.hnp-consume-track-fill,.hnp-consume-check,.hnp-consumption-item{transition:none}}

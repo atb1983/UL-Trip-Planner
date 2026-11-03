@@ -406,7 +406,10 @@ function run() {
   // matters is that ONE row is the band ANSWER — `LAYER_SELECTION_POLICY` admits
   // one pick per layer — so the pin is the first (ranked) row plus an allowlist
   // for the standard-weight alternatives, not "one row in the whole catalog".
-  const BUDGET_SLEEP_BAGS = ['Synthetic Sleeping Bag', 'Synthetic Quilt'];
+  const BUDGET_SLEEP_BAGS = ['Synthetic Sleeping Bag', 'Synthetic Quilt',
+    // The UL row is the mode's answer, never the band answer: `pick` prefers
+    // the flagged ordinary bag, and only `ultralight` ranks by weight.
+    'UL Sleeping Bag'];
   for (const band of k.TEMPS.map((t) => t.key)) {
     const bags = k.suggestFor('Sleep', band, 'any', 'recommended', 'overnight')
       .filter((s) => s.layer === 'bag').map((s) => s.name);
@@ -437,6 +440,33 @@ function run() {
   assert.ok(sleepWarm.some((s) => s.layer === 'bag'), 'warm sleep still suggests a quilt');
   assert.ok(sleepWarm.some((s) => s.layer === 'top'), 'warm sleep suggests a light sleep tee');
   assert.ok(sleepWarm.some((s) => s.layer === 'bottom'), 'warm sleep suggests light bottoms');
+
+  // ── A dedicated UL sleep pair, and a sub-zero boot — not a mild shoe ──
+  // User request: the UL mode had nothing lighter than the ordinary bag below
+  // 5 °C, and a 230 g mesh runner was claiming the below-zero band.
+  const ulPair = k.suggestFor('Sleep', 'range0_2', 'any', 'ultralight', 'overnight');
+  assert.ok(ulPair.some((s) => s.name === 'UL Sleeping Bag'),
+    'ultralight at 0–2 °C offers the UL bag');
+  assert.ok(ulPair.some((s) => s.name === 'UL Sleeping Pad'),
+    '...and the UL pad — a pair, not one lighter row');
+  assert.equal(k.pickLayerItem(ulPair.filter((s) => s.layer === 'bag'), 'ultralight').name,
+    'UL Sleeping Bag', 'and the mode actually picks the UL bag');
+  assert.equal(k.pickLayerItem(ulPair.filter((s) => s.layer === 'pad'), 'ultralight').name,
+    'UL Sleeping Pad', '...and the UL pad');
+  assert.ok(k.suggestFor('Sleep', 'lt0', 'any', 'ultralight', 'overnight')
+    .every((s) => s.name.indexOf('UL ') !== 0),
+    'the sub-zero night keeps the warm rows: no UL sleep row claims it');
+
+  const shoesAt = (band, mode) => k.suggestFor('Clothing', band, 'walk', mode)
+    .filter((s) => s.layer === 'shoes').map((s) => s.name);
+  assert.equal(shoesAt('lt0', 'recommended')[0], 'Insulated Boots',
+    'recommended below zero answers with insulated boots (got ' + JSON.stringify(shoesAt('lt0', 'recommended')) + ')');
+  assert.equal(shoesAt('range0_2', 'recommended')[0], 'Trail Running Shoes',
+    'the ordinary trail shoe starts at 0–2 °C');
+  assert.ok(shoesAt('lt0', 'ultralight').indexOf('UL Trail Runners') === -1,
+    'the UL runner never claims the freezing band (got ' + JSON.stringify(shoesAt('lt0', 'ultralight')) + ')');
+  assert.equal(shoesAt('lt0', 'ultralight')[0], 'Insulated Boots',
+    'ultralight falls back to the insulated boot below zero rather than a mesh shoe');
 
   // ── strategyPlan: ONE method, same 3 modes + weather + activity ──────
   // Both surfaces call this with the same conditions and MUST receive the

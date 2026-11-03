@@ -9659,6 +9659,13 @@ function _gpRunPackAll(names, opts) {
         var counts = { added: 0, renamed: 0, removed: 0, changed: false };
         var state = _getPackedState() || {};
         var byBase = {};
+        // A plan base at MORE than one spelling is the leftover of a previous
+        // amount ("Water Carry 2.8L" beside "Water Carry 3.1L"). Left unchecked
+        // they accumulate one per change, because only the first row per base
+        // takes part in the reconcile below (user report: "it adds a new row of
+        // water carry every time I make a change"). Collected here and dropped
+        // after the rename pass — unless the user has ticked them, which is
+        // their decision, not a stale amount.
         for (var key in state) {
           if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
           var kb = baseOf(key);
@@ -9689,6 +9696,22 @@ function _gpRunPackAll(names, opts) {
           window.gearPackChecklistProgress.addMealRow({
             name: want.name, grams: want.grams, category: want.category, sub: want.sub
           });
+        }
+        // Duplicate spellings of a base the plan still asks for: keep exactly
+        // the plan's current name, drop the unticked leftovers. Read from a
+        // FRESH map — the renames above already moved some of the snapshot's
+        // keys, and removing those again would report work that never happened.
+        var after = _getPackedState() || {};
+        for (var ck in after) {
+          if (!Object.prototype.hasOwnProperty.call(after, ck)) continue;
+          var cb = baseOf(ck);
+          if (!cb || !desired[cb]) continue;
+          if (ck === desired[cb].name) continue;
+          if (after[ck] === true) continue;
+          if (gearPackChecklistMutation('remove', { name: ck })) {
+            counts.removed++;
+            counts.changed = true;
+          }
         }
         // Stale amounts: the plan no longer asks for this row at all.
         for (var sb in byBase) {
