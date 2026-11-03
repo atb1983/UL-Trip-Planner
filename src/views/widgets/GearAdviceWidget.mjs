@@ -566,8 +566,15 @@ function _deltaBlockHtml(m, delta) {
           'Re-lists this pack one lightest pick per layer. Nothing is packed for you.')) + '</p>'
       : '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.changeChip',
         'Ultralight itself is set with the Strategy chip above the checklist.')) + '</p>');
-  return '<div class="gpa-block">'
+  // Same visual family as the row-by-row block (`gpa-swaps`), because it is the
+  // same answer applied to the whole list rather than a second, competing one.
+  var _rowSwapsLeft = _liveSwaps(m);
+  return '<div class="gpa-block gpa-swaps">'
     + '<div class="gpa-headline">' + _esc(headline) + '</div>'
+    + (_rowSwapsLeft.length
+      ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.deltaScope',
+        'The swaps above change one row at a time; this applies the mode to the whole list.')) + '</p>'
+      : '')
     + (rows ? '<ul class="gpa-rows">' + rows + '</ul>' : '')
     + rebuild + actions + '</div>';
 }
@@ -585,8 +592,45 @@ function _deltaBlockHtml(m, delta) {
  * mutation, so a swap is one write and one Undo, not a remove the user has to
  * remember to add back.
  */
-function _swapsHtml(m) {
+/**
+ * THE PER-ROW SWAPS THE MODE'S OWN TRADE DOES NOT ALREADY COVER.
+ *
+ * The card carried two swap blocks that computed their advice independently: the
+ * row-by-row "Lighter swaps" scan (`gearPackLighterSwaps`) and the mode delta's
+ * own trade. They answered the same slot twice and disagreed — the delta said
+ * "UL Windbreaker → UL Softshell" while the row scan offered "UL Windbreaker →
+ * Cycling Beanie" (user report: "two separated blocks with swaps with different
+ * styles and suggestions. they all should work together").
+ *
+ * The delta is the STRATEGY's answer and outranks a local scan: any row it
+ * already replaces is dropped from the per-row list, and any candidate it
+ * already brings in is not offered again. What survives is genuinely extra —
+ * rows the engine's layer picker has no opinion about.
+ */
+function _liveSwaps(m) {
   var list = (m && Array.isArray(m.swaps)) ? m.swaps : [];
+  var delta = m && m.delta;
+  if (!delta) return list;
+  var trade = (delta.swap && typeof delta.swap === 'object') ? delta.swap : delta;
+  var drops = Array.isArray(trade.dropped) ? trade.dropped : [];
+  var adds = Array.isArray(trade.added) ? trade.added : [];
+  function key(n) { return String(n || '').trim().toLowerCase(); }
+  var dropped = {}, added = {};
+  for (var i = 0; i < drops.length; i++) if (drops[i] && drops[i].name) dropped[key(drops[i].name)] = true;
+  for (var j = 0; j < adds.length; j++) if (adds[j] && adds[j].name) added[key(adds[j].name)] = true;
+  var out = [];
+  for (var k = 0; k < list.length; k++) {
+    var s = list[k] || {};
+    if (!s.name || !s.to) continue;
+    if (dropped[key(s.name)]) continue;
+    if (added[key(s.to)]) continue;
+    out.push(s);
+  }
+  return out;
+}
+
+function _swapsHtml(m) {
+  var list = _liveSwaps(m);
   if (!list.length) return '';
   var rows = '';
   var total = 0;
@@ -625,6 +669,12 @@ function _swapsHtml(m) {
         n: list.length,
         nOne: list.length === 1 ? 1 : 0
       })) + '</p>'
+    // The two blocks are one answer in two scopes, so the card says which is
+    // which instead of leaving the reader to reconcile them.
+    + ((m && m.delta && !m.delta.identical)
+      ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.swapScope',
+        'The block below applies your chosen mode to every row at once.')) + '</p>'
+      : '')
     + '</div>';
 }
 
