@@ -19378,6 +19378,86 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the next open resets that geometry, so a card panel is not left fixed');
   });
 
+  await tester.group('the modal panel is placed in the space it is DRAWN in, not the viewport', (t) => {
+    // User request: "Check the row detail panel in a browser at the bottom of the
+    // Edit Pack list and confirm it draws over the footer." Measured on the
+    // served app, it did not: the panel is `position:fixed`, but the glass card
+    // above it carries a `backdrop-filter`, which makes that card the containing
+    // block for fixed children. So `bottom:188px` painted the panel at y=594-899
+    // with the footer starting at 772 — 187px lower than the viewport arithmetic
+    // intended, and the footer painted over its last lines.
+    //
+    // The placement now MEASURES its own origin (park at 0/0, read where that
+    // lands) and converts every target back into those coordinates, so the
+    // maths holds whether the containing block is the viewport or an ancestor.
+    const openInModal = (rowRect, boxRect) => {
+      const sb = buildSandbox();
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.innerWidth = 1280;
+      sb.sandbox.window.innerHeight = 900;
+      sb.sandbox.document.querySelector = (sel) => (sel === '.gp-em-foot'
+        ? { getBoundingClientRect() { return { top: 772, bottom: 900 }; } } : null);
+      const slot = buildMockSlot();
+      const card = slot._card;
+      const bodyEl = { getBoundingClientRect() { return { top: 85, bottom: 772 }; } };
+      const pop = {
+        hidden: true, style: {}, offsetHeight: 0,
+        // The element's own origin: 187px below the viewport's top, the way the
+        // glass card's containing block sits on the served app.
+        getBoundingClientRect() { return boxRect; },
+      };
+      const row = {
+        classList: { add() {}, remove() {}, contains() { return true; } },
+        querySelector(sel) { return sel === '.gp-detail-pop' ? pop : null; },
+        getBoundingClientRect() { return rowRect; },
+        closest(sel) {
+          if (sel === '.gp-item') return row;
+          if (sel === '.gp-em-body') return bodyEl;
+          return null;
+        },
+      };
+      card.parentNode = null;
+      card.querySelectorAll = (sel) => ((sel.indexOf('.gp-detail-pop') !== -1 && !pop.hidden) ? [pop] : []);
+      const origQs = slot.querySelector.bind(slot);
+      slot.querySelector = (sel) => (sel === '.gp-card, .at-card' ? card : origQs(sel));
+      sb.sandbox.window.mountGearPackWidget(slot);
+      card.fire('click', { target: { closest(sel) { return sel === '.gp-item' ? row : null; } } });
+      return pop;
+    };
+
+    // A row with room between itself and the footer keeps the downward anchor —
+    // and the offsets are origin-relative, so the rendered top is the intended one.
+    const below = openInModal(
+      { top: 400, bottom: 450, left: 10, right: 510, width: 500 },
+      { top: 187, left: 177, width: 260, height: 304 });
+    t.assert(below.hidden === false, 'the panel opens');
+    t.assert(below.style.position === 'fixed', 'it is viewport-anchored (position fixed)');
+    t.assert(below.style.top === '267px',
+      'its offset is measured in its OWN coordinate space (expected 454-187=267px, got ' + below.style.top + ')');
+    const belowTopY = Number(String(below.style.top).replace('px', '')) + 187;
+    t.assert(belowTopY === 454,
+      'so it renders just below the row (row bottom 450, panel top ' + belowTopY + ')');
+    t.assert(below.style.maxHeight === '310px' && below.style.overflowY === 'auto',
+      'its height stops at the footer, so the footer cannot cover its end (got ' + below.style.maxHeight + ')');
+    t.assert(below.style.left === '69px',
+      'and its right edge lines up with the row after the same conversion (expected 246-177=69px, got '
+        + below.style.left + ')');
+
+    // The reported case: the LAST row, sitting 6px above the footer line. Nothing
+    // fits below it, so the panel flips above — and stays clear of the footer.
+    const last = openInModal(
+      { top: 715, bottom: 765, left: 10, right: 510, width: 500 },
+      { top: 187, left: 177, width: 260, height: 304 });
+    const lastTopY = Number(String(last.style.top).replace('px', '')) + 187;
+    t.assert(lastTopY < 715,
+      'the bottom-of-list row opens its panel ABOVE itself, not off the end (panel top ' + lastTopY + ')');
+    t.assert(lastTopY + 304 <= 772,
+      'and the whole panel ends above the footer (panel bottom ' + (lastTopY + 304) + ' vs footer top 772)');
+    t.assert(last.style.maxHeight === '357px' && last.style.overflowY === 'auto',
+      'clamped to the room between the row and the footer, so nothing is unreachable (got '
+        + last.style.maxHeight + ')');
+  });
+
   return tester.report();
 }
 

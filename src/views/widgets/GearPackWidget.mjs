@@ -4298,21 +4298,54 @@ function _gpRunPackAll(names, opts) {
           var vpW = (typeof window !== 'undefined' && window.innerWidth) || 0;
           var vpH = (typeof window !== 'undefined' && window.innerHeight) || 0;
           if (inModalBody && vpW && vpH) {
+            // `position:fixed` escapes the body's scroll box, but it does NOT
+            // always mean the VIEWPORT. The glass card above the row carries a
+            // `backdrop-filter`, and that makes it the containing block for
+            // fixed children — so an offset phrased in viewport pixels is
+            // measured from the CARD instead. Measured on the served app:
+            // `bottom:188px` painted the panel at y=594-899 while the footer
+            // starts at 772 (187px low, straight under the footer) and the
+            // arithmetic said 712. The origin is therefore MEASURED before it
+            // is used: park the box at 0/0, read where that lands, then convert
+            // every target back into this element's own coordinates. Correct
+            // for a transformed ancestor, and identical to the plain viewport
+            // case (origin 0,0).
             pop.style.position = 'fixed';
-            pop.style.left = 'auto';
-            pop.style.right = Math.max(8, Math.round(vpW - rowRect.right)) + 'px';
-            pop.style.maxHeight = Math.round(vpH - 24) + 'px';
-            pop.style.overflowY = 'auto';
             pop.style.visibility = 'hidden';
-            pop.style.top = Math.round(rowRect.bottom + 4) + 'px';
+            pop.style.right = 'auto';
             pop.style.bottom = 'auto';
-            var fixH = pop.offsetHeight || 0;
-            var vpBelow = (vpH - 12) - rowRect.bottom;
-            var vpAbove = rowRect.top - 12;
-            if (fixH && vpBelow < fixH && vpAbove > vpBelow) {
-              pop.style.top = 'auto';
-              pop.style.bottom = Math.round((vpH - rowRect.top) + 4) + 'px';
-            }
+            pop.style.maxHeight = 'none';
+            pop.style.top = '0px';
+            pop.style.left = '0px';
+            var boxRect = pop.getBoundingClientRect ? pop.getBoundingClientRect() : null;
+            var originTop = (boxRect && boxRect.top) || 0;
+            var originLeft = (boxRect && boxRect.left) || 0;
+            var boxW = (boxRect && boxRect.width) || pop.offsetWidth || 260;
+            var boxH = (boxRect && boxRect.height) || pop.offsetHeight || 0;
+            // The FOOTER's top edge is the floor: the panel may be drawn over
+            // the list, never under the footer. Read live so the modal's own
+            // footer decides, with the viewport as the fallback.
+            var docRef = (typeof document !== 'undefined') ? document : null;
+            var footEl = (docRef && typeof docRef.querySelector === 'function')
+              ? docRef.querySelector('.gp-em-foot') : null;
+            var footTop = (footEl && footEl.getBoundingClientRect)
+              ? (footEl.getBoundingClientRect().top || 0) : 0;
+            var MARGIN = 8;
+            var floorY = (footTop > 0 ? footTop : vpH) - MARGIN;
+            var belowTop = rowRect.bottom + 4;
+            var aboveTop = rowRect.top - 4 - boxH;
+            var topY;
+            if (!boxH || belowTop + boxH <= floorY) topY = belowTop;
+            else if (aboveTop >= MARGIN) topY = aboveTop;
+            else topY = Math.max(MARGIN, floorY - boxH);
+            var roomH = Math.max(80, floorY - topY);
+            pop.style.maxHeight = Math.round(Math.min(roomH, vpH - 2 * MARGIN)) + 'px';
+            pop.style.overflowY = 'auto';
+            pop.style.top = Math.round(topY - originTop) + 'px';
+            var rowRight = (typeof rowRect.right === 'number')
+              ? rowRect.right : (rowRect.left + (rowRect.width || 0));
+            var rightEdge = Math.min(rowRight - 4, vpW - MARGIN);
+            pop.style.left = Math.round(Math.max(MARGIN, rightEdge - boxW) - originLeft) + 'px';
             pop.style.visibility = '';
             _syncGpPopCardClass(slotEl, rootOverride);
             return wasOpen;
