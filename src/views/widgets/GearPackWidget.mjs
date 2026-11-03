@@ -867,6 +867,24 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     _gpRefreshSideStackCards();
   }
 
+  // The EDIT MODAL's Pack advice card is a SEPARATE tree from this widget: it is
+  // painted by `_refreshEditModalCompanion` from the mount record, so re-mounting
+  // the slot alone left it stating the OLD mode's advice until the modal was
+  // reopened (user report: "if I switch the gp-strat-trigger the Pack advice
+  // seems not to be aware of it … it is not recommending me anything unless I
+  // reopen the gear checklist full modal"). One call re-asks the controller,
+  // which re-reads the mode and the starters through the same path the modal
+  // open uses — no second paint of its own.
+  function _refreshEditModalForSlot(slotEl) {
+    var c = _gearPackEditModalController;
+    if (!c || typeof c.isOpen !== 'function' || !c.isOpen()) return false;
+    try {
+      if (slotEl && typeof c.ownsSlot === 'function' && !c.ownsSlot(slotEl)) return false;
+      if (typeof c.refresh === 'function') { c.refresh(); return true; }
+    } catch (_) {}
+    return false;
+  }
+
   // ── The closet after an EDIT ────────────────────────────────────────
   // A Gear Edit Dialog save resolves on the SERVER (`editGearItemServer`), but
   // every pack row is drawn from the LOCAL closet (`_getGearItems`) and the
@@ -1245,6 +1263,7 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       _capturePackSnapshot();
       mountGearPackWidget(slotEl, props);
       _refreshSideWidgets();
+      _refreshEditModalForSlot(slotEl);
       return;
     }
 
@@ -1273,6 +1292,9 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // deliberately unchanged by a strategy switch, but it must re-read the
       // same checklist so the two cards cannot show stale packed counts.
       _refreshSideWidgets();
+      // …and the modal's advice card, for the same reason: it is the surface
+      // that states what THIS mode still asks for.
+      _refreshEditModalForSlot(slotEl);
       return;
     }
   }
