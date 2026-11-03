@@ -3412,7 +3412,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '</div>';
     }
   } else {
-    momentsHtml = '<div style="font-size:11px; color:var(--text-tertiary,#64748b); font-style:italic;">No specific waypoints logged.</div>';
+    momentsHtml = '<div class="dsc-empty">No specific waypoints logged.</div>';
   }
 
   var html = '<style>' + JF_PRINT_CSS + JF_CARE_CSS + '</style>' +
@@ -3483,9 +3483,9 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
       '</div>' +
 
       '<!-- Section: Highlights & Moments -->' +
-      '<div class="drawer-section-card jfs-collapsible">' +
+      '<div class="drawer-section-card highlights jfs-collapsible">' +
         '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
-          '<span class="dsc-title" style="color:#f43f5e;">📍 Highlights & Notes</span>' +
+          '<span class="dsc-title highlights">📍 Highlights & Notes</span>' +
           '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + moments.length + ' logged</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' + momentsHtml + '</div>' +
