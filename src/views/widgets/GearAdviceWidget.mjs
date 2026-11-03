@@ -237,7 +237,12 @@ function _wtCellHtml(wt) {
  */
 function _starterRank(it) {
   var row = it || {};
-  var tier = row.must ? 0 : (row.rec ? 2 : 1);
+  // RECOMMENDED goes LAST. `rec` is checked FIRST, because the badge below is
+  // the same mark for `must || rec` — a row that the engine both requires and
+  // recommends is still a recommendation, and ranking it by `must` floated it to
+  // the top of the list, which is where the reader lost the trip's own rows
+  // (user report: "shows recommended on top of the list instead of the bottom").
+  var tier = row.rec === true ? 2 : (row.must === true ? 0 : 1);
   return tier * 2 + (row.trigger === 'weather' ? 0 : 1);
 }
 
@@ -824,11 +829,11 @@ function _starterMetaHtml(it) {
   // instead of printing OPTIONAL beside a sentence that says "Recommended".
   var tiered = row.must === true || row.rec === true;
   var forecast = row.trigger === 'weather';
-  if (!tiered && !forecast) return '';
+  // The tier mark is no longer a WORD in this cell: it is the checklist's own
+  // \u2728 badge, printed beside the name inside `.gpa-item-main` (see
+  // `_starterItemsHtml`). What stays here is the row's own trigger.
+  if (!forecast) return '';
   var meta = '';
-  if (tiered) {
-    meta += '<span class="gpa-item-tag gpa-item-tag--rec">' + _esc(_t('widget.gearpack.v2.tagRec', 'RECOMMENDED')) + '</span>';
-  }
   if (forecast) {
     meta += '<span class="gpa-item-fc">' + _esc(_t('widget.gearPack.advice.forecastTag', 'Forecast')) + '</span>';
   }
@@ -869,6 +874,12 @@ function _starterItemsHtml(group, groupIdx) {
     var it = items[i] || {};
     var name = String(it.name || '');
     var whyText = _starterWhyText(it);
+    // ONLY a recommended row wears this mark. The old RECOMMENDED word was
+    // printed for `must` rows too, so a required layer led the list wearing the
+    // recommendation badge — which is exactly the report ("shows recommended on
+    // top of the list instead of the bottom"). Requirement is what the ranking
+    // and the row's own reason state; the badge means one thing.
+    var recommended = it.rec === true;
     // ONE ROW, ONE PRESS (user request: "allow me to add those elements
     // individually too"). Same writer as the category press, scoped to this
     // row, so a mixed category no longer forces a category-wide add. The index
@@ -896,7 +907,19 @@ function _starterItemsHtml(group, groupIdx) {
         // place that text exists. (Measured: 0 of 13 clipped at 360px with the
         // default catalogue, which is exactly why this looked fine until it did
         // not.)
+        // The recommendation mark is the checklist's own \u2728 badge, sitting
+        // at the RIGHT of the name (user request: "the badge recommended could
+        // be just <span class="gp-badge gp-badge-rec gp-badge-ico">\u2728</span>
+        // and place it to the right of the item name as we do in the gear
+        // checklist items"). One class set, one look, both surfaces.
+        + '<span class="gpa-item-name-line">'
         + '<span class="gpa-item-name" title="' + _esc(name) + '">' + _esc(name) + '</span>'
+        + (recommended
+          ? '<span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="'
+            + _esc(_t('widget.gearpack.v2.tagRec', 'Recommended')) + '" title="'
+            + _esc(_t('widget.gearpack.v2.tagRec', 'Recommended')) + '">\u2728</span>'
+          : '')
+        + '</span>'
         + (whyText ? '<span class="gpa-item-why">' + _esc(whyText) + '</span>' : '')
       + '</span>'
       + _wtCellHtml(it.wt)

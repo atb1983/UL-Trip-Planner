@@ -2856,9 +2856,13 @@ async function runTests() {
     t.assert(rankIdx[0] !== -1 && rankIdx[0] < rankIdx[1] && rankIdx[1] < rankIdx[2],
       'REQUIRED leads, an untiered row is next and the OPTIONAL extra is last — the list is RANKED, '
         + 'not emitted in engine order (got ' + JSON.stringify(rankIdx) + ')');
-    t.assert(explained.indexOf('RECOMMENDED') !== -1 && explained.indexOf('OPTIONAL') === -1,
-      'ONE tier badge (RECOMMENDED, amber) — OPTIONAL beside a sentence that says "Recommended" '
-        + 'repeated the same claim in two vocabularies');
+    // The tier is a MARK now, not a word (user request: "the badge recommended
+    // could be just the ✨ badge ... to the right of the item name as we do in the
+    // gear checklist items"). One class set, one look on both surfaces.
+    t.assert(explained.indexOf('gpa-item-tag') === -1 &&
+      (explained.match(/gp-badge-rec/g) || []).length === 1,
+      'ONE mark, on the recommended row only, and no RECOMMENDED word tag '
+        + '(got ' + (explained.match(/gp-badge-rec/g) || []).length + ' badges)');
     t.assert(explained.indexOf('Overnight Precaution') === -1 &&
       explained.indexOf('One warm layer for the cool evening') !== -1,
       'the badge states the tier, so the reason no longer opens with it');
@@ -2868,13 +2872,15 @@ async function runTests() {
         + 'not a second claim this card made up');
     t.assert(explained.indexOf('Phone for this route') !== -1,
       'an untiered row still explains itself rather than falling silent');
-    t.assert((explained.match(/class="gpa-item-meta"/g) || []).length === 2,
-      'only a row with something to say gets a meta cell (the untiered row invents no badge)');
+    t.assert((explained.match(/class="gpa-item-meta"/g) || []).length === 1,
+      'only the FORECAST row keeps a meta cell now — the tier moved beside the name');
     // The reading order gained one element: the row's GLYPH, which the user
     // asked for ("emoji is missing"). The badge still leads the row, then the
     // picture, then the name and its reason under it.
-    t.assert(/class="gpa-item"><span class="gpa-item-meta"><span class="gpa-item-tag[^>]*>RECOMMENDED<\/span><\/span><span class="gpa-item-ico"[^>]*>[^<]+<\/span><span class="gpa-item-main">/.test(explained),
-      'the badge is FIRST on the row, then its glyph, then the name and its reason');
+    t.assert(/class="gpa-item-ico"[^>]*>[^<]+<\/span><span class="gpa-item-main"><span class="gpa-item-name-line"><span class="gpa-item-name"/.test(explained),
+      'the row reads glyph, then ONE line holding the name and its mark');
+    t.assert(/<span class="gpa-item-name"[^>]*>[^<]+<\/span><span class="gp-badge gp-badge-rec gp-badge-ico"/.test(explained),
+      'and the recommendation mark trails the name, exactly like the checklist rows');
     // A reason is engine copy, but it can quote a gear NAME — so it leaves through
     // the same escaping boundary as everything else on this card.
     const nastyWhy = render(Object.assign({}, starterModel, { starters: [
