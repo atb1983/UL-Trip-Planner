@@ -19120,39 +19120,66 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the advice wrote nothing onto the checklist on its own');
   });
 
-  await tester.group('a swap row is two lines, and nothing in it is cut off', (t) => {
-    // User report, over `Dog Pack / Carry → Dog Collapsible Bowl`: "we might need
-    // to have this in 2 lines. as right now it is cutting off and it is ugly".
-    //
-    // The row WAS two lines, but the press spanned both of them — so on a narrow
-    // card it took its width twice, and the two text cells (which were
-    // `nowrap` + ellipsis) clipped exactly where the item's name lives.
+  await tester.group('a swap row is two stacked lines, with an icon-only press', (t) => {
+    // User request: "lets have 2 rows, on the top the old item, and below the new
+    // item and a delta and swap button to the right (just an icon)". The row used
+    // to read as one sentence (`name · save / → candidate · 230 → 35 g`) with the
+    // two weights sharing a cell; each line now owns its own figure and the press
+    // is a glyph, because the two lines above it already say what is swapped.
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
+    const html = sb.sandbox.buildGearPackAdviceHtml({
+      mode: 'recommended',
+      progress: { packed: 0, total: 5 },
+      delta: { dropped: [], added: [], dwG: 0, identical: true },
+      canUndo: false,
+      starters: [],
+      needsForecast: false,
+      canSwitchMode: true,
+      swaps: [{ name: 'Down Jacket', wt: 450, to: 'Light Fleece / Grid Layer', toWt: 130, savesG: 320 }],
+    });
+
+    const oldAt = html.indexOf('class="gpa-swap-line gpa-swap-old"');
+    const newAt = html.indexOf('class="gpa-swap-line gpa-swap-new"');
+    t.assert(oldAt !== -1 && newAt !== -1 && oldAt < newAt,
+      'the row is two lines: the item leaving the pack first, the replacement under it');
+
+    const oldLine = oldAt === -1 ? '' : html.slice(oldAt, newAt === -1 ? oldAt + 400 : newAt);
+    t.assert(oldLine.indexOf('Down Jacket') !== -1 && oldLine.indexOf('450 g') !== -1,
+      'the TOP line is the old item with its OWN weight (got ' + oldLine + ')');
+    const newLine = newAt === -1 ? '' : html.slice(newAt, newAt + 400);
+    t.assert(newLine.indexOf('Light Fleece / Grid Layer') !== -1 && newLine.indexOf('130 g') !== -1,
+      'the SECOND line is the replacement with its own weight (got ' + newLine + ')');
+    t.assert(html.indexOf('gpa-wt-pair') === -1,
+      'the shared before/after weight cell is gone — no row carries two numbers in one cell');
+    t.assert(html.indexOf('\u2212320 g') !== -1,
+      'the saving sits to the right of both lines as one unbroken figure');
+
+    const btn = /<button[^>]*class="[^"]*gpa-swap-ico"[^>]*>([^<]*)<\/button>/.exec(html);
+    t.assert(!!btn, 'the press is its own icon-only control');
+    t.assert(!!btn && btn[1].trim().length > 0 && btn[1].indexOf('Swap') === -1,
+      'and it shows the glyph only, not a word the row already said (got "' + (btn ? btn[1] : '') + '")');
+    t.assert(!!btn && /aria-label="Swap Down Jacket for Light Fleece \/ Grid Layer"/.test(btn[0]),
+      'while its accessible name still states the pair it acts on (got "' + (btn ? btn[0] : '') + '")');
+
+    // The layout half: a three-column grid, no grid areas, an unbroken figure per
+    // line, and a 44px target for the glyph.
     const block = /'(\.gpa-row--swap \{[^']*)'/.exec(mjsSrc);
-    t.assert(!!block, 'the swap row rule is present');
-    t.assert(/grid-template-areas:\"name save save\" \"to wt cta\"/.test(block[1]),
-      'the press owns its own cell on the second line rather than spanning both (got "'
-        + (block ? block[1].slice(0, 160) : '') + '")');
+    t.assert(!!block && /grid-template-columns:\s*minmax\(0,1fr\) auto auto/.test(block[1]),
+      'the row is the two-line block plus the saving and press columns');
+    t.assert(!!block && block[1].indexOf('grid-template-areas') === -1,
+      'the six-cell grid-area template is gone');
     const rule = (sel) => {
       const m = new RegExp('\\' + sel + ' \\{([^}]*)\\}').exec(mjsSrc);
       return m ? m[1] : '';
     };
-    const toRule = rule('.gpa-row--swap .gpa-to');
-    t.assert(/white-space:normal/.test(toRule) && !/white-space:nowrap/.test(toRule),
-      'the candidate name WRAPS instead of being clipped (got "' + toRule + '")');
-    t.assert(/overflow-wrap:anywhere/.test(toRule) && !/text-overflow:ellipsis/.test(toRule),
-      'and a long one breaks rather than ending in an ellipsis');
-    const nameRule = rule('.gpa-row--swap .gpa-name');
-    t.assert(/white-space:normal/.test(nameRule) && !/text-overflow:ellipsis/.test(nameRule),
-      'the row\u2019s own name wraps too \u2014 the one line with the most room is the one that needed it');
-    // THE FIGURES DO NOT WRAP WITH IT (user report: "\u2212195 g shows in 2 lines
-    // whereas 230 g is shown in 1, so it feels weird"). The wrap budget belongs
-    // to the NAMES; a number broken after its unit reads as a different value.
-    const saveRule = rule('.gpa-row--swap .gpa-save');
-    t.assert(/white-space:nowrap/.test(saveRule),
-      'the saving stays on one line (got "' + saveRule + '")');
-    const pairRule = rule('.gpa-row--swap .gpa-wt-pair');
-    t.assert(/white-space:nowrap/.test(pairRule),
-      'and so do the two weights beside it (got "' + pairRule + '")');
+    t.assert(/white-space:nowrap/.test(rule('.gpa-row--swap .gpa-swap-line .gpa-wt')),
+      'a line weight stays on one line — a figure broken after its unit reads wrong');
+    const ico = rule('.gpa-row--swap .gpa-swap-ico');
+    t.assert(/min-width:44px/.test(ico) && /min-height:44px/.test(ico),
+      'the icon press keeps the 44px touch target (got "' + ico + '")');
+    t.assert(/gpa-swap-new \.gpa-to::before/.test(mjsSrc),
+      'the arrow is a style on the replacement line, not text inside the name');
   });
 
   await tester.group('the mode trade states only what it would change', (t) => {
