@@ -5082,11 +5082,16 @@ function _injectJeModalCss() {
   try { document.head.appendChild(style); } catch (_) {}
 }
 
-function _refreshJeModalCompanion(ov, activeDay) {
+function _refreshJeModalCompanion(ov, activeDay, trip) {
   if (!ov) return;
   var sideEl = ov.querySelector ? ov.querySelector('[data-je-em-side]') : null;
   if (sideEl && window.mountJournalFull) {
-    try { sideEl.innerHTML = ''; window.mountJournalFull(sideEl, { activeDay: activeDay }); } catch (_) {}
+    // The companion synthesizes from the same source as the main canvas: a
+    // record's own days when the modal was opened over one, the live journal
+    // otherwise (a finished trip has no live state left to read).
+    var sideProps = { activeDay: activeDay };
+    if (trip) sideProps.trip = trip;
+    try { sideEl.innerHTML = ''; window.mountJournalFull(sideEl, sideProps); } catch (_) {}
   }
 }
 
@@ -5141,8 +5146,31 @@ function _openJournalEditModal(slotEl, props, opener) {
   _jeModalOwner = slotEl || null;
 
   var activeDay = (props && props.activeDay) || undefined;
+  // A RECORD IS NOT THE LIVE JOURNAL (user report: the wrap hub's "Trail
+  // Journal" card opened a BLANK modal over a finished trip whose log the trip
+  // summary showed). `mountJournalWidget` is the LIVE editor — it always
+  // renders `_readState()`, and a finished trip's live journal is cleared at
+  // finish, so an archived record has to open through the surface that reads
+  // `props.trip.days`: the record summary, whose own Edit action opens the day
+  // editor seeded from the record and saves back into it (`_jfSaveArchivedDay`).
+  var archivedRecord = null;
+  if (props && props._archiveEntry && props._archiveEntry.days) archivedRecord = props._archiveEntry;
+  else if (props && props.trip && props.trip.days) archivedRecord = props.trip;
   var mainEl = ov.querySelector ? ov.querySelector('[data-je-em-main]') : null;
-  if (mainEl && window.mountJournalWidget) {
+  if (mainEl && archivedRecord && typeof mountJournalFull === 'function') {
+    try {
+      mainEl.innerHTML = '';
+      mountJournalFull(mainEl, {
+        mode: 'summary',
+        readOnly: true,
+        summary: true,
+        tab: 'journal',
+        trip: archivedRecord,
+        _archiveEntry: archivedRecord,
+        activeDay: activeDay
+      });
+    } catch (_) { /* the record summary is the whole surface here */ }
+  } else if (mainEl && window.mountJournalWidget) {
     try {
       // The modal's main canvas is ALWAYS the full interactive journal
       // editor (edit mode) — the side column carries the read-only Trip
@@ -5156,7 +5184,7 @@ function _openJournalEditModal(slotEl, props, opener) {
       window.mountJournalWidget(mainEl, Object.assign({}, props || {}, { mode: 'edit', fullPanel: true }));
     } catch (_) {}
   }
-  _refreshJeModalCompanion(ov, activeDay);
+  _refreshJeModalCompanion(ov, activeDay, archivedRecord);
 
   // Companion stays in sync: journal:saved is dispatched by both the editor
   // and the companion after a write, so re-mount the companion to reflect
