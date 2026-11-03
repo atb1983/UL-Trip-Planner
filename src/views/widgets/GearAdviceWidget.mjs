@@ -1536,9 +1536,9 @@ function buildGearPackAdviceHtml(model) {
  * (`delta.swap`: the packed row each dropped catalog slot would replace, plus
  * the added picks nothing carried covers — computed by LAYER, and scoped to the
  * layers this trade actually moves) and applies that. The trade stays on screen as the preview it is; the
- * undo snapshot still precedes the first write; and the toast states what the
- * press ACTUALLY changed, because a destructive write that reports nothing is
- * how a broken control looks identical to a working one.
+ * pre-apply snapshot still precedes the first write; and the toast states what
+ * the press ACTUALLY changed, because a destructive write that reports nothing
+ * is how a broken control looks identical to a working one.
  *
  * @returns {boolean} true when the checklist changed.
  */
@@ -1586,7 +1586,10 @@ function applyGearPackAdvice(model) {
     try {
       window.globalShowToast(
         _t('widget.gearPack.advice.replaced', '🎒 Checklist replaced'),
-        _t('widget.gearPack.advice.replacedHint', '{d} dropped · {a} added · Undo is below',
+        // No "Undo is below": the card carries no Undo control (see
+        // `_gpaBodyHtml`), and a hint promising one the reader cannot find is
+        // the same defect as a button that does nothing.
+        _t('widget.gearPack.advice.replacedHint', '{d} dropped · {a} added',
           { d: dropped.length, a: added.length })
       );
     } catch (_) {}
@@ -1598,8 +1601,8 @@ function applyGearPackAdvice(model) {
  * Add ONE category's starter rows to the checklist — the chip's single write.
  *
  * Snapshot FIRST, exactly like the card's bulk apply: a starter can add several
- * rows at once, so the one-shot restore is the recovery from a mis-tap and the
- * Undo must exist before the first write, not after it.
+ * rows at once, so the pre-apply map must exist before the first write, not
+ * after it — the pack's own restore seam reads it, never this card.
  *
  * @param {object} group — one `_groupStarters` entry.
  * @returns {boolean} true when at least one row was written.
@@ -1865,9 +1868,8 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
   }
   // The complete-list write. Bound unconditionally — `_gpaCard` only finds it
   // when that state rendered it, so there is never a control here that writes a
-  // list the user cannot see.
-  // One press per swap row — the pack's own replace write, snapshot first, so
-  // the Undo the card already offers covers it like every other write here.
+  // list the user cannot see.    // One press per swap row — the pack's own replace write, snapshot first,
+  // like every other write this card makes.
   var swapBtns = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap]') : [];
   for (var swi = 0; swi < swapBtns.length; swi++) {
     (function (btn) {
