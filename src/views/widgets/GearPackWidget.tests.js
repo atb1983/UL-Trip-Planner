@@ -19138,6 +19138,50 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'an owned row keeps both — the guard did not over-reach (got ' + owned.slice(0, 400) + ')');
   });
 
+  await tester.group('a quick-add result the trip recommends carries the ✨ badge', (t) => {
+    // User request: "if we are showing a recommended item, we should add the
+    // [✨ Recommended] badge". The set asked is the SAME one the pack's advice
+    // lists — the engine's pick per layer plus its gap-fill, and in Manual mode
+    // the trip's recommended starters — so a search result cannot claim a
+    // recommendation the list beside it does not make.
+    const sb = buildSandbox({
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'manual',
+        // The quick-add search reads the CLOSET (td_gear_closet).
+        'td_gear_closet': JSON.stringify([
+          { name: 'Fleece / Grid Jacket', category: 'Clothing', subcategory: 'Clothing>Static', weight: 250, bestForTemp: 'any', bestForActivity: 'any' },
+          // A SECOND row of the same layer, which the advice answers once — so
+          // it is a real alternative the trip does not name.
+          { name: 'Test Parka XL', category: 'Clothing', subcategory: 'Clothing>Static', weight: 900, bestForTemp: 'any', bestForActivity: 'any' },
+        ]),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const qaInput = { value: '', _handlers: {}, addEventListener(type, fn) { this._handlers[type] = fn; }, focus() {} };
+    const qaResults = { hidden: true, innerHTML: '' };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = { hidden: true };
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    qaInput.value = 'fleece';
+    qaInput._handlers.input();
+    const recRow = String(qaResults.innerHTML);
+    t.assert(recRow.indexOf('Fleece / Grid Jacket') !== -1,
+      'precondition: the jacket renders as a search result (got ' + recRow.slice(0, 400) + ')');
+    t.assert(recRow.indexOf('gp-badge-rec') !== -1,
+      'the trip recommends it, so the result carries the ✨ Recommended badge (got ' + recRow.slice(0, 700) + ')');
+
+    qaInput.value = 'parka';
+    qaInput._handlers.input();
+    const plainRow = String(qaResults.innerHTML);
+    t.assert(plainRow.indexOf('Test Parka XL') !== -1,
+      'precondition: the parka renders as a search result (got ' + plainRow.slice(0, 400) + ')');
+    t.assert(plainRow.indexOf('gp-badge-rec') === -1,
+      'an item the advice does not name carries no recommendation badge (got ' + plainRow.slice(0, 700) + ')');
+  });
+
   return tester.report();
 }
 

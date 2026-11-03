@@ -99,7 +99,7 @@ function _tierWord(which) {
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
 import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _parseGrams, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
-import { _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
+import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
@@ -7227,6 +7227,24 @@ function _gpRunPackAll(names, opts) {
       // ONE membership read for the whole list: is each result already on
       // the user's gear checklist? (See the note on each row below.)
       var presentSet = _checklistPresentSet(_getPackedState());
+      // …and ONE recommendation read: does THIS TRIP recommend the item? (User
+      // request: "if we are showing a recommended item, we should add the [✨
+      // Recommended] badge".) The rows asked are the same ones the pack's
+      // advice lists — the engine's pick per layer plus its gap-fill, and in
+      // Manual mode the trip's recommended starters — so a search result can
+      // never claim a recommendation the list beside it does not make. An
+      // OWNED recommendation is keyed by the closet item's own name
+      // (`_closetMatch`), which is what a search result is named by.
+      var _qaRecSet = {};
+      try {
+        var _qaRecRows = (typeof strategyMissing !== 'undefined' && strategyMissing) || [];
+        for (var _qri = 0; _qri < _qaRecRows.length; _qri++) {
+          var _qaRecRow = _qaRecRows[_qri] || {};
+          var _qaRecOwn = _qaRecRow._closetMatch && (_qaRecRow._closetMatch.name || _qaRecRow._closetMatch.item);
+          var _qaRecName = _qaRecOwn || _qaRecRow._name || _qaRecRow.name || _qaRecRow.item;
+          if (_qaRecName) _qaRecSet[_normGearName(_qaRecName)] = true;
+        }
+      } catch (_) {}
       matches.slice(0, 20).forEach(function (m) {
         var mName = m.name || m.item || '';
         var mCat = _catLabel(m.category || 'Essentials');
@@ -7252,6 +7270,7 @@ function _gpRunPackAll(names, opts) {
         }
 
         var inChecklist = presentSet[_normGearName(mName)] === true;
+        var inRec = _qaRecSet[_normGearName(mName)] === true;
 
         var actionBtns = '';
         if (inChecklist) {
@@ -7286,6 +7305,10 @@ function _gpRunPackAll(names, opts) {
           '<span class="gp-qa-ico">' + _itemVisual(m, _catOfItem(m), { cls: 'gp-qa-img' }) + '</span>' +
           '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span>' +
           '<span class="gp-qa-badges">' +
+            // ONE badge owner: `_recBadge` is the same ✨ the pack rows, the
+            // ghost rows and the summary print, so the search result can never
+            // describe the trip's recommendation differently from the list.
+            (inRec ? _recBadge() : '') +
             (inChecklist ? '<span class="gp-qa-badge gp-qa-badge-inlist" title="Already in your gear checklist">✓ In checklist</span>' : '') +
             '<span class="gp-qa-badge gp-qa-badge-temp" style="background:' + tempI.bg + ';border-color:' + tempI.bd + ';color:' + tempI.tx + ';">' + _esc(tempI.icon + ' ' + tempI.label) + '</span>' +
             _gpActBadgesHtml(m) +
