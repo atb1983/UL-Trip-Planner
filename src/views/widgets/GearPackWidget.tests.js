@@ -19194,6 +19194,48 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'an item the advice does not name carries no recommendation badge (got ' + plainRow.slice(0, 700) + ')');
   });
 
+  await tester.group('a checklist row is removed with no confirmation', (t) => {
+    // User request: "in the gear checklist we don't need to confirm 'remove'
+    // because we only remove it from the checklist". The press never touched the
+    // closet, so the dialog stood between the user and an action they had stated.
+    const sb = buildSandbox({
+      packedItems: { 'Puffy Jacket': true },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }) },
+    });
+    let asked = 0;
+    sb.sandbox.window.globalShowConfirmDialogV2 = function () { asked++; };
+    sb.sandbox.window.globalShowConfirmDialog = function () { asked++; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+    card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-delete]' ? { getAttribute: function () { return 'Puffy Jacket'; } } : null;
+        },
+      },
+    });
+    t.assert(asked === 0,
+      'no confirmation dialog runs before the removal (a dialog is what the report asked to drop)');
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Puffy Jacket'] === undefined,
+      'and the row is off the checklist straight away (got ' + JSON.stringify(checklist) + ')');
+  });
+
+  await tester.group('the detail panel closes on a click outside it, and escapes the modal footer', (t) => {
+    // User requests: "if clicking outside the popover we should dismiss it" and
+    // "shows behind the footer … can you fix this so it shows over it as well".
+    t.assert(/document\.addEventListener\('click', _gpOnDocDetailClick, true\)/.test(mjsSrc),
+      'one document-level click closes the panel — the Edit Pack modal is outside the slot, so a slot listener never saw it');
+    t.assert(/function _gpOnDocDetailClick/.test(mjsSrc) && /function _gpOutsideDetailTarget/.test(mjsSrc),
+      'and the panel / open row / row shapes that OWN the toggle are excluded from that close');
+    t.assert(/closest\('\.gp-em-body'\)/.test(mjsSrc) && /pop\.style\.position = 'fixed'/.test(mjsSrc),
+      'a panel opened from a row inside the modal scroll body is viewport-anchored, so the footer cannot clip or cover it');
+    t.assert(/pop\.style\.position = ''/.test(mjsSrc),
+      'and the next open resets that geometry, so a card panel is not left fixed');
+  });
+
   return tester.report();
 }
 
