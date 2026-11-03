@@ -152,18 +152,27 @@ function mountGearPackAdvice(host, ctx) {
   // The caption names the mode with its NOUN, which is what the real card does:
   // the choice label is what the popover's radio says, and "Showing " + "Show
   // Recommendations" is the shipped defect.
-  var label = ${noun}
-    ? (mode === 'manual'
-      ? _fxT('widget.gearpack.mode.manual', 'Your pack')
-      : (mode === 'ultralight'
+  // Resolved ONLY where a caption exists: manual states none, and a fixture
+  // that still looked the noun up would keep an unreachable string looking
+  // reachable.
+  var label = mode === 'manual'
+    ? ''
+    : ${noun}
+      ? (mode === 'ultralight'
         ? _fxT('widget.gearpack.mode.ultralight', 'Ultralight')
-        : _fxT('widget.gearpack.mode.recommended', 'Recommendations')))
-    : (mode === 'manual'
-      ? _fxT('widget.gearpack.strategy.manual', 'Your pack')
+        : _fxT('widget.gearpack.mode.recommended', 'Recommendations'))
       : (mode === 'ultralight'
         ? _fxT('widget.gearpack.strategy.ultralight', 'Show Ultralight')
-        : _fxT('widget.gearpack.strategy.recommended', 'Show Recommendations')));
-  var h = '<p>' + _fxT('widget.gearPack.advice.showing', 'Showing {mode}', { mode: label }) + '</p>';
+        : _fxT('widget.gearpack.strategy.recommended', 'Show Recommendations'));
+  // MANUAL states no caption, and the fixture follows the card: the strategy
+  // chip beside it already names the list as the user's own, so there is no
+  // sentence to put a mode noun in (user request: "remove Showing Your pack").
+  // A fixture that captioned manual would be sweeping a surface that no longer
+  // exists, and the registry's unreachable-claim for the manual noun would then
+  // read as a stale exemption.
+  var h = mode === 'manual'
+    ? ''
+    : '<p>' + _fxT('widget.gearPack.advice.showing', 'Showing {mode}', { mode: label }) + '</p>';
   h += '<p>' + _fxT((${resident})
     ? 'widget.gearPack.advice.deltaSavesHere'
     : 'widget.gearPack.advice.deltaSaves', 'Switching to Ultralight would save {wt}', { wt: '180 g' }) + '</p>';
@@ -302,13 +311,24 @@ test('a caption that quotes the mode\u2019s CHOICE label is a caption lie \u2014
 });
 
 test('a caption that names a mode other than the one it is answering is a caption lie', () => {
+  // The caption must state its OWN mode and no other. This one keeps its own
+  // noun and adds a FOREIGN mode's noun, which is the shape the rule exists for:
+  // a "Showing Recommendations" caption that also talks about "Your pack".
+  // (The manual caption is gone, so the foreign name has to be aimed at a cell
+  // that still renders one.)
   const r = auditFixture({}, { dict: dictWith('en', {
-    'widget.gearPack.advice.showing': 'Your pack — unless you pick Show Ultralight',
+    'widget.gearPack.advice.showing': 'Recommendations — though not Your pack',
   }) });
   const hits = r.findings.filter((f) => f.kind === 'caption' && f.locale === 'en');
   assert.ok(hits.length > 0, 'a caption naming the other mode was not caught: ' + JSON.stringify(r.kinds));
-  assert.ok(hits[0].detail.names.includes('ultralight'),
-    'the finding should name the intruder mode, got ' + JSON.stringify(hits[0].detail));
+  // The intruder rule is the one that CARRIES `names`; a caption can also be
+  // caught for dropping its own mode's noun first, so pick the finding that
+  // reports the foreign mode rather than whichever cell happened to sort first.
+  const named = hits.find((h) => Array.isArray(h.detail.names));
+  assert.ok(named, 'no caption finding reported which mode the caption named: '
+    + JSON.stringify(hits.map((h) => h.detail)));
+  assert.ok(named.detail.names.includes('manual'),
+    'the finding should name the intruder mode, got ' + JSON.stringify(named.detail));
 });
 
 test('a mode-worded string nobody registered is unregistered copy', () => {

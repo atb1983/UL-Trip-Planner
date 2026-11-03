@@ -946,7 +946,15 @@ function _startersHtml(m, opts) {
  */
 function _captionText(m) {
   if (m && m.needsForecast) return _t('widget.gearpack.strategy.needsForecast', 'Needs a forecast');
-  return _t('widget.gearPack.advice.showing', 'Showing {mode}', { mode: _modeNoun(m && m.mode) });
+  // MANUAL states NOTHING. "Showing Your pack" described the strategy chip
+  // sitting beside this card — it repeated the control the user had just
+  // pressed and told them nothing about the list (user request: "remove
+  // <span class=\"gpa-mode\">Showing Your pack</span>. it is not needed here").
+  // The two AUTO modes keep their caption: there the caption names a list the
+  // user did not choose item by item.
+  var mode = m && m.mode;
+  if (mode !== 'recommended' && mode !== 'ultralight') return '';
+  return _t('widget.gearPack.advice.showing', 'Showing {mode}', { mode: _modeNoun(mode) });
 }
 
 /**
@@ -963,9 +971,11 @@ function _forecastNeededHtml() {
 }
 
 function _gpaHeadHtml(m) {
+  var cap = _captionText(m);
   return '<div class="gpa-head">'
     + '<span class="gpa-title">' + _esc(_t('widget.gearPack.advice.title', 'Pack advice')) + '</span>'
-    + '<span class="gpa-mode">' + _esc(_captionText(m)) + '</span>'
+    // Rendered only when it states something the card's own controls do not.
+    + (cap ? '<span class="gpa-mode">' + _esc(cap) + '</span>' : '')
     + cardToggleButtonHtml({
       ariaLabel: _t('widget.gearPack.advice.toggleAria', 'Collapse or expand the pack advice'),
       title: _t('widget.gearPack.advice.toggleTitle', 'Collapse/Expand')
@@ -1848,19 +1858,26 @@ function mountGearPackAdvice(hostEl, ctx) {
     needsForecast: ctx.needsForecast
   });
   var modeText = _captionText(model);
+  // Whether the head states a caption AT ALL — the one thing that changes the
+  // head's own MARKUP. Its text changing is a patch (`modeEl.textContent`), so an
+  // auto → auto switch still keeps the card node; only manual ↔ auto (a caption
+  // appearing or disappearing) is a new head.
+  var modeShape = modeText ? 'shown' : 'none';
   var bodyHtml = _gpaBodyHtml(model);
   var card = _gpaCard(hostEl);
 
-  if (card) {
+  // The BODY is patched in place, so the card node (and its collapse state)
+  // survives an update.
+  if (card && hostEl._gpaModeShape === modeShape) {
     var bodyEl = card.querySelector('.gpa-body');
-    var modeEl = card.querySelector('.gpa-mode');
-    if (bodyEl && modeEl) {
+    if (bodyEl) {
       if (hostEl._gpaBody !== bodyHtml) {
         bodyEl.innerHTML = bodyHtml;
         hostEl._gpaBody = bodyHtml;
         _gpaWireControls(bodyEl, model, selfRepaint, repaint, ctx);
       }
-      if (hostEl._gpaMode !== modeText) {
+      var modeEl = card.querySelector('.gpa-mode');
+      if (modeEl && hostEl._gpaMode !== modeText) {
         modeEl.textContent = modeText;
         hostEl._gpaMode = modeText;
       }
@@ -1871,6 +1888,7 @@ function mountGearPackAdvice(hostEl, ctx) {
   hostEl.innerHTML = buildGearPackAdviceHtml(model);
   hostEl._gpaBody = bodyHtml;
   hostEl._gpaMode = modeText;
+  hostEl._gpaModeShape = modeShape;
   // The shared collapsible switch, under the card's OWN key (a missing key
   // means expanded) — the same control and the same contract as the backpack
   // advisory beside it, so neither card can collapse the other.
@@ -1895,6 +1913,8 @@ function unmountGearPackAdvice(hostEl) {
   if (!hostEl) return;
   hostEl._gpaBody = null;
   hostEl._gpaMode = null;
+  hostEl._gpaModeShape = null;
+  hostEl._gpaModeShape = null;
   hostEl.innerHTML = '';
 }
 

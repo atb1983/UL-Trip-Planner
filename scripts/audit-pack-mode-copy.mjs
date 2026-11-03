@@ -215,6 +215,14 @@ export const MODE_WORDED = {
   'widget.gearpack.mode.manual': {
     kind: 'label',
     reason: 'the mode as a NOUN, for sentences about the list rather than offering it',
+    // The manual card states NO caption (user request: "remove <span
+    // class=\"gpa-mode\">Showing Your pack</span>. it is not needed here"), so no
+    // cell resolves this noun any more. Recorded as a blind spot rather than
+    // deleted: it IS the mode's noun, `MODE_NOUN_KEYS` still names it per mode,
+    // and a caption that comes back for manual must find its noun form here.
+    reach: 'grid-cannot-reach',
+    reason_unreachable: 'the manual advice card carries no caption \u2014 the strategy chip beside it '
+      + 'already names the list as the user\u2019s own, so there is no sentence to put the noun in',
   },
   'widget.gearpack.mode.recommended': {
     kind: 'label',

@@ -411,9 +411,25 @@ async function runTests() {
     t.assert(dock._writes === 1, 'exactly one markup write (got ' + dock._writes + ')');
     t.assert(!!dock.querySelector('[data-gp-advice-card]'), 'the card is in the dock');
     t.assert(!!dock.querySelector('.gpa-body'), 'the card carries a body');
-    t.assert(!!dock.querySelector('.gpa-mode'), 'and the mode caption');
-    t.assert(dock.querySelector('.gpa-mode').textContent.indexOf('Your pack') !== -1,
-      'the caption names the mode the card is answering (got "' + dock.querySelector('.gpa-mode').textContent + '")');
+    // NO caption in manual (user request: "remove <span class=\"gpa-mode\">Showing
+    // Your pack</span>. it is not needed here"). The strategy chip beside this
+    // card already names the list as the user's own, so the caption restated the
+    // control they had just pressed. The head keeps its title and its toggle.
+    t.assert(!dock.querySelector('.gpa-mode'),
+      'manual renders NO mode caption \u2014 and no empty span where one used to be');
+    t.assert(!!dock.querySelector('.gpa-title'), 'the head keeps its title');
+    // …while an AUTO mode still says which list is on screen: there the caption
+    // names a list the user did not choose item by item.
+    const recDom = createDom();
+    const rec = buildSandbox(recDom, {
+      storage: { td_gear_checklist: '{}', td_gear_pack_strategy: 'recommended' },
+    });
+    const recDock = buildRealSlot(recDom);
+    rec.sb.mountGearPackAdvice(recDock, { starters: STARTERS_A });
+    const recCap = recDock.querySelector('.gpa-mode');
+    t.assert(!!recCap && recCap.textContent.indexOf('Recommendations') !== -1,
+      'a recommended pack still captions itself (got "'
+        + (recCap ? recCap.textContent : 'no caption') + '")');
     t.assert(dock.querySelectorAll('[data-gpa-starter]').length === 2,
       'the two starter categories are offered (got ' + dock.querySelectorAll('[data-gpa-starter]').length + ')');
   });
@@ -480,7 +496,9 @@ async function runTests() {
 
   await tester.group('tier 2 — the mode caption is patched, not rebuilt', (t) => {
     const dom = createDom();
-    const { sb, storage } = buildSandbox(dom, EMPTY_PACK);
+    const { sb, storage } = buildSandbox(dom, {
+      storage: { td_gear_checklist: '{}', td_gear_pack_strategy: 'recommended' },
+    });
     const dock = buildRealSlot(dom);
     sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
     const card1 = dock.querySelector('[data-gp-advice-card]');
@@ -488,16 +506,28 @@ async function runTests() {
     const dockWrites = dock._writes;
 
     // The mode is the engine’s (`td_gear_pack_strategy` owns it, through the
-    // strategy chip). Changing it changes only the caption.
-    storage.td_gear_pack_strategy = 'recommended';
+    // strategy chip). Caption → caption: both modes state one, so the HEAD is
+    // unchanged and only its text is patched.
+    storage.td_gear_pack_strategy = 'ultralight';
     sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
 
     t.assert(dock._writes === dockWrites, 'a mode change does not rewrite the dock');
     t.assert(dock.querySelector('[data-gp-advice-card]') === card1, 'the card survives');
     t.assert(dock.querySelector('.gpa-mode') === mode1, 'the caption node survives');
-    t.assert(mode1.textContent.indexOf('Recommendations') !== -1,
+    t.assert(mode1.textContent.indexOf('Ultralight') !== -1,
       'and states the new mode, as a NOUN rather than the popover\u2019s choice label (got "'
       + mode1.textContent + '")');
+
+    // The ONE head change there is: manual states no caption, so entering it
+    // (or leaving it) changes the card’s own head. That is a rebuild by design \u2014
+    // the alternative is an empty caption slot in the header.
+    storage.td_gear_pack_strategy = 'manual';
+    sb.mountGearPackAdvice(dock, { starters: STARTERS_A });
+    t.assert(dock._writes === dockWrites + 1,
+      'entering manual rebuilds the head (writes: ' + dockWrites + ' → ' + dock._writes + ')');
+    t.assert(!dock.querySelector('.gpa-mode'), 'and the caption is gone from the header');
+    t.assert(dock._writes === dockWrites + 1 && dock.querySelector('.gpa-body') !== null,
+      'the card is still whole \u2014 a new head, not a half-written dock');
   });
 
   await tester.group('unmount empties the dock and drops the memo', (t) => {
