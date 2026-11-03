@@ -1046,6 +1046,20 @@ async function runTests() {
     t.assert(html.indexOf('☁️') !== -1 && html.indexOf('Cloudy') !== -1, 'day 2 condition carries the cloudy icon');
     t.assert(html.indexOf('jfc-temp-chip') !== -1 && html.indexOf('style="color:rgb(') !== -1,
       'temperature chips are colour-graded per degree');
+    // A day archived with a CONDITION but no temperatures states the condition
+    // only. The card used to print "--° → --°" for it — two dashes dressed as a
+    // measurement (user report: "fix this … --° → --°").
+    const condOnly = Object.assign({}, trip, { days: { D1: { predictedCondition: 'Mixed' } } });
+    const condSlot = buildMockSlot();
+    sb.window.mountJournalFull(condSlot, {
+      mode: 'summary', readOnly: true, trip: condOnly, tab: 'briefing'
+    });
+    const condHtml = condSlot._innerHTML;
+    t.assert(condHtml.indexOf('jfc-day-row') !== -1 && condHtml.indexOf('Mixed') !== -1,
+      'a condition-only day still states that condition');
+    t.assert(condHtml.indexOf('--°') === -1 && condHtml.indexOf('jfc-temp-muted') === -1
+      && condHtml.indexOf('jfc-temp-chip') === -1,
+      'and states no range it does not know — no "--° → --°" placeholder, no empty chips');
     // Celestial Outlook: stored events render.
     t.assert(html.indexOf('Celestial Outlook') !== -1, 'celestial section renders when events are stored');
     t.assert(html.indexOf('Full Moon') !== -1, 'celestial section lists the stored event');

@@ -3749,11 +3749,6 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   color: var(--text-tertiary, #64748b);
   font-size: 10px;
 }
-.jfc-temp-muted {
-  font-size: 10px;
-  font-family: var(--font-mono, monospace);
-  color: var(--text-tertiary, #64748b);
-}
 .jfc-pitch-top {
   display: flex;
   flex-wrap: wrap;
