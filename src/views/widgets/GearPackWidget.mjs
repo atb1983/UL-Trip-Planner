@@ -7765,8 +7765,6 @@ function _gpRunPackAll(names, opts) {
       //
       // The fill sits BELOW `--primary`'s 0.20 on purpose. Present enough to be
       // clearly pressable, quiet enough that it never competes with the write.
-      '.gpa-btn--undo { background:rgba(251,191,36,0.14); border-color:rgba(251,191,36,0.50); color:#fde68a; } ' +
-      '.gpa-btn--undo:hover { background:rgba(251,191,36,0.22); } ' +
       // Starter chips: the closet's own empty-row chip shape (`\u271A Pack`) at
       // the card's scale. 44px target, `margin:0` so the shared form-control
       // reset stays the only owner of the margin (§5.1).
@@ -7838,8 +7836,6 @@ function _gpRunPackAll(names, opts) {
       '.gpa-item-add:hover { background:rgba(6,182,212,0.24); border-color:#06b6d4; } ' +
       '.gpa-item-add:focus-visible { outline:2px solid #22d3ee; outline-offset:2px; } ' +
       '.gpa-note--total { margin:10px 0 0; } ' +
-      '.gpa-undo { display:flex; align-items:center; gap:9px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.06); } ' +
-      '.gpa-undo-lbl { flex:1; min-width:0; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-empty { display:flex; flex-direction:column; gap:5px; } ' +
       '.gpa-empty-t { font-weight:700; font-size:12px; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-bp-cap { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; color:var(--text-secondary,#94a3b8); font-weight:600; } ' +

@@ -372,7 +372,7 @@ function makeFakeEl(tag) {
       // host, so its buttons are parsed out of the painted markup the way the
       // canvas parses its rows — and the shortcut's MODE VALUE travels with it,
       // so a test drives the value the card actually rendered.
-      ['[data-gpa-apply]', '[data-gpa-undo]', '[data-gpa-mode]'].forEach((sel) => {
+      ['[data-gpa-apply]', '[data-gpa-mode]'].forEach((sel) => {
         const attr = sel.slice(1, -1);
         if (html.indexOf(attr) !== -1 && !this._els[sel]) this._els[sel] = makeFakeEl('button');
       });
@@ -3055,30 +3055,26 @@ async function runTests() {
     const identical = render(withPlan({ delta: Object.assign({}, plan, { identical: true }) }));
     t.assert(identical.indexOf('Nothing worth swapping') !== -1 && identical.indexOf('gpa-rows') === -1,
       'an identical pack is stated as nothing to swap, with no rows');
-    t.assert(ultra.indexOf('data-gpa-undo') === -1,
-      'no captured snapshot means no Undo control');
-    t.assert(render(withPlan({ canUndo: true })).indexOf('data-gpa-undo') !== -1,
-      'a captured snapshot is exactly what puts Undo on the card');
+    // NO UNDO (user report: "remove the Undo \u2026 it is not working as expected").
+    // The snapshot is captured by ANY of the card's writes, so its restore could
+    // undo a change other than the one the reader had just made. The seam stays
+    // in the pack; the card no longer surfaces a control for it, in any state.
+    t.assert(ultra.indexOf('data-gpa-undo') === -1
+      && render(withPlan({})).indexOf('data-gpa-undo') === -1,
+      'the card offers no Undo control, whether or not a snapshot exists');
 
-    // EVERY action in this card wears a treatment, and Undo wears its own.
+    // EVERY action in this card wears a treatment.
     //
     // The bare `.gpa-btn` base is rgba(255,255,255,0.05) on a 0.14 white
-    // border, which reads as a DISABLED control (spec §9.1o). Two controls wore
-    // it by omission — the starters write, then Undo — so the pin below is
-    // about the whole vocabulary rather than about one button: a new action
-    // cannot join the card wearing nothing.
-    //
-    // Undo gets a THIRD hue rather than the primary one because it co-exists
-    // with the write in every state it appears in (`canUndo` renders it after
-    // the body), so promoting it would put two primaries on one card.
-    const undoCard = render(withPlan({ canUndo: true }));
-    t.assert(/class="gpa-btn gpa-btn--undo" data-gpa-undo/.test(undoCard),
-      'Undo carries its own reverse treatment, not the disabled-looking base');
-    t.assert(undoCard.indexOf('class="gpa-btn" data-gpa-undo') === -1,
-      '...and never falls back to the bare class');
-    t.assert((undoCard.match(/class="gpa-btn"/g) || []).length === 0,
-      'NO control in the card renders on the bare base class any more'
-        + ' (got ' + (undoCard.match(/class="gpa-btn"/g) || []).length + ')');
+    // border, which reads as a DISABLED control (spec §9.1o). The pin is about
+    // the whole vocabulary rather than about one button: a new action cannot
+    // join the card wearing nothing.
+    const actionsCard = render(withPlan({}));
+    t.assert((actionsCard.match(/class="gpa-btn"/g) || []).length === 0,
+      'NO control in the card renders on the bare base class'
+        + ' (got ' + (actionsCard.match(/class="gpa-btn"/g) || []).length + ')');
+    t.assert(actionsCard.indexOf('gpa-btn--undo') === -1,
+      'and the reverse treatment is gone with the control it dressed');
 
     // The copy is the DICT's, in both locales (AGENTS.md §5.5): the card reads
     // its strings through the shared resolver, so switching locale switches
@@ -3140,9 +3136,6 @@ async function runTests() {
           if (sel === '[data-gpa-apply]' && this._html.indexOf('data-gpa-apply') !== -1) {
             return this._apply || (this._apply = button('apply'));
           }
-          if (sel === '[data-gpa-undo]' && this._html.indexOf('data-gpa-undo') !== -1) {
-            return this._undo || (this._undo = button('undo'));
-          }
           if (sel === '[data-gpa-mode]' && this._html.indexOf('data-gpa-mode=') !== -1) {
             // The value is read from the PAINTED html, so the handler is handed
             // the same mode the card rendered rather than a hardcoded one.
@@ -3187,9 +3180,6 @@ async function runTests() {
           if (sel === '[data-gpa-apply]') {
             return this._html.indexOf('data-gpa-apply') !== -1 ? (this._apply = this._apply || button('apply')) : null;
           }
-          if (sel === '[data-gpa-undo]') {
-            return this._html.indexOf('data-gpa-undo') !== -1 ? (this._undo = this._undo || button('undo')) : null;
-          }
           if (sel === '[data-gpa-mode]') {
             const m = /data-gpa-mode="([^"]*)"/.exec(this._html);
             if (!m) return null;
@@ -3200,7 +3190,6 @@ async function runTests() {
           return null;
         },
         fireApply() { if (handlers.apply) handlers.apply({ stopPropagation() {} }); },
-        fireUndo() { if (handlers.undo) handlers.undo({ stopPropagation() {} }); },
         fireStarter(i) { if (handlers['starter' + i]) handlers['starter' + i]({ stopPropagation() {} }); },
         fireStarterAdd() { if (handlers.starterAdd) handlers.starterAdd({ stopPropagation() {} }); },
         fireMode() { if (handlers.mode) handlers.mode({ stopPropagation() {} }); },
@@ -3213,11 +3202,9 @@ async function runTests() {
     sandbox._gearMode = () => 'ultralight';
     sandbox.gearPackChecklistProgress = () => ({ packed: 4, total: 7, pct: 57 });
     sandbox._strategyModeDelta = () => plan;
-    sandbox._hasPackPreApply = () => true;
     const order = [];
     const writes = [];
     sandbox._setPackPreApply = () => { order.push('snapshot'); };
-    sandbox._restorePackPreApply = () => { order.push('restore'); };
     sandbox.gearPackChecklistMutation = (action, args) => { writes.push([action, args]); order.push(action); };
     const toggleOpts = [];
     const realToggle = sandbox.wireCardToggle;
@@ -3230,8 +3217,8 @@ async function runTests() {
     const painted = sandbox.mountGearPackAdvice(dock, { refresh: () => { repaints.push(1); } });
     t.assert(painted === true && dock._html.indexOf('data-gp-advice-card') !== -1,
       'the card mounts into the dock it is handed');
-    t.assert(dock._html.indexOf('data-gpa-undo') !== -1,
-      'a live snapshot is on the card before any write of its own');
+    t.assert(dock._html.indexOf('data-gpa-undo') === -1,
+      'the card mounts no Undo control, snapshot or not');
     t.assert(toggleOpts.length === 1 && toggleOpts[0].key === 'td_pack_advice_expanded' &&
       toggleOpts[0].card === '[data-gp-advice-card]' && toggleOpts[0].keep === '.gpa-head',
       'the collapse switch is re-wired on every paint, under the card\'s OWN key');
@@ -3244,9 +3231,6 @@ async function runTests() {
       'the plan is applied through the ONE checklist writer: drops first, then adds');
     t.assert(repaints.length === 1,
       'the write asks the host to repaint the checklist it just changed');
-    dock.fireUndo();
-    t.assert(order[order.length - 1] === 'restore' && repaints.length === 2,
-      'Undo restores the pre-write map through the owner and repaints');
 
     // ── The starter chip's own write, and the mode shortcut ───────────────
     // Re-stubbed for the empty-pack state: same module, the model the card is
