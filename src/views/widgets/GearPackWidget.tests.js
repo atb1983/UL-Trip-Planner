@@ -376,6 +376,18 @@ function makeFakeEl(tag) {
         const attr = sel.slice(1, -1);
         if (html.indexOf(attr) !== -1 && !this._els[sel]) this._els[sel] = makeFakeEl('button');
       });
+      // …and the starter list's per-ROW presses. Each row carries its own pair,
+      // so the harness has to expose one button per row or a test cannot press
+      // the single-row write at all (the category write is covered above).
+      const starterBtns = [];
+      const starterRe = /data-gpa-starter-item="(\d+):(\d+)"/g;
+      let starterMatch;
+      while ((starterMatch = starterRe.exec(html)) !== null) {
+        const b = makeFakeEl('button');
+        b.setAttribute('data-gpa-starter-item', starterMatch[1] + ':' + starterMatch[2]);
+        starterBtns.push(b);
+      }
+      if (starterBtns.length) this._els['[data-gpa-starter-item]'] = starterBtns;
       const gpMode = html.match(/data-gpa-mode="([^"]*)"/);
       if (gpMode && this._els['[data-gpa-mode]']) {
         this._els['[data-gpa-mode]'].setAttribute('data-gpa-mode', gpMode[1]);
@@ -19171,6 +19183,89 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // The manual LIST is untouched: nothing was injected into the pack itself.
     t.assert(JSON.stringify(JSON.parse(sb.storage['td_gear_checklist'] || '{}')) === '{}',
       'the advice wrote nothing onto the checklist on its own');
+  });
+
+  await tester.group('the one-row starter press files the row under its OWN subcategory', (t) => {
+    // User report: pressing a starter row's `＋` added the item "with the wrong
+    // subcategory". The card reads a row's filing off `subcategory`
+    // (`_subCaption`) and hands it to the mutation as `sub`; the pack's starter
+    // publish dropped the field, so every single-row press sent an empty `sub`
+    // and the checklist re-derived one from the NAME instead.
+    // Both rows are filed under a sub their NAME does not suggest, so a write
+    // that re-derives the filing from the name is visibly different from the
+    // one that keeps the row's own. (This is the reported shape: "Cycling Buff"
+    // is a Clothing › Accessories row whose name classifies as something else.)
+    const GEAR = [
+      { name: 'Rain Shell', category: 'Clothing', subcategory: 'Clothing>Insulation', weight: 320 },
+      { name: 'Merino Base Layer', category: 'Clothing', subcategory: 'Clothing>Shell', weight: 150 },
+    ];
+    const sb = buildSandbox({
+      gear: GEAR,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 2, tempHigh: 9, activity: 'hike' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const dock = ov.querySelector('[data-gp-em-advice]');
+    // The list BEFORE the press: the mount's own plan sync may already have
+    // written rows, so the press is whatever the list does not already hold.
+    const record = sb.sandbox.window.lastApiResult || {};
+    const nameOf = (r) => String((r && (r.name || r.item)) || '');
+    const before = (Array.isArray(record.totalList) ? record.totalList : []).map(nameOf).filter(Boolean);
+    // The write's ARGUMENT is what decides the filing, so the seam is spied
+    // directly: the card may only send a `sub` it read off the row it listed.
+    const calls = [];
+    const realMut = sb.sandbox.gearPackChecklistMutation;
+    sb.sandbox.gearPackChecklistMutation = function (verb, opts) {
+      calls.push({ verb: verb, opts: opts });
+      return realMut.apply(this, arguments);
+    };
+    const btns = dock.querySelectorAll('[data-gpa-starter-item]');
+    t.assert(btns.length > 0,
+      'the card offers a one-row press (the row write it must file correctly)');
+    btns[0].fire('click', { stopPropagation() {}, target: btns[0] });
+
+    const adds = calls.filter((c) => c.verb === 'add' && c.opts);
+    t.assert(adds.length === 1,
+      'the press writes exactly one row (got ' + JSON.stringify(calls) + ')');
+    const wrote = adds[0].opts;
+    // The card read this off the row's `subcategory`; an empty one is the defect
+    // (the pack then re-derives the filing from the name).
+    t.assert(typeof wrote.sub === 'string' && wrote.sub.trim() !== '',
+      'the press states the subcategory it listed the row under (got '
+        + JSON.stringify(wrote.sub) + ' for ' + JSON.stringify(wrote.name) + ')');
+    const own = GEAR.filter((g) => g.name === wrote.name)[0] || null;
+    if (own) {
+      const ownSub = String(own.subcategory).split('>').pop();
+      t.assert(wrote.sub === ownSub,
+        'the token the mutation receives is the row\u2019s OWN filing (expected '
+          + JSON.stringify(ownSub) + ', got ' + JSON.stringify(wrote.sub) + ')');
+    }
+    // …and the stored row keeps that filing.
+    const rows = Array.isArray(record.totalList) ? record.totalList : [];
+    const added = rows.filter((r) => {
+      const n = nameOf(r);
+      return n && before.indexOf(n) === -1;
+    });
+    t.assert(added.length === 1,
+      'the press adds exactly the one row it names (got ' + JSON.stringify(added.map(nameOf)) + ')');
+    const addedRow = added[0] || {};
+    const addedName = nameOf(addedRow);
+    const ownAdded = GEAR.filter((g) => g.name === addedName)[0] || null;
+    if (ownAdded) {
+      t.assert(String(addedRow.subcategory || '') === ownAdded.subcategory,
+        'the row lands under its OWN subcategory, not one re-derived from its name '
+          + '(expected ' + ownAdded.subcategory + ', got ' + JSON.stringify(addedRow.subcategory) + ')');
+    }
   });
 
   await tester.group('a manual pack that holds ONE row still gets the trip\u2019s list', (t) => {

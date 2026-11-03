@@ -4896,9 +4896,31 @@ function _gpRunPackAll(names, opts) {
           if (srHeavier) continue;
         }
       } catch (_) { /* unreadable pack keeps the engine's suggestion */ }
+      // THE ROW'S OWN FILING, carried to the card.
+      //
+      // The press writes through `applyGearPackAdviceStarters`, which hands the
+      // mutation the row's `sub` so the checklist files it where the advice row
+      // already shows it. The card reads that value off `subcategory`
+      // (`_subCaption`), and this publish did not carry the field at all — so
+      // every single-row press sent an empty sub and the pack re-derived one
+      // from the NAME, filing "Cycling Buff" under the wrong subcategory (user
+      // report: "again adding this with the wrong subcategory"). A bare token
+      // is paired with the row's category here, because every caption reader
+      // splits on '>'.
+      var srCat = sr._displayCategory || _catOfItem(sr);
+      var srSub = String(sr._displaySub || sr.subcategory || sr.subCategory || '').trim();
+      if (!srSub) {
+        var srSubBare = String(sr.sub || '').trim();
+        if (srSubBare) srSub = srSubBare.indexOf('>') !== -1 ? srSubBare : (srCat + '>' + srSubBare);
+      }
       starterRows.push({
         name: srName,
-        cat: sr._displayCategory || _catOfItem(sr),
+        cat: srCat,
+        // Read by the card's `_subCaption`, and by the press as the row's `sub`.
+        subcategory: srSub,
+        // The layer is the card's fallback filing for a row with no subcategory
+        // of its own (a catalog gap row), so it has to travel with the row.
+        _layer: (sr._layer && sr._layer.cls) ? sr._layer : null,
         wt: sr.wt != null ? sr.wt : sr.weight,
         must: sr._must === true,
         rec: sr._badge === _tierWord('OPTIONAL') && sr._must !== true,
