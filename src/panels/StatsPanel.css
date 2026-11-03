@@ -348,7 +348,7 @@
 }
 
 /* ── Condensed view ─────────────────────────────────────────────── */
-.stats-condensed-hero { padding: 16px 16px 6px; }
+.stats-condensed-hero { padding: 16px 16px 6px; display: flex; flex-direction: column; gap: 10px; }
 .stats-condensed-icon { font-size: 24px; margin-bottom: 2px; display: block; }
 .stats-condensed-title { font-family: 'Sora', sans-serif; font-size: 15px; font-weight: 850; color: var(--text-primary, #f8fafc); letter-spacing: -0.2px; }
 .stats-condensed-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; font-weight: 600; }
@@ -1230,7 +1230,6 @@ tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
   height: 5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
-  margin-top: 7px;
   overflow: hidden;
 }
 .stats-cd-fill{
