@@ -3963,7 +3963,16 @@ function mountJournalFull(slotEl, props) {
       _jrnOn = window.localStorage.getItem('plugin_journal') !== 'false';
     }
   } catch (_) {}
-  if (!_jrnOn && !(props.trip || props.tripObj)) {
+  // THE SUMMARY IS CORE (user request: the trip recap card "is now the trip
+  // summary and it is not related to the journal. it should always be shown").
+  // The journal toggle withdraws the JOURNAL surfaces — the live editor, the
+  // companion, the Journal tab — never the trip's own record: `slot-summary-at`
+  // belongs to the system plugin and its gallery entry says so. This gate
+  // blanked every summary mount without a `trip` object (the active trip's own
+  // recap), which is why turning the journal off took the whole card away.
+  var _isSummaryMount = (props.mode === 'summary' || props.readOnly === true ||
+    props.summary === true || !!(props.trip || props.tripObj));
+  if (!_jrnOn && !_isSummaryMount) {
     slotEl.innerHTML = '';
     return;
   }

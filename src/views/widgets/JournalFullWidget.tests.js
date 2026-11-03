@@ -2990,6 +2990,32 @@ async function runTests() {
       '…and does not fall back to the account\'s badge list');
   });
 
+  // THE SUMMARY IS CORE (user request): the trip recap renders with the journal
+  // plugin OFF. The toggle withdraws the journal's own surfaces — the live
+  // editor, the companion, the Journal tab — never the trip's record.
+  await tester.group('the trip summary survives the journal plugin being off', (t) => {
+    const sb = buildSandbox({ localStorage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+
+    const live = buildMockSlot();
+    sb.window.mountJournalFull(live, { mode: 'summary' });
+    t.assert(live._innerHTML.indexOf('jf-trip-summary') !== -1,
+      'the summary card renders with the journal plugin off');
+
+    const arch = buildMockSlot();
+    sb.window.mountJournalFull(arch, { mode: 'summary', readOnly: true, trip: { name: 'Ridge', days: { D1: {} } } });
+    t.assert(arch._innerHTML.indexOf('jf-trip-summary') !== -1,
+      'an archived summary renders too — it is the record, not the journal');
+    t.assert(arch._innerHTML.indexOf('data-jfd-tab="journal"') === -1,
+      '…and its Journal tab is the part that goes away');
+
+    const editor = buildMockSlot();
+    sb.window.mountJournalFull(editor, { mode: 'edit' });
+    t.assert(editor._innerHTML.indexOf('jf-trip-summary') === -1,
+      'the live journal editor still withdraws with the plugin off');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 }
