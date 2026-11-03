@@ -7553,6 +7553,17 @@
     outline-offset: 2px;
     border-radius: 8px;
   }
+  /* The head is a TITLE, not a section caption — so it does not keep the
+     micro-label scale `.at-dw-audit-cat` sets (9.5px, uppercase). `font: inherit`
+     above handed the button the modal's body size instead, which read a size too
+     big (user report: "the class at-dw-audit-cat at-care-head font seems to big").
+     One explicit size, sentence case, matching the care body copy. */
+  .at-care-plan .at-care-head .at-dw-audit-cat-name {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    text-transform: none;
+  }
   .at-care-plan .at-care-chev {
     flex: 0 0 auto;
     font-size: 10px;

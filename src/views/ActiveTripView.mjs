@@ -10311,23 +10311,34 @@ function atWireWrapHub(canvas) {
     var rec = null;
     try { jTarget = document.getElementById('at-canvas-inspector-journal'); } catch (_) { jTarget = null; }
     try { if (atTripIsFinished()) rec = atReadLatestArchivedTrip(); } catch (_) { rec = null; }
+    // THE EDIT MODAL FIRST, HANDED THE RECORD (user request: "this should open
+    // the journal full modal panel and allow me to edit the trip's journal").
+    // The card used to mount the READ-ONLY summary card into the canvas first,
+    // so the one surface labelled "Audit Journal" could not be written from. The
+    // modal is the journal's own editor — the same door the rail's journal tab
+    // uses — and the RECORD is what it must load: a finished trip's live journal
+    // state is cleared at finish, so an editor opened without it came up blank.
+    var jTrip = null;
+    try { jTrip = atResolveTripSummaryDraft() || null; } catch (_) { jTrip = null; }
+    var jProps = {};
+    if (rec) jProps.trip = rec;
+    else if (jTrip) jProps.trip = jTrip;
+    try {
+      if (typeof window.journalOpenEditModal === 'function') {
+        if (window.journalOpenEditModal(jTarget, jProps)) {
+          try { atHydrateWrapHub(canvas); } catch (_) {}
+          return;
+        }
+      }
+    } catch (_) { /* no modal in this build — the surfaces below still answer */ }
     if (rec && jTarget && typeof window.mountJournalFull === 'function') {
       try {
         window.mountJournalFull(jTarget, { mode: 'summary', trip: rec, summary: true });
         // The card states the entry count the panel now shows.
         try { atHydrateWrapHub(canvas); } catch (_) {}
         return;
-      } catch (_) { /* fall through to the editor / review ladder below */ }
+      } catch (_) { /* fall through to the review ladder below */ }
     }
-    // Live trip: the journal editor, handed the live trip so its entries are the
-    // ones on screen.
-    try {
-      var jTrip = null;
-      try { jTrip = atResolveTripSummaryDraft() || null; } catch (_) { jTrip = null; }
-      if (jTarget && typeof window.journalOpenEditModal === 'function') {
-        if (window.journalOpenEditModal(jTarget, jTrip ? { trip: jTrip } : {})) return;
-      }
-    } catch (_) { /* fall through to the archived review */ }
     // No journal surface at all: the read-only review of the record, then the
     // archived summary — the card must never dead-end.
     try {
@@ -10348,6 +10359,15 @@ function atWireWrapHub(canvas) {
   // achievements full panel first, the generic summary panel only as a
   // fallback when the achievements surface isn't available.
   wireAction('#at-wrap-card-badges', function () {
+    // THE TRIP'S OWN MILESTONES FIRST (user request). The panel ladder below
+    // lists every badge the account holds; the review attributes the ones THIS
+    // trip's window earned, in the same shared modal the pack, HNP and journal
+    // reviews use. No record / no repository → the ladder, unchanged.
+    try {
+      var bRec = null;
+      try { bRec = atReadLatestArchivedTrip(); } catch (_) { bRec = null; }
+      if (atShowArchivedBadgeReview(bRec)) { atHydrateWrapHub(canvas); return; }
+    } catch (_) { /* fall through to the panel */ }
     try {
       if (typeof window.globalOpenWidgetFullPanel === 'function' &&
           window.globalOpenWidgetFullPanel('Achievements')) return;
@@ -18097,6 +18117,126 @@ function atShowGearCareModal(canvas) {
   // The card states the same number the dialog lists; re-hydrating here keeps
   // them in step when the record arrived after the hub painted.
   try { if (canvas) atHydrateWrapHub(canvas); } catch (_) {}
+  return true;
+}
+
+/** The badge rows a finished trip can claim: this trip's own window, read from
+ *  the record (`startTs` … `endTs`).
+ *
+ *  `AchievementRepository` rows carry `earnedAt` — the canonical field; the
+ *  `unlocked`/`completed`/`date` dialect is retired (AUDIT D14) — so "earned on
+ *  THIS trip" is a timestamp comparison, not a guess. When the entry carries no
+ *  window every badge stays out of `trip` and `dated` is false: a milestone the
+ *  record cannot attribute is never reported as its own. */
+function atArchivedEarnedBadges(entry) {
+  var out = { trip: [], earned: 0, total: 0, dated: false };
+  try {
+    var repo = (typeof window !== 'undefined') ? window.AchievementRepository : null;
+    if (!repo) return out;
+    var rows = null;
+    if (typeof repo.getAll === 'function') rows = repo.getAll();
+    if ((!Array.isArray(rows) || !rows.length) && typeof repo.getDefinitions === 'function') rows = repo.getDefinitions();
+    if (!Array.isArray(rows) || !rows.length) return out;
+    out.total = rows.length;
+    var from = null, to = null;
+    var rec = (entry && typeof entry === 'object') ? entry : null;
+    if (rec) {
+      var startMs = Number(rec.startTs);
+      if (!isFinite(startMs) || startMs <= 0) {
+        var sd = rec.startDate || (rec.missionParams && rec.missionParams.startDate);
+        startMs = sd ? new Date(sd).getTime() : NaN;
+      }
+      var endMs = Number(rec.endTs || rec.completedAt || rec.timestamp);
+      if (!isFinite(endMs) || endMs <= 0) endMs = Date.now();
+      if (isFinite(startMs) && startMs > 0 && endMs >= startMs) { from = startMs; to = endMs; }
+    }
+    out.dated = (from != null && to != null);
+    for (var i = 0; i < rows.length; i++) {
+      var b = rows[i];
+      if (!b || !b.earned) continue;
+      out.earned++;
+      if (!out.dated || !b.earnedAt) continue;
+      var at = new Date(b.earnedAt).getTime();
+      if (!isFinite(at)) continue;
+      if (at >= from && at <= to) out.trip.push(b);
+    }
+  } catch (_) { /* a repo that refused leaves the review empty, not wrong */ }
+  return out;
+}
+
+/** A short, locale-aware day for the "earned" tag (the audit prints a date,
+ *  not a timestamp). Unparseable values print nothing. */
+function atShortDayLabel(iso) {
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  } catch (_) { return ''; }
+}
+
+/** THE MILESTONES REVIEW (user request: "show an audit dialog like the others in
+ *  this case with the achievement earned during the trip").
+ *
+ *  The card used to jump straight to the Achievements panel, which lists every
+ *  badge the account has ever unlocked — it cannot answer what a finished trip
+ *  asks. This reads the record's window against the repository's own `earnedAt`,
+ *  so the list is this trip's own; the panel stays one click away for the rest
+ *  (and is the fallback when there is no repository to attribute). */
+function atShowArchivedBadgeReview(entry) {
+  if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+  var badges = atArchivedEarnedBadges(entry);
+  if (!badges.total) return false;
+  var rows = '';
+  for (var i = 0; i < badges.trip.length; i++) {
+    var b = badges.trip[i] || {};
+    var when = atShortDayLabel(b.earnedAt);
+    rows += '<li class="at-dw-audit-row">' +
+      '<span class="at-dw-audit-ico" aria-hidden="true">' + atFinishEsc(b.emoji || '\uD83C\uDFC5') + '</span>' +
+      '<span class="at-dw-audit-name">' + atFinishEsc(String(b.name || b.id || '')) + '</span>' +
+      (when ? '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(when) + '</span>' : '') +
+      '</li>';
+  }
+  var body = '<div class="at-dw-audit">' +
+    '<p class="at-dw-audit-lead">' +
+      '<b>' + badges.trip.length + '</b> ' + _atT('wrapHub.badges.reviewCount', 'badges earned with this trip') +
+      ' \u00b7 <b>' + badges.earned + ' / ' + badges.total + '</b> ' + _atT('wrapHub.badges.unlocked', 'unlocked') +
+    '</p>' +
+    '<p class="at-dw-audit-note">' +
+      _atT('wrapHub.badges.reviewNote', 'Earned dates come from your trip log, so a badge earned during this trip is listed here — everything unlocked earlier stays in the Achievements panel.') +
+    '</p>' +
+    (rows ? '<ul class="at-dw-audit-list">' + rows + '</ul>' : '') +
+    (rows ? '' : '<p class="at-dw-audit-empty">' +
+      _atT(badges.dated ? 'wrapHub.badges.reviewEmpty' : 'wrapHub.badges.reviewNoWindow',
+        badges.dated
+          ? 'No new milestones were earned on this trip — everything unlocked so far was earned earlier.'
+          : 'This trip has no recorded start date, so a badge cannot be attributed to it.') +
+      '</p>') +
+    '<div class="at-dw-audit-actions">' +
+      '<button type="button" class="at-record-btn is-primary" id="at-archived-badges-open">' +
+        '\uD83C\uDF96\uFE0F ' + atFinishEsc(_atT('wrapHub.badges.reviewOpen', 'Open Achievements')) + '</button>' +
+    '</div>' +
+    '</div>';
+  var overlay = window.globalShowSharedModal({
+    id: 'at-archived-badges',
+    icon: '\uD83C\uDF96\uFE0F',
+    title: _atT('wrapHub.badges.reviewTitle', 'Milestones from this trip'),
+    bodyHtml: body
+  });
+  if (overlay && typeof overlay.querySelector === 'function') {
+    var openBtn = overlay.querySelector('#at-archived-badges-open');
+    if (openBtn && typeof openBtn.addEventListener === 'function') {
+      openBtn.addEventListener('click', function () {
+        try {
+          if (typeof window.globalCloseSharedModal === 'function') window.globalCloseSharedModal('at-archived-badges');
+        } catch (_) { /* already gone */ }
+        try {
+          if (typeof window.globalOpenWidgetFullPanel === 'function' &&
+              window.globalOpenWidgetFullPanel('Achievements')) return;
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('achievements');
+        } catch (_) { /* the panel ladder is best-effort */ }
+      });
+    }
+  }
   return true;
 }
 

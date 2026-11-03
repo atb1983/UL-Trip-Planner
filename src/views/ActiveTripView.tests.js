@@ -21230,9 +21230,16 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
   // only.
   tester.assert(/atReadLatestArchivedTrip\(\)/.test(cardSrc),
     'a finished trip loads the archived ENTRY, not the flattened summary draft');
-  tester.assert(cardSrc.indexOf('mountJournalFull') !== -1
-    && cardSrc.indexOf('mountJournalFull') < cardSrc.indexOf('journalOpenEditModal'),
-    'the record panel is mounted before the LIVE-editor fallback');
+  // …and the WRITABLE door is the first one (user request: "this should open the
+  // journal full modal panel and allow me to edit the trip's journal"). The card
+  // used to mount the read-only summary card first, so "Audit Journal" could not
+  // be written from; the edit modal now leads, handed the same record, and the
+  // read-only panel/review are the fallbacks.
+  tester.assert(cardSrc.indexOf('journalOpenEditModal') !== -1
+    && cardSrc.indexOf('journalOpenEditModal') < cardSrc.indexOf('mountJournalFull'),
+    'the EDIT modal opens first — the record panel is only the fallback');
+  tester.assert(/if \(rec\) jProps\.trip = rec;/.test(cardSrc),
+    'the edit modal is handed the archived ENTRY (an empty editor would be a blank journal)');
   tester.assert(/\{ mode: 'summary', trip: rec, summary: true \}/.test(cardSrc),
     'the record travels as props.trip — the day list and every day\u2019s content come off it');
   tester.assert(cardSrc.indexOf('atShowArchivedJournalReview') > cardSrc.indexOf('mountJournalFull'),

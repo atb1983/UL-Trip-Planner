@@ -1331,6 +1331,24 @@ function _sfwTripKm(rec, fallback) {
     }
 
     var chips = [];
+    // The trip's IDENTITY, in the order a walker reads it: what it was, when it
+    // ran, then the plugin snapshots. User report: a stats-only trip's header
+    // showed the name and a lone 🌤️ — "a bit dull", and the emoji said nothing
+    // at all. Every chip is guarded by data the draft actually holds, so
+    // nothing is fabricated (same rule as the stats cards).
+    var act = String(draft.activity || draft.activityName || '').trim();
+    if (act) chips.push('<span class="sf-hero-chip">🥾 <b>' + _esc(act) + '</b></span>');
+    var when = String(draft.startDate || draft.date || '').trim();
+    if (when) {
+      var whenTxt = when;
+      try {
+        var wd = new Date(when);
+        if (!isNaN(wd.getTime())) {
+          whenTxt = wd.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+        }
+      } catch (_) { /* keep the raw value the draft stored */ }
+      chips.push('<span class="sf-hero-chip">📅 <b>' + _esc(whenTxt) + '</b></span>');
+    }
     if (route.length) {
       chips.push('<span class="sf-hero-chip">🧭 <b>' + route.length + '</b> ' + _t('widget.summary.waypoints', 'waypoints') + '</span>');
     }
@@ -1338,11 +1356,15 @@ function _sfwTripKm(rec, fallback) {
     if (w) {
       var cur = w.current || w.now || (Array.isArray(w) ? w[0] : null) || {};
       var cond = cur.condition || cur.sky || w.condition || '';
-      var temp = (cur.temp != null) ? String(cur.temp) : (cur.hi != null ? String(cur.hi) : '');
-      var wxBits = ['🌤️'];
-      if (cond) wxBits.push(String(cond));
-      if (temp) wxBits.push('<b>' + _esc(temp) + (w.tempUnit || '°C') + '</b>');
-      chips.push('<span class="sf-hero-chip">' + wxBits.join(' ') + '</span>');
+      var temp = (cur.temp != null) ? String(cur.temp) : (cur.hi != null ? String(w.hi) : '');
+      // A chip that says only "🌤️" is noise: it asserts weather the payload
+      // does not have. Render it only when it carries a condition or a number.
+      if (cond || temp) {
+        var wxBits = ['🌤️'];
+        if (cond) wxBits.push(_esc(String(cond)));
+        if (temp) wxBits.push('<b>' + _esc(temp) + _esc(String(w.tempUnit || '°C')) + '</b>');
+        chips.push('<span class="sf-hero-chip">' + wxBits.join(' ') + '</span>');
+      }
     }
     var p = draft.pitch && typeof draft.pitch === 'object' ? draft.pitch : null;
     if (p && (p.score != null || p.depart || p.camp)) {
