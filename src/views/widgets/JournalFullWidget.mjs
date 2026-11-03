@@ -1990,11 +1990,17 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       var _rHi = _useA ? _aHi : _pHi;
       var _condTxt = _pCond || _aCond || '';
       var _cMeta = _condMeta(_condTxt);
-      var _rngHtml = (_rLo != null && _rLo !== '') || (_rHi != null && _rHi !== '')
+      // NO PLACEHOLDER RANGE. A day whose archive carries only a CONDITION (the
+      // editor's weather pill, with its temperature sliders left alone) printed
+      // "--° → --°": two dashes dressed as a measurement (user report: "fix
+      // this … <span class=\"jfc-temp-muted\">--° → --°</span>"). The row still
+      // states the condition it DOES know; it states no range it does not.
+      var _hasRange = (_rLo != null && _rLo !== '') || (_rHi != null && _rHi !== '');
+      var _rngHtml = _hasRange
         ? '<span class="jfc-temp-chip" ' + _tempChipStyle(_rLo) + '>' + (_rLo != null && _rLo !== '' ? _esc(String(_rLo)) + '°' : '--°') + '</span>'
           + '<span class="jfc-temp-arrow" aria-hidden="true">→</span>'
           + '<span class="jfc-temp-chip" ' + _tempChipStyle(_rHi) + '>' + (_rHi != null && _rHi !== '' ? _esc(String(_rHi)) + '°' : '--°') + '</span>'
-        : '<span class="jfc-temp-muted">--° → --°</span>';
+        : '';
       _fcBody += '<div class="jfc-day-row">'
         + '<span class="jfc-day-lbl">' + _esc(_jfDayLabel(_dk, _fcZero)) + (_useA ? ' <em class="jfc-logged-tag">actual</em>' : '') + '</span>'
         + '<span class="jfc-day-cond">' + _cMeta.ico + (_condTxt ? ' <span>' + _esc(_condTxt) + '</span>' : '') + '</span>'
@@ -2013,14 +2019,20 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       if (_condF || _loF || _hiF) {
         _fcCount = 1;
         var _cMetaF = _condMeta(_condF);
+        // Same rule as the per-day rows: a range is stated only when a bound
+        // exists. The fallback exists for a stored forecast, and a stored day
+        // can equally be a condition with no numbers.
+        var _hasRangeF = (_loF != null && _loF !== '') || (_hiF != null && _hiF !== '');
         _fcBody += '<div class="jfc-day-row">'
           + '<span class="jfc-day-lbl">Day 1</span>'
           + '<span class="jfc-day-cond">' + _cMetaF.ico + (_condF ? ' <span>' + _esc(_condF) + '</span>' : '') + '</span>'
-          + '<span class="jfc-day-range">'
-          + '<span class="jfc-temp-chip" ' + _tempChipStyle(_loF) + '>' + (_loF != null && _loF !== '' ? _esc(String(_loF)) + '°' : '--°') + '</span>'
-          + '<span class="jfc-temp-arrow" aria-hidden="true">→</span>'
-          + '<span class="jfc-temp-chip" ' + _tempChipStyle(_hiF) + '>' + (_hiF != null && _hiF !== '' ? _esc(String(_hiF)) + '°' : '--°') + '</span>'
-          + '</span>'
+          + (_hasRangeF
+            ? '<span class="jfc-day-range">'
+              + '<span class="jfc-temp-chip" ' + _tempChipStyle(_loF) + '>' + (_loF != null && _loF !== '' ? _esc(String(_loF)) + '°' : '--°') + '</span>'
+              + '<span class="jfc-temp-arrow" aria-hidden="true">→</span>'
+              + '<span class="jfc-temp-chip" ' + _tempChipStyle(_hiF) + '>' + (_hiF != null && _hiF !== '' ? _esc(String(_hiF)) + '°' : '--°') + '</span>'
+              + '</span>'
+            : '')
           + '</div>';
       }
     }
