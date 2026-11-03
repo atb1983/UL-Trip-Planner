@@ -2428,8 +2428,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // Mode-NEUTRAL wording on purpose: this block renders while the pack is
     // Recommended AND Ultralight, so naming either mode's list here would state
     // the other one (`audit:pack-mode-copy` measures exactly that class).
-    'widget.gearPack.advice.allAddedTitle': 'Nothing left to add',
-    'widget.gearPack.advice.allAddedHint': 'Every item this trip asks for is already on your checklist.',
     'widget.gearPack.advice.allPackedTitle': 'Nothing left to pack',
     'widget.gearPack.advice.allPackedHint': 'Every item this trip asks for is on your checklist and ticked off.',
     'widget.gearPack.advice.mealsNoneTitle': 'No meals planned yet',
@@ -11088,8 +11086,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.deltaUltraHeavierHint': 'Su lista añadiría {wt}, así que se mantienen tus elecciones — los cambios de arriba son donde esta mochila pierde peso.',
     'widget.gearPack.advice.deltaAlreadyLightest': 'Ya estás en la lista más ligera',
     'widget.gearPack.advice.deltaAlreadyLightestHint': 'La otra lista añadiría {wt}, así que esta mochila se queda como está.',
-    'widget.gearPack.advice.allAddedTitle': 'Nada más que añadir',
-    'widget.gearPack.advice.allAddedHint': 'Todos los artículos que pide este viaje ya están en tu lista.',
     'widget.gearPack.advice.allPackedTitle': 'Nada más que preparar',
     'widget.gearPack.advice.allPackedHint': 'Todos los artículos que pide este viaje están en tu lista y marcados.',
     'widget.gearPack.advice.mealsNoneTitle': 'Aún no hay comidas planificadas',

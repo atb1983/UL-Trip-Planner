@@ -2911,13 +2911,15 @@ async function runTests() {
       '…and offers NO bulk write — there is not one row left for it to change');
     t.assert(complete.indexOf('Nothing left to add') === -1,
       'the add-completion wording is not borrowed for the pack-completion state');
-    // Nothing to ADD with rows still UNTICKED is the state where the write is
-    // real advice: the list is covered, two rows still need ticking.
+    // Nothing left to ADD is no longer announced (user request: "hide this, it
+    // is not really that useful"): the checklist beside the card already shows
+    // every row, so the completion line and its bulk write are both gone.
     const stillToPack = render({ mode: 'recommended', progress: { packed: 3, total: 5 },
       delta: null, canUndo: false, starters: [] });
-    t.assert(stillToPack.indexOf('Nothing left to add') !== -1
-      && stillToPack.indexOf('data-gpa-pack-all') !== -1,
-      'nothing to add with rows left to tick keeps the bulk write');
+    t.assert(stillToPack.indexOf('Nothing left to add') === -1
+      && stillToPack.indexOf('data-gpa-pack-all') === -1
+      && stillToPack.indexOf('gpa-block gpa-done') === -1,
+      'nothing to add: the card says nothing instead of announcing it');
     // The bulk write's OWN count decides, not the pack's wider universe: the
     // bridge says nothing is left, so the press would be a no-op even though the
     // progress numbers disagree.
@@ -2927,8 +2929,8 @@ async function runTests() {
       'packable.remaining === 0 hides the write whatever progress says');
     t.assert(render({ mode: 'recommended', progress: { packed: 5, total: 5 },
       packable: { total: 5, remaining: 1 }, delta: null, canUndo: false, starters: [] })
-      .indexOf('data-gpa-pack-all') !== -1,
-      'and a row the bridge still counts keeps it, whatever progress says');
+      .indexOf('data-gpa-pack-all') === -1,
+      'and the completion state is silent whatever the bridge counts — the block is gone entirely');
     // Mode-NEUTRAL on purpose: this block renders while the pack is Recommended
     // AND Ultralight, so naming either mode's list here would state the other
     // one — the exact class `audit:pack-mode-copy` measures. The slice is the
@@ -2940,8 +2942,8 @@ async function runTests() {
     t.assert(doneStart !== -1 && doneCut.indexOf('Recommendation') === -1 &&
       doneCut.indexOf('Ultralight') === -1 && doneCut.indexOf('Your pack') === -1,
       'the completion block itself names no mode, because it answers two of them');
-    t.assert(/class="gpa-btn gpa-btn--primary" data-gpa-pack-all/.test(stillToPack),
-      'the complete-list write wears the primary treatment while it is the card\'s only write');
+    t.assert(stillToPack.indexOf('Nothing worth swapping') === -1,
+      'and it does not fall back to the "Nothing worth swapping" box in its place (the same dead end in older words)');
     t.assert(render({ mode: 'manual', progress: { packed: 5, total: 5 }, delta: null,
       canUndo: false, starters: [] }).indexOf('data-gpa-pack-all') === -1,
       'a MANUAL pack has no engine list to be complete, so it is never told nothing is left to add');
@@ -2961,11 +2963,9 @@ async function runTests() {
       'and a checklist holding no items at all still offers no bulk write');
     const doneWithTrade = render({ mode: 'ultralight', progress: { packed: 3, total: 5 },
       delta: plan, canUndo: false, starters: [] });
-    t.assert(doneWithTrade.indexOf('data-gpa-pack-all') !== -1 &&
-      doneWithTrade.indexOf('data-gpa-apply') !== -1,
-      'the complete-list block and the engine\'s comparison answer two questions and both stay on the card');
-    t.assert(/class="gpa-btn gpa-btn--ghost" data-gpa-pack-all/.test(doneWithTrade),
-      '…with the bulk PACK stepping back to ghost while Ultralight\'s Replace is the primary write (never two)');
+    t.assert(doneWithTrade.indexOf('data-gpa-apply') !== -1 &&
+      doneWithTrade.indexOf('data-gpa-pack-all') === -1,
+      'the engine\'s comparison stays on the card and is its only write now that the completion block is hidden');
     t.assert(render({ mode: 'recommended', progress: { packed: 5, total: 5 }, delta: null,
       canUndo: false, startsWith: [], needsForecast: true, starters: [] })
       .indexOf('data-gpa-pack-all') === -1,
