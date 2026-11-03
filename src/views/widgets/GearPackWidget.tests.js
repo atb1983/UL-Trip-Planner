@@ -19554,6 +19554,22 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the engine LAYER is the fallback when neither row carries a filing');
   });
 
+  await tester.group('a strategy switch re-asks the open Edit Pack modal', (t) => {
+    // User report: "if I switch the gp-strat-trigger the Pack advice seems not to
+    // be aware of it … it is not recommending me anything unless I reopen the
+    // gear checklist full modal". The advice card lives in the MODAL's tree and
+    // is painted from the mount record, so re-mounting the slot left it on the
+    // previous mode; both branches now refresh the controller.
+    const start = mjsSrc.indexOf('function _applyPackStrategy');
+    const fn = start === -1 ? '' : mjsSrc.slice(start, start + 4000);
+    t.assert((fn.match(/_refreshEditModalForSlot\(slotEl\)/g) || []).length === 2,
+      'BOTH branches (manual, recommended/ultralight) refresh the open modal (got '
+        + (fn.match(/_refreshEditModalForSlot\(slotEl\)/g) || []).length + ')');
+    t.assert(/function _refreshEditModalForSlot\(slotEl\)/.test(mjsSrc) &&
+      /c\.ownsSlot\(slotEl\)/.test(mjsSrc),
+      'through ONE helper that only touches the modal owning this slot');
+  });
+
   return tester.report();
 }
 
