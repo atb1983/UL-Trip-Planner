@@ -7075,11 +7075,27 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
+  /* ONE COLOUR PER CARD, taken from the card's OWN plugin in the catalogue
+     (fixtures/plugin-surfaces.json5 → color), so a reader can tell the six cards
+     apart before reading them (user report: "some of the wrap cards sharing the
+     same color"). The map, and the free colour each core card takes:
+       HNP        → hydrationNutrition  sky-light  #7dd3fc
+       Gear       → gearManager         red        #f87171
+       Journal    → journal             brown      #b48250
+       Gear care  → core (gearManager's aftercare) teal  (unowned by any card)
+       Milestones → achievements        yellow     #facc15
+       Export     → core                amber      #f59e0b
+     `status-attention` is a STATE, not an identity: it means "not reviewed yet"
+     and used to be the gear card's amber — the same amber Export wears, which is
+     the collision this map removes. The gear card still turns green
+     (`status-done`) once audited; its unpainted state is red, its plugin's. */
   .at-wrap-card.status-attention {
-    border-color: rgba(245, 158, 11, 0.3);
+    border-color: rgba(248, 113, 113, 0.3);
+    background: linear-gradient(180deg, rgba(248, 113, 113, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
   }
   .at-wrap-card.status-attention::before {
-    background: #f59e0b;
+    background: #f87171;
+    box-shadow: 0 0 8px rgba(248, 113, 113, 0.4);
   }
   /* Hydration & Nutrition wears the plugin's OWN sky tint (the catalogue's
      `slot-hydration` accent), so the wrap hub's first card is identifiable
@@ -7099,20 +7115,33 @@
      blue, share & export = yellow. The status-done (green) state still
      paints completed cards (audited gear, logged journal). */
   .at-wrap-card.status-journal {
-    border-color: rgba(168, 85, 247, 0.3);
-    background: linear-gradient(180deg, rgba(168, 85, 247, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
+    border-color: rgba(180, 130, 80, 0.35);
+    background: linear-gradient(180deg, rgba(180, 130, 80, 0.1) 0%, rgba(18, 28, 50, 0.7) 100%);
   }
   .at-wrap-card.status-journal::before {
-    background: #a855f7;
-    box-shadow: 0 0 8px rgba(168, 85, 247, 0.4);
+    background: #b48250;
+    box-shadow: 0 0 8px rgba(180, 130, 80, 0.4);
   }
   .at-wrap-card.status-milestones {
-    border-color: rgba(59, 130, 246, 0.3);
-    background: linear-gradient(180deg, rgba(59, 130, 246, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
+    border-color: rgba(250, 204, 21, 0.3);
+    background: linear-gradient(180deg, rgba(250, 204, 21, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
   }
   .at-wrap-card.status-milestones::before {
-    background: #3b82f6;
-    box-shadow: 0 0 8px rgba(59, 130, 246, 0.4);
+    background: #facc15;
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.4);
+  }
+  /* Gear care had NO tint at all (it fell back to the neutral card), so it read
+     as "unowned" beside five coloured ones. Teal is deliberately a colour no
+     other wrap card uses; the card is core (it describes the trip's kit, not a
+     plugin surface), and the gear card next to it already wears gearManager's
+     red. */
+  .at-wrap-card.status-care {
+    border-color: rgba(45, 212, 191, 0.3);
+    background: linear-gradient(180deg, rgba(45, 212, 191, 0.08) 0%, rgba(18, 28, 50, 0.7) 100%);
+  }
+  .at-wrap-card.status-care::before {
+    background: #2dd4bf;
+    box-shadow: 0 0 8px rgba(45, 212, 191, 0.4);
   }
   .at-wrap-card.status-export {
     border-color: rgba(245, 158, 11, 0.3);
@@ -7418,8 +7447,13 @@
     color: #fff;
     gap: 5px;
   }
-  .at-wrap-card.status-journal .at-wrap-card-cta { color: #c084fc; }
-  .at-wrap-card.status-milestones .at-wrap-card-cta { color: #60a5fa; }
+  /* The CTA reads the SAME colour as its card's strip (see the per-card map
+     above) — a brown card with a purple CTA was two answers about one card. */
+  .at-wrap-card.status-hnp .at-wrap-card-cta { color: #7dd3fc; }
+  .at-wrap-card.status-attention .at-wrap-card-cta { color: #fca5a5; }
+  .at-wrap-card.status-journal .at-wrap-card-cta { color: #d3b291; }
+  .at-wrap-card.status-care .at-wrap-card-cta { color: #5eead4; }
+  .at-wrap-card.status-milestones .at-wrap-card-cta { color: #fde047; }
   .at-wrap-card.status-export .at-wrap-card-cta { color: #fbbf24; }
   .at-wrap-card.status-done .at-wrap-card-cta { color: #6ee7b7; }
 
