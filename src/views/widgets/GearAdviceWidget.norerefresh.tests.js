@@ -386,7 +386,7 @@ async function runTests() {
     t.assert(toasts.length === 1 && /Checklist replaced|reemplazada|replaced/i.test(String(toasts[0][0])),
       'the write REPORTS what it did (got ' + JSON.stringify(toasts) + ')');
     t.assert(sb._hasPackPreApply() === true,
-      'and the one-shot undo snapshot still precedes it, so a mis-tap is recoverable');
+      'and the pre-apply snapshot still precedes it, so the pack owns a restore point');
 
     // The no-op case is reported, not silently repainted: a pack that already
     // matches this mode has nothing to replace, and a button that says nothing
