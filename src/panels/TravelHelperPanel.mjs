@@ -1213,12 +1213,11 @@
     return allCats;
   }
 
-  /** How many cards the DIGEST lists per section before it says "+N more in the
-   *  full view". Three and three: the digest is the glance, the full sheet is
-   *  the read. (The retired dashboard card used to cap the same way, at 2 + 3,
-   *  for the same reason.) */
+  /** How many EMERGENCY cards the digest lists. Two: the digest is the glance,
+   *  the full sheet is the read. (The retired dashboard card used to cap the same
+   *  way, at 2 + 3, for the same reason.) It is the digest's ONLY section — the
+   *  tips live in the full sheet. */
   var DIGEST_EMERGENCY_CAP = 2;
-  var DIGEST_TIPS_CAP = 3;
 
   /** How many emergency cards the FULL sheet shows before "Show all": five.
    *  The sheet used to render all of them, which put ~1,800 px of safety cards
@@ -1285,8 +1284,14 @@
   }
 
   /** The emergency block + the "nothing matches" note + the trip's tips under
-   *  their own section header, at the requested density (`compact` = the
-   *  condensed digest: capped rows, no steps, one "+N more" line).
+   *  their own section header, at the requested density.
+   *
+   *  `compact` is the condensed digest, and it lists the EMERGENCY cards only:
+   *  capped rows, no steps, and no tip list at all (user request: "hide … Tips
+   *  … from the condensed version"). The tips' header, their cards and the
+   *  "+N more in the full view" line that counted them all belonged to a digest
+   *  that was trying to be the whole sheet; the glance is the two safety cards,
+   *  and the full sheet is the read.
    *  Shared by both views so they can never disagree about what the filter is
    *  showing; each view gets its own copy of the markup because it owns its own
    *  visibility (the shell hides one view entirely). */
@@ -1295,7 +1300,10 @@
     var emergency = data.emergency;
 
     var em = _sectionCards(emergency, 'emergency', cat, compact, DIGEST_EMERGENCY_CAP);
-    var tp = _sectionCards(tips, 'tips', cat, compact, DIGEST_TIPS_CAP);
+    // Not rendered at all in the digest — not rendered-then-hidden. A digest row
+    // that is in the DOM is a row the filter can "reveal", and the count below
+    // would make the empty note lie on a digest with no emergency card to draw.
+    var tp = compact ? { html: '', kept: 0, shown: 0 } : _sectionCards(tips, 'tips', cat, false, 0);
     // The First Aid Kit is not in this list at all (spec §5.5, user request
     // 2026-10-16): it is a packing plan, not a piece of advice, and the row that
     // used to sit here was the one control in the list a reader could not act on.
@@ -1336,24 +1344,18 @@
 
     // The tips get the section header the emergency block always had: the list
     // used to run straight on from the emergency cards with nothing naming it
-    // (user report: "I don't see the tips"), and `.tvh-section-title--tips` — the
-    // quieter modifier written for it — had no caller.
-    if (tips.length > 0 && (!compact || tp.kept > 0)) {
+    // (user report: "I don't see the tips"). Full sheet only — the digest draws
+    // no tip rows, so a header over them there would label nothing.
+    if (!compact && tips.length > 0) {
       html += '<div class="tvh-section-title tvh-section-title--tips">💡 ' +
         _esc(_t('travelHelper.panel.tipsSection', 'Tips')) + '</div>';
       html += tp.html;
     }
 
-    // How much of the kept list the digest had no room for. ONE line for both
-    // sections (the dashboard card counts the same way, so the two surfaces
-    // never quote different totals), and it is not a filter result: it is what
-    // the full sheet is holding.
-    var more = visibleCards - (em.shown + tp.shown);
-    if (compact && more > 0) {
-      html += '<div class="tvh-more">' +
-        _esc(_t('travelHelper.panel.moreInFull', '+{n} more in the full view').replace('{n}', String(more))) +
-      '</div>';
-    }
+    // …and no "+N more in the full view": the digest no longer lists a section
+    // whose remainder needs counting, and the line was one more piece of chrome
+    // over two rows (user request: hide it). The full sheet's own "Show all"
+    // button is where a capped block says so.
     return html;
   }
 

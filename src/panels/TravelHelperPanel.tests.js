@@ -399,7 +399,6 @@ function dictTranslator(dict, locale) {
       // What the condensed digest had no room for (the per-card
       // 'travelHelper.panel.escalate_sos' key was retired WITH the block it
       // printed — see the digest group, which asserts that block is gone).
-      'travelHelper.panel.moreInFull',
       'travelHelper.panel.categories',
       'travelHelper.panel.sosUnavailable',
       // The full sheet's own chrome: hero stat labels, the filter bar's search
@@ -882,8 +881,8 @@ function dictTranslator(dict, locale) {
     // ── the tip list's own section header ──
     // The tips used to run straight on from the emergency cards with nothing
     // naming them (user report: "I don\u2019t see the tips").
-    tester.assert(/tvh-section-title--tips/.test(views.full) && /tvh-section-title--tips/.test(views.condensed),
-      'both views label the tip list with its own section header');
+    tester.assert(/tvh-section-title--tips/.test(views.full) && !/tvh-section-title--tips/.test(views.condensed),
+      'the FULL sheet labels the tip list; the digest draws no tips, so it draws no header for them');
     tester.assert(views.full.indexOf(dict.en['travelHelper.panel.tipsSection']) >= 0,
       'the tip section header reads the dictionary\u2019s "' + dict.en['travelHelper.panel.tipsSection'] + '"');
     tester.assert(/tvh-section-title">\ud83d\udea8/.test(views.full),
@@ -968,10 +967,13 @@ function dictTranslator(dict, locale) {
   // User request: "make this tappable so it goes directly to the issue so we can
   // treat them quickly". The digest listed the trip's most pressing advice as
   // dead rows: reaching one meant pressing Open Full and then hunting it down a
-  // list of dozens.
+  // list of dozens. The rows are EMERGENCY cards only — the tip list lives in
+  // the full sheet (user request: hide the tips from the condensed version) — so
+  // the record under test is a safety card, titled the same as the fixture.
   console.log('\ndigest rows: a press lands on the card it names');
   {
-    const { win } = buildPanel({ catalog: catalogWith([RAIN_ITEM]), storage: { td_locale: 'en' } });
+    const EMERGENCY_ROW = Object.assign({}, RAIN_ITEM, { category: 'emergency' });
+    const { win } = buildPanel({ catalog: catalogWith([], [EMERGENCY_ROW]), storage: { td_locale: 'en' } });
     const views = viewsOf(win.TravelHelperPanel.getContent({}));
     const rowTags = views.condensed.match(/<button type="button" class="tvh-digest-main" data-tvh-digest-open="[^"]+"[^>]*>/g) || [];
     tester.assert(rowTags.length >= 1,
@@ -1148,11 +1150,16 @@ function dictTranslator(dict, locale) {
     // so the card the query kept is not always a card it is holding. It
     // re-renders its list instead, and the proof is that its one kept row
     // carries no hidden class at all while the full view hides two of three.
+    // …and the digest has no row to repaint: the query's one match is a TIP, and
+    // tips are the full sheet's (the digest lists emergency cards only — user
+    // request: hide the tips from the condensed version). What it must never do
+    // is keep a card it filtered out.
     const remountCondCards = remountViews.condensed.match(/<div class="tvh-card[^>]*>/g) || [];
-    tester.assert(remountCondCards.length === 1
-      && !/tvh-text-hidden|tvh-hidden/.test(remountCondCards[0]),
-      'the condensed digest repaints to the rows the query kept (' + remountCondCards.length
-        + ' row, no hidden classes) rather than hiding cards it still holds');
+    tester.assert(remountCondCards.length === 0,
+      'the digest draws no row for a tip match (' + remountCondCards.length
+        + ') — the tip list is the full read');
+    tester.assert(!/tvh-text-hidden|tvh-hidden/.test(remountViews.condensed),
+      'and holds no hidden leftover: the digest never renders what it filtered out');
 
     // A fresh mount of the same panel must not resurrect the query.
     const fresh = buildPanel({
@@ -1348,8 +1355,8 @@ function dictTranslator(dict, locale) {
     const condCards = views.condensed.match(/<div class="tvh-card[^>]*>/g) || [];
     const fullCards = views.full.match(/<div class="tvh-card[^>]*>/g) || [];
 
-    tester.assert(condCards.length === 5,
-      'the digest lists 2 emergency cards + 3 tips out of 9 (got ' + condCards.length + ')');
+    tester.assert(condCards.length === 2,
+      'the digest lists the 2 emergency cards and no tip rows, out of 9 (got ' + condCards.length + ')');
     tester.assert(fullCards.length === 9,
       'the full sheet still lists EVERY card (got ' + fullCards.length + ') — concision must not cost the full read');
     tester.assert(condCards.every((t) => t.indexOf('tvh-card--digest') >= 0),
@@ -1361,14 +1368,19 @@ function dictTranslator(dict, locale) {
     tester.assert((views.full.match(/<ol class="tvh-steps">/g) || []).length === 9,
       'the full sheet keeps the steps on every card');
 
-    // What the digest left out is NAMED, with the count, once — and only in the
-    // digest (the full sheet is holding all of it).
-    const moreLine = (views.condensed.match(/<div class="tvh-more">([^<]*)<\/div>/) || [])[1];
-    tester.assert(moreLine === '+4 more in the full view',
-      'the digest names what it left behind (got ' + JSON.stringify(moreLine) + ')');
-    tester.assert(!/tvh-more/.test(views.full), 'the full sheet says no such thing — it holds everything');
-    tester.assert(moreLine.indexOf('{n}') < 0,
-      'the placeholder is substituted before it reaches the user');
+    // The digest no longer states what it left behind: with no tip list there is
+    // no "+N more" line either (user request: hide it), and the full sheet never
+    // said it.
+    tester.assert(!/tvh-more/.test(views.condensed) && !/tvh-more/.test(views.full),
+      'no view draws the "+N more in the full view" line any more');
+    tester.assert(html.indexOf('+4 more in the full view') < 0,
+      'and the copy is gone from the markup, not merely unstyled');
+    // The tip ROWS are the full sheet's: none of the fixture's tip titles reach
+    // the digest, while all of them stay in the full read.
+    tester.assert(views.condensed.indexOf('data-tvh-group="tips"') < 0,
+      'the digest renders no tip card at all');
+    tester.assert(views.full.indexOf('data-tvh-group="tips"') >= 0,
+      'the full sheet still holds every tip');
 
     // The container the filter repaints, and the reason the pill row is outside
     // it (a rewritten list must not take the pressed pill with it).
@@ -1396,8 +1408,9 @@ function dictTranslator(dict, locale) {
       tester.assert(dict.en[key] === undefined, 'retired key ' + key + ' has no EN entry');
       tester.assert(dict.es[key] === undefined, 'retired key ' + key + ' has no ES entry');
     });
-    tester.assert(!!dict.en['travelHelper.panel.moreInFull'] && !!dict.es['travelHelper.panel.moreInFull'],
-      'the digest\u2019s own line has EN + ES entries');
+    tester.assert(dict.en['travelHelper.panel.moreInFull'] === undefined
+      && dict.es['travelHelper.panel.moreInFull'] === undefined,
+      'the "+N more" copy was retired WITH the line it printed (no dead dictionary entry)');
 
     // ── the priority chip: only the URGENT marker survives ──
     // User request: "hide <span class=\"tvh-priority\">10</span>". The bare
@@ -1452,8 +1465,8 @@ function dictTranslator(dict, locale) {
     clickFns[0]({ target: chipHeat });
     tester.assert(digestNode.innerHTML !== 'the rows from the previous filter',
       'the digest RE-RENDERS its list for the selected category (a capped subset cannot be repainted by toggling)');
-    tester.assert(digestNode.innerHTML.indexOf('Tip 1') >= 0 && digestNode.innerHTML.indexOf('Tip 0') < 0,
-      'and the re-render holds the rows the category selects, not the ones it was holding');
+    tester.assert(!/tvh-card/.test(digestNode.innerHTML),
+      'and the re-render holds no tip row at all — the digest lists emergency cards only');
     tester.assert(!/tvh-hidden|tvh-text-hidden/.test(digestNode.innerHTML),
       'nothing in the repainted digest is a hidden leftover (the digest never holds what it filtered out)');
     tester.assert(chipHeat.getAttribute('aria-pressed') === 'true',
@@ -1755,8 +1768,11 @@ function dictTranslator(dict, locale) {
       'with no bridge there is no kit entry, no closet action and no hero button (nothing claims a plan it cannot compose)');
     tester.assert(nbHtml.indexOf('PLACEHOLDER_SUMMARY_MUST_NOT_RENDER') >= 0,
       'and the catalogue\u2019s placeholder is what is left \u2014 the module is soft, not required');
-    tester.assert(nbHtml.indexOf('tvh-section-title--tips') >= 0,
-      'the placeholder lands in the ordinary Tips list, under the Tips header');
+    const nbViews = viewsOf(nbHtml);
+    tester.assert(nbViews.full.indexOf('tvh-section-title--tips') >= 0,
+      'the placeholder lands in the ordinary Tips list, under the Tips header (full sheet)');
+    tester.assert(nbViews.condensed.indexOf('PLACEHOLDER_SUMMARY_MUST_NOT_RENDER') < 0,
+      'and the digest draws no tip rows, so the placeholder is not there');
     // The placeholder IS a card, so its category gets its pill back — the soft
     // dependency must not cost the reader the ability to filter to it.
     tester.assert(/data-category="first-aid"[^>]*aria-pressed="false"/.test(nbHtml),
@@ -2451,9 +2467,12 @@ function dictTranslator(dict, locale) {
     const chipBtn = fakeNode('tvh-issue', { 'data-tvh-issue': 'cold', 'aria-pressed': 'false' }, {});
     chipBtn.parentNode = chipHost;
     click({ target: chipBtn });
-    const digestCold = viewsOf(built.win.TravelHelperPanel.getContent({})).condensed;
-    tester.assert(digestCold.indexOf('COLD_GEAR_TITLE') >= 0 && digestCold.indexOf('COLD_IN_GEAR_TITLE') >= 0,
-      'the DIGEST follows the issue chip — both cold records survive it');
+    const afterChip = viewsOf(built.win.TravelHelperPanel.getContent({}));
+    tester.assert(afterChip.full.indexOf('COLD_GEAR_TITLE') >= 0 && afterChip.full.indexOf('COLD_IN_GEAR_TITLE') >= 0,
+      'the issue chip keeps BOTH cold records (the full sheet still holds them)');
+    tester.assert(afterChip.condensed.indexOf('COLD_GEAR_TITLE') < 0
+      && afterChip.condensed.indexOf('COLD_IN_GEAR_TITLE') < 0,
+      'and the digest draws no tip row at all — tips are the full sheet\u2019s');
     const chipGear = fakeNode('tvh-issue', { 'data-tvh-issue': 'gear-only', 'aria-pressed': 'false' }, {});
     tester.assert(true, 'and the digest would drop a record the chip excludes (see the category walk below)');
 
@@ -2637,9 +2656,10 @@ function dictTranslator(dict, locale) {
 
     // The digest honours the same state, from the same rule (`_recordKeeps`).
     const digest = viewsOf(hosted.win.TravelHelperPanel.getContent({})).condensed;
-    tester.assert(digest.indexOf('FLAT_TITLE') >= 0 && digest.indexOf('TICK_TITLE') < 0
+    tester.assert(digest.indexOf('FLAT_TITLE') < 0 && digest.indexOf('TICK_TITLE') < 0
       && digest.indexOf('SOCKS_TITLE') < 0,
-      'the DIGEST honours the pill too — one rule, two densities');
+      'and the digest draws none of them: the tip list is the full sheet\u2019s '
+        + '(the class verdicts above are the shared rule\u2019s proof)');
     tester.assert(/data-tvh-activity="cycling"[^>]*aria-pressed="true"/.test(digest),
       'and the selection is still visible there, so the reader can see what narrowed the pane');
     tester.assert(digest.indexOf('tvh-active-filters') >= 0 && digest.indexOf('data-tvh-activity-row') < 0,
@@ -2867,7 +2887,7 @@ function dictTranslator(dict, locale) {
       'with a control naming how many it is holding');
     tester.assert(views.condensed.indexOf('tvh-emergency-block--capped') < 0
       && views.condensed.indexOf('data-tvh-show-all-emergency') < 0,
-      'the condensed digest neither caps nor offers the control — it lists 2 rows and says so');
+      'the condensed digest neither caps nor offers the control — it lists 2 rows and no count line');
 
     const esViews = viewsOf(buildPanel({ catalog, storage: { td_locale: 'es' }, sharedT: dictTranslator(dict, 'es') })
       .win.TravelHelperPanel.getContent({}));
