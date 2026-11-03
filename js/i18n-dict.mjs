@@ -8200,7 +8200,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // see TravelHelperPanel.mjs's docblock. The widget's own '+{n} more in
     // Travel Helper' went the same way in the 2026-10-17 condensation: the
     // dashboard card no longer lists advice rows at all.
-    'travelHelper.panel.moreInFull': '+{n} more in the full view',
     'travelHelper.panel.categories': 'Advice categories',
     'travelHelper.panel.sosUnavailable': 'SOS unavailable in this view',
     // The FULL sheet's own chrome (hero banner + filter bar). The hero counts
@@ -8469,7 +8468,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'travelHelper.panel.noLiveConditions': 'No hay condiciones en vivo — mostrando consejos generales para la forma de este viaje',
     'travelHelper.panel.noMatchingAdvice': 'Ningún consejo coincide con este filtro para tu viaje.',
     'travelHelper.panel.sos_button': 'SOS de emergencia',
-    'travelHelper.panel.moreInFull': '+{n} más en la vista completa',
     'travelHelper.panel.categories': 'Categorías de consejos',
     'travelHelper.panel.sosUnavailable': 'SOS no disponible en esta vista',
     'travelHelper.panel.statTips': 'consejos',
