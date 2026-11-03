@@ -4737,6 +4737,19 @@ function _gpRunPackAll(names, opts) {
       if (!_isCategoryAllowed(cat, draft)) continue;
       item._name = name;
       item._badge = _tagItem(item, wxCtx);
+      // …but a MANUAL pack states NO engine tier on the user's own rows. A
+      // manual pack is built item by item, and `strategyPlan` never answers for
+      // its list, so "Recommended" on one of those rows is an opinion nobody
+      // asked for. `_tagItem` alone cannot see that: it answers "does this item
+      // FIT the trip's band × activity", and an item with no temperature rating
+      // ("Any temp") fits EVERY band — which is how a heavy, off-trip jacket the
+      // user added for testing wore ✨ Recommended (user report: "I added a
+      // heavy and not for this trip down jacket … the app is marking it as
+      // recommended"). Rows that state a real recommendation — the advice card's
+      // starters ("what Recommended would list"), ghost/plan rows and the
+      // summary's badges — carry their tier through their OWN path and are not
+      // touched here.
+      if (item._badge && currentStrategy === 'manual') item._badge = null;
       filtered.push(item);
     }
 

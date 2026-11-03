@@ -5944,21 +5944,45 @@ async function runTests() {
       return slot._innerHTML;
     }
 
-    // ── Manual mode: a tiered OWNED row states the tier too ──────────────
-    // This is the asymmetry the user reported. The badge branch read
-    // `g._badge === 'auto' && !isManual`, so a MANUAL pack could show red
-    // REQUIRED (from `must`) and never the yellow RECOMMENDED beside it — there
-    // was nothing to distinguish FROM. Both tiers now badge in every mode.
+    // ── Manual mode: NO engine tier on the user's own rows ───────────────
+    // A manual pack is built item by item; `strategyPlan` never answers for its
+    // rows, so "Recommended" on one of them states an opinion the user did not
+    // ask for. It printed anyway, because the tag asked only "does this FIT the
+    // band" — and an item with no temperature rating ("Any temp") fits EVERY
+    // band, which is how a heavy, off-trip jacket added for testing wore ✨ on a
+    // trip that never asked for it (user report: "I added a heavy and not for
+    // this trip down jacket … the app is marking it as recommended").
     const man = mount({
       'td_gear_pack_strategy': 'manual',
       'td_shell_designer_draft': mild,
       'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': true, 'Merino Base Layer': true, 'Wool Socks': true }),
     });
-    t.assert(man.indexOf('gp-badge-rec') !== -1,
-      'a MANUAL pack still badges its tiered rows RECOMMENDED (the !isManual gate is gone)');
-    t.assert(man.indexOf('gp-item-rec') !== -1, 'and tints them amber, like every other mode');
+    t.assert(man.indexOf('data-gp-item="Puffy Jacket"') !== -1,
+      'precondition: the manual pack renders its owned rows (got ' + (man.match(/data-gp-item="[^"]*"/g) || []).join(',') + ')');
+    t.assert(man.indexOf('gp-badge-rec') === -1 && man.indexOf('gp-item-rec') === -1,
+      'a MANUAL pack states no engine tier on rows the user chose themselves');
     t.assert(man.indexOf('gp-badge-must') === -1 && man.indexOf('REQUIRED') === -1,
-      'with no red severity badge anywhere in manual mode either');
+      'with no red severity badge either');
+
+    // The reported row: a heavy item with NO temperature rating, added by the
+    // user. "Any temp" matches every band, so the fit test alone always passed
+    // and the row claimed a recommendation for a trip that never asked for it.
+    const sbHeavy = buildSandbox({
+      gear: [{ name: 'Down Jacket', category: 'Clothing', subcategory: 'Clothing 🧥>Camp Layer', weight: 450, bestForTemp: 'any', bestForActivity: 'any' }],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_shell_designer_draft': mild,
+        'td_gear_checklist': JSON.stringify({ 'Down Jacket': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbHeavy.sandbox);
+    const heavySlot = buildMockSlot();
+    sbHeavy.sandbox.window.mountGearPackWidget(heavySlot);
+    const heavyHtml = heavySlot._innerHTML;
+    t.assert(heavyHtml.indexOf('data-gp-item="Down Jacket"') !== -1,
+      'precondition: the added jacket renders (got ' + (heavyHtml.match(/data-gp-item="[^"]*"/g) || []).join(',') + ')');
+    t.assert(heavyHtml.indexOf('gp-badge-rec') === -1,
+      'and wears no recommendation badge \u2014 fitting every band is not being recommended');
 
     // ── The SUMMARY states ONE number, and it is the SUM ────────────────
     // PR-GP-3: the tiered summary is the ENGINE's output, which `manual`
@@ -13767,7 +13791,10 @@ async function runTests() {
         { name: 'Dog Sleeping Pad', category: 'Companion \uD83D\uDC15', subcategory: 'Companion \uD83D\uDC15>Dog Sleep', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
       ],
       storage: {
-        'td_gear_pack_strategy': 'manual',
+        // RECOMMENDED, not manual: a manual pack states no engine tier on the
+        // user's own rows any more (see the "NO engine tier" group), so this
+        // shape gate has to be measured where the badge is a legitimate claim.
+        'td_gear_pack_strategy': 'recommended',
         'td_gear_checklist': JSON.stringify({ 'Dog Sleeping Pad': true }),
         'plugin_adventureTeam': 'true',
         // A quick day out: no night in it, so the pet's bed is not advice.
@@ -13793,7 +13820,9 @@ async function runTests() {
         { name: 'Dog Sleeping Pad', category: 'Companion \uD83D\uDC15', subcategory: 'Companion \uD83D\uDC15>Dog Sleep', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
       ],
       storage: {
-        'td_gear_pack_strategy': 'manual',
+        // Same mode as the day-trip control above, so the pair differs only in
+        // the trip's SHAPE.
+        'td_gear_pack_strategy': 'recommended',
         'td_gear_checklist': JSON.stringify({ 'Dog Sleeping Pad': true }),
         'plugin_adventureTeam': 'true',
         'td_shell_designer_draft': JSON.stringify({
