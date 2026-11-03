@@ -6424,6 +6424,107 @@ tester.group('Group 4-G5 — advisories and score read the ROUTE\'s worst hour, 
     'an envelope with no actionable half widens nothing');
 });
 
+// ─── Group 24-B2a: a caution advisory starts "START ANYWAY" (amber) ─────
+// User report: the conditions step showed a green "CONFIRM & START TRIP"
+// while three pre-departure checks were outstanding — "what Confirm could
+// mean here? … it should be amber as we got warnings … shall we say Start
+// anyway?". The click still confirms + starts; only the promise changed.
+tester.group('Group 24-B2a — a caution-only start CTA is amber and says START ANYWAY', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assert(typeof sandbox.window.atHydrateDeployBtn === 'function', 'atHydrateDeployBtn exposed on window');
+
+  const draft = { origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'mod', crew: 'solo', durationDays: 2 };
+  const confirm = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  const medOnly = function () { return [{ icon: '🍃', title: 'Breezy — wind 8 km/h, gusts 21 km/h', sub: 'x', severity: 'med' }]; };
+  const severe = function () { return [{ icon: '🚩', title: 'High winds', sub: 'x', severity: 'high' }]; };
+
+  function buildCta() {
+    const cta = { _attrs: {}, _label: '', _icon: '', _classes: [], style: {} };
+    cta.classList = {
+      remove: function () { cta._classes = []; },
+      add: function () { for (var i = 0; i < arguments.length; i++) { if (cta._classes.indexOf(arguments[i]) === -1) cta._classes.push(arguments[i]); } },
+      contains: function (c) { return cta._classes.indexOf(c) !== -1; },
+    };
+    cta.setAttribute = function (k, v) { cta._attrs[k] = String(v); };
+    cta.querySelector = function (sel) {
+      if (sel === '.cta-label') return { set textContent(v) { cta._label = v; } };
+      if (sel === '.cta-ico') return { set textContent(v) { cta._icon = v; } };
+      return null;
+    };
+    return cta;
+  }
+
+  function buildHint() {
+    const btn = { textContent: '', _attrs: {}, _on: null };
+    btn.setAttribute = function (k, v) { btn._attrs[k] = String(v); };
+    btn.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(btn._attrs, k) ? btn._attrs[k] : null; };
+    btn.addEventListener = function (type, fn) { if (type === 'click') btn._on = fn; };
+    const hint = { innerHTML: '', _classes: [] };
+    hint.classList = {
+      toggle: function (c, on) { if (on && hint._classes.indexOf(c) === -1) hint._classes.push(c); },
+      add: function () {}, remove: function () {},
+    };
+    hint.querySelector = function (sel) {
+      if (sel === '[data-bind="at-footer-hint"]') return hint;
+      if (sel === '#at-hint-review-warnings') return btn;
+      return null;
+    };
+    return { hint: hint, btn: btn };
+  }
+
+  function run(advisories) {
+    const cs = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+    const cta = buildCta();
+    const hintMock = buildHint();
+    const deploy = {
+      _attrs: {}, style: {},
+      classList: { remove: function () {}, add: function () {}, contains: function () { return false; } },
+      setAttribute: function (k, v) { this._attrs[k] = String(v); },
+      querySelector: function () { return { set textContent(v) {} }; },
+    };
+    // The internal derivation reads the Insights widget's advisory seam —
+    // overriding window.atDeriveAdvisories would be decorative (the module
+    // calls its own function).
+    sandbox.window.InsightsWidgetAdvisories = { derive: advisories };
+    sandbox.window.atReviewHazards = function () {};
+    sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    sandbox.window.atLoadConfirmState = function () { return cs; };
+    sandbox.window.tdTripConfirmState = cs;
+    sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+    sandbox.window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(cs));
+    sandbox.window.atHydrateDeployBtn({
+      querySelector: function (sel) {
+        if (sel === '#at-deploy-btn') return deploy;
+        if (sel === '#at-confirm-weather-cta') return cta;
+        if (sel === '#at-footer-hint') return hintMock.hint;
+        return null;
+      },
+    });
+    return { cta: cta, hint: hintMock };
+  }
+
+  const caution = run(medOnly);
+  tester.assertEq(caution.cta._label, 'START ANYWAY',
+    'a caution advisory names the consequence instead of "confirm" (got "' + caution.cta._label + '")');
+  tester.assert(caution.cta.classList.contains('amber') && !caution.cta.classList.contains('emerald'),
+    'the caution start CTA is amber, not the green start (got ' + JSON.stringify(caution.cta._classes) + ')');
+  tester.assert(/Start anyway/.test(caution.cta._attrs['title'] || ''),
+    'the tooltip says the caution can be reviewed first (got "' + caution.cta._attrs['title'] + '")');
+  tester.assert(caution.hint.hint.innerHTML.indexOf('at-hint-review-warnings') !== -1,
+    'the weather caution sentence renders as a review button (got "' + caution.hint.hint.innerHTML + '")');
+  tester.assert(caution.hint.btn.textContent.indexOf('1 caution advisory') !== -1,
+    'the sentence keeps its copy inside the button (got "' + caution.hint.btn.textContent + '")');
+  tester.assert(typeof caution.hint.btn._on === 'function',
+    'the caution sentence carries a click handler that opens the review dialog');
+  tester.assert(/Review 1 warning/.test(caution.hint.btn._attrs['aria-label'] || ''),
+    'the button names what it reviews (got "' + caution.hint.btn._attrs['aria-label'] + '")');
+
+  const red = run(severe);
+  tester.assertEq(red.cta._label, 'REVIEW HAZARDS & CONTINUE',
+    'a severe hazard still asks for review, never a start (got "' + red.cta._label + '")');
+});
+
 // ─── Group 24-B2: deploy warning suppressed once a confirm is done ───────
 // User request: the ⚠️ review warning on the deploy button only appears
 // while BOTH pre-flight confirms are outstanding. Once the user confirms
@@ -12278,11 +12379,14 @@ tester.group('Group 33-C3 — weather step reveals the confirm-weather CTA in th
   // 1) No draft → heuristic yellow (med) advisory → ✅ + emerald tint, single-step confirm & start.
   sandbox.window.localStorage.removeItem('td_shell_designer_draft');
   clickStep('weather');
-  tester.assert(wxIcoEl.textContent === '✅' && wxCta._classes['emerald'] === true
-    && wxCta._classes['warn-red'] !== true && wxCta._classes['warn-amber'] !== true,
-    'yellow advisory → CTA shows ✅ with emerald tint (got "' + wxIcoEl.textContent + '")');
-  tester.assert(wxLblEl.textContent === 'CONFIRM & START TRIP',
-    'yellow advisory → CTA label reads CONFIRM & START TRIP (got "' + wxLblEl.textContent + '")');
+  // A MED caution starts in one click, but it is not painted green and it does
+  // not say "confirm" (user report: a green CONFIRM & START TRIP beside the
+  // warning list; "it should be amber as we got warnings … Start anyway?").
+  tester.assert(wxIcoEl.textContent === '\u26A0\uFE0F' && wxCta._classes['amber'] === true
+    && wxCta._classes['emerald'] !== true && wxCta._classes['warn-red'] !== true,
+    'yellow advisory → CTA shows \u26A0\uFE0F with amber tint (got "' + wxIcoEl.textContent + '")');
+  tester.assert(wxLblEl.textContent === 'START ANYWAY',
+    'yellow advisory → CTA label names the consequence: START ANYWAY (got "' + wxLblEl.textContent + '")');
   // 2) Red (high) advisory → 🚩 + red tint.
   sandbox.window.localStorage.setItem('td_shell_designer_draft',
     JSON.stringify({ origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00', intensity: 'high' }));
@@ -19170,16 +19274,16 @@ tester.group('Group 43 — gear-pack caution: the amber pill nudges while the gr
     'scenario 2: footer gear button + gear hint gone');
 
   // Scenario 3 (MED weather caution + gear pending): the weather step is the
-  // CTA's own soft confirm — CONFIRM & START TRIP, emerald — and the gear pill
-  // sits beside it. The pack no longer withholds the one-click start. No draft
-  // → the internal advisory heuristic emits a MED caution (same state group
+  // CTA's own soft confirm — START ANYWAY, amber — and the gear pill sits
+  // beside it. The pack no longer withholds the one-click start. No draft →
+  // the internal advisory heuristic emits a MED caution (same state group
   // 33-C3 uses for its yellow-advisory case).
   const s3 = runDeployRow(w, { intensity: null });
-  tester.assert(s3.wxCta.style.display === '' && s3.wxCta._classes['emerald'] === true
-    && s3.wxCta._classes['warn-amber'] !== true && s3.wxCta._classes['amber'] !== true,
-    'scenario 3: a MED weather caution shows the emerald CONFIRM & START TRIP, not an amber gear+weather bundle');
-  tester.assert(s3.wxLabel === 'CONFIRM & START TRIP',
-    'scenario 3: CTA label = CONFIRM & START TRIP (got "' + s3.wxLabel + '")');
+  tester.assert(s3.wxCta.style.display === '' && s3.wxCta._classes['amber'] === true
+    && s3.wxCta._classes['emerald'] !== true && s3.wxCta._classes['warn-red'] !== true,
+    'scenario 3: a MED weather caution shows an amber START ANYWAY, not a green confirm');
+  tester.assert(s3.wxLabel === 'START ANYWAY',
+    'scenario 3: CTA label = START ANYWAY (got "' + s3.wxLabel + '")');
   tester.assert(s3.btn.style.display === 'none',
     'scenario 3: the soft confirm CTA replaces the plain START while the weather step is unconfirmed');
   tester.assert(s3.gearBtn.style.display === '' && s3.hintIco.textContent !== '🎒',

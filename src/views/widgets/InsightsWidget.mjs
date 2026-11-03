@@ -350,6 +350,13 @@ import {
       var humidity = cur.humidity != null ? parseInt(cur.humidity, 10) : null;
       var uvi = cur.uvi != null ? parseFloat(cur.uvi) : null;
 
+      // Sustained vs gust: an aggregate payload's `current.wind` is the WORST
+      // of wind and gust (the hazard the score charges for), not a speed that
+      // blew all window — so quoting it as "Breezy 21 km/h" beside a header
+      // reading Wind 8 / Gusts 18 claimed a constant wind that never happened
+      // (user report). The two numbers are recovered from the in-window slots
+      // here so the advisory can name which is which.
+      var windAtStart = null, gustAtStart = null, gustPeak = null;
       var days = Array.isArray(wData.days) ? wData.days : [];
       var _whI = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
       var _tWinI = (_whI && typeof _whI.tripWindowFromDraft === 'function') ? _whI.tripWindowFromDraft(draft) : null;
@@ -388,6 +395,7 @@ import {
           if (d.peak) {
             if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
             if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = parseInt(d.peak.wind, 10);
+            if (typeof d.peak.gust === 'number' && isFinite(d.peak.gust) && (gustPeak === null || d.peak.gust > gustPeak)) gustPeak = d.peak.gust;
             if (typeof d.peak.rain === 'number' && d.peak.rain > rain) rain = parseInt(d.peak.rain, 10);
             if (typeof d.peak.precipMm === 'number' && d.peak.precipMm > precipMm) precipMm = d.peak.precipMm;
             if (typeof d.peak.snowMm === 'number' && d.peak.snowMm > snowMm) snowMm = d.peak.snowMm;
@@ -396,6 +404,8 @@ import {
           }
         }
         if (d.start) {
+          if (windAtStart === null && typeof d.start.wind === 'number' && isFinite(d.start.wind)) windAtStart = d.start.wind;
+          if (gustAtStart === null && typeof d.start.gust === 'number' && isFinite(d.start.gust)) gustAtStart = d.start.gust;
           if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = parseInt(d.start.wind, 10);
           if (typeof d.start.rain === 'number' && d.start.rain > rain) rain = parseInt(d.start.rain, 10);
           if (typeof d.start.uvi === 'number' && (uvi === null || d.start.uvi > uvi)) uvi = parseFloat(d.start.uvi);
@@ -428,6 +438,9 @@ import {
               if (oRain >= 60 && oRain > oRainPeak) { oRainPeak = oRain; oRainH = _outWindowTimeLabel(hEntry, hs, hMs, _whI); }
               continue;
             }
+            if (windAtStart === null && typeof hs.wind === 'number' && isFinite(hs.wind)) windAtStart = hs.wind;
+            if (gustAtStart === null && typeof hs.gust === 'number' && isFinite(hs.gust)) gustAtStart = hs.gust;
+            if (typeof hs.gust === 'number' && isFinite(hs.gust) && (gustPeak === null || hs.gust > gustPeak)) gustPeak = hs.gust;
             if (typeof hs.wind === 'number' && hs.wind > wind) wind = parseInt(hs.wind, 10);
             if (typeof hs.rain === 'number' && hs.rain > rain) rain = parseInt(hs.rain, 10);
             if (typeof hs.precipMm === 'number' && hs.precipMm > precipMm) precipMm = hs.precipMm;
@@ -477,16 +490,27 @@ import {
         // km/h gusts read "Breezy 15 km/h" right beside a card stating Wind 6
         // km/h (user report: "the real conditions are Wind 6 km/ Gusts 15 km/h").
         // The rung still fires on the peak — that is the number a wind shell
-        // answers — but the title now says WHICH number is which: the sustained
-        // reading first, the gust that crossed the rung second.
-        var breezyNow = (typeof windNow === 'number' && isFinite(windNow)) ? Math.round(windNow) : null;
+        // answers — but the title names the sustained reading and the gust
+        // separately, and NEVER calls the peak a gust (user report: a plain
+        // "Breezy 21 km/h" reads as 21 km/h all day). With no gust in the
+        // payload the plain title keeps its "Steady wind is …" note.
         var breezyPeak = Math.round(wind);
+        var breezySteady = (windAtStart != null && isFinite(Number(windAtStart)))
+          ? Math.round(Number(windAtStart))
+          : ((typeof windNow === 'number' && isFinite(windNow)) ? Math.round(windNow) : breezyPeak);
+        var breezyGust = (gustPeak != null && isFinite(Number(gustPeak)))
+          ? Math.round(Number(gustPeak))
+          : ((gustAtStart != null && isFinite(Number(gustAtStart))) ? Math.round(Number(gustAtStart)) : null);
+        // A pair is only worth stating when the gust is the bigger number: two
+        // near-identical readings are noise, and a gust BELOW the steady wind
+        // is a data quirk, not something to print.
+        var breezyPair = (breezyGust != null && breezyGust > breezySteady + 2);
         advisories.push({
           icon: '🍃',
-          title: (breezyNow != null && breezyNow < breezyPeak)
-            ? _t('widget.insights.adv.breezyGusts', 'Breezy \u2014 {n} km/h wind, gusts to {g} km/h', { n: breezyNow, g: breezyPeak })
+          title: breezyPair
+            ? _t('widget.insights.adv.breezyGusts', 'Breezy \u2014 {n} km/h wind, gusts to {g} km/h', { n: breezySteady, g: breezyGust })
             : _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: breezyPeak }),
-          sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') + _windSteadyNote(wind, windNow)
+          sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') + (breezyPair ? '' : _windSteadyNote(breezyPeak, breezySteady))
         });
       }
 
