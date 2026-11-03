@@ -7589,6 +7589,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.cta.confirmBriefingTitle': 'Confirm the conditions briefing and start your trip in one step',
     'at.cta.confirmBriefingTitleGear': 'Confirm the conditions briefing, then review the gear pack before starting',
     'at.cta.confirmAndStart': 'CONFIRM & START TRIP',
+    // A MED-only caution still starts in one click, but the label says what the
+    // click does instead of "confirm" (user request: "what Confirm could mean
+    // here? … shall we say Start anyway?").
+    'at.cta.startAnyway': 'START ANYWAY',
+    'at.cta.startAnywayAria': 'Start the trip anyway — the caution advisories stay listed',
+    'at.cta.startAnywayTitle': 'Start anyway. You can review the caution advisories first, or start now.',
     'at.cta.reviewAdvisories': 'REVIEW ADVISORIES & CONTINUE',
     'at.cta.returnToDashboard': 'Return to Dashboard',
     'at.cta.returnToDashboardUpper': 'RETURN TO DASHBOARD',
@@ -15608,6 +15614,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.cta.confirmBriefingTitle': 'Confirma el briefing de condiciones e inicia tu viaje en un paso',
     'at.cta.confirmBriefingTitleGear': 'Confirma el briefing de condiciones, luego revisa el equipo antes de iniciar',
     'at.cta.confirmAndStart': 'CONFIRMAR E INICIAR TRIP',
+    'at.cta.startAnyway': 'INICIAR DE TODOS MODOS',
+    'at.cta.startAnywayAria': 'Iniciar el viaje de todos modos — los avisos de precaución siguen listados',
+    'at.cta.startAnywayTitle': 'Inicia de todos modos. Puedes revisar antes los avisos de precaución, o iniciar ahora.',
     'at.cta.reviewAdvisories': 'REVISAR AVISOS Y CONTINUAR',
     'at.cta.returnToDashboard': 'Volver al Tablero',
     'at.cta.expeditionComplete': 'Expedición completada — volver al Tablero',

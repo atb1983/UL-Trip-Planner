@@ -614,6 +614,54 @@ async function runTests() {
       'no review handler wired when no high-severity advisories exist');
   });
 
+  await tester.group('breezy advisory says steady wind + gusts, never a peak as a constant', (t) => {
+    // User report: the warning read "🍃 Breezy 21 km/h" beside a weather
+    // header stating Wind 8 km/h / Gusts 18 km/h — a peak gust presented as
+    // the wind speed, so it read as if 21 km/h blew all day.
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test' },
+      {
+        // The aggregate's `current.wind` is the HAZARD (worst of wind and
+        // gust) — exactly what atAggregateWeather hands this derivation.
+        current: { wind: 21, temp: 14, rain: 0, feel: 14, uvi: 1 },
+        days: [{
+          hourly: [
+            { time: '08:00', wind: 8, gust: 18, temp: 12, rain: 0 },
+            { time: '14:00', wind: 21, gust: 21, temp: 14, rain: 0 }
+          ]
+        }]
+      }
+    );
+    const breezy = (adv || []).filter(function (a) { return a && a.icon === '🍃'; })[0];
+    const title = (breezy && breezy.title) || '';
+    t.assert(!!breezy, 'the breezy advisory still fires (got ' + JSON.stringify((adv || []).map(function (a) { return a.title; })) + ')');
+    t.assert(title.indexOf('8 km/h wind') !== -1,
+      'the title states the sustained wind (got "' + title + '")');
+    t.assert(title.indexOf('gusts to 21 km/h') !== -1,
+      'the title states the gust separately (got "' + title + '")');
+    t.assert(title.indexOf('Breezy 21 km/h') === -1,
+      'the peak is never printed as a bare wind speed (got "' + title + '")');
+
+    // No gust anywhere → the plain title stands, with the steady reading as a
+    // sentence so the peak still cannot read as a constant.
+    const noGust = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test' },
+      {
+        current: { wind: 21, temp: 14, rain: 0, feel: 14, uvi: 1 },
+        days: [{ hourly: [{ time: '08:00', wind: 8, temp: 12, rain: 0 }] }]
+      }
+    );
+    const plain = (noGust || []).filter(function (a) { return a && a.icon === '🍃'; })[0];
+    t.assert(!!plain && plain.title.indexOf('Breezy 21 km/h') !== -1,
+      'without gust data the title keeps the peak (got "' + (plain && plain.title) + '")');
+    t.assert(!!plain && String(plain.sub).indexOf('Steady wind is 8 km/h') !== -1,
+      'and the sub states the sustained reading (got "' + (plain && plain.sub) + '")');
+  });
+
   await tester.group('long advisory list renders every item inside a scroll region', (t) => {
     // User request: when the hazard list has too many items the card must
     // not truncate — every advisory renders inside a scrollable region

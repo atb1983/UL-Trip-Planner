@@ -9126,10 +9126,14 @@ function atHydrateDeployBtn(canvas) {
       if (wxLabel) wxLabel.textContent = _atT('at.cta.reviewHazards', 'REVIEW HAZARDS & CONTINUE');
       if (wxIcon) wxIcon.textContent = '🚩';
     } else if (yellowOnly) {
-      // A MED-only caution is the weather step's own soft confirmation; the
-      // one-click CONFIRM & START TRIP is offered.
-      if (wxLabel) wxLabel.textContent = _atT('at.cta.confirmAndStart', 'CONFIRM & START TRIP');
-      if (wxIcon) wxIcon.textContent = '✅';
+      // A MED-only caution still gets one click — but the label says what the
+      // click DOES. "Confirm" named an acknowledgement the caution does not
+      // need (nothing blocks the start), and a green CTA sitting beside an
+      // amber warning list read as reassurance (user report). "START ANYWAY"
+      // names the advisory the click accepts; the tooltip says it can be
+      // reviewed first.
+      if (wxLabel) wxLabel.textContent = _atT('at.cta.startAnyway', 'START ANYWAY');
+      if (wxIcon) wxIcon.textContent = '⚠️';
     } else {
       if (wxLabel) wxLabel.textContent = counts.high + counts.med > 0
         ? _atT('at.cta.reviewAdvisories', 'REVIEW ADVISORIES & CONTINUE')
@@ -9142,11 +9146,12 @@ function atHydrateDeployBtn(canvas) {
       // must not hold a stale red — an acknowledged HIGH leaves
       // `redPending` false but `counts.high > 0`, and red is reserved for a
       // review that is still OWED (user report: "review the gear is optional so
-      // the colour should be amber"). A MED-only caution (yellowOnly) is the
-      // soft one-click confirm, so it is emerald like the green start.
+      // the colour should be amber"). A MED-only caution is amber too: a
+      // warning is on the list, so the button that starts over it must not be
+      // painted green (user report: “it should be amber as we got warnings”).
       if (showWxCta) {
         if (redPending) wxCta.classList.add('warn-red', 'amber');
-        else if (yellowOnly) wxCta.classList.add('emerald');
+        else if (yellowOnly) wxCta.classList.add('amber');
         else if (counts.high > 0) wxCta.classList.add('warn-red', 'amber');
         else wxCta.classList.add('amber');
       }
@@ -9157,8 +9162,8 @@ function atHydrateDeployBtn(canvas) {
         wxCta.setAttribute('aria-label', _atT('at.cta.reviewHazardsAria', 'Review serious hazards and continue'));
         wxCta.setAttribute('title', _atT('at.cta.reviewHazardsTitle', 'Review the serious hazards and explicitly continue in one action') + (gearPending ? _atT('at.cta.gearPendingSuffix', ' — gear pack also pending') : ''));
       } else if (yellowOnly) {
-        wxCta.setAttribute('aria-label', _atT('at.cta.confirmBriefingAria', 'Confirm the briefing and continue'));
-        wxCta.setAttribute('title', gearNote + _atT('at.cta.confirmBriefingTitle', 'Confirm the conditions briefing and start your trip in one step'));
+        wxCta.setAttribute('aria-label', _atT('at.cta.startAnywayAria', 'Start the trip anyway — the caution advisories stay listed'));
+        wxCta.setAttribute('title', gearNote + _atT('at.cta.startAnywayTitle', 'Start anyway. You can review the caution advisories first, or start now.'));
       } else {
         wxCta.setAttribute('aria-label', _atT('at.cta.confirmAndContinue', 'Confirm and continue'));
         wxCta.setAttribute('title', gearNote + _atT('at.cta.confirmBriefingTitleSimple', 'Confirm the current conditions briefing and continue'));
@@ -9288,6 +9293,37 @@ function atHydrateDeployBtn(canvas) {
             if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
             try { atReviewHazards(); } catch (_) {}
           });
+        }
+      } else if (!redPending && _hHigh === 0 && _hMed > 0) {
+        // The caution sentence ends "or review it first" while offering no way
+        // to do it (user request: this weather copy should open exactly what
+        // the "1 warning" row opens). Same seam, real <button> = keyboard
+        // access for free — the same pattern as the acknowledged summary.
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn" id="at-hint-review-warnings"></button>';
+        var reviewHintBtn = (typeof hint.querySelector === 'function')
+          ? hint.querySelector('#at-hint-review-warnings')
+          : null;
+        if (!reviewHintBtn) {
+          // Standalone/mock mounts that cannot resolve the injected button still
+          // get the sentence — a hint that renders nothing is worse than plain
+          // text.
+          hintTarget.textContent = hintText;
+        }
+        if (reviewHintBtn) {
+          reviewHintBtn.textContent = hintText;
+          var reviewHintAria = _atT('at.footer.warnAriaOpen', 'Review {n} warning{s}', { n: _hMed, s: _hMed === 1 ? '' : 's' });
+          if (typeof reviewHintBtn.setAttribute === 'function') {
+            reviewHintBtn.setAttribute('aria-label', reviewHintAria);
+            reviewHintBtn.setAttribute('title', reviewHintAria);
+          }
+          if (reviewHintBtn.getAttribute && reviewHintBtn.getAttribute('data-hint-wired') !== '1') {
+            reviewHintBtn.setAttribute('data-hint-wired', '1');
+            reviewHintBtn.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              try { atReviewHazards(); } catch (_) {}
+            });
+          }
         }
       } else {
         // Every other state (including a live trip) is plain text. The live
