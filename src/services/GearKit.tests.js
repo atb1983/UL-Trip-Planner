@@ -2278,6 +2278,21 @@ function run() {
   assert.equal(k.catalogNameFor('My old merino midlayer'), 'My old merino midlayer',
     "a name the catalog does not carry is returned UNTOUCHED — the alias never rewrites the user's own wording");
   assert.equal(k.catalogNameFor(''), '', 'and nothing resolves to nothing');
+  // The seeded band strings are the ENGINE's mapping (`catalogBandsFor`), so the
+  // starter closet and the one-pass heal of an already-seeded cache derive the
+  // same values from the same row.
+  const ulRoute = k.catalogRouteFor('ul down jacket');
+  assert.ok(ulRoute && ulRoute.catKey === 'Clothing', 'the catalog route finds the UL jacket by name');
+  assert.equal(k.catalogBandsFor(ulRoute.catKey, ulRoute.row).bestForTemp, 'range0_2;range2_5',
+    'a UL row seeds the narrower 0–5 °C window, not the ordinary row\'s freezing pair');
+  assert.equal(k.catalogBandsFor(ulRoute.catKey, ulRoute.row).bestForActivity, 'any');
+  assert.equal(k.catalogRouteFor('not a catalog item'), null, 'an unknown name has no route');
+  const sleepRoute = k.catalogRouteFor('Merino Sleep Top');
+  assert.equal(k.catalogBandsFor(sleepRoute.catKey, sleepRoute.row).bestForTemp, 'any',
+    'seeded sleep clothing stays unconstrained');
+  const downRoute = k.catalogRouteFor('Down Parka');
+  assert.ok(downRoute && downRoute.row.name === 'Down Jacket',
+    'the retired spelling routes to the live row (the same alias estimatedWeight uses)');
   // One canonical spelling in the catalog itself: the rename must not have left
   // two rows behind, which is how a "rename" turns into an extra recommendation.
   // SUGGEST is bucketed by CATEGORY, so the row is found by name across the
@@ -2528,6 +2543,48 @@ function run() {
       assert.ok(Number.isFinite(wtOf(ul)) && Number.isFinite(wtOf(std)) && wtOf(ul) < wtOf(std),
         pair[0] + ' is lighter than ' + pair[1] + ' (' + (ul && ul.wt) + ' vs ' + (std && std.wt) + ')');
     });
+    // …and the lighter row is a LESS WARM row, not the same garment in lighter
+    // fabric. A UL row may only cover bands its ordinary twin already covers,
+    // and it must give up the freezing band: a 310 g down jacket is a 0–5 °C
+    // static layer, so below zero the ordinary 450 g row is the answer in BOTH
+    // modes. Pinned because copying the ordinary row's `temp` array is exactly
+    // how the catalogue claimed two very different jackets for `<0°C · 0–2°C`.
+    [['UL Softshell', 'Softshell'], ['UL Down Jacket', 'Down Jacket'],
+      ['UL Insulated Pants', 'Insulated Pants']].forEach((pair) => {
+      const ul = rowByName[pair[0]];
+      const std = rowByName[pair[1]];
+      assert.ok(ul && std, 'both rows exist for the warmth comparison (' + pair[0] + ')');
+      assert.equal(ul.temp.indexOf('lt0'), -1,
+        pair[0] + ' does not claim the below-zero band — the ordinary row owns it');
+      assert.equal(std.temp.indexOf('lt0') !== -1, true,
+        pair[1] + ' still answers the below-zero band the UL row gave up');
+      assert.ok(k.TEMP_IDX[ul.temp[0]] > k.TEMP_IDX[std.temp[0]],
+        pair[0] + ' starts at a WARMER band than ' + pair[1] + ' (' + ul.temp[0] + ' vs ' + std.temp[0] + ')');
+    });
+    // The mode split the warmth grading exists for: below zero Ultralight is
+    // answered by the ordinary jacket, and at 0–2 °C it is answered by its own
+    // lighter one.
+    const staticPick = (band, mode) => {
+      const rows = k.suggestFor('Clothing', band, 'hiking', mode, 'day', 'clear')
+        .filter((r) => r.layer === 'static');
+      const pick = k.pickLayerItem(rows, mode);
+      return pick ? pick.name : null;
+    };
+    assert.equal(staticPick('lt0', 'recommended'), 'Down Jacket', 'Recommended answers <0 °C with the ordinary jacket');
+    assert.equal(staticPick('lt0', 'ultralight'), 'Down Jacket',
+      '…and so does Ultralight, because its lighter jacket is not rated below zero');
+    assert.equal(staticPick('range0_2', 'recommended'), 'Down Jacket', 'Recommended answers 0–2 °C with the ordinary jacket');
+    assert.equal(staticPick('range0_2', 'ultralight'), 'UL Down Jacket',
+      'Ultralight answers 0–2 °C with its own lighter jacket — the mode difference the grading buys');
+    // Sleep clothing grades the same way: the WARMER (heavier) garment answers
+    // the COLDER night. The two pairs were inverted in the catalogue.
+    const sleepRow = (n) => rowByName[n];
+    assert.ok(sleepRow('Thermal Sleep Top').temp.indexOf('lt0') !== -1
+      && sleepRow('Merino Sleep Top').temp.indexOf('lt0') === -1,
+      'the 195 g thermal sleep top answers the freezing bands, not the 160 g merino one');
+    assert.ok(sleepRow('Thermal Sleep Leggings').temp.indexOf('lt0') !== -1
+      && sleepRow('Sleep Leggings').temp.indexOf('lt0') === -1,
+      'the 160 g thermal sleep leggings answer the freezing bands, not the 140 g pair');
 
     assert.equal(subsetChecked, activityIds.length * k.TEMPS.length * 4,
       `the ultralight floor was measured across ${subsetChecked} activity × band × weather combinations`);

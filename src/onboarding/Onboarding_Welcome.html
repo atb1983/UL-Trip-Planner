@@ -1723,24 +1723,19 @@
     const tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
     if (!kit || !kit.SUGGEST || !tax) return [];
     const items = [];
-    const tempTokens = kit.TEMP_TOKEN_BY_KEY || {};
     Object.keys(kit.SUGGEST).forEach(function (catKey) {
       const storageCat = tax.storageId(catKey);
       const subs = SAMPLE_GEAR_SUBCATS[catKey] || {};
       (kit.SUGGEST[catKey] || []).forEach(function (entry) {
         const subName = subs[entry.layer] || '';
-        // Sleep top/bottom entries are context-specific recommendations (cold
-        // merino vs. warm tee/shorts), not inherently warm-rated gear. Keep
-        // their recommendation bands intact, but leave the starter-closet
-        // default unconstrained so importing defaults never labels sleep
-        // clothing as warm by default.
-        const isSleepClothing = catKey === 'Sleep' && (entry.layer === 'top' || entry.layer === 'bottom');
-        const bestForTemp = isSleepClothing
-          ? 'any'
-          : (Array.isArray(entry.temp) ? entry.temp : ['any'])
-            .map(function (k) { return tempTokens[k] || k; })
-            .join(';');
-        const bestForActivity = (Array.isArray(entry.act) ? entry.act : ['any']).join(';');
+        // The band strings are the ENGINE's mapping (`catalogBandsFor`), not a
+        // second copy here: the one-pass heal of an already-seeded cache
+        // (`appDataStore.healSampleGearBands`) has to derive exactly these
+        // values from the same row, and the sleep-clothing 'any' rule lives
+        // with the mapping so the two can never drift.
+        const bands = kit.catalogBandsFor(catKey, entry);
+        const bestForTemp = bands.bestForTemp;
+        const bestForActivity = bands.bestForActivity;
         const weightGrams = parseInt(String(entry.wt == null ? '' : entry.wt).replace(/[^0-9.]/g, ''), 10) || 0;
         items.push({
           name: entry.name,

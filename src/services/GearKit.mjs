@@ -1096,6 +1096,54 @@ function catalogNameFor(name) {
   return raw;
 }
 
+/**
+ * The SUGGEST row a name denotes, with the category it lives under — the ONE
+ * name matcher (`catalogNameFor` + a case/space-tolerant compare) for catalog
+ * lookups. Returns `{ catKey, row }` or null; the answer is a LIVE reference to
+ * the row, so a caller that reads `temp`/`act` reads the catalog's own values.
+ */
+function catalogRouteFor(name) {
+  var want = catalogNameFor(name).toLowerCase().trim();
+  if (!want) return null;
+  for (var catKey in SUGGEST) {
+    if (!Object.prototype.hasOwnProperty.call(SUGGEST, catKey)) continue;
+    var bucket = SUGGEST[catKey];
+    if (!Array.isArray(bucket)) continue;
+    for (var i = 0; i < bucket.length; i++) {
+      var entry = bucket[i];
+      if (entry && String(entry.name || '').toLowerCase().trim() === want) {
+        return { catKey: catKey, row: entry };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The `bestForTemp` / `bestForActivity` strings a catalog row implies for a
+ * STORED gear item — exactly what the starter closet seeds and what the Gear
+ * Closet, the pack's detail popover and the optimizer read back. Owned by the
+ * engine so the seeder (`globalGenerateSampleGear`) and the one-pass heal of an
+ * already-seeded cache (`appDataStore.healSampleGearBands`) cannot disagree
+ * about what a row means.
+ *
+ * Sleep top/bottom rows are context-specific (a cold merino vs a warm tee/shorts),
+ * so a seeded sleep garment is left UNCONSTRAINED ('any') rather than labelled
+ * warm by default.
+ */
+function catalogBandsFor(catKey, entry) {
+  if (!entry) return { bestForTemp: 'any', bestForActivity: 'any' };
+  var sleepClothing = catKey === 'Sleep' && (entry.layer === 'top' || entry.layer === 'bottom');
+  var temps = sleepClothing
+    ? ['any']
+    : (Array.isArray(entry.temp) && entry.temp.length ? entry.temp : ['any']);
+  var acts = Array.isArray(entry.act) && entry.act.length ? entry.act : ['any'];
+  return {
+    bestForTemp: temps.map(function (band) { return TEMP_TOKEN_BY_KEY[band] || band; }).join(';'),
+    bestForActivity: acts.join(';')
+  };
+}
+
 function estimatedWeight(name, layer) {
   var want = catalogNameFor(name).toLowerCase().trim();
   if (want) {
@@ -3072,14 +3120,21 @@ var SUGGEST = {
     { name: 'Full Technical Shell', icon: '🧥', layer: 'shell',  wt: '450 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], weather: ['rain', 'wind'], severeOnly: true },
     // ── ULTRALIGHT counterparts (user request: "a few more elements that are
     // ultralight … a more expensive and lighter version of some elements we
-    // have"). Same bands, same roles, `strategies: ['ultralight']` so the mode is
-    // the only caller that ever sees them; the ordinary row above each one stays
-    // un-gated and therefore remains the fallback for every other mode (the
-    // Light-Rain-Shell lesson: a mode-gated answer to a REQUIRED role empties the
-    // column for everyone else). The weights are the lighter commercial class,
-    // not fantasy numbers — a 320 g softshell and a 220 g 3-layer shell exist and
-    // cost considerably more than the ordinary rows they sit beside.
-    { name: 'UL Softshell',         icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true, strategies: ['ultralight'] },
+    // have"). `strategies: ['ultralight']` so the mode is the only caller that
+    // ever sees them; the ordinary row above each one stays un-gated and
+    // therefore remains the fallback for every other mode (the Light-Rain-Shell
+    // lesson: a mode-gated answer to a REQUIRED role empties the column for
+    // everyone else). The weights are the lighter commercial class, not fantasy
+    // numbers — a 320 g softshell and a 220 g 3-layer shell exist and cost
+    // considerably more than the ordinary rows they sit beside.
+    //
+    // BANDS ARE NOT COPIED FROM THE ORDINARY ROW — that was the unrealistic
+    // half. A lighter garment of the same kind is a LESS warm garment, so a UL
+    // row's window is narrower at the cold end and the ordinary row stays the
+    // answer where the warmth is actually needed. The rain rows are the one
+    // exception: a rain shell is protection, not insulation, so `UL Rain Shell`
+    // keeps the same window as `Rain Shell`.
+    { name: 'UL Softshell',         icon: '🧥', layer: 'shell',  wt: '320 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking'], recommended: true, strategies: ['ultralight'] },
     { name: 'UL Rain Shell',        icon: '🧥', layer: 'shell',  wt: '220 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], weather: ['rain'], replaceOnSevere: true, strategies: ['ultralight'] },
     // The LAYERS that still had no lightweight answer at all (user request: "UL
     // windbreaker, UL running shoes, UL puff jacket"): the mode can only be
@@ -3160,12 +3215,20 @@ var SUGGEST = {
     // catalog — and the retired spelling lives in CATALOG_NAME_ALIASES, so a
     // user's own parka keeps the name they gave it AND keeps this row's 450 g.
     { name: 'Down Jacket',          icon: '🧥', layer: 'static', wt: '450 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
-    // The UL static layer: a 310 g down jacket is the same warmth class as the
-    // 450 g row at a fraction of the packed bulk, and the UL counterpart the
-    // Recommendations/Ultralight pair was missing for the cold bands.
-    { name: 'UL Down Jacket',       icon: '🧥', layer: 'static', wt: '310 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true, strategies: ['ultralight'] },
-    // …and the cold-band bottoms' UL answer (see the Insulated Pants audit above).
-    { name: 'UL Insulated Pants',   icon: '👖', layer: 'bottom', wt: '170 g', temp: ['lt0', 'range0_2'], act: ['walk', 'hiking', 'running'], recommended: true, strategies: ['ultralight'] },
+    // The UL static layer, and it is NOT the 450 g row's equal in warmth. That
+    // earlier claim ("the same warmth class at a fraction of the bulk") was the
+    // unrealistic part: a 310 g total-weight down jacket carries roughly half
+    // the fill of a 450 g one, so it holds a static camp stop around freezing
+    // and is a genuine risk below it. Its window therefore stops at 0–5 °C
+    // instead of claiming the deep-cold bands, and below zero Ultralight is
+    // answered by the ordinary `Down Jacket` (un-gated, so still a candidate) —
+    // a lighter pack here would trade away the warmth the trip actually needs.
+    { name: 'UL Down Jacket',       icon: '🧥', layer: 'static', wt: '310 g', temp: ['range0_2', 'range2_5'], act: ['any'], recommended: true, strategies: ['ultralight'] },
+    // …and the cold-band bottoms' UL answer (see the Insulated Pants audit
+    // above). Same grading rule as the UL puffy: 170 g of synthetic insulation
+    // is a 0–5 °C static pair, not a sub-zero one, so the deep-cold band keeps
+    // the ordinary Insulated Pants as the only answer.
+    { name: 'UL Insulated Pants',   icon: '👖', layer: 'bottom', wt: '170 g', temp: ['range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true, strategies: ['ultralight'] },
     { name: 'Fleece / Grid Jacket', icon: '🧥', layer: 'static', wt: '250 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
     { name: 'Light Fleece / Grid Layer', icon: '🧥', layer: 'static', wt: '130 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'], strategies: ['recommended'], shapes: ['overnight'] },    // gloves — thin liners from 8–12°C down, warm mid-range, insulated
     // deep cold (thermal gloves are the only must); cycling gloves follow
@@ -3246,17 +3309,25 @@ var SUGGEST = {
     { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'], recommended: true },
     { name: 'Synthetic Quilt', icon: '😴', layer: 'bag', wt: '900 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'] },
     { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range15_18', 'gt18'], act: ['any'], recommended: true },
-    { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'] },
+    // Warmth grades with the band, so the WARMER garment answers the COLDER
+    // window. These two rows had it backwards: the 160 g merino was rated
+    // <0/0–2 °C while the 195 g thermal top was rated 2–5 °C — the heavier,
+    // warmer garment covering the warmer night. Merino takes 2–5 °C, thermal
+    // takes the freezing pair.
+    { name: 'Merino Sleep Top', icon: '👕', layer: 'top', wt: '160 g', temp: ['range2_5'], act: ['any'] },
     // 2–5 °C had a required `top` role and NOTHING to answer it (a hole the
     // model already had); it is the gap between a merino base and a summer
     // tee, so it gets the honest middle — a long-sleeve thermal top.
-    { name: 'Thermal Sleep Top', icon: '👕', layer: 'top', wt: '195 g', temp: ['range2_5'], act: ['any'] },
+    { name: 'Thermal Sleep Top', icon: '👕', layer: 'top', wt: '195 g', temp: ['lt0', 'range0_2'], act: ['any'] },
     { name: 'Light Sleep Tee',  icon: '👕', layer: 'top', wt: '110 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'] },
-    { name: 'Sleep Leggings',   icon: '👖', layer: 'bottom', wt: '140 g', temp: ['lt0', 'range0_2'], act: ['any'] },
+    // Same inverted pairing as the sleep tops above: the 160 g thermal pair is
+    // the warmer garment and now answers the freezing bands, while the 140 g
+    // leggings take 2–12 °C (the window the thermal row used to claim).
+    { name: 'Sleep Leggings',   icon: '👖', layer: 'bottom', wt: '140 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
     // 2–12 °C is the band where neither leggings nor shorts are true: too
     // cold for shorts, too warm for the merino pair. Overnight now requires a
     // sleep `bottom` at every band, so this band cannot be left unanswerable.
-    { name: 'Thermal Sleep Leggings', icon: '👖', layer: 'bottom', wt: '160 g', temp: ['range2_5', 'range5_8', 'range8_12'], act: ['any'] },
+    { name: 'Thermal Sleep Leggings', icon: '👖', layer: 'bottom', wt: '160 g', temp: ['lt0', 'range0_2'], act: ['any'] },
     { name: 'Sleep Shorts',     icon: '🩳', layer: 'bottom', wt: '90 g', temp: ['range12_15', 'range15_18', 'gt18'], act: ['any'] },
     { name: 'Sleep Mask / Earplugs', icon: '🎧', layer: 'acc', wt: '25 g', temp: ['any'], act: ['any'] }
   ],
@@ -3446,6 +3517,8 @@ var GearKit = {
   wornRoleByName: wornRoleByName,
   consumedRoleByName: consumedRoleByName,
   catalogNameFor: catalogNameFor,
+  catalogRouteFor: catalogRouteFor,
+  catalogBandsFor: catalogBandsFor,
   CATALOG_NAME_ALIASES: CATALOG_NAME_ALIASES,
   // The OTHER shape verdict, beside the category gate above and read by the
   // same caller family: the roles a shape REMOVES from a category it still

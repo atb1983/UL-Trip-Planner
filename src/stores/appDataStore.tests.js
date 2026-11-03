@@ -87,6 +87,16 @@ function loadStore(storage, returnSandbox) {
     .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
     .replace(/^\s*export\s+/gm, '');
   vm.runInContext(taxSrc, sandbox, { filename: 'GearTaxonomy.mjs' });
+  // The REAL GearKit too, for the same reason: `healSampleGearBands` reads the
+  // catalog's own `temp`/`act` through `catalogRouteFor`/`catalogBandsFor`, so a
+  // hand-rolled copy of the bands in a test would keep passing after the map
+  // changed — the drift it exists to catch.
+  const kitSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8')
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/\bexport\s+/g, '');
+  vm.runInContext(kitSrc, sandbox, { filename: 'GearKit.mjs' });
+  vm.runInContext('if (!window.GearKit && typeof GearKit !== "undefined") window.GearKit = GearKit;', sandbox);
   vm.runInContext(src, sandbox, { filename: 'appDataStore.mjs' });
   const api = sandbox.window.appDataStore;
   // Optional: return { store, sandbox } so tests can inspect persisted
@@ -453,6 +463,40 @@ function loadStore(storage, returnSandbox) {
       'an array subcategory keeps its shape and every token is re-parented');
     t.assert(store.healGearCategories(items) === false, 'a second pass is a no-op (clean loads never rewrite storage)');
     t.assert(store.healGearCategories(null) === false && store.healGearCategories('nope') === false,
+      'non-array input returns false');
+  });
+
+  // ── One-time BAND heal for the app's own seeded gear ──────────────────────
+  // A seeded item's `bestForTemp` is a COPY of the catalog row, so retuning the
+  // catalog leaves every already-seeded closet claiming the old bands (user
+  // report: the ordinary down jacket and the UL one both rated `<0°C · 0–2°C`).
+  // The heal refreshes the copy for `sample` items only — user-owned gear is
+  // their own judgement and is never rewritten.
+  await tester.group('appDataStore: healSampleGearBands refreshes seeded bands from the catalog', (t) => {
+    const store = loadStore();
+    const items = [
+      { name: 'UL Down Jacket', tags: ['sample'], bestForTemp: 'range_lt0;range0_2', bestForActivity: 'any', weight: 310 },
+      { name: 'Down Jacket', tags: ['sample'], bestForTemp: 'range_lt0;range0_2', bestForActivity: 'any' },
+      { name: 'My Own Puffy', tags: ['mine'], bestForTemp: 'range_lt0;range0_2' },
+      { name: 'Merino Sleep Top', tags: ['sample'], bestForTemp: 'range_lt0;range0_2', bestForActivity: 'any' },
+      { name: 'Sunscreen', tags: ['sample'], bestForTemp: 'any', bestForActivity: 'any' },
+      { name: 'Not In Catalog', tags: ['sample'], bestForTemp: 'range5_8' },
+    ];
+    t.assert(store.healSampleGearBands(items) === true,
+      'the heal reports a change when a seeded band is stale');
+    t.assert(items[0].bestForTemp === 'range0_2;range2_5',
+      'the UL jacket gives up the below-zero band in the stored copy (got ' + items[0].bestForTemp + ')');
+    t.assert(items[0].weight === 310, 'the item itself is untouched — only the bands move');
+    t.assert(items[1].bestForTemp === 'range_lt0;range0_2',
+      'a row whose bands still match the catalog is byte-identical');
+    t.assert(items[2].bestForTemp === 'range_lt0;range0_2',
+      'user-owned gear is never rewritten');
+    t.assert(items[3].bestForTemp === 'any',
+      'seeded sleep clothing stays unconstrained (context-specific recommendations)');
+    t.assert(items[4].bestForTemp === 'any' && items[4].bestForActivity === 'any');
+    t.assert(items[5].bestForTemp === 'range5_8', 'an item with no catalog twin is left alone');
+    t.assert(store.healSampleGearBands(items) === false, 'a second pass is a no-op');
+    t.assert(store.healSampleGearBands(null) === false && store.healSampleGearBands('nope') === false,
       'non-array input returns false');
   });
 
