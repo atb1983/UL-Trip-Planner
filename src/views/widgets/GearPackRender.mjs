@@ -343,6 +343,24 @@ function _derivedRowQty(g) {
   return n > 0 ? n : 0;
 }
 
+/**
+ * The BASE of a plan row's name — the row without the amount it states.
+ *
+ * A derived row carries its amount in the NAME (`Water Carry 2.8L`,
+ * `Electrolyte Tabs x2`), so two spellings of one base are two answers to one
+ * question. That is how every water change used to leave a second row on the
+ * checklist (user report), and why the plan band has to compare bases rather
+ * than names.
+ */
+function _planNameBase(name) {
+  var n = String(name || '').trim();
+  if (!n) return '';
+  n = n.replace(/\s+x\s*\d+$/i, '')
+    .replace(/\s+\d+(?:\.\d+)?(?:L|kg)$/i, '')
+    .trim();
+  return _normGearName(n);
+}
+
 function _planRowsEditableElsewhere() {
   try {
     if (typeof window === 'undefined') return false;
@@ -1554,6 +1572,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // the ghost — never the derived row — is the one dropped: the derived row
     // is the plan-calculated one, with the right sub, layer and badge.
     var _derivedKeys = {};
+    // …and the BASES the derived rows own, for the check below that is about
+    // AMOUNTS rather than names: a plan row the checklist carries at another
+    // amount ("Water Carry 1.0L" beside the plan's 0.4L) used to render beside
+    // the derived row, so the band printed two Water Carry lines and grew one
+    // more per change (user report). The derived row is the plan's current
+    // answer, so it wins.
+    var _derivedBases = {};
     for (var dci = 0; dci < catNames.length; dci++) {
       var dRows = categorized[catNames[dci]] || [];
       for (var dcj = 0; dcj < dRows.length; dcj++) {
@@ -1561,8 +1586,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         if (!dRow || !dRow._derivedHydration) continue;
         var dKey = _normGearName(dRow._name || dRow.name || dRow.item || '');
         if (dKey) _derivedKeys[dKey] = true;
+        var dB = _planNameBase(dRow._name || dRow.name || dRow.item || '');
+        if (dB) _derivedBases[dB] = true;
       }
     }
+    // One plan row per base, across ALL groups: two spellings of one base are
+    // one row with a stale amount, never two rows.
+    var _planBaseSeen = {};
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
@@ -1572,7 +1602,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         var _noTwin = [];
         for (var nti = 0; nti < items.length; nti++) {
           var ntRow = items[nti];
-          if (ntRow && ntRow._ghost && _derivedKeys[_normGearName(ntRow._name || ntRow.name || ntRow.item || '')]) continue;
+          var ntName = ntRow && (ntRow._name || ntRow.name || ntRow.item || '');
+          if (ntRow && ntRow._ghost && _derivedKeys[_normGearName(ntName)]) continue;
+          if (ntRow && _isPlanOwnedRow(ntRow)) {
+            var ntBase = _planNameBase(ntName);
+            // A derived row owns its base: a checklist twin at another amount
+            // is the leftover of an older amount, not a second row.
+            if (ntBase && !ntRow._derivedHydration && _derivedBases[ntBase]) continue;
+            if (ntBase && _planBaseSeen[ntBase]) continue;
+            if (ntBase) _planBaseSeen[ntBase] = true;
+          }
           _noTwin.push(ntRow);
         }
         // Only a filtered copy when something was actually dropped, so the
@@ -1949,7 +1988,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         var planQtyTip = _tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty));
         var planQtyAria = _tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty));
         var planQtyChip = '<span class="gp-qty" title="' + _esc(planQtyTip) + '" aria-label="' + _esc(planQtyAria) + '">&times;&nbsp;' + planQty + '</span>';
-        var planQtyHtml = planQty > 0
+        // ONE of a derived row is the row itself: the chip only says something
+        // above 1 (a single "× 1" beside "Electrolyte Tabs x1" was the same
+        // fact twice — user report: rename it to plain "Electrolyte tabs").
+        var planQtyHtml = planQty > (g._derivedHydration ? 1 : 0)
           ? (planSteppers
             ? '<span class="gp-qty-step">'
               + '<button type="button" class="gp-qty-btn" data-gp-plan-dec="' + _esc(g._name) + '" aria-label="' + _esc(_tt('widget.gearpack.qtyDecAria', 'One serving less')) + '" title="' + _esc(_tt('widget.gearpack.qtyDecAria', 'One serving less')) + '">\u2212</button>'

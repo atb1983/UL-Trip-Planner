@@ -15409,6 +15409,23 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(waterRowSlice.indexOf('change the amount in the meal planner') !== -1,
       'and its weight cell points at the planner instead of promising step buttons');
 
+    // TWO SPELLINGS OF ONE BASE ARE ONE ROW. Every water change used to append
+    // a new "Water Carry X.XL" beside the old one, so a checklist can carry
+    // several amounts of the same base plus the plan's own derived row. The
+    // derived row owns the base and the plan's amount wins on screen.
+    const sbTwin = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false, 'Water Carry 0.7L': false }),
+        'td_gear_plan_rows': JSON.stringify(['water carry 1.0l', 'water carry 0.7l']),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbTwin.sandbox);
+    const twinSlot = buildMockSlot();
+    sbTwin.sandbox.window.mountGearPackWidget(twinSlot);
+    const twinRows = (twinSlot._innerHTML.match(/data-gp-item="Water Carry [^"]*"/g) || []);
+    t.assert(twinRows.length === 1,
+      'several stored amounts of one base render as ONE Water Carry row (got ' + JSON.stringify(twinRows) + ')');
+
     // Bucketed under the Cook & Hydration group (the service's category).
     // The group marker is HTML-escaped (&amp;) in the rendered attribute.
     const cookGroup = groupHtml(html, 'Cook &amp; Hydration');
