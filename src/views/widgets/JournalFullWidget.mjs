@@ -1320,7 +1320,39 @@ function _jfRouteData(trip, mp) {
       }
     }
   }
-  return { wpList: wpList, pts: pts, mapSvg: _jfRouteMapSvg(pts) };
+  // START and DESTINATION are facts even when no waypoint was ever drawn: the
+  // origin is MANDATORY on a trip, so "No route recorded" over a trip with a
+  // start point is the one answer this card must never give (user report). Both
+  // are read from the plan shapes the archive uses, and the coordinates are
+  // pulled in so a trip that never got waypoints can still show a start → finish
+  // preview — but only when the map plugin is on (user request: "if the map
+  // plugin is enabled we could include a map of the route").
+  var originRaw = _jfFirstText(mp.origin, mp.cityInput, inner.origin,
+    trip && trip.origin, trip && trip.locationName, trip && trip.location);
+  var origin = _jfCoordLabel(originRaw) || originRaw;
+  var destRaw = _jfFirstText(mp.destination, mp.dest, inner.destination, inner.dest,
+    trip && trip.destination);
+  var dest = _jfCoordLabel(destRaw) || destRaw;
+  // The gate reads the MODULE-level seam (`_jfPluginEnabled`), not the briefing
+  // builder's local `_briefPluginOn` — that local is declared inside
+  // `_jfBuildBriefingTab`, so it does not exist in this scope.
+  var _mapOn = false;
+  try { _mapOn = !!_jfPluginEnabled('map'); } catch (_) { _mapOn = false; }
+  if (!pts.length && _mapOn) {
+    var oLat = _jfFirstNum(mp.originLat, inner.originLat, trip && trip.originLat,
+      mp.originObj && mp.originObj.lat, inner.originObj && inner.originObj.lat);
+    var oLng = _jfFirstNum(mp.originLon, inner.originLon, trip && trip.originLon,
+      mp.originObj && mp.originObj.lon, inner.originObj && inner.originObj.lon);
+    var dLat = _jfFirstNum(mp.destLat, mp.destinationLat, inner.destLat, inner.destinationLat,
+      trip && trip.destLat);
+    var dLng = _jfFirstNum(mp.destLon, mp.destinationLon, inner.destLon, inner.destinationLon,
+      trip && trip.destLon);
+    if (oLat != null && oLng != null) {
+      pts.push({ x: oLng, y: oLat });
+      if (dLat != null && dLng != null) pts.push({ x: dLng, y: dLat });
+    }
+  }
+  return { wpList: wpList, pts: pts, mapSvg: _jfRouteMapSvg(pts), origin: origin, dest: dest };
 }
 
 function _jfRouteMapSvg(pts) {
@@ -1380,10 +1412,23 @@ function _jfBuildRouteTab(trip, mp) {
   var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🗺️ Route</span>'
     + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' points</span>' : '')
     + '</div>';
-  if (!r.wpList.length && !r.mapSvg) {
+  // The START leads the card (user request: "it should say at the very least the
+  // start point as this is mandatory"), then the destination, then the preview,
+  // distance and stops. "No route recorded" now means the record carries none of
+  // the three — not that it merely has no waypoints.
+  var _routeRows = '';
+  if (r.origin) {
+    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🚩 Start</span><span class="jfd-val">' +
+      _esc(r.origin) + '</span></div>';
+  }
+  if (r.dest) {
+    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">🏁 Destination</span><span class="jfd-val">' +
+      _esc(r.dest) + '</span></div>';
+  }
+  if (!r.wpList.length && !r.mapSvg && !_routeRows) {
     return head + '<div class="jfd-row"><span class="jfd-lbl">No route recorded</span><span class="jfd-val">—</span></div></div>';
   }
-  var body = r.mapSvg || '';
+  var body = _routeRows + (r.mapSvg || '');
   if (km != null) {
     body += '<div class="jfd-row"><span class="jfd-lbl">📏 Distance</span><span class="jfd-val">'
       + _esc(String(Math.round(km * 10) / 10)) + ' km</span></div>';
