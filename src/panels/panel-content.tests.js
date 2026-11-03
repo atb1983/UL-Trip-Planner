@@ -11447,11 +11447,19 @@ async function runTests() {
       const popAt = html.indexOf('id="gop-overflow-popover"');
       t.assert(html.indexOf('gop-primary-controls') === -1,
         'the visible primary toolbar is gone (no empty chrome box left behind)');
+      // The mode switch is the HERO control (user request: merge the rotating
+      // strategy chip with the ⋯ popover's three-way switch into one). It must
+      // appear BEFORE the popover, and the popover keeps only the secondary
+      // scenario controls.
+      t.assert(html.indexOf('id="gop-mode-switch"') !== -1
+        && html.indexOf('id="gop-mode-switch"') < popAt,
+        'the three-way mode switch is rendered in the hero, not duplicated in the popover');
+      t.assert(html.indexOf('gop-hero-strategy') === -1,
+        'the separate rotating strategy chip is gone — one control owns the mode');
       t.assert(popAt !== -1
-        && html.indexOf('gop-mode-switch') > popAt
         && html.indexOf('gop-view-switch') > popAt
         && html.indexOf('gop-sim-toggle') > popAt,
-        'mode, view and simulator controls live inside the View options popover');
+        'view layout and the simulator still live inside the View options popover');
       // The popover is a GROUP of controls now, not a list of menu items, so
       // role=menu (and the trigger's aria-haspopup) would promise the wrong
       // thing to a screen reader.
@@ -12605,14 +12613,10 @@ async function runTests() {
         const b = slot.querySelector('#gop-mode-now');
         return b ? String(b.textContent || '') : '';
       };
-      // The hero STATES the active strategy: the setter lives in the ⋯
-      // popover, so without this line the panel never told the user which of
-      // the three modes was in force.
-      const heroStrategy = () => {
-        const h = slot.querySelector('#gop-hero-strategy');
-        if (!h) return { key: null, text: '' };
-        return { key: h.getAttribute('data-gop-strategy'), text: String(h.textContent || '') };
-      };
+      // The mode switch IS the hero control now (the rotating chip and the ⋯
+      // copy were merged into it), so it renders on load and outside the
+      // options popover.
+      const modeSwitch = slot.querySelector('#gop-mode-switch');
       t.assert(slot.querySelector('#gop-mode-now') !== null
         && slot.querySelector('#gop-mode-now').tagName === 'BUTTON'
         && slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
@@ -12620,15 +12624,13 @@ async function runTests() {
         'the mode note banner names the default Manual mode (the mode STATE stays visible even though its switch moved into the options popover)');
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'initial mode is manual (no suggestion chips)');
-      t.assert(heroStrategy().key === 'manual' && heroStrategy().text.indexOf('Manual') !== -1,
-        'the hero names the active strategy on load (got "' + heroStrategy().text + '")');
-      const ovBtn = slot.querySelector('#gop-overflow-btn');
-      ovBtn.dispatchEvent(evt('click', { target: ovBtn }));
-      const ovPop = slot.querySelector('#gop-overflow-popover');
-      t.assert(ovPop !== null && !ovPop.hasAttribute('hidden'),
-        '⋯ opens the overflow popover');
+      t.assert(modeSwitch !== null
+        && modeSwitch.getAttribute('role') === 'group'
+        && slot.querySelectorAll('[data-mode]').length === 3,
+        'the hero ships the three-way mode switch on load');
+      // No popover in the path any more: the mode buttons ARE the hero switch.
       const recBtn = slot.querySelector('[data-mode="recommended"]');
-      t.assert(recBtn !== null, 'the options popover ships the Recommended mode button');
+      t.assert(recBtn !== null, 'the hero switch ships the Recommended button');
       recBtn.dispatchEvent(evt('click', { target: recBtn }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length > 0,
         'Recommended re-renders with suggestion chips');
@@ -12636,10 +12638,7 @@ async function runTests() {
         && badgeTxt().indexOf('Recommended') !== -1,
         'the mode control follows the switch to Recommended (got "' + badgeTxt() + '")');
       t.assert(slot.querySelector('#gop-overflow-popover').hasAttribute('hidden'),
-        '⋯ popover closes after mode select');
-      t.assert(heroStrategy().key === 'recommended' && heroStrategy().text.indexOf('Recommended') !== -1,
-        'the hero follows the switch to Recommended (got "' + heroStrategy().text + '")');
-      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
+        'a mode pick never opens the options popover');
       slot.querySelector('[data-mode="ultralight"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="ultralight"]') }));
       t.assert(slot.querySelector('.gop-b-feather') === null,
         'Ultralight draws no per-chip feather (constant state, not a per-chip fact)');
@@ -12648,20 +12647,15 @@ async function runTests() {
         'the mode control follows the switch to Ultralight (got "' + badgeTxt() + '")');
       t.assert(slot.querySelectorAll('.gop-tg-any').length === 0,
         'Ultralight hides the pinned any-temp group');
-      t.assert(heroStrategy().key === 'ultralight' && heroStrategy().text.indexOf('Ultralight') !== -1,
-        'the hero follows the switch to Ultralight (got "' + heroStrategy().text + '")');
       const modeNote = slot.querySelector('#gop-mode-note');
       t.assert(modeNote !== null && !modeNote.hasAttribute('hidden'),
         'Ultralight shows the mode-note banner');
-      slot.querySelector('#gop-overflow-btn').dispatchEvent(evt('click', { target: slot.querySelector('#gop-overflow-btn') }));
       slot.querySelector('[data-mode="manual"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-mode="manual"]') }));
       t.assert(slot.querySelectorAll('[data-chip-sug]').length === 0,
         'back to Manual removes suggestion chips');
       t.assert(slot.querySelector('#gop-mode-now').getAttribute('data-mode') === 'manual'
         && badgeTxt().indexOf('Manual') !== -1,
         'primary mode control follows the switch back to Manual (got "' + badgeTxt() + '")');
-      t.assert(heroStrategy().key === 'manual' && heroStrategy().text.indexOf('Manual') !== -1,
-        'the hero follows the switch back to Manual (got "' + heroStrategy().text + '")');
       const collectTxt = (el) => { let s = el.textContent || ''; (el.children || []).forEach((c) => { s += ' ' + collectTxt(c); }); return s; };
       const manualNote = slot.querySelector('#gop-mode-note');
       t.assert(manualNote !== null && !manualNote.hasAttribute('hidden') && collectTxt(manualNote).indexOf('Manual') !== -1,
