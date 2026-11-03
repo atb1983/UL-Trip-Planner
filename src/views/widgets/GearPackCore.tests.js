@@ -403,6 +403,35 @@ async function runTests() {
         + JSON.stringify(row2 && row2.subcategory) + ')');
   });
 
+  // ── A swap is a REPLACE ────────────────────────────────────────────────
+  // User report: "this doesn't swap it adds the new item without removing the
+  // old one" — the card pressed remove-then-add, and the remove spliced a
+  // DIFFERENT list (`_planGearItems`) than the add wrote (`_planListForMutation`),
+  // so the plan row survived beside the new one. The `swap` action renames the
+  // plan row in place and moves the checklist slot with it.
+  await tester.group('a swap replaces the row the trip plan carries', (t) => {
+    const sb = buildCore({
+      storage: { td_gear_checklist: JSON.stringify({ 'Fleece / Grid Jacket': true }) },
+      lastApiResult: { totalList: [
+        { name: 'Fleece / Grid Jacket', item: 'Fleece / Grid Jacket', category: 'Clothing', weight: 250, packed: true },
+      ] },
+    });
+    const res = sb.api.gearPackChecklistMutation('swap', {
+      sourceName: 'Fleece / Grid Jacket', targetName: 'Light Fleece / Grid Layer',
+      category: 'Clothing', weight: 130, wasPacked: true,
+    });
+    t.assert(res.changed === true, 'the press is a real write');
+    const list = JSON.parse(sb.storage.td_gear_checklist);
+    t.assert(!Object.prototype.hasOwnProperty.call(list, 'Fleece / Grid Jacket'),
+      'the heavier row leaves the checklist (got ' + JSON.stringify(list) + ')');
+    t.assert(list['Light Fleece / Grid Layer'] === true,
+      'and the lighter one takes its slot, still ticked');
+    const names = (res.planItems || []).map(function (r) { return r.name || r.item; });
+    t.assert(names.indexOf('Light Fleece / Grid Layer') !== -1 && names.indexOf('Fleece / Grid Jacket') === -1,
+      'the trip-plan row itself is RENAMED, so the old row cannot re-render beside the new one (got '
+        + JSON.stringify(names) + ')');
+  });
+
   // ── Who wrote a checklist row ──────────────────────────────────────────
   // The gear checklist states a plan's rows as read-only (their amount is the
   // planner's), but an UNPACKED plan row has no ghost entry, so before this key

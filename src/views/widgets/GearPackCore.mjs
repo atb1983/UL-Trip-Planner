@@ -7028,6 +7028,13 @@ function _scanTripTemps(dayArr, draft) {
     // trip. ensureObject() states the same intent ("I need an object to read
     // fields off") without pretending that is a result.
     const apiResults = globalThis.ApiResults || window.ApiResults;
+    // NO STORE, NO PLAN LIST — but not a crash. `ensureObject()` on undefined
+    // threw, and every caller that guards (the advice card's swap, the starter
+    // press) swallowed that into a write that reported "nothing changed" while
+    // the checklist hash it was given stayed untouched.
+    if (!apiResults || typeof apiResults.ensureObject !== 'function') {
+      return Array.isArray(seedItems) ? seedItems.slice() : [];
+    }
     const res = apiResults.ensureObject();
     if (!Array.isArray(res.totalList)) {
       apiResults.update((r) => {
