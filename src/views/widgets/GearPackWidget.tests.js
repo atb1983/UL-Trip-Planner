@@ -19066,6 +19066,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const nameRule = rule('.gpa-row--swap .gpa-name');
     t.assert(/white-space:normal/.test(nameRule) && !/text-overflow:ellipsis/.test(nameRule),
       'the row\u2019s own name wraps too \u2014 the one line with the most room is the one that needed it');
+    // THE FIGURES DO NOT WRAP WITH IT (user report: "\u2212195 g shows in 2 lines
+    // whereas 230 g is shown in 1, so it feels weird"). The wrap budget belongs
+    // to the NAMES; a number broken after its unit reads as a different value.
+    const saveRule = rule('.gpa-row--swap .gpa-save');
+    t.assert(/white-space:nowrap/.test(saveRule),
+      'the saving stays on one line (got "' + saveRule + '")');
+    const pairRule = rule('.gpa-row--swap .gpa-wt-pair');
+    t.assert(/white-space:nowrap/.test(pairRule),
+      'and so do the two weights beside it (got "' + pairRule + '")');
   });
 
   await tester.group('the mode trade states only what it would change', (t) => {

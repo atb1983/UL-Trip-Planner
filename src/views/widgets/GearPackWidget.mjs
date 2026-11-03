@@ -7626,15 +7626,20 @@ function _gpRunPackAll(names, opts) {
       '.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"name save save" "to wt cta"; align-items:center; column-gap:6px; row-gap:2px; padding:4px 0; font-size:11px; } ' +
       '.gpa-row--swap .gpa-name { grid-area:name; min-width:0; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; } ' +
       '.gpa-row--swap .gpa-to { grid-area:to; min-width:0; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; } ' +
-      '.gpa-row--swap .gpa-save { grid-area:save; justify-self:end; } ' +
-      '.gpa-row--swap .gpa-wt-pair { grid-area:wt; justify-self:end; display:inline-flex; align-items:baseline; gap:3px; font-size:10px; color:var(--text-tertiary,#94a3b8); font-variant-numeric:tabular-nums; } ' +
+      // The SAVE is one unbroken figure. Without this the minus sign and the
+      // unit broke onto a second line while the weights beside it stayed on
+      // one — the same row stating "−195" over "g" next to a tidy "230 g"
+      // (user report: "−195 g shows in 2 lines whereas 230 g is shown in 1, so
+      // it feels weird").
+      '.gpa-row--swap .gpa-save { grid-area:save; justify-self:end; white-space:nowrap; } ' +
+      '.gpa-row--swap .gpa-wt-pair { grid-area:wt; justify-self:end; display:inline-flex; align-items:baseline; gap:3px; font-size:10px; color:var(--text-tertiary,#94a3b8); font-variant-numeric:tabular-nums; white-space:nowrap; } ' +
       '.gpa-row--swap .gpa-wt-pair .gpa-wt { margin-left:0; } ' +
       // Two weights side by side are two numbers; the arrow makes the pair read
       // as the change the press makes ('280 g → 35 g').
       '.gpa-row--swap .gpa-wt-pair .gpa-wt + .gpa-wt::before { content:"\u2192"; margin-right:3px; color:var(--text-muted,#64748b); } ' +
       '.gpa-row--swap .gpa-btn { grid-area:cta; justify-self:end; align-self:center; } ' +
       '.gpa-wt--before { opacity:0.55; text-decoration:line-through; font-variant-numeric:tabular-nums; } ' +
-      '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; } ' +
+      '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; white-space:nowrap; } ' +
       '.gpa-btn--mini { min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +
       '.gpa-head { display:flex; align-items:center; gap:8px; } ' +
       '.gpa-title { font-weight:800; font-size:12.5px; color:var(--text-primary,#f8fafc); } ' +
