@@ -7522,6 +7522,11 @@ function _gpRunPackAll(names, opts) {
       '.gpa-head { display:flex; align-items:center; gap:8px; } ' +
       '.gpa-title { font-weight:800; font-size:12.5px; color:var(--text-primary,#f8fafc); } ' +
       '.gpa-mode { margin-left:auto; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +
+      // The caption is the head's spacer: it carries `margin-left:auto`, so a
+      // card that states NO caption (manual) would have pulled the collapse
+      // switch up against the title. The toggle owns the edge in its own right,
+      // so the header keeps its shape whether or not there is a caption.
+      '.gpa-head .br-card-toggle { margin-left:auto; } ' +
       '.gpa-body { margin-top:10px; display:flex; flex-direction:column; gap:9px; } ' +
       '.gpa-block { display:flex; flex-direction:column; gap:8px; } ' +
       '.gpa-headline { font-family:Sora,Inter,sans-serif; font-weight:800; font-size:12.5px; line-height:1.35; color:var(--text-primary,#f8fafc); } ' +

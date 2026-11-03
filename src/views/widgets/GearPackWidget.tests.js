@@ -3373,8 +3373,16 @@ async function runTests() {
         + caption(inLocale('en', 'recommended')) + '"');
     t.assert(caption(inLocale('en', 'ultralight')) === 'Showing Ultralight',
       'and the same for Ultralight: ' + caption(inLocale('en', 'ultralight')));
-    t.assert(caption(inLocale('en', 'manual')) === 'Showing Your pack',
-      'manual is unchanged \u2014 its label was ALREADY a noun: ' + caption(inLocale('en', 'manual')));
+    // MANUAL has NO caption (user request: "remove <span class=\"gpa-mode\">Showing
+    // Your pack</span>. it is not needed here"). The strategy chip beside the
+    // card already names the list as the user's own, so the caption only
+    // repeated the control they had just pressed. The AUTO modes keep theirs:
+    // there the caption names a list the user did not choose item by item.
+    t.assert(caption(inLocale('en', 'manual')) === '',
+      'manual states no caption (got "' + caption(inLocale('en', 'manual')) + '")');
+    t.assert(inLocale('en', 'manual').indexOf('class="gpa-mode"') === -1
+      && inLocale('es', 'manual').indexOf('class="gpa-mode"') === -1,
+      'and the span is not rendered at all in either locale \u2014 no empty slot in the head');
     t.assert(caption(inLocale('es', 'recommended')) === 'Mostrando Recomendaciones',
       'and Spanish gets the noun in Spanish: ' + caption(inLocale('es', 'recommended')));
     t.assert(caption(inLocale('es', 'ultralight')) === 'Mostrando Ultraligero',
