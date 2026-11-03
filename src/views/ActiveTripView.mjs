@@ -1875,7 +1875,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
       <div id="slot-debrief-at" data-widget="Debrief" data-widget-cat="trips" data-widget-tint="slate-dark" style="display:none"></div>
       <div id="slot-elevation-at" data-widget="ElevationProfile" data-widget-cat="trips" data-widget-tint="emerald-dark" style="display:none"></div>
       <div id="slot-gearpack-at" data-widget="GearPack" data-widget-cat="gear" data-widget-tint="red" class="span-2"></div>
-      <div id="slot-journal-at" data-widget="Journal" data-widget-cat="trips" data-widget-tint="brown" class="span-2"></div>
+      <div id="slot-summary-at" data-widget="Journal" data-widget-cat="trips" data-widget-tint="brown" class="span-2"></div>
     </div>
     <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
       <span class="ov-empty-ic" aria-hidden="true">🎯</span>
@@ -6719,7 +6719,7 @@ var AT_FOCUS_TEMPLATE_ORDER = [
   // Everything Else (see AT_STEP_FOCUS_SLOTS for the per-step rule).
   'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
   'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
-  'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'
+  'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-summary-at'
 ];
 
 var AT_SECONDARY_TEMPLATE_ORDER = [
@@ -6759,7 +6759,7 @@ var AT_STEP_FOCUS_SLOTS = {
   // Route — one card owns the waypoint list AND the check-in action — so Trip
   // Route takes the Focus slot the check-in card held on the live steps.
   'start': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
-  // User request: the Journal canvas widget (slot-journal-at) only shows
+  // User request: the Journal canvas widget (slot-summary-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
   // journal stays a TOOL (hero chip, rail, full editor), never a canvas
@@ -6772,7 +6772,7 @@ var AT_STEP_FOCUS_SLOTS = {
   'trail': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-timeline-at'],
   // User request (2026-09): on the finished Summary step the Focus section
   // shows the trip's RECAP. User request (2026-10): that recap is the Trip
-  // Summary card itself — `slot-journal-at` mounted with `mode:'summary'`,
+  // Summary card itself — `slot-summary-at` mounted with `mode:'summary'`,
   // which renders the `jf-card journal-full-widget jf-trip-summary` markup —
   // and it must render "even if the journal plugin is disabled": the card is a
   // READ-ONLY recap of the trip on screen, not the journaling tool, so the
@@ -6780,19 +6780,19 @@ var AT_STEP_FOCUS_SLOTS = {
   // The separate Trip Summary ov-card (`slot-debrief-at` → DebriefWidget) was
   // retired from this step (user request: "remove <div id=slot-debrief-at …>")
   // — ONE recap, not two cards saying the same thing.
-  'summary': ['slot-journal-at']
+  'summary': ['slot-summary-at']
 };
 
 // Step → the slots that step REQUIRES — the step exists to show them, so a
 // persisted visibility toggle, the template-hidden default, or an owning-plugin
 // gate must not blank them. Exactly one entry today: the finished trip's Trip
-// Summary card (`slot-journal-at` in summary mode), which a user who
+// Summary card (`slot-summary-at` in summary mode), which a user who
 // collapsed/hid it while on a live step — or any plugin pass that blanks its
 // slot — would otherwise lose at exactly the moment it becomes the point of the
 // screen (user report 2026-10: the finished Focus section rendered empty).
 // Ordinary steps are untouched: every other slot keeps the existing rules.
 var AT_STEP_REQUIRED_SLOTS = {
-  'summary': ['slot-journal-at']
+  'summary': ['slot-summary-at']
 };
 
 // True when `slotId` is required by `step`. ONE owner for the rule — the three
@@ -6855,14 +6855,14 @@ var AT_STEP_SECONDARY_SLOTS = {
 
 // Step → widgets that are HIDDEN by default per scenarios-widgets-matrix.md
 var AT_STEP_HIDDEN_SLOTS = {
-  'weather': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at'],
-  'gear': ['slot-journal-at', 'slot-debrief-at', 'slot-timer-at'],
-  'start': ['slot-journal-at', 'slot-debrief-at'],
+  'weather': ['slot-summary-at', 'slot-debrief-at', 'slot-timer-at'],
+  'gear': ['slot-summary-at', 'slot-debrief-at', 'slot-timer-at'],
+  'start': ['slot-summary-at', 'slot-debrief-at'],
   // Journal widget is canvas-hidden until the trip finishes (see
   // AT_STEP_FOCUS_SLOTS) — hidden here so the demoted slot never surfaces
   // in the Everything Else grid either.
-  'ontrail': ['slot-debrief-at', 'slot-journal-at'],
-  'trail': ['slot-debrief-at', 'slot-journal-at'],
+  'ontrail': ['slot-debrief-at', 'slot-summary-at'],
+  'trail': ['slot-debrief-at', 'slot-summary-at'],
   // Trip Prep is a planning card for the pre-deploy / live journey. On the
   // completed Summary step the recap owns the step and the draft is
   // torn down at finish, so TripDialer (which would render its idle "no trip"
@@ -7165,7 +7165,7 @@ function atApplyStepWidgetLayout(canvas, step) {
   }
 
   // 5. The finished trip's recap (user requests 2026-09 + 2026-10). The step's
-  //    REQUIRED card is the Trip Summary (`slot-journal-at` mounted with
+  //    REQUIRED card is the Trip Summary (`slot-summary-at` mounted with
   //    `mode:'summary'`), which renders the `jf-card journal-full-widget
   //    jf-trip-summary` markup — user request: "we need class="jf-card
   //    journal-full-widget jf-trip-summary" in the active trip → focus canvas
@@ -7185,12 +7185,12 @@ function atApplyStepWidgetLayout(canvas, step) {
   //         landed, would leave the step's required card an empty tile. Mount
   //         it through the same public seam the registry uses.
   if (activeStep === 'summary') {
-    var jSlot = canvas.querySelector('#slot-journal-at');
+    var jSlot = canvas.querySelector('#slot-summary-at');
     if (jSlot) {
       if (jSlot.style) jSlot.style.display = '';
       if (typeof jSlot.removeAttribute === 'function') jSlot.removeAttribute('data-widget-unavailable');
       // The check is for the SUMMARY card (`.jf-card`), not "something is in the
-      // slot": the widget catalogue registers slot-journal-at as the compact
+      // slot": the widget catalogue registers slot-summary-at as the compact
       // Journal widget (`data-widget="Journal"`, pluginId 'journal'), so with the
       // plugin ON the registry mounts THAT into this slot on an earlier pass. The
       // step's card is the summary, so a compact journal card is replaced here —
@@ -7349,7 +7349,7 @@ function _atSlotHasWidgetVisible(slot) {
   var widgetEl = (typeof slot.querySelector === 'function') ? slot.querySelector(':scope > .widget') : null;
   if (widgetEl) return !widgetEl.style || widgetEl.style.display !== 'none';
   // Finished-trip Summary step: the full Trip Journal summary (jf-card,
-  // mounted via mountJournalFull) renders DIRECTLY into slot-journal-at
+  // mounted via mountJournalFull) renders DIRECTLY into slot-summary-at
   // without the generic .widget chrome. A visible journal summary is
   // content — the section must not claim to be empty underneath it
   // (user report: ov-focus-empty showed while the summary was on screen).
@@ -7376,7 +7376,7 @@ var _atCatMeta = {
 // (applied by globalArrangeActiveTripWidgets via Customize) can show them.
 // EXCEPTION: a slot the ACTIVE STEP requires (atSlotRequiredByStep) is always
 // shown. `slot-debrief-at` is the template-hidden one today — the retired Trip
-// Summary ov-card — and the finished step's required recap is `slot-journal-at`
+// Summary ov-card — and the finished step's required recap is `slot-summary-at`
 // (the summary card): the exception keeps a step that DECLARES a slot as its
 // card from having that declaration overruled by a template/persisted default,
 // which is the same rule that keeps a user-hidden recap from blanking the

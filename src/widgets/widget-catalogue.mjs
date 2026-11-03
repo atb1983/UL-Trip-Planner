@@ -34,9 +34,12 @@
       // no dashboard slot, so no gallery entry here (the AT mounts it in
       // slot-trip-dialer-at via its own profiles, not the dashboard catalogue).
       { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#9ca3af', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
-      // User request: Trip Journal is an Active-Trip widget ONLY — no
-      // dashboard slot, so no gallery entry here (the AT mounts it in
-      // slot-journal-at via its own profiles, not the dashboard catalogue).
+      // User request: Trip Journal is an Active-Trip TOOL (rail tab + hero chip)
+      // — no dashboard slot, so no gallery entry here. The finished trip's Trip
+      // Summary CARD is core, not the journal's: it is listed below with
+      // pluginId 'system' (slot-summary-at). It is rendered by the journal
+      // component but not owned by the journal plugin, so disabling the journal
+      // can no longer take the trip's recap away.
       { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#6366f1', category: 'celestial', type: 'grid', pluginId: 'lunar', tier: 'pro', tripSlot: 'slot-lunar-at', desc: 'Current moon phase, illumination, and next phase transition.' },
       // Calendar — the Pro `calendar` plugin's dashboard widget. Dashboard-only:
       // the plugin declares `active: []` (no Active-Trip surface), so there is
@@ -125,7 +128,7 @@
       // gallery card shows a disabled (n/a) Dashboard switch and a live
       // Active Trip switch. pluginId mirrors the AT arrange's ownership
       // gates (atSlotPluginHidden) where one exists.
-      { id: 'slot-journal-at', label: 'Trip Journal', icon: '📓', accent: '#b48250', category: 'trips', type: 'grid', pluginId: 'journal', dashboardSlot: null, tripSlot: 'slot-journal-at', desc: 'Trip notes, quick reminders, and a trail log.' },
+      { id: 'slot-summary-at', label: 'Trip Summary', icon: '🗂️', accent: '#b48250', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-summary-at', desc: 'Read-only recap of the trip: hero, stats, packed gear and journal highlights.' },
       { id: 'slot-gearpack-at', label: 'Gear Pack', icon: '🎒', accent: '#ef4444', category: 'gear', type: 'grid', pluginId: 'gearManager', dashboardSlot: null, tripSlot: 'slot-gearpack-at', desc: 'Live pack weight, worn vs carried, and missing essentials.' },
       { id: 'slot-elevation-at', label: 'Elevation Profile', icon: '⛰️', accent: '#047857', category: 'trips', type: 'grid', pluginId: 'map', dashboardSlot: null, tripSlot: 'slot-elevation-at', desc: 'Route elevation profile with ascent and descent grading.' },
       { id: 'slot-debrief-at', label: 'Trip Debrief', icon: '🗒️', accent: '#475569', category: 'trips', type: 'grid', pluginId: 'system', dashboardSlot: null, tripSlot: 'slot-debrief-at', desc: 'Post-trip recap and wrap-up summary.' },

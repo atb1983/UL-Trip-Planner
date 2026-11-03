@@ -593,7 +593,7 @@ var WIDGET_GRID_TEMPLATE = `
 
       <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="gray"></div>
       <!-- User request: Trip Journal is an Active-Trip widget ONLY — no
-           dashboard slot (the AT canvas mounts it in slot-journal-at as the
+           dashboard slot (the AT canvas mounts it in slot-summary-at as the
            read-only recap once the trip finishes; the rail + hero 📓 chip
            remain the journal's tool surfaces). -->
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="indigo"></div>

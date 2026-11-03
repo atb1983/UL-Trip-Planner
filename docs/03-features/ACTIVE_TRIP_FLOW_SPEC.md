@@ -128,7 +128,7 @@ Below is the complete specification for what to show across **Header / Hero**, *
 | **Stepper Status** | `Weather` (`✓`), `Gear` (`✓`), `Depart` (`✓`), `Trail` (`✓`). `Summary` is **Active** (`badge: "✓"`). |
 | **Deploy CTA** | `📄 VIEW SUMMARY` or `💾 ARCHIVE TO TRIP HISTORY`. |
 | **Left Sidebar (Rail)** | **Summary** (`summary`) tab selected. |
-| **Focus Grid (Primary)** | 1. **Trip Debrief (`slot-debrief-at`)** — Planned vs actual time, pack weight accuracy, gear rating (used vs unused).<br>2. **Trip Summary Score & Metrics (`slot-score-at` / `slot-summary-at`)** — Final mission score, total distance, total elevation gain.<br>3. **Journal Memories (`slot-journal-at`)** — Complete timeline of trip notes, photos, and moods. |
+| **Focus Grid (Primary)** | 1. **Trip Debrief (`slot-debrief-at`)** — Planned vs actual time, pack weight accuracy, gear rating (used vs unused).<br>2. **Trip Summary Score & Metrics (`slot-score-at` / `slot-summary-at`)** — Final mission score, total distance, total elevation gain.<br>3. **Journal Memories (`slot-summary-at`)** — Complete timeline of trip notes, photos, and moods. |
 | **Secondary Grid** | `Lifetime Stats`, `Achievements`, `Gear Optimizer`, `Trends`. |
 | **Right Inspector** | **📊 Summary Panel:** Comprehensive PDF export CTA, Share Trip link, Strava/GPX export, and permanent Archive button. |
 

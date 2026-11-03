@@ -4088,7 +4088,7 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
     'slot-gearpack-at': 'GearPack', 'slot-hydration-at': 'HydrationTracker',
     'slot-weather-at': 'Forecast', 'slot-insights-at': 'Insights',
     'slot-score-at': 'Score', 'slot-pitch-at': 'Pitch',
-    'slot-timer-at': 'Timer', 'slot-map-at': 'Map', 'slot-journal-at': 'Journal',
+    'slot-timer-at': 'Timer', 'slot-map-at': 'Map', 'slot-summary-at': 'Journal',
     'slot-debrief-at': 'Debrief', 'slot-elevation-at': 'ElevationProfile',
   };
   Object.keys(SLOT_WIDGET_NAMES).forEach(function (id) {
@@ -10700,7 +10700,7 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   // priority Focus widget (user request) and leads every step's Focus list.
   const slotIds = ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at'];
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-summary-at'];
   const slots = {};
   slotIds.forEach(function (id) {
     const s = mkSlot(id, id.replace('slot-', '').replace('-at', ''));
@@ -10834,7 +10834,7 @@ tester.group('Group 33-D — only the step\u2019s Focus widgets open expanded; t
   const TEMPLATE_IDS = [
     'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-summary-at',
     'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at',
     'slot-briefing-notes-at', 'slot-celestial-outlook-at',
   ];
@@ -10953,9 +10953,9 @@ tester.group('Group 33-D — only the step\u2019s Focus widgets open expanded; t
   // 5. Finished step: only the trip recap is in Focus (and it is expanded —
   //    the whole point of the step), everything else is demoted.
   layout('summary');
-  tester.assert(focusIds().length === 1 && focusIds()[0] === 'slot-journal-at',
+  tester.assert(focusIds().length === 1 && focusIds()[0] === 'slot-summary-at',
     'summary step: the trip recap is the only Focus card (got ' + focusIds().join(', ') + ')');
-  tester.assert(slotState('slot-journal-at') !== 'mini', 'summary step: the recap opens expanded');
+  tester.assert(slotState('slot-summary-at') !== 'mini', 'summary step: the recap opens expanded');
   tester.assert(slotState('slot-weather-at') === 'mini', 'summary step: the demoted cards stay one-line summaries');
 });
 
@@ -11070,7 +11070,7 @@ tester.group('Group 33-E — every Focus slot of a step stays in the Focus grid'
   const TEMPLATE_IDS = [
     'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-summary-at',
     'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at',
     'slot-briefing-notes-at', 'slot-celestial-outlook-at',
   ];
@@ -11228,7 +11228,7 @@ tester.group('Group 33-F — the Focus grid leads with the step\u2019s most rele
   const TEMPLATE_IDS = [
     'slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-summary-at',
     'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at',
     'slot-briefing-notes-at', 'slot-celestial-outlook-at',
   ];
@@ -11440,7 +11440,7 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   const secGrid = mkGrid('ov-secondary-grid');
   const allIds = ['slot-insights-at', 'slot-score-at', 'slot-timer-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-map-at', 'slot-celestial-at',
-    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+    'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-summary-at',
     'slot-weather-at', 'slot-lunar-at', 'slot-weather-timeline-at',
     'slot-mission-tips-at', 'slot-briefing-notes-at'];
   const slots = {};
@@ -11558,9 +11558,9 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(shownPanels[shownPanels.length - 1] !== 'map',
     'trail step does not show the map panel');
   var tf = focusIds();
-  tester.assert(tf.indexOf('slot-journal-at') === -1,
+  tester.assert(tf.indexOf('slot-summary-at') === -1,
     'trail step: Journal widget no longer in Focus (canvas-hidden until finish)');
-  tester.assert(slots['slot-journal-at'].style.display === 'none',
+  tester.assert(slots['slot-summary-at'].style.display === 'none',
     'trail step: Journal widget hidden in Everything Else too');
   tester.assert(secIds().indexOf('slot-timer-at') !== -1 && secIds().indexOf('slot-elevation-at') !== -1,
     'trail step: timer/elevation demoted to Everything Else');
@@ -11577,15 +11577,15 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   sandbox.window.atApplyStepWidgetLayout(canvas, 'summary');
   var sf = focusIds();
   // User request (2026-10): the finished step's card IS the Trip Summary —
-  // `slot-journal-at` mounted with `mode:'summary'`, which renders the
+  // `slot-summary-at` mounted with `mode:'summary'`, which renders the
   // `jf-card journal-full-widget jf-trip-summary` markup — and it renders
   // whether or not the journal plugin is enabled (the card is a read-only recap
   // of the trip on screen, not the journaling tool). The separate Trip Summary
   // ov-card (`slot-debrief-at` → DebriefWidget) is retired from this step: ONE
   // recap, not two cards stating the same thing.
-  tester.assert(sf.length === 1 && sf[0] === 'slot-journal-at',
+  tester.assert(sf.length === 1 && sf[0] === 'slot-summary-at',
     'summary step: the trip summary card is the only Focus card (got ' + JSON.stringify(sf) + ')');
-  tester.assert(slots['slot-journal-at'].style.display !== 'none',
+  tester.assert(slots['slot-summary-at'].style.display !== 'none',
     'summary step: the summary slot is visible (nothing may blank the step\u2019s required card)');
   tester.assert(slots['slot-debrief-at'].style.display === 'none',
     'summary step: the retired Trip Summary ov-card never renders on the step');
@@ -11597,7 +11597,7 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     tester.assert(slots[id].style.display === 'none',
       'summary step: ' + id + ' display:none (only the recap cards render)');
   });
-  tester.assert(secIds().indexOf('slot-journal-at') === -1,
+  tester.assert(secIds().indexOf('slot-summary-at') === -1,
     'summary step: summary slot is NOT in the secondary grid (it owns Focus)');
   // The retired ov-card slot is still a movable slot, so the demote pass may
   // park it in the secondary grid — parked HIDDEN, which is what matters: the
@@ -11732,7 +11732,7 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
     const secGrid = mkGrid('ov-secondary-grid');
     const slotIds = ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at',
       'slot-timer-at', 'slot-pitch-at', 'slot-hydration-at', 'slot-water-radar-at', 'slot-map-at', 'slot-celestial-at',
-      'slot-celestial-outlook-at', 'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-journal-at',
+      'slot-celestial-outlook-at', 'slot-debrief-at', 'slot-elevation-at', 'slot-gearpack-at', 'slot-summary-at',
       'slot-weather-timeline-at', 'slot-lunar-at', 'slot-mission-tips-at', 'slot-briefing-notes-at'];
     const slots = {};
     slotIds.forEach(function (id) {
@@ -11788,12 +11788,12 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   //     Focus grid, and be MOUNTED — the plugin flag no longer decides whether
   //     the finished step has a recap at all.
   var off = stateFor({ journalPlugin: false });
-  tester.assert(off.w.slots['slot-journal-at'].style.display !== 'none',
+  tester.assert(off.w.slots['slot-summary-at'].style.display !== 'none',
     'journal plugin off: the finished step still shows the trip summary card');
-  tester.assert(off.w.focusGrid._children[0] && off.w.focusGrid._children[0].id === 'slot-journal-at',
+  tester.assert(off.w.focusGrid._children[0] && off.w.focusGrid._children[0].id === 'slot-summary-at',
     'journal plugin off: the summary card leads the focus grid (got '
       + JSON.stringify(off.w.focusGrid._children.map(function (s) { return s.id; })) + ')');
-  var otherVisible = off.w.focusGrid._children.filter(function (s) { return s.id !== 'slot-journal-at' && s.style.display !== 'none'; });
+  var otherVisible = off.w.focusGrid._children.filter(function (s) { return s.id !== 'slot-summary-at' && s.style.display !== 'none'; });
   tester.assert(otherVisible.length === 0,
     'journal plugin off: every other focus slot is hidden — the finished step shows the summary card only (got '
       + JSON.stringify(otherVisible.map(function (s) { return s.id; })) + ')');
@@ -11807,14 +11807,14 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   var on = stateFor({});
   tester.assert(on.recapMounts[0] === 'full' && on.recapMounts.length === 1,
     'journal plugin on: the summary card is mounted exactly once (got ' + JSON.stringify(on.recapMounts) + ')');
-  tester.assert(on.w.slots['slot-journal-at'].style.display !== 'none',
+  tester.assert(on.w.slots['slot-summary-at'].style.display !== 'none',
     'journal plugin on: the summary slot stays visible');
 
   // (c) A stale hide toggle from the live steps (⋯ → Hide widget writes
   //     td_widget_visibility) must not blank the step — the summary card the
   //     step declares is required; an ordinary slot still honours the hide.
-  var stale = stateFor({ journalPlugin: false, visibility: { 'slot-journal-at': false } });
-  tester.assert(stale.w.slots['slot-journal-at'].style.display !== 'none',
+  var stale = stateFor({ journalPlugin: false, visibility: { 'slot-summary-at': false } });
+  tester.assert(stale.w.slots['slot-summary-at'].style.display !== 'none',
     'stale hide toggle: the required summary card is still shown');
   // The opposite pin is the state that would resurrect the RETIRED card: a
   // Customize → show on a live step writes `td_widget_visibility[slot] = true`,
@@ -11832,15 +11832,15 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
 
   // (d) The arrange pass runs AFTER the widget profile mounts (it is what left
   //     the slot hidden in the report), so the same guarantees must hold there.
-  var arranged = stateFor({ journalPlugin: false, visibility: { 'slot-journal-at': false } });
+  var arranged = stateFor({ journalPlugin: false, visibility: { 'slot-summary-at': false } });
   arranged.w.sandbox.window.globalArrangeActiveTripWidgets('summary');
-  tester.assert(arranged.w.slots['slot-journal-at'].style.display !== 'none',
+  tester.assert(arranged.w.slots['slot-summary-at'].style.display !== 'none',
     'arrange pass: the required summary card survives the visibility/order pass');
 
   // (e) Live steps keep the existing rule — the recap slot (and the retired
   //     ov-card slot) stay hidden on the pre-deploy/live steps.
   var live = stateFor({}, 'ontrail');
-  tester.assert(live.w.slots['slot-journal-at'].style.display === 'none',
+  tester.assert(live.w.slots['slot-summary-at'].style.display === 'none',
     'live step: the recap slot stays hidden (required-slot rule is scoped to the finished step)');
   tester.assert(live.w.slots['slot-debrief-at'].style.display === 'none',
     'live step: the template-hidden Trip Summary ov-card stays hidden');
@@ -11858,7 +11858,7 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   fallback.sandbox.window.atApplyStepWidgetLayout(fallback.canvas, 'summary');
   tester.assert(directMounts.length === 1,
     'the finished step mounts the summary card itself when the profile did not (got ' + directMounts.length + ')');
-  tester.assert(fallback.slots['slot-journal-at'].innerHTML.indexOf('jf-trip-summary') !== -1,
+  tester.assert(fallback.slots['slot-summary-at'].innerHTML.indexOf('jf-trip-summary') !== -1,
     'the direct mount lands in the required slot');
 
   // …and it does NOT re-mount over a card that is already there (the seam is a
@@ -11867,7 +11867,7 @@ tester.group('Group 33-C3 — the finished trip shows the dedicated Trip Summary
   // way a real slot does — non-empty innerHTML means the card is in it.
   var secondPassMounts = 0;
   fallback.sandbox.window.mountJournalFull = function () { secondPassMounts++; };
-  fallback.slots['slot-journal-at'].querySelector = function (sel) {
+  fallback.slots['slot-summary-at'].querySelector = function (sel) {
     return sel === ':scope > .jf-card' && this.innerHTML ? { className: 'jf-card' } : null;
   };
   fallback.sandbox.window.atApplyStepWidgetLayout(fallback.canvas, 'summary');
@@ -18155,12 +18155,12 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
   tester.assert(dom.secEmpty.getAttribute('hidden') === null, 'display:none My Notes slot does not mask the secondary empty state');
 
   // Finished-trip Summary step: the full journal summary (jf-card, NO
-  // generic .widget chrome) is mounted directly into slot-journal-at via
+  // generic .widget chrome) is mounted directly into slot-summary-at via
   // mountJournalFull — it must count as visible content so the focus empty
   // state never shows underneath it (user report: ov-focus-empty appeared
   // while the journal summary was on screen).
   dom = makeEmptyStateCanvas();
-  const jfSlot = dom.makeSlot('slot-journal-at', false, false);
+  const jfSlot = dom.makeSlot('slot-summary-at', false, false);
   const jfCard = dom.makeEl('jf-summary', { style: {}, classList: ['jf-card', 'journal-full-widget', 'jf-trip-summary'] });
   jfSlot._children = [jfCard];
   dom.focusGrid._children = [jfSlot];
@@ -18171,7 +18171,7 @@ tester.group('Group 40-E — section empty states never sit alongside widgets', 
 
   // A hidden (display:none) jf-card does NOT mask the empty state.
   dom = makeEmptyStateCanvas();
-  const jfHiddenSlot = dom.makeSlot('slot-journal-at', false, false);
+  const jfHiddenSlot = dom.makeSlot('slot-summary-at', false, false);
   const jfHiddenCard = dom.makeEl('jf-hidden', { style: { display: 'none' }, classList: ['jf-card'] });
   jfHiddenSlot._children = [jfHiddenCard];
   dom.focusGrid._children = [jfHiddenSlot];

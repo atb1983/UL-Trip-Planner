@@ -23,7 +23,7 @@
     // ── Canonical storage key ──────────────────────────────────────
     var VIS_KEY = 'td_widget_visibility';
     var VIS_VERSION_KEY = 'td_widget_visibility_version';
-    var CURRENT_VERSION = 3;
+    var CURRENT_VERSION = 4;
 
     // The RETIRED plugin whose preference is carried over by the v2 → v3
     // migration below (see its comment for why it lands here and not on the
@@ -57,7 +57,7 @@
       'slot-insights-at', 'slot-score-at', 'slot-hydration-at', 'slot-trip-route-at',
       'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-achievements-at',
       'slot-water-radar-at', 'slot-debrief-at', 'slot-lunar-at', 'slot-celestial-at',
-      'slot-mission-tips-at', 'slot-trip-dialer-at', 'slot-journal-at', 'slot-notes-at',
+      'slot-mission-tips-at', 'slot-trip-dialer-at', 'slot-summary-at', 'slot-notes-at',
       'slot-briefing-notes-at',
     ];
 
@@ -88,6 +88,13 @@
      *            must never delete the safety panel (the defect the 2026-10
      *            plugin split was created to fix). The stale `plugin_tips` key
      *            is removed so it cannot read as plugin state.
+     *   v3 → v4: the finished trip's Trip Summary card left the journal plugin and
+     *            became a CORE system widget, so its slot was renamed
+     *            `slot-journal-at` → `slot-summary-at`. The persisted toggle is
+     *            the user's answer about the CARD, so it is carried onto the new
+     *            id before the canonical filter drops the old one — dropping it
+     *            instead would restore the default and silently re-show a card
+     *            the user hid.
      */
     function loadWidgetVisibility() {
       var state = {};
@@ -112,6 +119,15 @@
           src['slot-trip-dialer-at'] = src['slot-trip-prep-at'];
         }
         delete src['slot-trip-prep-at'];
+        // v3 → v4 remap: the Trip Summary card became core (it used to be the
+        // journal plugin's AT slot). Same rule as the Trip Dialer rename: the
+        // user's explicit toggle moves with the id rather than being lost to the
+        // canonical-ID filter below.
+        if ('slot-journal-at' in src && !('slot-summary-at' in src)) {
+          src['slot-summary-at'] = src['slot-journal-at'];
+          migrated = true;
+        }
+        delete src['slot-journal-at'];
         // v2 → v3: a retired-plugin preference becomes the widget's own
         // visibility. An explicit `slot-tips` entry (the user toggled the
         // card itself) always wins — that is a newer, more specific answer
@@ -170,7 +186,8 @@
       // on the next save().
       try {
         var rawAgain = localStorage.getItem(VIS_KEY);
-        if (migrated || (rawAgain && rawAgain.indexOf('slot-trip-prep-at') !== -1)) {
+        if (migrated || (rawAgain && (rawAgain.indexOf('slot-trip-prep-at') !== -1
+          || rawAgain.indexOf('slot-journal-at') !== -1))) {
           var clean = {};
           for (var m = 0; m < CANONICAL_IDS.length; m++) {
             var cid2 = CANONICAL_IDS[m];
