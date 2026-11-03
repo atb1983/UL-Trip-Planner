@@ -7746,6 +7746,17 @@ function _gpRunPackAll(names, opts) {
       // they take the same tier as the names rather than the note's.
       '.gpa-item-wt { flex:none; font-variant-numeric:tabular-nums; } ' +
       '.gpa-item-wt--none { color:var(--text-tertiary,#64748b); } ' +
+      // The row's glyph, in the same gutter the checked rows use for their emoji
+      // so a name never starts at a different edge depending on its icon.
+      '.gpa-item-ico { flex:none; width:1.25em; text-align:center; font-size:12.5px; line-height:1.4; } ' +
+      // ONE ROW, ONE PRESS. Sized as the card's other mini presses (26px) rather
+      // than the 44px global target: this is a dense helper list beside the
+      // category-wide press, and every row it sits on is still reachable through
+      // that one press \u2014 a 44px control here would double the list's height
+      // and push the category write off screen.
+      '.gpa-item-add { flex:none; align-self:center; width:26px; height:26px; min-width:26px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; border-radius:7px; border:1px solid rgba(6,182,212,0.35); background:rgba(6,182,212,0.12); color:#22d3ee; font-family:inherit; font-size:13px; font-weight:900; line-height:1; cursor:pointer; transition:background 0.14s ease, border-color 0.14s ease; } ' +
+      '.gpa-item-add:hover { background:rgba(6,182,212,0.24); border-color:#06b6d4; } ' +
+      '.gpa-item-add:focus-visible { outline:2px solid #22d3ee; outline-offset:2px; } ' +
       '.gpa-note--total { margin:10px 0 0; } ' +
       '.gpa-undo { display:flex; align-items:center; gap:9px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.06); } ' +
       '.gpa-undo-lbl { flex:1; min-width:0; font-size:10.5px; color:var(--text-tertiary,#94a3b8); } ' +

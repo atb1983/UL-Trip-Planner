@@ -36,7 +36,7 @@ import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply, _hasPackPreApply,
   _restorePackPreApply, _catOrder, _catKey, _catLabel, _isPluginEnabled,
   gearPackPlanRowNames, _readDraft,  _getPackedState, _gk, gearPackLighterSwaps,
-  _normGearName, _subCaption, LAYER_CLS_SUB } from '/js/widgets/GearPackCore.mjs';
+  _normGearName, _subCaption, LAYER_CLS_SUB, _thumb } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
 // through GearPackCore's `_gk` seam — the same bridge every weight read in this
@@ -275,6 +275,16 @@ function _groupStarters(rows) {
       rowSub = (rowLayerCls && LAYER_CLS_SUB[rowLayerCls]) ? LAYER_CLS_SUB[rowLayerCls] : '';
     }
     byKey[key].items.push({
+      // STABLE ID, minted here. The renderer sorts a COPY (rank is a reading
+      // order), and each row now has its own press — so the attribute carries
+      // an id this build minted rather than a position in whatever order the
+      // card happens to paint.
+      id: byKey[key].items.length,
+      // The row's glyph (user report: "emoji is missing"). `_thumb` is the same
+      // owner the pack rows and the detail popovers resolve a glyph through, so
+      // a starter row and the checklist row it becomes cannot disagree; a
+      // catalog gap row carries its own `_thumb`, which wins.
+      icon: row._thumb || row.icon || row.thumb || _thumb(row),
       name: row.name,
       sub: rowSub,
       wt: Number(row.wt) || 0,
@@ -832,7 +842,7 @@ function _starterWhyText(row) {
   return cut > 0 ? why.slice(cut + 3) : why;
 }
 
-function _starterItemsHtml(group) {
+function _starterItemsHtml(group, groupIdx) {
   // A COPY, ranked: the order rows are LISTED in is a render decision (the
   // engine's own order carries no claim the user can see), and the group's array
   // is also what the write consumes — so ranking in place would silently reorder
@@ -852,11 +862,26 @@ function _starterItemsHtml(group) {
     var it = items[i] || {};
     var name = String(it.name || '');
     var whyText = _starterWhyText(it);
+    // ONE ROW, ONE PRESS (user request: "allow me to add those elements
+    // individually too"). Same writer as the category press, scoped to this
+    // row, so a mixed category no longer forces a category-wide add. The index
+    // PAIR is the model's own (group + the item's stamped `id`) — never a
+    // position in this sorted copy, or the press would resolve a different row
+    // than the one under the reader's finger.
+    var addOne = _t('widget.gearPack.advice.addOne', 'Add {name}', { name: name });
+    var addOneAttr = _esc(addOne);
+    var addBtn = '<button type="button" class="gpa-item-add" data-gpa-starter-item="'
+      + groupIdx + ':' + (it.id == null ? i : it.id) + '"'
+      + ' title="' + addOneAttr + '" aria-label="' + addOneAttr + '">&#xFF0B;</button>';
     rows += '<li class="gpa-item">'
       // Rank is the reading order: the badge first (what the row is), then the
       // name with its reason underneath, then the weight as a gutter at the
       // right edge so the grams line up down the column.
+      // The glyph sits AFTER the tier badge and before the name: the badge is
+      // the row's first statement (the pinned reading order), and the picture
+      // belongs with the name it illustrates.
       + _starterMetaHtml(it)
+      + '<span class="gpa-item-ico" aria-hidden="true">' + _esc(String(it.icon || '\uD83C\uDF92')) + '</span>'
       + '<span class="gpa-item-main">'
         // `title` on a NAME is the one thing that makes the ellipsis readable. A
         // gear name is USER DATA — the closet holds whatever was typed, and the
@@ -868,6 +893,7 @@ function _starterItemsHtml(group) {
         + (whyText ? '<span class="gpa-item-why">' + _esc(whyText) + '</span>' : '')
       + '</span>'
       + _wtCellHtml(it.wt)
+      + addBtn
       + '</li>';
   }
   return '<ul class="gpa-items" id="' + _esc(_itemsId()) + '">' + rows + '</ul>';
@@ -978,7 +1004,7 @@ function _startersHtml(m, opts) {
     + '<div class="gpa-items-wrap" aria-live="polite">'
     + '<div class="gpa-items-cap"><span class="gpa-items-cat">' + _esc(sel.label) + '</span> '
     + '<span class="gpa-items-cap-t">' + _esc(cap) + '</span></div>'
-    + _starterItemsHtml(sel)
+    + _starterItemsHtml(sel, selIdx)
     + '<div class="gpa-acts"><button type="button" class="'
     + (opts.primary === false ? 'gpa-btn gpa-btn--ghost' : 'gpa-btn gpa-btn--primary')
     + '" data-gpa-starter-add="' + selIdx + '"'
@@ -1784,6 +1810,31 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       _starterSelKey = null;
       repaint();
     });
+  }
+  // …and ONE ROW at a time. Bound for every row the paint drew, so there is
+  // never a control here that writes a row the user cannot see.
+  var starterItems = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-starter-item]') : [];
+  for (var ri = 0; ri < starterItems.length; ri++) {
+    (function (btn) {
+      btn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var raw = String(btn.getAttribute('data-gpa-starter-item') || '');
+        var pair = raw.split(':');
+        var gi = parseInt(pair[0], 10);
+        var ii = parseInt(pair[1], 10);
+        var group = (gi >= 0 && model.starters[gi]) ? model.starters[gi] : null;
+        if (!group || !Array.isArray(group.items)) return;
+        var item = null;
+        for (var k = 0; k < group.items.length; k++) {
+          if (group.items[k] && group.items[k].id === ii) { item = group.items[k]; break; }
+        }
+        if (!item) return;
+        applyGearPackAdviceStarters({ key: group.key, cat: group.cat, label: group.label, items: [item] });
+        // The CATEGORY stays open: adding one row of a seven-row list is the
+        // start of that list, not the end of it.
+        repaint();
+      });
+    }(starterItems[ri]));
   }
   // The dark-window advice's one write: put a headlamp on the checklist, through
   // the pack's own mutation (the same one every other button here uses). The
