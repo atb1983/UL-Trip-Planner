@@ -15389,7 +15389,14 @@ function atReviewHazards() {
   function _acknowledgeAndStart() {
     finishReview();
     try {
-      if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
+      if (typeof window.globalDeployMission === 'function') {
+        // `gearAcknowledged` when THIS card already listed the unconfirmed pack:
+        // the reader pressed a button on a card that named it, so the deploy's
+        // own soft gear caution must not ask the same question a second time
+        // (user request: "if start anyway do not show the second dialog … we
+        // already shown that the gearpack is not confirmed inside the dialog").
+        window.globalDeployMission({ gearAcknowledged: _hasGearRow === true });
+      }
     } catch (_) { /* best-effort — the acknowledgement already landed */ }
   }
 
@@ -15693,8 +15700,12 @@ function atCelebrateTrip() {
   } catch (_) { /* decorative */ }
 }
 
-function globalDeployMission() {
+function globalDeployMission(opts) {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
+  // Optional handshake from a caller whose own card already stated the pack
+  // state (`{ gearAcknowledged: true }` — the hazards review, whose gear row
+  // names the unconfirmed pack). Every other caller keeps the soft caution.
+  var _gearAcknowledged = !!(opts && opts.gearAcknowledged === true);
   if (tdTripConfirmState.tripState !== 'pre-deploy') return;
   if (atHazardsNeedAcknowledgement(tdTripConfirmState)) { atReviewHazards(); return; }
   // Zero hazards auto-satisfy the Brief step — no confirm required to start.
@@ -15740,7 +15751,14 @@ function globalDeployMission() {
   // state explicit, and accepting marks the pack confirmed + starts
   // (confirm-or-ignore in one step). Declined → nothing changes.
   var _gearCaution = atGearPackCautionText();
-  if (_gearCaution && atShowConfirmDialog({
+  // One decision, one prompt: when the caller's card already listed the
+  // unconfirmed pack, record the acknowledgement (exactly the write this
+  // caution's own "Start anyway" performs) and start — never ask twice.
+  if (_gearCaution && _gearAcknowledged) {
+    tdTripConfirmState.packedComplete = true;
+    atSaveConfirmState();
+  }
+  if (_gearCaution && !_gearAcknowledged && atShowConfirmDialog({
     title: 'Start with an unconfirmed gear pack?',
     message: _gearCaution.detail + '. You can review and confirm the pack from the gear checklist.',
     items: [{ name: 'Gear pack not confirmed — ' + _gearCaution.text, emoji: '🎒' }],
