@@ -101,7 +101,7 @@ function _apTripKm(rec, fallback) {
     if (!prog) return '';
     return '<div class="stats-badge-progress">'
       + '<span class="stats-badge-progress-lbl">' + prog.cur + ' / ' + prog.target + ' ' + prog.unit + '</span>'
-      + '<span class="stats-badge-progress-track" aria-hidden="true"><span class="stats-badge-progress-fill" style="width:' + prog.pct + '%;"></span></span>'
+      + '<span class="stats-badge-progress-track" role="progressbar" aria-valuenow="' + prog.pct + '" aria-valuemin="0" aria-valuemax="100" aria-valuetext="' + prog.cur + ' / ' + prog.target + ' ' + prog.unit + '"><span class="stats-badge-progress-fill" style="width:' + prog.pct + '%;"></span></span>'
       + '</div>';
   }
 
@@ -410,10 +410,13 @@ function _apTripKm(rec, fallback) {
       +     '<div class="stats-sub">\u{1F3C6} ' + earnedCount + ' ' + _t('panel.stats.of', 'of') + ' ' + totalCount + ' ' + _t('panel.stats.badges', 'badges') + '</div>'
       +     '<hr class="stats-hero-divider" aria-hidden="true">'
       +     '<div class="stats-hero-pills">'
-      +       '<button type="button" class="stats-hero-stat stats-hs-green">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-cyan">\u{1F31F} <strong data-count-up="' + percent + '">' + percent + '%</strong> ' + _t('panel.stats.pillUnlocked', 'Unlocked') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-purple">\u{1F4CB} <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
-      +       (level ? '<button type="button" class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</button>' : '')
+      +       '<button type="button" class="stats-hero-stat stats-hs-green" data-ach-quick="earned" aria-pressed="false" title="' + _t('panel.stats.filterEarned', 'Show unlocked badges only') + '">\u{1F3C6} <strong data-count-up="' + earnedCount + '">' + earnedCount + '</strong> ' + _t('panel.stats.pillEarned', 'Earned') + '</button>'
+      // The Unlocked and Level pills only REPORT a number — they were buttons
+      // with no handler (audit): focusable, hoverable, inert. A span says the
+      // truth and cannot be tabbed to for nothing.
+      +       '<span class="stats-hero-stat stats-hs-cyan">\u{1F31F} <strong data-count-up="' + percent + '">' + percent + '%</strong> ' + _t('panel.stats.pillUnlocked', 'Unlocked') + '</span>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-ach-quick="cats" title="' + _t('panel.stats.jumpCats', 'Jump to the category filter') + '">\u{1F4CB} <strong>' + catMeta.list.length + '</strong> ' + _t('panel.stats.pillCats', 'Categories') + '</button>'
+      +       (level ? '<span class="stats-hero-stat stats-hs-amber">\u{1F3C5} <strong>' + _esc(level) + '</strong> ' + _t('panel.stats.pillLevel', 'Level') + '</span>' : '')
       +     '</div>'
       +     '<div class="stats-next-card">'
       +     (nearest && earnedCount < totalCount
@@ -443,16 +446,17 @@ function _apTripKm(rec, fallback) {
       + '<div class="stats-search-wrap panel-search-canonical">'
       +   '<span class="stats-search-icon" aria-hidden="true">\u{1F50D}</span>'
       +   '<input class="stats-search-input" type="text" id="achievements-search" placeholder="' + _t('panel.stats.searchAch', 'Search achievements\u2026') + '" aria-label="' + _t('panel.stats.searchAch', 'Search achievements') + '">'
+      +   '<button type="button" class="stats-search-clear" id="achievements-search-clear" hidden aria-label="' + _t('panel.stats.clearSearch', 'Clear search') + '">\u2715</button>'
       + '</div>'
       + '<button type="button" class="stats-view-chip" id="achievements-filter-unlocked-btn" title="' + _t('panel.stats.unlockedOnlyTitle', 'Show unlocked badges only') + '" aria-pressed="false">🏆 ' + _t('panel.stats.unlockedOnly', 'Unlocked Only') + '</button>'
       + '</div>';
 
     // ── Category Filter Chips ──
     html += '<div class="stats-cat-chips" id="achievements-cat-chips" role="group" aria-label="' + _t('panel.stats.catFilter', 'Badge category filter') + '">'
-      + '<button class="stats-cat-chip active" data-cat="all" type="button">\u{1F31F} ' + _t('panel.stats.all', 'All') + ' <span class="stats-cat-count">(' + catMeta.total + ')</span></button>';
+      + '<button class="stats-cat-chip active" data-cat="all" type="button" aria-pressed="true">\u{1F31F} ' + _t('panel.stats.all', 'All') + ' <span class="stats-cat-count">(' + catMeta.total + ')</span></button>';
     for (var ci = 0; ci < catMeta.list.length; ci++) {
       var cat = catMeta.list[ci];
-      html += '<button class="stats-cat-chip" data-cat="' + cat.id + '" type="button">' + cat.emoji + ' ' + cat.label + ' <span class="stats-cat-count">(' + cat.count + ')</span></button>';
+      html += '<button class="stats-cat-chip" data-cat="' + cat.id + '" type="button" aria-pressed="false">' + cat.emoji + ' ' + cat.label + ' <span class="stats-cat-count">(' + cat.count + ')</span></button>';
     }
     html += '</div>';
 
@@ -468,7 +472,12 @@ function _apTripKm(rec, fallback) {
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var statusText = bd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
       var catInfo = _catInfo(bd.cat);
-      var cardAria = (bd.name || bd.id) + ' \u2014 ' + (bd.earned ? _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked'));
+      // The card's visible progress bar is invisible to a screen reader unless
+      // the name says it: it heard "Century Club — Locked" over a card reading
+      // 25 / 100 km (audit).
+      var cardProg = bd.earned ? null : _badgeProgress(bd, stats);
+      var cardAria = (bd.name || bd.id) + ' \u2014 ' + (bd.earned ? _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked'))
+        + (cardProg ? ', ' + cardProg.cur + ' / ' + cardProg.target + ' ' + cardProg.unit : '');
       // A locked badge keeps its own emblem; the footer status already says
       // "Locked". Printing the same \u{1F512} on every locked card told the
       // user nothing about which badge they were looking at.
@@ -480,7 +489,7 @@ function _apTripKm(rec, fallback) {
         + '<div class="stats-badge-body">'
         +   '<div class="stats-badge-name">' + _esc(bd.name || bd.id) + '</div>'
         +   '<div class="stats-badge-desc">' + _esc(bd.desc || '') + '</div>'
-        +   (bd.earned ? '' : _badgeProgressHtml(_badgeProgress(bd, stats)))
+        +   (cardProg ? _badgeProgressHtml(cardProg) : '')
         + '</div>'
         + '<div class="stats-badge-footer">'
         +   '<div class="' + statusCls + '">' + statusText + '</div>'
@@ -505,8 +514,14 @@ function _apTripKm(rec, fallback) {
       var lbd = badges[li];
       var lstatusCls = lbd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var lstatusText = lbd.earned ? '\u2713 ' + _t('panel.stats.unlocked', 'Unlocked') : '\u{1F512} ' + _t('panel.stats.locked', 'Locked');
-      html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '" data-badge-name="' + _esc(lbd.name || lbd.id) + '" data-badge-desc="' + _esc(lbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(lbd.name || lbd.id) + '">'
-        + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + (lbd.earned ? lbd.emoji : '\u{1F512}') + '</div><div class="stats-trip-name">' + _esc(lbd.name || lbd.id) + '</div></div></td>'
+      // Grid parity for the LIST: a locked row keeps its own emblem (the status
+      // cell already says Locked) and states its progress in the name, because
+      // the list shows no progress bar at all.
+      var lProg = lbd.earned ? null : _badgeProgress(lbd, stats);
+      var lAria = (lbd.name || lbd.id) + ' \u2014 ' + (lbd.earned ? _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked'))
+        + (lProg ? ', ' + lProg.cur + ' / ' + lProg.target + ' ' + lProg.unit : '');
+      html += '<tr class="stats-badge-list-row trip-item-clickable" data-badge-idx="' + li + '" data-cat="' + (lbd.cat || 'milestone') + '" data-badge-name="' + _esc(lbd.name || lbd.id) + '" data-badge-desc="' + _esc(lbd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(lAria) + '">'
+        + '<td><div class="stats-row-flex"><div class="stats-trip-icon">' + (lbd.emoji || '\u{1F512}') + '</div><div class="stats-trip-name">' + _esc(lbd.name || lbd.id) + '</div></div></td>'
         + '<td><span class="stats-badge-cat-tag" style="position:static;">' + _esc(_catInfo(lbd.cat).label) + '</span></td>'
         + '<td><div class="stats-badge-desc" style="-webkit-line-clamp:1;">' + _esc(lbd.desc || '') + '</div></td>'
         + '<td><div class="' + lstatusCls + '">' + lstatusText + '</div></td>'
@@ -773,32 +788,83 @@ function _apTripKm(rec, fallback) {
     }
 
     var unlockFilterBtn = slotEl.querySelector('#achievements-filter-unlocked-btn');
-    if (unlockFilterBtn) {
-      _on(unlockFilterBtn, 'click', function () {
-        unlockedOnly = !unlockedOnly;
-        if (unlockedOnly) unlockFilterBtn.classList.add('active');
-        else unlockFilterBtn.classList.remove('active');
+    // ONE state writer: the filter pill and the hero's Earned pill are two
+    // doors to the same filter, so they are never allowed to disagree about
+    // whether it is on (audit: the Earned pill was a button with no handler).
+    var earnedQuick = slotEl.querySelector('[data-ach-quick="earned"]');
+    function setUnlockedOnly(next) {
+      unlockedOnly = next === true;
+      if (unlockFilterBtn) {
+        unlockFilterBtn.classList[unlockedOnly ? 'add' : 'remove']('active');
         unlockFilterBtn.setAttribute('aria-pressed', String(unlockedOnly));
-        filterBadges();
+      }
+      if (earnedQuick) earnedQuick.setAttribute('aria-pressed', String(unlockedOnly));
+      filterBadges();
+    }
+    if (unlockFilterBtn) {
+      _on(unlockFilterBtn, 'click', function () { setUnlockedOnly(!unlockedOnly); });
+    }
+    if (earnedQuick) {
+      _on(earnedQuick, 'click', function () { setUnlockedOnly(!unlockedOnly); });
+    }
+    // …and the Categories pill is a jump: it scrolls the chip row into view and
+    // puts focus on it, which is what "Categories" promises.
+    var catsQuick = slotEl.querySelector('[data-ach-quick="cats"]');
+    if (catsQuick) {
+      _on(catsQuick, 'click', function () {
+        var chipRow = slotEl.querySelector('#achievements-cat-chips');
+        if (!chipRow) return;
+        if (typeof chipRow.scrollIntoView === 'function') {
+          try { chipRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+        }
+        var firstChip = typeof chipRow.querySelector === 'function' ? chipRow.querySelector('.stats-cat-chip') : null;
+        if (firstChip && typeof firstChip.focus === 'function') { try { firstChip.focus(); } catch (_) {} }
       });
     }
 
     // Search input
     var searchInput = slotEl.querySelector('#achievements-search');
+    var searchClear = slotEl.querySelector('#achievements-search-clear');
+    function syncSearchClear() {
+      if (!searchClear) return;
+      if (searchInput && searchInput.value) searchClear.removeAttribute('hidden');
+      else searchClear.setAttribute('hidden', '');
+    }
     if (searchInput) {
       _on(searchInput, 'input', function () {
         currentQuery = searchInput.value.toLowerCase().trim();
+        syncSearchClear();
         filterBadges();
+      });
+    }
+    if (searchClear) {
+      // A search box you cannot empty with one press is a box people retype
+      // over: the ✕ appears only while there is a query, clears it and puts the
+      // caret back where it was.
+      _on(searchClear, 'click', function () {
+        if (searchInput) searchInput.value = '';
+        currentQuery = '';
+        syncSearchClear();
+        filterBadges();
+        if (searchInput && typeof searchInput.focus === 'function') { try { searchInput.focus(); } catch (_) {} }
       });
     }
 
     // Category chips
-    var catChips = slotEl.querySelectorAll('#achievements-cat-chips .stats-cat-chip');
+    // A class selector, not a descendant one: the chips only exist inside this
+    // panel's own row, and `#id .class` is the kind of compound query a mock or
+    // a light DOM helper can answer with an empty list — which used to leave
+    // the chips rendered but unwired.
+    var catChips = slotEl.querySelectorAll('.stats-cat-chip');
     for (var cc = 0; cc < catChips.length; cc++) {
       (function (chip) {
         _on(chip, 'click', function () {
-          catChips.forEach(function (c) { c.classList.remove('active'); });
+          catChips.forEach(function (c) {
+            c.classList.remove('active');
+            c.setAttribute('aria-pressed', 'false');
+          });
           chip.classList.add('active');
+          chip.setAttribute('aria-pressed', 'true');
           currentCat = chip.getAttribute('data-cat') || 'all';
           filterBadges();
         });

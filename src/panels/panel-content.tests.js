@@ -18583,6 +18583,67 @@ async function runTests() {
     t.assert(html.indexOf('Pathfinder') !== -1, 'level pill shows the real ladder rung');
   });
 
+  // ─── AchievementsPanel: the audit's UX fixes (2026-11) ─────────────
+  // Four states had no answer: a locked LIST row wore a padlock instead of its
+  // own emblem (the grid had already been fixed), a locked card's progress was
+  // invisible to a screen reader, the hero's Earned/Categories pills were
+  // buttons with no handler, category chips exposed selection only as a class,
+  // and the search box could not be emptied with one press.
+  await tester.group('AchievementsPanel: honest controls, announced progress, clearable search', (t) => {
+    const mockBadges = [
+      { id: 'first_trip', name: 'First Steps', emoji: '🥾', cat: 'milestone', desc: 'Log your first trip', earned: true, earnedAt: '2026-08-15T04:19:15.064Z' },
+      { id: 'hundred_km', name: 'Century Club', emoji: '💯', cat: 'distance', desc: '100 km total', earned: false, threshold: { type: 'km', target: 100 } }
+    ];
+    const win = loadPanel('AchievementsPanel.mjs', {
+      AchievementRepository: { getAll: () => mockBadges, getDefinitions: () => mockBadges },
+      UserStatsRepository: { get: () => ({ tripsCount: 4, totalDistance: 25, level: 'Pathfinder' }) }
+    });
+    const html = win.AchievementsPanel.getContent();
+    t.assert(/data-ach-quick="earned"[^>]*aria-pressed="false"/.test(html),
+      'the hero Earned pill is a real filter, and starts unpressed');
+    t.assert(/data-ach-quick="cats"/.test(html), 'the Categories pill is a jump control');
+    t.assert(/<span class="stats-hero-stat stats-hs-cyan">/.test(html)
+      && /<span class="stats-hero-stat stats-hs-amber">/.test(html),
+      'the pills that only report a number are not buttons');
+    t.assert(html.indexOf('Century Club — Locked, 25 / 100 km') !== -1,
+      'a locked card states its progress in its accessible name');
+    t.assert(/role="progressbar" aria-valuenow="25"/.test(html),
+      'and its bar is a progressbar, not decoration');
+    t.assert(html.indexOf('class="stats-trip-icon">💯') !== -1,
+      'a locked LIST row keeps the badge’s own emblem');
+    t.assert(/data-cat="all" type="button" aria-pressed="true"/.test(html),
+      'the selected category chip is announced as pressed');
+    t.assert(/id="achievements-search-clear"[^>]*hidden/.test(html),
+      'the clear button ships hidden until there is a query');
+
+    const slot = createMockElement('div');
+    win.AchievementsPanel.mount(slot, {});
+    const heroPills = Array.from(slot.querySelectorAll('.stats-hero-stat'));
+    const earnedPill = heroPills.find((p) => p.getAttribute('data-ach-quick') === 'earned');
+    const filterBtn = slot.querySelector('#achievements-filter-unlocked-btn');
+    t.assert(earnedPill && filterBtn, 'the Earned pill and the filter chip both mount');
+    if (earnedPill && filterBtn) {
+      earnedPill.dispatchEvent({ type: 'click' });
+      t.assert(earnedPill.getAttribute('aria-pressed') === 'true'
+        && filterBtn.classList.contains('active')
+        && filterBtn.getAttribute('aria-pressed') === 'true',
+        'pressing the pill turns the filter on — one state, two doors');
+      filterBtn.dispatchEvent({ type: 'click' });
+      t.assert(earnedPill.getAttribute('aria-pressed') === 'false'
+        && !filterBtn.classList.contains('active'),
+        'and the chip turns it back off through the same writer');
+    }
+    const chips = Array.from(slot.querySelectorAll('.stats-cat-chip'));
+    const distanceChip = chips.find((c) => c.getAttribute('data-cat') === 'distance');
+    t.assert(!!distanceChip && chips.length > 1, 'category chips mount');
+    if (distanceChip && chips.length > 1) {
+      distanceChip.dispatchEvent({ type: 'click' });
+      t.assert(distanceChip.getAttribute('aria-pressed') === 'true'
+        && chips[0].getAttribute('aria-pressed') === 'false',
+        'picking a category moves the pressed state with the selection');
+    }
+  });
+
   // ─── BriefingPanel: the Quick Risks card is REMOVED (user request
   // 2026-08) — the reusable Conditions Preview component carries its own
   // Quick Risks section, so the briefing no longer renders a duplicate

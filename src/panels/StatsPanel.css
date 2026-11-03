@@ -434,6 +434,64 @@
 /* ── Responsive ─────────────────────────────────────────────────── */
 @media (max-width: 1100px) { .stats-manager { grid-template-columns: 1fr; } }
 @media (max-width: 860px) { .stats-badge-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ══════════════════════════════════════════════════════════════════
+   Achievements — audit 2026-11
+   ══════════════════════════════════════════════════════════════════
+   Four corrections to the badge surface. Each one is a state that had no
+   visual answer, so the panel looked finished while the interaction was not. */
+
+/* 1. A locked card is DIMMED, not disabled — and the thing it exists to show
+   is the progress bar toward unlocking. At 0.65 that bar was the least legible
+   element on the surface, so the reading a locked badge is FOR was the hardest
+   to read. */
+.stats-badge-card.locked { opacity: 0.8; }
+
+/* 2. The Earned hero pill is a real filter now; the Unlocked and Level pills
+   only report numbers. A span must not pretend to be a button: it keeps the
+   tile's look, loses the hover lift, and reads as a value. */
+.stats-hero-pills span.stats-hero-stat { cursor: default; }
+.stats-hero-pills span.stats-hero-stat:hover {
+  background: rgba(255, 255, 255, 0.04);
+  transform: none;
+}
+.stats-hero-stat[data-ach-quick] { cursor: pointer; }
+
+/* 3. The search box's clear affordance: inside the search wrap, a real target,
+   and hidden (by the attribute the panel toggles) until there is a query. */
+.stats-search-wrap { position: relative; }
+.stats-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.stats-search-clear[hidden] { display: none; }
+.stats-search-clear:hover { background: rgba(255, 255, 255, 0.16); color: var(--text-primary, #f8fafc); }
+.stats-search-clear:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* 4. A category chip EXPOSES its selection (aria-pressed) instead of only
+   wearing a class, so the pill that is on is announced as on. The pressed
+   state and the active skin are one pair of rules, never two sources. */
+.stats-cat-chip[aria-pressed="true"] {
+  border-color: rgba(6, 182, 212, 0.45);
+  background: rgba(6, 182, 212, 0.10);
+  color: var(--accent, #06b6d4);
+}
 @media (max-width: 560px) {
   .stats-badge-grid { grid-template-columns: 1fr; }
   .stats-summary-strip { grid-template-columns: repeat(2, 1fr); }
