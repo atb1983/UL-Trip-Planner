@@ -2195,8 +2195,10 @@
     // item (water, food, electrolyte, meal) was consumed on a calendar day.
     // Bridged for the classic Hydration & Nutrition panel, which cannot import
     // an ESM module. One owner: src/stores/hnpConsumptionStore.mjs.
-    import * as HnpConsumptionStore from '/js/stores/hnpConsumptionStore.mjs';
-    window.hnpConsumptionStore = HnpConsumptionStore;
+    // Side-effect import: the module PUBLISHES ITSELF (`window.hnpConsumptionStore`)
+    // for classic includes. Assigning the namespace here as well gave the one
+    // global two writers, which audit:global-ownership reports as "no owner".
+    import '/js/stores/hnpConsumptionStore.mjs';
     import '/js/widgets/GearCategoryWidget.mjs';
     import '/js/widgets/GearCategoryFullWidget.mjs';
     import '/js/widgets/TrailTipsWidget.mjs';
