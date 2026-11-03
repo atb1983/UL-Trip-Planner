@@ -696,13 +696,16 @@ async function runTests() {
     t.assert(why().every((w) => w.indexOf(' · ') === -1 && w.indexOf('Weather Precaution') === -1),
       'the tier word is the BADGE now, not the first half of the sentence beside it (no duplication)');
     const rowMarkup = (dock.innerHTML.match(/<li class="gpa-item">[\s\S]*?<\/li>/) || [''])[0];
-    t.assert(rowMarkup.indexOf('gpa-item-tag') !== -1 &&
-      rowMarkup.indexOf('gpa-item-tag') < rowMarkup.indexOf('gpa-item-name'),
-      'the badge is the first cell on the row, before the name');
-
-    const tags = () => [].slice.call(dock.querySelectorAll('.gpa-item-tag')).map((e) => e.textContent);
-    t.assert(tags().length === 2 && tags()[0] === 'RECOMMENDED' && tags()[1] === 'RECOMMENDED',
-      'both rows carry the engine\u2019s own REQUIRED tier word (got ' + tags().join(',') + ')');
+    // The WORD is gone: the mark is the checklist's own \u2728 badge (user
+    // request: "the badge recommended could be just ... \u2728 ... and place it to
+    // the right of the item name as we do in the gear checklist items").
+    const recBadges = () => [].slice.call(dock.querySelectorAll('.gp-badge-rec'));
+    t.assert(rowMarkup.indexOf('gpa-item-name-line') !== -1 && rowMarkup.indexOf('gp-badge-rec') === -1,
+      'the name line holds the name alone for a REQUIRED row — requirement is not a recommendation');
+    t.assert(recBadges().length === 0,
+      'so no recommendation badge is printed on this category at all (got ' + recBadges().length + ')');
+    t.assert(dock.querySelectorAll('.gpa-item-tag').length === 0,
+      'and no RECOMMENDED word tag survives anywhere');
 
     const fc = dock.querySelectorAll('.gpa-item-fc');
     t.assert(fc.length === 1 && fc[0].textContent === 'Forecast',
@@ -712,8 +715,25 @@ async function runTests() {
     chipFor('Accessories').dispatch('click');
     t.assert(names().join('|') === 'Sun Cap',
       'the optional category opens on its own row (got ' + names().join('|') + ')');
-    t.assert(dock.querySelectorAll('.gpa-item-tag--opt').length === 0,
-      'no OPTIONAL badge beside RECOMMENDED — one tier word, one amber tint');
+    // The mark itself, on the one recommended row: the checklist's badge, AFTER
+    // the name, with the pair's own accessible name.
+    const accBadges = [].slice.call(dock.querySelectorAll('.gp-badge-rec'));
+    t.assert(accBadges.length === 1 &&
+      accBadges[0].textContent.trim() === '\u2728' &&
+      (accBadges[0].getAttribute('aria-label') || '').length > 0,
+      'the recommended row carries the \u2728 badge with an accessible name (got '
+        + accBadges.length + ')');
+    // The ORDER inside the line is a renderer fact, pinned at its source; the
+    // rendered position of the mark is measured in the browser
+    // (`.freebuff/gpa-starter-row.cjs`: name right 571, badge left 576).
+    // Searched FROM the name line, so the explanatory comment above it (which
+    // quotes the badge markup) cannot decide the order.
+    const lineAt = adviceSrc.indexOf('<span class="gpa-item-name-line">');
+    const markAt = lineAt === -1 ? -1 : adviceSrc.indexOf('<span class="gp-badge gp-badge-rec', lineAt);
+    t.assert(lineAt !== -1 && markAt > lineAt,
+      'the renderer prints the name line first and the mark after it, like the checklist rows');
+    t.assert(dock.querySelectorAll('.gpa-item-tag').length === 0,
+      'with no OPTIONAL or RECOMMENDED word beside it');
     t.assert(dock.querySelector('.gpa-item-why').textContent.indexOf('One warm layer') === 0,
       'and the optional row\u2019s own sentence stands alone, without its tier prefix');
     t.assert(dock.querySelectorAll('.gpa-item-fc').length === 0,
@@ -726,6 +746,32 @@ async function runTests() {
     const lastWhy = dock.querySelector('.gpa-item-why');
     t.assert(!!lastWhy && lastWhy.textContent.indexOf('Phone for this route') !== -1,
       '…and it still says why it is there');
+  });
+
+  await tester.group('a recommended row is listed LAST, even when it is also required', (t) => {
+    // User report: "shows recommended on top of the list instead of the bottom".
+    // The badge is the same mark for `must || rec`, but the rank read `must`
+    // first — so a row the engine both required and recommended sorted with the
+    // trip's own rows and floated to the top of the category.
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, EMPTY_PACK);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: [
+      { name: 'Recommended Pick', cat: 'Clothing', wt: 100, must: true, rec: true,
+        why: 'Recommended \u00b7 take this one' },
+      { name: 'Required Base', cat: 'Clothing', wt: 200, must: true, rec: false,
+        why: 'Required \u00b7 you need to wear this' },
+      { name: 'Plain Extra', cat: 'Clothing', wt: 50, must: false, rec: false,
+        why: 'Extras \u00b7 maybe' }
+    ] });
+    const names = () => [].slice.call(dock.querySelectorAll('.gpa-item-name')).map((e) => e.textContent);
+    t.assert(names().join('|') === 'Required Base|Plain Extra|Recommended Pick',
+      'required first, plain next, recommended LAST (got ' + names().join('|') + ')');
+    const badges = [].slice.call(dock.querySelectorAll('.gp-badge-rec'));
+    t.assert(badges.length === 1,
+      'only the RECOMMENDED row wears the mark (got ' + badges.length + ')');
+    t.assert(dock.querySelectorAll('.gpa-item')[2].querySelector('.gp-badge-rec') !== null,
+      'and that row is the LAST one — a required row keeps its place without the badge');
   });
 
   await tester.group('a MANUAL pack gets the starters, never an ultralight trade', (t) => {

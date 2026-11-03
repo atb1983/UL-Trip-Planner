@@ -7948,8 +7948,6 @@ function _gpRunPackAll(names, opts) {
       '.gpa-item-meta { flex:none; display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:4px; } ' +
       // The row's tier badge. ONE word and ONE tint (amber): the word is the
       // claim, the tint only ranks it.
-      '.gpa-item-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:0.04em; padding:1px 5px; border-radius:4px; border:1px solid; } ' +
-      '.gpa-item-tag--rec { color:#fcd34d; border-color:rgba(245,158,11,0.45); background:rgba(245,158,11,0.12); } ' +
       // The forecast mark. Copy, not chrome, so the word carries it — the tint is
       // only there to make the few forecast-added rows findable at a glance.
       '.gpa-item-fc { flex:none; font-size:9px; font-weight:800; letter-spacing:0.04em; padding:1px 5px; border-radius:4px; color:#fcd34d; border:1px solid rgba(245,158,11,0.40); background:rgba(245,158,11,0.10); } ' +
@@ -7957,6 +7955,10 @@ function _gpRunPackAll(names, opts) {
       // tertiary composites to 3.71:1 at this size — the same measurement that put
       // the grams on secondary above.
       '.gpa-item-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
+      // The name and its \u2728 badge are one line, so the mark trails the name
+      // the way the checklist rows print it instead of leading the row.
+      '.gpa-item-name-line { display:flex; align-items:center; gap:5px; min-width:0; } ' +
+      '.gpa-item-name-line .gp-badge { flex:none; } ' +
       '.gpa-item-why { min-width:0; font-size:10.5px; color:var(--text-secondary,#94a3b8); } ' +
       '.gpa-done { display:flex; flex-direction:column; gap:5px; } ' +
       // The meals step is a rule-separated aside: adjacent advice, not another
