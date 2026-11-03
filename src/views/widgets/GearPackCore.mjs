@@ -3603,7 +3603,41 @@ function _scanTripTemps(dayArr, draft) {
           });
         }
       }
-      var exclude = _packedKeySet(packed);
+      // ── THE ROWS THE LIST IS SHOWING, not only the ones already handled ────
+      // (user request: "do not wait for the user to pack for showing those swap
+      // suggestions. as soon as it is in the gear checklist we could make
+      // suggestions … so the user doesn't take in and off elements"). The
+      // published subject is the LIST's own output, so a row the render drew is
+      // advised while the user is still deciding — the only moment advice can
+      // change anything. `_planGearItems` alone was not enough: it is the
+      // engine's LAST RESULT and is empty on a fresh trip, which is how the card
+      // came to answer only after the first tick.
+      var drawnRows = [];
+      try { drawnRows = gearPackDrawnSubjectRows() || []; } catch (_) { drawnRows = []; }
+      for (var drI = 0; drI < drawnRows.length; drI++) {
+        var dr = drawnRows[drI];
+        if (!dr) continue;
+        var drName = dr._name || dr.name || dr.item || '';
+        if (!drName) continue;
+        // A PLAN row is an AMOUNT, not a gear choice: the meal planner owns its
+        // quantity and the row offers no Swap for the same reason, so adding one
+        // here would be advice the list itself refuses to take.
+        if (gearPackIsPlanRow(drName)) continue;
+        var drAlready = false;
+        for (var da = 0; da < rows.length; da++) {
+          var daName = rows[da] && (rows[da].name || rows[da]._name || rows[da].item) || '';
+          if (daName && _normGearName(daName) === _normGearName(drName)) { drAlready = true; break; }
+        }
+        if (!drAlready) rows.push(dr);
+      }
+      // PACKED and PRESENT are different questions, and a swap states both: a
+      // row the user ADDED but has not ticked is advice they can still act on,
+      // and the write below preserves the tick rather than packing for them.
+      var packedKeys = _packedKeySet(packed);
+      var exclude = {};
+      for (var pk in packedKeys) {
+        if (Object.prototype.hasOwnProperty.call(packedKeys, pk)) exclude[pk] = true;
+      }
       for (var x = 0; x < names.length; x++) exclude[names[x]] = true;
       for (var r = 0; r < rows.length; r++) {
         var row = rows[r];
@@ -3648,10 +3682,32 @@ function _scanTripTemps(dayArr, draft) {
         if (save < minSave) continue;
         out.push({
           name: name, wt: wt, to: alt.name, toWt: Number(alt.wt), savesG: save,
-          cat: row._displayCategory || row.category || '', layer: cls
+          cat: row._displayCategory || row.category || '', layer: cls,
+          // Is this row ON the checklist, and is it TICKED? The write keeps
+          // both, so a suggestion about a row the user has not packed cannot
+          // pack its replacement behind their back.
+          present: !!_packedKeyHas(present, name),
+          packed: !!_packedKeyHas(packedKeys, name)
         });
       }
     } catch (_) { return []; }
+    // ONE ANSWER PER TARGET. Two rows cannot both become the same item, so the
+    // pair that saves the most keeps the slot: listing both proposed a pair of
+    // swaps that could not both happen.
+    var byTarget = {};
+    var kept = [];
+    for (var ki = 0; ki < out.length; ki++) {
+      var cand = out[ki];
+      var tKey = _normGearName(cand.to);
+      if (!tKey) continue;
+      if (byTarget[tKey] === undefined) {
+        byTarget[tKey] = kept.length;
+        kept.push(cand);
+        continue;
+      }
+      if (cand.savesG > kept[byTarget[tKey]].savesG) kept[byTarget[tKey]] = cand;
+    }
+    out = kept;
     out.sort(function (a, b) { return b.savesG - a.savesG; });
     return out;
   }

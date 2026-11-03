@@ -4356,6 +4356,65 @@ async function runTests() {
       'the lighter item of the SAME role is still offered (got ' + JSON.stringify(swaps) + ')');
   });
 
+  // ADVICE BEFORE PACKING (user request: "do not wait for the user to pack for
+  // showing those swap suggestions. as soon as it is in the gear checklist we
+  // could make suggestions … so the user doesn't take in and off elements").
+  // The card used to answer from the plan's last result plus the CHECKED rows,
+  // so a fresh trip got nothing and the advice arrived after the decision.
+  await tester.group('gearPackLighterSwaps advises before anything is packed', function (t) {
+    const closet = JSON.stringify([
+      { name: 'UL Trail Runners', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 230 },
+      { name: 'Trail Runner Lite', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 100 },
+    ]);
+    // A row ON the checklist that the user has not ticked yet: the decision is
+    // still open, which is when a swap can still be acted on.
+    const unpacked = buildCore({
+      storage: {
+        td_gear_closet: closet,
+        td_gear_checklist: JSON.stringify({ 'UL Trail Runners': false }),
+      },
+    }).api.gearPackLighterSwaps();
+    const row = unpacked.filter(function (s) { return s.name === 'UL Trail Runners'; })[0];
+    t.assert(!!row && row.to === 'Trail Runner Lite',
+      'an UNPACKED checklist row still gets its lighter pick (got ' + JSON.stringify(unpacked) + ')');
+    t.assert(!!row && row.present === true && row.packed === false,
+      '…and the advice states on-list-but-not-ticked, so the write can preserve it');
+
+    // The same advice for a row the pack has only RECOMMENDED so far: an empty
+    // checklist and no cached engine plan — the state the card answered with
+    // nothing at all.
+    const drawn = buildCore({ storage: { td_gear_closet: closet } });
+    drawn.api._setRenderedSubjectRows([
+      { name: 'UL Trail Runners', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 230 },
+    ]);
+    const drawnSwaps = drawn.api.gearPackLighterSwaps();
+    t.assert(drawnSwaps.some(function (s) { return s.name === 'UL Trail Runners' && s.to === 'Trail Runner Lite'; }),
+      'a row the LIST drew is advised before it is ticked (got ' + JSON.stringify(drawnSwaps) + ')');
+    t.assert(drawnSwaps.every(function (s) { return s.present === false; }),
+      '…and it is reported as not on the checklist yet');
+
+    // ONE ANSWER PER TARGET: two rows cannot both become the same item.
+    const both = buildCore({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'UL Trail Runners', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 230 },
+          { name: 'Hefty Trail Runner', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 300 },
+          { name: 'Trail Runner Lite', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 100 },
+        ]),
+      },
+    });
+    both.api._setRenderedSubjectRows([
+      { name: 'UL Trail Runners', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 230 },
+      { name: 'Hefty Trail Runner', category: 'Footwear', subcategory: 'Footwear>Trail', weight: 300 },
+    ]);
+    const deduped = both.api.gearPackLighterSwaps();
+    const toLite = deduped.filter(function (s) { return s.to === 'Trail Runner Lite'; });
+    t.assert(toLite.length === 1,
+      'two rows never both propose the same replacement (got ' + JSON.stringify(deduped) + ')');
+    t.assert(toLite.length === 1 && toLite[0].name === 'Hefty Trail Runner',
+      'the pair that saves the most keeps the slot (got ' + JSON.stringify(toLite) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
