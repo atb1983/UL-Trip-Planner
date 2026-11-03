@@ -4437,8 +4437,90 @@ function _gpRunPackAll(names, opts) {
     // closet universe's missing recommendations (the manual list owns no
     // suggestions), so the auto row that says "still need" exists to be
     // packed as a ghost in the same click.
-    var strategyMissing = currentStrategy === 'manual'
-      ? _detectMissingMandatory(strategySource, wxCtx, draft) : missingItems;
+    //
+    // ── …but a manual pack's ADVICE is the TRIP'S list, not the closet's gaps ──
+    // `_detectMissingMandatory(strategySource, …)` answers "what does this
+    // closet LACK for these conditions?" — and a well-stocked closet answers it
+    // with NOTHING. So a manual checklist holding only the plan's water and food
+    // read as "nothing to suggest" while the trip's own recommended clothing sat
+    // one strategy switch away (user report: "it is not showing any
+    // recommendations when in the gear checklist I don't have anything but
+    // hydration and nutrition elements … it would be ideal that suggest some
+    // clothing and other items (probably based on the recommendations/
+    // ultralight)"). The advice is about the CHECKLIST, so it starts from the
+    // list the trip RECOMMENDS — the same one-pick-per-layer selection
+    // `selectStrategyItems` makes for Recommended mode, taken over the full
+    // closet — and then adds the catalog rows for layers the closet cannot
+    // answer at all.
+    //
+    // Nothing enters the manual LIST: `missingItems` above stays empty (manual
+    // draws the user's own rows only), and these rows are published as the
+    // card's STARTERS, which add on the user's press. Rows already on the
+    // checklist are still dropped by the `_adviceListedNames` guard below.
+    var _manualAdviceRows = [];
+    if (currentStrategy === 'manual') {
+      var _advIc = _gk();
+      var _advBand = _advIc && typeof _advIc.bandForTemp === 'function'
+        ? _advIc.bandForTemp(wxCtx && wxCtx.tempLow != null ? wxCtx.tempLow : (wxCtx ? wxCtx.tempHigh : null))
+        : null;
+      var _advCands = [];
+      for (var _aci = 0; _aci < strategySource.length; _aci++) {
+        var _acIt = strategySource[_aci];
+        if (!_acIt) continue;
+        _advCands.push({
+          name: _acIt._name || _acIt.name || _acIt.item,
+          category: _catOfItem(_acIt),
+          layer: _layer(_acIt).cls,
+          weight: _acIt.wt != null ? _acIt.wt : _acIt.weight,
+          bestForTemp: _acIt.bestForTemp,
+          bestForActivity: _acIt.bestForActivity
+        });
+      }
+      var _advPicks = [];
+      try {
+        if (_advIc && typeof _advIc.selectStrategyItems === 'function' && _advBand && _advCands.length) {
+          _advPicks = _advIc.selectStrategyItems({
+            mode: 'recommended',
+            tempKey: _advBand,
+            actKey: _tripActivityKey(),
+            shape: _tripShape(draft),
+            closetItems: _advCands
+          }) || [];
+        }
+      } catch (_) { _advPicks = []; }
+      // The PICK is the engine's; the ROW is the closet's — the card needs the
+      // item's own filing, weight and tier, which the projection maps away.
+      var _advByName = {};
+      for (var _abi = 0; _abi < strategySource.length; _abi++) {
+        var _abIt = strategySource[_abi];
+        if (!_abIt) continue;
+        var _abKey = _normGearName(_abIt._name || _abIt.name || _abIt.item);
+        if (_abKey && !_advByName[_abKey]) _advByName[_abKey] = _abIt;
+      }
+      var _advSeen = {};
+      for (var _api = 0; _api < _advPicks.length; _api++) {
+        var _apPick = _advPicks[_api] || {};
+        var _apNm = _apPick._name || _apPick.name || _apPick.item || '';
+        var _apKey = _normGearName(_apNm);
+        if (!_apKey || _advSeen[_apKey]) continue;
+        _advSeen[_apKey] = true;
+        var _apRow = _advByName[_apKey] || _apPick;
+        if (!_apRow._name) _apRow._name = _apRow.name || _apRow.item || _apNm;
+        if (!_apRow._badge) { try { _apRow._badge = _tagItem(_apRow, wxCtx); } catch (_) {} }
+        _manualAdviceRows.push(_apRow);
+      }
+      var _advGaps = [];
+      try { _advGaps = _detectMissingMandatory(strategySource, wxCtx, draft) || []; } catch (_) { _advGaps = []; }
+      for (var _agi = 0; _agi < _advGaps.length; _agi++) {
+        var _agRow = _advGaps[_agi];
+        if (!_agRow) continue;
+        var _agKey = _normGearName(_agRow._name || _agRow.name || _agRow.item);
+        if (!_agKey || _advSeen[_agKey]) continue;
+        _advSeen[_agKey] = true;
+        _manualAdviceRows.push(_agRow);
+      }
+    }
+    var strategyMissing = currentStrategy === 'manual' ? _manualAdviceRows : missingItems;
     // ── The advice card's starters ARE `strategyMissing` ──────────────────
     // An empty pack is the one state where the user needs to be told where to
     // start, and the engine's answer is already computed here: in MANUAL the
