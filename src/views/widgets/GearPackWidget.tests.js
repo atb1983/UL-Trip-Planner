@@ -19570,6 +19570,37 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'through ONE helper that only touches the modal owning this slot');
   });
 
+  await tester.group('switching to Recommendations does not badge a row the reader added', (t) => {
+    // User report: "I added this manually, and it is not recommended, which is
+    // what I expect. but if I switch to Recommendations mode it adds that
+    // recommendation badge somehow". The band x activity matcher admits an item
+    // with no temperature rating into EVERY band, so the hand-added Down Jacket
+    // ('Any temp') looked like the engine's pick once the mode changed.
+    const recOn = (html, name) => new RegExp('<span class="gp-name-txt">' + name
+      + '<\\/span> <span class="gp-badge gp-badge-rec[ "]', 'i').test(html);
+    const unrated = buildSandbox({
+      gear: [
+        { name: 'Down Jacket', category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Static', weight: 450, bestForTemp: 'any', bestForActivity: 'any' },
+        { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing \uD83E\uDDE5>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Down Jacket': false, 'T-Shirt': false }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), unrated.sandbox);
+    const slot = buildMockSlot();
+    unrated.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-item="Down Jacket"') !== -1,
+      'the row the reader added is still listed');
+    t.assert(!recOn(html, 'Down Jacket'),
+      'but Recommendations mode does not badge an item with NO temperature rating');
+    t.assert(recOn(html, 'T-Shirt'),
+      'while an item actually rated for this trip still carries the mark');
+  });
+
   return tester.report();
 }
 
