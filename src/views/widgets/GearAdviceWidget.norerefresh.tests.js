@@ -1041,6 +1041,54 @@ async function runTests() {
       + JSON.stringify(added && added.subcategory) + ')');
   });
 
+  await tester.group('a starter row shows its glyph, and adds on its own', (t) => {
+    // User report: "emoji is missing and allow me to add those elements
+    // individually too". The list rendered a bare name and grams, and its only
+    // write was the whole category.
+    const storage = { td_gear_checklist: '{}' };
+    const dom = createDom();
+    const { sb } = buildSandbox(dom, { storage });
+    const record = {};
+    sb.window.ApiResults = {
+      ensureObject: () => record,
+      update: (fn) => { fn(record); return record; },
+      peek: () => record,
+      set: () => record,
+    };
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, {
+      starters: [
+        { name: 'Merino Wool Hiking Socks', cat: 'Clothing', subcategory: 'Clothing>Socks', wt: 60 },
+        { name: 'Trail Running Shoes', cat: 'Clothing', subcategory: 'Clothing>Shoes', wt: 520 },
+      ],
+    });
+    const html = String(dock.innerHTML);
+    const ico = /<span class="gpa-item-ico"[^>]*>([^<]+)<\/span>/.exec(html);
+    t.assert(!!ico && String(ico[1]).trim() !== '',
+      'every starter row states its glyph (got ' + (ico ? JSON.stringify(ico[1]) : 'no icon span') + ')');
+
+    const btns = dock.querySelectorAll('[data-gpa-starter-item]');
+    t.assert(btns.length === 2, 'one press per listed row (got ' + btns.length + ')');
+    t.assert(/data-gpa-starter-item="0:1"/.test(html),
+      'and each press names the model row it writes, not a paint position (got '
+        + (html.match(/data-gpa-starter-item="[^"]*"/g) || []).join(',') + ')');
+
+    // Press the SECOND row only: one row lands, not the category.
+    let target = null;
+    for (let i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute('data-gpa-starter-item') === '0:1') target = btns[i];
+    }
+    t.assert(!!target, 'the row press is in the painted list');
+    if (target) target.dispatch('click');
+    const names = (record.totalList || []).map((r) => r.name || r.item);
+    t.assert(names.length === 1 && names[0] === 'Trail Running Shoes',
+      'only the pressed row is added (got ' + JSON.stringify(names) + ')');
+
+    // The category stays OPEN so the rest of the list can follow one by one.
+    t.assert(String(dock.innerHTML).indexOf('data-gpa-starter-item') !== -1,
+      'and the list stays for the rows still to add');
+  });
+
   return tester.report();
 }
 

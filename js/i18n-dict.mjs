@@ -2443,6 +2443,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.addCategory': 'Add {n} {cat} for this trip',
     'widget.gearPack.advice.addTheseOne': 'Add this {n} item',
     'widget.gearPack.advice.addThese': 'Add these {n} items',
+    'widget.gearPack.advice.addOne': 'Add {name}',
     // A total is never printed without saying how much of it is a FLOOR. On the
     // reported trip one category had no weights at all and four did, so a bare
     // "1.21 kg" would have read as the cost of the whole block while covering
@@ -11093,6 +11094,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.addCategory': 'Añadir {n} de {cat} para este viaje',
     'widget.gearPack.advice.addTheseOne': 'Añadir este {n} artículo',
     'widget.gearPack.advice.addThese': 'Añadir estos {n} artículos',
+    'widget.gearPack.advice.addOne': 'Añadir {name}',
     'widget.gearPack.advice.startTotalOne': '{n} artículo · {wt} conocidos',
     'widget.gearPack.advice.startTotal': '{n} artículos · {wt} conocidos',
     'widget.gearPack.advice.startTotalPartialOne': '{n} artículo · {wt} conocidos · {u} sin peso',

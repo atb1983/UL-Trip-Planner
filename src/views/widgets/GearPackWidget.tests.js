@@ -2870,8 +2870,11 @@ async function runTests() {
       'an untiered row still explains itself rather than falling silent');
     t.assert((explained.match(/class="gpa-item-meta"/g) || []).length === 2,
       'only a row with something to say gets a meta cell (the untiered row invents no badge)');
-    t.assert(/class="gpa-item"><span class="gpa-item-meta"><span class="gpa-item-tag[^>]*>RECOMMENDED<\/span><\/span><span class="gpa-item-main">/.test(explained),
-      'the badge is FIRST on the row, then the name and its reason');
+    // The reading order gained one element: the row's GLYPH, which the user
+    // asked for ("emoji is missing"). The badge still leads the row, then the
+    // picture, then the name and its reason under it.
+    t.assert(/class="gpa-item"><span class="gpa-item-meta"><span class="gpa-item-tag[^>]*>RECOMMENDED<\/span><\/span><span class="gpa-item-ico"[^>]*>[^<]+<\/span><span class="gpa-item-main">/.test(explained),
+      'the badge is FIRST on the row, then its glyph, then the name and its reason');
     // A reason is engine copy, but it can quote a gear NAME — so it leaves through
     // the same escaping boundary as everything else on this card.
     const nastyWhy = render(Object.assign({}, starterModel, { starters: [
