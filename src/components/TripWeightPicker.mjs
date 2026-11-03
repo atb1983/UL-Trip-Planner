@@ -395,8 +395,24 @@
         on(valEl, 'focus', function () {
           try { if (typeof valEl.select === 'function') valEl.select(); } catch (_) {}
         });
+        // A WEIGHT FIELD HOLDS A NUMBER. `parseTyped` already ignored stray
+        // characters on commit, so typing "12k g" left the keystrokes on screen
+        // and only snapped back on blur — the field said one thing while the
+        // pack had another (user request: "don't allow to type non numbers").
+        // The value is cleaned as it is typed: digits and at most one decimal
+        // separator, which is also what a paste lands on.
+        var sanitizeTyped = function () {
+          var raw = String(valEl.value == null ? '' : valEl.value);
+          var cleaned = raw.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+          var dot = cleaned.indexOf('.');
+          if (dot !== -1) {
+            cleaned = cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, '');
+          }
+          if (cleaned !== raw) valEl.value = cleaned;
+          return cleaned;
+        };
         on(valEl, 'input', function () {
-          var typed = parseTyped(valEl.value);
+          var typed = parseTyped(sanitizeTyped());
           if (isNaN(typed)) return;
           setInternal(_toInternal(typed, unit, unitSystem));
         });

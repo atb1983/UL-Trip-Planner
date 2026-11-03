@@ -1256,6 +1256,15 @@ font-size: 11px;
 .twt-display {
   text-align: center;
   min-width: 0;
+  /* ONE LINE: the readout and its unit share a baseline. The input is
+     `display:block; width:100%`, so the unit used to wrap onto a SECOND line —
+     the box grew by a line while the − / + buttons stayed 40px, and they were
+     centred against that taller box instead of the number (user report: "the −
+     and + buttons are not vertically centered"). */
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
 }
 
 .twt-value {
@@ -1275,8 +1284,12 @@ font-size: 11px;
    form-control margin reset lives in _preamble.css (AGENTS.md §5.1). */
 .twt-value-input {
   display: block;
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
+  /* The unit is a SIBLING in the flex row above, so the input's own line box
+     has to stay exactly as tall as its text. */
+  line-height: 1.1;
   padding: 0;
   box-sizing: border-box;
   border: 0;
@@ -1301,7 +1314,9 @@ font-size: 11px;
   font-size: 13px;
   color: var(--td-text-tertiary, #64748b);
   font-weight: 700;
-  margin-left: 4px;
+  /* The gap on `.twt-display` spaces the unit now; a margin here would double it
+     and nudge the readout off the row's centre. */
+  margin-left: 0;
 }
 
 .twt-slider {
