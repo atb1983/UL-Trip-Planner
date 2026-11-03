@@ -344,6 +344,11 @@ function assert(condition, message) {
   assert(water.subcategory === 'Cook & Hydration>Hydration', 'water row files under Cook & Hydration>Hydration');
   const tabs = rows[1];
   assert(tabs.name === 'Electrolyte Tabs x6' && tabs.weight === 30, 'electrolytes row = tabs * 5 g');
+  // ONE tab is the row, not a quantity: "Electrolyte Tabs x1" read as a count
+  // the user had to decode (user request: rename it to plain "Electrolyte tabs").
+  const oneTab = sandbox.deriveHydrationRows({ totalWater: 1, electrolytes: 1 });
+  assert(oneTab[1].name === 'Electrolyte Tabs' && oneTab[1].weight === 5,
+    'a single tab is named without a quantity suffix (got "' + oneTab[1].name + '")');
   assert(tabs.subcategory === 'Cook & Hydration>Hydration', 'electrolytes file with the water row (same derived family)');
   assert(sandbox.deriveHydrationRows(null).length === 0, 'null result yields no rows');
   assert(sandbox.deriveHydrationRows({ totalWater: 0, foodKg: 0, electrolytes: 0 }).length === 0,

@@ -451,7 +451,8 @@ trail shoes, because `rain` forces the shell through the *ladder* (advisory rain
 already does) and nothing reached the other two roles. They now carry the same
 pair of flags as the shell: `replaceOnSevere` on the ordinary rows of the foot
 sports (`Insulated Pants`, `Softshell Pants`, `Trail Pants / Shorts`, the two
-running pairs, `Trail Running Shoes`, `Light Running Shoes`, `Trail Sandals`),
+running pairs, `Insulated Boots` below zero, `Trail Running Shoes` from 0–2 °C up,
+`Light Running Shoes`, `Trail Sandals`),
 and `severeOnly` storm rows to replace them — `Storm Pants` / `Storm Boots`, with
 lighter `UL Storm Pants` / `UL Storm Boots` for Ultralight. Three properties of
 that pair are decisions, not accidents:

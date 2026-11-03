@@ -779,8 +779,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // The weight axis lives where a packer looks for it: a sort option.
     await page.locator('.hnp-plan-sort').selectOption('lightest');
     await expect(page.locator('.hnp-plan-sort')).toHaveValue('lightest');
-    // "Add best" stays the planner's recommendation, not the alphabetical first.
-    await expect(page.locator('.hnp-slot-add').first()).toBeVisible();
+    // The one-tap "Add best" control is gone from the slot head (user request).
+    await expect(page.locator('.hnp-slot-add')).toHaveCount(0);
 
     // On a phone the three controls WRAP; the query never becomes a sliver.
     // The glyph lives inside the field's own box, so it costs the input a few
@@ -1445,9 +1445,9 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       return el ? el.getBoundingClientRect().height : null;
     }, sel);
 
-    const add = await heightOf('.hnp-slot-add');
-    expect(add, 'the plan row offers its ＋ Add servings control').not.toBeNull();
-    expect(add, 'the add control takes the thumb floor').toBeGreaterThanOrEqual(43.5);
+    const sort = await heightOf('.hnp-plan-sort');
+    expect(sort, 'the plan row offers its sort control').not.toBeNull();
+    expect(sort, 'the sort control takes the thumb floor').toBeGreaterThanOrEqual(43.5);
 
     await tp.locator('#hnp-tabbtn-shop').click();
     await tp.waitForSelector('#hnp-tab-shop .hnp-card--shop');

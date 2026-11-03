@@ -3020,7 +3020,15 @@ var SUGGEST = {
     // shoes — ALWAYS required: boots/trail runners for the cold/mild bands,
     // sandals for the hot bands. Cycling needs stiff-soled shoes, NOT sandals
     // (user report) — the cycling rows get their own pick at every band.
-    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
+    //
+    // SUB-ZERO HAS ITS OWN BOOT. `Trail Running Shoes` used to carry `lt0` too,
+    // i.e. the same 520 g mesh shoe was the answer at −10 °C as at 12 °C — the
+    // same "one garment, whole range" claim the UL grading removed from the
+    // shells (user request: insulated boots for sub-zero days). A membrane and
+    // a warmer lining are the garment below zero, not a preference, so the
+    // ordinary shoe starts at 0–2 °C and this row answers the freezing band.
+    { name: 'Insulated Boots',      icon: '🥾', layer: 'shoes',  wt: '700 g', temp: ['lt0'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
+    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
     // Running's own hot-band shoes. Taking `running` off the sandals row (the
     // user's report: no trail sandal for a run) removed running's ONLY answer at
     // 15–18 °C and >18 °C, and `shoes` is required at every band — so a 30 °C run
@@ -3155,7 +3163,10 @@ var SUGGEST = {
     // ("one lightest pick per layer, band-agnostic") — a 230 g trail runner is
     // the right shoe in the heat too, so the band list is not a second, invisible
     // gate on top of the weight rule.
-    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true, strategies: ['ultralight'] },
+    // …and it stops at the freezing band. A 230 g mesh runner is not a sub-zero
+    // boot, so `lt0` belongs to `Insulated Boots` in EVERY mode: Ultralight
+    // falls back to the warm row rather than trading warmth for grams.
+    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true, strategies: ['ultralight'] },
     // `preferWind` (not `weather`) on the CYCLING windbreaker on purpose: it is
     // a long-standing catalog pick that must stay visible in an ordinary
     // weather-blind lookup — scoping it to wind deleted it from the
@@ -3290,6 +3301,9 @@ var SUGGEST = {
   'Sleep': [
     { name: 'Xtherm Pad',      icon: '🛌', layer: 'pad', wt: '420 g', temp: ['lt0', 'range0_2'], act: ['any'], recommended: true },
     { name: 'Light Sleeping Pad', icon: '🛌', layer: 'pad', wt: '300 g', temp: ['range2_5', 'range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['any'], recommended: true },
+    // The pad half of the UL pair: lighter than the Xtherm (its only band
+    // competitor), never offered where the warm pad is the answer.
+    { name: 'UL Sleeping Pad', icon: '🛌', layer: 'pad', wt: '340 g', temp: ['range0_2', 'range2_5'], act: ['any'], recommended: true, strategies: ['ultralight'] },
     // THE SLEEPING ENVELOPE IS THREE ROWS, NOT TWO, AND THE RATIO MATTERS:
     // user report: "it is very expensive having a 560g down that covers under 0
     // temperatures … down sleeping bag for <5°C, a down quilt for up to 15 °C,
@@ -3306,6 +3320,12 @@ var SUGGEST = {
     // (ranked / lightest) — so the catalog is honest about cost without moving
     // the recommendation.
     { name: 'Synthetic Sleeping Bag', icon: '😴', layer: 'bag', wt: '1500 g', temp: ['lt0', 'range0_2', 'range2_5'], act: ['any'] },
+    // THE UL SLEEP PAIR (user request: "a dedicated UL sleep pair"). Below 5 °C
+    // the mode had nothing lighter to trade with, so it paid the ordinary
+    // bag's 1200 g; graded like every other UL row — lighter AND less warm, so
+    // it starts where the cold end the ordinary bag owns ends. The sub-zero
+    // night keeps the 1200 g bag; 0–5 °C gets the 820 g bag with the 340 g pad.
+    { name: 'UL Sleeping Bag', icon: '😴', layer: 'bag', wt: '820 g', temp: ['range0_2', 'range2_5'], act: ['any'], recommended: true, strategies: ['ultralight'] },
     { name: 'Down Quilt',      icon: '😴', layer: 'bag', wt: '560 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'], recommended: true },
     { name: 'Synthetic Quilt', icon: '😴', layer: 'bag', wt: '900 g', temp: ['range5_8', 'range8_12', 'range12_15'], act: ['any'] },
     { name: 'Summer Quilt',    icon: '😴', layer: 'bag', wt: '380 g', temp: ['range15_18', 'gt18'], act: ['any'], recommended: true },

@@ -1553,7 +1553,11 @@ function deriveHydrationRows(result, t) {
   // this row is already the people's share and must not be split.
   if ((result.electrolytes || 0) > 0) {
     rows.push({
-      name: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs') + ' x' + result.electrolytes,
+      // ONE tab is the row, not a quantity: "Electrolyte Tabs x1" read as a
+      // count the user had to decode (user request: rename it to plain
+      // "Electrolyte tabs"). The suffix appears only when it says something.
+      name: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs')
+        + (Math.round(Number(result.electrolytes)) > 1 ? ' x' + result.electrolytes : ''),
       item: t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
       weight: Math.round(result.electrolytes * 5),
       category: 'Cook & Hydration',

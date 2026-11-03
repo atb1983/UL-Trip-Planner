@@ -333,13 +333,12 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
   t.assert(html.indexOf('hnp-slot-name">Breakfast') !== -1 && html.indexOf('hnp-slot-name">Dinner') !== -1,
     'the three slots render');
   t.assert(html.indexOf('data-hnp-add="oat"') !== -1, 'an idea carries its add-to-trip action');
-  // The slot's one-tap answer says what the TAP does. "＋ Add 2 servings" read
-  // as a servings stepper (user request); the count now lives in the
-  // aria-label/title, which is where a screen reader and a tooltip look.
-  const addBest = /<button type="button" class="hnp-slot-add"[^>]*aria-label="Add the best option, ([^"]+)"[^>]*>＋ Add best<\/button>/.exec(html);
-  t.assert(addBest !== null,
-    'the slot offers "Add best", naming the meal and the servings in its label (got '
-      + (html.match(/class="hnp-slot-add"[^>]*>[^<]*/) || ['none'])[0] + ')');
+  // The slot head's one-tap "Add best" and its kcal lane are gone (user
+  // request: remove the progressbar and the ＋ Add best button).
+  t.assert(html.indexOf('hnp-slot-add') === -1 && html.indexOf('Add best') === -1,
+    'the slot head no longer offers a one-tap "Add best"');
+  t.assert(html.indexOf('hnp-slot-track') === -1,
+    'and carries no kcal progressbar');
   t.assert(html.indexOf('class="hnp-card-title">Shopping list<') !== -1,
     'and the shopping list card is there');
   t.assert(html.indexOf('A guide built on this trip') !== -1,
@@ -705,8 +704,8 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
   // The no-trip state is NOT read-only: its picks belong to the draft's
   // "no trip yet" key, so the same ＋ / ＋N controls render and the same list
   // can be built, measured and shopped.
-  t.assert(html.indexOf('data-hnp-add="') !== -1 && html.indexOf('data-hnp-add-many') !== -1,
-    'the scenario plan offers the same add controls as a planned trip');
+  t.assert(html.indexOf('data-hnp-add="') !== -1 && html.indexOf('data-hnp-add-many') === -1,
+    'the scenario plan offers the same add controls as a planned trip, minus the removed bulk-add');
   t.assert(html.indexOf('data-hnp-meal-row') !== -1, 'and the same meal rows');
   t.assert(html.indexOf('Meals for this scenario') !== -1, 'the derived plan is labelled as a scenario');
   // The preview is a real plan list, so it keeps the plan's toolbar: a 15-row
@@ -1398,8 +1397,8 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   // "Recommended" badge share the tone, while the row border stays neutral so
   // the selection tints are the only row-level colour (user request: "remove
   // the row's border amber").
-  t.assert(/background:rgba\(245,158,11/.test(rule('hnp-slot-add')),
-    'the one-tap add wears the advice amber');
+  t.assert(css.indexOf('.hnp-slot-add') === -1,
+    'the one-tap add — and its amber — is gone from the stylesheet');
   // The advice marker is the SHARED wand, not a second badge: the row's origin
   // rides inside the name (user request: "swap the Recommended badge for ✨").
   t.assert(/\.hnp-idea-name \.hnp-row-wand\{[^}]*margin-left:4px/.test(css),
@@ -2255,10 +2254,8 @@ tester.group('plan toolbar: search and sort narrow the OFFERED meals', (t) => {
     'the tag-filter chips are gone: the toolbar offers search and sort only');
   t.assert(/data-hnp-groupby="slot"[^>]*aria-pressed="true"/.test(html),
     'meal time is the default arrangement, and the control is visible');
-  t.assert(/data-hnp-add-many="oat" data-hnp-count="1"/.test(html),
-    'the slot head offers the best pick at the planner\u2019s servings');
-  t.assert(/data-hnp-add-many="bar" data-hnp-count="2"/.test(html),
-    'a two-serving pick is added as two servings');
+  t.assert(html.indexOf('data-hnp-add-many') === -1 && html.indexOf('hnp-slot-add') === -1,
+    'the slot head no longer offers a one-tap "Add best" (user request)');
 
   const slot = mkFilterSlot();
   api.mount(slot);
@@ -2508,7 +2505,7 @@ tester.group('the simulator\u2019s plan is addable; the day header counts servin
     'an empty day says nothing rather than "0 servings"');
 });
 
-tester.group('bulk picks: add-best and Fill day write through the store', (t) => {
+tester.group('bulk picks: Fill day writes through the store', (t) => {
   const writes = [];
   const library = mkMealLibrary({
     getDayPlan() { return {}; },
@@ -2521,12 +2518,6 @@ tester.group('bulk picks: add-best and Fill day write through the store', (t) =>
   });
   const slot = mkSlot();
   api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-many]'
-    ? { getAttribute: (k) => ({ 'data-hnp-add-many': 'bar', 'data-hnp-count': '2' }[k]) } : null) } });
-  t.assert(writes.some((w) => w[0] === 'count' && w[2] === 'bar' && w[3] === 2),
-    'add-best adds the servings the planner computed');
-
-  writes.length = 0;
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fill-day]'
     ? { getAttribute: () => '1' } : null) } });
   const fills = writes.filter((w) => w[0] === 'day');
@@ -7384,26 +7375,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
     const html = api.getContent();
     t.assert(html.includes('hnp-slot-ico'), 'a meal time opens with its own glyph');
-    t.assert(html.includes('970 of 700 kcal picked for Breakfast'),
-      'and states how much of its target the picks cover (one 450 + one 520 kcal serving of 700)');
-    t.assert(html.includes('class="hnp-slot-track is-full" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-label="970 of 700 kcal picked for Breakfast"'),
-      'as a real progressbar, clamped to 100 when the picks overshoot the target');
-    // One meal offered by TWO meal times is counted ONCE: the muesli pick landed
-    // in breakfast, so trail must not charge the same calories again (without the
-    // dedup this reads "520 of 900", giving the day the meal twice).
-    t.assert(html.includes('0 of 900 kcal picked for On the trail'),
-      'a pick already counted in an earlier meal time is not charged twice');
-    // No kcal figure on the meal, or no target to measure against: no bar at all
-    // rather than a number nobody can stand behind.
-    t.assert(!html.includes('kcal picked for Snack'),
-      'a meal time whose meals carry no kcal figure gets no bar');
-    t.assert(!html.includes('kcal picked for Dinner'),
-      'and neither does a meal time with no target');
+    // The per-slot kcal lane and the one-tap "Add best" are gone (user
+    // request), so neither the markup nor the CSS may still ship them.
+    t.assert(html.indexOf('hnp-slot-track') === -1 && html.indexOf('kcal picked for') === -1,
+      'the slot head carries no kcal progressbar');
+    t.assert(html.indexOf('hnp-slot-add') === -1 && html.indexOf('Add best') === -1,
+      'and no one-tap "Add best" button');
     const slotCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
-    t.assert(slotCss.includes('.hnp-slot-track{') && slotCss.includes('.hnp-slot-track.is-full .hnp-slot-track-fill'),
-      'the lane is the consumption rule, with its own short-of-target and reached tints');
+    t.assert(!slotCss.includes('.hnp-slot-track') && !slotCss.includes('.hnp-slot-add'),
+      'their CSS is removed with them (no orphaned rules)');
     t.assert(slotCss.includes('.hnp-slot-target{') && slotCss.includes('border-radius:999px'),
-      'and the target wears the chip shape the consumption count wears');
+      'the target still wears the chip shape the consumption count wears');
   });
 
   // == Cook along: the guided walkthrough ===================================
