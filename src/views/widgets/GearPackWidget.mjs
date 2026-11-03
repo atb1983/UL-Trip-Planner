@@ -1051,8 +1051,13 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
     return out;
   }
 
-  function _gpUpdateSelected(slotEl, picked, curName) {
-    var ov = _findSwapOverlay(slotEl);
+  // `ovEl` is the overlay the CALLER already holds. Resolving it again would
+  // re-run `_findSwapOverlay`, which re-stamps `_gpSwapOvHome` from the current
+  // parent — and while the dialog is open that parent is <body> (it is
+  // teleported there), so a second resolution lost the card it belongs to and
+  // the dialog never got restored on close. Every open-time update passes it.
+  function _gpUpdateSelected(slotEl, picked, curName, ovEl) {
+    var ov = ovEl || _findSwapOverlay(slotEl);
     if (!ov) return;
     try {
       var selVal = ov.querySelector('[data-gp-sel-val]');
@@ -1430,6 +1435,20 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       }
     } catch (_) {}
     _renderSwapPicker(slotEl, ov, item, filtered, wxCtx);
+    // THE LIGHTEST CANDIDATE IS THE DEFAULT ANSWER (user request: "remove this
+    // button [Auto-Pick Lightest] and apply it automatically"). The press used to
+    // be the only way to preselect, so the drawer opened with an empty
+    // Selected-Alternative card and a disabled Replace. Picking is not applying:
+    // Replace stays the deliberate second press, and any row can be chosen
+    // instead. An empty list leaves the drawer unselected, exactly as before.
+    try {
+      var gpAutoPick = _gpLightest(_gpVisibleList(item, filtered, wxCtx));
+      if (gpAutoPick) {
+        _gpPicked = gpAutoPick;
+        _gpUpdateSelected(slotEl, gpAutoPick, item._name || item.name || '', ov);
+        _renderSwapPicker(slotEl, ov, item, filtered, wxCtx);
+      }
+    } catch (_) {}
     ov.hidden = false;
     // A11y: move focus into the dialog (search) for keyboard users.
     try {
@@ -6717,20 +6736,6 @@ function _gpRunPackAll(names, opts) {
         _gpChipPacked = !_gpChipPacked; chipPacked.className = 'gp-chip' + (_gpChipPacked ? ' on' : '');
         var ovC3 = _findSwapOverlay(slotEl);
         if (ovC3) _renderSwapPicker(slotEl, ovC3, _swapActiveItem, filtered, wxCtx);
-        return;
-      }
-
-      // Magic ✨ → auto-select the lightest visible item
-      var magicBtn = e.target.closest && e.target.closest('[data-gp-magic]');
-      if (magicBtn) {
-        var listM = _gpVisibleList(_swapActiveItem, filtered, wxCtx);
-        var lt = _gpLightest(listM);
-        if (lt) {
-          _gpPicked = lt;
-          _gpUpdateSelected(slotEl, lt, (_swapActiveItem && (_swapActiveItem._name || _swapActiveItem.name)) || '');
-          var ovM = _findSwapOverlay(slotEl);
-          if (ovM) _renderSwapPicker(slotEl, ovM, _swapActiveItem, filtered, wxCtx);
-        }
         return;
       }
 

@@ -2098,7 +2098,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 // this (the recommendation row on `match`, the quick-add row
                 // because its subject IS a closet candidate); this copy was the
                 // one that never got the guard.
-                (g._ghost ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>') +
+                // A DERIVED Hydration & Nutrition row comes from the plan, not
+                // from the closet, so it has no closet record to claim (user
+                // request: hide "In your closet" on a plan-derived row).
+                ((g._ghost || g._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>') +
                 // MUST items explain WHY (user: "if an item is a must we need
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.
@@ -2111,9 +2114,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               // AUTHORSHIP for the actions too, not just the badge: these two
               // read `_planSource` alone, so a plan row whose ghost predates the
               // marker (or was written without it) offered Swap and Full Details
-              // on a closet record that does not exist. A DERIVED row keeps both
-              // (its own rule: only Edit is meaningless for it).
-              fullHtml: (planOwned && !g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
+              // on a closet record that does not exist. A DERIVED row is the
+              // same case: its amount and name are owned by the meal planner, so
+              // the gear item dialog has nothing to open (user request: hide Full
+              // Details on a Hydration & Nutrition row).
+              fullHtml: (planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
               actionsHtml:
                 // ONE rule for a Hydration & Nutrition row: NO actions. Every
                 // button here was wrong for one — Swap asked the closet for a
