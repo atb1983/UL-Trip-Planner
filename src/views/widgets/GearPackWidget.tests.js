@@ -18967,6 +18967,57 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'both gap-fill filters use one guard (expected 3 occurrences, got ' + calls + ')');
   });
 
+  await tester.group('a manual pack advises the trip\u2019s own list, not just the closet\u2019s gaps', (t) => {
+    // User report: "it is not showing any recommendations when in the gear
+    // checklist I don't have anything but hydration and nutrition elements …
+    // we are using the manual mode. it would be ideal that suggest some clothing
+    // and other items (probably based on the recommendations/ultralight)".
+    //
+    // The card's starter list came from `_detectMissingMandatory(strategySource,
+    // …)` — "what does this closet LACK for these conditions?" — which a stocked
+    // closet answers with NOTHING. So an empty manual checklist was told it had
+    // "nothing else this trip asks for" while the trip's own recommended
+    // clothing sat one strategy switch away.
+    const GEAR = [
+      { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+      { name: 'Hiking Pants', category: 'Clothing', weight: 300 },
+      { name: 'Trail Runners', category: 'Clothing', weight: 260 },
+      { name: 'Merino Socks', category: 'Clothing', weight: 60 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Sun Hat / Cap', category: 'Clothing', weight: 45 },
+    ];
+    const sb = buildSandbox({
+      gear: GEAR,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 8, tempHigh: 16, activity: 'hike' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const advice = ov.querySelector('[data-gp-em-advice]')._innerHTML;
+
+    t.assert(advice.indexOf('gpa-starters') !== -1,
+      'THE REPORT: a manual card with a full closet and an empty checklist still offers the trip\u2019s list '
+        + '(got: ' + advice.slice(0, 240) + ')');
+    t.assert(advice.indexOf('data-gpa-starter-add') !== -1,
+      '…and the press that writes it onto the checklist');
+    const shown = GEAR.map((g) => g.name).filter((n) => advice.indexOf(n) !== -1);
+    t.assert(shown.length >= 1,
+      'and it names REAL closet rows the trip recommends (got ' + JSON.stringify(shown) + ')');
+    // The manual LIST is untouched: nothing was injected into the pack itself.
+    t.assert(JSON.stringify(JSON.parse(sb.storage['td_gear_checklist'] || '{}')) === '{}',
+      'the advice wrote nothing onto the checklist on its own');
+  });
+
   return tester.report();
 }
 
