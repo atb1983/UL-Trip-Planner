@@ -4252,10 +4252,30 @@ function _gpRunPackAll(names, opts) {
           pop.style.bottom = 'auto';
           var popH = pop.offsetHeight || 0;
           if (!popH && pop.getBoundingClientRect) popH = pop.getBoundingClientRect().height || 0;
-          // Below when it fits (or when above is no better), above otherwise.
-          if (popH && roomBelow < popH && roomAbove > roomBelow) {
-            pop.style.top = 'auto';
-            pop.style.bottom = 'calc(100% + 4px)';
+          // Below when it fits; otherwise ABOVE — and when it fits neither way,
+          // the taller side is taken AND the panel's height is clamped to that
+          // side's room.
+          //
+          // The flip alone was not enough on a SHORT card (user request: "keep
+          // the detail panel inside the card too when the card is short,
+          // flipping it above the row instead of clipping"). A panel taller than
+          // the box it lives in still ran past the container's edge whichever
+          // side it opened on: the container clips, and the reader lost the end
+          // of the details with no way to reach it. `maxHeight` + `overflowY`
+          // makes the panel exactly as tall as the room it has, so every line is
+          // reachable by scrolling the PANEL instead of by moving the card.
+          var FLIP_GAP = 10; // the 4px offset plus the panel's own breathing room
+          if (popH && roomBelow < popH) {
+            var openAbove = roomAbove > roomBelow;
+            if (openAbove) {
+              pop.style.top = 'auto';
+              pop.style.bottom = 'calc(100% + 4px)';
+            }
+            var room = Math.floor((openAbove ? roomAbove : roomBelow) - FLIP_GAP);
+            if (room > 0 && popH > room) {
+              pop.style.maxHeight = room + 'px';
+              pop.style.overflowY = 'auto';
+            }
           }
           pop.style.visibility = '';
           // Click-open keeps the popover anchored to the row's right edge,

@@ -11242,7 +11242,8 @@ async function runTests() {
       'it is lifted by z-index alone instead');
     t.assert(/_gpPopClipBox\(rowEl\)/.test(mjsSrc) && /_gpIsPopShell\(node\)/.test(mjsSrc),
       'the flip measures against the box that still clips it, skipping the shells we un-clip');
-    t.assert(/pop\.offsetHeight/.test(mjsSrc) && /roomBelow < popH && roomAbove > roomBelow/.test(mjsSrc),
+    t.assert(/pop\.offsetHeight/.test(mjsSrc) && /roomBelow < popH/.test(mjsSrc)
+      && /maxHeight = room \+ 'px'/.test(mjsSrc) && /overflowY = 'auto'/.test(mjsSrc),
       'and decides from the popover\'s REAL height, not a fixed guess against the viewport');
 
     // Runtime: a row near the bottom of a clipping box flips ABOVE itself.
@@ -11316,6 +11317,67 @@ async function runTests() {
     card2.fire('click', { target: rowTarget2 });
     t.assert(second.pop.style.top === 'calc(100% + 4px)' && second.pop.style.bottom === 'auto',
       'a row with room below keeps the downward anchor');
+  });
+
+  await tester.group('a SHORT card keeps the detail panel inside it (flip and clamp, never clip)', (t) => {
+    // User request: "keep the detail panel inside the card too when the card is
+    // short, flipping it above the row instead of clipping". A panel taller than
+    // the box it lives in ran past the container's edge whichever side it opened
+    // on: the container clips, and the end of the details was unreachable. It now
+    // takes the side with more room and clamps its OWN height to that room, so
+    // every line is reachable by scrolling the panel.
+    const openIn = (rect) => {
+      const sb = buildSandbox();
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const card = slot._card;
+      const pop = { hidden: true, style: {}, offsetHeight: 368 };
+      const row = {
+        classList: { add() {}, remove() {}, contains() { return true; } },
+        querySelector(sel) { return sel === '.gp-detail-pop' ? pop : null; },
+        getBoundingClientRect() { return rect; },
+      };
+      const shell = { nodeType: 1, classList: { contains(c) { return c === 'gp-pack-context'; }, add() {}, remove() {} } };
+      // A SHORT card: 300px of scroller, so nothing 368px tall fits inside it.
+      const scroller = {
+        nodeType: 1,
+        classList: { contains() { return false; }, add() {}, remove() {} },
+        __ovY: 'auto',
+        getBoundingClientRect() { return { top: 0, bottom: 300 }; },
+      };
+      row.parentNode = shell;
+      shell.parentNode = scroller;
+      scroller.parentNode = null;
+      card.parentNode = shell;
+      sb.sandbox.window.getComputedStyle = function (node) {
+        return { overflowY: (node && node.__ovY) ? node.__ovY : 'visible' };
+      };
+      card.querySelectorAll = (sel) => (sel.indexOf('.gp-detail-pop') !== -1 && !pop.hidden) ? [pop] : [];
+      const origQs = slot.querySelector.bind(slot);
+      slot.querySelector = (sel) => (sel === '.gp-card, .at-card') ? card : origQs(sel);
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const target = { closest(sel) { return sel === '.gp-item' ? row : null; } };
+      card.fire('click', { target: target });
+      return pop;
+    };
+
+    // Row high in the short card: more room below than above, and neither side
+    // fits the 368px panel — it opens downward and is clamped to that room.
+    const high = openIn({ top: 100, bottom: 150, left: 10, width: 500 });
+    t.assert(high.hidden === false, 'the popover opens');
+    t.assert(high.style.top === 'calc(100% + 4px)' && high.style.bottom === 'auto',
+      'a row with more room below opens downward (got top ' + high.style.top + ')');
+    t.assert(high.style.maxHeight === '134px' && high.style.overflowY === 'auto',
+      'and its height is clamped to the room it has, so the container never cuts it (got '
+        + high.style.maxHeight + ' / ' + high.style.overflowY + ')');
+
+    // Row low in the short card: the taller side is ABOVE, so it flips there —
+    // and is clamped the same way, which is the half a flip alone never covered.
+    const low = openIn({ top: 250, bottom: 290, left: 10, width: 500 });
+    t.assert(low.style.bottom === 'calc(100% + 4px)' && low.style.top === 'auto',
+      'a row near the bottom flips above instead of clipping (got top ' + low.style.top + ')');
+    t.assert(low.style.maxHeight === '234px' && low.style.overflowY === 'auto',
+      'and is clamped to the room above it (got ' + low.style.maxHeight + ')');
   });
 
   await tester.group('item detail is FULLY opaque (user request)', (t) => {
