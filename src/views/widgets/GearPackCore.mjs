@@ -3644,6 +3644,20 @@ function _scanTripTemps(dayArr, draft) {
         if (!row) continue;
         var name = row.name || row._name || row.item || '';
         if (!name) continue;
+        // A CONSUMABLE IS NOT A SWAP (user report: "very bad gear item swap …
+        // trying to change water for a dog collapsible bowl"). A plan row's
+        // weight is an AMOUNT the planner owns ("Pet Water 0.1L", a meal's
+        // servings), so the lighter item that covers its layer is not a lighter
+        // version of it — swapping the water for a bowl saves 65 g and loses the
+        // water. Gear choices only.
+        var swapCountsAs = '';
+        try { swapCountsAs = String(_rowCountsAs(row) || ''); } catch (_) { swapCountsAs = ''; }
+        if (swapCountsAs === 'consumable') continue;
+        if (String(row.weightType || '').toLowerCase() === 'consumable') continue;
+        // …and a row the plan WROTE is never a swap source, whatever its weight
+        // type says: the planner owns that row and the list itself offers it no
+        // Swap action.
+        try { if (gearPackIsPlanRow(name)) continue; } catch (_) {}
         var layer = null;
         try { layer = row._layer && row._layer.cls ? row._layer : _layer(row); } catch (_) { layer = null; }
         var cls = layer && layer.cls;
