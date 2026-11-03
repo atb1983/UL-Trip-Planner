@@ -811,6 +811,50 @@ function _jfTT(en, es) {
   return en;
 }
 
+/** The summary hero's TITLE: the trip's own name, never a placeholder.
+ *  "Trip Journal" / "Trip" / "Viaje" are what a nameless record renders, so they
+ *  are rejected in favour of the archived title/name (user report: a finished
+ *  trip's hero read "Trip Journal" instead of the trip). */
+function _jfHeroTripName(trip, fallbackName) {
+  var candidates = [fallbackName, trip && trip.title, trip && trip.name, trip && trip.tripName];
+  for (var i = 0; i < candidates.length; i++) {
+    var v = candidates[i];
+    var s = (v === null || v === undefined) ? '' : String(v).trim();
+    if (!s) continue;
+    if (/^(trip journal|trip|viaje|diario de viaje)$/i.test(s)) continue;
+    return s;
+  }
+  return _jfTT('Trip', 'Viaje');
+}
+
+/** The first NON-EMPTY string among the alternates. A record is read through
+ *  several shapes (the archive entry's flattened fields, its `missionParams`, a
+ *  pre-built journal log entry), and a field that is present-but-empty in one of
+ *  them must not stop the read — `a || b` does exactly that when `a` is `''`.
+ *  (User report: Trip Facts printed "Activity —" for a trip that had one.) */
+function _jfFirstText() {
+  for (var i = 0; i < arguments.length; i++) {
+    var v = arguments[i];
+    if (v === null || v === undefined) continue;
+    var s = String(v).trim();
+    if (s) return s;
+  }
+  return '';
+}
+
+/** The first FINITE number among the alternates — and `0` counts as a value,
+ *  not as "absent" (an elevation gain of 0 m is a fact; `x || null` turned it
+ *  into an em dash). */
+function _jfFirstNum() {
+  for (var i = 0; i < arguments.length; i++) {
+    var v = arguments[i];
+    if (v === null || v === undefined || v === '') continue;
+    var n = Number(v);
+    if (isFinite(n)) return n;
+  }
+  return null;
+}
+
 function _jfFormatDateTime(val, withTime) {
   if (!val) return '';
   var ms = val;
@@ -1384,13 +1428,26 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   origin = _jfCoordLabel(origin) || origin;
   var dest = mp.destination || mp.dest || '';
   var region = mp.region || trip.region || '';
-  var activity = mp.activity || trip.activity || '';
+  // Same rule as elevation: an EMPTY `mp.activity` would end the `||` chain even
+  // when the entry's own top-level `activity` is set (user report: "we are losing
+  // the activity here in the summary" — Trip Facts printed "—"). The custom
+  // activity NAME is the last resort, because "other" is not an answer.
+  var activity = _jfFirstText(
+    mp.activity, trip.activity,
+    trip.missionParams && trip.missionParams.activity,
+    trip.activityName, trip.customActivityName, mp.customActivityName, mp.activityName);
   var crew = mp.crew || trip.crew || '';
   var crewInfo = _jfCrewChips(crew);
   var dist = _jfwTripKm(trip, null);
   if (dist === null && typeof mp.distanceKm === 'number') dist = mp.distanceKm;
-  var elev = (trip && (typeof trip.elevation === 'number' ? trip.elevation : (typeof trip.elevationGain === 'number' ? trip.elevationGain : null))) || null;
-  if (elev === null && typeof mp.elevationGain === 'number') elev = mp.elevationGain;
+  // Elevation reads EVERY shape the archive uses. The finish path flattens the
+  // planner's `ascent` onto the entry as BOTH `ascent` and `elevationGain`, but
+  // older entries (and a pre-built journal log entry) only carry one of them,
+  // and `missionParams` carries its own — the chain used to stop at two names,
+  // so Trip Facts printed "Elevation Gain —" for a trip that recorded 940 m.
+  var elev = _jfFirstNum(
+    trip && trip.elevation, trip && trip.elevationGain, trip && trip.ascent, trip && trip.tripAscent,
+    mp.elevationGain, mp.ascent, mp.tripAscent);
   var days = (typeof mp.durationDays === 'number') ? mp.durationDays : (trip.durationDays || null);
   var duration = '';
   if (typeof window !== 'undefined' && typeof window.tdFormatDuration === 'function') {
@@ -1549,6 +1606,50 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       + '</div>';
   }
 
+  // FORECAST (user request: "we need class=\"jfd-card\" with the forecast for the
+  // trip. min and max temperatures, wind, rain etc"). The Weather card above is
+  // the trip's SNAPSHOT — one set of conditions; this one is the WINDOW, one row
+  // per day the archived payload covers, so a three-day trip is not summarised by
+  // its first hour. Every value is the payload's own day entry; a day that
+  // carries none is skipped rather than drawn with dashes, and the chip is the
+  // range across the whole window (coldest low → warmest high).
+  var _fcDays = (w && Array.isArray(w.days)) ? w.days : [];
+  var _fcRows = '';
+  var _fcLo = null, _fcHi = null;
+  for (var _fi = 0; _fi < _fcDays.length; _fi++) {
+    var _fd = _fcDays[_fi] || {};
+    var _fPeak = _fd.peak || {};
+    var _fCold = _fd.cold || {};
+    var _fHi = _jfFirstNum(_fPeak.temp, _fd.actualHigh, _fd.tempHigh, _fd.hi);
+    var _fLo = _jfFirstNum(_fCold.temp, _fd.actualLow, _fd.tempLow, _fd.lo);
+    var _fWind = _jfFirstNum(_fPeak.wind, _fPeak.windSpeed, _fd.wind, _fd.windSpeed);
+    var _fRain = _jfFirstNum(_fPeak.rainPct, _fPeak.rain, _fd.rainPct, _fd.rain, _fd.precip);
+    var _fCond = _jfFirstText(_fPeak.condition, _fPeak.sky, _fd.condition, _fd.sky);
+    if (_fHi == null && _fLo == null && _fWind == null && _fRain == null) continue;
+    if (_fHi != null && (_fcHi == null || _fHi > _fcHi)) _fcHi = _fHi;
+    if (_fLo != null && (_fcLo == null || _fLo < _fcLo)) _fcLo = _fLo;
+    var _fBits = [];
+    if (_fHi != null || _fLo != null) {
+      _fBits.push('🌡️ ' + (_fHi != null ? Math.round(_fHi) + '°' : '—') + ' / ' +
+        (_fLo != null ? Math.round(_fLo) + '°' : '—'));
+    }
+    if (_fCond) _fBits.push(_esc(_fCond));
+    if (_fWind != null) _fBits.push('💨 ' + Math.round(_fWind) + ' km/h');
+    if (_fRain != null) _fBits.push('🌧️ ' + Math.round(_fRain) + '%');
+    _fcRows += '<div class="jfd-row"><span class="jfd-lbl">📅 ' +
+      _esc(_jfDayLabel('D' + (_fi + 1), false)) + '</span><span class="jfd-val">' +
+      _fBits.join(' · ') + '</span></div>';
+  }
+  if (_fcRows) {
+    var _fcRange = (_fcHi != null || _fcLo != null)
+      ? '<div class="jfd-chip">' + (_fcLo != null ? Math.round(_fcLo) + '°' : '—') + ' → ' +
+        (_fcHi != null ? Math.round(_fcHi) + '°' : '—') + '</div>'
+      : '';
+    html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🌤️ ' +
+      _esc(_jfT('widget.journal.forecast.title', 'Forecast')) + '</span>' + _fcRange + '</div>' +
+      _fcRows + '</div>';
+  }
+
   if (linkHtml) {
     html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title">🔗 Links</span><span class="jfd-chip">' + linkCount + '</span></div>'
       + '<div class="jfd-link-list">' + linkHtml + '</div></div>';
@@ -1578,6 +1679,19 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   if (_briefPluginOn('insights')) {
     var _insScore = _jfResolveScore(trip, mp);
     var _insBody = '';
+    // WHEN the trip ran (user request: "we should also include the date and time
+    // for that past trip insight"). The archived entry records the planned start
+    // (`startDate` / `startTs`) and the moment it was finished (`completedAt` /
+    // `timestamp`); the start is what the insight is about, the completion is the
+    // honest fallback for an entry that only has one.
+    var _insWhen = _jfFormatDateTime(_jfFirstText(
+      mp.startDate, trip && trip.startDate, trip && trip.startTs,
+      trip && trip.date, trip && trip.timestamp), true);
+    if (_insWhen) {
+      _insBody += '<div class="jfd-row"><span class="jfd-lbl">📅 ' +
+        _esc(_jfT('widget.journal.insight.when', 'When')) +
+        '</span><span class="jfd-val">' + _esc(_insWhen) + '</span></div>';
+    }
     if (_insScore != null) {
       var _verdict = _insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions');
       _insBody += '<div class="jfd-row"><span class="jfd-lbl">🎯 Trip Score</span><span class="jfd-val">' + _insScore + '/100 · ' + _esc(_verdict) + '</span></div>';
@@ -3002,8 +3116,9 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         '<div class="drawer-hero-overlay"></div>' +
         '<div class="drawer-hero-text">' +
           '<div class="jfd-hero-main">' +
-            '<h4>' + _esc(tripName || _jfTT('Trip', 'Viaje')) + '</h4>' +
-            '<p class="jfd-hero-kicker">' + _esc(_jfDayLabel(activeDayKey, dayKeysZeroBased)) + ' · Read-Only Summary</p>' +
+            '<h4>' + _esc(_jfHeroTripName(trip, tripName)) + '</h4>' +
+            '<p class="jfd-hero-kicker">' + _esc(_jfDayLabel(activeDayKey, dayKeysZeroBased)) + ' · ' +
+              _esc(_jfT('widget.journal.kicker.summary', 'Summary')) + '</p>' +
             tripDateLine +
             tripDescHtml +
             heroPillsRow +
