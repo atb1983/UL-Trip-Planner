@@ -1649,12 +1649,15 @@ async function runTests() {
     t.assert(pastSlot._innerHTML.indexOf('data-jfs-action="close"') !== -1,
       'past trip summary keeps Close');
 
-    // Live summary (no trip object) keeps Edit for the active journal.
+    // Live summary (no trip object) keeps the header Edit for the active
+    // journal. The FOOTER "Edit Trip Log" button is hidden for now (user
+    // request) while its handler stays wired, so the header is the one door.
     const liveSlot = buildMockSlot();
     sb.window.mountJournalFull(liveSlot, { mode: 'summary' });
-    t.assert(liveSlot._innerHTML.indexOf('data-jfs-action="edit"') !== -1
-      && liveSlot._innerHTML.indexOf('data-jfs-action="edit-btn"') !== -1,
-      'live summary keeps the Edit affordances');
+    t.assert(liveSlot._innerHTML.indexOf('data-jfs-action="edit"') !== -1,
+      'live summary keeps the header Edit affordance');
+    t.assert(liveSlot._innerHTML.indexOf('data-jfs-action="edit-btn"') === -1,
+      'the footer Edit Trip Log button is hidden for now');
     // NOTE: this sandbox installs no `window.atUpdateArchivedTrip`, so the
     // archived half above is the NO-SEAM case: an archived record whose edit
     // could not be saved stays read-only rather than opening an editor over an
@@ -1710,9 +1713,10 @@ async function runTests() {
     const slot = buildMockSlot();
     const props = { mode: 'summary', readOnly: true, trip: archived };
     sb.window.mountJournalFull(slot, props);
-    t.assert(slot._innerHTML.indexOf('data-jfs-action="edit"') !== -1
-      && slot._innerHTML.indexOf('data-jfs-action="edit-btn"') !== -1,
-      'an archived summary offers Edit once the write-back seam exists');
+    t.assert(slot._innerHTML.indexOf('data-jfs-action="edit"') !== -1,
+      'an archived summary offers the header Edit once the write-back seam exists');
+    t.assert(slot._innerHTML.indexOf('data-jfs-action="edit-btn"') === -1,
+      '…and the footer button stays hidden (handler kept wired)');
 
     // 2. THE EDIT: one day, through the widget's own archived save path.
     const editedDay = { notes: 'Summit day, corrected', mood: 'Great' };
@@ -2861,6 +2865,58 @@ async function runTests() {
     t.assert(g.fn('anything') === '',
       'with no owner answer the briefing claims no coordinates (never a private fallback rule)');
       }
+  });
+
+  await tester.group('summary facts: start point, forecast rows, insight timestamp', (t) => {
+    // Three user reports in one group, because they are one card surface:
+    //   - the Route card said "No route recorded" over a trip with a MANDATORY
+    //     origin (the one fact it always has);
+    //   - Trip Facts printed dashes for the activity/ascent the record carried;
+    //   - the Briefing tab had no forecast card, and Trip Insight never said
+    //     WHEN the trip ran.
+    const sb = buildSandbox({ localStorage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const trip = {
+      name: 'Ridge Loop',
+      activity: 'Hike',
+      ascent: 940,
+      origin: 'Puerto de la Ragua',
+      destination: 'Refugio de Poqueira',
+      startTs: Date.parse('2026-10-01T06:30:00Z'),
+      completedAt: Date.parse('2026-10-02T17:05:00Z'),
+      score: 85,
+      advisories: [{ label: 'Cold temperatures — feels like 5°C', severity: 'high', icon: '🚩' }],
+      weather: {
+        current: { temp: 14, condition: 'Clear' },
+        days: [
+          { peak: { temp: 21, wind: 30, rainPct: 10 }, cold: { temp: 9 } },
+          { peak: { temp: 18, wind: 35, rainPct: 55 }, cold: { temp: 7 } },
+        ],
+      },
+      waypoints: [{ name: 'Mirador', lat: 37.02, lng: -3.1 }, { name: 'Fuente', lat: 37.05, lng: -3.14 }],
+    };
+    const briefSlot = buildMockSlot();
+    sb.window.mountJournalFull(briefSlot, { mode: 'summary', readOnly: true, trip });
+    const routeSlot = buildMockSlot();
+    sb.window.mountJournalFull(routeSlot, { mode: 'summary', readOnly: true, trip, tab: 'route' });
+    const all = briefSlot._innerHTML + routeSlot._innerHTML;
+
+    t.assert(all.indexOf('🚩 Start') !== -1 && all.indexOf('Puerto de la Ragua') !== -1,
+      'the Route card leads with the trip\'s start point');
+    t.assert(all.indexOf('No route recorded') === -1,
+      'a trip with an origin never claims that no route was recorded');
+    t.assert(all.indexOf('🏁 Destination') !== -1 && all.indexOf('Refugio de Poqueira') !== -1,
+      'the destination renders when the record carries one');
+
+    t.assert(all.indexOf('Forecast') !== -1 && all.indexOf('21°') !== -1 && all.indexOf('9°') !== -1,
+      'the forecast card prints each day\'s high and low');
+    t.assert(all.indexOf('30 km/h') !== -1 && all.indexOf('55%') !== -1,
+      'wind and rain come from the archived payload');
+
+    t.assert(all.indexOf('+940 m') !== -1,
+      'Trip Facts reads the archived ascent (not the "—" the second chain spelling produced)');
+    t.assert(all.indexOf('📅 When') !== -1,
+      'Trip Insight states when the trip ran');
   });
 
   const success = tester.report();

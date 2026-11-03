@@ -7356,14 +7356,19 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.hnp.reviewNoLog': 'Nothing was logged during this trip.',
     'wrapHub.journal.name': 'Trail Journal',
     'wrapHub.journal.sub': 'Notes & Memories',
-    'wrapHub.journal.badge': '✍️ Notes',
+    'wrapHub.journal.badge': '📓 Open log',
     'wrapHub.journal.done': '✓ Logged',
+    // REVIEWED, not "wrote notes" (user request): opening the trip log IS the
+    // review, so the card has a ✓ state that requires no entries.
+    'wrapHub.journal.reviewed': '✓ Reviewed',
+    'wrapHub.journal.open': '📓 Open log',
+    'wrapHub.journal.openLog': 'Open the trip log',
     'wrapHub.journal.pillLabel': 'Entries:',
     'wrapHub.journal.count': 'Notes logged',
     // The card audits the FINISHED trip's journal record instead of opening
     // the live editor (which is the next trip's surface), so the CTA says
     // audit and the review dialog has its own copy.
-    'wrapHub.journal.cta': 'Audit Journal →',
+    'wrapHub.journal.cta': 'Open trip log →',
     'wrapHub.journal.reviewTitle': 'Trail journal review',
     'wrapHub.journal.reviewCount': 'entries recorded with this trip',
     'wrapHub.journal.reviewNote': 'Recorded when you finished this trip — the live journal has moved on, so this is the trip’s own log.',
@@ -15354,11 +15359,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'wrapHub.hnp.reviewNoLog': 'No se registró nada durante este viaje.',
     'wrapHub.journal.name': 'Diario de Ruta',
     'wrapHub.journal.sub': 'Notas y Recuerdos',
-    'wrapHub.journal.badge': '✍️ Notas',
+    'wrapHub.journal.badge': '📓 Abrir diario',
     'wrapHub.journal.done': '✓ Registrado',
+    'wrapHub.journal.reviewed': '✓ Revisado',
+    'wrapHub.journal.open': '📓 Abrir diario',
+    'wrapHub.journal.openLog': 'Abre el diario del viaje',
     'wrapHub.journal.pillLabel': 'Entradas:',
     'wrapHub.journal.count': 'Notas registradas',
-    'wrapHub.journal.cta': 'Auditar Diario →',
+    'wrapHub.journal.cta': 'Abrir diario →',
     'wrapHub.journal.reviewTitle': 'Revisión del diario de ruta',
     'wrapHub.journal.reviewCount': 'entradas registradas en este viaje',
     'wrapHub.journal.reviewNote': 'Registrado al finalizar este viaje — el diario activo ya ha avanzado, así que este es el registro propio del viaje.',

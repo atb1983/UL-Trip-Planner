@@ -857,13 +857,26 @@ function _jfFirstNum() {
 
 function _jfFormatDateTime(val, withTime) {
   if (!val) return '';
+  // EPOCH UNITS ARE DECIDED ONCE, and a numeric STRING is an epoch too: the
+  // archive stores `startTs`/`completedAt` as MILLISECONDS, and this used to
+  // only apply the seconds heuristic to a real number, so a stringified ms value
+  // was multiplied by 1000 twice and printed "May 5, 58719" (found by mounting
+  // the real summary in a browser). Anything below 1e12 is seconds, anything at
+  // or above it is milliseconds.
+  function _epochMs(n) { return n < 1e12 ? n * 1000 : n; }
   var ms = val;
-  if (typeof val === 'string' || val instanceof Date) {
-    var d0 = new Date(val);
-    if (isNaN(d0.getTime())) d0 = new Date(Number(val) * 1000);
-    ms = d0.getTime();
-  } else if (typeof val === 'number' && val < 1e12) {
-    ms = val * 1000; // seconds → ms
+  if (typeof val === 'number') {
+    ms = _epochMs(val);
+  } else if (val instanceof Date) {
+    ms = val.getTime();
+  } else {
+    var s = String(val).trim();
+    if (/^\d+$/.test(s)) {
+      ms = _epochMs(Number(s));
+    } else {
+      var d0 = new Date(s);
+      ms = isNaN(d0.getTime()) ? NaN : d0.getTime();
+    }
   }
   var dt = new Date(ms);
   if (isNaN(dt.getTime())) return '';
@@ -1046,7 +1059,12 @@ var JF_CARE_CSS = ''
   // collapsed … the user can click and expand it so it can see all the steps").
   // A real <button>, so Enter/Space and the focus ring are native, and a 44px
   // target because it is the only thing to hit on a phone.
-  + '.jfd-care-head{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin:0;padding:6px 0;border:0;background:none;font:800 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);text-align:left;cursor:pointer}'
+  // Scoped to .jf-card on purpose: the widget's own button reset
+  // (`.journal-full-widget button { width:auto }` in JournalWidget.css) is MORE
+  // specific than a bare `.jfd-care-head`, so a `width:100%` there lost the
+  // cascade and the disclosure only spanned its text (user report: "take the
+  // whole available width").
+  + '.jf-card .jfd-care-head{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin:0;padding:6px 0;border:0;background:none;font:800 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);text-align:left;cursor:pointer}'
   + '.jfd-care-head:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:8px}'
   + '.jfd-care-chev{flex:0 0 auto;font-size:10px;line-height:1;color:var(--text-tertiary,#64748b)}'
   + '.jfd-care-body[hidden]{display:none}'
@@ -3349,7 +3367,12 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
 
       '<!-- Actions -->' +
       '<div class="jf-actions">' +
-        ((!isHistorical || _archiveEditable) ? '<button type="button" class="jf-btn jf-btn-primary" data-jfs-action="edit-btn">✏️ Edit Trip Log</button>' : '') +
+        // HIDDEN FOR NOW (user request: "hide this for now" — the Edit Trip Log
+        // button). The click handler below stays wired: it is the only door to the
+        // archived write-back, and removing it here rather than deleting the
+        // branch means bringing the button back is a one-line revert, not a
+        // reintroduction of the seam.
+        '' +
         // Plan similar trip (user request — replaces the footer's duplicate
         // Copy CTA; the drawer header still copies the same text). Opens the
         // Trip Designer seeded from the trip this summary describes.
@@ -3705,6 +3728,21 @@ function mountJournalFull(slotEl, props) {
     if (_tkeys.length && !_histTrip.days[activeDayKey]) activeDayKey = _tkeys[0];
   }
   var dayData = (state.days && state.days[activeDayKey]) || {};
+  // THE RECORD IS THE DAY SOURCE WHEN ONE IS PASSED (user report: the wrap
+  // card's journal opened blank). A finished trip's live journal is cleared at
+  // finish, so `state.days[activeDayKey]` is empty and BOTH mounts — the editor
+  // and the summary — came up with nothing even though the archived ENTRY
+  // carries its own per-day log. The record wins per field, the same merge the
+  // summary does further down.
+  if (_histTrip && _histTrip.days && typeof _histTrip.days === 'object' && !Array.isArray(_histTrip.days)) {
+    var _recDay = _histTrip.days[activeDayKey];
+    if (_recDay && typeof _recDay === 'object') {
+      var _mergedDay = {};
+      for (var _sdk in dayData) { if (Object.prototype.hasOwnProperty.call(dayData, _sdk)) _mergedDay[_sdk] = dayData[_sdk]; }
+      for (var _rdk in _recDay) { if (Object.prototype.hasOwnProperty.call(_recDay, _rdk)) _mergedDay[_rdk] = _recDay[_rdk]; }
+      dayData = _mergedDay;
+    }
+  }
 
   // ── Edit Mode ──
   if (props.mode === 'edit') {
