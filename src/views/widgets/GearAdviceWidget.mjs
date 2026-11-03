@@ -35,7 +35,8 @@
 import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply, _hasPackPreApply,
   _restorePackPreApply, _catOrder, _catKey, _catLabel, _isPluginEnabled,
-  gearPackPlanRowNames, _readDraft,  _getPackedState, _gk, gearPackLighterSwaps } from '/js/widgets/GearPackCore.mjs';
+  gearPackPlanRowNames, _readDraft,  _getPackedState, _gk, gearPackLighterSwaps,
+  _normGearName } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
 // through GearPackCore's `_gk` seam — the same bridge every weight read in this
@@ -447,6 +448,24 @@ function _rowHtml(kind, row) {
     + '</li>';
 }
 
+/**
+ * The names the checklist HOLDS, normalized — any tick state. A trade row is
+ * only news if the press would change it, and "change" is measured against this
+ * set, never against a second idea of what the pack contains.
+ */
+function _packPresentSet() {
+  var out = {};
+  try {
+    var chk = _getPackedState() || {};
+    for (var k in chk) {
+      if (!Object.prototype.hasOwnProperty.call(chk, k)) continue;
+      var key = _normGearName(k);
+      if (key) out[key] = true;
+    }
+  } catch (_) { /* no checklist readable: nothing is filtered */ }
+  return out;
+}
+
 function _deltaBlockHtml(m, delta) {
   // THE ROWS THE BUTTON WILL WRITE, not the catalog rows the engine compared.
   // `delta.dropped`/`.added` are the mode-to-mode TRADE: catalog entries the
@@ -517,6 +536,28 @@ function _deltaBlockHtml(m, delta) {
     : (isUl
       ? _t('widget.gearPack.advice.deltaAddsHere', 'Ultralight adds {wt} to this pack', { wt: _fmtWt(dwG) })
       : _t('widget.gearPack.advice.deltaAdds', 'Switching to Ultralight would add {wt}', { wt: _fmtWt(dwG) }));
+  // ── Only what the press would CHANGE ───────────────────────────────────
+  // A trade row is news only if it moves this checklist: "adds Windshirt" beside
+  // a checklist already carrying a Windshirt of the same weight describes
+  // nothing, and "drops X" about a row the pack never held describes the other
+  // list, not this one (user report: "this is showing elements that are already
+  // in the checklist … if UL won't improve those, don't show them"). Presence is
+  // the checklist's own question — any tick state — read through the one key
+  // seam, so a row spelled with an emoji suffix still matches its entry.
+  var present = _packPresentSet();
+  dropped = dropped.filter(function (row) {
+    var nm = row && row.name;
+    return !nm || present[_normGearName(nm)] === true;
+  });
+  added = added.filter(function (row) {
+    var nm = row && row.name;
+    return !nm || present[_normGearName(nm)] !== true;
+  });
+  // Nothing left to trade: the mode's own comparison has already been carried
+  // out by this checklist, so the block (and its switch) would offer a press
+  // that changes nothing. Stated by NOT rendering it rather than by a headline
+  // over an empty list.
+  if (!dropped.length && !added.length) return '';
   var rows = '';
   var i;
   for (i = 0; i < dropped.length; i++) rows += _rowHtml('drop', dropped[i]);

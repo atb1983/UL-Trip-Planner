@@ -2497,7 +2497,15 @@ async function runTests() {
     // `buildGearPackAdviceHtml` is pure, so the states below are stated as
     // models rather than by steering the engine's weather context; the engine's
     // own comparison is covered by its own suite.
-    const render = started.sb.sandbox.buildGearPackAdviceHtml;
+    // The model assertions below are about the card's READING of a delta, and the
+    // card now states only the rows the press would CHANGE: an "adds" the
+    // checklist already holds is not a change, and a "drops" about a row it does
+    // not hold describes the other list. So this sandbox carries the pack that
+    // trade acts on - `Tent`, the row the plan below drops (see the trade-filter
+    // group at the end of this file).
+    const modelSb = buildSandbox({ storage: { 'td_gear_checklist': JSON.stringify({ Tent: true }) } });
+    vm.runInContext(stripEsm(adviceSrc), modelSb.sandbox);
+    const render = modelSb.sandbox.buildGearPackAdviceHtml;
     const plan = { dropped: [{ name: 'Tent', cat: 'Shelter', wt: 900 }],
       added: [{ name: 'Tarp', cat: 'Shelter', wt: 300 }], dwG: -600, nFrom: 7, nTo: 6, identical: false };
     const withPlan = (over) => Object.assign({ mode: 'ultralight', progress: { packed: 4, total: 7 },
@@ -3073,7 +3081,9 @@ async function runTests() {
     // its strings through the shared resolver, so switching locale switches
     // EVERY string it states — including the two row tags it borrows from the
     // delta chip.
-    const sbEs = buildSandbox({ storage: { td_locale: 'es' } });
+    // Seeded with `Tent` for the same reason as `modelSb`: the drop row is part
+    // of the copy this group asserts translates.
+    const sbEs = buildSandbox({ storage: { td_locale: 'es', 'td_gear_checklist': JSON.stringify({ Tent: true }) } });
     sbEs.sandbox.window.i18nDict = {
       'widget.gearPack.advice.title': { en: 'Pack advice', es: 'Consejo de mochila' },
       'widget.gearPack.advice.showing': { en: 'Showing {mode}', es: 'Mostrando {mode}' },
@@ -19042,6 +19052,42 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const nameRule = rule('.gpa-row--swap .gpa-name');
     t.assert(/white-space:normal/.test(nameRule) && !/text-overflow:ellipsis/.test(nameRule),
       'the row\u2019s own name wraps too \u2014 the one line with the most room is the one that needed it');
+  });
+
+  await tester.group('the mode trade states only what it would change', (t) => {
+    // User report: "this is showing elements that are already in the checklist.
+    // it says Add windshirt for instance, with the same weight as the one already
+    // have in my gear checklist. if UL won't improve those. don't show them".
+    //
+    // The block listed the plan-to-plan trade, so a row the checklist already
+    // carried appeared as an "adds" the press would never perform.
+    const sb = buildSandbox({
+      storage: { 'td_gear_checklist': JSON.stringify({ Windshirt: true }) },
+    });
+    vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
+    const card = (added) => sb.sandbox.buildGearPackAdviceHtml({
+      mode: 'recommended',
+      progress: { packed: 3, total: 9 },
+      delta: { dropped: [], added: added, dwG: -554, identical: false },
+      canUndo: false,
+      starters: [],
+      needsForecast: false,
+      canSwitchMode: true,
+    });
+
+    const html = card([{ name: 'Windshirt', wt: 56 }, { name: 'UL Softshell', wt: 320 }]);
+    t.assert(html.indexOf('Windshirt') === -1,
+      'THE REPORT: an add the checklist already holds is not listed');
+    t.assert(html.indexOf('UL Softshell') !== -1,
+      'while an add it does NOT hold is still listed');
+
+    // Once every row of the trade is already carried, the block would offer a
+    // press that changes nothing - so it is not rendered at all, headline included.
+    const none = card([{ name: 'Windshirt', wt: 56 }]);
+    t.assert(none.indexOf('Switching to Ultralight') === -1,
+      'a trade this checklist has already made states nothing');
+    t.assert(none.indexOf('data-gpa-mode') === -1,
+      'and offers no switch that would change nothing');
   });
 
   return tester.report();
