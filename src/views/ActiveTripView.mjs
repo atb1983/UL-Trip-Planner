@@ -15911,7 +15911,14 @@ function atComposeArchiveEntry(draftOrEntry, result) {
           missionParams.originObj && missionParams.originObj.lat),
         originLon: _archFirst(_facts.originLon, missionParams.originLon,
           missionParams.originObj && missionParams.originObj.lon),
-        activity: missionParams.activity || '',
+        // ACTIVITY FROM THE DRAFT FIRST. The finish path builds `missionParams`
+        // from the server RESULT when there is one, and the result does not echo
+        // the planner's activity — so this wrote '' and Trip Facts printed
+        // "🏷️ Activity —" over a trip whose activity the user had chosen. The
+        // draft (`_facts`) is the subject they actually picked; the result is
+        // the fallback, never the only source.
+        activity: _archFirst(_facts.activity, _facts.activityName,
+          missionParams.activity, missionParams.activityName) || '',
         totalList: missionParams.totalList || [],
         weather: missionParams.weather || {},
         briefing: missionParams.briefing || {},

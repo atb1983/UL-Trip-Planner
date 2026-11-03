@@ -1498,7 +1498,13 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   var activity = _jfFirstText(
     mp.activity, trip.activity,
     trip.missionParams && trip.missionParams.activity,
-    trip.activityName, trip.customActivityName, mp.customActivityName, mp.activityName);
+    trip.activityName, trip.customActivityName, mp.customActivityName, mp.activityName,
+    // A record composed from the server RESULT carries no activity of its own
+    // (the compose step copied it from the same empty field), so the planner
+    // object and the journal copy are read too — the fact exists in one of them
+    // or the trip genuinely never had one.
+    mp.plan && mp.plan.activity, trip.plan && trip.plan.activity,
+    trip.stats && trip.stats.activity, mp.stats && mp.stats.activity);
   var crew = mp.crew || trip.crew || '';
   var crewInfo = _jfCrewChips(crew);
   var dist = _jfwTripKm(trip, null);
@@ -1679,6 +1685,14 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   var _fcDays = (w && Array.isArray(w.days)) ? w.days : [];
   var _fcRows = '';
   var _fcLo = null, _fcHi = null;
+  // Precip AMOUNT and GUSTS ride beside their percentage/speed (user request):
+  // "55%" says a shower is likely, "2.4 mm" says how wet that is — and a 30
+  // km/h wind with 55 km/h gusts is a different day from a steady 30.
+  function _jfMmVal(v) {
+    if (v == null) return '';
+    var n = Math.round(Number(v) * 10) / 10;
+    return isFinite(n) ? n + ' mm' : '';
+  }
   for (var _fi = 0; _fi < _fcDays.length; _fi++) {
     var _fd = _fcDays[_fi] || {};
     var _fPeak = _fd.peak || {};
@@ -1686,9 +1700,11 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
     var _fHi = _jfFirstNum(_fPeak.temp, _fd.actualHigh, _fd.tempHigh, _fd.hi);
     var _fLo = _jfFirstNum(_fCold.temp, _fd.actualLow, _fd.tempLow, _fd.lo);
     var _fWind = _jfFirstNum(_fPeak.wind, _fPeak.windSpeed, _fd.wind, _fd.windSpeed);
+    var _fGust = _jfFirstNum(_fPeak.gust, _fPeak.gustSpeed, _fPeak.gusts, _fd.gust, _fd.gusts, _fd.gustSpeed);
     var _fRain = _jfFirstNum(_fPeak.rainPct, _fPeak.rain, _fd.rainPct, _fd.rain, _fd.precip);
+    var _fMm = _jfFirstNum(_fPeak.precipMm, _fPeak.rainMm, _fPeak.mm, _fd.precipMm, _fd.rainMm, _fd.mm);
     var _fCond = _jfFirstText(_fPeak.condition, _fPeak.sky, _fd.condition, _fd.sky);
-    if (_fHi == null && _fLo == null && _fWind == null && _fRain == null) continue;
+    if (_fHi == null && _fLo == null && _fWind == null && _fRain == null && _fGust == null && _fMm == null) continue;
     if (_fHi != null && (_fcHi == null || _fHi > _fcHi)) _fcHi = _fHi;
     if (_fLo != null && (_fcLo == null || _fLo < _fcLo)) _fcLo = _fLo;
     var _fBits = [];
@@ -1697,11 +1713,57 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
         (_fLo != null ? Math.round(_fLo) + '°' : '—'));
     }
     if (_fCond) _fBits.push(_esc(_fCond));
-    if (_fWind != null) _fBits.push('💨 ' + Math.round(_fWind) + ' km/h');
-    if (_fRain != null) _fBits.push('🌧️ ' + Math.round(_fRain) + '%');
+    if (_fWind != null || _fGust != null) {
+      _fBits.push('💨 ' + (_fWind != null ? Math.round(_fWind) + ' km/h' : '—') +
+        (_fGust != null ? ' (' + _esc(_jfT('widget.journal.forecast.gusts', 'gusts')) + ' ' + Math.round(_fGust) + ')' : ''));
+    }
+    if (_fRain != null || _fMm != null) {
+      var _fRainTxt = (_fRain != null ? Math.round(_fRain) + '%' : '');
+      var _fMmTxt = _jfMmVal(_fMm);
+      _fBits.push('🌧️ ' + (_fRainTxt && _fMmTxt ? _fRainTxt + ' · ' + _fMmTxt : (_fRainTxt || _fMmTxt)));
+    }
     _fcRows += '<div class="jfd-row"><span class="jfd-lbl">📅 ' +
       _esc(_jfDayLabel('D' + (_fi + 1), false)) + '</span><span class="jfd-val">' +
       _fBits.join(' · ') + '</span></div>';
+  }
+  // ONE-ROW FALLBACK (user request): a record that carries only the trip's
+  // SNAPSHOT — no per-day window — rendered no Forecast card at all, so the
+  // Briefing tab lost the one weather it had. The row is labelled as the trip's
+  // day and prints whatever the snapshot states; nothing is invented for a
+  // field it does not carry.
+  if (!_fcRows) {
+    var _snap = (w && w.current && typeof w.current === 'object') ? w.current : null;
+    if (_snap) {
+      var _sHi = _jfFirstNum(_snap.temp, _snap.tempMax, _snap.max, _snap.hi);
+      var _sLo = _jfFirstNum(_snap.lo, _snap.low, _snap.tempMin, _snap.min, _snap.nightLow);
+      var _sWind = _jfFirstNum(_snap.wind, _snap.windSpeed);
+      var _sGust = _jfFirstNum(_snap.gust, _snap.gusts, _snap.gustSpeed);
+      var _sRain = _jfFirstNum(_snap.rain, _snap.rainPct, _snap.precip);
+      var _sMm = _jfFirstNum(_snap.precipMm, _snap.rainMm, _snap.mm);
+      var _sCond = _jfFirstText(_snap.condition, _snap.sky, _snap.summary);
+      var _sBits = [];
+      if (_sHi != null || _sLo != null) {
+        _sBits.push('🌡️ ' + (_sHi != null ? Math.round(_sHi) + '°' : '—') + ' / ' +
+          (_sLo != null ? Math.round(_sLo) + '°' : '—'));
+      }
+      if (_sCond) _sBits.push(_esc(_sCond));
+      if (_sWind != null || _sGust != null) {
+        _sBits.push('💨 ' + (_sWind != null ? Math.round(_sWind) + ' km/h' : '—') +
+          (_sGust != null ? ' (' + _esc(_jfT('widget.journal.forecast.gusts', 'gusts')) + ' ' + Math.round(_sGust) + ')' : ''));
+      }
+      if (_sRain != null || _sMm != null) {
+        var _sRainTxt = (_sRain != null ? Math.round(_sRain) + '%' : '');
+        var _sMmTxt = _jfMmVal(_sMm);
+        _sBits.push('🌧️ ' + (_sRainTxt && _sMmTxt ? _sRainTxt + ' · ' + _sMmTxt : (_sRainTxt || _sMmTxt)));
+      }
+      if (_sBits.length) {
+        _fcRows = '<div class="jfd-row"><span class="jfd-lbl">📅 ' +
+          _esc(_jfT('widget.journal.forecast.snapshotDay', 'Trip day')) +
+          '</span><span class="jfd-val">' + _sBits.join(' · ') + '</span></div>';
+        _fcLo = _sLo;
+        _fcHi = _sHi;
+      }
+    }
   }
   if (_fcRows) {
     var _fcRange = (_fcHi != null || _fcLo != null)

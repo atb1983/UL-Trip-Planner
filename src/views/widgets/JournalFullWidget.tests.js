@@ -2889,7 +2889,7 @@ async function runTests() {
       weather: {
         current: { temp: 14, condition: 'Clear' },
         days: [
-          { peak: { temp: 21, wind: 30, rainPct: 10 }, cold: { temp: 9 } },
+          { peak: { temp: 21, wind: 30, gust: 55, rainPct: 10, precipMm: 2.4 }, cold: { temp: 9 } },
           { peak: { temp: 18, wind: 35, rainPct: 55 }, cold: { temp: 7 } },
         ],
       },
@@ -2912,6 +2912,25 @@ async function runTests() {
       'the forecast card prints each day\'s high and low');
     t.assert(all.indexOf('30 km/h') !== -1 && all.indexOf('55%') !== -1,
       'wind and rain come from the archived payload');
+    t.assert(all.indexOf('gusts 55') !== -1,
+      'gusts ride beside the wind speed (a gusty 30 is not a steady 30)');
+    t.assert(all.indexOf('2.4 mm') !== -1,
+      'the rain amount rides beside the chance (10% of nothing is nothing)');
+
+    // ONE-ROW FALLBACK: a record with only the trip snapshot still gets a
+    // Forecast card, labelled as the trip's day.
+    const snapSlot = buildMockSlot();
+    sb.window.mountJournalFull(snapSlot, {
+      mode: 'summary', readOnly: true,
+      trip: { name: 'Snapshot only', weather: { current: { temp: 14, lo: 6, condition: 'Clear', wind: 28, gust: 61, rainPct: 10, precipMm: 1.2 } } },
+    });
+    const snapHtml = snapSlot._innerHTML;
+    t.assert(snapHtml.indexOf('Forecast') !== -1 && snapHtml.indexOf('Trip day') !== -1,
+      'a snapshot-only record still renders a forecast row');
+    t.assert(snapHtml.indexOf('14°') !== -1 && snapHtml.indexOf('6°') !== -1,
+      '…carrying the snapshot\'s own high and low');
+    t.assert(snapHtml.indexOf('gusts 61') !== -1 && snapHtml.indexOf('1.2 mm') !== -1,
+      '…and its gusts and rain amount');
 
     t.assert(all.indexOf('+940 m') !== -1,
       'Trip Facts reads the archived ascent (not the "—" the second chain spelling produced)');
