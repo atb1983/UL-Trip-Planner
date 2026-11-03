@@ -2549,7 +2549,11 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   min-width: 0;
 }
 
-.jfs-stat-ico { font-size: 14px; line-height: 1; }
+.jfs-stat-ico { font-size: 14px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; height: 14px; }
+/* One tile's icon is an inline SVG and the other an emoji; without an explicit
+   box the SVG rode the text baseline and sat a couple of pixels off its
+   neighbour (audit). */
+.jfs-stat-ico svg { width: 14px; height: 14px; display: block; }
 
 .jfs-stat-val {
   font-size: 12px;
@@ -2601,6 +2605,12 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 
 .jfs-collapsible.collapsed .dsc-chev { transform: rotate(-90deg); }
 .jfs-collapsible.collapsed .dsc-body { display: none !important; }
+
+/* The chevron's turn and the head's hover wash are the only motion on this
+   surface; honour a reader who has asked for none. */
+@media (prefers-reduced-motion: reduce) {
+  .dsc-chev, .dsc-head { transition: none; }
+}
 
 .jfd-row-lunar .jfd-val {
   color: var(--td-chroma-9, #10b981);
@@ -2666,11 +2676,36 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 .drawer-section-card.pitch::before { background: var(--td-chroma-8, #f59e0b); }
 .drawer-section-card.achievements::before { background: var(--td-chroma-9, #10b981); }
 .drawer-section-card.celestial::before { background: var(--td-chroma-3, #8b5cf6); }
+/* The summary's OWN cards — Highlights, Hydration, Crew, Tags & Links and the
+   gear-care plan — carried no accent rail while their siblings did, so the
+   stack alternated coloured and colourless cards down the page (audit). One
+   colour per subject, drawn from the same chroma ramp as the list above. */
+.drawer-section-card.highlights::before { background: var(--td-chroma-5, #ec4899); }
+.drawer-section-card.hydration::before { background: var(--td-chroma-1, #06b6d4); }
+.drawer-section-card.crew::before { background: var(--td-chroma-4, #a855f7); }
+.drawer-section-card.tagslinks::before { background: var(--td-chroma-2, #38bdf8); }
+.drawer-section-card.care::before { background: var(--td-chroma-9, #10b981); }
 
 .dsc-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  /* A section head is a real control, so it is drawn as one: the whole row is
+     the target (32px, the documented dense read-only drawer exception to the
+     44px rule — stacked 44px heads would push the log itself off the screen),
+     it warms on hover and takes a ring on keyboard focus. */
+  min-height: 32px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border-radius: var(--radius-sm, 8px);
+  transition: background 0.15s ease;
+}
+
+.dsc-head:hover { background: rgba(255, 255, 255, 0.045); }
+
+.dsc-head:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
 }
 
 .dsc-title {
@@ -2688,6 +2723,11 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 .dsc-title.weather { color: var(--td-chroma-7, #f97316); }
 .dsc-title.photos { color: var(--td-chroma-5, #ec4899); }
 .dsc-title.reflections { color: var(--td-chroma-6, #ef4444); }
+.dsc-title.highlights { color: var(--td-chroma-5, #ec4899); }
+.dsc-title.hydration { color: var(--td-chroma-1, #06b6d4); }
+.dsc-title.crew { color: var(--td-chroma-4, #a855f7); }
+.dsc-title.tagslinks { color: var(--td-chroma-2, #38bdf8); }
+.dsc-title.pitch { color: var(--td-chroma-8, #f59e0b); }
 
 .dsc-row {
   display: flex;
@@ -2698,10 +2738,23 @@ input[type="range"].slider-ctl::-moz-range-thumb,
 }
 .dsc-row:last-child { border-bottom: none; }
 .dsc-lbl { color: var(--text-secondary, #94a3b8); }
+/* Values are read, not typed: monospace rendered prose values ("Partly
+   cloudy", "Great") as code and left every number a different width, so the
+   right edge of a card never lined up. Inherited type with tabular figures
+   keeps the digits aligned and lets words read as words. */
 .dsc-val {
-  font-family: monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--text-primary, #f8fafc);
+  text-align: right;
+}
+
+/* An empty section's one line: quiet, italic, no invented content. */
+.dsc-empty {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--text-tertiary, #64748b);
 }
 
 .drawer-photos-grid {
@@ -2715,7 +2768,11 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   position: relative;
   border-radius: 6px;
   overflow: hidden;
-  height: 56px;
+  /* A photograph is not a 56px strip: the fixed height cropped a 3-column grid
+     of anything not already wide, so every cover looked like a sliver. The
+     box now keeps a photo's own proportion and the grid stays even. */
+  aspect-ratio: 4 / 3;
+  height: auto;
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
