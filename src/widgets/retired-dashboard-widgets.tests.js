@@ -218,7 +218,8 @@ present(registryCatalogue, "pluginId: 'map', tier: 'pro', galleryFeatured: true"
 // 📓 chip, AT canvas widget). The journal is an Active-Trip widget ONLY —
 // its dashboard surface was removed, so the gallery catalogue, the
 // dashboard grid, and the plugin widget surfaces must NOT declare a
-// slot-journal dashboard slot (the AT mounts it in slot-journal-at).
+// slot-journal dashboard slot (the AT's recap card is slot-summary-at, which is
+// the system plugin's core Trip Summary — not the journal's surface).
 presentRe(fixture, /id: 'journal',\r?\n\s*tier: 'pro',/, 'plugin-surfaces.json5: journal is Pro-tier');
 present(generatedCatalog, 'tier: "pro"', 'generated catalog carries pro tier');
 for (const source of [fixture, generatedCatalog, dashboard, widgetCatalogue]) {

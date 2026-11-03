@@ -145,7 +145,7 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
   11. `slot-advice-at` — **Travel Advice**
   . `slot-map-at` — **Map Widget**
 * **🚫 Hidden Widgets**:
-  - ❌ `slot-journal-at`, `slot-debrief-at`, `slot-today-at`, `slot-gearpack` , , `slot-timer-at`  (Premature before departure).
+  - ❌ `slot-summary-at`, `slot-debrief-at`, `slot-today-at`, `slot-gearpack` , , `slot-timer-at`  (Premature before departure).
 * **📋 Right Inspector Panel**:
   - **Default**: **`briefing`** (Weather & Tactical Briefing Panel auto-opened).
 
@@ -170,7 +170,7 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
   10. `slot-trends-at` — **Weather Trends**
   12. `slot-advice-at` — **Travel Advice**
 * **🚫 Hidden Widgets**:
-  - ❌ `slot-journal-at`, `slot-debrief-at`, `slot-today-at`, `slot-timer-at`.
+  - ❌ `slot-summary-at`, `slot-debrief-at`, `slot-today-at`, `slot-timer-at`.
 * **📋 Right Inspector Panel**:
   - **Default**: **`gear-checklist`** (Interactive checklist & weight categories drawer auto-opened).
 
@@ -198,7 +198,7 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
   10. `slot-mission-tips-at` — **Trail Tips**
   11. `slot-advice-at` — **Travel Advice**
 * **🚫 Hidden Widgets**:
-  - ❌ `slot-journal-at`, `slot-debrief-at`. `slot-gearpack`
+  - ❌ `slot-summary-at`, `slot-debrief-at`. `slot-gearpack`
 * **📋 Right Inspector Panel**: Closed by default.
 
 ---
@@ -207,7 +207,7 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
 * **Mission Stepper**: Step 4 active (`#rm-step-trail`, trip state = `active`).
 * **Deploy Button**: Col 7 (`grid-column: 7`). Displays `🏁 FINISH TRIP` (clicking confirms & completes mission).
 * **🎯 Focus Section (`#ov-focus-grid`) — In Priority Order** *(Expanded)*:
-  1. `slot-journal-at` — **Trip Journal & Field Log** (Priority 1: Quick-entry field logger for moods, notes, photos, voice notes & waypoint tags)
+  1. `slot-summary-at` — **Trip Journal & Field Log** (Priority 1: Quick-entry field logger for moods, notes, photos, voice notes & waypoint tags)
 * **📂 Everything Else Section (`#ov-secondary-grid`) — In Priority Order** *(Collapsed / Mini mode)*:
   1. `slot-today-at` — **Today's Plan** (Priority 1: Current trail segment, distance & remaining waypoints)
   2. `slot-timer-at` — **Mission Timer** (Priority 2: Live elapsed time & pace tracking)
@@ -239,7 +239,7 @@ In the Active Trip workspace (`#at-canvas`), the mission stepper controls step t
   2. `slot-score-at` — **Final Trip Score** (Priority 2: Total execution score & performance breakdown)
   3. `slot-today-at` — **Final Route Plan & Waypoints Recap** (Priority 3: Completed itinerary & milestone log)
 * **📂 Everything Else Section (`#ov-secondary-grid`) — In Priority Order** *(Collapsed / Mini mode)*:
-  1. `slot-journal-at` — **Trip Journal & Completed Notes** (Priority 1: Review full field timeline & recorded moods) we need a summary version of this widget
+  1. `slot-summary-at` — **Trip Journal & Completed Notes** (Priority 1: Review full field timeline & recorded moods) we need a summary version of this widget
   2. `slot-elevation-at` — **Completed Elevation Profile** (Priority 2: Total elevation gain & profile curve)
   3. `slot-gearpack-at` — **Packed Gear Recap** we need a summary verison of ths widget
   4. `slot-hydration-at` — **Total Hydration & Calories** (Priority 4: Total nutrition stats)

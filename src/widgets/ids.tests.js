@@ -155,6 +155,37 @@ function makeSandbox(store, catalogue) {
   }
 }
 
+// ── 3c. v3 → v4 migration: slot-journal-at remaps to slot-summary-at ─────
+// The finished trip's Trip Summary card left the journal plugin and became a
+// CORE system widget, so its slot was renamed. The persisted toggle is the
+// user's answer about the CARD: dropping it would restore the default and
+// silently re-show a card they had hidden (and re-hiding it would be a no-op
+// on a key nothing reads any more).
+{
+  {
+    const store = makeStore({
+      td_widget_visibility: JSON.stringify({ 'slot-journal-at': false }),
+    });
+    const win = makeSandbox(store, []);
+    const vis = win.WidgetPersistence.load();
+    assert(vis['slot-summary-at'] === false, 'v3→v4: legacy hidden toggle remapped to slot-summary-at');
+    assert(vis['slot-journal-at'] === undefined, 'v3→v4: the legacy key is dropped');
+    const saved = JSON.parse(store.getItem('td_widget_visibility'));
+    assert(saved['slot-summary-at'] === false, 'v3→v4: the remapped value is persisted once');
+    assert(saved['slot-journal-at'] === undefined, 'v3→v4: the legacy key is not re-persisted');
+  }
+
+  // A newer answer under the new id always wins over the legacy key.
+  {
+    const store = makeStore({
+      td_widget_visibility: JSON.stringify({ 'slot-journal-at': true, 'slot-summary-at': false }),
+    });
+    const win = makeSandbox(store, []);
+    assert(win.WidgetPersistence.load()['slot-summary-at'] === false,
+      'v3→v4: an explicit new key is not clobbered by the legacy one');
+  }
+}
+
 // ── 4. save() persists only canonical IDs with boolean coercion ───
 {
   const store = makeStore();
@@ -390,7 +421,7 @@ function makeSandbox(store, catalogue) {
     const win = makeSandbox(store, []);
     win.WidgetPersistence.load();
     assert(store.getItem('plugin_tips') === null, 'v2→v3: no stale key is created');
-    assert(store.getItem('td_widget_visibility_version') === '3', 'the store version is 3');
+    assert(store.getItem('td_widget_visibility_version') === '4', 'the store version is 4');
   }
 }
 

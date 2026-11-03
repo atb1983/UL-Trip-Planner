@@ -142,6 +142,13 @@
         // slot-*-at slots; the gallery card's Dashboard switch shows n/a.
         { slot: 'slot-debrief-at',   span: 1, tint: 'slate-dark', label: 'Trip Debrief',     focus: ['active'] },
         { slot: 'slot-timer-at',     span: 1, tint: 'slate',  label: 'Timer',            focus: ['active'] },
+        // The finished trip's recap is CORE (user request: "it should be the trip
+        // summary (base type of plugin) so we always show it, not only when the
+        // journal is enabled"). The card is rendered by the journal component but
+        // OWNED here, so the journal toggle cannot take the trip's own record
+        // away. Renamed from slot-journal-at when it left the journal's surfaces;
+        // a persisted visibility toggle migrates in WidgetIds (v3 → v4).
+        { slot: 'slot-summary-at',   span: 2, tint: 'slate-dark', label: 'Trip Summary',   focus: ['active'] },
       ],
       active: [],
       designer: [
@@ -1138,14 +1145,13 @@
     location: 'plugin',
     surfaces: {
       sidebar: [],
-      // User request: Trip Journal is an Active-Trip widget ONLY — its
-      // canvas surface lives in the AT (slot-journal-at), never on the
-      // dashboard grid. The rail + hero 📓 chip remain its tool surfaces.
-      // Declared here so the gallery's per-surface switch (2026-08) can
-      // persist visibility for slot-journal-at.
-      widget: [
-        { slot: 'slot-journal-at', span: 1, tint: 'brown', label: 'Trip Journal', focus: ['active'] },
-      ],
+      // User request: Trip Journal is an Active-Trip TOOL — the rail tab and the
+      // hero 📓 chip — with NO canvas surface of its own. The card that used to
+      // live here (slot-journal-at) is the finished trip's Trip Summary, which is
+      // core: it is declared under the system plugin above as slot-summary-at,
+      // because a journal toggle must not decide whether a finished trip gets
+      // its recap. Nothing else mounts a journal canvas widget.
+      widget: [],
       active: [],
       designer: [],
       inspector: [],
