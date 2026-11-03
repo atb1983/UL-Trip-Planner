@@ -16055,6 +16055,17 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       var _title = _archFirst(_facts.tripNameAuto ? undefined : _facts.tripName, _facts.name) || _placeLabel;
       if (_place.isCoords && missionParams.activity && !_facts.tripName) _title = String(missionParams.activity);
       if (!_title) _title = String(missionParams.activity || 'Trip');
+      // THE DRAFT'S OWN PLACE. `missionParams` is the server RESULT whenever
+      // there is one, and the result does not echo the place the user planned
+      // from — so a trip started in a city was archived with no origin and no
+      // location name at all, leaving Trip Details' Route card with nothing to
+      // name (user report: "at least it should show the start location of the
+      // trip"). The draft is the subject the user picked; the result is the
+      // fallback, never the only source.
+      var _archOrigin = _archFirst(_facts.origin, _facts.originName, _facts.cityInput,
+        _facts.locationName, missionParams.origin, missionParams.cityInput);
+      var _archPlace = _placeLabel || _archFirst(_facts.locationName, _facts.cityInput,
+        _facts.originName, missionParams.locationName) || '';
       logEntry = {
         missionParams: missionParams,
         timestamp: now,
@@ -16062,8 +16073,8 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         endTs: now,
         startTs: (missionParams.startDate ? new Date(missionParams.startDate).getTime() : now) || now,
         title: _title,
-        locationName: _placeLabel,
-        origin: missionParams.origin || missionParams.cityInput || '',
+        locationName: _archPlace,
+        origin: _archOrigin || '',
         // The ORIGIN COORDINATES ride with the record so a finished trip can draw
         // its start point even when it was planned by place NAME (a place-name
         // plan carries `originLat`/`originLon` or an `originObj`). Without them
