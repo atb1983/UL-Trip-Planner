@@ -3559,6 +3559,17 @@ function _scanTripTemps(dayArr, draft) {
     var minSave = Number(opts && opts.minSave) || 50;
     try {
       var owned = _getOwnedClosetItems() || [];
+      // A packed checklist key is NORMALIZED, not a display name: "fleecegridjacket"
+      // and "dogcollapsiblebowl" are what `_normGearName` makes of them (user
+      // report: the Lighter-swaps rows read "fleecegridjacket"). The swap card
+      // prints `name`, so the synthetic row below is given the OWNED item's own
+      // spelling when the closet can vouch for it, and keeps the raw key in
+      // `_name` for every weight/key read.
+      var ownedByNorm = {};
+      for (var _on = 0; _on < owned.length; _on++) {
+        var _onName = owned[_on] && (owned[_on].name || owned[_on].item);
+        if (_onName) ownedByNorm[_normGearName(_onName)] = _onName;
+      }
       var packed = _getPackedState() || {};
       var present = _checklistPresentSet(packed);
       var rows = [];
@@ -3572,7 +3583,7 @@ function _scanTripTemps(dayArr, draft) {
           var rn = rows[p] && (rows[p].name || rows[p]._name || rows[p].item) || '';
           if (rn && _normGearName(rn) === norm) { already = true; break; }
         }
-        if (!already) rows.push({ name: names[j], _name: names[j], category: '' });
+        if (!already) rows.push({ name: ownedByNorm[norm] || names[j], _name: names[j], category: '' });
       }
       var exclude = _packedKeySet(packed);
       for (var x = 0; x < names.length; x++) exclude[names[x]] = true;
