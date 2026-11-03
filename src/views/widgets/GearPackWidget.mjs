@@ -7587,17 +7587,24 @@ function _gpRunPackAll(names, opts) {
       // One row = the heavier item, the arrow, the lighter one, the saving and
       // the press. Weight cells are tabular so the column reads as a column, and
       // the press is a 44px target like every other control in the card.
-      // TWO LINES PER SWAP (user request: "try to make the rows more condensed").
-      // Line 1: the row and what it saves. Line 2: the candidate and the
-      // before → after weights as ONE tabular cell. The press spans both lines
-      // and keeps its 44px target, so condensing never shrinks the touch area.
-      '.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"name save cta" "to wt cta"; align-items:center; column-gap:6px; padding:2px 0; font-size:11px; } ' +
-      '.gpa-row--swap .gpa-name { grid-area:name; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
-      '.gpa-row--swap .gpa-to { grid-area:to; } ' +
+      // TWO LINES PER SWAP, and NOTHING truncated (user report: "it is cutting
+      // off and it is ugly"). Line 1: the row and what it saves. Line 2: the
+      // candidate, the before → after weights, and the press. The press used to
+      // span BOTH lines, which took ~70px out of line 1 and ~70px out of line 2
+      // on the narrowest cards — the name and the candidate then ellipsised
+      // exactly where the item's identity lives ("Dog Pack / Carry → Dog
+      // Collapsible…"). It now owns a cell on the second line only, both text
+      // cells wrap rather than clip, and the weights read as a change.
+      '.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"name save save" "to wt cta"; align-items:center; column-gap:6px; row-gap:2px; padding:4px 0; font-size:11px; } ' +
+      '.gpa-row--swap .gpa-name { grid-area:name; min-width:0; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; } ' +
+      '.gpa-row--swap .gpa-to { grid-area:to; min-width:0; white-space:normal; overflow-wrap:anywhere; overflow:visible; text-overflow:clip; } ' +
       '.gpa-row--swap .gpa-save { grid-area:save; justify-self:end; } ' +
       '.gpa-row--swap .gpa-wt-pair { grid-area:wt; justify-self:end; display:inline-flex; align-items:baseline; gap:3px; font-size:10px; color:var(--text-tertiary,#94a3b8); font-variant-numeric:tabular-nums; } ' +
       '.gpa-row--swap .gpa-wt-pair .gpa-wt { margin-left:0; } ' +
-      '.gpa-row--swap .gpa-btn { grid-area:cta; align-self:center; } ' +
+      // Two weights side by side are two numbers; the arrow makes the pair read
+      // as the change the press makes ('280 g → 35 g').
+      '.gpa-row--swap .gpa-wt-pair .gpa-wt + .gpa-wt::before { content:"\u2192"; margin-right:3px; color:var(--text-muted,#64748b); } ' +
+      '.gpa-row--swap .gpa-btn { grid-area:cta; justify-self:end; align-self:center; } ' +
       '.gpa-wt--before { opacity:0.55; text-decoration:line-through; font-variant-numeric:tabular-nums; } ' +
       '.gpa-save { color:var(--success,#34d399); font-variant-numeric:tabular-nums; font-weight:750; } ' +
       '.gpa-btn--mini { min-height:44px; min-width:44px; padding:6px 12px; font-size:11px; } ' +
