@@ -36,7 +36,7 @@ import { _esc, _fmtWt, _gearMode, _strategyModeDelta, gearPackChecklistProgress,
   gearPackChecklistMutation, _setPackPreApply, _hasPackPreApply,
   _restorePackPreApply, _catOrder, _catKey, _catLabel, _isPluginEnabled,
   gearPackPlanRowNames, _readDraft,  _getPackedState, _gk, gearPackLighterSwaps,
-  _normGearName } from '/js/widgets/GearPackCore.mjs';
+  _normGearName, _subCaption, LAYER_CLS_SUB } from '/js/widgets/GearPackCore.mjs';
 import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The day's dark window, from the ONE owner of the rule (GearKit), reached
 // through GearPackCore's `_gk` seam — the same bridge every weight read in this
@@ -259,8 +259,24 @@ function _groupStarters(rows) {
       byKey[key] = { key: key, cat: cat, label: label, items: [] };
       keys.push(key);
     }
+    // THE ROW'S OWN SUBCATEGORY, carried so the write files the item where the
+    // advice row already shows it. The starter write used to pass the CATEGORY
+    // only, so the add had no filing for the row and the checklist re-derived
+    // one from the name: "UL Windbreaker" — a Clothing › Shell item — landed
+    // under Accessory › Detail (user report: "when adding the items they are
+    // showing in the incorrect category"). `_subCaption` is the same owner the
+    // pack rows, the popovers and the ghost repair read, so an owned row keeps
+    // its real filing; the layer token is only the fallback for a catalog gap
+    // row that has no subcategory of its own.
+    var rowSub = '';
+    try { rowSub = _subCaption(row) || ''; } catch (_) { rowSub = ''; }
+    if (!rowSub) {
+      var rowLayerCls = (row._layer && row._layer.cls) || '';
+      rowSub = (rowLayerCls && LAYER_CLS_SUB[rowLayerCls]) ? LAYER_CLS_SUB[rowLayerCls] : '';
+    }
     byKey[key].items.push({
       name: row.name,
+      sub: rowSub,
       wt: Number(row.wt) || 0,
       must: row.must === true,
       rec: row.rec === true,
@@ -1612,6 +1628,10 @@ function applyGearPackAdviceStarters(group) {
       gearPackChecklistMutation('add', {
         name: it.name,
         category: group.cat,
+        // The subcategory the row was listed under. Omitting it was the whole
+        // defect: the add fell back to a name-derived layer, so a Clothing ›
+        // Shell jacket was filed as Accessory › Detail.
+        sub: it.sub || '',
         weight: it.wt,
         must: it.must,
         rec: it.rec

@@ -991,6 +991,56 @@ async function runTests() {
       'a pack that already holds a headlamp gets no advice');
   });
 
+  await tester.group('a starter row is added under the subcategory it was listed under', (t) => {
+    // User report: "when adding these items they are showing in the incorrect
+    // category" — pressing "Add these 7 items" filed UL Windbreaker (a Clothing
+    // › Shell jacket) as Accessory › Detail, because the write passed the
+    // CATEGORY only and the checklist re-derived a filing from the name.
+    const sandbox = buildSandbox(createDom(), { storage: { td_gear_checklist: '{}' } });
+    // The pack's mutation reads the current trip's result off the shared store,
+    // which the shell publishes before any modal mounts (same stub as the
+    // headlamp group below).
+    const record = {};
+    sandbox.sb.window.ApiResults = {
+      ensureObject: () => record,
+      update: (fn) => { fn(record); return record; },
+      peek: () => record,
+      set: () => record,
+    };
+
+    // 1. The model carries the row's OWN subcategory, through the same caption
+    //    owner the pack rows and popovers read (a stored 'Clothing>Shell' is
+    //    captioned by its bare token).
+    const groups = sandbox.sb._groupStarters([
+      { name: 'UL Windbreaker', cat: 'Clothing', wt: 85, subcategory: 'Clothing>Shell' },
+      // A catalog GAP row has no subcategory of its own — its layer token is
+      // the fallback the pack's own ghost repair uses.
+      { name: 'Rain Shell', cat: 'Clothing', wt: 320, _layer: { cls: 'shell' } },
+    ]);
+    t.assert(groups.length === 1 && groups[0].items.length === 2,
+      'precondition: both rows group under Clothing (got ' + JSON.stringify(groups.map((g) => g.items.length)) + ')');
+    t.assert(groups[0].items[0].sub === 'Shell',
+      'the owned row carries its own subcategory (got ' + JSON.stringify(groups[0].items[0]) + ')');
+    t.assert(groups[0].items[1].sub === 'Shell',
+      'and a gap row falls back to its layer token (got ' + JSON.stringify(groups[0].items[1]) + ')');
+
+    // 2. The write hands it to the pack, so the stored placeholder files under
+    //    the same subcategory the advice row showed.
+    const wrote = sandbox.sb.applyGearPackAdviceStarters(groups[0]);
+    t.assert(wrote === true, 'the starter press writes');
+    // A plain add lands on the trip's own list (`lastApiResult.totalList`), and
+    // THIS is the record the checklist draws the row from — so it is where the
+    // filing has to survive.
+    const added = (record.totalList || []).filter((r) => (r.name || r.item) === 'UL Windbreaker')[0] || null;
+    t.assert(!!added, 'the press adds the row to the pack list (got '
+      + JSON.stringify((record.totalList || []).map((r) => r.name || r.item)) + ')');
+    t.assert(!!added && added.category === 'Clothing',
+      'with its category (got ' + JSON.stringify(added) + ')');
+    t.assert(!!added && /Shell/.test(String(added.subcategory || '')),
+      'and its own subcategory, so the row files under Clothing \u203A Shell instead of a name-derived guess (got '
+      + JSON.stringify(added && added.subcategory) + ')');
+  });
+
   return tester.report();
 }
 
