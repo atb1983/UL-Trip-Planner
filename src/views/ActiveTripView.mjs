@@ -1472,7 +1472,7 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub" data-i18n="wrapHub.journal.sub">Notes &amp; Memories</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge purple" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.badge">✍️ Notes</span>
+          <span class="at-wrap-card-badge purple" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.open">📓 Open log</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
@@ -1481,7 +1481,7 @@ var AT_HERO_TEMPLATE = `
           </div>
         </div>
         <div class="at-wrap-card-footer">
-          <span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Audit Journal →</span>
+          <span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Open trip log →</span>
         </div>
       </button>
 
@@ -10063,28 +10063,36 @@ function atHydrateWrapHub(canvas) {
   }
   if (gearOn) atSetBind(canvas, 'at-wrap-gear-weight', dwReviewed ? _atT('wrapHub.gear.verified', 'Verified ✓') : (dwCount > 0 ? (dwCount + ' ' + _atT('wrapHub.gear.unusedItems', 'unused items')) : _atT('wrapHub.gear.review', 'Review dead weight')));
 
-  // 2. Journal status (user request 2026-09): the card body must say how
-  // many entries + how complete the log is ("3 entries · 62%") instead of
-  // the generic "Add trail note" — same status line as the hero chip
-  // (atJournalStatusText), so the two surfaces never diverge.
-  // The entry's own notes/moments outrank the live journal (the finish teardown
-  // clears it): the card must not claim "No trail notes yet" over a logged trip.
+  // 2. Journal status. REVIEWED, not "notes exist" (user request: "notes are not
+  // required, the user can just open the journal full panel then we make it as
+  // reviewed"). A finished trip's log is the record of what happened; a walker
+  // who wrote nothing is not failing a task, so the card asks to OPEN the log
+  // and the opening is the review — the same flag contract as the pack audit
+  // (td_active_trip_dead_weight_reviewed), and the one place this card's ✓ comes
+  // from.
   var recNotes = wrapEntry ? atArchivedJournalCount(wrapEntry) : 0;
-  var hasNotes = recNotes > 0 ? true : atHasJournalEntry();
+  var journalReviewed = false;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      journalReviewed = window.localStorage.getItem('td_active_trip_journal_reviewed') === '1';
+    }
+  } catch (_) {}
+  // The body states the log's size when there is one and what the card is FOR
+  // when there is not — never a reproach over a trip the user just read back.
   var journalText = recNotes > 0
     ? (recNotes === 1 ? _atT('at.journalChip.oneMoment', '1 moment') : _atT('at.journalChip.moments', '{n} moments', { n: recNotes }))
-    : atJournalStatusText();
+    : (atHasJournalEntry() ? atJournalStatusText() : _atT('wrapHub.journal.openLog', 'Open the trip log'));
   var badgeJournal = wrapHub.querySelector('#at-wrap-badge-journal');
   if (journalOn && cardJournal && badgeJournal) {
-    if (hasNotes) {
+    if (journalReviewed) {
       cardJournal.className = 'at-wrap-card status-done';
       badgeJournal.className = 'at-wrap-card-badge emerald';
-      badgeJournal.textContent = _atT('wrapHub.journal.done', '✓ Logged');
+      badgeJournal.textContent = _atT('wrapHub.journal.reviewed', '✓ Reviewed');
       readyCount++;
     } else {
       cardJournal.className = 'at-wrap-card status-journal';
       badgeJournal.className = 'at-wrap-card-badge purple';
-      badgeJournal.textContent = _atT('wrapHub.journal.badge', '✍️ Notes');
+      badgeJournal.textContent = _atT('wrapHub.journal.open', '📓 Open log');
     }
   }
   if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', journalText);
@@ -10342,13 +10350,26 @@ function atWireWrapHub(canvas) {
     // state is cleared at finish, so an editor opened without it came up blank.
     var jTrip = null;
     try { jTrip = atResolveTripSummaryDraft() || null; } catch (_) { jTrip = null; }
+    // OPENING THE LOG IS THE REVIEW (user request: notes are not required). The
+    // flag is written only once a surface actually opened, so a build with no
+    // journal surface can never claim a review nobody saw.
+    var markJournalReviewed = function () {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('td_active_trip_journal_reviewed', '1');
+        }
+      } catch (_) {}
+      try { atHydrateWrapHub(canvas); } catch (_) {}
+    };
     var jProps = {};
-    if (rec) jProps.trip = rec;
+    // `_archiveEntry` is the WRITE-BACK target: the editor opened over a record
+    // must replace THAT record, not the (already cleared) live journal.
+    if (rec) { jProps.trip = rec; jProps._archiveEntry = rec; }
     else if (jTrip) jProps.trip = jTrip;
     try {
       if (typeof window.journalOpenEditModal === 'function') {
         if (window.journalOpenEditModal(jTarget, jProps)) {
-          try { atHydrateWrapHub(canvas); } catch (_) {}
+          markJournalReviewed();
           return;
         }
       }
@@ -10356,8 +10377,7 @@ function atWireWrapHub(canvas) {
     if (rec && jTarget && typeof window.mountJournalFull === 'function') {
       try {
         window.mountJournalFull(jTarget, { mode: 'summary', trip: rec, summary: true });
-        // The card states the entry count the panel now shows.
-        try { atHydrateWrapHub(canvas); } catch (_) {}
+        markJournalReviewed();
         return;
       } catch (_) { /* fall through to the review ladder below */ }
     }
@@ -10365,7 +10385,7 @@ function atWireWrapHub(canvas) {
     // archived summary — the card must never dead-end.
     try {
       if (rec && atShowArchivedJournalReview(rec)) {
-        atHydrateWrapHub(canvas);
+        markJournalReviewed();
         return;
       }
     } catch (_) {}
@@ -15882,6 +15902,15 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         title: _title,
         locationName: _placeLabel,
         origin: missionParams.origin || missionParams.cityInput || '',
+        // The ORIGIN COORDINATES ride with the record so a finished trip can draw
+        // its start point even when it was planned by place NAME (a place-name
+        // plan carries `originLat`/`originLon` or an `originObj`). Without them
+        // Trip Details' Route card could only list the name, never show where it
+        // was (user request). Written only when the plan actually knew them.
+        originLat: _archFirst(_facts.originLat, missionParams.originLat,
+          missionParams.originObj && missionParams.originObj.lat),
+        originLon: _archFirst(_facts.originLon, missionParams.originLon,
+          missionParams.originObj && missionParams.originObj.lon),
         activity: missionParams.activity || '',
         totalList: missionParams.totalList || [],
         weather: missionParams.weather || {},

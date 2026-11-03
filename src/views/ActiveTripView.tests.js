@@ -16539,7 +16539,7 @@ tester.group('Group 41-D — the hero tool chips are gone; the sidebar is the on
 tester.group('Group 41-E — the journal\u2019s count + completion, now on the wrap hub', function () {
   // The hub paints only on a FINISHED trip (`if (!isComplete) return`), so each
   // case seeds the complete state — the same harness the wrap-hub group uses.
-  function hydrateJournal(win, configure) {
+  function hydrateJournal(win, configure, returnWrites) {
     const writes = {};
     function mkClassList() {
       return { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } };
@@ -16555,7 +16555,20 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
       hidden: true,
       style: { display: '' },
       classList: mkClassList(),
-      querySelector: function () { return mkNode(); },
+      querySelector: function (sel) {
+        // The journal card's BADGE is written directly (not through a
+        // data-bind), so it needs its own capture — the ✓ state is what the
+        // reviewed-flag test reads.
+        if (sel === '#at-wrap-badge-journal') {
+          const badgeNode = mkNode();
+          Object.defineProperty(badgeNode, 'textContent', {
+            set: function (v) { writes['journal-badge'] = v; },
+            get: function () { return writes['journal-badge'] || ''; },
+          });
+          return badgeNode;
+        }
+        return mkNode();
+      },
     };
     const canvas = {
       querySelector: function (sel) {
@@ -16577,16 +16590,34 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
       JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'complete' }));
     configure(win);
     win.atHydrateWrapHub(canvas);
-    return writes['at-wrap-journal-count'];
+    return returnWrites ? writes : writes['at-wrap-journal-count'];
   }
 
   function sandboxWindow() { return runOrchestratorInSandbox(makeDefaultSandboxWindow()).window; }
 
+  // NOTES ARE NOT REQUIRED (user request): with nothing logged the card names
+  // the ACTION (open the log) instead of reporting a missing note as a
+  // shortfall — opening the log is what marks it reviewed.
   const noNotes = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
   });
-  tester.assert(String(noNotes || '').indexOf('No trail notes yet') !== -1,
-    'with no notes the hub says so, rather than showing an empty count (got "' + noNotes + '")');
+  tester.assert(String(noNotes || '').indexOf('Open the trip log') !== -1,
+    'with no notes the hub invites the reader to open the log (got "' + noNotes + '")');
+
+  // NOTES ARE NOT REQUIRED (user request): the card's DONE state comes from the
+  // review flag the open writes, so a trip whose journal was read back but not
+  // annotated still settles — and before that it asks to be opened, not filled.
+  const unreviewed = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+  }, true);
+  tester.assert(String(unreviewed['journal-badge'] || '').indexOf('Open log') !== -1,
+    'before it is opened the badge invites the open (got "' + unreviewed['journal-badge'] + '")');
+  const reviewed = hydrateJournal(sandboxWindow(), function (win) {
+    win.globalIsPluginEnabled = function () { return true; };
+    win.localStorage.setItem('td_active_trip_journal_reviewed', '1');
+  }, true);
+  tester.assert(String(reviewed['journal-badge'] || '').indexOf('Reviewed') !== -1,
+    'opening the log alone marks it reviewed — no entry is required (got "' + reviewed['journal-badge'] + '")');
 
   const notes = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
@@ -21238,8 +21269,8 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
   tester.assert(cardSrc.indexOf('journalOpenEditModal') !== -1
     && cardSrc.indexOf('journalOpenEditModal') < cardSrc.indexOf('mountJournalFull'),
     'the EDIT modal opens first — the record panel is only the fallback');
-  tester.assert(/if \(rec\) jProps\.trip = rec;/.test(cardSrc),
-    'the edit modal is handed the archived ENTRY (an empty editor would be a blank journal)');
+  tester.assert(/if \(rec\) \{ jProps\.trip = rec; jProps\._archiveEntry = rec; \}/.test(cardSrc),
+    'the edit modal is handed the archived ENTRY as BOTH the load source and the write-back target');
   tester.assert(/\{ mode: 'summary', trip: rec, summary: true \}/.test(cardSrc),
     'the record travels as props.trip — the day list and every day\u2019s content come off it');
   tester.assert(cardSrc.indexOf('atShowArchivedJournalReview') > cardSrc.indexOf('mountJournalFull'),
@@ -21255,12 +21286,20 @@ tester.group('the wrap reviews read, and render, the trip\u2019s own record', ()
     'and it mounts in the shared modal the pack/HNP reviews already use');
   tester.assert(jSrc.indexOf('atFinishEsc(') !== -1, 'every recorded value is escaped at the boundary');
 
-  // 5. The CTA says what it does, in both locales.
-  tester.assert(/<span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Audit Journal →<\/span>/.test(viewSrc),
-    'the card reads "Audit Journal →"');
-  tester.assert(dictText.indexOf("'wrapHub.journal.cta': 'Audit Journal →'") !== -1
-    && dictText.indexOf("'wrapHub.journal.cta': 'Auditar Diario →'") !== -1,
-    'and both locales follow the new verb');
+  // 5. The CTA names the ACTION (user request: notes are not required — the
+  // card opens the log, and opening it is the review).
+  tester.assert(/<span class="at-wrap-card-cta" data-i18n="wrapHub.journal.cta">Open trip log →<\/span>/.test(viewSrc),
+    'the card reads "Open trip log →"');
+  tester.assert(dictText.indexOf("'wrapHub.journal.cta': 'Open trip log →'") !== -1
+    && dictText.indexOf("'wrapHub.journal.cta': 'Abrir diario →'") !== -1,
+    'and both locales follow');
+  // 6. DONE comes from the review flag, not from whether a note was written.
+  tester.assert(/td_active_trip_journal_reviewed/.test(viewSrc)
+    && viewSrc.indexOf("setItem('td_active_trip_journal_reviewed', '1')") !== -1,
+    'opening the log records the review — no note is required');
+  tester.assert(dictText.indexOf("'wrapHub.journal.reviewed': '✓ Reviewed'") !== -1
+    && dictText.indexOf("'wrapHub.journal.reviewed': '✓ Revisado'") !== -1,
+    'and the reviewed state speaks both locales');
   ['reviewTitle', 'reviewCount', 'reviewNote', 'reviewNotes', 'reviewDays', 'reviewEmpty', 'moments'].forEach(function (k) {
     const hits = (dictText.match(new RegExp("'wrapHub\\.journal\\." + k + "':", 'g')) || []).length;
     tester.assert(hits === 2, 'wrapHub.journal.' + k + ' exists in EN + ES (got ' + hits + ')');
