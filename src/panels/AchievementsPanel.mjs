@@ -374,9 +374,6 @@ function _apTripKm(rec, fallback) {
       +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'list' ? ' active' : '') + '" data-view="list" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _t('panel.stats.listView', '☰ List') + '</button>'
       +       '</div>'
       +     '</div>'
-      +     '<div class="panel-overflow-section">'
-      +       '<button class="panel-overflow-action" id="achievements-refresh-btn" type="button">\u{1F504} ' + _t('panel.stats.refresh', 'Refresh') + '</button>'
-      +     '</div>'
       +   '</div>'
       + '</div>'
       + '</div>'
@@ -618,37 +615,6 @@ function _apTripKm(rec, fallback) {
       _on(achRing, 'focus', showAchRingTip);
       _on(achRing, 'mouseleave', hideAchRingTip);
       _on(achRing, 'blur', hideAchRingTip);
-    }
-
-    // Refresh action (lives in the ⋯ menu) — actually re-aggregates via
-    // AchievementRepository.refresh() (async) before remounting.
-    var refreshBtn = slotEl.querySelector('#achievements-refresh-btn');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', function () {
-        var popover = slotEl.querySelector('#achievements-overflow-popover');
-        if (popover) popover.hidden = true;
-        var ovBtnEl = slotEl.querySelector('#achievements-overflow-btn');
-        if (ovBtnEl) ovBtnEl.setAttribute('aria-expanded', 'false');
-        refreshBtn.disabled = true;
-        refreshBtn.innerHTML = '\u23F3';
-        function finishRefresh() {
-          mount(slotEl, props);
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('\u{1F504} ' + _t('panel.stats.refreshed', 'Achievements refreshed'), 'info');
-          }
-        }
-        if (window.AchievementRepository && typeof window.AchievementRepository.refresh === 'function') {
-          var p = null;
-          try { p = window.AchievementRepository.refresh(); } catch (_) { p = null; }
-          if (p && typeof p.then === 'function') {
-            p.then(finishRefresh, function () { finishRefresh(); });
-          } else {
-            finishRefresh();
-          }
-        } else {
-          finishRefresh();
-        }
-      });
     }
 
     // View picker (Grid / List) — the 3D Flow (cards) view was removed
