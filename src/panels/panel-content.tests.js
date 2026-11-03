@@ -18561,6 +18561,34 @@ async function runTests() {
     }
   });
 
+  // ─── AchievementsPanel: the badge surface tells the truth about its own
+  // catalogue — translated category labels (the card used to print the raw
+  // `cat` id uppercased), the badge's own emblem while locked (every locked
+  // card was the same 🔒), and progress only where the row publishes a
+  // numeric threshold. Plus the visible no-match state for the filters.
+  await tester.group('AchievementsPanel: translated categories, honest per-badge progress, no-match state', (t) => {
+    const mockBadges = [
+      { id: 'first_trip', name: 'First Steps', emoji: '🥾', cat: 'milestone', desc: 'Log your first trip', earned: true, earnedAt: '2026-08-15T04:19:15.064Z' },
+      { id: 'ten_trips', name: 'Ten Trips', emoji: '🔟', cat: 'milestone', desc: '10 trips logged', earned: false, threshold: { type: 'trips', target: 10 } },
+      { id: 'hundred_km', name: 'Century Club', emoji: '💯', cat: 'distance', desc: '100 km total', earned: false, threshold: { type: 'km', target: 100 } }
+    ];
+    const win = loadPanel('AchievementsPanel.mjs', {
+      AchievementRepository: { getAll: () => mockBadges, getDefinitions: () => mockBadges },
+      UserStatsRepository: { get: () => ({ tripsCount: 4, totalDistance: 25, level: 'Pathfinder' }) }
+    });
+    const html = win.AchievementsPanel.getContent();
+    t.assert(html.indexOf('1 of 3 unlocked') !== -1, 'hero counts the real catalogue size');
+    t.assert(html.indexOf('aria-valuetext="1 of 3 unlocked"') !== -1, 'progress track exposes the ratio as text');
+    t.assert(html.indexOf('MILESTONE') === -1 && html.indexOf('DISTANCE') === -1,
+      'cards print the translated category label, not the raw id');
+    t.assert(html.indexOf('🔟') !== -1 && html.indexOf('💯') !== -1,
+      'a locked card keeps its own emblem');
+    t.assert(html.indexOf('4 / 10 trips') !== -1, 'locked trips badge shows distance to its threshold');
+    t.assert(html.indexOf('25 / 100 km') !== -1, 'locked km badge shows distance to its threshold');
+    t.assert(html.indexOf('id="achievements-no-match"') !== -1, 'filters have a visible no-match state');
+    t.assert(html.indexOf('Pathfinder') !== -1, 'level pill shows the real ladder rung');
+  });
+
   // ─── BriefingPanel: the Quick Risks card is REMOVED (user request
   // 2026-08) — the reusable Conditions Preview component carries its own
   // Quick Risks section, so the briefing no longer renders a duplicate
