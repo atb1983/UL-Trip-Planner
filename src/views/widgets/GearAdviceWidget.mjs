@@ -1438,6 +1438,18 @@ function _gpaBodyHtml(m) {
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
         'The pack advice shows once you add gear to this trip.')) + '</p>'
       + '</div>')));
+    // …and the SWAPS. This branch rendered the starters and stopped, so a pack
+    // whose rows are all still UNTICKED showed no swap at all — the advice
+    // appeared only after the first tick (user report: "it should detect that I
+    // already have in my checklist a heavier pack and suggest a swap, right? it
+    // only does that if I mark the heavier pack as 'packed'"). A swap is a fact
+    // about the rows on the LIST, not about which of them are in the bag:
+    // `gearPackLighterSwaps` asks presence and reports the tick state
+    // separately (`present` / `packed`), and an unticked row is exactly the row
+    // the user can still change before packing it. What the block is NOT for is
+    // an EMPTY list — no rows means no scan, so the block is empty and the
+    // plain empty states below stay untouched.
+    body += swaps;
   } else if (m.needsForecast) {
     // The delta, the mode note and the two mode-dependent actions are all
     // statements about an auto list. With no forecast the pack answers none of
