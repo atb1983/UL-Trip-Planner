@@ -433,6 +433,10 @@ function gearPackAdviceModel(ctx) {
     packable: packable,
     delta: delta,
     starters: _groupStarters(host.starters),
+    // Whether those rows were really published. `false` means the list is
+    // UNKNOWN, not empty — the manual branch states its completion claim only
+    // over a list that was computed and came back empty.
+    startersKnown: host.startersKnown !== false,
     // The shortcut exists only where the host can honour it: it writes through
     // the SAME pair the strategy chip writes through, so the card is a shortcut
     // to the chip's answer, never a second writer for the mode. A gated pack is
@@ -1483,12 +1487,17 @@ function _gpaBodyHtml(m) {
     // is the whole body — the note names why they are the only advice left. With
     // none, the trip's list is already answered, which is worth saying instead of
     // falling through to the auto comparison's "Nothing worth swapping".
-    body = starters || ('<div class="gpa-block gpa-done">'
+    // THE CLAIM NEEDS A LIST THAT WAS COMPUTED. An empty starter list from a
+    // host that never published one is "unknown", not "nothing to add" — and
+    // the card printed the completion over a pack holding almost nothing, which
+    // then listed twenty missing items the moment an unrelated row was ticked
+    // (user report). `startersKnown === false` therefore says nothing at all.
+    body = starters || (m.startersKnown === false ? '' : ('<div class="gpa-block gpa-done">'
       + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.manualCoveredTitle',
         'Nothing else this trip asks for')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.manualCoveredHint',
         'Everything this trip asks for is already on your checklist \u2014 tick items off as you pack them.')) + '</p>'
-      + '</div>');
+      + '</div>'));
     // …and the SWAPS, in the mode that had no advice at all. A manual pack is
     // built by the user, so "what is missing" is often nothing while "what could
     // be lighter" is not (user report: manual mode suggested nothing).

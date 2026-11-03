@@ -1193,6 +1193,29 @@ async function runTests() {
       'and the list stays for the rows still to add');
   });
 
+  // THE COMPLETION CLAIM NEEDS A LIST THAT WAS COMPUTED (user report: manual
+  // mode said "Nothing else this trip asks for" over a pack holding almost
+  // nothing, and the trip's list appeared only after an unrelated row was
+  // ticked — the empty starter list was UNKNOWN, not empty).
+  await tester.group('a manual card makes no completion claim over an unpublished list', (t) => {
+    const dom = createDom();
+    const sandbox = buildSandbox(dom, {
+      storage: {
+        td_gear_pack_strategy: 'manual',
+        td_gear_checklist: JSON.stringify({ 'Rain Shell': true }),
+      },
+    });
+    const model = (known) => Object.assign(sandbox.sb.gearPackAdviceModel({ starters: [] }), {
+      startersKnown: known, progress: { packed: 1, total: 5, pct: 20 },
+    });
+    const unknown = sandbox.sb.buildGearPackAdviceHtml(model(false));
+    t.assert(unknown.indexOf('Nothing else this trip asks for') === -1,
+      'an unpublished list claims nothing (got ' + unknown.slice(0, 240) + ')');
+    const known = sandbox.sb.buildGearPackAdviceHtml(model(true));
+    t.assert(known.indexOf('Nothing else this trip asks for') !== -1,
+      'and a list that WAS computed and came back empty still states the trip is covered');
+  });
+
   // A SWAP IS A REPLACE (user report: "this doesn't swap it adds the new item
   // without removing the old one"). The press was remove-then-add, and the two
   // halves wrote different lists, so the heavier row survived beside the lighter
