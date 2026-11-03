@@ -2927,6 +2927,29 @@ async function runTests() {
     t.assert(all.indexOf('🏁 Destination') !== -1 && all.indexOf('Refugio de Poqueira') !== -1,
       'the destination renders when the record carries one');
 
+    // ── A dashboard quick trip archives the place in its DESCRIPTION line
+    //    ("Walk · Ciudad Real, ES") — the Route card used to answer "No route
+    //    recorded" over it (user report: "at least it should show the start
+    //    location of the trip").
+    const descOnly = { name: 'Leisurely Walk', activity: 'walk', desc: 'Walk · Ciudad Real, ES' };
+    const descSlot = buildMockSlot();
+    sb.window.mountJournalFull(descSlot, {
+      mode: 'summary', readOnly: true, trip: descOnly, tab: 'route'
+    });
+    const descHtml = descSlot._innerHTML;
+    t.assert(descHtml.indexOf('No route recorded') === -1
+      && descHtml.indexOf('🚩 Start') !== -1 && descHtml.indexOf('Ciudad Real, ES') !== -1,
+      'a record whose only place is its <Activity> · <Place>, <REGION> line still names the start');
+    // …and a free-text description is NOT belief: a sentence is not a location.
+    const proseSlot = buildMockSlot();
+    sb.window.mountJournalFull(proseSlot, {
+      mode: 'summary', readOnly: true, tab: 'route',
+      trip: { name: 'Loop', desc: 'Great day · no rain, windy and calm' }
+    });
+    t.assert(proseSlot._innerHTML.indexOf('🚩 Start') === -1
+      && proseSlot._innerHTML.indexOf('No route recorded') !== -1,
+      'a description that is prose is not turned into a start point');
+
     t.assert(all.indexOf('Forecast') !== -1 && all.indexOf('21°') !== -1 && all.indexOf('9°') !== -1,
       'the forecast card prints each day\'s high and low');
     t.assert(all.indexOf('30 km/h') !== -1 && all.indexOf('55%') !== -1,

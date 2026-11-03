@@ -1326,6 +1326,59 @@ function _jfBriefDayTabsHtml(trip, mp, briefDay) {
 // projection is the SHARED RouteUiHelpers.projectRouteSvg (the one bounds
 // implementation every route surface uses, per AGENTS §8); the inline fallback
 // below mirrors it for a bare harness with no bridge, and is honest about it.
+/** A place value as TEXT. A record stores places as strings, as
+ *  `{ name | label | city }` objects, and as coordinate pairs. */
+function _jfPlaceWord(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'string') return v.trim();
+  if (typeof v === 'object') return _jfFirstText(v.name, v.label, v.title, v.place, v.city, v.locationName);
+  return '';
+}
+
+/** The trip's START POINT, through every shape a record is read in.
+ *
+ * The origin is mandatory on a trip, so "No route recorded" over a record that
+ * carries one is the answer this card must never give. The read walks the plan
+ * (props + `missionParams`), the entry's own flattened fields, the first stop of
+ * a route list — and, last, the place the archive states in its description line
+ * ("Walk · Ciudad Real, ES"), which is the only trace a dashboard quick trip
+ * left behind when nothing else was flattened into the entry (user report: the
+ * Route card said "No route recorded" over a trip that started in Ciudad Real:
+ * "at least it should show the start location of the trip").
+ */
+function _jfTripStart(trip, mp) {
+  var m = mp || {};
+  var t = trip || {};
+  var inner = (t.missionParams && typeof t.missionParams === 'object') ? t.missionParams : {};
+  var direct = _jfFirstText(
+    _jfPlaceWord(m.origin), _jfPlaceWord(m.startLocation), _jfPlaceWord(m.cityInput),
+    _jfPlaceWord(m.locationName), _jfPlaceWord(m.location),
+    _jfPlaceWord(inner.origin), _jfPlaceWord(inner.startLocation), _jfPlaceWord(inner.cityInput),
+    _jfPlaceWord(inner.locationName), _jfPlaceWord(inner.location),
+    _jfPlaceWord(t.origin), _jfPlaceWord(t.startLocation), _jfPlaceWord(t.routeStart),
+    _jfPlaceWord(t.cityInput), _jfPlaceWord(t.locationName), _jfPlaceWord(t.location)
+  );
+  if (direct) return _jfCoordLabel(direct) || direct;
+  var src = m.route || m.routePoints || m.waypoints || m.stops
+    || inner.route || inner.routePoints || inner.waypoints || inner.stops
+    || t.waypoints || t.stops || null;
+  if (Array.isArray(src) && src.length) {
+    var first = _jfPlaceWord(src[0]);
+    if (first) return _jfCoordLabel(first) || first;
+  }
+  // …and the archive's own descriptive line, in the shape the archiver writes:
+  // "<Activity> · <Place>, <REGION>". Only a tail that states a region CODE is
+  // believed — a free-text description is a sentence, not a location, and a
+  // sentence under "Start" would be an invented fact.
+  var desc = _jfFirstText(t.desc, t.description, m.desc, m.description, inner.desc);
+  if (desc && desc.indexOf('·') !== -1) {
+    var segs = desc.split('·');
+    var tail = String(segs[segs.length - 1] || '').trim();
+    if (tail.indexOf(',') !== -1 && /,\s*[A-Z]{2}\s*$/.test(tail)) return tail;
+  }
+  return '';
+}
+
 function _jfRouteData(trip, mp) {
   mp = mp || {};
   // THE ARCHIVE KEEPS THE PLAN UNDER `missionParams`. `atComposeArchiveEntry`
@@ -1377,11 +1430,10 @@ function _jfRouteData(trip, mp) {
   // pulled in so a trip that never got waypoints can still show a start → finish
   // preview — but only when the map plugin is on (user request: "if the map
   // plugin is enabled we could include a map of the route").
-  var originRaw = _jfFirstText(mp.origin, mp.cityInput, inner.origin,
-    trip && trip.origin, trip && trip.locationName, trip && trip.location);
-  var origin = _jfCoordLabel(originRaw) || originRaw;
-  var destRaw = _jfFirstText(mp.destination, mp.dest, inner.destination, inner.dest,
-    trip && trip.destination);
+  var origin = _jfTripStart(trip, mp);
+  var destRaw = _jfFirstText(_jfPlaceWord(mp.destination), _jfPlaceWord(mp.dest),
+    _jfPlaceWord(inner.destination), _jfPlaceWord(inner.dest),
+    _jfPlaceWord(trip && trip.destination), _jfPlaceWord(trip && trip.dest));
   var dest = _jfCoordLabel(destRaw) || destRaw;
   // The gate reads the MODULE-level seam (`_jfPluginEnabled`), not the briefing
   // builder's local `_briefPluginOn` — that local is declared inside
@@ -1519,8 +1571,9 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   if (briefDayKey && trip && trip.days && typeof trip.days === 'object') {
     _briefDayData = trip.days[briefDayKey] || null;
   }
-  var origin = mp.origin || trip.origin || mp.cityInput || trip.locationName || trip.location || '';
-  origin = _jfCoordLabel(origin) || origin;
+  // ONE start-point read for every surface (the Briefing's route line, the Route
+  // tab and the hero pill all go through `_jfTripStart`).
+  var origin = _jfTripStart(trip, mp);
   var dest = mp.destination || mp.dest || '';
   var region = mp.region || trip.region || '';
   // Same rule as elevation: an EMPTY `mp.activity` would end the `||` chain even
@@ -3298,7 +3351,7 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
   var heroPillsRow = '';
   var _heroPills = '';
   var _heroRoute = [mp.origin, mp.destination].filter(Boolean).join(' \u2192 ')
-    || (trip && (trip.locationName || trip.activity)) || mp.cityInput || '';
+    || _jfTripStart(trip, mp) || (trip && trip.activity) || mp.cityInput || '';
   if (_heroRoute) _heroPills += '<span class="jfd-hero-pill jfd-hero-pill-route">📍 ' + _esc(String(_heroRoute).slice(0, 30)) + '</span>';
   // A 0 km pill is not a fact worth a chip (user report: the archived hero read
   // "📏 0 km" over a trip whose route the record never carried): a zero or an

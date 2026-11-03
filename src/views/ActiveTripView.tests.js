@@ -14707,6 +14707,22 @@ tester.group('Group 36f — finish preview modal: full summary, Cancel leaves th
   tester.assert(sandboxWindow.localStorage.getItem('td_finish_preview_fullscreen') === '1',
     'and the choice is persisted for the next open');
 
+  // ── The archive carries the DRAFT's place ──
+  // `missionParams` is the server result when there is one, and it does not echo
+  // the place the user planned from, so a trip started in a city was archived
+  // with no start at all (user report: the finished trip's Route card named no
+  // start). The draft's own place now fills it.
+  const composed = sb.window.atComposeArchiveEntry(
+    { activity: 'walk', locationName: 'Ciudad Real', durationDays: 1 }, {});
+  tester.assert(!!composed && composed.locationName === 'Ciudad Real'
+    && composed.origin === 'Ciudad Real',
+    'a draft that names its place archives that place (got '
+      + JSON.stringify(composed && { locationName: composed.locationName, origin: composed.origin }) + ')');
+  const composedOrigin = sb.window.atComposeArchiveEntry(
+    { activity: 'hike', origin: 'Granada', locationName: 'Sierra Nevada' }, {});
+  tester.assert(!!composedOrigin && composedOrigin.origin === 'Granada',
+    'and a stated origin still wins over the location label');
+
   // Cancel → modal closes, the trip is NOT finished.
   els['at-fp-cancel'].dispatch('click');
   tester.assert(finishCalls === 0, 'Cancel closes without finishing (calls: ' + finishCalls + ')');
