@@ -4082,12 +4082,26 @@ function _scanTripTemps(dayArr, draft) {
     // a compatible alternative you added yourself … I added a not fit for this
     // trip item so it shouldn't show that emoji at all").
     if (spec.req.indexOf(cls) !== -1 || pick) {
-      // The layer IS in the plan, and the band × activity gate above already
-      // passed, so this row answers a layer the trip asks for: it is the pick.
-      // The TIER is a separate question (a just-in-case layer is OPTIONAL even
-      // for its pick), which is why `_pick` is recorded rather than inferred
-      // from `_badge` at the render.
-      item._pick = true;
+      // THE PICK, not merely "the layer is in the plan". Being in the plan was
+      // enough while every row that reached here had earned it, but the band ×
+      // activity matcher admits an item rated `any` into EVERY band — so a Down
+      // Jacket the reader added by hand, carrying no temperature rating at all,
+      // was marked as the engine's pick the moment the pack switched to
+      // Recommendations (user: "I added this manually … it is not recommended,
+      // which is what I expect. but if I switch to Recommendations mode it adds
+      // that recommendation badge somehow").
+      //
+      // Two things make a row the pick:
+      //   • it IS the catalogue's named item for the layer, or
+      //   • it carries a REAL temperature rating (a rating that matches this
+      //     band is evidence the engine's own matcher can stand behind).
+      // `any` is not evidence — it is the absence of a rating.
+      var pickName = (pick && (pick.name || pick.item)) || '';
+      var rowName = item.name || item.item || item._name || '';
+      var nameMatches = !!pickName && _normGearName(pickName) === _normGearName(rowName);
+      var tempTok = String(item.bestForTemp || item.temp || '').trim().toLowerCase();
+      var realTemp = !!tempTok && tempTok !== 'any' && tempTok !== 'all' && tempTok !== '*';
+      item._pick = nameMatches || realTemp;
       return _recTier(spec, cls, pick);
     }
     item._pick = false;
