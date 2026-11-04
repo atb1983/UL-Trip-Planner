@@ -15465,19 +15465,15 @@ function atReviewHazards() {
   // the only question is which one is the primary: right-most, in the success
   // ramp, with the other riding beside it in neutral.
   //
-  //   HIGH hazard + pre-deploy → going anyway IS the bold statement the reader
-  //   came to make, so it leads (previous request: "the Start trip anyway
-  //   should be green").
-  //
-  //   Caution-only (MED) list → there is nothing to go "anyway" past: the list
-  //   is a caution and the reader's action is to read it and carry on. The
-  //   accept button leads in green and "Start trip anyway" steps aside as the
-  //   neutral extra (user request: "in this case, acknowledge and continue
-  //   should be green").
+  // The review always leads (user request: swap the two — "Start trip anyway"
+  // takes the neutral style, "Acknowledge & Review Meals" the green one),
+  // whatever the worst tier in the list is. Reading the hazards and carrying
+  // on through the surface the label names is the constructive path; going
+  // anyway is the side route beside it, for a reader who has decided not to
+  // review.
   //
   // A started trip has nothing to start (the button would be a dead press), so
-  // there the accept label is the only action and it keeps the amber default.
-  var _startLeads = _canStartNow && _hasHigh;
+  // there the start is not offered at all and the accept label stands alone.
   var _startOffered = _canStartNow;
   var _startLabel = _atT('at.score.dialog.startAnyway', 'Start trip anyway');
   // Acknowledge, then do what the label promised: take the reader to the
@@ -15519,19 +15515,19 @@ function atReviewHazards() {
     // The dialog closes from its ✕ (top-right), not from a Cancel button in the
     // action row (user request): the row is the CHOICE, and "leave" is chrome.
     closeOnly: true,
-    // The leading action (`_startLeads`, see above): green, right-most. The
-    // accept label names the NEXT step — with the gear row in the list it reads
+    // The leading action: the accept, green and right-most (see above). Its
+    // label names the NEXT step — with the gear row in the list it reads
     // "Acknowledge & Review Gear", so it must acknowledge AND take the user to
     // the gear checklist (the route the footer Review gear pill and the hero
     // Gear chip use); without it the generic "Acknowledge & Continue" keeps the
     // plain acknowledge.
-    confirmLabel: _startLeads ? _startLabel : _acceptLabel,
-    confirmTone: _canStartNow ? 'positive' : null,
-    extraLabel: _startOffered ? (_startLeads ? _acceptLabel : _startLabel) : null,
+    confirmLabel: _acceptLabel,
+    confirmTone: 'positive',
+    extraLabel: _startOffered ? _startLabel : null,
     extraTone: 'neutral',
     type: _hasHigh ? 'danger' : 'warning',
-    onConfirm: _startLeads ? _acknowledgeAndStart : _acknowledgeAndReview,
-    onExtra: _startLeads ? _acknowledgeAndReview : _acknowledgeAndStart
+    onConfirm: _acknowledgeAndReview,
+    onExtra: _startOffered ? _acknowledgeAndStart : null
   });
   if (shown) return;
   if (typeof window.globalShowToast === 'function') {
