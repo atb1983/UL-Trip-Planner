@@ -2225,7 +2225,12 @@
     var name = _mealDisplayName(meal);
     var logged = _consumeItemLogged(name);
     var ringPct = Math.round((done / total) * 100);
-    var h = '<div class="hnp-cook' + (cookOn ? ' is-cook' : ' is-soak') + '" data-hnp-cook="1">';
+    // The guide wears the MEAL's mode, not a two-way "hot or not": an eat-as-is
+    // meal is neither cooked nor soaked, so it takes its own quiet class rather
+    // than the cold-soak tint (see the brief guard below).
+    var h = '<div class="hnp-cook' + (cookOn
+      ? ' is-cook'
+      : (meal && meal.kind === 'nocook' ? ' is-nocook' : ' is-soak')) + '" data-hnp-cook="1">';
     h += '<div class="hnp-cook-head">' +
       '<svg class="hnp-cook-ring" viewBox="0 0 48 48" role="img" aria-label="' +
         _esc(_t('panel.hydrationNutrition.cookRingAria', '{done} of {n} steps done')
@@ -2503,7 +2508,10 @@
     // section states how this meal is made and then walks through it, instead of
     // a block above the steps plus a section of its own (user request: "we only
     // [need] 1 section where it tells us all the steps").
-    var modeBrief = { label: guidanceLabel, text: guidance };
+    // No brief to hand over for an eat-as-is meal: the labels and the fallback
+    // above describe a jar and four hours, and this meal uses neither (user
+    // request: "if no cook item do not show the cold soak clean up section").
+    var modeBrief = (meal.kind === 'nocook') ? null : { label: guidanceLabel, text: guidance };
     var detailStock = _mealPantry(meal, _pantryNow());
     var detailPantry = detailStock.total > 0
       ? '<span class="hnp-idea-pantry ' + (detailStock.missing === 0 ? 'is-ready' : 'is-short') + '">' +
@@ -2567,7 +2575,11 @@
               ? '<div class="hnp-details-label">' + _esc(_t('panel.hydrationNutrition.detailNotesCook', 'Cooking')) + '</div>' +
                 '<p class="hnp-details-note">' + _esc(prepText) + '</p>'
               : '') +
-            (cleanupText
+            // The SAME rule as the guide's brief: an eat-as-is meal has nothing
+            // to soak, so its clean-up notes wear a cold-soak heading nowhere
+            // (user request: "if no cook item do not show the cold soak clean
+            // up section"). Stated once, in the pane's own three readings.
+            (cleanupText && meal.kind !== 'nocook'
               ? '<div class="hnp-details-label">' + _esc(_t('panel.hydrationNutrition.detailNotesClean', 'Cold soak & clean-up')) + '</div>' +
                 '<p class="hnp-details-note">' + _esc(cleanupText) + '</p>'
               : '') +
