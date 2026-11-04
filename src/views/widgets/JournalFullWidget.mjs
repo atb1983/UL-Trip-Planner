@@ -5291,48 +5291,32 @@ function _openJournalEditModal(slotEl, props, opener) {
   _jeModalOwner = slotEl || null;
 
   var activeDay = (props && props.activeDay) || undefined;
-  // A RECORD IS NOT THE LIVE JOURNAL (user report: the wrap hub's "Trail
-  // Journal" card opened a BLANK modal over a finished trip whose log the trip
-  // summary showed). `mountJournalWidget` is the LIVE editor — it always
-  // renders `_readState()`, and a finished trip's live journal is cleared at
-  // finish, so an archived record has to open through the surface that reads
-  // `props.trip.days`: the record summary, whose own Edit action opens the day
-  // editor seeded from the record and saves back into it (`_jfSaveArchivedDay`).
+  // The record this modal describes, when the caller holds one. It is the
+  // companion's source and the editor's state seed — NOT a different surface:
+  // the main canvas below is always the live journal editor (user request).
   var archivedRecord = null;
   if (props && props._archiveEntry && props._archiveEntry.days) archivedRecord = props._archiveEntry;
   else if (props && props.trip && props.trip.days) archivedRecord = props.trip;
   var mainEl = ov.querySelector ? ov.querySelector('[data-je-em-main]') : null;
-  if (mainEl && archivedRecord && typeof mountJournalFull === 'function') {
+  // THE MAIN CANVAS IS ALWAYS THE LIVE JOURNAL EDITOR (user request: "do not
+  // change the panel, just fill it in"). An archived record used to switch
+  // this surface to the journal's read-only Summary card — a "Trip Summary"
+  // recap — which is not the log the card is a door to. What a record changes
+  // is only the editor's STATE: its saved days are handed over, because the
+  // live key is cleared at finish (see `_jfArchivedJournalSeed`).
+  var mainSeed = _jfArchivedJournalSeed(props && (props._archiveEntry || props.trip));
+  if (mainEl && window.mountJournalWidget) {
     try {
-      mainEl.innerHTML = '';
-      mountJournalFull(mainEl, {
-        mode: 'summary',
-        readOnly: true,
-        summary: true,
-        tab: 'journal',
-        trip: archivedRecord,
-        _archiveEntry: archivedRecord,
-        activeDay: activeDay
-      });
-    } catch (_) { /* the record summary is the whole surface here */ }
-  } else if (mainEl && window.mountJournalWidget) {
-    try {
-      // The modal's main canvas is ALWAYS the full interactive journal
-      // editor (edit mode) — the side column carries the read-only Trip
-      // Journal Companion, mirroring the Gear Pack edit modal's checklist
-      // + companions split. The passed props stay untouched for the close
-      // re-mount (the pre-modal state), exactly like the Gear Pack modal.
-      // fullPanel:true tells the editor this is the chrome-less viewport
-      // modal surface — its generic widget header (.w-h), Progressive TOC
-      // sidebar, and Finish Trip strip are redundant here (the modal has
-      // its own title bar + Done footer) and are omitted (user request).
-      // THE PANEL IS THE LIVE EDITOR (the surface the wrap card shows); what
-      // changes is its STATE: a finished trip's own saved log is handed over,
-      // so the editor opens on the trip's day instead of the cleared live key
-      // (user request: keep this panel, just fill it in).
+      // The side column carries the read-only Trip Journal Companion,
+      // mirroring the Gear Pack edit modal's checklist + companions split. The
+      // passed props stay untouched for the close re-mount (the pre-modal
+      // state), exactly like the Gear Pack modal. fullPanel:true tells the
+      // editor this is the chrome-less viewport modal surface — its generic
+      // widget header (.w-h), Progressive TOC sidebar, and Finish Trip strip
+      // are redundant here (the modal has its own title bar + Done footer)
+      // and are omitted (user request).
       var _modalProps = Object.assign({}, props || {}, { mode: 'edit', fullPanel: true });
-      var _seed = _jfArchivedJournalSeed(props && (props._archiveEntry || props.trip));
-      if (_seed) _modalProps.journal = _seed;
+      if (mainSeed) _modalProps.journal = mainSeed;
       window.mountJournalWidget(mainEl, _modalProps);
     } catch (_) {}
   }
