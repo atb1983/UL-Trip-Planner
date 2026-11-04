@@ -191,6 +191,17 @@ globalThis.tdRenderCustomActivityOpt = function tdRenderCustomActivityOpt(canvas
     if (badgeEl) { badgeEl.textContent = ''; badgeEl.setAttribute('hidden', ''); }
     if (opt) opt.setAttribute('data-intensity', '');
   }
+  // The pencil is the EDIT door, and it only exists once there is something to
+  // edit: without a definition the tile itself opens the drawer (there is
+  // nothing to select yet), so a visible pencil would be a second way into the
+  // same empty form. `data-custom-defined` also hides the tile's own ✏️ (CSS),
+  // so the slot never shows two pencils.
+  if (opt) opt.setAttribute('data-custom-defined', name ? 'true' : 'false');
+  var editBtn = canvasEl.querySelector('#td-custom-activity-edit');
+  if (editBtn) {
+    if (name) editBtn.removeAttribute('hidden');
+    else editBtn.setAttribute('hidden', '');
+  }
 };
 
 globalThis.tdApplyCustomActivity = function tdApplyCustomActivity(canvasEl, name, intensity) {

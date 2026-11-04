@@ -20919,6 +20919,97 @@ async function runTests() {
       + (draftSrc2.match(/tdSyncActivityGrid\(canvasEl/g) || []).length + ')');
   });
 
+  // ─── A saved custom activity splits the ✏️ tile in two: the tile SELECTS and
+  //     its pencil EDITS. Before this, any tap on the tile did both, so picking
+  //     the activity the user had just configured dropped them into the editor
+  //     form. The pencil cannot be nested in the radio (invalid markup, and a
+  //     control inside a radio is presentational to AT), so it is a SIBLING
+  //     button in the tile's slot.
+  await tester.group('custom activity tile: tap selects, pencil edits', (t) => {
+    const sb = buildSandbox({});
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    const tile = sb.canvas.querySelector('[data-activity="custom"]');
+    const pencil = sb.canvas.querySelector('#td-custom-activity-edit');
+    t.assert(tile && pencil, 'the custom slot ships the radio and a sibling pencil');
+    const click = function (node) {
+      (node._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    };
+    let opens = 0;
+    const realOpen = sb.sandbox.tdOpenCustomPackPanel;
+    sb.sandbox.tdOpenCustomPackPanel = function () { opens++; };
+
+    // (a) No definition: there is nothing to select, so the tile is the way in
+    //     and the pencil stays hidden (a second door to the same empty form is
+    //     noise).
+    st.customActivityName = '';
+    st.customIntensity = '';
+    st.activity = '';
+    sb.sandbox.tdRenderCustomActivityOpt(sb.canvas);
+    t.assert(pencil.getAttribute('hidden') !== null,
+      'no definition: the pencil is hidden (nothing to edit yet)');
+    t.assert(tile.getAttribute('data-custom-defined') === 'false',
+      'no definition: the tile says so (got '
+      + tile.getAttribute('data-custom-defined') + ')');
+    click(tile);
+    t.assert(opens === 1 && st.activity === '',
+      'no definition: tapping the tile opens the editor and selects nothing (drawer opens: '
+      + opens + ', activity: "' + st.activity + '")');
+
+    // (b) With a definition the tile only SELECTS: a tap meant to pick the
+    //     activity must not land the user in the editor.
+    st.customActivityName = 'Kayaking';
+    st.customIntensity = 'high';
+    st.activity = '';
+    sb.sandbox.tdRenderCustomActivityOpt(sb.canvas);
+    t.assert(pencil.getAttribute('hidden') === null,
+      'a saved definition reveals the pencil');
+    t.assert(tile.getAttribute('data-custom-defined') === 'true',
+      'and the tile reports it (got ' + tile.getAttribute('data-custom-defined') + ')');
+    click(tile);
+    t.assert(opens === 1, 'tapping the tile does NOT open the editor (drawer opens: ' + opens + ')');
+    t.assert(st.activity === 'custom' && st.intensity === 'high',
+      'it selects the saved activity instead (got "' + st.activity + '"/"' + st.intensity + '")');
+    t.assert(tile.getAttribute('aria-checked') === 'true',
+      'and the radio is checked (got ' + tile.getAttribute('aria-checked') + ')');
+
+    // (c) The pencil is the editor, and only the editor.
+    click(pencil);
+    t.assert(opens === 2, 'tapping the pencil opens the editor (drawer opens: ' + opens + ')');
+    t.assert(st.activity === 'custom' && st.customActivityName === 'Kayaking',
+      'and editing leaves the selection alone');
+
+    // (d) Deleting the definition hides the pencil again.
+    sb.sandbox.window.TripDesignerView.deleteCustomActivity(sb.canvas);
+    t.assert(pencil.getAttribute('hidden') !== null,
+      'delete: the pencil goes away with the definition');
+    sb.sandbox.tdOpenCustomPackPanel = realOpen;
+  });
+
+  // ─── ONE dismiss control on the Custom Activity Pack: the header ✕ (user
+  //     request: the footer Cancel button duplicated it). The footer keeps only
+  //     the actions that change the activity — 🗑️ delete and ✨ save.
+  await tester.group('custom activity panel: the header \u2715 is the only cancel', (t) => {
+    const stateSrcX = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    const wiringSrcX = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
+    const tpl = stateSrcX.slice(stateSrcX.indexOf('CUSTOM_PACK_PANEL_TEMPLATE'),
+      stateSrcX.indexOf('ROUTE_PICKER_CANVAS_TEMPLATE'));
+    const closeAt = tpl.indexOf('id="td-custom-pack-close"');
+    const footerAt = tpl.indexOf('class="td-custom-pack-actions"');
+    t.assert(closeAt !== -1, 'the panel ships a ✕ dismiss control');
+    t.assert(closeAt !== -1 && footerAt !== -1 && closeAt < footerAt,
+      'the ✕ sits in the header, above the action footer');
+    t.assert(tpl.indexOf('id="td-custom-pack-cancel"') === -1,
+      'the footer Cancel button is gone (one dismiss control, not two)');
+    t.assert(tpl.indexOf('td-custom-pack-save') !== -1,
+      'the footer still carries the Save action');
+    t.assert(/tdWireCustomPackPanel[\s\S]*?querySelector\('#td-custom-pack-close'\)[\s\S]*?addEventListener\('click'/.test(wiringSrcX),
+      'and the ✕ is wired to the same close seam as the backdrop');
+    t.assert(wiringSrcX.indexOf('td-custom-pack-cancel') === -1,
+      'no dangling Cancel wiring is left behind');
+  });
+
   // ─── The journey band's stage IS readiness (user report: it wore the green ✓
   //     on Plan while CREATE TRIP sat disabled, with Brief highlighted as a
   //     stage the user had not reached).

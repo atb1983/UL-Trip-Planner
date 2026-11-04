@@ -357,11 +357,19 @@ globalThis.WHAT_TEMPLATE = `
   </div>
   <div class="td-section-body">
     <div class="td-activity-scroll" role="radiogroup" aria-label="Activity and intensity" id="td-activity-grid">
-      <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
-        <div class="ai" aria-hidden="true">✏️</div>
-        <div class="an" id="td-custom-activity-label" data-i18n="designer.what.activity.custom">Custom</div>
-        <div class="al td-custom-al" id="td-custom-activity-al" hidden></div>
-      </button>
+      <!-- The ✏️ Custom tile is a SLOT: the radio and its pencil are SIBLINGS.
+           With a saved definition the tile only SELECTS and the pencil EDITS
+           (user request) — a <button> cannot hold another <button> (the parser
+           closes the outer one), so the edit control lives beside the radio in
+           the wrapper that occupies the grid cell. -->
+      <div class="td-activity-slot">
+        <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="" data-custom-defined="false">
+          <div class="ai" aria-hidden="true">✏️</div>
+          <div class="an" id="td-custom-activity-label" data-i18n="designer.what.activity.custom">Custom</div>
+          <div class="al td-custom-al" id="td-custom-activity-al" hidden></div>
+        </button>
+        <button type="button" class="td-activity-edit" id="td-custom-activity-edit" aria-label="Edit custom activity" title="Edit custom activity" data-i18n-aria-label="designer.what.customEditAria" data-i18n-title="designer.what.customEditAria" hidden><span aria-hidden="true">✏️</span></button>
+      </div>
       <span class="td-activity-sep" aria-hidden="true"></span>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
         <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
@@ -1298,12 +1306,15 @@ globalThis.CUSTOM_PACK_PANEL_TEMPLATE = `
       <span class="emoji">✏️</span>
       <span class="title">Custom Activity Pack</span>
     </div>
+    <!-- The ✕ IS the cancel (user request: one dismiss control, in the header,
+         like every other picker panel). The footer keeps only the actions that
+         change the activity: 🗑️ delete and ✨ save. -->
+    <button type="button" class="td-custom-pack-close-btn" id="td-custom-pack-close" aria-label="Close" data-i18n-aria-label="designer.action.close" title="Close" data-i18n-title="designer.action.close">✕</button>
   </header>
   ${getCustomActivityPickerHtml()}
   <footer class="td-custom-pack-actions">
     <button type="button" class="td-qa-btn td-custom-delete-btn" id="td-custom-pack-delete" hidden data-i18n-aria-label="designer.what.customDeleteBtn" aria-label="Delete custom activity" title="Delete custom activity"><span data-i18n="designer.what.customDeleteBtn">🗑️ Delete Activity</span></button>
     <div class="td-custom-pack-actions-right">
-      <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-custom-pack-cancel">Cancel</button>
       <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-custom-pack-save">✨ Save Activity</button>
     </div>
   </footer>

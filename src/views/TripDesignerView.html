@@ -5481,8 +5481,7 @@
     flex-wrap: nowrap;
   }
 
-  /* ── Canonical Cancel / Save button pair ────────────────────────── */
-  .td-custom-cancel-btn,
+  /* ── Save action (dismissing is the header ✕) ───────────────────── */
   .td-custom-save-btn {
     padding: 9px 20px;
     border-radius: 8px;
@@ -5497,24 +5496,6 @@
     justify-content: center;
     gap: 6px;
     transition: all 0.15s ease;
-  }
-
-  /* Cancel — ghost/secondary */
-  .td-custom-cancel-btn {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    color: var(--td-text-tertiary, #64748b);
-  }
-
-  .td-custom-cancel-btn:hover {
-    background: rgba(255, 255, 255, 0.10);
-    color: var(--td-text-primary);
-    border-color: rgba(255, 255, 255, 0.22);
-  }
-
-  .td-custom-cancel-btn:focus-visible {
-    outline: 2px solid var(--td-accent, #06b6d4);
-    outline-offset: 2px;
   }
 
   /* Save — primary green gradient */
@@ -5551,8 +5532,8 @@
     filter: brightness(0.95);
   }
 
-  /* Right-hand action group (Cancel + Save) — keeps the 🗑️ delete action
-     pinned to the left edge of the footer via space-between. */
+  /* Right-hand action group (Save) — keeps the 🗑️ delete action pinned to the
+     left edge of the footer via space-between. */
   .td-custom-pack-actions-right {
     display: flex;
     align-items: center;
@@ -5606,6 +5587,9 @@
 
   /* ── Custom Pack close (✕) button ─────────────────────────────── */
   .td-custom-pack-close-btn {
+    /* The 34px visual is the shape; ::before below grows the POINTER target to
+       44×44 so the ✕ meets the touch baseline without enlarging the header. */
+    position: relative;
     width: 34px;
     min-width: 34px;
     height: 34px;
@@ -5622,6 +5606,13 @@
     margin-left: auto;
     flex-shrink: 0;
     line-height: 1;
+  }
+
+  .td-custom-pack-close-btn::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 10px;
   }
 
   .td-custom-pack-close-btn:hover {
@@ -6240,6 +6231,76 @@
   /* Run's own tier, one step past cycle: a deeper red, still a DOT — the word
      "Very High" beside it is what carries the grade. */
   .td-activity-opt .al.veryHigh::before { background: #ef4444; }
+
+  /* ── Custom activity slot: the tile + its ✏️ EDIT control ────────────────
+     The pencil cannot live inside the radio (a <button> inside a <button> is
+     invalid — the HTML parser closes the outer one), so the slot is the grid
+     cell and the tile fills it. With a saved definition the tile only SELECTS;
+     the pencil is the one way into the editor. */
+  .td-activity-slot {
+    position: relative;
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  .td-activity-slot > .td-activity-opt {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  /* Sits exactly where the tile's ✏️ glyph sits, so the affordance does not
+     move when a definition is saved — the glyph is hidden in that state
+     (`data-custom-defined`) and this button takes its place. The visual is
+     24px; the ::before grows the pointer target to 44×44 (AGENTS.md §5.2)
+     without swallowing the label row below it. */
+  .td-activity-edit {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--td-text-primary);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    z-index: 2;
+  }
+
+  /* An author rule outranks the UA's [hidden] { display: none }, so the
+     hidden state needs its own rule (same reason as .td-activity-opt .al[hidden]). */
+  .td-activity-edit[hidden] { display: none; }
+
+  .td-activity-edit::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
+  }
+
+  .td-activity-edit:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+  }
+
+  .td-activity-edit:focus-visible {
+    outline: 2px solid var(--td-accent);
+    outline-offset: 2px;
+  }
+
+  /* ONE pencil, not two: with a definition the tile's own glyph is the spacer
+     that keeps the label column aligned with its neighbours (visibility, not
+     display, keeps the 20px box). */
+  .td-activity-opt-custom[data-custom-defined="true"] .ai {
+    visibility: hidden;
+  }
 
   /* ── Opportunity Preview Banner (.td-opportunity-preview) ──────── */
   .td-opportunity-preview {
@@ -10321,6 +10382,7 @@
     'designer.sticky.toastPin': { en: '📌 Create Trip bar pinned', es: '📌 Barra de Crear viaje fijada' },
     'designer.sticky.toastUnpin': { en: '📌 Create Trip bar unpinned — scrolls with the form', es: '📌 Barra de Crear viaje sin fijar — se desplaza con el formulario' },
     'designer.action.back':   { en: '← Dashboard',    es: '← Panel' },
+    'designer.action.close':  { en: 'Close',          es: 'Cerrar' },
 
     // ── Canvas-side Map Preview placeholder (P3.x) ──────────────
     'designer.canvas.map.title': { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
@@ -10666,6 +10728,7 @@
     'designer.what.customDeleteBtn': { en: '🗑️ Delete Activity', es: '🗑️ Eliminar actividad' },
     'designer.what.customIntensityTitle': { en: 'Custom activity intensity', es: 'Intensidad de la actividad personalizada' },
     'designer.what.customActivity': { en: 'Custom activity', es: 'Actividad personalizada' },
+    'designer.what.customEditAria': { en: 'Edit custom activity', es: 'Editar la actividad personalizada' },
     'designer.what.customDeleteTitle': { en: 'Delete custom activity?', es: '¿Eliminar la actividad personalizada?' },
     'designer.what.customDeleteMsg': { en: 'Remove "{name}"? Hydration, energy, and gear calculations will fall back to the standard activity profiles.', es: '¿Eliminar "{name}"? Los cálculos de hidratación, energía y equipo volverán a los perfiles de actividad estándar.' },
     'designer.what.customDeleteConfirm': { en: 'Delete activity', es: 'Eliminar actividad' },
