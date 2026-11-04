@@ -1177,12 +1177,16 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    numbers BESIDE it — two compact rows, not four stacked. The basis is what
    lets go first: a narrow sheet still wraps the buttons under the bars rather
    than squeezing the bars to nothing. */
-.hnp-gf-cov{flex:1 1 220px;min-width:0;display:grid;grid-template-columns:minmax(48px,1fr) auto;align-items:center;column-gap:8px;row-gap:4px}
+.hnp-gf-cov{flex:1 1 220px;min-width:0;display:grid;grid-template-columns:auto minmax(40px,1fr) auto;align-items:center;column-gap:8px;row-gap:4px}
 /* Both bars and both meta lines drop the card's own spacing: the grid gap is the
    only space between them. Those margins belong to a full-width block, and
    keeping them here was what made the pair read as four separate statements. */
-.hnp-gf-cov>.hnp-coverage-block,.hnp-gf-cov>.hnp-coverage-water{grid-column:1;margin-top:0}
-.hnp-gf-cov>.hnp-coverage-meta,.hnp-gf-cov>.hnp-coverage-water-meta{grid-column:2;margin-top:0;justify-content:flex-end;white-space:nowrap}
+/* The label owns the FIRST column, so "Meals" and "Water" sit on the strip's
+   leading edge and justify left against it (user request), with the bar taking
+   what is left and the figures closing the row on the right. */
+.hnp-gf-cov>.hnp-coverage-tag{grid-column:1;margin-top:0;justify-self:start}
+.hnp-gf-cov>.hnp-coverage-block,.hnp-gf-cov>.hnp-coverage-water{grid-column:2;margin-top:0}
+.hnp-gf-cov>.hnp-coverage-meta,.hnp-gf-cov>.hnp-coverage-water-meta{grid-column:3;margin-top:0;justify-content:flex-end;white-space:nowrap}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}

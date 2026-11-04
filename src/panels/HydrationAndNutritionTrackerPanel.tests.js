@@ -1670,14 +1670,23 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
   const html = String(covSlot.innerHTML);
   t.assert(/class="hnp-coverage-block"/.test(html), 'the gear foot states the day\u2019s coverage as a block');
   t.assert(html.indexOf('--hnp-pct:62%') !== -1, 'the fill is the covered share of the day (got ' +
-    JSON.stringify((/--hnp-pct:(\d+)%/.exec(html) || [])[0]) + ')');    t.assert(/hnp-coverage-pct">62%</.test(html), 'the percentage is stated once, in Sora');
-    // User request: the two bars have to say WHAT they measure, so the first
-    // reads as meals and the second as hydration.
-    t.assert(/class="hnp-coverage-tag">Meals</.test(html),
-      'the calorie bar LEADS with Meals (got ' + html + ')');
-    t.assert(html.indexOf('hnp-coverage-tag') !== -1
-      && html.indexOf('hnp-coverage-tag') < html.indexOf('hnp-coverage-pct'),
-      'and it leads the figure it qualifies');
+    JSON.stringify((/--hnp-pct:(\d+)%/.exec(html) || [])[0]) + ')');
+  t.assert(/hnp-coverage-pct">62%</.test(html), 'the percentage is stated once, in Sora');
+  // The two bars have to say WHAT they measure (user request), and the word is
+  // its own leading cell so it justifies LEFT against the strip's edge (user
+  // request: "the meal lable and the water lable should be justify left").
+  t.assert(/class="hnp-coverage-tag">Meals</.test(html),
+    'the calorie bar is labelled Meals');
+  t.assert(html.indexOf('hnp-coverage-tag') < html.indexOf('hnp-coverage-block'),
+    'and the label is the row LEADER, before the bar it names (got '
+      + (html.match(/hnp-coverage-tag[^>]*>[^<]*/) || ['none'])[0] + ')');
+  t.assert(html.indexOf('hnp-coverage-tag') < html.indexOf('hnp-coverage-pct'),
+    'while the figures still close the row on the right');
+  const covCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+  t.assert(/\.hnp-gf-cov\{[^}]*grid-template-columns:auto minmax\(40px,1fr\) auto/.test(covCss)
+    && /\.hnp-gf-cov>\.hnp-coverage-tag\{grid-column:1/.test(covCss),
+    'the strip gives each label its own leading column (got '
+      + (covCss.match(/\.hnp-gf-cov\{[^}]*\}/) || [''])[0] + ')');
   t.assert(html.indexOf('role="img" aria-label="62% of the day') !== -1,
     'the bar carries a spoken name (it is not colour-only)');
 
