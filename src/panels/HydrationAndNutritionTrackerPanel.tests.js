@@ -7550,6 +7550,41 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a hot meal\u2019s guide states the cooking mode and its prep brief');
     t.assert(hotCook.indexOf('hnp-cook-toggle') === -1,
       'and it offers no switch to soak, either — the meal\u2019s kind is the answer');
+    // A NO-COOK meal gets no soak brief (user request: "if no cook item do not
+    // show the cold soak clean up section"): nothing is soaked, so nothing is
+    // rinsed, and the guide\u2019s note already says it is eaten as it is.
+    const NOCOOK = {
+      id: 'u_nocook', name: 'Trail mix', slot: 'trail', kind: 'nocook', kcal: 430, grams: 140,
+      icon: '🥜', userOwned: true, prepNotes: 'Bag it.',
+    };
+    const noCookInspector = mkInspector();
+    const noCookPanel = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({
+          listLibrary() { return [NOCOOK]; },
+          getSelection() { return { u_nocook: 1 }; },
+        }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled() { return true; },
+        globalRightInspector: noCookInspector,
+      },
+    });
+    const noCookSlot = mkRenderSlot();
+    noCookPanel.api.mount(noCookSlot);
+    noCookSlot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-select]'
+      ? { getAttribute: () => 'u_nocook' } : null) } });
+    openCook(noCookSlot);
+    const noCookCook = (noCookInspector.overlay && noCookInspector.overlay.body)
+      ? noCookInspector.overlay.body.innerHTML : '';
+    t.assert(noCookCook.includes('hnp-cook'),
+      'an eat-as-is meal still gets its walkthrough (got ' + noCookCook.slice(0, 200) + ')');
+    t.assert(noCookCook.indexOf('hnp-details-clean') === -1
+      && noCookCook.indexOf('Cold soak · clean-up') === -1,
+      'THE REPORT: but no cold-soak clean-up, because nothing here is soaking');
+    t.assert(noCookCook.indexOf('No stove, no fuel') === -1,
+      'and none of the soak copy underneath it');
     // The retired override key is the check: `td_hnp_last_meal` is a different
     // document (which meal this trip was reading) and is expected to be written.
     t.assert(saved['td_hnp_cook_mode'] === undefined,
