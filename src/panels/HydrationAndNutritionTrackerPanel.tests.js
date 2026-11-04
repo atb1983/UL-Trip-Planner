@@ -1278,17 +1278,16 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'and the forward action takes the room its own row has');
   t.assert(!/grid-column/.test(rule('hnp-details-acts')),
     'and the primary action is not pushed onto a row of its own');
-  // The two trip actions sit in the "On this trip" card, in one footer row:
-  // Auto-fill at the leading edge, Clear at the trailing one.
-  t.assert(/display:flex/.test(rule('hnp-chosen-foot')) && /justify-content:flex-end/.test(rule('hnp-chosen-foot')),
-    'the picks card\'s footer is one row, actions right-aligned');
-  // Auto-fill moved OUT of that footer (user request): it now shares the
-  // control bar under the card head with the pack-sync mode, at the trailing
-  // edge, and keeps the violet assist tint.
+  // The two trip actions sit in the "On this trip" card's CONTROL BAR:
+  // Auto-fill at the leading edge, Reset at the trailing one (user request).
   t.assert(/\.hnp-plan-bar\{[^}]*display:flex/.test(css),
     'the card carries one control bar under its head');
+  t.assert(/\.hnp-plan-bar \.hnp-autofill\{[^}]*margin-left:0/.test(css),
+    'Auto-fill leads the bar instead of pushing itself to the far right');
+  t.assert(/\.hnp-plan-bar \.hnp-chosen-clear\{[^}]*margin-left:auto/.test(css),
+    'and Reset is pushed to the far right of the bar');
   t.assert(/\.hnp-autofill\{[^}]*margin-left:auto/.test(css),
-    'auto-fill sits at the trailing edge of the bar, beside the list it fills');
+    'while the shared auto-fill control keeps its own trailing placement elsewhere');
   // The water bar is measured against the plan's water, not the day's calories.
   // Its fill has to say so in EVERY tone: the calories' `.is-full` fill rule is
   // 3 classes deep and used to beat the 2-class water rule, so a full water
@@ -1844,7 +1843,7 @@ tester.group('the cards have no fold control — the heads are labels', (t) => {
     'and no paint can render a folded card');
 });
 
-tester.group('the clear action lives at the bottom of the \u201cOn this trip\u201d card', (t) => {
+tester.group('the reset action lives at the right of the \u201cOn this trip\u201d control bar', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -1860,8 +1859,16 @@ tester.group('the clear action lives at the bottom of the \u201cOn this trip\u20
   const chosenBody = html.slice(chosenStart, nextCard === -1 ? html.length : nextCard);
   t.assert(chosenBody.indexOf('data-hnp-clear="1"') !== -1,
     'the clear button sits INSIDE the card body it clears');
-  t.assert(chosenBody.indexOf('hnp-chosen-foot') !== -1,
-    'in its own footer row at the bottom of that card');
+  // ...in the control bar under the card head, at the FAR RIGHT (user request):
+  // Auto-fill leads the row, Reset closes it. The old footer row is gone.
+  const barAt = chosenBody.indexOf('hnp-plan-bar');
+  t.assert(barAt !== -1 && chosenBody.indexOf('data-hnp-clear="1"') > barAt
+    && chosenBody.indexOf('data-hnp-clear="1"') < chosenBody.indexOf('</div>', barAt),
+    'on the control bar under the card head, not a footer row at the bottom');
+  t.assert(chosenBody.indexOf('data-hnp-autofill="1"') !== -1
+    && chosenBody.indexOf('data-hnp-autofill="1"') < chosenBody.indexOf('data-hnp-clear="1"'),
+    'Auto-fill leads the bar and Reset closes it');
+  t.assert(chosenBody.indexOf('hnp-chosen-foot') === -1, 'the old footer row is gone');
   t.assert(html.indexOf('data-hnp-menu-toggle="1"') === -1 && html.indexOf('data-hnp-menu-list') === -1,
     'the hero\u2019s \u22ef menu is gone: a destructive action does not hide behind a glyph');
   t.assert(/data-hnp-collapse-all="1"/.test(html) === false && /data-hnp-expand-all="1"/.test(html) === false,
@@ -2109,6 +2116,7 @@ tester.group('an empty library keeps the ⋯ menu and its Import', (t) => {
 
 tester.group('clearing this trip\u2019s meals asks first', (t) => {
   const dialogs = [];
+  const sounds = [];
   const { api, win } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -2116,6 +2124,7 @@ tester.group('clearing this trip\u2019s meals asks first', (t) => {
       MealPlanner: mkMealPlanner(),
       HydrationScenarioCalculator: scenarioBridge(),
       globalShowConfirmDialogV2(opts) { dialogs.push(opts); },
+      NotificationCenter: { playSound(type) { sounds.push(type); return true; } },
     },
   });
   const slot = mkSlot();
@@ -2127,8 +2136,13 @@ tester.group('clearing this trip\u2019s meals asks first', (t) => {
   t.assert(dialogs[0] && dialogs[0].type === 'danger', 'and it is the danger variant');
   t.assert(typeof dialogs[0].onConfirm === 'function', 'the dialog owns the write');
   t.assert(cleared === 0, 'nothing is cleared until the user confirms');
+  t.assert(sounds.length === 0, 'and opening the question plays nothing');
   dialogs[0].onConfirm();
   t.assert(cleared === 1, 'confirming writes through the store');
+  t.assert(sounds.indexOf('discard') !== -1,
+    'the reset announces itself with the discard sound (got ' + JSON.stringify(sounds) + ')');
+  t.assert(sounds.indexOf('create') === -1,
+    'which is the distinct, settling sound — not the fill\u2019s create pair');
 });
 
 tester.group('\u22ef menu: group by day regroups the plan', (t) => {
@@ -5008,13 +5022,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     };
   }
 
-  function autoFillPanel(store, toasts) {
+  function autoFillPanel(store, toasts, sounds) {
     return loadPanel({
       storage: withTrip(),
       bridges: {
         MealLibrary: store, MealPlanner: mkMealPlanner(autoFillPlan),
         HydrationScenarioCalculator: scenarioBridge(),
         globalShowToast(msg, type) { if (toasts) toasts.push([msg, type]); },
+        // The master sound switch: the panel asks for a NAMED sound and this
+        // records it, so "distinct sounds" is a claim the suite can check.
+        NotificationCenter: { playSound(type) { if (sounds) sounds.push(type); return true; } },
       },
     });
   }
@@ -5028,7 +5045,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       getSelection() { return sel; },
       setSelectionCount(trip, id, n) { sel[id] = n; writes.push([id, n]); return true; },
     });
-    const { api } = autoFillPanel(store, toasts);
+    const sounds = [];
+    const { api } = autoFillPanel(store, toasts, sounds);
     const slot = mkSlot();
     api.mount(slot);
     t.assert(/data-hnp-autofill="1"/.test(slot._html) && slot._html.indexOf('Auto-fill') !== -1,
@@ -5051,10 +5069,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(writes.length === 2 && writes[0][0] === 'hot1' && writes[0][1] === 2,
       'it adds the best fit per meal time at the planner\u2019s servings (got ' + JSON.stringify(writes) + ')');
     t.assert(writes[1][0] === 'din1' && writes[1][1] === 1, 'and the dinner pick too');
+    t.assert(sounds.indexOf('create') !== -1,
+      'the fill announces itself with the create sound (got ' + JSON.stringify(sounds) + ')');
     writes.length = 0;
     toasts.length = 0;
+    sounds.length = 0;
     clickFill();
     t.assert(writes.length === 0, 'a second tap does not double the trip');
+    t.assert(sounds.length === 0, 'and a fill that writes nothing stays silent');
   });
 
   tester.group('Auto-fill respects the cooking scope and is disabled without a plan', (t) => {

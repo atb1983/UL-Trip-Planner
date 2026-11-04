@@ -648,12 +648,17 @@
    empty it. Auto-fill sits at the leading edge because it is the constructive
    one (and it is the only action on an empty trip); Clear stays at the trailing
    edge, next to the list it empties. */
-.hnp-chosen-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07)}
 /* Auto-fill is the card's constructive action, so it wears the app's violet
    "assist" tint instead of the neutral quiet-button grey (user request). */
 /* The card's control bar, directly under its head: pack-sync mode on the left,
    Auto-fill on the right (user request). */
 .hnp-plan-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+/* Auto-fill leads the bar and Reset closes it (user request): the constructive
+   action on the left, the one that empties the trip at the far right. Both
+   placement rules are scoped to the bar so the shared auto-fill control keeps
+   its own trailing edge on the surfaces that render it alone. */
+.hnp-plan-bar .hnp-autofill{margin-left:0}
+.hnp-plan-bar .hnp-chosen-clear{margin-left:auto}
 .hnp-plan-bar-mode{display:inline-flex;align-items:center;gap:6px;min-height:26px}
 .hnp-plan-bar-label{display:inline-flex;align-items:center;gap:4px;color:var(--text-tertiary,#64748b);font:850 8.5px/1 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}
 .hnp-plan-bar-ico{font-size:10px;line-height:1;letter-spacing:0}
@@ -965,7 +970,6 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-consumed-btn .hnp-consumed-ico{font-size:12px;line-height:1}
 .hnp-row--consumed{box-shadow:inset 0 0 0 1px rgba(52,211,153,.35)}
 .hnp-chosen-warn{display:flex;align-items:flex-start;gap:6px;margin:6px 0 8px;padding:12px 9px;border-radius:8px;border:1px solid rgba(192,132,252,.34);background:rgba(192,132,252,.1);color:#e9d5ff;font:600 11.5px/1.4 Inter,system-ui,sans-serif}
-.hnp-chosen-foot .hnp-chosen-warn{flex:1 0 100%;margin:0 0 2px}
 /* A carry that has left the plan's recommendation is a CAUTION, not the
    shopping note's violet: water you did not bring and weight you did not need
    are two different questions about the same checklist (user request). */
