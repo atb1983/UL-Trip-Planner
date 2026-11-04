@@ -18730,31 +18730,54 @@ function atShowArchivedBadgeReview(entry) {
   if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
   var badges = atArchivedEarnedBadges(entry);
   if (!badges.total) return false;
-  var rows = '';
+  // The review now has a shape of its own rather than a paragraph list: the
+  // state medal + this trip's count, the account's overall unlocks as a real
+  // <progress> meter, and the earned badges as medallions. When the trip
+  // earned nothing the hero states that ONCE and the note carries the reason,
+  // instead of a lead paragraph and an empty paragraph saying it twice.
+  var badgeCount = badges.trip.length;
+  var countLabel = _atT('wrapHub.badges.reviewCount', 'badges earned with this trip');
+  var progressAria = _atT('wrapHub.badges.progressAria', 'Badges unlocked');
+  var unlockedNote = '<b>' + badges.earned + '</b> ' + _atT('wrapHub.badges.of', 'of') +
+    ' <b>' + badges.total + '</b> ' + _atT('wrapHub.badges.unlocked', 'unlocked');
+  var stateLead = badgeCount > 0
+    ? '<p class="at-badge-review-count"><b>' + badgeCount + '</b> <span>' +
+        atFinishEsc(countLabel) + '</span></p>'
+    : '<p class="at-badge-review-empty-title">' + atFinishEsc(badges.dated
+        ? _atT('wrapHub.badges.reviewEmptyTitle', 'Nothing new from this trip')
+        : _atT('wrapHub.badges.reviewNoWindowTitle', 'No start date on the log')) + '</p>';
+  var tiles = '';
   for (var i = 0; i < badges.trip.length; i++) {
     var b = badges.trip[i] || {};
     var when = atShortDayLabel(b.earnedAt);
-    rows += '<li class="at-dw-audit-row">' +
-      '<span class="at-dw-audit-ico" aria-hidden="true">' + atFinishEsc(b.emoji || '\uD83C\uDFC5') + '</span>' +
-      '<span class="at-dw-audit-name">' + atFinishEsc(String(b.name || b.id || '')) + '</span>' +
-      (when ? '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(when) + '</span>' : '') +
+    tiles += '<li class="at-badge-review-tile">' +
+      '<span class="at-badge-review-tile-ico" aria-hidden="true">' + atFinishEsc(b.emoji || '\uD83C\uDFC5') + '</span>' +
+      '<span class="at-badge-review-tile-name">' + atFinishEsc(String(b.name || b.id || '')) + '</span>' +
+      (when ? '<span class="at-badge-review-tile-when">' + atFinishEsc(when) + '</span>' : '') +
       '</li>';
   }
-  var body = '<div class="at-dw-audit">' +
-    '<p class="at-dw-audit-lead">' +
-      '<b>' + badges.trip.length + '</b> ' + _atT('wrapHub.badges.reviewCount', 'badges earned with this trip') +
-      ' \u00b7 <b>' + badges.earned + ' / ' + badges.total + '</b> ' + _atT('wrapHub.badges.unlocked', 'unlocked') +
-    '</p>' +
-    '<p class="at-dw-audit-note">' +
-      _atT('wrapHub.badges.reviewNote', 'Earned dates come from your trip log, so a badge earned during this trip is listed here — everything unlocked earlier stays in the Achievements panel.') +
-    '</p>' +
-    (rows ? '<ul class="at-dw-audit-list">' + rows + '</ul>' : '') +
-    (rows ? '' : '<p class="at-dw-audit-empty">' +
-      _atT(badges.dated ? 'wrapHub.badges.reviewEmpty' : 'wrapHub.badges.reviewNoWindow',
+  var note = badgeCount > 0
+    ? _atT('wrapHub.badges.reviewNote', 'Earned dates come from your trip log, so a badge earned during this trip is listed here — everything unlocked earlier stays in the Achievements panel.')
+    : _atT(badges.dated ? 'wrapHub.badges.reviewEmpty' : 'wrapHub.badges.reviewNoWindow',
         badges.dated
           ? 'No new milestones were earned on this trip — everything unlocked so far was earned earlier.'
-          : 'This trip has no recorded start date, so a badge cannot be attributed to it.') +
-      '</p>') +
+          : 'This trip has no recorded start date, so a badge cannot be attributed to it.');
+  var body = '<div class="at-dw-audit at-badge-review">' +
+    '<div class="at-badge-review-hero">' +
+      '<span class="at-badge-review-medal" aria-hidden="true">' +
+        (badgeCount > 0 ? '\uD83C\uDFC5' : '\uD83C\uDF31') + '</span>' +
+      '<div class="at-badge-review-hero-body">' +
+        stateLead +
+        '<div class="at-badge-review-progress">' +
+          '<progress class="at-badge-review-bar" max="' + badges.total + '" value="' + badges.earned +
+            '" aria-label="' + atFinishEsc(progressAria) + '">' +
+            badges.earned + ' / ' + badges.total + '</progress>' +
+          '<span class="at-badge-review-bar-note">' + unlockedNote + '</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    (tiles ? '<ul class="at-badge-review-grid">' + tiles + '</ul>' : '') +
+    '<p class="at-dw-audit-note">' + atFinishEsc(note) + '</p>' +
     '<div class="at-dw-audit-actions">' +
       '<button type="button" class="at-record-btn is-primary" id="at-archived-badges-open">' +
         '\uD83C\uDF96\uFE0F ' + atFinishEsc(_atT('wrapHub.badges.reviewOpen', 'Open Achievements')) + '</button>' +
