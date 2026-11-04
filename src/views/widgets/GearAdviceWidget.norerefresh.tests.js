@@ -469,6 +469,51 @@ async function runTests() {
       'an owned add adds no not-in-closet warning (got ' + JSON.stringify(toasts) + ')');
   });
 
+  await tester.group('the mode trade names what each addition SWAPS for', (t) => {
+    // User report: "we just say Adds and it feels like ultralight would add more
+    // items or more weight. we should say Swap. and mention what items we would
+    // be swapping". The trade replaces one pick per (category, layer) with a
+    // lighter pick in the SAME layer, so the counterpart is the trade's own
+    // dropped row in that slot.
+    const dom = createDom();
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Softshell': true, 'Storm Pants': true }),
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', durationHours: 6 }),
+    };
+    const { sb } = buildSandbox(dom, { storage });
+    const base = sb.gearPackAdviceModel({ starters: [] }) || {};
+    const html = sb.buildGearPackAdviceHtml(Object.assign({}, base, {
+      mode: 'recommended',
+      needsForecast: false,
+      swaps: [],
+      canSwitchMode: true,
+      delta: {
+        dwG: -814,
+        dropped: [
+          { name: 'Softshell', cat: 'Clothing', wt: 420, layer: 'shell' },
+          { name: 'Storm Pants', cat: 'Clothing', wt: 380, layer: 'bottom' },
+        ],
+        added: [
+          { name: 'UL Softshell', cat: 'Clothing', wt: 320, layer: 'shell' },
+          { name: 'Windshirt', cat: 'Clothing', wt: 56, layer: 'wind' },
+        ],
+        swap: { dropped: [], added: [] },
+      },
+    }));
+    t.assert(html.indexOf('gpa-tag gpa-tag--swap">Swap<') !== -1,
+      'THE REPORT: a replacement is tagged Swap (got ' + html + ')');
+    t.assert(/gpa-name">UL Softshell</.test(html) && html.indexOf('swapped for Softshell') !== -1,
+      'and names the row it would replace (got ' + html + ')');
+    t.assert(html.indexOf('gpa-name">Softshell</') === -1,
+      'the paired drop is not also listed as a second row');
+    t.assert(html.indexOf('gpa-tag gpa-tag--add">Adds<') !== -1
+      && html.indexOf('gpa-name">Windshirt</') !== -1,
+      'an addition with no counterpart in the trade stays an add (got ' + html + ')');
+    t.assert(html.indexOf('gpa-tag gpa-tag--drop">Drops<') !== -1
+      && html.indexOf('gpa-name">Storm Pants</') !== -1,
+      'and an unpaired drop is still stated as a drop (got ' + html + ')');
+  });
+
   await tester.group('the first paint builds the card into the dock', (t) => {
     const dom = createDom();
     const { sb } = buildSandbox(dom, EMPTY_PACK);

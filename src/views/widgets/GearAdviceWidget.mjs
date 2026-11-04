@@ -475,16 +475,21 @@ function _modeNoun(mode) {
 function _rowHtml(kind, row) {
   var it = row || {};
   var wt = Number(it.wt) || 0;
-  var to = (kind === 'drop' && it.to)
+  // A SWAP names BOTH halves: the pick it brings in, and the row it replaces.
+  // "swapped for X" is the sentence the drop side already carries, read from
+  // the other end of the same trade — one vocabulary, either direction.
+  var to = ((kind === 'drop' || kind === 'swap') && it.to)
     ? '<span class="gpa-to">' + _esc(_t('widget.gearPack.advice.swappedFor', 'swapped for {name}',
       { name: it.to })) + '</span>'
     : '';
   return '<li class="gpa-row"><span class="gpa-tag gpa-tag--' + kind + '">'
-    // The chip's own words for these two lists (`widget.gearPack.delta.drops`
+    // The chip's own words for the two lists (`widget.gearPack.delta.drops`
     // / `.adds`): the card promotes that comparison, so it must not describe
-    // the same lists with a vocabulary of its own.
-    + _esc(kind === 'drop' ? _t('widget.gearPack.delta.drops', 'Drops')
-      : _t('widget.gearPack.delta.adds', 'Adds'))
+    // the same lists with a vocabulary of its own. A replacement is neither of
+    // those — it is one rule moving one slot — so it has its own word.
+    + _esc(kind === 'swap' ? _t('widget.gearPack.advice.deltaSwapTag', 'Swap')
+      : (kind === 'drop' ? _t('widget.gearPack.delta.drops', 'Drops')
+        : _t('widget.gearPack.delta.adds', 'Adds')))
     + '</span><span class="gpa-name">' + _esc(it.name || '') + '</span>'
     + to
     + (wt > 0 ? '<span class="gpa-wt">' + _esc(_fmtWt(wt)) + '</span>' : '')
@@ -596,15 +601,60 @@ function _deltaBlockHtml(m, delta) {
     var nm = row && row.name;
     return !nm || present[_normGearName(nm)] !== true;
   });
+  // ── PAIR THE TRADE BY SLOT, so an addition reads as a SWAP ───────────────
+  // The mode trade replaces one pick per (category, layer) with a lighter pick
+  // in the SAME layer, and stating only the incoming half made the block read as
+  // a list of additions — "Switching to Ultralight would save 814 g" above rows
+  // tagged "adds" (user report: "we just say Adds and it feels like ultralight
+  // would add more items or more weight. we should say Swap. and mention what
+  // items we would be swapping"). The counterpart is the trade's OWN dropped
+  // row in that slot — the row the saving is arithmetic against — named here,
+  // never inferred from weights or from a second scan.
+  var slotKey = function (row) {
+    var r = row || {};
+    var cat = '';
+    try { cat = _catKey(r.cat || '') || String(r.cat || ''); } catch (_) { cat = String(r.cat || ''); }
+    var layer = String(r.layer || '');
+    return (cat && layer) ? (cat + '::' + layer) : '';
+  };
+  var i;
+  var pool = trade.dropped.slice();
+  var addPairs = [];
+  var pairedNames = {};
+  for (i = 0; i < added.length; i++) {
+    var toRow = added[i] || {};
+    var sk = slotKey(toRow);
+    var fromRow = null;
+    if (sk) {
+      for (var pi = 0; pi < pool.length; pi++) {
+        if (slotKey(pool[pi]) === sk) { fromRow = pool[pi]; pool.splice(pi, 1); break; }
+      }
+    }
+    if (fromRow) pairedNames[_normGearName(fromRow.name)] = true;
+    addPairs.push({ to: toRow, from: fromRow });
+  }
+  // A drop a swap already names is not a second row about the same slot.
+  dropped = dropped.filter(function (row) {
+    var nm = row && row.name;
+    return !nm || pairedNames[_normGearName(nm)] !== true;
+  });
+  var swapCount = 0;
+  for (i = 0; i < addPairs.length; i++) if (addPairs[i].from) swapCount++;
+  // A swap DROPS a row as surely as a plain drop does, so the count the note and
+  // the button label state is both halves of the trade.
+  var dropCount = dropped.length + swapCount;
   // Nothing left to trade: the mode's own comparison has already been carried
   // out by this checklist, so the block (and its switch) would offer a press
   // that changes nothing. Stated by NOT rendering it rather than by a headline
   // over an empty list.
-  if (!dropped.length && !added.length) return '';
+  if (!dropCount && !addPairs.length) return '';
   var rows = '';
-  var i;
   for (i = 0; i < dropped.length; i++) rows += _rowHtml('drop', dropped[i]);
-  for (i = 0; i < added.length; i++) rows += _rowHtml('add', added[i]);
+  for (i = 0; i < addPairs.length; i++) {
+    rows += addPairs[i].from
+      ? _rowHtml('swap', { name: addPairs[i].to.name, wt: addPairs[i].to.wt, to: addPairs[i].from.name })
+      : _rowHtml('add', addPairs[i].to);
+  }
   // The rebuild note states what the ONE button below it will do, so the two
   // must agree. It used to be emitted whenever the mode was Ultralight, which
   // printed "0 items would be dropped" beside a button labelled "Add all to
@@ -612,13 +662,13 @@ function _deltaBlockHtml(m, delta) {
   // actions, and a claim about dropping nothing (measured: renders on the
   // add-only and the empty-delta cells alike). It renders only when rows are
   // actually dropped, and it counts correctly in both numbers.
-  var rebuild = (m.mode === 'ultralight' && dropped.length)
+  var rebuild = (m.mode === 'ultralight' && dropCount)
     ? '<p class="gpa-note">' + _esc(_t(
-      dropped.length === 1 ? 'widget.gearPack.advice.rebuildNoteOne' : 'widget.gearPack.advice.rebuildNote',
-      dropped.length === 1
+      dropCount === 1 ? 'widget.gearPack.advice.rebuildNoteOne' : 'widget.gearPack.advice.rebuildNote',
+      dropCount === 1
         ? 'This replaces your checklist — {n} item would be dropped.'
         : 'This replaces your checklist — {n} items would be dropped.',
-      { n: dropped.length })) + '</p>'
+      { n: dropCount })) + '</p>'
     : '';
   // The bulk write is offered ONLY in the mode it describes: applying
   // Ultralight's plan while the chip says Recommended would leave the card
@@ -630,9 +680,9 @@ function _deltaBlockHtml(m, delta) {
   // adds — it under-described its own effect on two rows and read as the safe
   // half of a destructive write (user report on this block). Three labels, each
   // naming what is actually written, and the destructive one says so.
-  var applyLabel = dropped.length
+  var applyLabel = dropCount
     ? _t('widget.gearPack.advice.applyReplace', 'Replace my checklist')
-    : (added.length
+    : (addPairs.length
       ? _t('widget.gearPack.advice.applyAll', 'Add all to checklist')
       : _t('widget.gearPack.advice.applySame', 'Apply this list'));
   var actions = m.mode === 'ultralight'

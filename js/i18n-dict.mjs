@@ -2392,6 +2392,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.deltaSavesHere': 'Ultralight saves {wt} on this pack',
     'widget.gearPack.advice.deltaAddsHere': 'Ultralight adds {wt} to this pack',
     'widget.gearPack.advice.deltaSwaps': 'Switching to Ultralight would swap items at the same weight',
+    // A replacement in the mode trade is neither an add nor a drop: one rule
+    // moving one slot (user request: the rows said "Adds" under a saving).
+    'widget.gearPack.advice.deltaSwapTag': 'Swap',
     'widget.gearPack.advice.deltaSwapsHere': 'Ultralight swaps items at the same weight',
     'widget.gearPack.advice.rebuildNote': 'This replaces your checklist — {n} items would be dropped.',
     'widget.gearPack.advice.rebuildNoteOne': 'This replaces your checklist — {n} item would be dropped.',
@@ -11070,6 +11073,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.deltaSavesHere': 'Ultraligero ahorra {wt} en esta mochila',
     'widget.gearPack.advice.deltaAddsHere': 'Ultraligero añade {wt} a esta mochila',
     'widget.gearPack.advice.deltaSwaps': 'Cambiar a Ultraligero intercambiaría artículos con el mismo peso',
+    'widget.gearPack.advice.deltaSwapTag': 'Cambio',
     'widget.gearPack.advice.deltaSwapsHere': 'Ultraligero intercambia artículos con el mismo peso',
     'widget.gearPack.advice.rebuildNote': 'Esto reemplaza tu lista — se quitarían {n} artículos.',
     'widget.gearPack.advice.rebuildNoteOne': 'Esto reemplaza tu lista — se quitaría {n} artículo.',
