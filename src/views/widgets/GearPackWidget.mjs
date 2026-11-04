@@ -9881,6 +9881,16 @@ function _gpRunPackAll(names, opts) {
         return next;
       } catch (_) { return null; }
     };
+    // REPAINT NOW, on request. The list-change channel is deferred and coalesced
+    // by design (every writer repaints its OWN surface first), which left a
+    // caller whose surface is NOT the pack — the planner's amount stepper —
+    // showing its new figure beside a checklist still drawing the old one until
+    // a later tick (user request: "make the meal planner's stepper repaint the
+    // gear checklist immediately instead of one deferred tick later"). This is
+    // the pack's own paint, asked for once per write rather than waited for.
+    window.gearPackChecklistProgress.refresh = function () {
+      try { return _gpRefreshLiveCards(); } catch (_) { return 0; }
+    };
     // The PLAN's own reconcile, for the amounts the user tunes before they land
     // in the checklist ("Adjust before adding": Water Carry / Food Rations /
     // Electrolyte Tabs −/+). A derived row's AMOUNT is baked into its NAME

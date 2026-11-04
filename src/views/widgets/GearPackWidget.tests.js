@@ -5164,18 +5164,29 @@ async function runTests() {
     const before = slot._innerHTML;
     t.assert(before.indexOf('data-gp-item="Water Carry 0.7L"') !== -1,
       'PRECONDITION: the pack draws the amount the checklist holds');
-    // The planner's stepper: the write lands through the pack\u2019s own bridge,
-    // as it does on the dashboard, and the pack is already mounted.
-    sb.sandbox.window.gearPackChecklistProgress.addMealRow({
-      name: 'Water Carry 1.0L', item: 'Water Carry', grams: 1000,
+    // The planner's stepper, in the order the panel runs it: the plan's own
+    // reconcile, then the per-row write, then "paint now".
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    bridge.syncPlanRows([{
+      name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000,
       category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'water',
-      packed: false, oldName: 'Water Carry 0.7L',
-    });
-    // The list-change channel is DEFERRED and coalesced (GearPackCore: every
-    // writer repaints its own surface first), so the pack's own repaint lands a
-    // tick later — the tick the user sees too.
-    await new Promise((r) => setTimeout(r, 30));
+    }]);
+    const carried = bridge.carriedRowFor('Water Carry', 'water');
+    if (!carried || carried.name !== 'Water Carry 1.0L') {
+      bridge.addMealRow({
+        name: 'Water Carry 1.0L', item: 'Water Carry', grams: 1000,
+        category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'water',
+        packed: false, oldName: carried && carried.name ? carried.name : '',
+      });
+    }
+    // NO await: the step asks the pack for its paint (user request: "repaint the
+    // gear checklist immediately instead of one deferred tick later").
+    bridge.refresh();
     const html = slot._innerHTML;
+    const keys = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}'))
+      .filter((k) => k.indexOf('Water Carry') === 0);
+    t.assert(keys.length === 1 && keys[0] === 'Water Carry 1.0L',
+      'the checklist holds ONE Water Carry spelling after the step (got ' + JSON.stringify(keys) + ')');
     const at = html.indexOf('data-gp-item="Water Carry 1.0L"');
     const nextRow = at === -1 ? -1 : html.indexOf('data-gp-item="', at + 10);
     const row = at === -1 ? '' : html.slice(at, nextRow === -1 ? html.length : nextRow);
