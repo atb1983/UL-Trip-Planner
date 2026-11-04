@@ -257,6 +257,16 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
 
   // i18n lookup for widget strings (inline flat-key dict, EN/ES — AGENTS.md
   // §5.5). Falls back to the English string when the key or locale is absent.
+  // console-seam — TEMPORARY diagnostic for the Water Carry amount (user report:
+  // the meal planner states 1.0 L while the gear checklist still draws 0.7L).
+  // It answers the one question the code cannot: is the checklist KEY missing
+  // (a write that never landed), or is it present with the render showing the
+  // superseded row? Remove this block, the two call sites and the `debugCarry`
+  // probe with the fix. `console.warn` is a sanctioned seam (AGENTS.md §4.5).
+  function _waterCarryDiag(stage, data) {
+    try { console.warn('[water-carry diag]', stage, data); } catch (_) { /* no console */ }
+  }
+
   function _tGp(key, fallback) {
     try {
       var dict = typeof window !== 'undefined' && window.i18nDict;
@@ -5529,6 +5539,16 @@ function _gpRunPackAll(names, opts) {
           hr.name = _hydCarried.name;
           if (_hydCarried.grams > 0) hr.weight = _hydCarried.grams;
         }
+        if (hr._hydKey === 'water') {
+          // console-seam — temporary Water Carry diagnostic (see `_waterCarryDiag`).
+          _waterCarryDiag('render', {
+            plan: hr.name,
+            checklist: Object.keys(_hydChecklist || {}),
+            carried: _hydCarried ? _hydCarried.name : null,
+            rendered: hr.name,
+            grams: hr.weight
+          });
+        }
         if (_hydManualPack && !_hydCarried && !_hydChecklistNorm[_normGearName(hr.name)]) {
           // In MANUAL mode the user owns the list, so a derived row renders only
           // once it is IN the checklist. Check the normalized name so a row packed
@@ -9788,6 +9808,15 @@ function _gpRunPackAll(names, opts) {
           _setGhostPacked(ghosts);
           if (res) res.changed = true;
         }
+        if (/water carry/i.test(name)) {
+          // console-seam — temporary Water Carry diagnostic (see `_waterCarryDiag`).
+          _waterCarryDiag('write', {
+            name: name,
+            oldName: oldName,
+            changed: !!(res && res.changed),
+            checklist: Object.keys(_getPackedState() || {})
+          });
+        }
         return res;
       } catch (_) { return null; }
     };
@@ -10056,6 +10085,27 @@ function _gpRunPackAll(names, opts) {
       try {
         return _derivedCarriedRow({ item: String(item || ''), _hydKey: String(hydKey || '') }, _getPackedState() || {});
       } catch (_) { return null; }
+    };
+    // console-seam — TEMPORARY probe for the same diagnostic, callable from the
+    // browser console so the answer can be read without instrumenting again:
+    // `gearPackChecklistProgress.debugCarry()`.
+    window.gearPackChecklistProgress.debugCarry = function (item, hydKey) {
+      try {
+        var st = _getPackedState() || {};
+        var plan = null;
+        try {
+          plan = deriveHydrationRows(_gpHydResult(), _tGp)
+            .filter(function (r) { return String((r && r._hydKey) || '') === 'water'; })
+            .map(function (r) { return { name: r.name, item: r.item, weight: r.weight }; });
+        } catch (_) { plan = null; }
+        return {
+          checklist: st,
+          waterKeys: Object.keys(st).filter(function (k) { return /water carry/i.test(k); }),
+          carried: _derivedCarriedRow(
+            { item: String(item || 'Water Carry'), _hydKey: String(hydKey || 'water') }, st),
+          plan: plan
+        };
+      } catch (e) { return { error: String((e && e.message) || e) }; }
     };
     // The BULK half of the same bridge. `setPacked` is per-NAME, so the only
     // list a caller outside this module can mark is the CHECKLIST — and the
