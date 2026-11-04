@@ -4670,6 +4670,64 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and an over-carry is the other direction of the same note (got ' + packSec(both).slice(-500) + ')');
   });
 
+  tester.group('a stepped amount is the trip’s, and the pack is handed it on mount', (t) => {
+    // User report: "they are still different. not in synch" — the plan card at
+    // Water Carry 1.0 L beside a checklist drawn from the engine at 0.4 L. The
+    // step used to be session state plus a checklist rename, so a press made
+    // where no checklist was listening was gone on the next paint. It is now the
+    // trip's own amount, and the next mount that can hand it over does.
+    const ROWS = [
+      { name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const first = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        // No checklist on this surface at all.
+        globalIsPluginEnabled() { return false; },
+      },
+    });
+    const slotA = mkSlot();
+    first.api.mount(slotA);
+    slotA.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? 'water' : (k === 'data-hnp-adj-dir' ? '1' : null)) }
+          : null),
+      },
+    });
+    const saved = JSON.parse(first.win.localStorage.getItem('td_hnp_plan_adjust') || 'null');
+    const buckets = saved && typeof saved === 'object' ? Object.keys(saved) : [];
+    t.assert(buckets.length === 1,
+      'the step is recorded for exactly this trip (got ' + JSON.stringify(saved) + ')');
+    const water = Number(buckets.length && saved[buckets[0]] && saved[buckets[0]].water);
+    t.assert(water > 0.4 && water < 1.2,
+      'stating the amount the person chose, not the plan’s 0.4 (got ' + water + ')');
+
+    // The checklist arrives (a second mount, now with a pack listening): the
+    // step is handed over instead of the card quietly reverting to the plan.
+    const synced = [];
+    first.win.gearPackChecklistProgress = {
+      addMealRow() { return { changed: true }; },
+      hasRow() { return false; },
+      carriedRowFor() { return null; },
+      planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+      setPlanMode(next) { return next; },
+      syncPlanRows(rows) { synced.push(rows); return { changed: true }; },
+    };
+    const slotB = mkSlot();
+    first.api.mount(slotB);
+    t.assert(synced.length === 1,
+      'the mount hands the plan rows over once (got ' + synced.length + ' call(s))');
+    const names = (synced[0] || []).map((r) => r && r.name);
+    t.assert(names.length === 1 && names[0] === 'Water Carry ' + water.toFixed(1) + 'L',
+      'carrying the stepped figure in the row NAME, which is what the pack reads (got '
+        + JSON.stringify(names) + ')');
+    t.assert(String(first.api.getContent()).indexOf(water.toFixed(1) + ' L') !== -1,
+      'and the card states the same figure after the mount');
+  });
+
   tester.group('a stepped amount reaches a checklist even when the pack strip is hidden', (t) => {
     // User report: the side card stated Water Carry 1.3 L while the gear
     // checklist still drew the plan's 0.4 L — "but here it is not updated". The
