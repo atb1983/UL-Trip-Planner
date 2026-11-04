@@ -2581,6 +2581,15 @@ async function runTests() {
       editorCalls[0].journal.days.D1 &&
       editorCalls[0].journal.days.D1.notes === 'Rain all afternoon',
       'the record\u2019s saved day is handed to the editor as its state');
+    // THE SIDE COLUMN IS THE COMPANION (user report: it read "Trip Summary").
+    // `mountJournalFull` answers `props.trip` with the archived recap card, so
+    // the record has to reach the companion as STATE (its saved days) — the
+    // companion is the journal's synthesis, never the recap.
+    const recSide = recOv.querySelector('[data-je-em-side]');
+    t.assert(recSide && recSide.innerHTML.indexOf('Trip Journal Companion') !== -1,
+      'the side column stays the Trip Journal Companion over a record');
+    t.assert(recSide && recSide.innerHTML.indexOf('jf-trip-summary') === -1,
+      'the Trip Summary recap is NOT mounted in the side column');
     if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'and it still closes');
