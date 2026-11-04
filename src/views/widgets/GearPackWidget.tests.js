@@ -2715,6 +2715,11 @@ async function runTests() {
     t.assert(traded.indexOf('Update my checklist to Ultralight') !== -1
       && traded.indexOf('Replace my checklist') === -1,
       'the write is offered as an UPDATE of the list the card is answering, never as a mode choice');
+    t.assert(traded.indexOf('gpa-note--plan') !== -1
+      && traded.indexOf('The plan comparison for every layer is \u2212710 g') !== -1,
+      'the whole-plan figure survives as a SECONDARY line, named for what it is');
+    t.assert(even.indexOf('gpa-note--plan') === -1,
+      'and it is not restated when the plan figure already IS the rows net');
 
     // ── Starters: an empty pack offers the ENGINE's rows, one chip per category ──
     // User request: "if nothing is packed, based on the weather conditions and the
