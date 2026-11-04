@@ -1371,6 +1371,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.simModerateDesc': 'Moderate effort',
     'panel.hydrationNutrition.simHardDesc': 'Hard effort',
     'panel.hydrationNutrition.coverageOfDay': 'of the day',
+    // The two coverage bars say what they measure (user request: the first is
+    // meals/nutrition, the second is hydration).
+    'panel.hydrationNutrition.covMeals': 'Meals',
+    'panel.hydrationNutrition.covWater': 'Water',
     'panel.hydrationNutrition.coverageAria': '{pct}% of the day’s calories covered',
     'panel.hydrationNutrition.sectionRecipe': 'Recipe',
     'panel.hydrationNutrition.fieldNameHint': 'e.g. Overnight oats & nut butter',
@@ -10076,6 +10080,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.simModerateDesc': 'Esfuerzo moderado',
     'panel.hydrationNutrition.simHardDesc': 'Esfuerzo duro',
     'panel.hydrationNutrition.coverageOfDay': 'del día',
+    'panel.hydrationNutrition.covMeals': 'Comidas',
+    'panel.hydrationNutrition.covWater': 'Agua',
     'panel.hydrationNutrition.coverageAria': '{pct}% de las calorías del día cubiertas',
     'panel.hydrationNutrition.sectionRecipe': 'Receta',
     'panel.hydrationNutrition.fieldNameHint': 'p. ej. Avena nocturna con crema de cacahuete',
