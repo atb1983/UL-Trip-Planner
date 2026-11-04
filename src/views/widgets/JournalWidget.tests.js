@@ -329,6 +329,36 @@ async function runTests() {
       'and its TOC entry');
   });
 
+  // User report: the Weather card read "Not set" with "No forecast recorded"
+  // beside it over a trip whose Conditions card was already forecasting. A live
+  // journal now reads the forecast the DESIGNER cached, through the service's
+  // one seam — so the two surfaces can only state one forecast.
+  await tester.group('section 7: a live trip opens on the designer\u2019s cached forecast', (t) => {
+    const sb = buildSandbox({
+      td_shell_designer_draft: JSON.stringify({ destination: 'Luciana', origin: 'Madrid' }),
+    });
+    vm.runInContext(stripEsm(serviceSrc), sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.AppCache = {
+      get: function (method, key) {
+        return (method === 'getCurrentWeather' && key === 'Luciana')
+          ? { temp: 10, tempMin: 4, tempMax: 12, condition: 'Clouds' } : null;
+      },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    t.assert(/class="pill-btn active" data-actual-weather="Mixed"/.test(html),
+      'the cached condition lights its pill (Clouds \u2192 Mixed)');
+    t.assert(/id="jw-min-temp-slider"[^>]*value="4"/.test(html)
+      && /id="jw-max-temp-slider"[^>]*value="12"/.test(html),
+      'the cached low/high fill both sliders');
+    t.assert(/jw-weather-badge">Forecast</.test(html),
+      'the badge says Forecast \u2014 a prefill is not a log');
+    t.assert(html.indexOf('No forecast recorded') === -1,
+      'and the delta box no longer claims there was no forecast');
+  });
+
   await tester.group('Weather card: the live payload forecast fills its blank rows', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);
