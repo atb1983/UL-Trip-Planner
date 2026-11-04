@@ -5142,6 +5142,57 @@ async function runTests() {
     'td_weather_current': JSON.stringify({ temp: 30, feels_like: 30, weather: [{ main: 'Clear' }], wind: { speed: 2 }, rain: { '1h': 0 } }),
     'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 18, max: 34 } }], hourly: [] }),
   };
+  // The stepper writes its amount INTO the row's name, so a checklist that has
+  // been stepped can hold two spellings of one row. The pack must draw the
+  // NEWEST one, wear the planner's own glyph, and stop drawing the superseded
+  // amount (user report: the meal planner showed "1.0 L" after a press while the
+  // gear checklist still read "Water Carry 0.7L" with \uD83C\uDF73 — "the meal
+  // planner's row is the correct one (water drop)").
+  await tester.group('a stepped amount and the hydration glyph reach the pack row', async (t) => {
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
+      ],
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 0.7L': false }),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const before = slot._innerHTML;
+    t.assert(before.indexOf('data-gp-item="Water Carry 0.7L"') !== -1,
+      'PRECONDITION: the pack draws the amount the checklist holds');
+    // The planner's stepper: the write lands through the pack\u2019s own bridge,
+    // as it does on the dashboard, and the pack is already mounted.
+    sb.sandbox.window.gearPackChecklistProgress.addMealRow({
+      name: 'Water Carry 1.0L', item: 'Water Carry', grams: 1000,
+      category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'water',
+      packed: false, oldName: 'Water Carry 0.7L',
+    });
+    // The list-change channel is DEFERRED and coalesced (GearPackCore: every
+    // writer repaints its own surface first), so the pack's own repaint lands a
+    // tick later — the tick the user sees too.
+    await new Promise((r) => setTimeout(r, 30));
+    const html = slot._innerHTML;
+    const at = html.indexOf('data-gp-item="Water Carry 1.0L"');
+    const nextRow = at === -1 ? -1 : html.indexOf('data-gp-item="', at + 10);
+    const row = at === -1 ? '' : html.slice(at, nextRow === -1 ? html.length : nextRow);
+    t.assert(row !== '', 'the pack follows the write without a remount (drew '
+      + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['no Water Carry row']).join(' | ') + ')');
+    t.assert(/1(?:\.00)?\s?kg/.test(row) && row.indexOf('700 g') === -1,
+      'and it weighs the stepped figure, not the plan\u2019s 700 g (got '
+      + (row.match(/gp-weight[^>]*>[^<]*/) || ['no weight cell'])[0] + ')');
+    // The THUMB, not the row: the popover's category badge legitimately reads
+    // "\uD83C\uDF73 Cook & Hydration", so a whole-row search would pass a wrong thumb.
+    const thumb = (row.match(/<span class="gp-thumb">([\s\S]*?)<\/span>/) || [])[1] || '';
+    t.assert(thumb.indexOf('\uD83D\uDCA7') !== -1 && thumb.indexOf('\uD83C\uDF73') === -1,
+      'the row wears the plan\u2019s own water glyph instead of the Cook & Hydration category icon (got ' + thumb + ')');
+    t.assert(html.indexOf('data-gp-item="Water Carry 0.7L"') === -1,
+      'and the superseded amount is not drawn as a second row');
+  });
+
   await tester.group('the pack counter counts every row the list renders (owned + gap-fill + derived)', (t) => {
     // Recommended: a 3-item closet. The list draws the owned rows, the
     // NOT-IN-CLOSET recommendations AND the derived Water/Electrolyte rows;
