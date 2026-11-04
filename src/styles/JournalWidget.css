@@ -885,17 +885,23 @@
   grid-column: 2 !important;
 }
 
+/* One QUESTION per row, full width (user request: "show the same info in rows
+   instead"). The card used to be a two-up tile grid, so each question sat in a
+   narrow box and its options wrapped under the label; as rows, the label keeps
+   a fixed column and the options read left-to-right like every other card's
+   value. */
 .jw-pitch-grid {
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+  grid-template-columns: 1fr !important;
   gap: 8px !important;
   margin: 6px 0 10px !important;
 }
 
 .jwd-pitch-row {
   display: flex !important;
-  flex-direction: column !important;
-  gap: 8px !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 12px !important;
   margin: 0 !important;
   padding: 10px 12px !important;
   border-radius: 10px !important;
@@ -915,6 +921,9 @@
   color: var(--text-secondary, #94a3b8) !important;
   letter-spacing: 0.3px !important;
   margin-bottom: 0 !important;
+  /* The label is the row's fixed column: every question starts at the same
+     x, so the options line up down the card. */
+  flex: 0 0 118px;
 }
 
 .jwd-pitch-row .jw-pitch-opts {
@@ -925,7 +934,9 @@
 
 .jwd-pitch-opt,
 .jw-pitch-opt {
-  flex: 1 1 calc(50% - 6px) !important;
+  /* Options sit in one run beside the label; they no longer stretch to fill a
+     tile, which is what made the old grid's buttons read as half-width bars. */
+  flex: 0 1 auto !important;
   min-height: 36px !important;
   padding: 6px 8px !important;
   font-size: 10.5px !important;

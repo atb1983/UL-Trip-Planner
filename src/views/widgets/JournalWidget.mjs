@@ -925,6 +925,11 @@ function _pitchIntro(dict) {
 }
 function _pitchMarkup(dayData, dict) {
   dayData = dayData || {};
+  // The card asks how the NIGHT at camp went, so a same-day trip has nothing
+  // to answer and must not offer it (user request: "show this section if
+  // overnight trip"). `_tripIsDayTrip` is the editor's canonical test and
+  // answers false with no draft, which keeps the card for an unknown trip.
+  if (_tripIsDayTrip(_readJournalTripDraft())) return '';
   var any = !!_sectionDoneByKey(dayData).pitch;
   var html = '<article class="jcard expandable tint-10-slate" id="sec-10" data-sec-key="pitch">' +
     '<div class="jcard-head" role="button" tabindex="0" aria-expanded="true">' +
@@ -1042,6 +1047,9 @@ function _tocNavHtml(dict, dayData, deltaVal) {
       ? (svc.JOURNAL_SECTIONS[i] || {}).gate
       : ({ crew: 'adventureTeam', weather: 'weather', gear: 'gearManager', pitch: 'pitch' })[key];
     if (gate && !_pluginEnabled(gate)) continue;
+    // The Pitch entry follows its card: a same-day trip has no night to log,
+    // so the sidebar must not offer a jump to a section that is not there.
+    if (key === 'pitch' && _tripIsDayTrip(_readJournalTripDraft())) continue;
     var done = !!doneByKey[key];
     var cls = 'jw-toc-link';
     if (meta.active) cls += ' active';
