@@ -6056,16 +6056,6 @@
    * sync auto and I change the amount of water … I shouldn't need to manually
    * click on add to pack").
    */
-  // console-seam — TEMPORARY diagnostic for the Water Carry amount (user report:
-  // the planner states 1.0 L while the gear checklist still draws 0.7L). It logs
-  // what this card ASKED for, the reconcile result, what the pack says it is
-  // carrying, what it holds afterwards, and the row that reached the DOM — so a
-  // failure reads as "write missing" or "render stale" instead of a guess.
-  // Remove with the fix (AGENTS.md §4.5: `console.warn` is a sanctioned seam).
-  function _waterCarryDiag(stage, data) {
-    try { console.warn('[water-carry diag]', stage, data); } catch (_) { /* no console */ }
-  }
-
   function _syncDerivedRowsToPack() {
     // THE BRIDGE IS THE TEST, not `_packAvailable()`. That predicate answers
     // "does this panel DRAW the pack strip" — and it answers false on the
@@ -6096,11 +6086,7 @@
         // The reconcile is often the ONLY writer of a step (AUTO renames the row
         // to the stepped amount, so the per-row check below finds the desired
         // spelling already there and writes nothing).
-        try {
-          var syncRes = bridge.syncPlanRows(payload);
-          // console-seam — temporary Water Carry diagnostic.
-          _waterCarryDiag('reconcile', { result: syncRes || null, payload: payload });
-        } catch (_) { /* the pack owns the write */ }
+        try { bridge.syncPlanRows(payload); } catch (_) { /* the pack owns the write */ }
       }
       // …then a PER-ROW check, because the summary is not a statement about this
       // row: `syncPlanRows` can report a change for one base while another row's
@@ -6120,13 +6106,6 @@
             : null;
           wantNow = (carried && carried.name) ? String(carried.name) : '';
         } catch (_) { wantNow = ''; }
-        if (/water carry/i.test(String(wRow.name))) {
-          // console-seam — temporary Water Carry diagnostic.
-          _waterCarryDiag('row', {
-            wanted: wRow.name, item: wRow.item, carried: wantNow,
-            writing: wantNow !== String(wRow.name)
-          });
-        }
         // The pack already states this amount: nothing to write.
         if (wantNow === String(wRow.name)) continue;
         try {
@@ -6160,24 +6139,6 @@
       if (typeof bridge.refresh === 'function') {
         try { bridge.refresh(); } catch (_) { /* the deferred announce repaints */ }
       }
-      // console-seam — temporary Water Carry diagnostic: what the pack carries after
-      // the writes, and the row that actually reached the document.
-      var afterCarry = null;
-      try {
-        afterCarry = (typeof bridge.carriedRowFor === 'function')
-          ? bridge.carriedRowFor('Water Carry', 'water') : null;
-      } catch (_) { afterCarry = null; }
-      var domRow = 'no document';
-      try {
-        if (typeof document !== 'undefined' && document.querySelector) {
-          var rowEl = document.querySelector('[data-gp-derived-hydration][data-gp-item*="Water Carry"]');
-          domRow = rowEl ? {
-            item: rowEl.getAttribute('data-gp-item'),
-            text: String(rowEl.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 140)
-          } : 'no derived Water Carry row in the document';
-        }
-      } catch (_) { domRow = 'no document'; }
-      _waterCarryDiag('after-write', { carried: afterCarry, dom: domRow });
     } catch (_) { /* the pack owns the write */ }
   }
 
