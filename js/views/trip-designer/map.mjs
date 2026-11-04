@@ -1140,9 +1140,15 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
     }
   }
   // Hide the pills chain — the applied chip + the map card's saved-route mode
-  // carry the info.
+  // carry the info. ONLY while that chip can actually be seen: with the In-App
+  // Map plugin off the bar holding it is display:none, and standing the chain
+  // down as well left WHERE with no controls at all (user report: "I cannot
+  // expand this" over an empty Where body). The chain is the section's editable
+  // form, so it stands in whenever the chip cannot.
   var chain = canvasEl.querySelector('#td-route-chain');
-  if (chain) chain.hidden = true;
+  var barEl = canvasEl.querySelector('#td-route-bar');
+  var barShowsChip = !!(barEl && barEl.style && barEl.style.display !== 'none');
+  if (chain) chain.hidden = barShowsChip;
   var trigger = canvasEl.querySelector('#td-route-open');
   if (trigger) trigger.hidden = true;
   var applied = canvasEl.querySelector('#td-route-applied');
