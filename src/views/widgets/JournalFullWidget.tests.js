@@ -2561,21 +2561,26 @@ async function runTests() {
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'Escape closes the modal');
 
-    // AN ARCHIVED RECORD IS NOT THE LIVE JOURNAL (user report: the wrap hub's
-    // "Trail Journal" card opened a BLANK modal over a finished trip whose log
-    // the trip summary showed). The live editor renders `_readState()`, and the
-    // finish teardown clears that store — so a record must open through the
-    // surface that reads `trip.days` and offers its own Edit.
+    // THE PANEL IS THE LIVE EDITOR, ALWAYS (user request: "do not change the
+    // panel, just fill it in"). A record used to swap the main canvas for the
+    // read-only Trip Summary recap, so the same card opened two different
+    // surfaces depending on what the record carried. Now the record only
+    // supplies the editor's STATE — its saved days — because the live key is
+    // cleared at finish.
     const archived = { timestamp: 1, tripName: 'Ciudad Real Loop', days: { D1: { notes: 'Rain all afternoon' } } };
     editorCalls.length = 0;
     sb.window.journalOpenEditModal(atSlot, { trip: archived, _archiveEntry: archived });
     const recOv = bodyChildren.find((el) => el.className.indexOf('je-em') !== -1);
     t.assert(recOv, 'the modal opens over a finished trip\u2019s record too');
     const recMain = recOv.querySelector('[data-je-em-main]');
-    t.assert(editorCalls.length === 0,
-      'the LIVE editor is not mounted over a record (it would render empty)');
-    t.assert(recMain && recMain.innerHTML.indexOf('Ciudad Real Loop') !== -1,
-      'the modal loads the record\u2019s own journal instead');
+    t.assert(editorCalls.length === 1 && editorCalls[0].mode === 'edit',
+      'the LIVE editor is mounted over the record — never the Trip Summary recap');
+    t.assert(recMain && recMain.innerHTML.indexOf('jw-panel') !== -1,
+      'the recap never replaces the editor in the main canvas');
+    t.assert(editorCalls[0].journal && editorCalls[0].journal.days &&
+      editorCalls[0].journal.days.D1 &&
+      editorCalls[0].journal.days.D1.notes === 'Rain all afternoon',
+      'the record\u2019s saved day is handed to the editor as its state');
     if (captured.keydown) captured.keydown({ key: 'Escape', stopPropagation() {} });
     t.assert(!bodyChildren.some((el) => el.className.indexOf('je-em') !== -1),
       'and it still closes');
