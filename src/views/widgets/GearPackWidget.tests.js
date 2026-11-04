@@ -15535,8 +15535,9 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       return html.slice(Math.max(0, i - 240), end === -1 ? i + 1800 : end);
     };
     const tabsRow = rowSlice('data-gp-item="Electrolyte Tabs x2"');
-    t.assert(tabsRow.indexOf('&times;&nbsp;2') !== -1,
-      'the tabs row still STATES its count (×2)');
+    t.assert(tabsRow.indexOf('gp-qty') === -1,
+      'the tabs row states its count ONCE, in its name — no × n chip beside it (got '
+        + tabsRow.slice(0, 260) + ')');
     t.assert(tabsRow.indexOf('gp-qty-step') === -1
       && tabsRow.indexOf('data-gp-plan-inc') === -1
       && tabsRow.indexOf('data-gp-plan-dec') === -1,

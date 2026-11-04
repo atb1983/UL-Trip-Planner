@@ -1977,10 +1977,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         var planQtyTip = _tt('widget.gearpack.qtyChipTip', 'This row carries {n} servings — change the amount in the meal planner').replace('{n}', String(planQty));
         var planQtyAria = _tt('widget.gearpack.qtyChipAria', '{n} servings').replace('{n}', String(planQty));
         var planQtyChip = '<span class="gp-qty" title="' + _esc(planQtyTip) + '" aria-label="' + _esc(planQtyAria) + '">&times;&nbsp;' + planQty + '</span>';
-        // ONE of a derived row is the row itself: the chip only says something
-        // above 1 (a single "× 1" beside "Electrolyte Tabs x1" was the same
-        // fact twice — user report: rename it to plain "Electrolyte tabs").
-        var planQtyHtml = planQty > (g._derivedHydration ? 1 : 0) ? planQtyChip : '';
+        // THE CHIP IS FOR A PLAN MEAL, whose name is only the item's: a meal
+        // picked twice weighs two servings and nothing else on the row says so
+        // ("Trail mix & jerky × 2"). A derived row already states its count in
+        // its OWN NAME ("Electrolyte Tabs x2"), so a chip beside it said the same
+        // number twice (user report: "we are repeating the x2 twice").
+        var planQtyHtml = (!g._derivedHydration && planQty > 0) ? planQtyChip : '';
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml();
           // `gp-item-auto` is the derived-row selector in the DOM (alongside
