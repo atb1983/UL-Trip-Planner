@@ -1047,6 +1047,37 @@ context.renderGearPackDeadWeight(badgeHost, Object.assign({}, dwSummaryCtx, { mo
 assert(badgeHost.innerHTML.indexOf('Down Parka') !== -1 && badgeHost.innerHTML.indexOf('gp-badge') === -1,
   'a context without the badge rule renders the same list, unbadged and unbroken');
 
+// ── "Mark it Worn" is only offered where it can happen ───────────────────────
+// The dead-weight hint is one sentence for every flagged row, and it told a
+// plan-calculated Water Carry to "mark it Worn" — a control a consumable does
+// not have (user request). The summary answers whether the row can be worn, so
+// the chip does not have to guess.
+const wearVm = {
+  items: [
+    { name: 'Water Carry 0.4L', category: 'Cook & Hydration', weight: 400, weightType: 'consumable' },
+    { name: 'Quilt', category: 'Sleep', weight: 500, weightType: 'carry' },
+  ],
+  packedKeys: { 'water carry 0.4l': true, quilt: true },
+  usedKeys: { 'water carry 0.4l': false, quilt: false },
+};
+const wearCtx = {
+  norm: (v) => String(v || '').toLowerCase(),
+  packedHas: (keys, n) => !!(keys && keys[String(n || '').toLowerCase()]),
+};
+const wearSum = context.deadWeightSummary(wearVm, wearCtx);
+assert(wearSum.worst.some((w) => w.name === 'Quilt' && w.wornable === true)
+  && wearSum.worst.some((w) => w.name === 'Water Carry 0.4L' && w.wornable === false),
+  'the heaviest-unused row states whether it can be worn — false for a consumable, true for gear');
+// The OWNER's resolver wins when it is handed over, so a name the item cannot
+// classify is still answered by the same Counts-As the row's toggle uses.
+// The seam is asked PER ROW and its answer is taken as given (no item-field
+// second opinion), so the fixture flips the gear row to "cannot be worn" to
+// prove the caller's answer is the one that lands.
+const seamSum = context.deadWeightSummary(wearVm, Object.assign({}, wearCtx, { canWear: (item) => item.name !== 'Quilt' }));
+assert(seamSum.worst.some((w) => w.name === 'Quilt' && w.wornable === false)
+  && seamSum.worst.some((w) => w.name === 'Water Carry 0.4L' && w.wornable === true),
+  'a caller-supplied wornable answer overrides the item-field fallback');
+
 // ── The tagging toast says BOTH numbers ───────────────────────────────────────
 // It shipped printing a literal "{n}", because the call passed the variables as
 // a THIRD argument to the LOOKUP helper — so every user saw the placeholder

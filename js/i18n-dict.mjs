@@ -2348,6 +2348,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.updatedHint': 'Your pack review is saved.',
     'widget.gearPack.advisory.dwWorst': 'Heaviest unused:',
     'widget.gearPack.advisory.dwWorstHint': 'Untick it or mark it Worn and it leaves the pack.',
+    'widget.gearPack.advisory.dwWorstHintNoWorn': 'Untick it and it leaves the pack.',
     'widget.gearPack.advisory.dwNoWeight': '{n} flagged, no recorded weight',
     'widget.gearPack.advisory.dwNoWeightHint': 'Flagged rows with no recorded weight cannot add to the dead-weight total — set their weights in the closet.',
     // The ultralight strategy delta, rendered as a chip in the backpack
@@ -11081,6 +11082,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.updatedHint': 'Tu revisión de la mochila está guardada.',
     'widget.gearPack.advisory.dwWorst': 'Lo más pesado sin usar:',
     'widget.gearPack.advisory.dwWorstHint': 'Desmárcalo o márcalo como Puesto y sale de la mochila.',
+    'widget.gearPack.advisory.dwWorstHintNoWorn': 'Desmárcalo y sale de la mochila.',
     'widget.gearPack.advisory.dwNoWeight': '{n} marcados, sin peso registrado',
     'widget.gearPack.advisory.dwNoWeightHint': 'Los artículos marcados sin peso registrado no pueden sumar al total de peso muerto: define su peso en el armario.',
     'widget.gearPack.delta.title': 'Ultraligero vs Recomendado',

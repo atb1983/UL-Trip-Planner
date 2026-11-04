@@ -345,6 +345,18 @@ function deadWeightSummary(vm, context) {
   var inCloset = typeof ctx.inCloset === 'function' ? ctx.inCloset : function (item) {
     return !(item && (item._ghost === true || item.notInCloset === true));
   };
+  // CAN THIS ROW BE MARKED WORN? A CONSUMABLE cannot — water and food are eaten,
+  // not worn — so the dead-weight hint may not offer it (user request: "in this
+  // case we cannot mark it worn so remove that part of the sentence"). The owner
+  // hands over the real answer (Core's `_countsAs`, the resolver the row's own
+  // toggle uses); the item's own declaration is the fallback so a standalone
+  // call still refuses to offer "Worn" on a consumable.
+  var canWear = typeof ctx.canWear === 'function'
+    ? function (item) { return ctx.canWear(item) !== false; }
+    : function (item) {
+      var t = String((item && (item.weightType || item.countsAs)) || '').toLowerCase();
+      return !(t === 'consumable' || (item && item._derivedHydration === true));
+    };
   var rowWeight = typeof ctx.rowWeight === 'function'
     ? function (item) { return Number(ctx.rowWeight(item)) || 0; }
     : function (item) { return Number((item && (item.weight || item.weightG)) || 0) || 0; };
@@ -378,7 +390,7 @@ function deadWeightSummary(vm, context) {
     g.deadG += wt;
     // Heaviest first: the rows that cost the most are the ones worth deciding
     // about, and the companion's insight line names them.
-    worst.push({ name: name, wt: wt });
+    worst.push({ name: name, wt: wt, wornable: canWear(item) });
   }
   var groups = [];
   for (var ck in byCat) {

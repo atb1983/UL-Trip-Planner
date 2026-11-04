@@ -1047,6 +1047,25 @@ async function runTests() {
       'the chip names the heaviest flagged row (the decision), not the category the companion breaks down');
     t.assert(dw.indexOf('data-gp-bp-advisory="1"') !== -1 && dw.indexOf('gc-card gp-bp-advisory') !== -1,
       'it is still the one advisory card in its own slot');
+    t.assert(dw.indexOf('mark it Worn') !== -1,
+      'a wearable row is offered BOTH exits — the sentence it always had');
+
+    // …but a CONSUMABLE cannot be marked worn, so offering it promised a control
+    // that is not on the row (user request: "in this case we cannot mark it worn
+    // so remove that part of the sentence").
+    const dwConsumable = sb.sandbox._buildBackpackAdvisory(list, packed, {
+      mode: 'deadweight',
+      dead: { g: 400, count: 1, packG: 2370, worstName: 'Water Carry 0.4L', worstG: 400, worstWornable: false },
+    });
+    t.assert(dwConsumable.indexOf('mark it Worn') === -1
+      && dwConsumable.indexOf('Untick it and it leaves the pack.') !== -1
+      && dwConsumable.indexOf('Water Carry 0.4L') !== -1,
+      'a flagged consumable is told to untick it, and only that (got: '
+      + dwConsumable.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() + ')');
+    // No answer from the host keeps the old sentence rather than guessing a
+    // refusal: an unstated row is assumed wearable, exactly as before.
+    t.assert(dw.indexOf('Untick it or mark it Worn') !== -1,
+      'without a wornable answer the sentence is unchanged');
 
     // Nothing flagged: no card. The companion beside it already says so, and a
     // second "fine" card over an empty audit is the noise this replaces.
