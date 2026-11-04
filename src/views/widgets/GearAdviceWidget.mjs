@@ -1730,6 +1730,15 @@ function _gpaBodyHtml(m) {
     // an EMPTY list — no rows means no scan, so the block is empty and the
     // plain empty states below stay untouched.
     body += swaps;
+    // …and the MODE COMPARISON, for the same reason and by the same rule: an
+    // unticked checklist is still a list, and "Switching to Ultralight would
+    // add 770 g" is a fact about the rows ON it, not about which of them are
+    // already in the bag (user report: "this only shows after I packed an
+    // item … it should show even before (if detecting elements in the gear
+    // checklist and those are unpacked)"). `_deltaRows` filters against
+    // PRESENCE — any tick state — so an unpacked row is exactly the row this
+    // block is about, and the press it offers writes the same list either way.
+    if (m.delta && !m.delta.identical) body += _deltaBlockHtml(m, m.delta);
   } else if (m.needsForecast) {
     // The delta, the mode note and the two mode-dependent actions are all
     // statements about an auto list. With no forecast the pack answers none of
