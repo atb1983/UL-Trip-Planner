@@ -2257,7 +2257,14 @@
     // The MODE's brief, inside the guide: what this way of making the meal asks
     // for. Its heading names the mode and its tint follows it, so the reader can
     // tell a cold soak from a cooked meal without a second control stating it.
-    if (brief) {
+    //
+    // AN EAT-AS-IS MEAL GETS NO BRIEF (user request: "if no cook item do not show
+    // the cold soak clean up section"). `kind: 'nocook'` is not a cold soak — the
+    // brief's own words are a jar, four hours and a rinse, and this meal has
+    // nothing soaking to rinse; the guide's note already says it is eaten as it
+    // is. Suppressed here, at the block's only writer, so no caller can put the
+    // soak copy under a meal that never touches water.
+    if (brief && !(meal && meal.kind === 'nocook')) {
       h += '<div class="hnp-details-block ' + (cookOn ? 'hnp-details-prep is-cook' : 'hnp-details-clean is-cold') + '">' +
         '<div class="hnp-details-label">' + _esc(brief.label) + '</div>' +
         '<div class="' + (cookOn ? 'hnp-details-prep-text' : 'hnp-details-clean-text') + '">' +
