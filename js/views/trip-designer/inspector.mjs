@@ -630,6 +630,34 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   if (!card || typeof card.querySelector !== 'function') return;
   // Use fresh state when none was passed (async callback may have stale ref).
   if (!state && typeof tdGetState === 'function') state = tdGetState();
+  // THE CARD IS A READOUT OF THE TRIP: it never claims there is no start date
+  // while the saved trip has one. A state that still names a place but has lost
+  // its start window (a repaint from a partially reset scratch state, or a
+  // surface that derived its own) used to leave the whole Forecast band on
+  // "Waiting for a start date" over a trip that is fully scheduled — and the
+  // chips and range painted by the good pass stayed in the DOM, hidden, still
+  // carrying that trip's dates. The window is read from the canonical draft
+  // (window.tdDraftKey), and ONLY behind `state.origin`: Reset blanks the origin
+  // as well, so a deliberately blank form is never repopulated from the last
+  // saved trip.
+  if (state && state.origin && !state.startDate) {
+    try {
+      var _winDraftKey = (typeof window !== 'undefined' && window.tdDraftKey)
+        ? window.tdDraftKey() : 'td_shell_designer_draft';
+      var _winRaw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem(_winDraftKey) : null;
+      var _winDraft = _winRaw ? JSON.parse(_winRaw) : null;
+      if (_winDraft && _winDraft.startDate) {
+        state = Object.assign({}, state, {
+          startDate: _winDraft.startDate,
+          durationDays: (typeof state.durationDays === 'number' && state.durationDays > 0)
+            ? state.durationDays : _winDraft.durationDays,
+          durationSource: state.durationSource || _winDraft.durationSource || '',
+          startSource: state.startSource || _winDraft.startSource || '',
+        });
+      }
+    } catch (_) { /* a card with no resolvable window still renders honestly */ }
+  }
   // Remember the state THIS card was rendered from: the trip envelope resolves
   // asynchronously and repaints the score card (tdEnvRenderEnvelope), which
   // needs this card's own source — the designer's live state or the Briefing
@@ -698,6 +726,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
   }
   var emptyTitleEl = card.querySelector('[data-bind="env-empty-title"]');
   var emptyDescEl = card.querySelector('[data-bind="env-empty-desc"]');
+  // ONE owner for the strip's Refresh control. It used to be written only by the
+  // no-forecast branch, so a button made visible there survived into every other
+  // state — the paste that reported this bug had a live "Refresh" sitting under
+  // "Waiting for a start date", a control that could not act beside copy that
+  // never asked it to.
+  var emptyRefreshBtn = card.querySelector('#td-env-empty-refresh');
+  var emptyCanRefresh = (typeof tdForecastRefreshAvailable === 'function')
+    && tdForecastRefreshAvailable(state);
   if (envEmpty) {
     // No payload for the place being previewed — the one condition both the
     // loading state and the "hit Refresh" guidance answer to.
@@ -747,11 +783,16 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     }
     if (!hasStart) {
       envEmpty.hidden = false;
+      // No window means nothing a fetch could describe.
+      if (emptyRefreshBtn) emptyRefreshBtn.hidden = true;
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.title', 'Waiting for a start date');
       if (emptyDescEl) emptyDescEl.textContent = tdI18nText('designer.env.empty.desc',
         'Set your start date to preview sunrise, sunset & daylight — temps & wind follow once your location\u2019s weather loads.');
     } else if (forecastLoading) {
       envEmpty.hidden = false;
+      // A fetch is already travelling; offering a second one would be a
+      // control that can only duplicate the work in flight.
+      if (emptyRefreshBtn) emptyRefreshBtn.hidden = true;
       // The place is not named here either (same rule as the guidance): the
       // chip beside this line states it, and the loading sentence only has to
       // say what is happening.
@@ -765,6 +806,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       // selected place is stated by the chip one line above (user request: no
       // duplicated text), and the retry is the ↻ in that same line.
       envEmpty.hidden = false;
+      // This copy ends in "tap Refresh to try again", so the control it names
+      // is offered exactly when the same predicate says it can act.
+      if (emptyRefreshBtn) emptyRefreshBtn.hidden = !emptyCanRefresh;
       if (emptyTitleEl) emptyTitleEl.textContent = tdI18nText('designer.env.empty.error.title', 'Refresh failed');
       if (emptyDescEl) {
         emptyDescEl.textContent = tdI18nText('designer.env.empty.error.desc',
@@ -805,8 +849,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
            of. So the sentence named a control that was not on screen (user
            report: "there is not refresh button"). The button lives in the strip,
            and is shown exactly when the sentence says to press it. */
-        var emptyRefreshBtn = card.querySelector('#td-env-empty-refresh');
-        if (emptyRefreshBtn) emptyRefreshBtn.hidden = !noFcCanRetry;
+        if (emptyRefreshBtn) emptyRefreshBtn.hidden = !(noFcCanRetry && emptyCanRefresh);
         if (noFcLoc) {
           emptyDescEl.textContent = noFcCanRetry
             ? tdI18nText('designer.env.empty.noForecast.desc',
