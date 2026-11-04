@@ -819,7 +819,7 @@ function _sfwTripKm(rec, fallback) {
     // (🎉 name · distance · duration) when the data survived.
     var recapHtml = '';
     if (state === 'complete') {
-      var tripLabel = String(draft.title || draft.name || draft.locationName || draft.origin || '').trim();
+      var tripLabel = String(draft.tripName || draft.title || draft.name || draft.locationName || draft.origin || '').trim();
       var recapBits = [];
       if (typeof dist === 'number') recapBits.push(dist.toFixed(1) + _t('widget.tripStats.kmUnit', ' km'));
       if (typeof duration === 'number') recapBits.push(durStr);
@@ -1281,7 +1281,10 @@ function _sfwTripKm(rec, fallback) {
   // escaped; absent data renders nothing (no fabricated placeholders).
   function _buildHeaderHtml(draft) {
     if (!draft) return '';
-    var name = String(draft.title || draft.name || '').trim();
+    // `tripName` is the draft's canonical name field (the designer writes it,
+    // the Active Trip hero reads it); title/name are the archived-record
+    // aliases. A rename in the journal must win over a stale alias.
+    var name = String(draft.tripName || draft.title || draft.name || '').trim();
     var desc = String(draft.desc || '').trim();
     var dest = String(draft.destination || '').trim();
     var photoUrl = _safeHttpUrl(draft.photoUrl);
@@ -1509,6 +1512,11 @@ function _sfwTripKm(rec, fallback) {
       headerHtml + scoreHtml + statsHtml + consumablesHtml + gearHtml +
       '</div>';
 
+    // Bind the rename repaint BEFORE the panel lookup below: a rename is a
+    // re-read of the draft, not an interaction with the rendered cards, so it
+    // must not depend on the markup this slot happens to expose.
+    _bindRenameLiveSync(slotEl, props);
+
     // Wire "View breakdown" button
     var panel = slotEl.querySelector('#sf-panel');
     if (!panel) return;
@@ -1576,6 +1584,39 @@ function _sfwTripKm(rec, fallback) {
   var _usedSyncListener = null;
   var _usedSyncSlot = null;
 
+  // A rename in the journal writes the canonical draft and announces
+  // `trip:renamed`. This panel renders the banner name from that draft, so it
+  // re-reads it on the announcement — otherwise the banner kept the old name
+  // until the next panel mount. ONE listener for the panel's lifetime; a
+  // re-mount only re-points it at the current slot/props.
+  var _renameListener = null;
+  var _renameSlot = null;
+  var _renameProps = null;
+
+  function _bindRenameLiveSync(slotEl, props) {
+    if (!slotEl) return;
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    _renameSlot = slotEl;
+    _renameProps = props || {};
+    if (_renameListener) return;
+    _renameListener = function () {
+      if (!_renameSlot) return;
+      try { mountSummaryFull(_renameSlot, _renameProps); } catch (_) {}
+    };
+    try { window.addEventListener('trip:renamed', _renameListener); } catch (_) {}
+  }
+
+  function _unbindRenameLiveSync() {
+    try {
+      if (_renameListener && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('trip:renamed', _renameListener);
+      }
+    } catch (_) {}
+    _renameListener = null;
+    _renameSlot = null;
+    _renameProps = null;
+  }
+
   function _bindUsedStateLiveSync(slotEl, gearList) {
     _unbindUsedStateLiveSync();
     if (!slotEl || !gearList || !gearList.length) return;
@@ -1620,6 +1661,7 @@ function _sfwTripKm(rec, fallback) {
     // window listener that keeps a detached slot (and its whole subtree)
     // alive, and a later toggle re-renders into a panel nobody can see.
     _unbindUsedStateLiveSync();
+    _unbindRenameLiveSync();
     if (slotEl) slotEl.innerHTML = '';
   }
 

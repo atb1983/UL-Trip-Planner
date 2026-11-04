@@ -730,6 +730,49 @@ async function runTests() {
     t.assert(html.indexOf('sf-hero-card') < html.indexOf('Trip Stats'), 'header card renders above Trip Stats');
   });
 
+  // User request: the trip name edited in the journal must show here too. The
+  // draft's canonical name field is `tripName` (designer + Active Trip hero);
+  // `title`/`name` are archived-record aliases, so a renamed draft must win
+  // over a stale alias instead of rendering the old title.
+  await tester.group('Trip header names the trip from draft.tripName (journal rename), not a stale title alias', (t) => {
+    const ctx = buildSandbox({
+      draft: { tripName: 'Leisurely Walk in Ciudad Real', title: 'Old Name', destination: 'Granada', activity: 'walk' },
+      state: 'complete',
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Leisurely Walk in Ciudad Real') !== -1,
+      'the draft tripName is the header name');
+    t.assert(html.indexOf('Old Name') === -1,
+      'a stale title alias never overrides the renamed trip');
+  });
+
+  // The journal announces a rename while the panel may already be mounted, so
+  // the banner has to re-read the draft — a next-mount refresh is not enough.
+  await tester.group('Trip header re-reads the draft when a rename is announced', (t) => {
+    const draft = { tripName: 'Before Rename', destination: 'Granada', activity: 'walk' };
+    const ctx = buildSandbox({ draft: draft, state: 'complete' });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    t.assert(slot._innerHTML.indexOf('Before Rename') !== -1, 'mount shows the current name');
+
+    draft.tripName = 'After Rename';
+    ctx.window.dispatchEvent(new ctx.window.CustomEvent('trip:renamed'));
+    t.assert(slot._innerHTML.indexOf('After Rename') !== -1,
+      'the mounted banner follows the rename (no remount needed)');
+    t.assert(slot._innerHTML.indexOf('Before Rename') === -1,
+      'the old name is gone from the banner');
+
+    // Unmount releases the listener: a late rename must not render into a
+    // detached panel (same leak contract as the used-state live sync).
+    ctx.window.unmountSummaryFull(slot);
+    const detached = slot._innerHTML;
+    draft.tripName = 'After Unmount';
+    ctx.window.dispatchEvent(new ctx.window.CustomEvent('trip:renamed'));
+    t.assert(slot._innerHTML === detached, 'no rename render after unmount');
+  });
+
   await tester.group('Trip header waypoint chip reads the canonical route.waypoints shape (designer container)', (t) => {
     // The trip designer stores draft.route as { waypoints: [...] } — the
     // header chip must unwrap the container, not expect a bare array

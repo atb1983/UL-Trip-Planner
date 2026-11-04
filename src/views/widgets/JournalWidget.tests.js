@@ -246,6 +246,8 @@ async function runTests() {
       'and the edited day is consolidated into the top-level map too');
     t.assert(!!next && next.journal.tripName === 'Sierra Sur \u2014 Day 1',
       'the edit that triggered the save is in the record');
+    t.assert(!!next && next.title === 'Sierra Sur \u2014 Day 1',
+      'a rename also retitles the record (history, summary and wrap cards read it)');
     t.assert(!!next && typeof next.editedAfterTripAt === 'number' && next.editedAfterTripAt > 0,
       'the record is stamped edited after the trip (an invisible correction is not allowed)');
     const live = store.td_active_trip_journal ? JSON.parse(store.td_active_trip_journal) : null;
@@ -259,6 +261,39 @@ async function runTests() {
     const liveName = liveSlot._els['#trip-name-input'];
     if (liveName) { liveName.value = 'Live Trip'; liveName.fire('input'); }
     t.assert(writes.length === 0, 'a live trip\u2019s save never touches an archived record');
+  });
+
+  // User request: the trip-name field in the journal is the TRIP's name. The
+  // Active Trip hero and the Trip Summary banner read the canonical designer
+  // draft, so a rename here must land there too — saving only the journal key
+  // left the hero showing the old name.
+  await tester.group('mountJournalWidget: a journal rename reaches the canonical trip draft', (t) => {
+    const store = {
+      td_shell_designer_draft: JSON.stringify({
+        origin: 'Granada', activity: 'walk', startDate: '2026-11-08T06:00',
+        tripName: 'Old Name', tripNameAuto: true,
+      }),
+    };
+    const sb = buildSandbox(store);
+    vm.runInContext(stripEsm(serviceSrc), sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    const slot = buildInteractiveSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit', fullPanel: true });
+    const nameInput = slot._els['#trip-name-input'];
+    t.assert(!!nameInput, 'the editor wired its trip name field');
+    nameInput.value = 'Leisurely Walk in Ciudad Real';
+    nameInput.fire('input');
+
+    const draft = JSON.parse(store.td_shell_designer_draft);
+    t.assert(draft.tripName === 'Leisurely Walk in Ciudad Real',
+      'the typed name is the draft tripName (the hero\u2019s source)');
+    t.assert(draft.tripNameAuto === false,
+      'a typed name is no longer the designer auto-seed');
+    t.assert(draft.origin === 'Granada' && draft.startDate === '2026-11-08T06:00',
+      'the rest of the draft is untouched');
+    const live = JSON.parse(store.td_active_trip_journal);
+    t.assert(live.tripName === 'Leisurely Walk in Ciudad Real',
+      'the journal\u2019s own save still happens');
   });
 
   await tester.group('mountJournalWidget: 1:1 mockup structure with collapsible TOC, trip banner, 1-tap chips, 9 chromatic cards', (t) => {
@@ -593,6 +628,8 @@ async function runTests() {
   await tester.group('JournalWidget.mjs: static source contracts (persist toggles, side-card sync, plugin gates)', (t) => {
     t.assert(/function _persistCollapseState\(\)/.test(mjsSrc), 'collapse toggles persist per day');
     t.assert(/CustomEvent\('journal:saved'/.test(mjsSrc), 'editor dispatches journal:saved so the companion side card stays in sync');
+    t.assert(/CustomEvent\('trip:renamed'/.test(mjsSrc),
+      'a rename announces trip:renamed so the summary banner re-reads the draft');
     t.assert(/data-sec-key=\"crew\"/.test(mjsSrc), 'crew section carries semantic key for plugin gating');
     t.assert(/_journalApplyEditorTweaks\(slotEl/.test(mjsSrc), 'runtime pass applies plugin gates + day-trip sleep removal');
     t.assert(/_tripIsDayTrip\(/.test(mjsSrc), 'day-trip detection gates the sleep question');
