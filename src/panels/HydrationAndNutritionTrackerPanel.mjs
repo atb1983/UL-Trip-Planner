@@ -5681,6 +5681,34 @@
     } catch (_) { return ''; }
   }
 
+  /**
+   * The servings the PLAN itself wrote, per meal — what the ✨ wand on a pick
+   * row means.
+   *
+   * The fill writes through `setDayServings`, so a pick it created still equals
+   * its own day plan; the moment someone steps the row the figure diverges and
+   * the wand goes. That is the same rule the pack rows use (`_packAdjust`),
+   * stated from the plan's own record instead of a session map — a pick made by
+   * hand never has a plan figure to match, so it never wears the wand.
+   * @returns {Object<string, number>|null} id → trip-total servings, or null
+   */
+  function _planPickServings(plan) {
+    var M = _meals();
+    if (!M || typeof M.getDayPlan !== 'function') return null;
+    var map = null;
+    try {
+      map = M.getDayPlan(_tripKey(), Math.max(1, Number(plan && plan.days) || 1)) || {};
+    } catch (_) { return null; }
+    var out = {};
+    Object.keys(map).forEach(function (id) {
+      var counts = map[id] || [];
+      var total = 0;
+      for (var k = 0; k < counts.length; k++) total += Number(counts[k]) || 0;
+      if (total > 0) out[id] = total;
+    });
+    return out;
+  }
+
   function _chosenHtml(plan, chosen, scen) {
     var ids = Object.keys(chosen || {}).filter(function (id) { return Number(chosen[id]) > 0; });
     // The PLAN is the engine's output; the PICKS are the user's own state. A
@@ -5716,6 +5744,9 @@
         + (pack ? pack.html : '') + carryLimits);
     }
     var packAvailable = _packAvailable();
+    // Read ONCE per paint: the plan's servings for every pick (see
+    // `_planPickServings`), so a row can say whether its number is the plan's.
+    var planServings = _planPickServings(plan);
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
       var meal = _mealById(id);
@@ -5743,6 +5774,16 @@
       // how many grams or kgs does the meal"). Shown in the name cell, because a
       // fourth grid child pushes the stepper onto its own line.
       var rowWeight = _fmtRowWeight(Number(meal.grams) * Number(chosen[id] || 0));
+      // THE PLAN'S OWN NUMBER, said the way the pack rows say it (user request:
+      // the ✨ wand). Only a row still holding exactly what the plan wrote wears
+      // it: the moment the servings are stepped the row is the user's figure,
+      // and a wand there would claim the plan chose it.
+      var planCount = planServings ? Math.round(Number(planServings[id] || 0)) : 0;
+      var planWand = (planCount > 0 && planCount === Math.round(Number(chosen[id] || 0)))
+        ? '<span class="hnp-row-wand" title="'
+          + _esc(_t('panel.hydrationNutrition.recommended', 'Recommended by the plan'))
+          + '" aria-hidden="true">✨</span>'
+        : '';
       // The row's icon + name is the DOOR to the right-hand details pane (the
       // recipe, per-serving numbers and pack action live there). The pack and
       // stepper controls are siblings, never nested in that button.
@@ -5759,7 +5800,7 @@
             ? '<span class="hnp-row-ready' + (ingredientReady ? ' is-ready' : '') + '"' +
               ' title="' + _esc(readyNote) + '" aria-hidden="true">🛒</span>'
             : '') +
-          '<span class="hnp-row-name">' + _esc(displayLabel) +
+          '<span class="hnp-row-name">' + _esc(displayLabel) + planWand +
             (rowWeight ? '<span class="hnp-row-wt">' + _esc(rowWeight) + '</span>' : '') +
           '</span>' +
           '<span class="hnp-row-chevron" aria-hidden="true">›</span>' +
