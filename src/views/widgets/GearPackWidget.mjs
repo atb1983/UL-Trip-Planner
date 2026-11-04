@@ -4913,6 +4913,27 @@ function _gpRunPackAll(names, opts) {
       if (_asMissName && _packedKeyHas(_adviceListedNames, _asMissName)) _adviceSolvingRows.push(_asMiss);
     }
     var starterRows = [];
+    // THE ROW'S WEIGHT IS THE ENGINE'S ANSWER, and the published row states it.
+    //
+    // The source rows are layer REQUIREMENTS (Softshell, Merino Base Layer,
+    // Trail Running Shoes, …), which the engine SYNTHESIZES from the trip's band
+    // rather than picking out of the catalog — so most of them carried no weight
+    // at all, and every Clothing row on the advice card read “—” under a caption
+    // that said “weights unknown” (user report: “we are missing the estimated
+    // weight for those”). The pack itself never showed that gap because its own
+    // rows estimate through `_typicalWeight`; only this publish passed the
+    // source's missing number straight through.
+    //
+    // Estimation is the ENGINE's job, not this card's: `GearKit.estimatedWeight`
+    // answers with the catalog item's own grams first and the layer's typical
+    // second, which is `_typicalWeight`'s documented order. One answer, so the
+    // card's gutter, the row a press adds and the checklist that receives it
+    // cannot state three different weights for one garment.
+    function _starterWt(row) {
+      var own = Number(row && (row.wt != null ? row.wt : row.weight)) || 0;
+      if (own > 0) return own;
+      try { return Number(_typicalWeight(row)) || 0; } catch (_) { return 0; }
+    }
 
     for (var sri = 0; sri < (strategyMissing || []).length; sri++) {
       var sr = strategyMissing[sri];
@@ -4970,7 +4991,9 @@ function _gpRunPackAll(names, opts) {
         // The layer is the card's fallback filing for a row with no subcategory
         // of its own (a catalog gap row), so it has to travel with the row.
         _layer: (sr._layer && sr._layer.cls) ? sr._layer : null,
-        wt: sr.wt != null ? sr.wt : sr.weight,
+        // The row's own number when it has one, else the engine's estimate — see
+        // `_starterWt` for why a synthesized requirement row has none.
+        wt: _starterWt(sr),
         must: sr._must === true,
         rec: sr._badge === _tierWord('OPTIONAL') && sr._must !== true,
         // The row's OWN sentence, written by the same code that produced the
