@@ -15913,6 +15913,43 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and the owned row is never a placeholder (got ' + JSON.stringify(shellRow) + ')');
   });
 
+  await tester.group('a stepped plan amount collapses a ticked leftover spelling', (t) => {
+    // User report: Water Carry stepped from 0.4 L to 0.7 L, and the pack still
+    // stated the old grams. Reconcile by BASE renames the row it finds — but a
+    // leftover spelling the plan itself had PACKED was skipped by the cleanup
+    // pass ("a ticked row is the user's, never dropped"), so the old amount
+    // survived as a second packed row and kept reporting 400 g beside the new
+    // one. A plan row's amount is the PLAN's statement; only its tick is the
+    // user's.
+    const storage = {
+      // The new spelling FIRST on purpose: the per-base reconcile keeps the
+      // first key it meets, so this is the ordering that leaves the old one
+      // behind (and the bug only shows in this order).
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 0.7L': true, 'Water Carry 0.4L': true }),
+      'td_gear_packed_missing': JSON.stringify({
+        'Water Carry 0.4L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 400, src: 'plan' },
+      }),
+    };
+    const sb = buildSandbox({ storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    const res = bridge.syncPlanRows([
+      { name: 'Water Carry 0.7L', item: 'Water Carry', weight: 700, category: 'Cook & Hydration', sub: 'Hydration' },
+    ]);
+    t.assert(!!res && res.changed === true, 'the step reaches the checklist (got ' + JSON.stringify(res) + ')');
+    const after = JSON.parse(storage.td_gear_checklist || '{}');
+    t.assert(after['Water Carry 0.4L'] === undefined,
+      'THE REPORT: the old amount is gone from the list (got ' + JSON.stringify(after) + ')');
+    t.assert(after['Water Carry 0.7L'] === true,
+      'the stepped row is there, still ticked — the tick is the user\u2019s (got '
+        + JSON.stringify(after) + ')');
+    const ghosts = JSON.parse(storage.td_gear_packed_missing || '{}');
+    t.assert(Object.keys(ghosts).every((k) => k.indexOf('Water Carry 0.4L') !== 0),
+      'and no placeholder keeps the old amount (got ' + JSON.stringify(ghosts) + ')');
+  });
+
   // ── Session isolation: one pack surface can be mounted in several places at
   // once (the Active Trip canvas card, the AT tool panel's checklist, the Edit
   // Pack modal's canvas), so every per-mount fact must hang off its own mount.
