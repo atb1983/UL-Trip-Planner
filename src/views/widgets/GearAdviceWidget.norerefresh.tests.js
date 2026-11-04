@@ -1004,9 +1004,11 @@ async function runTests() {
 
   // ── The day's dark window (user request: "if detecting starting the trip or
   // finishing when it is dark, we need to recommend a headlamp"). The rule is
-  // GearKit's; this card only states it beside the pack, and one press puts the
-  // row on the checklist. ──────────────────────────────────────────────────
-  await tester.group('the dark window recommends a headlamp, and the press packs one', (t) => {
+  // GearKit's; the lamp is a STARTER row in Essentials, written by the card's
+  // own starter writer (user request: "integrate this recommendation with the
+  // gpa-block gpa-starters … we are recommending headlamp, so let's add it to
+  // the starter group -> Essentials"). ───────────────────────────────────────
+  await tester.group('the dark window recommends a headlamp as an Essentials starter row', (t) => {
     function mounted(opts) {
       const storage = Object.assign({
         td_gear_checklist: JSON.stringify(opts.checklist || {}),
@@ -1032,21 +1034,39 @@ async function runTests() {
       return { sb, dock, storage, toasts, html: dock.innerHTML };
     }
 
-    // 1. A pre-dawn start says so, and names the clock that made it dark.
+    // The lamp is a ROW on the starter list, so it is added through that list's
+    // own press — there is no second button and no second write.
+    function hasLampRow(html) {
+      return String(html).indexOf('title="Add Headlamp"') !== -1;
+    }
+
+    // 1. A pre-dawn start puts the lamp on the Essentials list, and the row's
+    //    own reason names the clock that asked for it. The advice is no longer a
+    //    block of its own: one list, in the place the reader is already adding
+    //    things from.
     const dark = mounted({
       draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike' },
       weather: { sunrise: '06:00', sunset: '20:00' },
     });
-    t.assert(dark.html.indexOf('data-gpa-dark="1"') !== -1,
-      'a trip that starts before first light gets the advice');
+    t.assert(dark.html.indexOf('data-gpa-dark') === -1,
+      'the dark advice renders no block of its own any more');
+    t.assert(dark.html.indexOf('gpa-block gpa-starters') !== -1 && hasLampRow(dark.html),
+      'the lamp is a row on the starters block (got '
+        + (dark.html.match(/gpa-starters[\s\S]{0,80}/) || [''])[0] + ')');
+    t.assert(dark.html.indexOf('class="gpa-items-cat">Essentials') !== -1,
+      'under the Essentials category');
     t.assert(/04:30/.test(dark.html),
-      'and it names the departure that made it dark (got '
-        + (dark.html.match(/gpa-dark[\s\S]{0,160}/) || [''])[0] + ')');
+      'and its own reason names the departure that made it dark (got '
+        + (dark.html.match(/gpa-item-why">[^<]+/) || [''])[0] + ')');
+    t.assert(dark.html.indexOf('>60 g<') !== -1,
+      'weighing what the lamp is estimated at');
+    t.assert(dark.html.indexOf('class="gp-badge gp-badge-rec gp-badge-ico"') !== -1,
+      'and it wears the recommendation badge, because the clock recommends it');
 
-    // 2. The press writes ONE row, through the pack's own mutation, and the
-    //    advice retires because the pack now answers it.
-    const btn = dark.dock.querySelector('[data-gpa-add-headlamp]');
-    t.assert(!!btn, 'the advice carries its one write');
+    // 2. The row's press writes ONE headlamp row, through the card's starter
+    //    writer, and the row retires because the pack now holds a light.
+    const btn = dark.dock.querySelector('[data-gpa-starter-item]');
+    t.assert(!!btn, 'the row carries its one press');
     btn.dispatch('click');
     const rows = JSON.parse(dark.storage.td_gear_checklist || '{}');
     const names = Object.keys(rows);
@@ -1056,8 +1076,8 @@ async function runTests() {
     // markup is the body's — reading the dock's cached string would assert on
     // the paint from before the press.
     const bodyNow = String(dark.dock.querySelector('.gpa-body').innerHTML);
-    t.assert(bodyNow.indexOf('data-gpa-dark="1"') === -1,
-      'and the advice is gone once the pack holds a light');
+    t.assert(!hasLampRow(bodyNow) && bodyNow.indexOf('data-gpa-dark') === -1,
+      'and the row is gone once the pack holds a light');
 
     // 3. The ordinary day trip is left alone: this is an exception, not a rule
     //    that tells every pack to carry a lamp.
@@ -1065,18 +1085,18 @@ async function runTests() {
       draft: { origin: 'Sierra', startDate: '2026-08-01T09:00', durationHours: 6, activity: 'hike' },
       weather: { sunrise: '06:00', sunset: '20:00' },
     });
-    t.assert(daytime.html.indexOf('data-gpa-dark') === -1,
-      'a 09:00–15:00 trip gets no headlamp advice');
+    t.assert(!hasLampRow(daytime.html),
+      'a 09:00–15:00 trip gets no headlamp row');
 
     // 4. Unknown is not dark: no forecast, or a date-only start, says nothing.
     const noWeather = mounted({ draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10 } });
-    t.assert(noWeather.html.indexOf('data-gpa-dark') === -1,
+    t.assert(!hasLampRow(noWeather.html),
       'no sun times means no claim about the light');
     const noClock = mounted({
       draft: { origin: 'Sierra', startDate: '2026-08-01', durationHours: 10 },
       weather: { sunrise: '06:00', sunset: '20:00' },
     });
-    t.assert(noClock.html.indexOf('data-gpa-dark') === -1,
+    t.assert(!hasLampRow(noClock.html),
       'a date-only start carries no clock to judge');
 
     // 5. A pack that already carries a light is not told to add one — the test
@@ -1086,7 +1106,7 @@ async function runTests() {
       draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10 },
       weather: { sunrise: '06:00', sunset: '20:00' },
     });
-    t.assert(hasLamp.html.indexOf('data-gpa-dark') === -1,
+    t.assert(!hasLampRow(hasLamp.html),
       'a pack that already holds a headlamp gets no advice');
   });
 

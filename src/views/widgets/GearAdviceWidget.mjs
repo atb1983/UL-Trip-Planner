@@ -423,6 +423,13 @@ function gearPackAdviceModel(ctx) {
   // anything"). A swap is advice about a row that is already there.
   var swaps = [];
   try { swaps = gearPackLighterSwaps() || []; } catch (_) { swaps = []; }
+  // ── THE DARK WINDOW'S ROW IS A STARTER ───────────────────────────────────
+  // A pre-dawn start (or a finish after dark) asks for one thing this trip
+  // otherwise never lists: a lamp. It is INJECTED into the grouped rows rather
+  // than painted as a block beside them (see `_withDarkLampRow`), so the chip,
+  // the caption, the bulk press and the row press all describe one list.
+  var starterGroups = _groupStarters(host.starters);
+  try { starterGroups = _withDarkLampRow(starterGroups); } catch (_) { /* the clock is best-effort */ }
   return {
     mode: mode,
     needsForecast: needsForecast,
@@ -432,7 +439,7 @@ function gearPackAdviceModel(ctx) {
     // {total, remaining} of what the card's bulk write covers, or null.
     packable: packable,
     delta: delta,
-    starters: _groupStarters(host.starters),
+    starters: starterGroups,
     // Whether those rows were really published. `false` means the list is
     // UNKNOWN, not empty — the manual branch states its completion claim only
     // over a list that was computed and came back empty.
@@ -1362,7 +1369,7 @@ function _hhmm(min) {
 }
 
 /**
- * The dark-window advice (user request): this trip sets off before first light
+ * The dark-window sentence (user request): this trip sets off before first light
  * or finishes after last light, so the one thing a day pack still has to carry
  * is a lamp.
  *
@@ -1370,39 +1377,121 @@ function _hhmm(min) {
  * set: the shape's own answer ("a day trip comes home before dark") is the
  * engine's, and this is the exception the clock proves. It disappears the
  * moment the pack holds a light — the advice is done at that point — and it
- * renders nothing at all when the trip's clock or the day's sun times are
- * unknown (a date-only start, no forecast), because "we could not tell" is not
- * "it is dark".
+ * says nothing at all when the trip's clock or the day's sun times are unknown
+ * (a date-only start, no forecast), because "we could not tell" is not "it is
+ * dark".
  *
- * The write is the card's usual one (`gearPackChecklistMutation('add')`, through
- * the owner), so there is no second writer of the checklist and no repaint of
- * its own beyond the shared refresh.
+ * Returns '' when there is nothing to say, so the one caller (`_darkLampRow`)
+ * needs no second copy of these conditions.
  */
-function _darkLightHtml() {
+function _darkLightCopy() {
   var dark = null;
   try { dark = _gk().readTripDarkWindow(); } catch (_) { dark = null; }
   if (!dark || dark.dark !== true) return '';
   if (_packHasLight()) return '';
-  var copy;
   if (dark.startsDark && dark.endsDark) {
-    copy = _t('widget.gearPack.advice.darkBoth',
+    return _t('widget.gearPack.advice.darkBoth',
       'You start and finish in the dark ({start} – {end}) — carry a headlamp.')
       .replace('{start}', _hhmm(dark.startMin))
       .replace('{end}', _hhmm(dark.endMin));
-  } else if (dark.startsDark) {
-    copy = _t('widget.gearPack.advice.darkStart',
+  }
+  if (dark.startsDark) {
+    return _t('widget.gearPack.advice.darkStart',
       'You start before first light ({time}) — carry a headlamp.')
       .replace('{time}', _hhmm(dark.startMin));
-  } else {
-    copy = _t('widget.gearPack.advice.darkEnd',
-      'You finish after dark ({time}) — carry a headlamp.')
-      .replace('{time}', _hhmm(dark.endMin));
   }
-  return '<div class="gpa-block gpa-dark" data-gpa-dark="1">'
-    + '<p class="gpa-note"><span aria-hidden="true">🔦</span> ' + _esc(copy) + '</p>'
-    + '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--ghost" data-gpa-add-headlamp>'
-      + _esc(_t('widget.gearPack.advice.addLamp', 'Add Headlamp')) + '</button></div>'
-    + '</div>';
+  return _t('widget.gearPack.advice.darkEnd',
+    'You finish after dark ({time}) — carry a headlamp.')
+    .replace('{time}', _hhmm(dark.endMin));
+}
+
+/**
+ * The dark window's ROW, as a starter item (user request: "integrate this
+ * recommendation with the gpa-block gpa-starters … in this case we are
+ * recommending headlamp, so let's add it to the starter group -> Essentials").
+ *
+ * It used to be a block of its own with a second "Add Headlamp" button: two
+ * lists of things to add, one of them a list of one, and a lamp that never
+ * appeared where the Essentials rows actually are. As a ROW it joins the list it
+ * belongs to, so the chip count, the category caption, the reliability of the
+ * bulk press and the row's own ＋ all describe one list — and the row is written
+ * by the card's existing starter writer, so there is still one write per press
+ * and no second writer of the checklist.
+ *
+ * `rec` is true: a lamp the clock asks for is a recommendation, not a tier the
+ * engine required (which is why the row wears ✨ and ranks below the base kit).
+ * The weight is GearKit's estimate for the role, the same figure the old button
+ * wrote.
+ */
+function _darkLampRow() {
+  var copy = _darkLightCopy();
+  if (!copy) return null;
+  return {
+    name: _t('widget.gearPack.advice.headlampRow', 'Headlamp'),
+    icon: '\uD83D\uDD26',
+    // The BARE taxonomy token, the shape `_subCaption` yields for an
+    // `Essentials>Headlamp` row, so the write files it where the checklist and
+    // the popovers already file a lamp.
+    sub: 'Headlamp',
+    wt: 60,
+    must: false,
+    rec: true,
+    why: copy,
+    trigger: ''
+  };
+}
+
+/**
+ * The starter groups with the dark window's row folded into Essentials.
+ *
+ * Injected at the MODEL, not painted beside it: every consumer of `m.starters`
+ * (the chips' counts, the category caption, "Add these N items", the row press)
+ * then sees the same list, which is the whole point of grouping the rows here.
+ * The group is created when the list has none (a pack that already covers the
+ * engine's rows still lacks a lamp), and a list that already names a lamp does
+ * not get a second row.
+ */
+function _withDarkLampRow(groups) {
+  var list = Array.isArray(groups) ? groups : [];
+  var row = _darkLampRow();
+  if (!row) return list;
+  var key = 'essentials';
+  try { key = _catKey('Essentials') || key; } catch (_) { /* taxonomy absent */ }
+  var label = 'Essentials';
+  try { label = _catLabel('Essentials') || label; } catch (_) { /* taxonomy absent */ }
+  var out = [];
+  var placed = false;
+  for (var i = 0; i < list.length; i++) {
+    var g = list[i];
+    if (!g || String(g.key) !== String(key)) { if (g) out.push(g); continue; }
+    placed = true;
+    var items = Array.isArray(g.items) ? g.items.slice() : [];
+    var dup = false;
+    for (var d = 0; d < items.length; d++) {
+      if (_normGearName(items[d] && items[d].name) === _normGearName(row.name)) { dup = true; break; }
+    }
+    if (!dup) {
+      items.push(Object.assign({}, row, { id: items.length }));
+      out.push(Object.assign({}, g, { items: items }));
+    } else {
+      out.push(g);
+    }
+  }
+  if (!placed) {
+    out.push({ key: key, cat: 'Essentials', label: label,
+      items: [Object.assign({}, row, { id: 0 })] });
+  }
+  // The taxonomy's own order, the same rank `_groupStarters` sorted by.
+  var order = null;
+  try { order = _catOrder(); } catch (_) { order = null; }
+  if (order) {
+    out.sort(function (a, b) {
+      var ak = order[a && a.key] != null ? order[a.key] : 99;
+      var bk = order[b && b.key] != null ? order[b.key] : 99;
+      return ak - bk;
+    });
+  }
+  return out;
 }
 
 function _gpaBodyHtml(m) {
@@ -1538,13 +1627,11 @@ function _gpaBodyHtml(m) {
   // still captures and restores through it — but this card no longer surfaces a
   // control for it.
 
-  // The dark-window advice leads: it is the one line that changes what to PUT
-  // IN the pack, and the card's own news below it is about the list as it
-  // stands.
-  var darkAdvice = _darkLightHtml();
   // The meals step rides BELOW the pack's own news: it is adjacent advice, not a
   // replacement for what this card already answered about the pack.
-  return darkAdvice + body + _mealsNudgeHtml(m);
+  // The dark window's lamp is a STARTER row now (see `_withDarkLampRow`), so this
+  // body paints no block of its own for it.
+  return body + _mealsNudgeHtml(m);
 }
 
 function buildGearPackAdviceHtml(model) {
@@ -1878,39 +1965,9 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       });
     }(starterItems[ri]));
   }
-  // The dark-window advice's one write: put a headlamp on the checklist, through
-  // the pack's own mutation (the same one every other button here uses). The
-  // category pair is the taxonomy's own (Essentials > Headlamp), and the weight
-  // is GearKit's estimate for the role, so the row the checklist receives is the
-  // row the engine would have recommended.
-  var darkLampBtn = rootEl.querySelector ? rootEl.querySelector('[data-gpa-add-headlamp]') : null;
-  if (darkLampBtn && darkLampBtn.addEventListener) {
-    darkLampBtn.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var res = null;
-      try {
-        res = gearPackChecklistMutation('add', {
-          name: _t('widget.gearPack.advice.headlampRow', 'Headlamp'),
-          category: 'Essentials',
-          sub: 'Essentials>Headlamp',
-          weight: 60
-        });
-      } catch (_) { res = null; }
-      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        try {
-          window.globalShowToast(res && res.changed ? '\u2713 ' + _t('widget.gearPack.advice.addLamp', 'Add Headlamp')
-            : _t('widget.gearPack.advice.addLamp', 'Add Headlamp'),
-          _t('widget.gearPack.advice.lampAdded', 'A headlamp is on your checklist \u2014 you start or finish in the dark.'));
-        } catch (_) {}
-      }
-      // The advice RETIRES the moment the row lands, and that is the card's own
-      // picture: `selfRepaint` re-evaluates the pack, so the line cannot sit
-      // there advising a lamp that is already on the list. The host is told as
-      // well, because the checklist beside it changed.
-      try { if (typeof selfRepaint === 'function') selfRepaint(); } catch (_) {}
-      repaint();
-    });
-  }
+  // The dark window's lamp has no control of its own: it is a STARTER row (see
+  // `_darkLampRow`), so the `[data-gpa-starter-item]` press above writes it
+  // through the same starter writer as every other row on this card.
   // One press per swap row — the pack's own replace write, snapshot first, like
   // every other write this card makes.
   var swapBtns = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap]') : [];
