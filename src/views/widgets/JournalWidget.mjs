@@ -1501,6 +1501,33 @@ function _seedWeatherFromRecord(dayData, entry) {
   }
 }
 
+/** A LIVE trip whose forecast the designer already fetched: fill the Weather
+ *  card's FORECAST rows from that same cache (user report: the card opened
+ *  "Not set" with "No forecast recorded" beside it over a trip the Conditions
+ *  card was already forecasting). The resolution lives in ONE seam —
+ *  JournalService.tripWeatherSeed — so this card and the hydration seed cannot
+ *  state two different forecasts. Only BLANKS are filled, and only the
+ *  predicted rows: the card reads those as "Forecast", never as a logged
+ *  reading, and anything the user confirmed stays.
+ */
+function _seedWeatherFromTripPlan(dayData, dayKey) {
+  if (!dayData || typeof dayData !== 'object') return;
+  try {
+    if (typeof window === 'undefined' || !window.JournalService
+        || typeof window.JournalService.tripWeatherSeed !== 'function') return;
+    var idx = parseInt(String(dayKey == null ? 'D0' : dayKey).replace(/^D/, ''), 10);
+    var seed = window.JournalService.tripWeatherSeed(_readJournalTripDraft(), idx || 0);
+    if (!seed || typeof seed !== 'object') return;
+    if (!dayData.predictedCondition && seed.condition) dayData.predictedCondition = String(seed.condition);
+    if (_formatNumber(dayData.predictedMinTemp) == null && seed.minTemp) {
+      dayData.predictedMinTemp = String(seed.minTemp);
+    }
+    if (_formatNumber(dayData.predictedMaxTemp) == null && seed.maxTemp) {
+      dayData.predictedMaxTemp = String(seed.maxTemp);
+    }
+  } catch (_) { /* no draft / no cache — the card stays honestly empty */ }
+}
+
 function mountJournalWidget(slotEl, props) {
   props = props || {};
   if (!slotEl) return;
@@ -1539,6 +1566,10 @@ function mountJournalWidget(slotEl, props) {
   // thing, so the card states the forecast instead of four empty controls.
   _seedWeatherFromRecord(dayData,
     _archiveEntry || ((typeof window !== 'undefined') ? window.lastApiResult : null));
+  // …and a LIVE trip's own cached forecast (the designer's Conditions card
+  // already fetched it). This is what makes the card open with the reading the
+  // planner shows, instead of four "Not set" controls.
+  _seedWeatherFromTripPlan(dayData, activeDayKey);
 
   // Plugin gates + day-trip detection (canonical journal-section visibility).
   var _gearOn = _pluginEnabled('gearManager');
@@ -1631,8 +1662,19 @@ function mountJournalWidget(slotEl, props) {
   // An EMPTY predicted field is not a prefill — `'' != null` used to make this
   // true, so an untouched card showed a "Forecast" badge over four empty
   // controls while the box beside it said "No forecast recorded" (user report).
-  var weatherPrefilled = !dayData.actualCondition && !dayData.actualMinTemp && !dayData.actualMaxTemp
-    && !!(dayData.predictedCondition || fcMinNum != null || fcMaxNum != null);
+  // …and the PROVENANCE decides it, not which row the value landed on: the
+  // hydration seeds the forecast onto the ACTUAL rows (marked in
+  // `day.prefilled`), so a card filled that way showed "Not set" over its own
+  // numbers — the same lie, one row over.
+  var weatherSeedPrefilled = !!(dayData.prefilled && typeof dayData.prefilled === 'object'
+    && ((dayData.prefilled.actualCondition && dayData.prefilled.actualCondition !== '')
+      || (dayData.prefilled.actualMinTemp != null && dayData.prefilled.actualMinTemp !== '')
+      || (dayData.prefilled.actualMaxTemp != null && dayData.prefilled.actualMaxTemp !== '')));
+  // (The badge template gives `secDone.weather` precedence, so this flag only
+  // has to answer "is what is shown the app's seed?" — never the log state.)
+  var weatherPrefilled = weatherSeedPrefilled
+    || (!dayData.actualCondition && !dayData.actualMinTemp && !dayData.actualMaxTemp
+      && !!(dayData.predictedCondition || fcMinNum != null || fcMaxNum != null));
   var plannedWeightNum = _formatNumber(dayData.plannedWeight);
   var actualWeightNum = _formatNumber(dayData.actualWeight);
   // Section 8's plan-vs-actual sentence (one slider + a delta box, like section

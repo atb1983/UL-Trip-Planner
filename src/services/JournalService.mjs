@@ -280,6 +280,89 @@ function _readTripDraftForJournal() {
 }
 
 /**
+ * One flat preview payload (the shape `tdMapWeatherToPreviewShape` writes and
+ * the Conditions card renders: top-level `temp`/`tempMin`/`tempMax`/`condition`
+ * plus an optional `days` list) turned into the daily list the journal maps
+ * from. Null when the payload carries no reading at all, so an empty cache
+ * entry can never make the card claim a forecast.
+ */
+function _journalForecastFromPreview(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  if (Array.isArray(payload.days) && payload.days.length) return payload.days;
+  function num() {
+    for (var i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      if (v === '' || v == null) continue;
+      var n = Number(String(v).replace(',', '.'));
+      // Any finite value — a winter low is negative, so a "positive number"
+      // reader (the one below) would drop exactly the readings that matter.
+      if (isFinite(n)) return n;
+    }
+    return null;
+  }
+  var lo = num(payload.tempMin, payload.low, payload.min, payload.cold && payload.cold.temp);
+  var hi = num(payload.tempMax, payload.high, payload.max, payload.temp,
+    payload.peak && payload.peak.temp);
+  var cond = String(payload.condition || payload.desc || payload.summary || '');
+  if (lo == null && hi == null && !cond) return null;
+  return [{ actualLow: lo, actualHigh: hi, condition: cond }];
+}
+
+/**
+ * The trip's forecast as the DESIGNER already holds it — read ONLY, never a
+ * fetch and never another surface's write.
+ *
+ * The Conditions card caches what it fetched in the shared AppCache under
+ * `getCurrentWeather`, keyed by the exact payload args it resolved (a NAME
+ * string for a name-only place, `{ lat, lon, name }` once a place has
+ * coordinates), and keeps the flat preview it rendered in
+ * `__tdLastWeatherData`. The journal used to read neither, so an untouched day
+ * opened "Not set" with "No forecast recorded" beside it over a trip whose
+ * planner was showing a forecast (user report: "set the forecast").
+ *
+ * Destination FIRST, origin second: the conditions the trip will meet are the
+ * destination's, which is also the place the Conditions card is usually
+ * previewing.
+ */
+function _journalDesignerForecast(draft) {
+  var d = (draft && typeof draft === 'object') ? draft : {};
+  function name(v) { return String(v == null ? '' : v).trim(); }
+  var destName = name(d.destinationName || d.destination);
+  var origName = name(d.originName || d.origin);
+  var keys = [];
+  // Name first: a name-only place exists in the cache under its NAME only.
+  if (destName) keys.push(destName);
+  if (typeof d.destinationLat === 'number' && isFinite(d.destinationLat)
+      && typeof d.destinationLon === 'number' && isFinite(d.destinationLon)) {
+    // `{ lat, lon, name }` in THAT key order — the AppCache key is a hash of
+    // the args, so another order reads a different (empty) entry.
+    keys.push({ lat: d.destinationLat, lon: d.destinationLon, name: destName });
+  }
+  if (origName) keys.push(origName);
+  if (typeof d.originLat === 'number' && isFinite(d.originLat)
+      && typeof d.originLon === 'number' && isFinite(d.originLon)) {
+    keys.push({ lat: d.originLat, lon: d.originLon, name: origName });
+  }
+  var payload = null;
+  try {
+    var cache = (typeof window !== 'undefined') ? window.AppCache : null;
+    if (cache && typeof cache.get === 'function') {
+      for (var i = 0; i < keys.length && !payload; i++) {
+        var hit = cache.get('getCurrentWeather', keys[i]);
+        if (hit && typeof hit === 'object') payload = hit;
+      }
+    }
+  } catch (_) { payload = null; }
+  if (!payload) {
+    try {
+      var flat = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+      if (flat && typeof flat === 'object') payload = flat;
+    } catch (_) { /* no designer payload in this env */ }
+  }
+  return _journalForecastFromPreview(payload);
+}
+
+/**
  * Fetch the trip's forecast ONCE from the shared weather service
  * (window.__tdWeatherService, the same seam ActiveTripView uses). Returns
  * the raw daily array (today-anchored) or null when unavailable so
@@ -299,6 +382,13 @@ function _journalDailyForecast(draft) {
       if (wd && Array.isArray(wd.wholeDays) && wd.wholeDays.length) return wd.wholeDays;
     }
   } catch (_) { /* live bridge unavailable — the trip's own payload answers */ }
+  // The DESIGNER's cache before the generic payload shapes: the journal and the
+  // Conditions card then state ONE forecast instead of the card knowing
+  // something the journal cannot see.
+  try {
+    var designerDays = _journalDesignerForecast(draft);
+    if (designerDays) return designerDays;
+  } catch (_) { /* cache unavailable — the payload shapes below answer */ }
   // The trip's OWN fetched forecast. A journal opened from the wrap-up (or any
   // mount where the weather bridge has not been built) still has the planner's
   // forecast in hand — the mission payload ActiveTrip holds, its localStorage
@@ -389,6 +479,26 @@ function _journalForecastFromDaily(day) {
     minTemp: (lo != null) ? String(Math.round(lo)) : '',
     maxTemp: (hi != null) ? String(Math.round(hi)) : ''
   };
+}
+
+/**
+ * The forecast for ONE journal day, from the same resolution the hydration
+ * uses — the ONE seam an editor can call at mount so its card and the seeded
+ * day agree. `draft` is the designer's draft; `dayIndex` is 0-based.
+ * @param {object} draft
+ * @param {number} [dayIndex]
+ * @returns {{condition: string, minTemp: string, maxTemp: string}|null}
+ */
+function tripWeatherSeed(draft, dayIndex) {
+  var daily = null;
+  try { daily = _journalDesignerForecast(draft); } catch (_) { daily = null; }
+  if (!daily) {
+    try { daily = _journalDailyForecast(draft); } catch (_) { daily = null; }
+  }
+  if (!Array.isArray(daily) || !daily.length) return null;
+  var idx = Math.round(Number(dayIndex) || 0);
+  idx = Math.max(0, Math.min(daily.length - 1, idx));
+  return _journalForecastFromDaily(daily[idx] || daily[0]);
 }
 
 /**
@@ -1411,6 +1521,10 @@ if (typeof window !== 'undefined') {
     // them (see claimPrefilledValues). Every editor calls this where input
     // lands on a day.
     claimPrefilledValues: claimPrefilledValues,
+    // The forecast ONE day should open with (user report: the Weather card
+    // opened "Not set" over a trip the Conditions card was forecasting). The
+    // editor and the hydration seed read this same resolution.
+    tripWeatherSeed: tripWeatherSeed,
     // Day labels (user request): the trip start + 'Sat 19' for a day key, ONE
     // implementation for the day nav and the PDF.
     readTripStartRaw: readTripStartRaw,
@@ -1438,6 +1552,7 @@ export {
   sectionDone,
   sectionStatusForDay,
   claimPrefilledValues,
+  tripWeatherSeed,
   readTripStartRaw,
   dayDateLabel,
   dayDateISO,

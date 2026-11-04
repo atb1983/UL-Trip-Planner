@@ -95,6 +95,77 @@ test('JournalService schema & state management', async function (t) {
   });
 });
 
+// User report: the journal's Weather card opened "Not set" with "No forecast
+// recorded" beside it over a trip whose Conditions card was already showing a
+// forecast. The card's forecast now comes from the SAME place the designer
+// cached it — read through one seam, never a second fetch.
+test('tripWeatherSeed reads the forecast the designer cached', async function (t) {
+  var { tripWeatherSeed } = await import('./JournalService.mjs');
+  var prevWindow = global.window;
+  function win(draft) {
+    return {
+      localStorage: {
+        getItem: function () { return draft ? JSON.stringify(draft) : null; },
+        setItem: function () {},
+        removeItem: function () {}
+      }
+    };
+  }
+  try {
+    // A name-only destination is cached under its NAME (the only key that can
+    // exist before it is geocoded) — that is the entry the card reads back.
+    global.window = win({ destination: 'Luciana' });
+    global.window.AppCache = {
+      get: function (method, key) {
+        return (method === 'getCurrentWeather' && key === 'Luciana')
+          ? { temp: 10, tempMin: 4, tempMax: 12, condition: 'Clouds' } : null;
+      }
+    };
+    var seed = tripWeatherSeed({ destination: 'Luciana' }, 0);
+    assert.ok(seed, 'the cached forecast answers');
+    assert.strictEqual(seed.condition, 'Clouds', 'the name-keyed entry is the source');
+    assert.strictEqual(seed.minTemp, '4', '…its low');
+    assert.strictEqual(seed.maxTemp, '12', '…and its high');
+
+    // A placed destination is cached under { lat, lon, name } in THE FETCH'S key
+    // order — the AppCache key is a hash, so another order reads nothing.
+    var asked = [];
+    var draftCoords = { destination: 'Luciana', destinationLat: 39.16, destinationLon: -4.68 };
+    global.window = win(draftCoords);
+    global.window.AppCache = {
+      get: function (method, key) {
+        asked.push(key);
+        return (key && typeof key === 'object' && key.lat === 39.16 && key.lon === -4.68)
+          ? { tempMin: 2, tempMax: 9, condition: 'Rainy', days: null } : null;
+      }
+    };
+    var seed2 = tripWeatherSeed(draftCoords, 0);
+    assert.ok(seed2, 'the coordinate entry answers');
+    assert.strictEqual(seed2.condition, 'Rainy');
+    assert.strictEqual(seed2.minTemp, '2');
+    var objKey = asked.filter(function (k) { return k && typeof k === 'object'; })[0];
+    assert.deepStrictEqual(Object.keys(objKey), ['lat', 'lon', 'name'],
+      'the cache key is built in the fetch\u2019s own key order');
+
+    // The flat payload the card rendered is the last resort — and a NEGATIVE
+    // low survives it (a "positive number" reader would drop the one reading a
+    // winter trip needs).
+    global.window = win({});
+    global.window.__tdLastWeatherData = { temp: 7, tempMin: -3, tempMax: 7, condition: 'Clear' };
+    var seed3 = tripWeatherSeed({}, 0);
+    assert.ok(seed3, 'the rendered payload answers');
+    assert.strictEqual(seed3.minTemp, '-3', 'a negative low is not dropped');
+    assert.strictEqual(seed3.maxTemp, '7');
+
+    // Nothing cached → null, never an invented forecast.
+    global.window = win({ destination: 'Nowhere' });
+    assert.strictEqual(tripWeatherSeed({ destination: 'Nowhere' }, 0), null,
+      'no cache means no seed (the card stays honestly empty)');
+  } finally {
+    if (prevWindow === undefined) delete global.window; else global.window = prevWindow;
+  }
+});
+
 test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', async function (t) {
   var {
     createEmptyDay,
