@@ -594,16 +594,32 @@ function hydrateJournalFromTrip(state) {
       // Hydration plan pieces that map 1:1 onto journal fields. The plan
       // carries per-day totals (L / tabs / kcal / g / kg) — prefill the
       // day so the section opens with the widget's numbers.
-      // The trip's OWN water target first (user report: the pack's Water Carre
+      // The trip's OWN water target first (user report: the pack's Water Carry
       // row said 0.4 L while the journal slider said 0.5 L). `hydrationTarget`
       // is the figure the trip stored, and it is the same one the journal's
       // plan-vs-actual delta compares against — so the slider, the pack row and
       // that delta can only state one number. The live scenario total is the
       // fallback for a trip that never stored a target.
-      if (typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0) {
-        seed('waterConsumed', String(Math.round(draft.hydrationTarget * 10) / 10));
-      } else if (hydPlan && hydPlan.totalWater) {
-        seed('waterConsumed', String(Math.round(hydPlan.totalWater * 10) / 10));
+      var waterTarget = (typeof draft.hydrationTarget === 'number' && draft.hydrationTarget > 0)
+        ? Math.round(draft.hydrationTarget * 10) / 10 : null;
+      var scenarioWater = (hydPlan && hydPlan.totalWater)
+        ? Math.round(hydPlan.totalWater * 10) / 10 : null;
+      if (waterTarget != null) {
+        seed('waterConsumed', String(waterTarget));
+        // An earlier build filled this field from the live scenario total, so a
+        // day the user never touched still holds that number (user report: the
+        // pack said 0.4 L, the slider 0.5 L). `prefilled` is the provenance
+        // marker: a value that is still exactly the app's seed is not the
+        // user's measurement, so the trip target replaces it. Anything the user
+        // changed no longer matches its seed and stays.
+        if (day.prefilled.waterConsumed != null
+            && String(day.waterConsumed) === String(day.prefilled.waterConsumed)
+            && String(day.waterConsumed) !== String(waterTarget)) {
+          day.waterConsumed = String(waterTarget);
+          day.prefilled.waterConsumed = day.waterConsumed;
+        }
+      } else if (scenarioWater != null) {
+        seed('waterConsumed', String(scenarioWater));
       }
       if (draft.electrolytes) {
         seed('electrolytes', String(draft.electrolytes));

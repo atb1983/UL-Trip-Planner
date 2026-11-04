@@ -213,6 +213,28 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     // plan-vs-actual delta compares against (user report: 0.4 L in the pack vs
     // 0.5 L in the journal).
     assert.strictEqual(state.days.D0.waterConsumed, '4.4', 'water seeded from the trip water target (L/day)');
+    // A day whose water an earlier build seeded from the live scenario total
+    // (3.2) still holds that number; it is the SEED, so the trip target (4.4)
+    // wins. Re-seat the trip window first: the note/draft windows below carry
+    // no target and no scenario, so nothing would upgrade.
+    var waterWindow = function () {
+      global.window = makeWindow({
+        tripName: 'S', activity: 'hike', origin: 'Madrid',
+        durationDays: 1, hydrationTarget: 4.4
+      }, null, { totalWater: 3.2 });
+    };
+    waterWindow();
+    var staleWater = pristine();
+    staleWater.days.D0.waterConsumed = '3.2';
+    staleWater.days.D0.prefilled = { waterConsumed: '3.2' };
+    assert.strictEqual(hydrateJournalFromTrip(staleWater).days.D0.waterConsumed, '4.4',
+      'a value seeded from the old scenario total is replaced by the trip target');
+    // A figure the user entered is theirs, and always wins.
+    waterWindow();
+    var ownWater = pristine();
+    ownWater.days.D0.waterConsumed = '2.0';
+    assert.strictEqual(hydrateJournalFromTrip(ownWater).days.D0.waterConsumed, '2.0',
+      'a user-entered water amount is never overwritten');
     assert.strictEqual(state.days.D0.nutritionCalories, '2400', 'calories seeded from the nutrition plan');
     assert.strictEqual(state.days.D0.nutritionProtein, '85', 'protein seeded from the nutrition plan');
     assert.strictEqual(state.days.D0.nutritionFoodKg, '1.15', 'food weight seeded from the nutrition plan');
