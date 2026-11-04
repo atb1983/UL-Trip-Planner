@@ -4655,6 +4655,90 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(names) + ')');
   });
 
+  await tester.group('a step lands on a row the engine stated without a base', (t) => {
+    // User report: stepping Water Carry did not update the checklist row, and a
+    // reload showed the old figure. The engine states some derived rows with a
+    // NAME only (the amount baked into it, no `item`), and every pack seam
+    // reconciles by BASE — so the row was skipped by `syncPlanRows` and was
+    // unreadable to `carriedRowFor`, leaving the checklist on the plan amount.
+    const ROWS = [
+      { name: 'Water Carry 0.4L', weight: 400, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const added = [];
+    const payloads = [];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow(row) { added.push(row); return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState() { return { mode: 'AUTO', total: 1, present: 1, packed: 0, added: false }; },
+          // The reconcile SUCCEEDS at something and says so: the step must still
+          // land on THIS row (the old code trusted this summary and wrote nothing).
+          syncPlanRows(rows) { payloads.push(rows); return { added: 0, renamed: 1, removed: 0, changed: true }; },
+          carriedRowFor() { return { name: 'Water Carry 0.4L', grams: 400 }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const mountPayload = payloads[payloads.length - 1] || [];
+    t.assert(mountPayload.some((r) => r && r.item === 'Water Carry'),
+      'the mounted rows carry the BASE the pack reconciles by (got '
+        + JSON.stringify(mountPayload.map((r) => r && r.item)) + ')');
+    added.length = 0;  // the mount's own sync is not the step's write
+    payloads.length = 0;
+    slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? 'water' : (k === 'data-hnp-adj-dir' ? '1' : null)) }
+          : null),
+      },
+    });
+    const row = added.filter((r) => r && /^Water Carry /.test(String(r.name))).pop();
+    t.assert(row && String(row.name) === 'Water Carry 0.7L',
+      'THE REPORT: the step writes the checklist row at the stepped amount, even though the '
+        + 'reconcile claimed a change elsewhere (got ' + JSON.stringify(added) + ')');
+    t.assert(row && row.oldName === 'Water Carry 0.4L',
+      'and it MOVES the spelling the pack holds instead of joining it with a second row');
+    t.assert(row && row.packed === false, 'the write still lands unpacked');
+  });
+
+  await tester.group('a stepped amount is what the panel states after a fresh paint', (t) => {
+    // The same report's second half: closing and reopening showed the old value.
+    // A step persists as the checklist row's NAME, so a fresh paint must read it
+    // back through the pack rather than fall back to the plan figure.
+    const ROWS = [
+      { name: 'Water Carry 0.4L', weight: 400, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return true; },
+          planSyncState() { return { mode: 'AUTO', total: 1, present: 1, packed: 0, added: true }; },
+          syncPlanRows() { return { changed: false }; },
+          carriedRowFor() { return { name: 'Water Carry 0.7L', grams: 700 }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    t.assert(html.indexOf('hnp-pack-adj-val" aria-live="polite">0.7 L') !== -1,
+      'the stepper opens at the amount the pack is carrying (got '
+        + ((html.match(/hnp-pack-adj-val[^>]*>[^<]*/g) || ['none']).join(' | ')) + ')');
+    t.assert(html.indexOf('hnp-pack-adj-val" aria-live="polite">0.4 L') === -1,
+      'not at the plan figure it was stepped away from');
+  });
+
   tester.group('a step MOVES the spelling the checklist already carries', (t) => {
     // User report: Water Carry stepped from 0.4 L to 0.7 L and the checklist kept
     // stating 400 g. When the pack cannot reconcile by base, the step states the
@@ -6916,14 +7000,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the button does not read as done while the plan is unconfirmed');
     const planOnly = mountWith({ gear: { packed: 0, remaining: 17, confirmed: false, mealsConfirmed: 1, hasRows: true } });
     // CONFIRMED is a STATE, not a sentence the button repeats back (user
-    // request: "in this case, we could just say 'update'").
-    t.assert(/hnp-gf-confirm is-done[^]*?Update<\/button>/.test(planOnly.html),
+    // requests: "in this case, we could just say 'update'", then "rename this to
+    // just Ok"). The small acknowledgement names no action at all.
+    t.assert(/hnp-gf-confirm is-done[^]*?Ok<\/button>/.test(planOnly.html),
       'a confirmed PLAN reads as done on its own tab, pack or no pack (got '
         + (planOnly.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
     t.assert(planOnly.html.indexOf('Confirm hydration &amp; nutrition') === -1,
       'and stops asking for meals it already has');
     const bothConfirmed = mountWith({ gear: { packed: 17, remaining: 0, confirmed: true, mealsConfirmed: 1, hasRows: true } });
-    t.assert(/hnp-gf-confirm is-done[^]*?Update<\/button>/.test(bothConfirmed.html)
+    t.assert(/hnp-gf-confirm is-done[^]*?Ok<\/button>/.test(bothConfirmed.html)
       && bothConfirmed.html.indexOf('Gear packed') === -1,
       'both confirmed \u2192 the Meals tab still speaks only for the plan (got '
         + (bothConfirmed.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');

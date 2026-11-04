@@ -5868,6 +5868,29 @@
 
 
   /**
+   * The row's BASE label — its name without the amount the plan baked into it
+   * ("Water Carry 2.8L" → "Water Carry", "Electrolyte Tabs x2" →
+   * "Electrolyte Tabs").
+   *
+   * The engine states `item` on most rows but not all, and every seam below
+   * reconciles BY BASE: `syncPlanRows` keys its payload on it and
+   * `carriedRowFor` looks the pack's spelling up with it. Reading `row.item`
+   * alone therefore left a row with no `item` unwritable and unreadable — the
+   * stepper moved the figure on screen, the checklist kept the plan's amount,
+   * and a fresh paint (which drops the session step) showed the old value again
+   * (user report: the water row does not update, "and if I close and I open the
+   * app, it shows here the old values").
+   */
+  function _rowBaseLabel(row) {
+    var item = String((row && row.item) || '').trim();
+    if (item) return item;
+    var name = String((row && row.name) || '').trim();
+    if (!name) return '';
+    var m = /^(.*?)\s(?:x\d+|\d+(?:\.\d+)?(?:L|kg))$/.exec(name);
+    return m && m[1] ? String(m[1]).trim() : name;
+  }
+
+  /**
    * The rows the pack will be asked for, with the user's adjustments applied.
    *
    * The NAME carries the amount ("Water Carry 2.8L"), so an adjusted row is a
@@ -5891,14 +5914,25 @@
       // writes (see `_carriedFromPack`).
       if (key && value == null) value = _carriedFromPack(key, rows);
       // `item` is the row's base label — the name without its amount. Without it
-      // the amount cannot be restated ("Water Carry 1.0L 1.3L"), so the row is
-      // left exactly as the engine wrote it.
-      var item = String(row.item || '');
-      if (!key || !item || value == null || !isFinite(value) || value <= 0) { out.push(row); continue; }
+      // the amount cannot be restated ("Water Carry 1.0L 1.3L") and no seam can
+      // reconcile the row, so it is derived from the row's own name when the
+      // engine did not state it (`_rowBaseLabel`).
+      var item = _rowBaseLabel(row);
+      if (!key || !item || value == null || !isFinite(value) || value <= 0) {
+        if (!item || String(row.item || '') === item) { out.push(row); continue; }
+        var plain = {};
+        for (var pk in row) {
+          if (Object.prototype.hasOwnProperty.call(row, pk)) plain[pk] = row[pk];
+        }
+        plain.item = item;
+        out.push(plain);
+        continue;
+      }
       var copy = {};
       for (var k in row) {
         if (Object.prototype.hasOwnProperty.call(row, k)) copy[k] = row[k];
       }
+      copy.item = item;
       if (key === 'tabs') {
         var tabsN = Math.round(value);
         // One tab is the row itself: the suffix only says something above 1
@@ -5936,7 +5970,7 @@
       var base = '';
       for (var i = 0; i < rows.length; i++) {
         if (_adjustKeyForRow(rows[i]) !== key) continue;
-        base = String(rows[i].item || '');
+        base = _rowBaseLabel(rows[i]);
         break;
       }
       if (!base) return null;
@@ -5998,53 +6032,54 @@
       var payload = rows.map(function (r) {
         return {
           name: r && r.name,
-          item: r && r.item,
+          item: r && _rowBaseLabel(r),
           weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
           category: r && r.category,
           sub: r && r.sub,
-          // The row's OWN hydration key, so the quick-add fallback below can ask
+          // The row's OWN hydration key, so the quick-add path below can ask
           // the pack which spelling of this base it is carrying (see `oldName`).
           hydKey: r && r._hydKey
         };
       });
       // The plan's OWN reconcile when the pack publishes one…
-      var counts = null;
       if (typeof bridge.syncPlanRows === 'function') {
-        try { counts = bridge.syncPlanRows(payload); } catch (_) { counts = null; }
+        try { bridge.syncPlanRows(payload); } catch (_) { /* the pack owns the write */ }
       }
-      // …and the quick-add path when it did not take the rows. `syncPlanRows`
-      // reconciles by BASE ("Water Carry") and can legitimately write nothing —
-      // no matching base, or a surface that does not publish the seam — and the
-      // step then stayed on the card while the checklist kept the plan's number
-      // (user report: "still the same … the water row"). A step is one decision,
-      // so the row is stated directly instead of being handed over and dropped.
-      if (!counts || counts.changed !== true) {
-        for (var wi = 0; wi < payload.length; wi++) {
-          var wRow = payload[wi];
-          if (!wRow || !wRow.name) continue;
-          try {
-            // THE BASE'S CURRENT SPELLING, so the write MOVES the row instead of
-            // joining it with a second one. A step persists as the row's name,
-            // so writing "Water Carry 0.7L" while the checklist still holds
-            // "Water Carry 0.4L" is two rows for one garment — and the old one
-            // is the row that keeps stating the previous grams (user report: the
-            // stepper said 0.7 L, the checklist said 400 g). Asked of the pack,
-            // which owns the parse, and handed back as `oldName`: the pack
-            // renames through its own checklist writer, so the tick and the
-            // row's decisions travel with it.
-            var oldName = '';
-            try {
-              var carried = (bridge.carriedRowFor && wRow.item)
-                ? bridge.carriedRowFor(wRow.item, wRow.hydKey || '')
-                : null;
-              if (carried && carried.name && carried.name !== wRow.name) oldName = String(carried.name);
-            } catch (_) { oldName = ''; }
-            bridge.addMealRow({
-              name: wRow.name, grams: wRow.weight, category: wRow.category, sub: wRow.sub,
-              oldName: oldName
-            });
-          } catch (_) { /* the pack owns the write */ }
-        }
+      // …then a PER-ROW check, because the summary is not a statement about this
+      // row: `syncPlanRows` can report a change for one base while another row's
+      // amount never moved (its payload key was missing, or the pack held a
+      // spelling it could not place), and the old gate then skipped the row that
+      // was actually wrong. Each row asks the pack what it is CARRYING and writes
+      // only when that differs from the figure on screen — so a step lands, a
+      // repaint after it is idempotent, and the tick on the row is untouched
+      // (`addMealRow` renames rather than re-adding).
+      for (var wi = 0; wi < payload.length; wi++) {
+        var wRow = payload[wi];
+        if (!wRow || !wRow.name || !wRow.item) continue;
+        var wantNow = '';
+        try {
+          var carried = (bridge.carriedRowFor)
+            ? bridge.carriedRowFor(wRow.item, wRow.hydKey || '')
+            : null;
+          wantNow = (carried && carried.name) ? String(carried.name) : '';
+        } catch (_) { wantNow = ''; }
+        // The pack already states this amount: nothing to write.
+        if (wantNow === String(wRow.name)) continue;
+        try {
+          // THE BASE'S CURRENT SPELLING, so the write MOVES the row instead of
+          // joining it with a second one. A step persists as the row's name, so
+          // writing "Water Carry 0.7L" while the checklist still holds "Water
+          // Carry 0.4L" is two rows for one garment — and the old one is the row
+          // that keeps stating the previous grams. Handed back as `oldName`, the
+          // pack renames through its own checklist writer, so the tick and the
+          // row's decisions travel with it.
+          var oldName = wantNow && wantNow !== String(wRow.name) ? wantNow : '';
+          bridge.addMealRow({
+            name: wRow.name, item: wRow.item, grams: wRow.weight,
+            category: wRow.category, sub: wRow.sub, hydKey: wRow.hydKey || '',
+            packed: false, oldName: oldName
+          });
+        } catch (_) { /* the pack owns the write */ }
       }
     } catch (_) { /* the pack owns the write */ }
   }
@@ -7666,10 +7701,11 @@ function _packOpenHtml() {
       // full panel"). Once the pack is confirmed the press simply confirms and
       // closes — there is nothing left to review.
       confirmTxt = planConfirmed
-        // CONFIRMED is a STATE, not an action (user request: "in this case, we
-        // could just say 'update'"). The strip's button is the one control that
-        // can still change the record, so it names what pressing it does.
-        ? _t('panel.hydrationNutrition.confirmUpdate', 'Update')
+      // CONFIRMED is a STATE, and the press that follows it is the small
+      // acknowledgement of a record that is already made (user request: "rename
+      // this to just Ok"). The action already happened on the previous press,
+      // so a second verb would promise a change that is not on offer.
+        ? _t('panel.hydrationNutrition.confirmUpdate', 'Ok')
         : (!confirmed
             ? _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm & Review Gear Pack')
             : _t('panel.hydrationNutrition.mealsConfirm', 'Confirm hydration & nutrition'));
@@ -7681,7 +7717,7 @@ function _packOpenHtml() {
       // not change with the tab that happens to be open: an unconfirmed pack
       // states the SAME two jobs here as it does on Meals.
       confirmTxt = confirmed
-        ? _t('panel.hydrationNutrition.confirmUpdate', 'Update')
+        ? _t('panel.hydrationNutrition.confirmUpdate', 'Ok')
         : _t('panel.hydrationNutrition.mealsConfirmReview', 'Confirm & Review Gear Pack');
     }
     // Each tab's title describes ITS press: the Meals tab records the plan (it
