@@ -2545,6 +2545,21 @@ async function runTests() {
       ultra.indexOf('This replaces your checklist') !== -1,
       'in the mode the plan describes, the bulk write is offered with what it replaces');
 
+    // …and the comparison does NOT need a packed row to exist (user report:
+    // "this only shows after I packed an item … it should show even before (if
+    // detecting elements in the gear checklist and those are unpacked)"). The
+    // empty-pack branch composed the starters and the swaps and stopped, so the
+    // mode block only arrived with the first tick — although its rows are facts
+    // about the LIST (present, any tick state), not about the bag.
+    const unpackedRec = render(withPlan({ mode: 'recommended', progress: { packed: 0, total: 7 } }));
+    t.assert(/Switching to Ultralight would (add|save|swap)/.test(unpackedRec)
+      && unpackedRec.indexOf('gpa-rows') !== -1,
+      'an all-unticked checklist still states the mode comparison and lists its rows (got: '
+        + (unpackedRec.match(/class="gpa-headline">([^<]*)/) || ['', '(no headline)'])[1] + ')');
+    t.assert(render(withPlan({ mode: 'recommended', progress: { packed: 0, total: 7 }, delta: null }))
+      .indexOf('Switching to Ultralight') === -1,
+      'and no comparison is invented when the engine answered none');
+
     // The same comparison, one mode over: the copy is mode-RELATIVE, so a card
     // still answering Manual/Recommended keeps the "Switching to…" phrasing.
     const recHead = render(withPlan({ mode: 'recommended' }));
