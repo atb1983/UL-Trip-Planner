@@ -9839,7 +9839,34 @@ function _gpRunPackAll(names, opts) {
           var cb = baseOf(ck);
           if (!cb || !desired[cb]) continue;
           if (ck === desired[cb].name) continue;
-          if (after[ck] === true) continue;
+          // A TICKED row is the user's decision — UNLESS the plan authored it.
+          // A plan row is READ-ONLY (its amount lives in the planner), so its
+          // tick says "it goes in the bag", not "this amount is mine"; the
+          // amount is the plan's statement and it has already moved. Skipping
+          // every ticked leftover left the OLD amount on the list for ever, as
+          // a second packed row beside the new one — which is the row that kept
+          // reporting the previous grams after a step (user report: Water Carry
+          // stepped from 0.4 L to 0.7 L, "but here it says the old value
+          // (400gr)"). The tick is carried onto the plan's current spelling
+          // below, so nothing the user decided is lost.
+          var ckGhosts = _getGhostPacked() || {};
+          var ckGk = _checklistKeyFor(ckGhosts, ck);
+          var ckEntry = ckGk ? ckGhosts[ckGk] : null;
+          var planAuthored = false;
+          try { planAuthored = gearPackIsPlanRow(ck) === true; } catch (_) { planAuthored = false; }
+          if (ckEntry && ckEntry.src === 'plan') planAuthored = true;
+          if (after[ck] === true && !planAuthored) continue;
+          if (after[ck] === true) {
+            // Keep "it goes in the bag" while the amount moves to the plan's
+            // spelling: the collapse is about the NUMBER, never the tick.
+            try {
+              var wantKey = desired[cb].name;
+              var wantNow = _checklistKeyFor(after, wantKey);
+              if (wantNow && after[wantNow] !== true) {
+                gearPackChecklistMutation('set', { name: wantKey, packed: true });
+              }
+            } catch (_) { /* the new row stays as it was */ }
+          }
           if (gearPackChecklistMutation('remove', { name: ck })) {
             counts.removed++;
             counts.changed = true;
