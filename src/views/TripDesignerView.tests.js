@@ -10325,6 +10325,77 @@ async function runTests() {
     });
   });
 
+  // A NAME-only forecast place is the one the card could not prefill after the
+  // fact: the fetch geocodes it and used to write ONLY the coordinate entry,
+  // while every read asks for the place by NAME — so a destination the user had
+  // already fetched came back as "no forecast" (user report: "if I change
+  // destination … it is not caching it correctly"). And a fetch whose geocode
+  // never settles must still leave loading, or the header ↻ stays busy for good
+  // ("the refresh button do not work").
+  await tester.group('Conditions fetch: name-only places are cached under their name, and a stalled geocode settles', async (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.forecastSource = 'live';
+    st.origin = 'Madrid'; st.originName = 'Madrid';
+    st.originLat = 40.4168; st.originLon = -3.7038;
+    st.destination = 'Luciana'; st.destinationName = 'Luciana';
+    st.startDate = '2026-11-04T22:09';
+    st.envForecastLoc = 'destination';
+    sb.sandbox.window.API = { rpc: function () { return Promise.resolve({}); } };
+    sb.sandbox.window.cachedRpc = function () {
+      return Promise.resolve({ current: { temp: 14, wind: 6 }, days: [{ actualLow: 7, actualHigh: 15 }] });
+    };
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdForecastFetchTime = 0;
+    const writes = [];
+    sb.sandbox.window.AppCache = {
+      get: function () { return null; },
+      peek: function () { return null; },
+      put: function (method, params, data, ttl) {
+        writes.push({ method: method, params: params, data: data, ttl: ttl });
+      },
+    };
+    sb.sandbox.window.LocationCoordinator = {
+      resolve: function () { return Promise.resolve({ lat: 39.16, lon: -4.68, name: 'Luciana' }); },
+    };
+    const insp = { querySelector: function () { return null; } };
+    sb.sandbox.window.__tdForecastFetched = undefined;
+    sb.sandbox.tdFetchRealForecast(insp, st);
+    await new Promise(function (r) { setTimeout(r, 0); });
+    await new Promise(function (r) { setTimeout(r, 0); });
+    const nameWrites = writes.filter(function (w) { return typeof w.params === 'string'; });
+    t.assert(nameWrites.length === 1 && nameWrites[0].params === 'Luciana',
+      'the fetched place is ALSO written under its NAME key — the one every read asks for (got '
+        + JSON.stringify(nameWrites.map(function (w) { return w.params; })) + ')');
+    t.assert(nameWrites.length === 1 && nameWrites[0].ttl === 21600,
+      'with the same declared TTL as the coordinate mirror (got '
+        + (nameWrites[0] && nameWrites[0].ttl) + ')');
+    t.assert(sb.sandbox.window.__tdForecastFetched === true,
+      'the fetch settles');
+
+    // A geocode that rejects must settle too — never a permanently busy ↻.
+    // Clear the throttle first: the place was just fetched, so a second call
+    // would return from the "already fresh" gate without fetching at all.
+    sb.sandbox.window.__tdForecastFetched = undefined;
+    sb.sandbox.window.__tdForecastError = null;
+    sb.sandbox.window.__tdForecastOrigin = undefined;
+    sb.sandbox.window.__tdForecastFetchTime = 0;
+    sb.sandbox.window.API = { rpc: function () { return Promise.reject(new Error('offline')); } };
+    sb.sandbox.window.LocationCoordinator = {
+      resolve: function () { return Promise.reject(new Error('offline')); },
+    };
+    sb.sandbox.tdFetchRealForecast(insp, st);
+    await new Promise(function (r) { setTimeout(r, 0); });
+    await new Promise(function (r) { setTimeout(r, 0); });
+    t.assert(sb.sandbox.window.__tdForecastFetched === true,
+      'a rejected geocode settles the in-flight marker (the control cannot stay busy forever)');
+    t.assert(sb.sandbox.window.__tdForecastError && sb.sandbox.window.__tdForecastError.reason,
+      'and the failure is recorded, so the card can say the refresh did not land');
+  });
+
   // Group 19a — tdFormatLocation: coordinates that ARE the user's home base
   // are NAMED, not printed; foreign coordinates still print the 2-decimal
   // label; named locations pass through untouched. This is the canonical

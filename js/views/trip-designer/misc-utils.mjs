@@ -303,6 +303,16 @@ globalThis.tdResolveBadgeText = function tdResolveBadgeText(key, fallback) {
   } catch (_) { return fallback; }
 };;
 
+/* A geocode is the one async step before the weather RPC. When it never
+ * answers — or rejects — the fetch's in-flight marker must still be cleared, or
+ * the header ↻ reads as permanently busy and every press looks dead (user
+ * report: "the refresh button do not work"). Bounded, and the settle it
+ * triggers is the same one every other outcome uses. */
+var TD_FORECAST_SETTLE_TIMEOUT_MS = 20000;
+// Per-fetch identity for that watchdog. Module scope, NOT a window global: this
+// is bookkeeping private to the fetch, not a bridge any other surface reads.
+var _tdForecastFetchSeq = 0;
+
 globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, forceRefresh) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
@@ -541,6 +551,17 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
           var mirrorTtl = ttlFor('getCurrentWeather');
           if (mirrorTtl && window.AppCache && typeof window.AppCache.put === 'function') {
             window.AppCache.put('getCurrentWeather', args, flat, mirrorTtl);
+            // A NAME-only place is keyed by its NAME everywhere the card reads
+            // it back (`tdPrefillForecastForLocation` reads the string key),
+            // while this fetch had to geocode it first and would otherwise
+            // write ONLY the coordinate entry — so swapping back to a place the
+            // user had already fetched found nothing and re-geocoded, showing
+            // "no forecast" over data the device actually held (user report:
+            // "it is not caching it correctly"). One extra local write, same
+            // payload, same declared TTL: the entry the read asks for.
+            if (typeof locPayload === 'string' && locPayload.trim()) {
+              window.AppCache.put('getCurrentWeather', locPayload.trim(), flat, mirrorTtl);
+            }
           }
         } catch (_) { /* best-effort — the forecast entry still serves the swap */ }
         // Update throttling bookkeeping.
@@ -563,8 +584,28 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
       });
   };
   // Sync when the coordinates are known, deferred only for the geocode.
-  if (_argsOrP && typeof _argsOrP.then === 'function') _argsOrP.then(_fire);
-  else _fire(_argsOrP);
+  if (_argsOrP && typeof _argsOrP.then === 'function') {
+    // The deferred branch is the one that can stall: a geocode that rejects
+    // (offline, unknown place, provider down) used to skip every settle path,
+    // leaving the in-flight marker at `false` for good — the header ↻ then read
+    // as permanently busy and each press was a dead click. Both paths below
+    // settle THIS fetch and nothing else: the rejection is recorded like any
+    // other failure, and the bounded watchdog covers a promise that never
+    // resolves at all. A late success still repaints when it lands.
+    _tdForecastFetchSeq += 1;
+    var fetchSeq = _tdForecastFetchSeq;
+    var watchdog = setTimeout(function () {
+      if (_tdForecastFetchSeq !== fetchSeq) return;      // a newer fetch owns the marker
+      if (window.__tdForecastFetched !== false) return;  // already settled
+      failForecast('timeout');
+      settleForecast();
+    }, TD_FORECAST_SETTLE_TIMEOUT_MS);
+    try { if (watchdog && typeof watchdog.unref === 'function') watchdog.unref(); } catch (_) {}
+    _argsOrP.then(_fire).catch(function () {
+      failForecast('geocode');
+      settleForecast();
+    });
+  } else _fire(_argsOrP);
 };;
 
 /**
