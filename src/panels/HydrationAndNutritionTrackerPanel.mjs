@@ -6093,6 +6093,7 @@
       // only when that differs from the figure on screen — so a step lands, a
       // repaint after it is idempotent, and the tick on the row is untouched
       // (`addMealRow` renames rather than re-adding).
+      var wrote = false;
       for (var wi = 0; wi < payload.length; wi++) {
         var wRow = payload[wi];
         if (!wRow || !wRow.name || !wRow.item) continue;
@@ -6119,7 +6120,17 @@
             category: wRow.category, sub: wRow.sub, hydKey: wRow.hydKey || '',
             packed: false, oldName: oldName
           });
+          wrote = true;
         } catch (_) { /* the pack owns the write */ }
+      }
+      // PAINT NOW (user request: "make the meal planner's stepper repaint the
+      // gear checklist immediately instead of one deferred tick later"). The
+      // pack's list-change channel is deferred by design — a writer repaints its
+      // own surface first — and this writer's surface is NOT the pack, so the
+      // checklist beside it drew the old amount until a later tick. `refresh` is
+      // the pack's own paint, asked for once after the step's writes.
+      if (wrote && typeof bridge.refresh === 'function') {
+        try { bridge.refresh(); } catch (_) { /* the deferred announce repaints */ }
       }
     } catch (_) { /* the pack owns the write */ }
   }
