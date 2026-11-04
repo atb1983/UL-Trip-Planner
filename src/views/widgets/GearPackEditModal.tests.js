@@ -834,6 +834,32 @@ assert(dwSum.deadG === 540 && dwSum.unusedCount === 2 && dwSum.packTotalG === 45
   'the shared summary is the single source of both figures (deadG=' + dwSum.deadG
   + ', pct=' + dwSum.pct + ')');
 
+// NOT EVERY FLAGGED ROW CAN BE TAGGED (user report: "if something was marked as
+// unused but it is not in our closet we shouldn't show the update gear closet").
+// A packed placeholder has no closet row, so the press has nothing to write for
+// it: the summary says how many of each kind the card is looking at, and a card
+// whose every flagged row is a placeholder offers no press at all.
+assert(dwSum.closetUnused === 1 && dwSum.placeholderUnused === 1,
+  'the summary splits the flagged rows by whether a closet row exists (got '
+    + dwSum.closetUnused + ' taggable / ' + dwSum.placeholderUnused + ' placeholder)');
+const ghostOnlyHost = { innerHTML: '' };
+context.renderGearPackDeadWeightCompanion(ghostOnlyHost, Object.assign({}, dwSummaryCtx, {
+  viewModel: () => ({
+    items: [
+      { name: 'Water Filter', category: 'Essentials', weight: 90, _ghost: true },
+      { name: 'Tent 2P', category: 'Shelter', weight: 1800, _ghost: true },
+    ],
+    packedKeys: { 'water filter': true, 'tent 2p': true },
+    usedKeys: { 'water filter': false, 'tent 2p': false },
+    live: true,
+  }),
+}));
+assert(ghostOnlyHost.innerHTML.indexOf('data-gp-dwc-tag-closet') === -1,
+  'a card whose every unused row is a placeholder offers no closet write (got '
+    + ghostOnlyHost.innerHTML.slice(0, 240) + ')');
+assert(ghostOnlyHost.innerHTML.indexOf('not in your gear closet') !== -1,
+  'and says why nothing is offered, instead of leaving a silent gap');
+
 // THE OK IS CONTENT-SIZED.
 //
 // `.gw-confirm-btn { width:100% }` inside a `flex:1 1 auto` wrap is right for the
@@ -1044,6 +1070,14 @@ assert(context.closetTagToastBody(toastT, toastTFormat, { tagged: 0, notInCloset
   'a press that tagged NOTHING still reports the four it skipped — the interesting number, not a bare 0');
 assert(context.closetTagToastBody(toastT, toastTFormat, { tagged: 2, notInCloset: 0 }).indexOf('skipped') === -1,
   'and the skip clause appears ONLY when there is something to skip (no "0 skipped" noise)');
+// …and a press that tagged NOTHING says that, then states the number it skipped
+// and why (user request: "we need to explain in the toast how many elements were
+// not updated and why").
+const nothingToast = context.closetTagToastBody(toastT, toastTFormat, { tagged: 0, notInCloset: 2 });
+assert(/No closet items were tagged/.test(nothingToast) && /2 flagged item\(s\)/.test(nothingToast)
+  && /not in your closet/.test(nothingToast) && /skipped/.test(nothingToast),
+  'a press that tagged nothing states that, then the count it skipped and the reason (got: '
+    + nothingToast + ')');
 // The button reads the RESULT object, not a bare count.
 const tagHost = makeNode('div', false);
 const taggedClicks = [];

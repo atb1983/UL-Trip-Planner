@@ -314,7 +314,12 @@ function injectGearPackEditModalStyles(doc) {
  * weight / category / order) and returns figures. Both renderers paint it, so
  * there is nothing to keep in step but the markup.
  *
- * @returns {{deadG:number, unusedCount:number, packTotalG:number, pct:number,
+ * The unused count is SPLIT by whether a closet record exists for the row: a
+ * placeholder (`_ghost`) can be flagged but cannot be tagged, because there is
+ * no closet row to write the tag to.
+ *
+ * @returns {{deadG:number, unusedCount:number, closetUnused:number,
+ *   placeholderUnused:number, packTotalG:number, pct:number,
  *   groups:Array<{key:string,label:string,icon:string,n:number,unused:number,deadG:number,pct:number}>,
  *   worst:Array<{name:string,wt:number}>}}
  */
@@ -332,6 +337,14 @@ function deadWeightSummary(vm, context) {
   // A key → RANK lookup (the host passes Core's `_catRank`). Unranked categories
   // fall to `undefined`, which the sort below reads as "last, stable".
   var catRank = ctx.catRank || function () { return undefined; };
+  // WHETHER A FLAGGED ROW HAS A CLOSET RECORD AT ALL. A packed placeholder
+  // (`_ghost`) is on the list but not in the closet, so "tag it in your closet"
+  // is a write with nothing to write to. The owner may hand over the precise
+  // question (`ctx.inCloset`); the flags the pack itself carries are the
+  // fallback, because they state the same fact `gearTagLowUtilization` acts on.
+  var inCloset = typeof ctx.inCloset === 'function' ? ctx.inCloset : function (item) {
+    return !(item && (item._ghost === true || item.notInCloset === true));
+  };
   var rowWeight = typeof ctx.rowWeight === 'function'
     ? function (item) { return Number(ctx.rowWeight(item)) || 0; }
     : function (item) { return Number((item && (item.weight || item.weightG)) || 0) || 0; };
@@ -339,6 +352,8 @@ function deadWeightSummary(vm, context) {
   var deadG = 0;
   var packTotalG = 0;
   var unusedCount = 0;
+  var closetUnused = 0;
+  var placeholderUnused = 0;
   var byCat = {};
   var worst = [];
   for (var i = 0; i < items.length; i++) {
@@ -356,6 +371,9 @@ function deadWeightSummary(vm, context) {
     if (!isUnused) continue;
     deadG += wt;
     unusedCount++;
+    // …split by what a closet tag could reach (see `inCloset`).
+    if (inCloset(item)) closetUnused++;
+    else placeholderUnused++;
     g.unused++;
     g.deadG += wt;
     // Heaviest first: the rows that cost the most are the ones worth deciding
@@ -415,6 +433,8 @@ function deadWeightSummary(vm, context) {
   return {
     deadG: deadG,
     unusedCount: unusedCount,
+    closetUnused: closetUnused,
+    placeholderUnused: placeholderUnused,
     packTotalG: packTotalG,
     pct: packTotalG > 0 && deadG > 0 ? Math.round((deadG / packTotalG) * 100) : 0,
     totalText: totalText,
@@ -440,8 +460,14 @@ function deadWeightSummary(vm, context) {
 function closetTagToastBody(t, tFormat, res) {
   var tagged = Number(res && res.tagged) || 0;
   var skipped = Number(res && res.notInCloset) || 0;
-  var body = tFormat('widget.tripStats.closetUpdatedBody',
-    '{n} items tagged with "low-utilization" for future trip planning.', { n: tagged });
+  // NOTHING TAGGED IS NOT "0 items tagged": when the press only met
+  // placeholders, the number that matters is the one it skipped, and the clause
+  // below states it WITH the reason (user request: "if we need to show it we need
+  // to explain in the toast how many elements were not updated and why").
+  var body = tagged > 0
+    ? tFormat('widget.tripStats.closetUpdatedBody',
+      '{n} items tagged with "low-utilization" for future trip planning.', { n: tagged })
+    : t('widget.tripStats.closetTagNothing', 'No closet items were tagged.');
   if (skipped > 0) {
     body += ' ' + tFormat('widget.tripStats.closetTagSkipped',
       '{n} flagged item(s) are not in your closet and were skipped — add them there to track them.', { n: skipped });
@@ -535,7 +561,20 @@ function renderGearPackDeadWeightCompanion(sideEl, context) {
   // `gearTagLowUtilization`, the same owner the trip summary's card calls) —
   // this module never touches the closet itself.
   var actions = '';
-  if (sum.unusedCount > 0) {
+  // A CLOSET TAG NEEDS A CLOSET ROW (user request: "if something was marked as
+  // unused but it is not in our closet we shouldn't show the update gear
+  // closet"). A placeholder is packed but absent from the closet, so the press
+  // has nothing to write for it. While SOMETHING flagged can be tagged the press
+  // stays, and its toast names the rows it skipped and why (see
+  // `closetTagToastBody`); when every flagged row is a placeholder there is no
+  // control to offer — a button that cannot act is not offered (AGENTS.md §5.2) —
+  // so the card states why instead.
+  if (sum.unusedCount > 0 && sum.closetUnused === 0) {
+    actions = '<p class="gp-em-dwc-scope">' + esc(tFormat(
+      'widget.gearpack.modal.deadweight.companionNoCloset',
+      'Nothing to tag — {n} unused item(s) are not in your gear closet. Add them there to track them.',
+      { n: sum.unusedCount })) + '</p>';
+  } else if (sum.unusedCount > 0) {
     actions = '<div class="gp-em-dwc-acts">' +
       '<button type="button" class="gp-em-dwc-btn" data-gp-dwc-tag-closet' + (live ? '' : ' disabled aria-disabled="true"') + '>' +
         '🏷️ ' + esc(t('widget.tripStats.updateCloset', 'Update Gear Closet (Tag Low Utilization)')) +

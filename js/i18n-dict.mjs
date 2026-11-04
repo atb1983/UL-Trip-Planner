@@ -2297,6 +2297,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.companionNone': 'Nothing unused — every packed item earned its weight.',
     'widget.gearpack.modal.deadweight.companionInsight': '{wt} of it is in {cat}, carried for nothing.',
     'widget.gearpack.modal.deadweight.companionLocked': 'Tagging the closet unlocks once the trip is live.',
+    'widget.gearpack.modal.deadweight.companionNoCloset': 'Nothing to tag — {n} unused item(s) are not in your gear closet. Add them there to track them.',
     // The backpack advisory's own ▾ — the canonical collapsible-card switch
     // (js/card-toggle.mjs), labelled for this card so the accessible name
     // says WHAT collapses rather than a generic "this card".
@@ -3203,6 +3204,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripStats.closetUpdated': 'Gear Closet Updated',
     'widget.tripStats.closetUpdatedBody': '{n} items tagged with "low-utilization" for future trip planning.',
     'widget.tripStats.closetTagSkipped': '{n} flagged item(s) are not in your closet and were skipped — add them there to track them.',
+    'widget.tripStats.closetTagNothing': 'No closet items were tagged.',
     'widget.insights.adv.laterGusts': 'High gusts to {n} km/h',
     'widget.insights.adv.laterGustsAt': 'High gusts to {n} km/h at {t}',
     'widget.insights.adv.laterGustsSub': 'Peak wind expected after your trip window — informational.',
@@ -11048,6 +11050,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.deadweight.companionNone': 'Nada sin usar: cada elemento preparado justifica su peso.',
     'widget.gearpack.modal.deadweight.companionInsight': '{wt} están en {cat}, cargado para nada.',
     'widget.gearpack.modal.deadweight.companionLocked': 'El etiquetado del armario se desbloquea al iniciar el viaje.',
+    'widget.gearpack.modal.deadweight.companionNoCloset': 'Nada que etiquetar: {n} elemento(s) sin usar no están en tu armario de equipo. Añádelos allí para poder seguirlos.',
     'widget.gearPack.badge.recommended': 'Recomendado',
     'widget.gearPack.badge.recGhost': 'Empacado como marcador de posición. Añádelo al armario para que sea real.',
     'widget.gearpack.badge.hydration': 'Hidratación / Nutrición',
@@ -11761,6 +11764,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripStats.closetUpdated': 'Gear Closet actualizado',
     'widget.tripStats.closetUpdatedBody': '{n} artículos marcados con "low-utilization" para la planificación de futuros viajes.',
     'widget.tripStats.closetTagSkipped': '{n} elemento(s) marcado(s) no están en tu armario y se omitieron: añádelos allí para poder seguirlos.',
+    'widget.tripStats.closetTagNothing': 'No se etiquetó ningún artículo del armario.',
     'widget.insights.adv.laterGusts': 'Rachas fuertes de hasta {n} km/h',
     'widget.insights.adv.laterGustsAt': 'Rachas fuertes de hasta {n} km/h a las {t}',
     'widget.insights.adv.laterGustsSub': 'Se espera viento máximo después de la ventana de tu viaje: informativo.',
