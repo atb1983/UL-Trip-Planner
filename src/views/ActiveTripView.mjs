@@ -2321,6 +2321,105 @@ function atReadLatestArchivedTrip() {
   return null;
 }
 
+// ── THE LOG'S OWN RECORD ─────────────────────────────────────────────────────
+// `atReadLatestArchivedTrip` answers "the newest entry" from ONE source, while
+// the finish path writes the journal embed into TWO stores
+// (`mission_history_logs` and `trip_dialed_pastLogs_cache`). Other surfaces
+// resolve through the first; the Trail Journal card read the second. Two
+// readers, two answers — and the copy it happened to get can carry no day
+// source at all (a projection, or an entry written before the embed existed),
+// which is how the card opened a journal with nothing from the trip.
+//
+// This resolves the record the LOG is about: the newest entry ACROSS the stores,
+// borrowing the journal payload from the same trip's copy in the other store
+// when only that copy has one. It never substitutes an older trip's log — an
+// entry with no payload anywhere comes back as-is, so the caller can say the
+// record holds no journal instead of showing somebody else's.
+function atJournalPayloadOf(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  var journal = (entry.journal && typeof entry.journal === 'object' && !Array.isArray(entry.journal))
+    ? entry.journal : null;
+  var days = (entry.days && typeof entry.days === 'object' && !Array.isArray(entry.days))
+    ? entry.days
+    : ((journal && journal.days && typeof journal.days === 'object' && !Array.isArray(journal.days))
+      ? journal.days : null);
+  var quick = Array.isArray(entry.quickNotes) ? entry.quickNotes
+    : ((journal && Array.isArray(journal.quickNotes)) ? journal.quickNotes : null);
+  if (!days && !journal && !(quick && quick.length)) return null;
+  return { days: days, journal: journal, quickNotes: quick };
+}
+
+/** Newest-first ordering key for an archived entry. */
+function atArchiveEntryTime(entry) {
+  if (!entry || typeof entry !== 'object') return 0;
+  var raw = entry.completedAt || entry.endTs || entry.timestamp || entry.startTs || entry.date;
+  var n = Number(raw);
+  if (isFinite(n) && n > 0) return n;
+  var parsed = Date.parse(String(raw || ''));
+  return isFinite(parsed) ? parsed : 0;
+}
+
+/** Identity shared by the two stores' copies of ONE trip (the finish path
+ *  unshifts the same entry into both, so id or title + time match). */
+function atArchiveEntrySignature(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  var id = entry._id || entry.id;
+  if (id) return 'id:' + String(id);
+  var name = entry.title || entry.name || entry.tripName || entry.locationName || '';
+  return 'trip:' + String(name) + ':' + String(atArchiveEntryTime(entry));
+}
+
+function atReadJournalRecord() {
+  var all = [];
+  try {
+    if (typeof window !== 'undefined' && window.TripLogsRepository &&
+        typeof window.TripLogsRepository.getAll === 'function') {
+      var repoAll = window.TripLogsRepository.getAll();
+      if (Array.isArray(repoAll)) all = all.concat(repoAll);
+    }
+  } catch (_) { /* repository unavailable — the stores answer */ }
+  var keys = ['mission_history_logs', 'trip_dialed_pastLogs_cache'];
+  for (var i = 0; i < keys.length; i++) {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem(keys[i]);
+      var list = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(list)) all = all.concat(list);
+    } catch (_) { /* malformed store — the other one still answers */ }
+  }
+  if (!all.length) return null;
+  var newest = null;
+  var newestTime = -1;
+  for (var j = 0; j < all.length; j++) {
+    var entry = all[j];
+    if (!entry || typeof entry !== 'object') continue;
+    var t = atArchiveEntryTime(entry);
+    if (t >= newestTime) { newestTime = t; newest = entry; }
+  }
+  if (!newest) return null;
+  if (atJournalPayloadOf(newest)) return newest;
+  // The trip is right, its copy is thin: borrow the payload from the same trip's
+  // other store rather than answer with a different trip that happens to have a
+  // journal.
+  var sig = atArchiveEntrySignature(newest);
+  if (!sig) return newest;
+  for (var k = 0; k < all.length; k++) {
+    var sib = all[k];
+    if (!sib || typeof sib !== 'object' || sib === newest) continue;
+    if (atArchiveEntrySignature(sib) !== sig) continue;
+    var borrowed = atJournalPayloadOf(sib);
+    if (!borrowed) continue;
+    var merged = {};
+    for (var key in newest) {
+      if (Object.prototype.hasOwnProperty.call(newest, key)) merged[key] = newest[key];
+    }
+    if (borrowed.days) merged.days = borrowed.days;
+    if (borrowed.journal) merged.journal = borrowed.journal;
+    if (borrowed.quickNotes) merged.quickNotes = borrowed.quickNotes;
+    return merged;
+  }
+  return newest;
+}
+
 // Canonical "Trip Details" opener (user request): the wrap-up "📊 View Full
 // Summary" CTA (and the Active Trip panel's completed "Open Trip Summary"
 // shortcut) must open the SAME Trip Details view Trip History shows for the trip
@@ -10473,7 +10572,7 @@ function atWireWrapHub(canvas) {
     var jTarget = null;
     var rec = null;
     try { jTarget = document.getElementById('at-canvas-inspector-journal'); } catch (_) { jTarget = null; }
-    try { if (atTripIsFinished()) rec = atReadLatestArchivedTrip(); } catch (_) { rec = null; }
+    try { if (atTripIsFinished()) rec = atReadJournalRecord(); } catch (_) { rec = null; }
     // THE EDIT MODAL FIRST, HANDED THE RECORD (user request: "this should open
     // the journal full modal panel and allow me to edit the trip's journal").
     // The card used to mount the READ-ONLY summary card into the canvas first,
@@ -10494,20 +10593,28 @@ function atWireWrapHub(canvas) {
       } catch (_) {}
       try { atHydrateWrapHub(canvas); } catch (_) {}
     };
+    // WHAT THE MODAL NEEDS IS A JOURNAL PAYLOAD, not merely a trip object.
+    // `props.trip` is the widget's HISTORICAL input: with no `days`/`journal`
+    // behind it the mount has no day source and the modal falls back to the LIVE
+    // editor — which a finished trip has already cleared, so the card opened
+    // blank (user report: "when we open the journal it is not loading the journal
+    // info associated with the trip"). `atResolveTripSummaryDraft` can answer
+    // with a flattened PLAN, so that is only usable when it carries a payload.
+    var recPayload = atJournalPayloadOf(rec);
     var jProps = {};
     // `_archiveEntry` is the WRITE-BACK target: the editor opened over a record
     // must replace THAT record, not the (already cleared) live journal.
-    if (rec) { jProps.trip = rec; jProps._archiveEntry = rec; }
-    else if (jTrip) jProps.trip = jTrip;
+    if (rec && recPayload) { jProps.trip = rec; jProps._archiveEntry = rec; }
+    else if (jTrip && atJournalPayloadOf(jTrip)) { jProps.trip = jTrip; }
     try {
-      if (typeof window.journalOpenEditModal === 'function') {
+      if (jProps.trip && typeof window.journalOpenEditModal === 'function') {
         if (window.journalOpenEditModal(jTarget, jProps)) {
           markJournalReviewed();
           return;
         }
       }
     } catch (_) { /* no modal in this build — the surfaces below still answer */ }
-    if (rec && jTarget && typeof window.mountJournalFull === 'function') {
+    if (rec && recPayload && jTarget && typeof window.mountJournalFull === 'function') {
       try {
         window.mountJournalFull(jTarget, { mode: 'summary', trip: rec, summary: true });
         markJournalReviewed();
@@ -19513,6 +19620,11 @@ if (typeof window !== 'undefined') {
   // Full Summary CTA + the Active Trip panel's Open Trip Summary shortcut.
   window.atOpenWrapSummaryDetails = atOpenWrapSummaryDetails;
   window.atReadLatestArchivedTrip = atReadLatestArchivedTrip;
+  // The journal card's resolver: newest entry across BOTH history stores,
+  // borrowing the journal payload from the same trip's other copy (`atReadLatestArchivedTrip`
+  // reads one store and can answer with a copy that carries no `days`).
+  window.atReadJournalRecord = atReadJournalRecord;
+  window.atJournalPayloadOf = atJournalPayloadOf;
   // Pitch-guide-shown marker (PDF pitch-page gating): exposed so the pitch
   // surfaces (PitchFullWidget / PitchGuidePanel) mark the trip on mount.
   window.atMarkPitchGuideShown = atMarkPitchGuideShown;
