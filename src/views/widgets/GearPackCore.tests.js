@@ -498,6 +498,43 @@ async function runTests() {
       'a hand-named row is not a plan spelling (got ' + JSON.stringify(ownNames) + ')');
   });
 
+  // THE LIVE HALF of the water duplication: the planner changes the amount
+  // after mount, so the mount-time repair cannot help. Moving the plan row and
+  // leaving the old spelling's ghost + checklist entry drew the previous Water
+  // Carry beside the current one until the next mount (user report).
+  await tester.group('a changed amount takes the old spelling records with it', (t) => {
+    const sb = buildCore({
+      storage: {
+        td_gear_checklist: JSON.stringify({ 'Water Carry 0.4L': true }),
+        td_gear_packed_missing: JSON.stringify({
+          'Water Carry 0.4L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 400, src: 'plan' },
+        }),
+        td_gear_used_state: JSON.stringify({ 'Water Carry 0.4L': true }),
+      },
+      lastApiResult: { totalList: [
+        { name: 'Water Carry 0.4L', category: 'Cook & Hydration', weight: 400 },
+      ] },
+    });
+    const res = sb.api.gearPackChecklistMutation('add', {
+      name: 'Water Carry 0.7L', category: 'Cook & Hydration', weight: 700, src: 'plan', unpacked: true,
+    });
+    t.assert(res.changed === true, 'the step is a real write');
+    const checklist = JSON.parse(sb.storage.td_gear_checklist || '{}');
+    t.assert(checklist['Water Carry 0.4L'] === undefined,
+      'the old spelling leaves the checklist (got ' + JSON.stringify(checklist) + ')');
+    t.assert(checklist['Water Carry 0.7L'] === true,
+      'the tick carried onto the new spelling (got ' + JSON.stringify(checklist) + ')');
+    const ghosts = JSON.parse(sb.storage.td_gear_packed_missing || '{}');
+    t.assert(ghosts['Water Carry 0.4L'] === undefined,
+      'the old placeholder is gone, so it cannot be drawn beside the new row (got '
+        + JSON.stringify(ghosts) + ')');
+    const used = JSON.parse(sb.storage.td_gear_used_state || '{}');
+    t.assert(used['Water Carry 0.4L'] === undefined, 'the used flag moves with the row');
+    const names = (res.planItems || []).map((r) => String(r.name || r.item || ''));
+    t.assert(names.filter((n) => /^Water Carry/.test(n)).length === 1 && names.indexOf('Water Carry 0.7L') !== -1,
+      'one water row in the trip list (got ' + JSON.stringify(names) + ')');
+  });
+
   await tester.group('a swap replaces the row the trip plan carries', (t) => {
     const sb = buildCore({
       storage: { td_gear_checklist: JSON.stringify({ 'Fleece / Grid Jacket': true }) },
