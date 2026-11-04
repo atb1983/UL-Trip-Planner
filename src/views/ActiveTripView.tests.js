@@ -21898,6 +21898,44 @@ tester.group('the packed gear review can record why an item was not used', funct
   });
 });
 
+// The milestones review was three paragraphs and a button (user report:
+// "improve this a bit . it is a bit dull"). It now leads with a state medal,
+// this trip's own count, and a REAL <progress> meter for overall unlocks,
+// lists earned badges as medallions, and states the reason in one line when
+// the trip earned nothing.
+tester.group('the milestones review leads with a medal + progress meter and lists earned badges as tiles', function () {
+  const srcView = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  const srcCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  const fn = /function atShowArchivedBadgeReview\(entry\)[\s\S]*?\n\}/.exec(srcView) || [''];
+  const src = fn[0] || '';
+  tester.assert(src.length > 0, 'the review renderer still exists');
+  tester.assert(src.indexOf('at-badge-review-hero') !== -1, 'the body opens with its own hero block');
+  tester.assert(src.indexOf('<progress class="at-badge-review-bar"') !== -1,
+    'overall unlocks are a real progress element, not a text fraction');
+  tester.assert(/max="' \+ badges\.total/.test(src) && /value="' \+ badges\.earned/.test(src),
+    'the meter is bounded by the account total and driven by the unlocked count');
+  tester.assert(src.indexOf('at-badge-review-tile') !== -1, 'earned badges render as medallion tiles');
+  tester.assert(src.indexOf('at-badge-review-empty-title') !== -1,
+    'an empty trip states one title instead of two paragraphs');
+  tester.assert(/aria-label="' \+ atFinishEsc\(progressAria\)/.test(src),
+    'the progress meter carries an accessible name');
+  tester.assert(src.indexOf('reviewEmptyTitle') !== -1 && src.indexOf('reviewNoWindowTitle') !== -1,
+    'dated and undated trips keep separate empty titles');
+  tester.assert(src.indexOf('style="') === -1, 'the review body ships no inline styles');
+  tester.assert(src.indexOf('at-dw-audit-lead') === -1,
+    'the old lead paragraph is gone (the hero replaced it)');
+  tester.assert(/\.at-badge-review-bar::-webkit-progress-value \{/.test(srcCss) &&
+    /\.at-badge-review-bar::-moz-progress-bar \{/.test(srcCss),
+    'the meter is styled for both engines');
+  tester.assert(/\.at-badge-review-tile \{/.test(srcCss) && /\.at-badge-review-medal \{/.test(srcCss),
+    'the hero and tiles are styled');
+  const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
+  ['wrapHub.badges.progressAria', 'wrapHub.badges.reviewEmptyTitle', 'wrapHub.badges.reviewNoWindowTitle'].forEach(function (key) {
+    const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
+    tester.assert(hits === 2, key + ' exists in EN + ES (got ' + hits + ')');
+  });
+});
+
 // The wrap hub's Trail Journal card must load THIS trip's log. The finish path
 // writes the journal embed into both history stores, but the card read only one
 // of them — so the copy it got could carry no day source, and the modal fell

@@ -7441,6 +7441,150 @@
     font-size: 13px;
     color: var(--text-secondary, #cbd5e1);
   }
+  /* THE MILESTONES REVIEW — its own shape, not the pack audit's paragraph
+     list: a state medal, this trip's own count, the account's overall
+     unlock progress as a REAL <progress> meter, and the earned badges as
+     medallions. Scoped to .at-badge-review* so nothing here can reach the
+     pack / HNP reviews that share .at-dw-audit. */
+  .at-badge-review { gap: 12px; }
+  .at-badge-review-hero {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(6, 182, 212, 0.10));
+    border: 1px solid rgba(139, 92, 246, 0.30);
+  }
+  .at-badge-review-medal {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 22px;
+    line-height: 1;
+    background: rgba(139, 92, 246, 0.18);
+    border: 1px solid rgba(139, 92, 246, 0.36);
+  }
+  .at-badge-review-hero-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .at-badge-review-count {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .at-badge-review-count b {
+    font-family: var(--font-display, 'Sora', sans-serif);
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 900;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-badge-review-count span {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary, #cbd5e1);
+  }
+  .at-badge-review-empty-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-badge-review-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-badge-review-bar {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 6px;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    border-radius: 99px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.10);
+  }
+  .at-badge-review-bar::-webkit-progress-bar {
+    background: rgba(255, 255, 255, 0.10);
+    border-radius: 99px;
+  }
+  .at-badge-review-bar::-webkit-progress-value {
+    background: linear-gradient(90deg, #8b5cf6, #06b6d4);
+    border-radius: 99px;
+  }
+  .at-badge-review-bar::-moz-progress-bar {
+    background: linear-gradient(90deg, #8b5cf6, #06b6d4);
+    border-radius: 99px;
+  }
+  .at-badge-review-bar-note {
+    flex: none;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-tertiary, #94a3b8);
+    white-space: nowrap;
+  }
+  .at-badge-review-bar-note b {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    color: var(--text-secondary, #cbd5e1);
+  }
+  .at-badge-review-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 8px;
+  }
+  .at-badge-review-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    padding: 12px 8px;
+    border-radius: 12px;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .at-badge-review-tile-ico {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 20px;
+    line-height: 1;
+    background: rgba(250, 204, 21, 0.14);
+    border: 1px solid rgba(250, 204, 21, 0.35);
+  }
+  .at-badge-review-tile-name {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text-primary, #f8fafc);
+    word-break: break-word;
+  }
+  .at-badge-review-tile-when {
+    font-family: var(--font-mono, monospace);
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--text-tertiary, #94a3b8);
+  }
   .at-wrap-card-footer {
     display: flex;
     align-items: center;
