@@ -6083,7 +6083,14 @@
       });
       // The plan's OWN reconcile when the pack publishes one…
       if (typeof bridge.syncPlanRows === 'function') {
-        try { bridge.syncPlanRows(payload); } catch (_) { /* the pack owns the write */ }
+        // The reconcile can be the ONLY writer of a step (AUTO renames the row
+        // to the stepped amount, so the per-row check below finds the desired
+        // spelling already there and writes nothing). Its change still has to
+        // repaint the checklist, so it counts as a write.
+        try {
+          var syncRes = bridge.syncPlanRows(payload);
+          syncChanged = !!(syncRes && syncRes.changed);
+        } catch (_) { /* the pack owns the write */ }
       }
       // …then a PER-ROW check, because the summary is not a statement about this
       // row: `syncPlanRows` can report a change for one base while another row's
@@ -6129,7 +6136,7 @@
       // own surface first — and this writer's surface is NOT the pack, so the
       // checklist beside it drew the old amount until a later tick. `refresh` is
       // the pack's own paint, asked for once after the step's writes.
-      if (wrote && typeof bridge.refresh === 'function') {
+      if ((wrote || syncChanged) && typeof bridge.refresh === 'function') {
         try { bridge.refresh(); } catch (_) { /* the deferred announce repaints */ }
       }
     } catch (_) { /* the pack owns the write */ }

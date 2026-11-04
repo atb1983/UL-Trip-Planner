@@ -4630,8 +4630,11 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       { name: 'Water Carry 1.3L', item: 'Water Carry', weight: 1300, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
     ];
     const synced = [];
+    const refreshed = [];
     const bridge = {
       addMealRow() { return { changed: true }; },
+      // The pack's own paint, asked for by the step (see the repaint assertion).
+      refresh() { refreshed.push(1); return 1; },
       hasRow() { return false; },
       planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
       setPlanMode(next) { return next; },
@@ -4663,6 +4666,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       && names[0] !== 'Water Carry 1.3L',
       'with the stepped amount in the row NAME, which is what the pack reads (got '
         + JSON.stringify(names) + ')');
+    t.assert(refreshed.length === 1,
+      'and asks the pack to repaint NOW, so the checklist cannot wait a deferred tick '
+        + '(got ' + refreshed.length + ' refresh call(s))');
   });
 
   await tester.group('a step lands on a row the engine stated without a base', (t) => {
