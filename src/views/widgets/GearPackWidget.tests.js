@@ -15910,6 +15910,39 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(slot._innerHTML === '', 'a list change never re-mounts an unmounted card');
   });
 
+  // The OTHER starting state (user report: the Hydration & Nutrition card said
+  // "Water Carry 1.0 L / 1.00 kg" while the gear checklist still drew the plan's
+  // "Water Carry 0.4L / 400 g"). A row the user never packed is NOT in the
+  // checklist — the engine derives it — so the reconcile has no stored base to
+  // rename: it has to ADD the plan's spelling, and the paint has to adopt that
+  // amount over the engine's.
+  await tester.group('Hydration & Nutrition sync: an unpacked derived row adopts the stepped amount', async (t) => {
+    const sb = buildSandbox({ storage: { 'td_gear_checklist': '{}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const beforeRow = (String(slot._innerHTML).match(/data-gp-item="Water Carry [^"]*"/) || [''])[0];
+    t.assert(beforeRow !== '', 'precondition: the plan derives a Water Carry row (' + beforeRow + ')');
+
+    const res = sb.sandbox.window.gearPackChecklistProgress.syncPlanRows([{
+      name: 'Water Carry 1.0L', item: 'Water Carry', weight: 1000,
+      category: 'Cook & Hydration', sub: 'Hydration',
+    }]);
+    t.assert(res && res.changed, 'the reconcile reports a write (got ' + JSON.stringify(res) + ')');
+    const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(Object.keys(stored).indexOf('Water Carry 1.0L') !== -1,
+      'the plan\u2019s row lands in the checklist (got ' + JSON.stringify(Object.keys(stored)) + ')');
+
+    await Promise.resolve();
+    await Promise.resolve();
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
+      'and the card draws the stepped amount, not the engine\u2019s (got '
+        + (html.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(', ') + ')');
+    t.assert(html.indexOf('data-gp-item="Water Carry 0.4L"') === -1,
+      'while the plan\u2019s stale spelling is gone');
+  });
+
   await tester.group('a starter row publishes the engine weight estimate', (t) => {
     // User report: "we are missing the estimated weight for those" — every
     // Clothing row on the advice card read "—" under a caption that said
