@@ -4664,13 +4664,40 @@ function _gpRunPackAll(names, opts) {
         }
         return null;
       };
+      // The GHOST map is the other half of the same list. A row packed while it
+      // is NOT in the closet lives in `td_gear_packed_missing` and is drawn by
+      // `_mergeGhostRows` whether or not the checklist names it — so a base left
+      // with several spellings was collapsed in `state` and still printed once
+      // per placeholder by the pack and by its PDF (user report: the gear
+      // checklist export listed Water Carry 1.0L, 0.7L and 0.4L together, and
+      // the pack kept drawing the old amount after the planner stepped it). The
+      // spellings considered below are the union of both maps.
+      var ghosts = _getGhostPacked() || {};
+      var hasGhost = function (name) {
+        var gk = _checklistKeyFor(ghosts, name);
+        return !!gk && Object.prototype.hasOwnProperty.call(ghosts, gk);
+      };
+      // A row is PACKED when the checklist ticks it, or when a placeholder says
+      // it is in the bag — unless the checklist explicitly unticked it, which
+      // `_mergeGhostRows` honours too (the tick beside the row must agree).
+      var packedOf = function (name) {
+        if (state[name] === true) return true;
+        return state[name] !== false && hasGhost(name);
+      };
       var byBase = {};
+      var addSpelling = function (name) {
+        var b = baseOfKey(name);
+        if (!b) return;
+        if (!byBase[b]) byBase[b] = [];
+        if (byBase[b].indexOf(name) === -1) byBase[b].push(name);
+      };
       for (var key in state) {
         if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
-        var b = baseOfKey(key);
-        if (!b) continue;
-        if (!byBase[b]) byBase[b] = [];
-        byBase[b].push(key);
+        addSpelling(key);
+      }
+      for (var gkey in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, gkey)) continue;
+        addSpelling(gkey);
       }
       for (var bn in byBase) {
         if (!Object.prototype.hasOwnProperty.call(byBase, bn)) continue;
@@ -4684,17 +4711,36 @@ function _gpRunPackAll(names, opts) {
         }
         if (!keep) {
           for (var pk = 0; pk < spellings.length; pk++) {
-            if (state[spellings[pk]] === true) { keep = spellings[pk]; break; }
+            if (packedOf(spellings[pk])) { keep = spellings[pk]; break; }
           }
         }
         if (!keep) keep = spellings[0];
         var anyPacked = false;
         for (var ai = 0; ai < spellings.length; ai++) {
-          if (state[spellings[ai]] === true) anyPacked = true;
+          if (packedOf(spellings[ai])) anyPacked = true;
         }
         if (anyPacked && state[keep] !== true) {
           try { gearPackChecklistMutation('set', { name: keep, packed: true }); } catch (_) {}
         }
+        // The survivor's placeholder must state the AMOUNT its name does: a
+        // spelling created at 0.7 L kept 700 g while the name said 1.0L, and the
+        // row then weighed the old figure beside the new one.
+        try {
+          var keepGk = _checklistKeyFor(ghosts, keep);
+          var keepEntry = keepGk ? ghosts[keepGk] : null;
+          if (keepEntry && typeof keepEntry === 'object') {
+            var amountMatch = /(?: x(\d+)| (\d+(?:\.\d+)?)(?:L|kg))$/.exec(String(keep));
+            var keepGrams = amountMatch
+              ? (amountMatch[1] != null
+                ? Math.round(Number(amountMatch[1]) * 5)
+                : Math.round(Number(amountMatch[2]) * 1000))
+              : 0;
+            if (keepGrams > 0 && Number(keepEntry.wt) !== keepGrams) {
+              keepEntry.wt = keepGrams;
+              _setGhostPacked(ghosts);
+            }
+          }
+        } catch (_) { /* a bare harness keeps the stored weights */ }
         for (var ri = 0; ri < spellings.length; ri++) {
           if (spellings[ri] === keep) continue;
           try { if (gearPackChecklistMutation('remove', { name: spellings[ri] })) removed++; } catch (_) {}

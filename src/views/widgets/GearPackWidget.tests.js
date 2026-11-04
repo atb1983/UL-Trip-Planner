@@ -16130,6 +16130,34 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const ghosts = JSON.parse(storage.td_gear_packed_missing || '{}');
     t.assert(!ghosts['Water Carry 0.4L'],
       'and its placeholder went with it (got ' + JSON.stringify(ghosts) + ')');
+    // THE GHOST HALF — the report this repairs. A row packed while it is not in
+    // the closet lives in `td_gear_packed_missing` and is drawn by
+    // `_mergeGhostRows` whether or not the checklist names it, so a base left
+    // with several placeholder spellings printed every one of them: the gear
+    // checklist export listed Water Carry 1.0L, 0.7L AND 0.4L, and the pack kept
+    // drawing an old amount after the planner stepped it.
+    const ghostOnly = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({}),
+        'td_gear_packed_missing': JSON.stringify({
+          'Water Carry 0.4L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 400, src: 'plan' },
+          'Water Carry 0.7L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 700, src: 'plan' },
+          'Water Carry 1.0L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 700, src: 'plan' },
+        }),
+        'td_gear_plan_rows': JSON.stringify(['water carry 0.4l', 'water carry 0.7l', 'water carry 1.0l']),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), ghostOnly.sandbox);
+    const gPruned = ghostOnly.sandbox._pruneStalePlanSpellings();
+    t.assert(gPruned >= 2,
+      'the repair collapses placeholder-only spellings too (got ' + gPruned + ')');
+    const gAfter = JSON.parse(ghostOnly.storage.td_gear_packed_missing || '{}');
+    t.assert(Object.keys(gAfter).length === 1 && !!gAfter['Water Carry 1.0L'],
+      'only the newest plan statement is left (got ' + JSON.stringify(gAfter) + ')');
+    t.assert(Number((gAfter['Water Carry 1.0L'] || {}).wt) === 1000,
+      'and it weighs the amount its name states, not the one it was created at (got '
+        + JSON.stringify(gAfter['Water Carry 1.0L']) + ')');
+
     // A user's own item that merely starts with the base is not a plan row.
     const own = buildSandbox({
       storage: {
