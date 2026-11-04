@@ -2894,7 +2894,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
               count: dwSum.unusedCount,
               packG: dwSum.packTotalG,
               worstName: dwWorst ? dwWorst.name : '',
-              worstG: dwWorst ? dwWorst.wt : 0
+              worstG: dwWorst ? dwWorst.wt : 0,
+              // Can that row be marked worn? The summary answered it from the
+              // row's own Counts-As; a consumable cannot, so the chip must not
+              // tell the reader to do it.
+              worstWornable: dwWorst ? dwWorst.wornable !== false : true
             };
           } catch (_) {
             advOpts.dead = null;
@@ -3325,6 +3329,17 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       rowWeight: gearResolvedWeight,
       norm: _normGearName,
       packedHas: _packedKeyHas,
+      // Whether this row can be answered with "mark it Worn" — the SAME
+      // resolver the row's own toggle uses (`_countsAs`), so the dead-weight
+      // hint only offers exits that exist. A consumable cannot be worn, and
+      // the plan's Water Carry is one (user request: "in this case we cannot
+      // mark it worn so remove that part of the sentence").
+      canWear: function (item) {
+        try {
+          var nm = (item && (item.name || item.item || item._name)) || '';
+          return _countsAs(nm, item) !== 'consumable';
+        } catch (_) { return true; }
+      },
       t: _tGp,
       tFormat: _tGpFormat,
       icon: _gpModalIcon,
@@ -3337,8 +3352,11 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
       // made that unreportable.
       onTagCloset: function () {
         try {
-          return gearTagLowUtilization() || { tagged: 0, notInCloset: 0 };
-        } catch (_) { return { tagged: 0, notInCloset: 0 }; }
+          // The counts travel WHOLE: `planDerived` is the reason a Water Carry
+          // row cannot be tagged, and dropping it here is how the toast lost
+          // its ability to say why.
+          return gearTagLowUtilization() || { tagged: 0, notInCloset: 0, planDerived: 0 };
+        } catch (_) { return { tagged: 0, notInCloset: 0, planDerived: 0 }; }
       }
     };
   }

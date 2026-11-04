@@ -1470,10 +1470,20 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         if (dwDeadG > 0 && dwWorstG > 0 && dead.worstName) {
           // The heaviest flagged row, not the category the companion already
           // breaks down — this is the one decision the tab is asking for.
+          //
+          // …BUT ONLY THE EXITS THAT EXIST. A CONSUMABLE cannot be marked worn
+          // — water and food are eaten, not worn — so offering "mark it Worn"
+          // for the plan's Water Carry promised a control that is not on the
+          // row (user request: "in this case we cannot mark it worn so remove
+          // that part of the sentence"). The host answers whether this row can
+          // be worn; absent answer keeps the old sentence.
+          var worstHint = dead.worstWornable === false
+            ? _tR('widget.gearPack.advisory.dwWorstHintNoWorn', 'Untick it and it leaves the pack.')
+            : _tR('widget.gearPack.advisory.dwWorstHint', 'Untick it or mark it Worn and it leaves the pack.');
           chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#9878;&#65039;</span>' +
             '<span><b>' + _esc(_tR('widget.gearPack.advisory.dwWorst', 'Heaviest unused:')) + '</b> ' +
             '<em>' + _esc(String(dead.worstName)) + '</em> (' + _fmtWt(dwWorstG) + '). ' +
-            _esc(_tR('widget.gearPack.advisory.dwWorstHint', 'Untick it or mark it Worn and it leaves the pack.')) + '</span></div>');
+            _esc(worstHint) + '</span></div>');
         } else if (dwCount > 0) {
           // Flagged but weightless: the total cannot move, and saying so is the
           // only way the reader can tell a broken sum from a 0 g record.
