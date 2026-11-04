@@ -295,6 +295,10 @@ function _groupStarters(rows) {
       wt: Number(row.wt) || 0,
       must: row.must === true,
       rec: row.rec === true,
+      // A fact about the CLOSET, carried from the source row: the pack decides
+      // it (`_closetMatch` absent), and the card only reports it — the badge
+      // beside the name and the warning on the (+) press both read this.
+      notInCloset: row.notInCloset === true,
       // The row's OWN sentence, written by the code that produced its tier, and
       // the engine's token for WHY the layer was required. Neither is composed
       // here: the card explains the row, it does not re-derive it. The trigger is
@@ -918,6 +922,19 @@ function _starterItemsHtml(group, groupIdx) {
           ? '<span class="gp-badge gp-badge-rec gp-badge-ico" role="img" aria-label="'
             + _esc(_t('widget.gearpack.v2.tagRec', 'Recommended')) + '" title="'
             + _esc(_t('widget.gearpack.v2.tagRec', 'Recommended')) + '">\u2728</span>'
+          : '')
+        // NOT IN YOUR CLOSET, in the checklist's own purple identity and its
+        // compact icon form: the word would eat the name at a 360px column, and
+        // the optimizer's matrix already answers "which badge is this?" with
+        // this glyph + tooltip. Recommended rows and unowned rows are different
+        // facts (tier vs ownership), so both can show (user request: the row is
+        // not in the closet "which is fine" — but say so).
+        + (it.notInCloset === true
+          ? '<span class="gp-badge gp-badge-missing gp-badge-ico" role="img" aria-label="'
+            + _esc(_t('widget.gearPack.advice.notInClosetBadge', 'NOT IN CLOSET')) + '" title="'
+            + _esc(_t('widget.gearPack.advice.notInClosetTitle',
+              'Not in your gear closet \u2014 adding it creates a placeholder you can save to the closet'))
+            + '"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>'
           : '')
         + '</span>'
         + (whyText ? '<span class="gpa-item-why">' + _esc(whyText) + '</span>' : '')
@@ -1785,6 +1802,7 @@ function applyGearPackAdviceStarters(group) {
   if (!items.length) return false;
   try { _setPackPreApply(); } catch (_) {}
   var wrote = 0;
+  var placeholders = [];
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
     if (!it || !it.name) continue;
@@ -1801,6 +1819,31 @@ function applyGearPackAdviceStarters(group) {
         rec: it.rec
       });
       wrote++;
+      // The row is not in the closet, so the row that just landed on the
+      // checklist is a PLACEHOLDER — a fact the user must hear now, not discover
+      // in the pack (user request: "we need to have the not in closet badge. also
+      // when we add it to the gear checklist we should say so").
+      if (it.notInCloset === true) placeholders.push(String(it.name));
+    } catch (_) {}
+  }
+  // Same warning vocabulary as the pack's own ghost add, so the two surfaces
+  // cannot describe the same write two different ways.
+  if (wrote > 0 && placeholders.length && typeof window !== 'undefined' && window.globalShowToast) {
+    try {
+      window.globalShowToast(
+        _t('widget.gearPack.advice.placeholderTitle',
+          '\u26A0 Added to checklist \u2014 not in your closet'),
+        {
+          message: placeholders.length === 1
+            ? _t('widget.gearPack.advice.placeholderOne',
+              '{name} isn\u2019t in your gear closet. It is on the checklist as a placeholder \u2014 add it there to make it real.',
+              { name: placeholders[0] })
+            : _t('widget.gearPack.advice.placeholderMany',
+              '{n} of these aren\u2019t in your gear closet. They are on the checklist as placeholders \u2014 add them there to make them real.',
+              { n: placeholders.length }),
+          variant: 'warn'
+        }
+      );
     } catch (_) {}
   }
   return wrote > 0;

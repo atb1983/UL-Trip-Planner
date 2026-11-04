@@ -4840,6 +4840,12 @@ function _gpRunPackAll(names, opts) {
         var _apRow = _advByName[_apKey] || _apPick;
         if (!_apRow._name) _apRow._name = _apRow.name || _apRow.item || _apNm;
         if (!_apRow._badge) { try { _apRow._badge = _tagItem(_apRow, wxCtx); } catch (_) {} }
+        // A PICK came out of the closet projection, so it IS in the closet —
+        // and a closet item carries no `_closetMatch` (that field belongs to the
+        // missing scan). Without this flag the card would badge every manual
+        // suggestion NOT IN CLOSET, which is the one claim the pack must never
+        // make about gear the user owns.
+        _apRow._inCloset = true;
         _manualAdviceRows.push(_apRow);
       }
       var _advGaps = [];
@@ -4994,6 +5000,14 @@ function _gpRunPackAll(names, opts) {
         // The row's own number when it has one, else the engine's estimate — see
         // `_starterWt` for why a synthesized requirement row has none.
         wt: _starterWt(sr),
+        // NOT IN YOUR CLOSET is a fact about the CLOSET, and only a row with no
+        // closet match has it — a manual pick came FROM the closet, so it is
+        // flagged in the builder above. The card prints the purple badge from
+        // this flag and the (+) press warns from it, so the row, the press and
+        // the checklist row it becomes tell one story (user request: the
+        // recommendation is not in the closet, which is fine — say so, and say
+        // so again when it is added).
+        notInCloset: sr._inCloset === true ? false : !sr._closetMatch,
         must: sr._must === true,
         rec: sr._badge === _tierWord('OPTIONAL') && sr._must !== true,
         // The row's OWN sentence, written by the same code that produced the

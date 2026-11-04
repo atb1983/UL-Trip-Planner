@@ -402,6 +402,73 @@ async function runTests() {
       'nothing to replace is stated in words (got ' + JSON.stringify(toasts) + ')');
   });
 
+  // User request: a recommended starter that is not in the closet "is fine. but
+  // we need to have the not in closet badge. also when we add it to the gear
+  // checklist (+) button we should say so". Two statements, one fact: the row
+  // must declare it, and the write must announce what it created.
+  await tester.group('an unowned starter row says NOT IN CLOSET and its add warns', (t) => {
+    const owned = { name: 'Rain Shell', cat: 'Clothing', wt: 320, must: true, rec: false };
+    const unowned = {
+      name: 'Merino Wool Hiking Socks', cat: 'Clothing', wt: 80,
+      must: true, rec: true, notInCloset: true
+    };
+    const storage = {
+      td_gear_checklist: '{}',
+      td_gear_closet: JSON.stringify([{ name: 'Rain Shell', category: 'Clothing', weight: 320 }]),
+      td_shell_designer_draft: JSON.stringify({ origin: 'Sierra', durationHours: 6, activity: 'hike' }),
+    };
+    const dom = createDom();
+    const toasts = [];
+    const { sb } = buildSandbox(dom, { storage });
+    sb.window.globalShowToast = (a, b) => toasts.push([a, b]);
+    const dock = buildRealSlot(dom);
+    sb.mountGearPackAdvice(dock, { starters: [owned, unowned] });
+    const html = dock.innerHTML;
+
+    // 1. The badge, in the checklist's own purple identity — exactly ONE of the
+    //    two rows is unowned, so a badge on both would be the false claim.
+    t.assert(html.indexOf('gp-badge gp-badge-missing gp-badge-ico') !== -1,
+      'the unowned row wears the checklist NOT IN CLOSET badge');
+    t.assert(html.indexOf('aria-label="NOT IN CLOSET"') !== -1,
+      'the compact badge carries its accessible name');
+    t.assert(html.indexOf('Not in your gear closet') !== -1,
+      'and its tooltip explains what adding it creates');
+    t.assert((html.match(/gp-badge-missing/g) || []).length === 1,
+      'the owned row is not badged (got '
+        + (html.match(/gp-badge-missing/g) || []).length + ')');
+
+    // 2. The (+) press that creates the not-in-closet checklist row SAYS so, in
+    //    the warning vocabulary the pack's own ghost add uses.
+    function addButton(name) {
+      const btns = dock.querySelectorAll('.gpa-item-add') || [];
+      for (let i = 0; i < btns.length; i++) {
+        const lbl = String((btns[i].getAttribute && (btns[i].getAttribute('aria-label') || btns[i].getAttribute('title'))) || '');
+        if (lbl.indexOf(name) !== -1) return btns[i];
+      }
+      return null;
+    }
+    const socksBtn = addButton('Merino Wool Hiking Socks');
+    t.assert(!!socksBtn, 'the unowned row carries its one press');
+    socksBtn.dispatch('click');
+    t.assert(/Merino Wool Hiking Socks/.test(String(storage.td_gear_checklist || '')),
+      'the press writes the row (got ' + storage.td_gear_checklist + ')');
+    t.assert(toasts.length === 1, 'and it says something (got ' + toasts.length + ' toasts)');
+    t.assert(toasts[0] && toasts[0][1] && toasts[0][1].variant === 'warn',
+      'in the warning variant, not the success one (got ' + JSON.stringify(toasts[0]) + ')');
+    t.assert(/not in your closet/i.test(String(toasts[0] && toasts[0][0] || '')),
+      'whose title states the closet fact (got ' + JSON.stringify(toasts[0] && toasts[0][0]) + ')');
+    t.assert(/Merino Wool Hiking Socks/.test(String(toasts[0] && toasts[0][1] && toasts[0][1].message || '')),
+      'and names the placeholder it created');
+
+    // 3. A row that IS in the closet writes without that warning — the notice
+    //    means something only if it is not printed for every add.
+    const shellBtn = addButton('Rain Shell');
+    t.assert(!!shellBtn, 'the owned row still has its press');
+    shellBtn.dispatch('click');
+    t.assert(toasts.length === 1,
+      'an owned add adds no not-in-closet warning (got ' + JSON.stringify(toasts) + ')');
+  });
+
   await tester.group('the first paint builds the card into the dock', (t) => {
     const dom = createDom();
     const { sb } = buildSandbox(dom, EMPTY_PACK);

@@ -2467,6 +2467,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.addLamp': 'Add Headlamp',
     'widget.gearPack.advice.headlampRow': 'Headlamp',
     'widget.gearPack.advice.lampAdded': 'A headlamp is on your checklist \u2014 you start or finish in the dark.',
+    // The advice row states its closet fact, and the press that turns it into a
+    // checklist row says what it created (user request: an unowned recommendation
+    // "is fine" but needs the badge, and the add must say so).
+    'widget.gearPack.advice.notInClosetBadge': 'NOT IN CLOSET',
+    'widget.gearPack.advice.notInClosetTitle': 'Not in your gear closet \u2014 adding it creates a placeholder you can save to the closet',
+    'widget.gearPack.advice.placeholderTitle': '\u26A0 Added to checklist \u2014 not in your closet',
+    'widget.gearPack.advice.placeholderOne': '{name} isn\u2019t in your gear closet. It is on the checklist as a placeholder \u2014 add it there to make it real.',
+    'widget.gearPack.advice.placeholderMany': '{n} of these aren\u2019t in your gear closet. They are on the checklist as placeholders \u2014 add them there to make them real.',
     // Said where the AUTO lists would have spoken: with no forecast to answer,
     // the pack holds the user's own list and the card must say so rather than
     // caption a mode that is not running.
@@ -11127,6 +11135,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.addLamp': 'Añadir frontal',
     'widget.gearPack.advice.headlampRow': 'Frontal',
     'widget.gearPack.advice.lampAdded': 'Ya hay un frontal en tu checklist: empiezas o terminas de noche.',
+    'widget.gearPack.advice.notInClosetBadge': 'FUERA DEL ARMARIO',
+    'widget.gearPack.advice.notInClosetTitle': 'No está en tu armario: al añadirlo se crea una entrada provisional que puedes guardar en tu armario',
+    'widget.gearPack.advice.placeholderTitle': '\u26A0 Añadido a la lista: no está en tu armario',
+    'widget.gearPack.advice.placeholderOne': '{name} no está en tu armario. Está en la lista como entrada provisional: añádelo allí para convertirlo en real.',
+    'widget.gearPack.advice.placeholderMany': '{n} de estos no están en tu armario. Están en la lista como entradas provisionales: añádelos allí para convertirlos en reales.',
     'widget.gearPack.advice.needsForecastHint': 'Añade una clave meteorológica para recibir una lista sugerida para este viaje. Hasta entonces, la mochila solo contiene lo que tú metes.',
     'widget.gearpack.strategyUsed': 'Estrategia: {mode}',
     'widget.gearpack.strategyManual': 'Manual',
