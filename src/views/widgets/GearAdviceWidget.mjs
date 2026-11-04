@@ -1021,10 +1021,12 @@ function _starterItemsHtml(group, groupIdx) {
     // position in this sorted copy, or the press would resolve a different row
     // than the one under the reader's finger.
     var addOne = _t('widget.gearPack.advice.addOne', 'Add {name}', { name: name });
-    var addOneAttr = _esc(addOne);
+    // A text attribute is TEXT: escape AT the concat site. A pre-escaped local
+    // reads to the audit gate as an unescaped value, and the next writer who
+    // reuses it would be right not to trust it.
     var addBtn = '<button type="button" class="gpa-item-add" data-gpa-starter-item="'
       + groupIdx + ':' + (it.id == null ? i : it.id) + '"'
-      + ' title="' + addOneAttr + '" aria-label="' + addOneAttr + '">&#xFF0B;</button>';
+      + ' title="' + _esc(addOne) + '" aria-label="' + _esc(addOne) + '">&#xFF0B;</button>';
     rows += '<li class="gpa-item">'
       // Rank is the reading order: the badge first (what the row is), then the
       // name with its reason underneath, then the weight as a gutter at the
