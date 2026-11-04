@@ -6914,13 +6914,17 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
     'dialog item name never re-appends the sub it already carries');
   tester.assert(titleItems.some(function (i) { return i.severity === 'high'; }),
     'dialog items carry the severity tier for the HIGH/MED badge');
-  // The dialog's PRIMARY action is the one that starts (a pre-deploy trip has
-  // something to start); the plain acknowledge rides beside it as the extra,
-  // neutral action, which is the press this block exercises.
-  tester.assertEq(modalOpts.confirmLabel, 'Start trip anyway',
-    'primary action offers Start trip anyway');
-  tester.assertEq(modalOpts.extraLabel, 'Acknowledge & Continue',
-    'accept button reads Acknowledge & Continue');
+  // The dialog's PRIMARY action is the accept, green and right-most; the start
+  // rides beside it as the neutral extra (user request: swap the two —
+  // "Start trip anyway" takes the neutral style, the review the green one).
+  tester.assertEq(modalOpts.confirmLabel, 'Acknowledge & Continue',
+    'primary action is the acknowledge & continue');
+  tester.assertEq(modalOpts.confirmTone, 'positive',
+    'painted in the success ramp, i.e. green');
+  tester.assertEq(modalOpts.extraLabel, 'Start trip anyway',
+    'while Start trip anyway steps aside as the neutral extra');
+  tester.assertEq(modalOpts.extraTone, 'neutral',
+    'keeping the neutral style the review button carried before the swap');
   // Fire the real accept action.
   modalOpts.onConfirm();
   tester.assert(sandbox.tdTripConfirmState.weatherConfirmed === true
@@ -8458,10 +8462,12 @@ tester.group('Group 24-D9c — RED hazards open the warnings dialog even before 
   tester.assert(dialogOpts.length === 1, 'CTA tap shows exactly one dialog');
   tester.assert(dialogOpts[0] && /hazards/i.test(dialogOpts[0].title),
     'dialog title names the serious hazards (got "' + (dialogOpts[0] && dialogOpts[0].title) + '")');
-  tester.assert(dialogOpts[0].extraLabel === 'Acknowledge & Continue',
+  tester.assert(dialogOpts[0].confirmLabel === 'Acknowledge & Continue',
     'dialog accept button reads Acknowledge & Continue (generic — no forecast wording)');
-  tester.assert(dialogOpts[0].confirmLabel === 'Start trip anyway',
-    'dialog primary button offers Start trip anyway (the trip is pre-deploy)');
+  tester.assert(dialogOpts[0].extraLabel === 'Start trip anyway',
+    'dialog extra button offers Start trip anyway (the trip is pre-deploy)');
+  tester.assert(dialogOpts[0].confirmTone === 'positive',
+    'the accept leading the row is green');
   tester.assert(dialogOpts[0].type === 'danger', 'RED hazard dialog uses the danger theme');
   tester.assert(dialogOpts[0].items && dialogOpts[0].items.length >= 1 && dialogOpts[0].items[0].name,
     'dialog lists the actual advisory titles');
@@ -16938,12 +16944,12 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
     globalShowPanel: function () {},
     globalShowToast: function () {},
     // The lifecycle fixture uses high-intensity conditions. Take the REVIEW
-    // route (the dialog's secondary action) so the rest of the test can
-    // exercise packing, journaling and archive behavior: the primary action
-    // now STARTS the trip, which would skip every step below.
+    // route (the dialog's primary action) so the rest of the test can
+    // exercise packing, journaling and archive behavior: the extra action
+    // STARTS the trip, which would skip every step below.
     globalShowDeleteConfirmModal: function (opts) {
-      if (opts && typeof opts.onExtra === 'function') opts.onExtra();
-      else if (opts && typeof opts.onConfirm === 'function') opts.onConfirm();
+      if (opts && typeof opts.onConfirm === 'function') opts.onConfirm();
+      else if (opts && typeof opts.onExtra === 'function') opts.onExtra();
     },
   };
   const sb = runOrchestratorInSandbox(sbWindow);
@@ -19500,7 +19506,7 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
   tester.assert(revItems.indexOf(gearRow) === revItems.length - 1,
     'the pack row is the tail of the list, not the head (got index '
       + revItems.indexOf(gearRow) + ' of ' + revItems.length + ')');
-  tester.assertEq(rev.dialogs[0].extraLabel, 'Acknowledge & Review Gear',
+  tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Review Gear',
     'the review action names the gear review when the dialog carries the gear pack row');
 
   // Accepting must TRIGGER the gear review (user request): the button says
@@ -19508,7 +19514,7 @@ tester.group('Group 43-B — gear-pack soft caution: gear row in the review dial
   // acknowledging — same route as the footer Review gear pill.
   const gearPanelsShown = [];
   rev.win.globalShowPanel = function (panel) { gearPanelsShown.push(panel); };
-  rev.dialogs[0].onExtra();
+  rev.dialogs[0].onConfirm();
   tester.assert(gearPanelsShown.indexOf('gear-checklist') !== -1,
     'Acknowledge & Review Gear opens the gear checklist after acknowledging (got ' +
       JSON.stringify(gearPanelsShown) + ')');
@@ -20881,9 +20887,8 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
     'the pack follows it, not the other way round (got ' + JSON.stringify(titles1[1]) + ')');
   tester.assert(!/optional|opcional/i.test(titles1[0]) && /optional|opcional/i.test((d1.items || [])[0].sub || ''),
     'the row says it is optional in its caption, like its footer pill');
-  // The accept action LEADS on a caution-only list (user request: "in this case,
-  // acknowledge and continue should be green"), so it is the confirm; the start
-  // is the neutral extra.
+  // The accept action LEADS (user request: it is the green one), so it is the
+  // confirm; the start is the neutral extra.
   tester.assert(d1.confirmLabel === 'Acknowledge & Review Meals',
     'the review label names the surface it opens (got "' + d1.confirmLabel + '")');
 
@@ -20938,11 +20943,10 @@ tester.group('the hazards dialog lists hydration & nutrition before the gear pac
 // inherits every other gate — a started trip does nothing, an unconfirmed
 // pack still asks — and it must be absent once there is nothing to start.
 //
-// Which of the two LEADS depends on what the list holds (user request: "in this
-// case, acknowledge and continue should be green" for a caution-only review):
-// a serious (HIGH) hazard makes going anyway the bold statement, so the start
-// takes the success ramp; a caution-only list has nothing to go "anyway" past,
-// so the accept action leads and the start rides beside it in neutral.
+// The accept action always LEADS in the success ramp and the start rides beside
+// it in neutral (user request: swap the two — "Start trip anyway" in the
+// neutral style of the review button, and the review button green), whatever
+// the worst tier in the list is.
 tester.group('the hazards dialog offers "Start trip anyway" beside the review', function () {
   const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const w = sandbox.window;
@@ -21002,11 +21006,13 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   const dHigh = open({ packedComplete: false }, true);
   tester.assert(dHigh && dHigh.type === 'danger',
     'the serious fixture really is the red dialog (got ' + JSON.stringify(dHigh && dHigh.type) + ')');
-  tester.assertEq(dHigh.confirmLabel, 'Start trip anyway',
-    'a serious hazard leads with Start trip anyway (got "' + dHigh.confirmLabel + '")');
-  tester.assertEq(dHigh.confirmTone, 'positive', 'in the success ramp');
-  tester.assert(/^Acknowledge & Review/.test(String(dHigh.extraLabel)),
-    'and the review is the neutral secondary (got "' + dHigh.extraLabel + '")');
+  tester.assert(/^Acknowledge & Review/.test(String(dHigh.confirmLabel)),
+    'a serious hazard still leads with the review (got "' + dHigh.confirmLabel + '")');
+  tester.assertEq(dHigh.confirmTone, 'positive', 'in the success ramp, i.e. green');
+  tester.assertEq(dHigh.extraLabel, 'Start trip anyway',
+    'and the start steps aside as the neutral extra (got "' + dHigh.extraLabel + '")');
+  tester.assertEq(dHigh.extraTone, 'neutral',
+    'styled neutral — the same style the review button carried before the swap');
 
   // 3. Nothing to start → no start button at all, and the accept keeps the
   //    primary slot.
@@ -21026,11 +21032,12 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   const persisted = JSON.parse(w.localStorage.getItem('td_active_trip_confirm_state') || 'null');
   tester.assert(persisted && persisted.hazardsAcknowledged === true && persisted.tripState === 'active',
     'the acknowledgement and the start are both persisted (got ' + JSON.stringify(persisted) + ')');
-  // …and on a serious list the SAME transition is the primary press.
+  // …and on a serious list the SAME transition is still the start press, which
+  // now sits in the neutral extra slot.
   const dHighStart = open({}, true);
-  dHighStart.onConfirm();
+  dHighStart.onExtra();
   tester.assert(sandbox.tdTripConfirmState.tripState === 'active',
-    'and on a serious list the primary press starts it (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
+    'and on a serious list the start press still starts it (got tripState=' + sandbox.tdTripConfirmState.tripState + ')');
 
   // 5. No second ask (user request): the card this press lives on ALREADY
   //    listed the unconfirmed pack as one of its own rows, so repeating the
