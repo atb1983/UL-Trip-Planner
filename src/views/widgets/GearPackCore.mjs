@@ -7232,6 +7232,9 @@ function _scanTripTemps(dayArr, draft) {
       // The bare name is a base too: an amount of one carries no suffix, so a
       // step from "Electrolyte Tabs x2" to one tab writes "Electrolyte Tabs".
       var addBase = _planBaseKeyOf(name) || _normGearName(name);
+      // THE TICK MOVES WITH THE ROW when the amount changes: the user packed the
+      // base, not the spelling, so dropping the old entry must not unpack it.
+      var addCarriedTick = false;
       if (addBase) {
         for (var pi = plan.length - 1; pi >= 0; pi--) {
           var pRow = plan[pi] || {};
@@ -7240,8 +7243,48 @@ function _scanTripTemps(dayArr, draft) {
           if (_normGearName(pName) === _normGearName(name)) continue;
           plan.splice(pi, 1);
           result.changed = true;
+          // THE STALE SPELLING'S OTHER RECORDS GO WITH IT. The ghost map and the
+          // checklist are keyed by NAME, so moving only the plan row left the
+          // previous amount in both: `_mergeGhostRows` skips an exact-name twin
+          // and therefore drew the OLD placeholder beside the NEW row, and the
+          // checklist kept the old entry (user report: the water row duplicated
+          // again the moment the planner changed the amount). The mount-time
+          // repair (`_pruneStalePlanSpellings`) cannot cover this, because it
+          // runs once per mount and the step happens after it. The tick is
+          // carried onto the new spelling below.
+          var staleStateKey = _checklistKeyFor(state, pName);
+          if (staleStateKey && Object.prototype.hasOwnProperty.call(state, staleStateKey)) {
+            if (state[staleStateKey] === true) addCarriedTick = true;
+            delete state[staleStateKey];
+            result.changed = true;
+          }
+          var staleGhostKey = _checklistKeyFor(ghosts, pName);
+          if (staleGhostKey && Object.prototype.hasOwnProperty.call(ghosts, staleGhostKey)) {
+            delete ghosts[staleGhostKey];
+            result.changed = true;
+          }
+          var staleUsedKey = _checklistKeyFor(used, pName);
+          if (Object.prototype.hasOwnProperty.call(used, staleUsedKey)) {
+            delete used[staleUsedKey];
+            result.usedChanged = true;
+          }
+          var staleWornKey = _checklistKeyFor(worn, pName);
+          if (Object.prototype.hasOwnProperty.call(worn, staleWornKey)) {
+            delete worn[staleWornKey];
+            result.wornChanged = true;
+          }
+          var staleOverrideKey = _checklistKeyFor(overrides, pName);
+          if (Object.prototype.hasOwnProperty.call(overrides, staleOverrideKey)) {
+            delete overrides[staleOverrideKey];
+            result.overridesChanged = true;
+          }
+          _forgetPlanRow(pName);
         }
       }
+      // The old spelling's tick is the BASE's tick, so it lands on the new
+      // spelling now that the lists have moved (the setEntry above ran before
+      // the loop knew what it was replacing).
+      if (addCarriedTick && state[key] !== true) setEntry(true);
       var found = false;
       for (var ai = 0; ai < plan.length; ai++) {
         var ax = plan[ai] || {};
