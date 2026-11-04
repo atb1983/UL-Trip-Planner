@@ -839,6 +839,11 @@ function dictTranslator(dict, locale) {
     // ── the condensed view ends on the canonical Open Full CTA ──
     const openFullTag = (views.condensed.match(/<button type="button" class="panel-open-full-btn"[^>]*data-tvh-open-full[^>]*>/g) || [])[0];
     tester.assert(!!openFullTag, 'the condensed view ends with the canonical panel-open-full-btn CTA');
+    // …LAST thing in the pane, under the footer it qualifies (user request:
+    // "move this to the bottom of the sheet-condensed"). A presence check alone
+    // would pass with the CTA still buried in the action stack above.
+    tester.assert(views.condensed.indexOf('data-tvh-open-full') > views.condensed.indexOf('tvh-footer'),
+      'and it really is at the bottom — after the footer/disclaimer');
     tester.assert(views.condensed.indexOf(dict.en['travelHelper.panel.openFull']) >= 0,
       'the CTA is the dictionary\u2019s "' + dict.en['travelHelper.panel.openFull'] + '"');
     tester.assert((views.full.match(/panel-open-full-btn/g) || []).length === 0,
