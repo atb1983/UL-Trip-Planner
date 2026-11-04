@@ -5275,17 +5275,6 @@
   }
 
 
-  function _chosenFootHtml(plan) {
-    // The pack writes left this card for the sheet's footer strip, and the strip
-    // no longer offers a bulk one either (user request: the tick pair already
-    // says what a pack-wide gesture is). What stays is the one action about the
-    // picks themselves: emptying them.
-    return '<div class="hnp-chosen-foot">'
-      + '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">'
-      + '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset'))
-      + '</button></div>';
-  }
-
   /**
    * The card's control bar, directly under its head: "Auto-fill the day" at the
    * right edge (user request — the fill belongs under the header).
@@ -5314,6 +5303,12 @@
       (canFill ? '' : ' disabled') +
       ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
       '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
+    '</button>';
+    // Reset closes the row (user request): the fill leads on the left and the
+    // action that empties the trip sits at the FAR RIGHT — the same two actions
+    // the picks card's footer used to carry, now on the one line under its head.
+    bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
+      '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
     '</button>';
     // The sync switch is NOT here (user request: "the Pack sync should be part
     // of the gear foot … let's move it there"). It belongs to the gear pack,
@@ -5669,8 +5664,7 @@
     // nothing is in the pack yet) rendered no verdict at all.
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
       planBar + _mealsSectionHtml('<div class="hnp-empty">' + _esc(empty) + '</div>', 0)
-        + (pack ? pack.html : '') + carryLimits,
-      _chosenFootHtml(plan));
+        + (pack ? pack.html : '') + carryLimits);
     }
     var packAvailable = _packAvailable();
     for (var i = 0; i < ids.length; i++) {
@@ -5759,8 +5753,7 @@
     }
     return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
       planBar + _mealsSectionHtml(h, ids.length)
-        + (pack ? pack.html : '') + carryLimits,
-      _chosenFootHtml(plan));
+        + (pack ? pack.html : '') + carryLimits);
   }
 
   /**
@@ -10441,6 +10434,15 @@ function _packOpenHtml() {
               try { clearBridge.removeMealRow(clearRows[ci]); } catch (_) { /* that row is not on the list */ }
             }
           }
+          // Emptying the trip is its own act with its own sound (user request):
+          // the low, settled pair says "emptied", where the fill's bright rising
+          // pair says "added". `playSound` IS the master switch — a muted user
+          // hears nothing.
+          try {
+            if (window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+              window.NotificationCenter.playSound('discard');
+            }
+          } catch (_) { /* no audio in this host */ }
           refresh();
         };
         // Destructive and irreversible (it empties the trip's picks, its shelf

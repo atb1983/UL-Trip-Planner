@@ -494,18 +494,25 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(dayOne.locator('.hnp-day-row')).not.toHaveCount(0);
     await expect(dayOne.locator('.hnp-day-sum')).toBeVisible();
 
-    // The clear action is at the BOTTOM of the "On this trip" card, under the
-    // picks it empties — not a footer button beside the primary CTA and not
-    // an item in a menu. Back on the dashboard, which owns no pack: the card is
-    // the same card, and the clear is the card's own action there too.
+    // The clear action closes the "On this trip" CONTROL BAR (user request):
+    // Auto-fill leads the row on the left, Reset sits at the far right of the
+    // same line under the card head — not a footer button beside the primary
+    // CTA and not an item in a menu. Back on the dashboard, which owns no pack:
+    // the card is the same card, and the clear is the card's own action there
+    // too.
     await openPanel(page);
     const chosen = page.locator('.hnp-card--chosen');
     const clearBtn = chosen.locator('[data-hnp-clear]');
     await expect(clearBtn).toBeVisible();
-    await expect(chosen.locator('.hnp-chosen-foot')).toBeVisible();
-    const footBox = await chosen.locator('.hnp-chosen-foot').boundingBox();
-    const lastPick = await chosen.locator('.hnp-row--pick').last().boundingBox();
-    expect(footBox.y).toBeGreaterThan(lastPick.y);
+    const planBar = chosen.locator('.hnp-plan-bar');
+    await expect(planBar).toBeVisible();
+    const fillBox = await planBar.locator('[data-hnp-autofill]').boundingBox();
+    const clearBox = await clearBtn.boundingBox();
+    expect(fillBox.x, 'Auto-fill leads the bar').toBeLessThan(clearBox.x);
+    expect(Math.abs((clearBox.y + clearBox.height / 2) - (fillBox.y + fillBox.height / 2)),
+      'both actions share the row').toBeLessThan(6);
+    expect(Math.abs(clearBox.x + clearBox.width - (await planBar.boundingBox()).x - (await planBar.boundingBox()).width),
+      'and Reset is flush with the bar\u2019s right edge').toBeLessThan(14);
 
     // It ASKS first: the shared danger dialog, not a silent wipe.
     await clearBtn.click();
