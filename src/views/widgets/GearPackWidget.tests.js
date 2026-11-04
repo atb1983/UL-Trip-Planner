@@ -15950,6 +15950,71 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and no placeholder keeps the old amount (got ' + JSON.stringify(ghosts) + ')');
   });
 
+  await tester.group('a step moves the carried row instead of adding a second spelling', (t) => {
+    // The writer half of the same report: a step must MOVE the row the list
+    // already carries, not join it with a new spelling (`oldName`).
+    const storage = { 'td_gear_checklist': JSON.stringify({ 'Water Carry 0.4L': true }) };
+    const sb = buildSandbox({ storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.mountGearPackWidget(buildMockSlot());
+    // The placeholder is set AFTER the mount so this asserts the WRITE's move,
+    // not whatever the mount's own clean-up does to the ghost map.
+    storage['td_gear_packed_missing'] = JSON.stringify({
+      'Water Carry 0.4L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 400, src: 'plan' },
+    });
+    const res = sb.sandbox.window.gearPackChecklistProgress.addMealRow({
+      name: 'Water Carry 0.7L', grams: 700, category: 'Cook & Hydration', sub: 'Hydration',
+      oldName: 'Water Carry 0.4L',
+    });
+    t.assert(!!res, 'the write lands');
+    const after = JSON.parse(storage.td_gear_checklist || '{}');
+    t.assert(after['Water Carry 0.4L'] === undefined && after['Water Carry 0.7L'] === true,
+      'ONE row, at the stepped amount, still ticked (got ' + JSON.stringify(after) + ')');
+    const ghosts = JSON.parse(storage.td_gear_packed_missing || '{}');
+    t.assert(!ghosts['Water Carry 0.4L'] && !!ghosts['Water Carry 0.7L']
+      && Number(ghosts['Water Carry 0.7L'].wt) === 700,
+      'and its placeholder moved with it, at the new grams (got ' + JSON.stringify(ghosts) + ')');
+  });
+
+  await tester.group('a mount collapses a stale plan spelling left by an older build', (t) => {
+    // The ONE-TIME REPAIR: checklists an older build wrote with two spellings of
+    // one plan row are collapsed on the next mount, so the stale amount stops
+    // being drawn (and weighed) without the user stepping again.
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 0.4L': true, 'Water Carry 0.7L': true }),
+      'td_gear_packed_missing': JSON.stringify({
+        'Water Carry 0.4L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 400, src: 'plan' },
+      }),
+      // The plan's authorship list is appended in the order amounts were stated:
+      // the LAST spelling of a base is the newest statement.
+      'td_gear_plan_rows': JSON.stringify(['water carry 0.4l', 'water carry 0.7l']),
+    };
+    const sb = buildSandbox({ storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The repair is called by the mount; asked directly here so the assertion is
+    // about the repair itself, with the seeded placeholder still in place.
+    const pruned = sb.sandbox._pruneStalePlanSpellings();
+    t.assert(pruned >= 1, 'the repair removes the stale spelling (got ' + pruned + ')');
+    const after = JSON.parse(storage.td_gear_checklist || '{}');
+    t.assert(after['Water Carry 0.4L'] === undefined,
+      'THE REPAIR: the stale spelling is gone (got ' + JSON.stringify(after) + ')');
+    t.assert(after['Water Carry 0.7L'] === true,
+      'the newest plan statement survives, still ticked (got ' + JSON.stringify(after) + ')');
+    const ghosts = JSON.parse(storage.td_gear_packed_missing || '{}');
+    t.assert(!ghosts['Water Carry 0.4L'],
+      'and its placeholder went with it (got ' + JSON.stringify(ghosts) + ')');
+    // A user's own item that merely starts with the base is not a plan row.
+    const own = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Water Carry Bottle': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), own.sandbox);
+    own.sandbox.window.mountGearPackWidget(buildMockSlot());
+    t.assert(JSON.parse(own.storage.td_gear_checklist || '{}')['Water Carry Bottle'] === true,
+      'a hand-made row that starts with the base is left alone');
+  });
+
   // ── Session isolation: one pack surface can be mounted in several places at
   // once (the Active Trip canvas card, the AT tool panel's checklist, the Edit
   // Pack modal's canvas), so every per-mount fact must hang off its own mount.

@@ -4569,6 +4569,105 @@ function _gpRunPackAll(names, opts) {
     return false;
   }
 
+  /**
+   * ONE ROW PER PLAN BASE — the repair for checklists a previous build left with
+   * two spellings of the same plan row ("Water Carry 0.4L" beside "Water Carry
+   * 0.7L").
+   *
+   * An amount is persisted in the row's NAME, so a writer that stated the new
+   * spelling without MOVING the old one left both: two rows for one garment, and
+   * the older is the row that keeps reporting the previous grams (user report:
+   * the stepper said 0.7 L, the checklist said 400 g). The writers move the row
+   * now (`addMealRow` takes `oldName`, and `syncPlanRows` collapses a plan
+   * leftover); this reaches the checklists already written that way, on the next
+   * mount, with no user action.
+   *
+   * WHICH SPELLING IS CURRENT is a fact the plan records: `td_gear_plan_rows` is
+   * appended in the order the plan stated amounts, and a rename forgets the old
+   * name before remembering the new one — so the LAST plan-authored spelling of
+   * a base is the newest statement and is the row kept. Falls back to the packed
+   * spelling, then the first, for a row no plan authored. The tick is carried
+   * onto the survivor, never dropped.
+   *
+   * Removed through the ONE mutation, so the ghost / worn / used entries go with
+   * the row. Idempotent: once a base has one spelling there is nothing to do, so
+   * every mount may run it.
+   */
+  var _pruningStalePlanSpellings = false;
+  function _pruneStalePlanSpellings() {
+    if (_pruningStalePlanSpellings) return 0;
+    _pruningStalePlanSpellings = true;
+    var removed = 0;
+    try {
+      var bases = [];
+      try {
+        bases = [
+          _tGp('widget.gearPack.waterCarry', 'Water Carry'),
+          _tGp('widget.gearPack.foodRations', 'Food Rations'),
+          _tGp('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
+          _tGp('widget.gearPack.petWater', 'Pet Water'),
+          _tGp('widget.gearPack.petFood', 'Pet Food')
+        ];
+      } catch (_) { bases = []; }
+      if (!bases.length) { _pruningStalePlanSpellings = false; return 0; }
+      var state = _getPackedState() || {};
+      var planOrder = [];
+      try { planOrder = gearPackPlanRowNames() || []; } catch (_) { planOrder = []; }
+      // The shape after the base is what separates a PLAN row from the user's own
+      // item that happens to start the same way ("Water Carry Bottle"): the plan
+      // writes " 0.4L" / " 0.20kg" / " x2", and nothing else is its row.
+      var baseOfKey = function (key) {
+        var k = String(key || '');
+        if (!k) return null;
+        for (var bi = 0; bi < bases.length; bi++) {
+          var b = String(bases[bi] || '');
+          if (!b || k.indexOf(b) !== 0) continue;
+          var rest = k.slice(b.length);
+          if (/^ x\d+$/.test(rest) || /^ \d+(?:\.\d+)?(?:L|kg)$/.test(rest)) return b;
+        }
+        return null;
+      };
+      var byBase = {};
+      for (var key in state) {
+        if (!Object.prototype.hasOwnProperty.call(state, key)) continue;
+        var b = baseOfKey(key);
+        if (!b) continue;
+        if (!byBase[b]) byBase[b] = [];
+        byBase[b].push(key);
+      }
+      for (var bn in byBase) {
+        if (!Object.prototype.hasOwnProperty.call(byBase, bn)) continue;
+        var spellings = byBase[bn];
+        if (!spellings || spellings.length < 2) continue;
+        var keep = null;
+        for (var pi = planOrder.length - 1; pi >= 0 && !keep; pi--) {
+          for (var si = 0; si < spellings.length; si++) {
+            if (_normGearName(planOrder[pi]) === _normGearName(spellings[si])) { keep = spellings[si]; break; }
+          }
+        }
+        if (!keep) {
+          for (var pk = 0; pk < spellings.length; pk++) {
+            if (state[spellings[pk]] === true) { keep = spellings[pk]; break; }
+          }
+        }
+        if (!keep) keep = spellings[0];
+        var anyPacked = false;
+        for (var ai = 0; ai < spellings.length; ai++) {
+          if (state[spellings[ai]] === true) anyPacked = true;
+        }
+        if (anyPacked && state[keep] !== true) {
+          try { gearPackChecklistMutation('set', { name: keep, packed: true }); } catch (_) {}
+        }
+        for (var ri = 0; ri < spellings.length; ri++) {
+          if (spellings[ri] === keep) continue;
+          try { if (gearPackChecklistMutation('remove', { name: spellings[ri] })) removed++; } catch (_) {}
+        }
+      }
+    } catch (_) { /* a bare harness keeps the list as stored */ }
+    _pruningStalePlanSpellings = false;
+    return removed;
+  }
+
   function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -4576,6 +4675,11 @@ function _gpRunPackAll(names, opts) {
     // is read below, so the paint cannot draw a row nothing derives any more
     // (see `_prunePlanFoodRations`).
     _prunePlanFoodRations();
+    // …and one row per plan base: a checklist a previous build left with two
+    // spellings of the same plan row is collapsed BEFORE anything is read, so
+    // the paint cannot draw the stale amount beside the current one
+    // (`_pruneStalePlanSpellings`).
+    _pruneStalePlanSpellings();
     // A closet photo can 404 after it was saved. Reveal the item's own glyph
     // rather than leaving a broken-image box on a row the user is choosing from
     // — the same contract the Gear Optimizer applies to its own item photos.
@@ -9538,6 +9642,19 @@ function _gpRunPackAll(names, opts) {
         // Counts-As decision below is made once per NEW row rather than on every
         // servings change (a re-add says "this weighs this now", not "reset what
         // I decided about it").
+        // THE ROW MOVED — it did not arrive alongside itself. An amount is
+        // baked into the NAME, so a writer that states the new spelling alone
+        // leaves the old spelling as a second row for one garment, and the row
+        // that keeps reporting the previous grams is the old one (user report:
+        // Water Carry stepped from 0.4 L to 0.7 L and the pack still said 400 g).
+        // `oldName` makes the move explicit: the `rename` action rekeys every
+        // name-keyed map with the row (tick, Counts-As, used state, ghost, plan
+        // authorship) through the ONE checklist writer, so the new spelling IS
+        // the old row and no duplicate is ever created.
+        var oldName = String(o.oldName || '').trim();
+        if (oldName && _normGearName(oldName) !== _normGearName(name)) {
+          try { gearPackChecklistMutation('rename', { name: oldName, newName: name }); } catch (_) {}
+        }
         var existed = false;
         try { existed = _packedKeyHas(_checklistPresentSet(_getPackedState()), name); } catch (_) { existed = false; }
         // Remember the row's AUTHOR for the life of this mount: the row lands

@@ -5992,7 +5992,10 @@
           item: r && r.item,
           weight: r ? (r.weight != null ? r.weight : r.wt) : 0,
           category: r && r.category,
-          sub: r && r.sub
+          sub: r && r.sub,
+          // The row's OWN hydration key, so the quick-add fallback below can ask
+          // the pack which spelling of this base it is carrying (see `oldName`).
+          hydKey: r && r._hydKey
         };
       });
       // The plan's OWN reconcile when the pack publishes one…
@@ -6011,8 +6014,25 @@
           var wRow = payload[wi];
           if (!wRow || !wRow.name) continue;
           try {
+            // THE BASE'S CURRENT SPELLING, so the write MOVES the row instead of
+            // joining it with a second one. A step persists as the row's name,
+            // so writing "Water Carry 0.7L" while the checklist still holds
+            // "Water Carry 0.4L" is two rows for one garment — and the old one
+            // is the row that keeps stating the previous grams (user report: the
+            // stepper said 0.7 L, the checklist said 400 g). Asked of the pack,
+            // which owns the parse, and handed back as `oldName`: the pack
+            // renames through its own checklist writer, so the tick and the
+            // row's decisions travel with it.
+            var oldName = '';
+            try {
+              var carried = (bridge.carriedRowFor && wRow.item)
+                ? bridge.carriedRowFor(wRow.item, wRow.hydKey || '')
+                : null;
+              if (carried && carried.name && carried.name !== wRow.name) oldName = String(carried.name);
+            } catch (_) { oldName = ''; }
             bridge.addMealRow({
-              name: wRow.name, grams: wRow.weight, category: wRow.category, sub: wRow.sub
+              name: wRow.name, grams: wRow.weight, category: wRow.category, sub: wRow.sub,
+              oldName: oldName
             });
           } catch (_) { /* the pack owns the write */ }
         }
