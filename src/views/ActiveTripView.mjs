@@ -10672,7 +10672,11 @@ function atWireWrapHub(canvas) {
     } catch (_) { /* no shell panel either — the review below answers */ }
     if (rec && recPayload && jTarget && typeof window.mountJournalFull === 'function') {
       try {
-        window.mountJournalFull(jTarget, { mode: 'summary', trip: rec, summary: true });
+        // THE JOURNAL, NOT THE RECAP (user report: the card opened "a trip
+        // summary"). `mode:'summary'` renders the read-only recap; edit mode is
+        // the journal itself, seeded from the record's own days, with
+        // `_archiveEntry` as the write-back target.
+        window.mountJournalFull(jTarget, { mode: 'edit', trip: rec, _archiveEntry: rec });
         markJournalReviewed();
         return;
       } catch (_) { /* fall through to the review ladder below */ }
