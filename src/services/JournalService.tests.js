@@ -235,6 +235,22 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     ownWater.days.D0.waterConsumed = '2.0';
     assert.strictEqual(hydrateJournalFromTrip(ownWater).days.D0.waterConsumed, '2.0',
       'a user-entered water amount is never overwritten');
+    // The draft's weather snapshot may be the daily ARRAY itself (the designer
+    // and some archived records store it that way); the Weather card must open
+    // on that forecast instead of "No forecast recorded" (user report).
+    global.window = makeWindow({
+      tripName: 'Forecast Trip',
+      origin: 'Madrid',
+      durationDays: 1,
+      weather: [{ peak: { temp: 20, condition: 'Clear' }, cold: { temp: 5 } }]
+    });
+    var fromSnapshot = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(fromSnapshot.days.D0.predictedCondition, 'Clear',
+      'the array-shaped weather snapshot seeds the day condition');
+    assert.strictEqual(fromSnapshot.days.D0.predictedMinTemp, '5', '…its low');
+    assert.strictEqual(fromSnapshot.days.D0.predictedMaxTemp, '20', '…and its high');
+    assert.strictEqual(fromSnapshot.days.D0.actualCondition, 'Clear',
+      'and the actual row opens on the forecast for the user to correct');
     assert.strictEqual(state.days.D0.nutritionCalories, '2400', 'calories seeded from the nutrition plan');
     assert.strictEqual(state.days.D0.nutritionProtein, '85', 'protein seeded from the nutrition plan');
     assert.strictEqual(state.days.D0.nutritionFoodKg, '1.15', 'food weight seeded from the nutrition plan');

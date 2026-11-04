@@ -335,6 +335,12 @@ function _journalForecastList(obj) {
   var w = (obj.weather && typeof obj.weather === 'object' && !Array.isArray(obj.weather)) ? obj.weather : null;
   var f = (obj.forecast && typeof obj.forecast === 'object' && !Array.isArray(obj.forecast)) ? obj.forecast : null;
   var arrays = [
+    // A snapshot LIST rather than a payload object: the designer and some
+    // archived records store `weather` as the daily array itself, which the
+    // object-shaped read above treated as absent — the card then claimed no
+    // forecast over a trip that carried one.
+    Array.isArray(obj.weather) ? obj.weather : null,
+    Array.isArray(obj.forecast) ? obj.forecast : null,
     obj.wholeDays, obj.daily, obj.days,
     w && w.wholeDays, w && w.daily, w && w.days,
     f && f.daily, f && f.days

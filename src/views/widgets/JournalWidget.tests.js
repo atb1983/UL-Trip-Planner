@@ -296,6 +296,28 @@ async function runTests() {
       'the journal\u2019s own save still happens');
   });
 
+  // The Weather card is the trip's forecast, stated (user request: "fill this
+  // in with the forecast data available"). A live mount reads the mission
+  // payload the app already fetched — the same source the archived record
+  // carries — and only BLANKS are filled, so a user's own reading stays.
+  await tester.group('Weather card: the live payload forecast fills its blank rows', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.lastApiResult = {
+      weather: { daily: [{ peak: { temp: 19, condition: 'Mixed' }, cold: { temp: 7 } }] }
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalWidget(slot, { mode: 'edit' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('No forecast recorded') === -1,
+      'the payload forecast reaches the Weather card (no "No forecast recorded")');
+    t.assert(/id="jw-min-temp-slider"[^>]*value="7"/.test(html)
+      && /id="jw-max-temp-slider"[^>]*value="19"/.test(html),
+      'the temperature sliders open on the forecast low/high');
+    t.assert(/id="jw-weather-badge"[^>]*>Forecast</.test(html),
+      'the badge says the reading is a forecast, not the user\u2019s log');
+  });
+
   await tester.group('mountJournalWidget: 1:1 mockup structure with collapsible TOC, trip banner, 1-tap chips, 9 chromatic cards', (t) => {
     const sb = buildSandbox();
     vm.runInContext(stripEsm(mjsSrc), sb);

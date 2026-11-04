@@ -1462,14 +1462,26 @@ function _seedWeatherFromRecord(dayData, entry) {
       _formatNumber(dayData.predictedMaxTemp) != null) return;
   var mp = (entry.missionParams && typeof entry.missionParams === 'object') ? entry.missionParams : {};
   var rv = (entry.review && typeof entry.review === 'object') ? entry.review : {};
-  var wx = entry.weather || mp.weather || rv.weather || null;
-  if (!wx || typeof wx !== 'object' || Array.isArray(wx)) return;
-  var cur = (wx.current && typeof wx.current === 'object' && !Array.isArray(wx.current)) ? wx.current : wx;
-  var cond = cur.condition || wx.condition || '';
+  var wx = entry.weather || mp.weather || rv.weather || entry || null;
+  if (Array.isArray(wx)) wx = wx[0];
+  if (!wx || typeof wx !== 'object') return;
+  // Shapes in the wild: the weather bridge's `{ current }`, a payload's `daily`
+  // list, the planner's `{ peak, cold }`, and this widget's own
+  // `{ condition, tempMin, tempMax }`. Reading only the first is why a trip
+  // whose forecast WAS in hand still opened the card at "No forecast recorded".
+  var daily = Array.isArray(wx.daily) ? wx.daily : (Array.isArray(wx.days) ? wx.days : null);
+  var cur = (wx.current && typeof wx.current === 'object' && !Array.isArray(wx.current)) ? wx.current
+    : ((daily && daily[0]) || wx);
+  var peak = (cur.peak && typeof cur.peak === 'object') ? cur.peak : {};
+  var cold = (cur.cold && typeof cur.cold === 'object') ? cur.cold : {};
+  var cond = cur.condition || peak.condition || wx.condition || '';
   var hiRaw = cur.tempMax != null ? cur.tempMax
-    : (cur.temp != null ? cur.temp : (wx.tempHigh != null ? wx.tempHigh : wx.tempMax));
+    : (cur.high != null ? cur.high
+      : (peak.temp != null ? peak.temp
+        : (cur.temp != null ? cur.temp : (wx.tempHigh != null ? wx.tempHigh : wx.tempMax))));
   var loRaw = cur.lo != null ? cur.lo
-    : (cur.tempLow != null ? cur.tempLow : (wx.tempLow != null ? wx.tempLow : wx.lo));
+    : (cur.tempMin != null ? cur.tempMin
+      : (cold.temp != null ? cold.temp : (wx.tempLow != null ? wx.tempLow : wx.lo)));
   var hi = _formatNumber(hiRaw);
   var lo = _formatNumber(loRaw);
   if (!dayData.predictedCondition && cond) dayData.predictedCondition = String(cond);
@@ -1514,8 +1526,11 @@ function mountJournalWidget(slotEl, props) {
     state.days[activeDayKey] = _createEmptyDay(activeDayKey);
   }
   var dayData = state.days[activeDayKey];
-  // Over a finished trip the record's own conditions fill the Weather card.
-  _seedWeatherFromRecord(dayData, _archiveEntry);
+  // Over a finished trip the record's own conditions fill the Weather card;
+  // on a LIVE trip the mission payload the app already fetched is the same
+  // thing, so the card states the forecast instead of four empty controls.
+  _seedWeatherFromRecord(dayData,
+    _archiveEntry || ((typeof window !== 'undefined') ? window.lastApiResult : null));
 
   // Plugin gates + day-trip detection (canonical journal-section visibility).
   var _gearOn = _pluginEnabled('gearManager');
