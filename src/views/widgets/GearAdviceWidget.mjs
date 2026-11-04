@@ -514,6 +514,95 @@ function _packPresentSet() {
   return out;
 }
 
+/**
+ * The rows the delta block will PRINT, and the net they add up to.
+ *
+ * Filtered against the checklist (a "drops" row the pack never held describes
+ * the other list; an "adds" row it already holds changes nothing), then paired
+ * one-for-one with the drop that opens its slot:
+ *   - a drop that NAMES its replacement (`row.to`) IS that pair, because the
+ *     owner stated it, so it is read rather than re-inferred;
+ *   - otherwise the slot key (`category::layer`) pairs them.
+ * The pool is the rows being dropped, NEVER the catalog trade: the pack trade
+ * (`delta.swap`) and the catalog trade name different rows, so pairing its
+ * additions against the catalog drops matched nothing and every incoming item
+ * was printed a SECOND time as an "adds" row beside the drop that already said
+ * "swapped for" it (user report: "drops Trail Pants / Shorts swapped for UL
+ * Storm Pants ... adds UL Storm Pants").
+ *
+ * `netShown` is the sum of exactly those rows: the only weight the block may
+ * state, because it is the one the reader can re-derive from the screen.
+ */
+function _deltaRows(delta, present) {
+  var trade = {
+    dropped: Array.isArray(delta.dropped) ? delta.dropped : [],
+    added: Array.isArray(delta.added) ? delta.added : []
+  };
+  var swap = (delta.swap && typeof delta.swap === 'object') ? delta.swap : null;
+  var swapped = {
+    dropped: swap && Array.isArray(swap.dropped) ? swap.dropped : [],
+    added: swap && Array.isArray(swap.added) ? swap.added : []
+  };
+  var useSwap = swapped.dropped.length > 0 || swapped.added.length > 0;
+  var rows = {
+    dropped: (useSwap ? swapped.dropped : trade.dropped).slice(),
+    added: (useSwap ? swapped.added : trade.added).slice()
+  };
+  var held = present || {};
+  rows.dropped = rows.dropped.filter(function (row) {
+    var nm = row && row.name;
+    return !nm || held[_normGearName(nm)] === true;
+  });
+  rows.added = rows.added.filter(function (row) {
+    var nm = row && row.name;
+    return !nm || held[_normGearName(nm)] !== true;
+  });
+  var slotKey = function (row) {
+    var r = row || {};
+    var cat = '';
+    try { cat = _catKey(r.cat || '') || String(r.cat || ''); } catch (_) { cat = String(r.cat || ''); }
+    var layer = String(r.layer || '');
+    return (cat && layer) ? (cat + '::' + layer) : '';
+  };
+  var pool = rows.dropped.slice();
+  var addPairs = [];
+  var pairedNames = {};
+  var i, pi;
+  for (i = 0; i < rows.added.length; i++) {
+    var toRow = rows.added[i] || {};
+    var toName = _normGearName(toRow.name);
+    var fromRow = null;
+    for (pi = 0; toName && pi < pool.length; pi++) {
+      if (_normGearName(pool[pi] && pool[pi].to) === toName) { fromRow = pool[pi]; pool.splice(pi, 1); break; }
+    }
+    if (!fromRow) {
+      var sk = slotKey(toRow);
+      if (sk) {
+        for (pi = 0; pi < pool.length; pi++) {
+          if (slotKey(pool[pi]) === sk) { fromRow = pool[pi]; pool.splice(pi, 1); break; }
+        }
+      }
+    }
+    if (fromRow) pairedNames[_normGearName(fromRow.name)] = true;
+    addPairs.push({ to: toRow, from: fromRow });
+  }
+  var dropped = rows.dropped.filter(function (row) {
+    var nm = row && row.name;
+    return !nm || pairedNames[_normGearName(nm)] !== true;
+  });
+  var swapCount = 0;
+  for (i = 0; i < addPairs.length; i++) if (addPairs[i].from) swapCount++;
+  var netShown = 0;
+  for (i = 0; i < dropped.length; i++) netShown -= Math.abs(Number(dropped[i] && dropped[i].wt) || 0);
+  for (i = 0; i < addPairs.length; i++) {
+    var inWt = Math.abs(Number(addPairs[i].to && addPairs[i].to.wt) || 0);
+    netShown += addPairs[i].from
+      ? (inWt - Math.abs(Number(addPairs[i].from.wt) || 0))
+      : inWt;
+  }
+  return { dropped: dropped, added: rows.added, addPairs: addPairs, swapCount: swapCount, netShown: netShown };
+}
+
 function _deltaBlockHtml(m, delta) {
   // THE ROWS THE BUTTON WILL WRITE, not the catalog rows the engine compared.
   // `delta.dropped`/`.added` are the mode-to-mode TRADE: catalog entries the
@@ -526,19 +615,18 @@ function _deltaBlockHtml(m, delta) {
   // without one), and the HEADLINE stays the plan comparison on purpose: `dwG`
   // is the whole-plan figure, and re-deriving it from these rows would state a
   // saving the missing layers, not the swaps, account for.
-  var trade = {
-    dropped: Array.isArray(delta.dropped) ? delta.dropped : [],
-    added: Array.isArray(delta.added) ? delta.added : []
-  };
-  var swap = (delta.swap && typeof delta.swap === 'object') ? delta.swap : null;
-  var swapped = {
-    dropped: swap && Array.isArray(swap.dropped) ? swap.dropped : [],
-    added: swap && Array.isArray(swap.added) ? swap.added : []
-  };
-  var useSwap = swapped.dropped.length > 0 || swapped.added.length > 0;
-  var dropped = useSwap ? swapped.dropped : trade.dropped;
-  var added = useSwap ? swapped.added : trade.added;
-  var dwG = Number(delta.dwG) || 0;
+  // THE BLOCK STATES WHAT IT PRINTS. `_deltaRows` filters the trade to this
+  // checklist and pairs it one-for-one; `dwG` is the NET OF THOSE ROWS, not the
+  // plan-to-plan `delta.dwG`. That figure counts layers this pack never touches,
+  // so it could not be re-derived from the rows and sat over a list that
+  // contradicted it (user report: rows summing to +30 g under "saves 710 g").
+  var shown = _deltaRows(delta, _packPresentSet());
+  var dropped = shown.dropped;
+  var added = shown.added;
+  var addPairs = shown.addPairs;
+  var swapCount = shown.swapCount;
+  var dwG = shown.netShown;
+  var i;
   // `dwG` is (ultralight − current): a NEGATIVE number is the saving, and a
   // positive one is an honest addition rather than a saving dressed up.
   //
@@ -555,7 +643,7 @@ function _deltaBlockHtml(m, delta) {
   // it is the reason NOT to switch — so it is stated as a conclusion, with no
   // write offered, and the swaps above it are where the pack really loses
   // weight.
-  if (dwG > 0) {
+  if (dwG > 0 && !dropped.length && !addPairs.length) {
     return '<div class="gpa-block">'
       + '<div class="gpa-headline">' + _esc(_t(
         isUl ? 'widget.gearPack.advice.deltaAlreadyLightest' : 'widget.gearPack.advice.deltaUltraHeavier',
@@ -592,15 +680,8 @@ function _deltaBlockHtml(m, delta) {
   // in the checklist … if UL won't improve those, don't show them"). Presence is
   // the checklist's own question — any tick state — read through the one key
   // seam, so a row spelled with an emoji suffix still matches its entry.
-  var present = _packPresentSet();
-  dropped = dropped.filter(function (row) {
-    var nm = row && row.name;
-    return !nm || present[_normGearName(nm)] === true;
-  });
-  added = added.filter(function (row) {
-    var nm = row && row.name;
-    return !nm || present[_normGearName(nm)] !== true;
-  });
+  // (the checklist filter, the pairing and the net all happen in `_deltaRows`,
+  // before the headline, because the headline may only state their total)
   // ── PAIR THE TRADE BY SLOT, so an addition reads as a SWAP ───────────────
   // The mode trade replaces one pick per (category, layer) with a lighter pick
   // in the SAME layer, and stating only the incoming half made the block read as
@@ -610,36 +691,7 @@ function _deltaBlockHtml(m, delta) {
   // items we would be swapping"). The counterpart is the trade's OWN dropped
   // row in that slot — the row the saving is arithmetic against — named here,
   // never inferred from weights or from a second scan.
-  var slotKey = function (row) {
-    var r = row || {};
-    var cat = '';
-    try { cat = _catKey(r.cat || '') || String(r.cat || ''); } catch (_) { cat = String(r.cat || ''); }
-    var layer = String(r.layer || '');
-    return (cat && layer) ? (cat + '::' + layer) : '';
-  };
-  var i;
-  var pool = trade.dropped.slice();
-  var addPairs = [];
-  var pairedNames = {};
-  for (i = 0; i < added.length; i++) {
-    var toRow = added[i] || {};
-    var sk = slotKey(toRow);
-    var fromRow = null;
-    if (sk) {
-      for (var pi = 0; pi < pool.length; pi++) {
-        if (slotKey(pool[pi]) === sk) { fromRow = pool[pi]; pool.splice(pi, 1); break; }
-      }
-    }
-    if (fromRow) pairedNames[_normGearName(fromRow.name)] = true;
-    addPairs.push({ to: toRow, from: fromRow });
-  }
-  // A drop a swap already names is not a second row about the same slot.
-  dropped = dropped.filter(function (row) {
-    var nm = row && row.name;
-    return !nm || pairedNames[_normGearName(nm)] !== true;
-  });
-  var swapCount = 0;
-  for (i = 0; i < addPairs.length; i++) if (addPairs[i].from) swapCount++;
+
   // A swap DROPS a row as surely as a plain drop does, so the count the note and
   // the button label state is both halves of the trade.
   var dropCount = dropped.length + swapCount;
@@ -662,6 +714,10 @@ function _deltaBlockHtml(m, delta) {
   // actions, and a claim about dropping nothing (measured: renders on the
   // add-only and the empty-delta cells alike). It renders only when rows are
   // actually dropped, and it counts correctly in both numbers.
+  // The note states what the button below it will do, so it needs a button: a
+  // list that would make the pack heavier is reported without one (`dwG > 0`),
+  // and "This replaces your checklist" beside no control describes a write that
+  // is not on offer.
   var rebuild = (m.mode === 'ultralight' && dropCount)
     ? '<p class="gpa-note">' + _esc(_t(
       dropCount === 1 ? 'widget.gearPack.advice.rebuildNoteOne' : 'widget.gearPack.advice.rebuildNote',
@@ -681,11 +737,20 @@ function _deltaBlockHtml(m, delta) {
   // half of a destructive write (user report on this block). Three labels, each
   // naming what is actually written, and the destructive one says so.
   var applyLabel = dropCount
-    ? _t('widget.gearPack.advice.applyReplace', 'Replace my checklist')
+    ? _t('widget.gearPack.advice.applyUpdateUl', 'Update my checklist to Ultralight')
     : (addPairs.length
       ? _t('widget.gearPack.advice.applyAll', 'Add all to checklist')
       : _t('widget.gearPack.advice.applySame', 'Apply this list'));
-  var actions = m.mode === 'ultralight'
+  // A list that would make the pack HEAVIER is reported, never written: the note
+  // stands where the write would be. Its rows are still printed above, so the
+  // reader sees what the trade is composed of.
+  // A list whose rows only ADD weight is reported, never written; a list that
+  // TRADES rows is still writeable (it is the trade the user asked to see), and
+  // the headline states the net it will leave behind.
+  var actions = (m.mode === 'ultralight' && dwG > 0 && !dropCount)
+    ? '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.noHeavierWrite',
+      'No write is offered — this list would not make the pack lighter.')) + '</p>'
+    : m.mode === 'ultralight'
     ? '<div class="gpa-acts"><button type="button" class="gpa-btn gpa-btn--primary" data-gpa-apply>'
       + _esc(applyLabel) + '</button></div>'
     // The shortcut the card used to punt to the chip (user request: "here we
