@@ -58,6 +58,37 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
     return homeOrigin || '';
   }
 
+  // The mood options ARE the suggestion archetypes, not a second table: one
+  // definition of "Peak Challenge" now serves both the quick-preset row and
+  // this modal, so the two surfaces cannot drift apart (user report: the moods
+  // and the chips were offering the same four trips twice, with different
+  // numbers and hardcoded English titles).
+  var MOOD_ARCHETYPE = {
+    'weekend-relax': 'relax',
+    'peak-challenge': 'challenge',
+    'scenic-views': 'scenic',
+    'multi-day': 'expedition'
+  };
+  var MOODS = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'];
+
+  function archetypeById(id) {
+    var list = (typeof tdSuggestionArchetypes === 'function') ? tdSuggestionArchetypes() : [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function moodArchetype(moodId) {
+    return archetypeById(MOOD_ARCHETYPE[moodId] || '');
+  }
+
+  function moodLabel(moodId) {
+    var key = MOOD_ARCHETYPE[moodId] || '';
+    var arch = archetypeById(key);
+    return tdResolveBadgeText('designer.preset.suggest.' + key, arch ? arch.name : '');
+  }
+
   function buildBodyHtml() {
     return '' +
 '<div class="ai-smc-body">' +
@@ -67,18 +98,13 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
       tt('designer.ai.noHome', 'No home location saved — you will pick the start point on the map.') +
     '</div>') +
   '<div class="ai-smc-opt-grid">' +
-    '<button type="button" class="ai-smc-option" data-preset="weekend-relax" aria-pressed="false">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBeach || '') + '</span>' + tt('designer.ai.opt.weekendRelax', 'A relaxing weekend') +
-    '</button>' +
-    '<button type="button" class="ai-smc-option" data-preset="peak-challenge" aria-pressed="false">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span>' + tt('designer.ai.opt.peakChallenge', 'A challenging peak') +
-    '</button>' +
-    '<button type="button" class="ai-smc-option" data-preset="scenic-views" aria-pressed="false">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">🌄</span>' + tt('designer.ai.opt.scenicViews', 'Something with great views') +
-    '</button>' +
-    '<button type="button" class="ai-smc-option" data-preset="multi-day" aria-pressed="false">' +
-      '<span class="ai-smc-option-emoji" aria-hidden="true">🥾</span>' + tt('designer.ai.opt.multiDay', 'A multi-day trek') +
-    '</button>' +
+    MOODS.map(function (moodId) {
+      var arch = moodArchetype(moodId);
+      return '<button type="button" class="ai-smc-option" data-preset="' + moodId + '" aria-pressed="false">' +
+        '<span class="ai-smc-option-emoji" aria-hidden="true">' + ((arch && arch.icon) || '🧭') + '</span>' +
+        moodLabel(moodId) +
+      '</button>';
+    }).join('') +
   '</div>' +
   '<button type="button" class="ai-smc-generate" disabled aria-disabled="true">' +
     tt('designer.ai.generate', 'Generate Trip') +
@@ -165,15 +191,19 @@ globalThis.tdSetupAiModal = function tdSetupAiModal(canvasEl) {
         // distance, pack weight) and its residual activity; the destination,
         // activity, length, name and start are all derived from the user's own
         // data below (user request: no dummy US fallbacks, no invented places).
+        // The chosen mood's SHAPE comes from the shared archetype table. No
+        // demo crew names (same rule as the suggested presets): Surprise Me
+        // fills structure, crew stays 'solo' until chosen.
+        var archetype = moodArchetype(selectedPreset);
+        if (!archetype) return null;
         var presetData = {
-      // No demo crew names (same rule as the suggested presets above):
-      // Surprise Me fills structure, crew stays 'solo' until chosen.
-      'weekend-relax': { activity: 'walk', durationDays: 2, crew: 'solo', distance: 8, packWeight: 5, tripName: 'Weekend Escape' },
-      'peak-challenge': { activity: 'hike', durationDays: 1, crew: 'solo', distance: 15, packWeight: 10, tripName: 'Peak Challenge' },
-      'scenic-views': { activity: 'hike', durationDays: 3, crew: 'solo', distance: 25, packWeight: 8, tripName: 'Scenic Route' },
-      'multi-day': { activity: 'hike', durationDays: 5, crew: 'solo', distance: 50, packWeight: 15, tripName: 'Multi-Day Trek' }
-        }[selectedPreset];
-        if (!presetData) return;
+          activity: archetype.activity,
+          durationDays: archetype.durationDays,
+          crew: 'solo',
+          distance: archetype.distance,
+          packWeight: archetype.packWeight,
+          tripName: moodLabel(selectedPreset)
+        };
         presetData.origin = homeOrigin;
 
         presetData.activity = pickWeightedActivity(presetData.activity, history);
