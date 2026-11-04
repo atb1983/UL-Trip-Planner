@@ -15730,6 +15730,59 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'hydration-changed re-derives rows from the announced scenario');
   });
 
+  await tester.group('a checklist written by another surface repaints the card already on screen', async (t) => {
+    // User report: the Hydration & Nutrition card's Water Carry stepper moved
+    // 0.4 L → 0.7 L and the gear checklist beside it still read "Water Carry
+    // 0.4L / 400 g". The step DOES land — it goes through the pack's own
+    // `syncPlanRows` → `gearPackChecklistMutation('rename')` — but the card was
+    // not the writer, and nothing told it the list it had painted had changed,
+    // so one row carried two amounts across two surfaces.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Water Carry 1.0L': { cat: 'Cook & Hydration', sub: 'Hydration', wt: 1000 },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
+      'precondition: the card painted the row the checklist carried');
+
+    // ANOTHER surface writes the list: the hydration panel's −/+ step.
+    sb.sandbox.window.gearPackChecklistProgress.syncPlanRows([{
+      name: 'Water Carry 0.7L', item: 'Water Carry', weight: 700,
+      category: 'Cook & Hydration', sub: 'Hydration',
+    }]);
+    const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(stored['Water Carry 0.7L'] === false && stored['Water Carry 1.0L'] === undefined,
+      'the step renames the checklist row rather than joining a second one (got '
+        + JSON.stringify(Object.keys(stored)) + ')');
+
+    // The list-change channel is deferred + coalesced by design, so the repaint
+    // lands on the next microtask.
+    await Promise.resolve();
+    await Promise.resolve();
+    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 0.7L"') !== -1,
+      'and the card that was already on screen repaints at the stepped amount (got '
+        + (slot._innerHTML.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(', ') + ')');
+    t.assert(slot._innerHTML.indexOf('>700 g<') !== -1,
+      'weighing the stepped figure instead of the plan\u2019s 400 g');
+
+    // A torn-down card is not resurrected by a later write (same rule the
+    // hydration fan-out follows).
+    sb.sandbox.window.unmountGearPackWidget(slot);
+    sb.sandbox.window.gearPackChecklistProgress.syncPlanRows([{
+      name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400,
+      category: 'Cook & Hydration', sub: 'Hydration',
+    }]);
+    await Promise.resolve();
+    await Promise.resolve();
+    t.assert(slot._innerHTML === '', 'a list change never re-mounts an unmounted card');
+  });
+
   // ── Session isolation: one pack surface can be mounted in several places at
   // once (the Active Trip canvas card, the AT tool panel's checklist, the Edit
   // Pack modal's canvas), so every per-mount fact must hang off its own mount.
