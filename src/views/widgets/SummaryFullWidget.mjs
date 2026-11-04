@@ -179,7 +179,13 @@ function _sfwTripKm(rec, fallback) {
       // The itemized rows travel with the total (TripRecord reconciles a stale
       // total against them, and the score card prints them).
       deductions: (Array.isArray(entry.deductions) && entry.deductions.length) ? entry.deductions : undefined,
-      desc: firstVal(['desc', 'description', 'tripDesc']),
+      // NOT `tripDesc`: that field is the record's auto-composed
+      // "<activity> · <origin>" line, which the header already states as a
+      // chip + name (user report: the hero printed "Custom · Ciudad Real, ES"
+      // under a name that said the same thing). A real user description lives
+      // in desc/description and still renders.
+      desc: firstVal(['desc', 'description']),
+      customActivityName: firstVal(['customActivityName']),
       photoUrl: firstVal(['photoUrl', 'coverPhoto', 'photo']),
       tags: _tags.length ? _tags : undefined,
       weather: entry.weather || mp.weather || undefined,
@@ -563,16 +569,22 @@ function _sfwTripKm(rec, fallback) {
       '.sf-gear-cat-name { flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }' +
       '.sf-gear-cat-meta { flex:none;font-family:var(--font-mono,monospace);font-size:8.5px;font-weight:700;color:var(--text-tertiary,#64748b);white-space:nowrap; }' +
       '.sf-wt { font-family:var(--font-mono,monospace);font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);margin-right:6px;white-space:nowrap; }' +
+      // Gear categories are DISCLOSURES (user request): the band states count
+      // and load, the item rows are one tap away. Nineteen always-open rows
+      // each reprinted "✓ Used" and told the same category story over again.
+      '.sf-gear-cat-wrap { border-top:1px solid rgba(255,255,255,0.07);margin-top:9px;padding-top:7px; }' +
+      '.sf-gear-cat-wrap > summary { list-style:none;cursor:pointer;margin:0;padding:0;border-top:none;min-height:24px; }' +
+      '.sf-gear-cat-wrap > summary::-webkit-details-marker { display:none; }' +
+      '.sf-gear-cat-wrap > summary::after { content:"▾";font-size:8px;margin-left:4px;opacity:0.7; }' +
+      '.sf-gear-cat-wrap[open] > summary::after { content:"▴"; }' +
+      '.sf-gear-cat-wrap > summary:hover .sf-gear-cat-name { color:var(--text-secondary,#94a3b8); }' +
       // Tip
       '.sf-tip { margin-top:10px;padding:8px 12px;border-radius:10px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.22);font-size:10.5px;line-height:1.45;display:flex;gap:8px; }' +
       '.sf-tip-i { font-size:13px;flex-shrink:0;margin-top:1px; }' +
       '.sf-tip-t { color:var(--text-secondary,#94a3b8);flex:1;min-width:0; }' +
-      // Completed-trip recap (user request): the leading strip on a just-
-      // finished trip's Trip Stats card (🎉 name · distance · duration).
-      '.sf-recap { margin-bottom:10px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:11px;line-height:1.5;display:flex;gap:8px;align-items:flex-start;color:var(--text-secondary,#94a3b8); }' +
-      '.sf-recap-i { font-size:13px;flex-shrink:0;line-height:1.3; }' +
-      '.sf-recap-t { flex:1;min-width:0; }' +
-      '.sf-recap-t b { color:var(--text-primary,#f8fafc);font-weight:800; }' +
+      // A card footnote — secondary text under a card. The gear footnote used
+      // to carry these declarations as an inline style (AGENTS.md §5.1).
+      '.sf-note { font-size:10px;line-height:1.45;color:var(--text-tertiary,#64748b);margin-top:6px; }' +
       // Trip header card (user request): the summary panel is the trip's
       // single-pane overview — name, description, cover photo, tags,
       // destination, route/waypoints, weather, pitch, journal count.
@@ -768,7 +780,11 @@ function _sfwTripKm(rec, fallback) {
         durStr = duration + _t('widget.tripStats.daysUnit', ' days');
       }
     }
-    var camps = typeof duration === 'number' ? Math.max(0, duration - 1) + _t('widget.tripStats.nightsUnit', ' nights') : '--';
+    // Nights are derived from the PLANNED length, so a day trip has none and the
+    // row is omitted: "Camps 0 nights" on a two-hour loop reads like missing
+    // data (user report).
+    var nights = typeof duration === 'number' ? Math.max(0, Math.round(duration - 1)) : null;
+    var camps = nights !== null ? nights + _t('widget.tripStats.nightsUnit', ' nights') : '';
 
     // Real avg pace from waypoint check-ins (not estimated)
     var checkins = _getWaypointCheckins(draft);
@@ -814,23 +830,6 @@ function _sfwTripKm(rec, fallback) {
       if (totalDescent > 0) descent = '+' + Math.round(totalDescent) + ' m';
     }
 
-    // Completed-trip recap (user request): a finished trip must never read
-    // as a demo/empty state — the card leads with what just finished
-    // (🎉 name · distance · duration) when the data survived.
-    var recapHtml = '';
-    if (state === 'complete') {
-      var tripLabel = String(draft.tripName || draft.title || draft.name || draft.locationName || draft.origin || '').trim();
-      var recapBits = [];
-      if (typeof dist === 'number') recapBits.push(dist.toFixed(1) + _t('widget.tripStats.kmUnit', ' km'));
-      if (typeof duration === 'number') recapBits.push(durStr);
-      recapHtml = '<div class="sf-recap">'
-        + '<span class="sf-recap-i" aria-hidden="true">🎉</span>'
-        + '<span class="sf-recap-t"><b>' + _esc(tripLabel || _t('widget.tripStats.yourTrip', 'Your trip')) + '</b> ' + _t('widget.tripStats.isComplete', 'is complete')
-        + (recapBits.length ? ' — ' + _esc(recapBits.join(' · ')) : '')
-        + '.</span>'
-        + '</div>';
-    }
-
     // Real timeline (user request): started / finished / elapsed between the
     // actual deploy and completion stamps carried in the confirm state. The
     // rows only render when a deploy stamp exists; elapsed is the real
@@ -840,23 +839,28 @@ function _sfwTripKm(rec, fallback) {
     var finishedD = _parseStamp(cs.mission_completed_at);
     var timelineRows = '';
     if (startedD) {
-      var elapsedStr = '--';
+      var elapsedSec = 0;
       if (finishedD && finishedD.getTime() >= startedD.getTime()) {
-        elapsedStr = _fmtElapsed(Math.floor((finishedD.getTime() - startedD.getTime()) / 1000));
+        elapsedSec = Math.floor((finishedD.getTime() - startedD.getTime()) / 1000);
       } else {
-        elapsedStr = _fmtElapsed(Math.max(0, Math.floor((Date.now() - startedD.getTime()) / 1000)));
+        elapsedSec = Math.max(0, Math.floor((Date.now() - startedD.getTime()) / 1000));
       }
       timelineRows = '<div class="sf-row"><span class="k">🕐 ' + _t('widget.tripStats.started', 'Started') + '</span><span class="v">' + _esc(_fmtStamp(startedD)) + '</span></div>' +
         (finishedD ? '<div class="sf-row"><span class="k">🏁 ' + _t('widget.tripStats.finished', 'Finished') + '</span><span class="v">' + _esc(_fmtStamp(finishedD)) + '</span></div>' : '') +
-        '<div class="sf-row"><span class="k">⏳ ' + _t('widget.tripStats.elapsed', 'Elapsed') + '</span><span class="v">' + _esc(elapsedStr) + '</span></div>';
+        // A sub-minute elapsed is not a fact worth a row: "Elapsed 0m" beside a
+        // 2h planned duration reads as a contradiction (user report), and a trip
+        // that started and finished inside the same minute has nothing to add.
+        (elapsedSec >= 60 ? '<div class="sf-row"><span class="k">⏳ ' + _t('widget.tripStats.elapsed', 'Elapsed') + '</span><span class="v">' + _esc(_fmtElapsed(elapsedSec)) + '</span></div>' : '');
     }
 
     // Build rows only for available data
     var rows = [];
     if (typeof ascent === 'number') rows.push('<div class="sf-row"><span class="k">⛰️ ' + _t('widget.tripStats.totalAscent', 'Total ascent') + '</span><span class="v">' + _esc(ascStr) + '</span></div>');
     if (descent !== '--') rows.push('<div class="sf-row"><span class="k">⬇️ ' + _t('widget.tripStats.totalDescent', 'Total descent') + '</span><span class="v">' + _esc(descent) + '</span></div>');
-    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">⏱ ' + _t('widget.tripStats.duration', 'Duration') + '</span><span class="v">' + _esc(durStr) + '</span></div>');
-    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">🏕️ ' + _t('widget.tripStats.camps', 'Camps') + '</span><span class="v">' + _esc(camps) + '</span></div>');
+    // "Planned duration", because the timeline's Elapsed row is the ACTUAL
+    // one — the same word for both made the pair read as a contradiction.
+    if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">⏱ ' + _t('widget.tripStats.plannedDuration', 'Planned duration') + '</span><span class="v">' + _esc(durStr) + '</span></div>');
+    if (nights !== null && nights > 0) rows.push('<div class="sf-row"><span class="k">🏕️ ' + _t('widget.tripStats.camps', 'Camps') + '</span><span class="v">' + _esc(camps) + '</span></div>');
     if (pace !== '--') rows.push('<div class="sf-row"><span class="k">🔥 ' + _t('widget.tripStats.avgPace', 'Avg pace') + '</span><span class="v">' + _esc(pace) + '</span></div>');
     if (water !== '--') rows.push('<div class="sf-row"><span class="k">💧 ' + _t('widget.tripStats.waterConsumed', 'Water consumed') + '</span><span class="v">' + _esc(water) + '</span></div>');
 
@@ -870,8 +874,6 @@ function _sfwTripKm(rec, fallback) {
             (state === 'complete' ? _t('widget.tripStats.badgeCompleted', 'Completed') : state === 'active' ? _t('widget.tripStats.badgeInProgress', 'In Progress') : _t('widget.tripStats.badgePlanned', 'Planned')) +
           '</span>' +
         '</div>' +
-
-        recapHtml +
 
         (typeof dist === 'number' ?
         '<div class="sf-big">' +
@@ -1099,18 +1101,22 @@ function _sfwTripKm(rec, fallback) {
     // is NO cap: the summary is where the whole pack is reviewed.
     var cats = {};
     var catW = {};
+    // Worn weight PER CATEGORY: the band used to print the carried figure only,
+    // so a fully-worn category read "Clothing 6 · 0 g" beside six weighed rows
+    // (user report). The band now states the category's TOTAL load.
+    var catWorn = {};
     var catDead = {};
     for (var gi = 0; gi < gearList.length; gi++) {
       var g = gearList[gi];
       if (!g) continue;
       var cat = (g && g.category) || _t('widget.tripStats.uncategorized', 'Uncategorized');
-      if (!cats[cat]) { cats[cat] = []; catW[cat] = 0; catDead[cat] = 0; }
+      if (!cats[cat]) { cats[cat] = []; catW[cat] = 0; catWorn[cat] = 0; catDead[cat] = 0; }
       var gWt = _sfRowWeight(g);
       cats[cat].push(g);
       /* WEIGHT, SPLIT BY ROLE. A worn layer is ON the body, so it is not part of
          what the bag held — the same rule the pack, the Trip Details tab and the
          archived audit follow. Consumables DO count: food and water are carried. */
-      if (g && g._recWorn) wornWt += gWt; else catW[cat] += gWt;
+      if (g && g._recWorn) { wornWt += gWt; catWorn[cat] += gWt; } else catW[cat] += gWt;
       if (!(g && g._recWorn)) totalWt += gWt;
       var gName = g.name || g.item || '';
       if (isUnused(gName, g)) catDead[cat] += gWt;
@@ -1134,15 +1140,19 @@ function _sfwTripKm(rec, fallback) {
     for (var oi = 0; oi < orderedCats.length; oi++) {
       var catKey = orderedCats[oi];
       var catItems = cats[catKey] || [];
-      // The category header states its own count and load, and calls out the dead
-      // weight it carries — that is the question the card exists to answer.
-      gearRows += '<div class="sf-gear-cat">' +
+      // The category header states its own count and TOTAL load (carried +
+      // worn), and calls out the dead weight it carries — that is the question
+      // the card exists to answer. The rows are a disclosure: the band is the
+      // summary, the items are the detail behind one tap (user request — every
+      // row used to be open, each reprinting "✓ Used").
+      gearRows += '<details class="sf-gear-cat-wrap">' +
+        '<summary class="sf-gear-cat">' +
         '<span class="sf-gear-cat-ico" aria-hidden="true">' + _sfCatIcon(catKey) + '</span>' +
         '<span class="sf-gear-cat-name">' + _esc(catKey) + '</span>' +
         '<span class="sf-gear-cat-meta">' + catItems.length +
-          ' · ' + _esc(_sfWtLabel(catW[catKey])) +
+          ' · ' + _esc(_sfWtLabel(catW[catKey] + (catWorn[catKey] || 0))) +
           (catDead[catKey] > 0 ? ' · ⚖️ ' + _esc(_sfWtLabel(catDead[catKey])) : '') +
-        '</span></div>';
+        '</span></summary>';
       for (var ii = 0; ii < catItems.length; ii++) {
         var item = catItems[ii];
         if (!item) continue;
@@ -1150,17 +1160,23 @@ function _sfwTripKm(rec, fallback) {
         var isPacked = isPackedItem(item);
         var itemUnused = isPacked && isUnused(itemName, item);
         if (itemUnused) unusedItems.push(itemName);
-        var tagClass = 'sf-tag-amber';
-        var tagText = _t('widget.tripStats.notPacked', 'Not packed');
-        if (isPacked && !itemUnused) { tagClass = 'sf-tag-green'; tagText = '✓ ' + _t('widget.tripStats.used', 'Used'); }
-        else if (itemUnused) { tagClass = 'sf-tag-amber'; tagText = '✗ ' + _t('widget.tripStats.unused', 'Unused'); }
+        // Only the exceptions wear a tag. A "✓ Used" chip on every one of 19
+        // rows repeated one fact 19 times — the card's question is what went
+        // wrong, so an UNUSED or NOT-PACKED row is the one worth marking.
+        var tagHtml = '';
+        if (isPacked && itemUnused) {
+          tagHtml = '<span class="sf-tag sf-tag-amber">✗ ' + _esc(_t('widget.tripStats.unused', 'Unused')) + '</span>';
+        } else if (!isPacked) {
+          tagHtml = '<span class="sf-tag sf-tag-amber">' + _esc(_t('widget.tripStats.notPacked', 'Not packed')) + '</span>';
+        }
         gearRows += '<div class="sf-row">' +
           '<span class="k">' + _sfItemGlyph(itemName, catKey) + ' ' +
             _esc(String(itemName).substring(0, 22)) + '</span>' +
           '<span class="v"><span class="sf-wt">' + _esc(_sfWtLabel(_sfRowWeight(item))) + '</span>' +
-            '<span class="sf-tag ' + tagClass + '">' + tagText + '</span></span>' +
+            tagHtml + '</span>' +
           '</div>';
       }
+      gearRows += '</details>';
     }
 
     var wtStr = totalWt > 0 ? (totalWt >= 1000 ? (totalWt / 1000).toFixed(1) + ' kg' : totalWt + ' g') : '--';
@@ -1194,13 +1210,17 @@ function _sfwTripKm(rec, fallback) {
             '<span class="sf-badge">' + _t('widget.tripStats.itemsCount', '{n} items').replace('{n}', gearList.length) + '</span>' +
           '</div>' +
         '</div>' +
-        '<div class="sf-row"><span class="k">🎒 ' + _t('widget.tripStats.totalPackWeight', 'Total pack weight') + '</span><span class="v">' + wtStr + '</span></div>' +
+        // Carried / worn / total. "Total pack weight" used to print the CARRIED
+        // figure while the rows summed carried + worn, so the label and the
+        // rows disagreed (user report: 2.3 kg headline over ~3.5 kg of rows).
+        '<div class="sf-row"><span class="k">🎒 ' + _t('widget.tripStats.carriedWeight', 'Carried') + '</span><span class="v">' + wtStr + '</span></div>' +
         (wornWt > 0
-          ? '<div class="sf-row"><span class="k">👕 ' + _t('widget.tripStats.wornOnBody', 'Worn on body') + '</span><span class="v">' + (wornWt >= 1000 ? (wornWt / 1000).toFixed(2) + ' kg' : wornWt + ' g') + '</span></div>'
+          ? '<div class="sf-row"><span class="k">👕 ' + _t('widget.tripStats.wornOnBody', 'Worn on body') + '</span><span class="v">' + _esc(_sfWtLabel(wornWt)) + '</span></div>'
           : '') +
+        '<div class="sf-row"><span class="k">⚖️ ' + _t('widget.tripStats.totalPackWeight', 'Total pack weight') + '</span><span class="v">' + _esc(_sfWtLabel(totalWt + wornWt)) + '</span></div>' +
         '<div class="sf-row"><span class="k">⚖️ ' + _t('widget.tripStats.deadWeight', 'Dead weight') + '</span><span class="v">' + (deadWt > 0 ? (deadWt >= 1000 ? (deadWt / 1000).toFixed(2) + ' kg' : deadWt + ' g') : _t('widget.tripStats.none', 'None')) + '</span></div>' +
         gearRows +
-        '<div style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px;">' +
+        '<div class="sf-note">' +
           (fromRecord
             ? _t('widget.tripStats.gearRecordHint', 'Recorded when you finished this trip — this is the pack that trip carried.')
             : _t('widget.tripStats.deadWeightHint', 'Only packed items can be marked as dead weight.')) +
@@ -1339,8 +1359,17 @@ function _sfwTripKm(rec, fallback) {
     // showed the name and a lone 🌤️ — "a bit dull", and the emoji said nothing
     // at all. Every chip is guarded by data the draft actually holds, so
     // nothing is fabricated (same rule as the stats cards).
-    var act = String(draft.activity || draft.activityName || '').trim();
-    if (act) chips.push('<span class="sf-hero-chip">🥾 <b>' + _esc(act) + '</b></span>');
+    var actId = String(draft.activity || draft.activityName || '').trim();
+    // "custom" is an ID, not a name: prefer the saved definition's name, and
+    // capitalise whatever is left — a bare lowercase "custom" chip reads like an
+    // internal value leaking into the UI (user report).
+    var act = (actId === 'custom' && String(draft.customActivityName || '').trim())
+      ? String(draft.customActivityName).trim()
+      : actId;
+    if (act) {
+      act = act.charAt(0).toUpperCase() + act.slice(1);
+      chips.push('<span class="sf-hero-chip">🥾 <b>' + _esc(act) + '</b></span>');
+    }
     var when = String(draft.startDate || draft.date || '').trim();
     if (when) {
       var whenTxt = when;
@@ -1378,7 +1407,12 @@ function _sfwTripKm(rec, fallback) {
       chips.push('<span class="sf-hero-chip">' + pBits.join(' · ') + '</span>');
     }
     if (jdays.length) {
-      chips.push('<span class="sf-hero-chip">📓 <b>' + jdays.length + '</b> ' + _t('widget.summary.journalDays', 'journal days') + '</span>');
+      // One day is a day: "1 journal days" (user report) is the plural key
+      // printed unconditionally. Both locales carry both forms.
+      var jLabel = jdays.length === 1
+        ? _t('widget.summary.journalDay', 'journal day')
+        : _t('widget.summary.journalDays', 'journal days');
+      chips.push('<span class="sf-hero-chip">📓 <b>' + jdays.length + '</b> ' + _esc(jLabel) + '</span>');
     }
     var chipsHtml = chips.length ? '<div class="sf-hero-chips">' + chips.join('') + '</div>' : '';
 

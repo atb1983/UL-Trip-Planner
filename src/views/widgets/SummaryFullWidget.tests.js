@@ -246,8 +246,12 @@ async function runTests() {
       'completed trips fall back to the newest archived history entry');
     t.assert(/function _validScore/.test(mjsSrc),
       'a real persisted score (0-100) is the only score shown for a completed trip');
-    t.assert(/\.sf-recap /.test(mjsSrc),
-      'the finished-trip recap strip is styled (.sf-recap)');
+    t.assert(mjsSrc.indexOf('sf-recap') === -1,
+      'the recap strip is gone — the hero name + Completed badge already state it');
+    t.assert(/\.sf-gear-cat-wrap/.test(mjsSrc),
+      'gear categories are disclosures (the band, with the rows behind one tap)');
+    t.assert(/\.sf-note \{/.test(mjsSrc),
+      'the gear footnote is a class (.sf-note), not an inline style');
     // The pace read was aimed at a key NOTHING writes (`td_waypoint_checkins`;
     // the store is `td_wp_checkins`, owned by WaypointCheckins) and assumed a
     // bare array over route-scoped records — so pace was always '--'. It now
@@ -401,6 +405,21 @@ async function runTests() {
       '\u2026with the dead weight the record states, not "None"');
     t.assert(recHtml.indexOf('1.1 kg') !== -1 && recHtml.indexOf('180 g') !== -1,
       '\u2026and the worn layer counted on the body, not into the bag (450 + 630)');
+    // Carried / worn / total are now three DIFFERENT numbers with the labels to
+    // match: the headline used to say "Total pack weight" over the carried sum.
+    t.assert(/🎒 Carried/.test(recHtml) && /👕 Worn on body/.test(recHtml)
+      && /⚖️ Total pack weight<\/span><span class="v">1.26 kg/.test(recHtml),
+      'the totals split into carried, worn and their sum (450 + 630 / 180 / 1.26 kg)');
+    // A category band states its TOTAL load: worn layers used to be excluded
+    // from it, so a fully-worn category printed "0 g" beside weighed rows.
+    t.assert(/Clothing<\/span><span class="sf-gear-cat-meta">2 · 810 g/.test(recHtml),
+      'the Clothing band states 810 g (180 worn + 630 carried), not 0 g');
+    // One tag per EXCEPTION. 19 rows each wearing "✓ Used" reprinted the card's
+    // own totals; the used rows now carry no tag at all.
+    t.assert(recHtml.indexOf('✓ Used') === -1,
+      'no per-row "✓ Used" wall — only unused / not-packed rows are tagged');
+    t.assert(/✗ Unused/.test(recHtml),
+      'the one unused row still says so');
     t.assert(/Recorded when you finished this trip/.test(recHtml),
       '\u2026saying the rows are the finish record');
     t.assert(recHtml.indexOf('sf-tag-unused-closet') === -1,
@@ -419,6 +438,83 @@ async function runTests() {
       'membership goes through the normalized lookups — a raw checklist[name] read reports a packed item as unpacked');
     t.assert(/_getGearItems, gearRowWeight/.test(src),
       'rows are resolved to real items and weighted by the SHARED estimator, so this card cannot state a different weight');
+  });
+
+  // ── De-duplication pass (user review of the Summary panel): the same facts
+  //    were printed two or three times — the trip name (hero + recap), distance
+  //    and duration (recap + big number + row), "complete" (badge + sentence),
+  //    the activity (chip + desc) — and the stats card stated non-facts like
+  //    "Camps 0 nights" on a day trip and "Elapsed 0m" beside a 2h duration.
+  await tester.group('One statement per fact: no recap, no zero rows, plural-safe chips', (t) => {
+    const complete = Date.now();
+    const deployed = complete - 90 * 60000;
+    const archived = {
+      title: 'Ciudad Real Loop',
+      origin: 'Ciudad Real, ES',
+      // 0.084 days ≈ 2h: a DAY trip, so there is no camp night to state.
+      activity: 'custom',
+      customActivityName: 'Trail Running',
+      durationDays: 0.084,
+      distance: 10,
+      days: { D1: { title: 'Day 1' } },
+      missionParams: {
+        title: 'Ciudad Real Loop', origin: 'Ciudad Real, ES', activity: 'custom',
+        customActivityName: 'Trail Running', durationDays: 0.084, distance: 10,
+      },
+      startTs: deployed,
+      endTs: complete,
+      completedAt: complete,
+    };
+    const ctx = buildSandbox({
+      state: 'complete',
+      archivedTrip: archived,
+      confirmState: { mission_deployed_at: String(deployed), mission_completed_at: String(complete) },
+    });
+    const slot = buildMockSlot();
+    ctx.window.mountSummaryFull(slot, {});
+    const html = slot._innerHTML;
+
+    const nameHits = html.split('Ciudad Real Loop').length - 1;
+    t.assert(nameHits === 1,
+      'the trip name is stated once (the hero), not again in a recap (got ' + nameHits + ')');
+    t.assert(html.indexOf('sf-recap') === -1,
+      'no recap strip repeats the hero name + the big distance + the duration row');
+    t.assert(html.indexOf('badge-green">Completed') !== -1,
+      'the Completed badge still states the outcome');
+    t.assert(html.indexOf('Camps') === -1,
+      'a day trip states no "Camps 0 nights" row');
+    t.assert(html.indexOf('Planned duration') !== -1,
+      'the planned length is named as such (the timeline owns "Elapsed")');
+
+    // The activity chip names the saved custom activity, capitalised — an id
+    // never leaks into the UI, and the chip is not lowercase "custom".
+    t.assert(html.indexOf('>Trail Running<') !== -1 && html.indexOf('>custom<') === -1,
+      'the activity chip states the saved name, capitalised (not the raw id)');
+
+    // One journal day is singular.
+    t.assert(/<b>1<\/b> journal day</.test(html) && html.indexOf('journal days') === -1,
+      'a single journal day reads "1 journal day", not "1 journal days"');
+    t.assert(html.indexOf('Custom · Ciudad Real') === -1,
+      'the auto-composed record description no longer repeats the activity + origin');
+
+    // A trip that started and finished inside the same minute states both
+    // stamps but no "Elapsed 0m" — that contradicted its own duration row.
+    const complete2 = Date.now();
+    const ctx2 = buildSandbox({
+      draft: DRAFT,
+      state: 'complete',
+      confirmState: {
+        mission_deployed_at: String(complete2 - 20000),
+        mission_completed_at: String(complete2),
+      },
+    });
+    const slot2 = buildMockSlot();
+    ctx2.window.mountSummaryFull(slot2, { draft: DRAFT });
+    const html2 = slot2._innerHTML;
+    t.assert(html2.indexOf('🕐 Started') !== -1 && html2.indexOf('🏁 Finished') !== -1,
+      'the timeline still states the stamps for a sub-minute trip');
+    t.assert(html2.indexOf('⏳ Elapsed') === -1,
+      'a sub-minute trip prints no "Elapsed 0m" row beside its duration');
   });
 
   await tester.group('Timeline parses legacy en-GB locale stamps day-first (server-restart bug)', (t) => {
@@ -631,8 +727,9 @@ async function runTests() {
     t.assert(html.indexOf('Load trip data to see stats.') === -1
       && html.indexOf('Load trip data to see your score.') === -1,
       'no demo/empty "Load trip data" copy on a completed trip');
-    t.assert(html.indexOf('Sierra Loop') !== -1 && html.indexOf('is complete') !== -1,
-      'Trip Stats leads with the finished trip recap ("Sierra Loop is complete")');
+    t.assert(html.indexOf('Sierra Loop') !== -1, 'the archived trip name renders in the hero');
+    t.assert(html.indexOf('is complete') === -1 && html.indexOf('sf-recap') === -1,
+      'no recap sentence repeats the name + distance the cards already state');
     t.assert(html.indexOf('>42.0</div>') !== -1 && html.indexOf('3 days') !== -1,
       'real distance + duration from the archived trip render');
     t.assert(html.indexOf('🏁 Finished') !== -1 && html.indexOf('⏳ Elapsed') !== -1,
@@ -682,8 +779,8 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('Load trip data to see stats.') === -1,
       'no "Load trip data" placeholder when the trip is over');
-    t.assert(html.indexOf('is complete') !== -1 && html.indexOf('🏁 Finished') !== -1,
-      'completed card + real finish timeline still render');
+    t.assert(html.indexOf('badge-green">Completed') !== -1 && html.indexOf('🏁 Finished') !== -1,
+      'completed badge + real finish timeline still render');
     t.assert(html.indexOf('Trip Score') === -1 && html.indexOf('sf-ring') === -1,
       'no heuristic Trip Score ring without a real archived score');
   });
@@ -1008,7 +1105,9 @@ async function runTests() {
     const sSeam = buildMockSlot();
     seam.window.mountSummaryFull(sSeam, {});
     const hSeam = sSeam._innerHTML;
-    t.assert(/Total pack weight<\/span><span class="v">2.5 kg/.test(hSeam),
+    // 2500 g through `_sfWtLabel` — the same two-step every weight in this card
+    // (and the pack) prints, so an override reads exactly as the pack states it.
+    t.assert(/Total pack weight<\/span><span class="v">2\.50 kg/.test(hSeam),
       'the pack total honours a typed weight override (the seam), not the raw closet weight');
   });
 
