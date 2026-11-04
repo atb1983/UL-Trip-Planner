@@ -46,6 +46,8 @@ import {
   gearRowWeight as _gpGearRowWeight,
   _getUsedState as _gpGetUsedState,
   _mergeGhostRows as _gpMergeGhostRows,
+  _planBaseKeyOf as _gpPlanBaseKey,
+  gearPackPlanRowNames as _gpPlanRowNames,
   _catOfItem as _gpCatOfItem,
   _catKey as _gpCatKey,
   _catLabel as _gpCatLabel,
@@ -4871,7 +4873,42 @@ function _jfExportTripPackPdf(state, trip) {
             copy.isPacked = packState[ckey] === true;
             onList.push(copy);
           }
-          if (onList.length) gear = onList;
+          // ONE ROW PER PLAN BASE ON THE PRINTED PAGE TOO (user report: the PDF
+          // listed "Water Carry 1.0L" AND "Water Carry 0.7L" while the meal
+          // planner stated one amount). A step appends a new spelling while an
+          // older checklist entry survives, and iterating the map printed every
+          // amount. The plan's authorship list is appended in write order, so
+          // the LAST-authored spelling is the current amount — the same rule the
+          // pack's own row resolution uses (`_derivedCarriedRow`), so the page
+          // cannot state a different water row than the checklist.
+          if (onList.length) {
+            var _planOrder = [];
+            try { _planOrder = _gpPlanRowNames() || []; } catch (_) { _planOrder = []; }
+            var _newestOf = {};
+            for (var _poi = 0; _poi < _planOrder.length; _poi++) {
+              var _pn = _gpNormGearName(_planOrder[_poi]);
+              if (_pn) _newestOf[_pn] = _poi;
+            }
+            var _baseWinner = {};
+            var _collapsed = [];
+            var _scoreOf = function (row) {
+              var nm = _gpNormGearName(row && (row.name || row.item));
+              var at = (nm !== '' && Object.prototype.hasOwnProperty.call(_newestOf, nm)) ? _newestOf[nm] : -1;
+              return at * 2 + ((row && row.isPacked === true) ? 1 : 0);
+            };
+            for (var _oli = 0; _oli < onList.length; _oli++) {
+              var _orow = onList[_oli];
+              var _obase = _gpPlanBaseKey(String((_orow && (_orow.name || _orow.item)) || ''));
+              if (!_obase) { _collapsed.push(_orow); continue; }
+              var _at = -1;
+              for (var _ci = 0; _ci < _collapsed.length; _ci++) {
+                if (_gpPlanBaseKey(String((_collapsed[_ci] && (_collapsed[_ci].name || _collapsed[_ci].item)) || '')) === _obase) { _at = _ci; break; }
+              }
+              if (_at === -1) { _collapsed.push(_orow); continue; }
+              if (_scoreOf(_orow) >= _scoreOf(_collapsed[_at])) _collapsed[_at] = _orow;
+            }
+            gear = _collapsed;
+          }
         } catch (_) { /* no pack store → the result list below */ }
         if (!gear && mission && Array.isArray(mission.totalList) && mission.totalList.length) {
           gear = mission.totalList;

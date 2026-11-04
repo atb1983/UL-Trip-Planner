@@ -16227,6 +16227,31 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
   // row is the durable record a step writes; the derived row is the engine's
   // re-computation from a scenario a step never updates, so it must not be
   // drawn beside the stored twin.
+  // THE REPORTED DATA, verbatim: the checklist carries BOTH water spellings (a
+  // step wrote 1.0L beside an older 0.7L), the meal planner states 1.0 L, and
+  // the pack drew the OLDER one while the PDF printed both. One row, newest
+  // amount.
+  await tester.group('two stored water spellings draw the newest amount only', (t) => {
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000 },
+        { name: 'Water Carry 0.7L', category: 'Cook & Hydration', weight: 700 },
+      ],
+      storage: {
+        td_gear_checklist: JSON.stringify({ 'Water Carry 0.7L': false, 'Water Carry 1.0L': false }),
+        td_gear_plan_rows: JSON.stringify(['watercarry07l', 'watercarry10l']),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const hits = (slot._innerHTML.match(/data-gp-item="Water Carry[^"]*"/g) || []);
+    t.assert(hits.length === 1,
+      'exactly one Water Carry row is drawn (got ' + JSON.stringify(hits) + ')');
+    t.assert(hits[0] && hits[0].indexOf('1.0L') !== -1,
+      'and it states the newest plan amount (got ' + JSON.stringify(hits) + ')');
+  });
+
   await tester.group('a stored plan row replaces its derived twin (one Water Carry)', (t) => {
     const sb = buildSandbox({ gear: [
       { name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000 },

@@ -625,6 +625,20 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         }
       }
       if (!picks.length) return null;
+      // THE NEWEST STATEMENT WINS (user report with a DOM: the checklist held
+      // both spellings, the meal planner said Water Carry 1.0 L and the pack
+      // drew 0.7L). Plan authorship is appended in write order, so the LAST
+      // plan-authored spelling that matches a pick is the current amount;
+      // `picks[0]` was simply the oldest key in the map.
+      var planOrder = [];
+      try { planOrder = gearPackPlanRowNames() || []; } catch (_) { planOrder = []; }
+      for (var po = planOrder.length - 1; po >= 0; po--) {
+        var poKey = _normGearName(planOrder[po]);
+        if (!poKey) continue;
+        for (var pj = 0; pj < picks.length; pj++) {
+          if (_normGearName(picks[pj].name) === poKey) return picks[pj];
+        }
+      }
       // A PACKED entry wins when the list holds two spellings: a rename that has
       // not reached this surface yet leaves the old one behind, and the row the
       // user ticked is the one on screen.
@@ -633,7 +647,8 @@ import { openGearLoadMap, injectGearLoadMapStyles } from '/js/widgets/GearLoadMa
         var pk = _checklistKeyFor(packedSet, picks[i].name);
         if (pk && packedSet[pk] === true) return picks[i];
       }
-      return picks[0];
+      // A step appends, so the LAST pick is the more recent spelling.
+      return picks[picks.length - 1];
     } catch (_) { return null; }
   }
 

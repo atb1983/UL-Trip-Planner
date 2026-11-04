@@ -65,6 +65,15 @@ const IMPORT_STUBS = {
   _gpGetPackedState: function () { return {}; },
   _gpGetGearItems: function () { return []; },
   _gpPackedKeySet: function () { return {}; },
+  // The plan-row vocabulary the gear page collapses by (same regex as
+  // GearPackCore's `_planBaseKeyOf`).
+  _gpPlanBaseKey: function (name) {
+    const raw = String(name || '');
+    const stripped = raw.replace(/(?:\sx\d+|\s\d+(?:\.\d+)?(?:L|kg))$/, '');
+    if (stripped === raw) return '';
+    return stripped.toLowerCase().replace(/[^a-z0-9]/g, '');
+  },
+  _gpPlanRowNames: function () { return []; },
   // The REAL normalizer's shape — lowercase, non-alphanumerics dropped. A stub
   // that only lowercases answers `puffy jacket 🧥` and `Puffy Jacket` with two
   // different keys, so a card that compares names would pass here and miss the
@@ -339,6 +348,41 @@ async function runTests() {
       'the composed export carries the hydration panel\'s payload for its food & water page');
     t.assert(/var gear = \(mission && Array\.isArray\(mission\.totalList\) && mission\.totalList\.length\) \? mission\.totalList : null;/.test(mjsSrc) === false,
       'the result list is no longer the export\'s primary gear source');
+  });
+
+  // THE PRINTED PAGE, DRIVEN (user report: the PDF listed Water Carry 1.0L AND
+  // 0.7L while the meal planner stated one amount). A step appends a new
+  // spelling while an older checklist entry survives, so the page iterates two
+  // keys for one plan row. The plan's authorship order says which is current.
+  await tester.group('composed export: one row per plan base, the newest amount', (t) => {
+    const captured = { pack: null };
+    const sb = buildSandbox({ localStorage: { plugin_journal: 'true' } });
+    const seams = Object.assign({}, IMPORT_STUBS, {
+      _gpPlanRowNames: function () { return ['watercarry07l', 'watercarry10l']; },
+      _gpGetPackedState: function () {
+        return { 'Water Carry 0.7L': false, 'Water Carry 1.0L': false };
+      },
+      _gpGetGearItems: function () {
+        return [
+          { name: 'Water Carry 0.7L', category: 'Cook & Hydration', weight: 700 },
+          { name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000 },
+        ];
+      },
+    });
+    Object.assign(sb, seams);
+    Object.assign(sb.window, seams);
+    sb.window.PrintExport = {
+      openTripPackPdf: function (mission, pack) { captured.pack = pack; return true; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    t.assert(typeof sb.window._jfExportTripPackPdf === 'function', 'the composed export is exposed');
+    sb.window._jfExportTripPackPdf({ days: { D0: { notes: 'Rain' } } }, { id: 't1', origin: 'Sierra' });
+    const gear = captured.pack && captured.pack.gear;
+    t.assert(Array.isArray(gear),
+      'the page hands PrintExport a gear list (got ' + JSON.stringify(captured.pack && captured.pack.gear) + ')');
+    t.assert(gear.length === 1, 'one gear row per plan base (got ' + JSON.stringify(gear) + ')');
+    t.assert(gear[0] && gear[0].name === 'Water Carry 1.0L',
+      'and it states the newest plan amount (got ' + JSON.stringify(gear) + ')');
   });
 
   await tester.group('Gear Packed tab: the live checklist and the dead weight', (t) => {
