@@ -21929,6 +21929,10 @@ tester.group('the milestones review leads with a medal + progress meter and list
     'the meter is styled for both engines');
   tester.assert(/\.at-badge-review-tile \{/.test(srcCss) && /\.at-badge-review-medal \{/.test(srcCss),
     'the hero and tiles are styled');
+  tester.assert(/\.at-dw-audit-actions \{[^}]*justify-content: center;/.test(srcCss),
+    'the action row is centred (user request)');
+  tester.assert(/\.at-dw-audit-actions \.at-record-btn\.is-primary \{[^}]*color: #fff;/.test(srcCss),
+    'the primary action label is white');
   const dictSrc = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');
   ['wrapHub.badges.progressAria', 'wrapHub.badges.reviewEmptyTitle', 'wrapHub.badges.reviewNoWindowTitle'].forEach(function (key) {
     const hits = (dictSrc.match(new RegExp("'" + key.replace(/\./g, '\\.') + "':", 'g')) || []).length;
