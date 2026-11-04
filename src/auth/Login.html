@@ -1770,6 +1770,10 @@
       // fresh signup never inherits the prior account expanded widgets.
       // Mirrors USER_OWNED_KEYS in js/trip-dialed-storage.mjs.
       'td_widget_state', 'td_dw_section_collapse', 'td_at_ov_section_collapse', 'td_at_side_gear_collapse',
+      // The Active Trip right sidebar's collapse choice (LOCAL-ONLY, beside the
+      // keys above): the collapsed default is a NEW-READER state, so a leftover
+      // preference must not cross an account boundary either.
+      'td_at_side_collapsed',
       // widget catalogue view / sort / group / collapse (LOCAL-ONLY gallery
       // prefs) + dashboard widget visibility/order (server-synced per user,
       // but the local copy must be wiped at account boundaries so a fresh

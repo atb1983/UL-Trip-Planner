@@ -6286,8 +6286,12 @@ function atWireJournalSidebar() {
 // continue the trip".
 // ── Sidebar collapse (user request) ────────────────────────────────
 // The right sidebar (Briefing / Active Trip / Journal / Gear) can be
-// collapsed to a 1-column layout. State is persisted in localStorage
-// so the user's preference survives reloads. Default: expanded.
+// collapsed to a 1-column layout. State is persisted in localStorage so the
+// user's own collapse/expand survives reloads. A reader who has never chosen
+// starts COLLAPSED (user request): the canvas opens on its widgets and the
+// Briefing is one press away on the expand tab. Only a manual press writes the
+// key, so "not stored" keeps meaning "has not chosen yet" — which is what makes
+// the collapsed default reach a new reader instead of an empty preference.
 var AT_SIDE_COLLAPSE_KEY = 'td_at_side_collapsed';
 
 // Name the collapsed sidebar's expand tab after the panel the reader will land
@@ -6334,21 +6338,24 @@ function atWireSideCollapse(canvas) {
     }
   };
 
-  // Hydrate from localStorage (default: expanded = false)
+  // Hydrate from the user's own choice. `null` = no choice yet → collapsed (the
+  // new-reader default); a stored 'true'/'false' always wins. Read through
+  // `window.localStorage` like the rest of this file: the bare global only
+  // exists in a classic-script browser, not in the test sandbox.
   var stored = null;
-  try { stored = localStorage.getItem(AT_SIDE_COLLAPSE_KEY); } catch (_) {}
-  var isCollapsed = stored === 'true';
+  try { stored = window.localStorage.getItem(AT_SIDE_COLLAPSE_KEY); } catch (_) {}
+  var isCollapsed = stored === null ? true : stored === 'true';
   applyState(isCollapsed);
 
   collapseBtn.addEventListener('click', function () {
     var nowCollapsed = !grid.classList.contains('side-collapsed');
     applyState(nowCollapsed);
-    try { localStorage.setItem(AT_SIDE_COLLAPSE_KEY, nowCollapsed ? 'true' : 'false'); } catch (_) {}
+    try { window.localStorage.setItem(AT_SIDE_COLLAPSE_KEY, nowCollapsed ? 'true' : 'false'); } catch (_) {}
   });
 
   expandTab.addEventListener('click', function () {
     applyState(false);
-    try { localStorage.setItem(AT_SIDE_COLLAPSE_KEY, 'false'); } catch (_) {}
+    try { window.localStorage.setItem(AT_SIDE_COLLAPSE_KEY, 'false'); } catch (_) {}
   });
 }
 
