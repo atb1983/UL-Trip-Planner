@@ -84,6 +84,15 @@ var AT_ACTIVE_TRIP_KEYS = [
   AT_JOURNAL_NOTES_KEY,       // quick-add notes (split from the structured
                               // journal key — see AT_JOURNAL_NOTES_KEY docs)
   'td_active_trip_dead_weight_audit',
+  // The wrap hub's two ✓ flags are decisions about ONE trip's review. They
+  // were cleared by the fresh-trip gear reset only, so a finish/discard that
+  // left through another door (the dashboard's teardown, which iterates THIS
+  // list) carried them into the next trip — whose wrap hub then opened on
+  // "✓ Reviewed" over gear and a consumption log nobody had read. The HNP flag
+  // had already been reported once for exactly that reason; naming both here
+  // makes every teardown door clear them together.
+  'td_active_trip_dead_weight_reviewed',
+  'td_active_trip_hnp_reviewed',
   'td_trip_review_snapshot',  // the finished trip's review record (gear rows +
                               // HNP plan/consumption) — see
                               // atBuildTripReviewSnapshot. Written AFTER this
@@ -16912,6 +16921,16 @@ function atClearActiveTripState(keepConfirmState) {
     if (keepConfirmState) {
       var i = keys.indexOf(AT_CONFIRM_STATE_KEY);
       if (i !== -1) keys.splice(i, 1);
+      // FINISH is the one teardown that keeps the trip on screen (the complete
+      // wrap hub), and that card reads its own ✓ flags — clearing them here
+      // would un-tick a review the user had just marked. Every other door, and
+      // the next trip's fresh baseline, drops them (they are in the list above
+      // so the dashboard's teardown, which iterates it, drops them too).
+      var keepOnFinish = ['td_active_trip_dead_weight_reviewed', 'td_active_trip_hnp_reviewed'];
+      for (var kr = 0; kr < keepOnFinish.length; kr++) {
+        var ri = keys.indexOf(keepOnFinish[kr]);
+        if (ri !== -1) keys.splice(ri, 1);
+      }
     } else {
       tdTripConfirmState = null;
       (globalThis.TripLifecycle || window.TripLifecycle).clear();

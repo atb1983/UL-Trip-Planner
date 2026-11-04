@@ -10067,6 +10067,13 @@ tester.group('Group 24-G — gear step counts the canonical pack list + camp tic
   tester.assert(Array.isArray(sandboxWindow.AT_ACTIVE_TRIP_KEYS)
     && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf('td_hnp_consumption_state') !== -1,
     'td_hnp_consumption_state is part of AT_ACTIVE_TRIP_KEYS');
+  // The wrap hub's two ✓ flags are per-TRIP decisions. The HNP one was already
+  // left behind by a teardown that did not name it, so both are pinned in the
+  // canonical list every teardown door iterates.
+  tester.assert(Array.isArray(sandboxWindow.AT_ACTIVE_TRIP_KEYS)
+    && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf('td_active_trip_dead_weight_reviewed') !== -1
+    && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf('td_active_trip_hnp_reviewed') !== -1,
+    'both wrap-hub review flags are part of AT_ACTIVE_TRIP_KEYS');
   sandboxWindow.localStorage.setItem('td_hnp_consumption_state',
     JSON.stringify({ '2026-06-15': { 'Overnight Oats': true } }));
   sandboxWindow.atClearActiveTripState();
