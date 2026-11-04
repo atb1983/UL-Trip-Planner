@@ -15783,6 +15783,61 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(slot._innerHTML === '', 'a list change never re-mounts an unmounted card');
   });
 
+  await tester.group('a starter row publishes the engine weight estimate', (t) => {
+    // User report: "we are missing the estimated weight for those" — every
+    // Clothing row on the advice card read "—" under a caption that said
+    // "weights unknown", while the pack itself weighs the same recommendations.
+    // The source rows are layer REQUIREMENTS the engine SYNTHESIZES from the
+    // trip band (Softshell, Merino Base Layer, …), so they arrive with no
+    // weight; the publish passed that absence through instead of asking the
+    // engine, which is the one owner of every estimate (`GearKit.estimatedWeight`
+    // via the pack's `_typicalWeight`).
+    const sb = buildSandbox({
+      storage: {
+        'td_weather_current': JSON.stringify({ temp: 4, feels_like: 2, weather: [{ main: 'Clear' }], wind: { speed: 3 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 4, max: 9 } }], hourly: [] }),
+        'td_gear_checklist': '{}',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const entry = (sb.sandbox._gpLiveMounts() || []).filter((e) => e.slot === slot)[0];
+    const starters = (entry && entry.starterItems) || [];
+    t.assert(starters.length > 0,
+      'precondition: the trip publishes starter rows (got ' + starters.length + ')');
+    const clothing = starters.filter((r) => /clothing/i.test(String(r.cat || '')));
+    t.assert(clothing.length > 0,
+      'precondition: some of them are Clothing rows (got '
+        + starters.map((r) => r.cat).join(',') + ')');
+
+    // Every row states grams — no dashes in the gutter, so no "weights unknown"
+    // caption either.
+    const unweighed = clothing.filter((r) => !(Number(r.wt) > 0));
+    t.assert(unweighed.length === 0,
+      'every Clothing starter row carries a weight (got '
+        + JSON.stringify(clothing.map((r) => [r.name, r.wt])) + ')');
+
+    // …and at least one of those numbers IS the engine's: a row that states no
+    // weight of its own (the synthesized requirement rows — exactly the ones the
+    // report was about) publishes `estimatedWeight` for its name + layer. A row
+    // whose SOURCE states grams keeps them (`_starterWt` reads the row first),
+    // which is why this is stated as "some row" rather than "every row": an
+    // owned 320 g Rain Shell must not be re-weighed as the layer's typical.
+    const gk = sb.sandbox.window.GearKit;
+    const estOf = (r) => Number(gk.estimatedWeight(r.name, (r._layer && r._layer.cls) || '')) || 0;
+    const fromEngine = clothing.filter((r) => estOf(r) > 0 && Number(r.wt) === estOf(r));
+    t.assert(fromEngine.length > 0,
+      'the synthesized rows publish the engine estimate (got '
+        + JSON.stringify(clothing.map((r) => [r.name, r.wt, estOf(r)])) + ')');
+
+    const card = sb.sandbox.buildGearPackAdviceHtml(sb.sandbox.gearPackAdviceModel({ starters: starters }));
+    t.assert(card.indexOf('weights unknown') === -1,
+      'the rendered card states a weight total instead of "weights unknown"');
+    t.assert(!/gpa-item-wt gpa-item-wt--none">—</.test(card),
+      'and no row falls back to the em dash');
+  });
+
   // ── Session isolation: one pack surface can be mounted in several places at
   // once (the Active Trip canvas card, the AT tool panel's checklist, the Edit
   // Pack modal's canvas), so every per-mount fact must hang off its own mount.
