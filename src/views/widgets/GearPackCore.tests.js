@@ -448,6 +448,45 @@ async function runTests() {
     t.assert(after.filter((n) => /^Water Carry /.test(String(n))).length === 1,
       'one step leaves exactly one Water Carry row in the plan list (got ' + JSON.stringify(after) + ')');
 
+    // TWO STEPS, the user's own sequence: 0.4 -> 0.7 -> 1.0 leaves one row.
+    const twoSteps = buildCore({
+      storage: {},
+      lastApiResult: { totalList: [{ name: 'Water Carry 0.4L', category: 'Cook & Hydration', weight: 400 }] },
+    });
+    twoSteps.api.gearPackChecklistMutation('add', {
+      name: 'Water Carry 0.7L', category: 'Cook & Hydration', sub: 'Hydration', weight: 700, src: 'plan', ghost: true,
+    });
+    const step2 = twoSteps.api.gearPackChecklistMutation('add', {
+      name: 'Water Carry 1.0L', category: 'Cook & Hydration', sub: 'Hydration', weight: 1000, src: 'plan', ghost: true,
+    });
+    t.assert((step2.planItems || []).length === 1
+      && (step2.planItems[0] || {}).name === 'Water Carry 1.0L',
+      'two steps leave ONE plan row at the newest amount (got '
+        + JSON.stringify((step2.planItems || []).map((r) => r.name)) + ')');
+
+    // …and the SAME holds for every plan-derived base, not just water: kilos
+    // (Food Rations / Pet Food) and the tabs row (whose amount of one carries no
+    // suffix at all, so a step DOWN must still replace the x2 spelling).
+    const otherBases = buildCore({
+      storage: {},
+      lastApiResult: { totalList: [
+        { name: 'Food Rations 0.40kg', category: 'Cook & Hydration', weight: 400 },
+        { name: 'Pet Water 0.6L', category: 'Cook & Hydration', weight: 600 },
+        { name: 'Electrolyte Tabs x2', category: 'Cook & Hydration', weight: 10 },
+      ] },
+    });
+    otherBases.api.gearPackChecklistMutation('add', { name: 'Food Rations 0.20kg', category: 'Cook & Hydration', weight: 200, src: 'plan', ghost: true });
+    otherBases.api.gearPackChecklistMutation('add', { name: 'Pet Water 0.3L', category: 'Cook & Hydration', weight: 300, src: 'plan', ghost: true });
+    const tabs = otherBases.api.gearPackChecklistMutation('add', { name: 'Electrolyte Tabs', category: 'Cook & Hydration', weight: 5, src: 'plan', ghost: true });
+    const otherNames = (tabs.planItems || []).map((r) => r.name);
+    t.assert(otherNames.filter((n) => /^Food Rations /.test(String(n))).length === 1,
+      'Food Rations keeps one spelling (got ' + JSON.stringify(otherNames) + ')');
+    t.assert(otherNames.filter((n) => /^Pet Water /.test(String(n))).length === 1,
+      'Pet Water keeps one spelling (got ' + JSON.stringify(otherNames) + ')');
+    t.assert(otherNames.filter((n) => /^Electrolyte Tabs/.test(String(n))).length === 1
+      && otherNames.indexOf('Electrolyte Tabs') !== -1,
+      'a step DOWN to one tab replaces the x2 row (got ' + JSON.stringify(otherNames) + ')');
+
     // A user's own item that merely starts with the base is not a plan spelling.
     const own = buildCore({
       storage: {},

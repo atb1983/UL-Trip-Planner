@@ -16158,6 +16158,21 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and it weighs the amount its name states, not the one it was created at (got '
         + JSON.stringify(gAfter['Water Carry 1.0L']) + ')');
 
+    // The BARE spelling is a plan amount too: one tab carries no " x1" suffix,
+    // so stepping DOWN from two tabs left "Electrolyte Tabs" beside
+    // "Electrolyte Tabs x2". The plan's newest statement is the bare one.
+    const bareTabs = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Electrolyte Tabs x2': true, 'Electrolyte Tabs': true }),
+        'td_gear_plan_rows': JSON.stringify(['electrolyte tabs x2', 'electrolyte tabs']),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), bareTabs.sandbox);
+    bareTabs.sandbox._pruneStalePlanSpellings();
+    const tabsAfter = JSON.parse(bareTabs.storage.td_gear_checklist || '{}');
+    t.assert(tabsAfter['Electrolyte Tabs x2'] === undefined && tabsAfter['Electrolyte Tabs'] === true,
+      'a step down to one tab keeps the bare spelling only (got ' + JSON.stringify(tabsAfter) + ')');
+
     // A user's own item that merely starts with the base is not a plan row.
     const own = buildSandbox({
       storage: {

@@ -4648,7 +4648,13 @@ function _gpRunPackAll(names, opts) {
         if (!k) return null;
         for (var bi = 0; bi < bases.length; bi++) {
           var b = String(bases[bi] || '');
-          if (!b || k.indexOf(b) !== 0) continue;
+          if (!b) continue;
+          // A BASE WHOSE AMOUNT IS ONE HAS NO SUFFIX: the plan writes
+          // "Electrolyte Tabs" at a single tab and only states " x2" above one,
+          // so stepping DOWN from two tabs left the bare spelling beside the
+          // suffixed one. Both are the same plan row.
+          if (_normGearName(k) === _normGearName(b)) return b;
+          if (k.indexOf(b) !== 0) continue;
           var rest = k.slice(b.length);
           if (/^ x\d+$/.test(rest) || /^ \d+(?:\.\d+)?(?:L|kg)$/.test(rest)) return b;
         }
