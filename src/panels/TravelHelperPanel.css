@@ -745,12 +745,15 @@
   outline-offset: 2px;
 }
 .tvh-condensed-triage-ico { font-size: 15px; line-height: 1; }
-/* The canonical Open Full button keeps its own background and height. The
-   shared condensed rule insets it by 20px on each side for sheets that pad
-   their content that way; this panel already pads `.tvh-wrap`, so those margins
-   pushed the button past the container. Align it with the triage and SOS
-   buttons instead — full width, no side margins, same box model. */
-.tvh-condensed-actions .panel-open-full-btn {
+/* The canonical Open Full button keeps its own background and height. It is the
+   LAST child of the condensed pane (under the footer), so it is scoped to the
+   pane root rather than to the action stack. The shared condensed rule insets
+   it by 20px on each side for sheets that pad their content that way; this
+   panel already pads `.tvh-wrap`, so those margins pushed the button past the
+   container. Align it with the triage and SOS buttons instead — full width, no
+   side margins, same box model — and give it the gap the footer above it
+   needs. */
+.tvh-condensed > .panel-open-full-btn {
   width: 100%;
   margin-top: 10px;
   margin-left: 0;

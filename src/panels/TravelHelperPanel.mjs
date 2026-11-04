@@ -1397,8 +1397,12 @@
     // filter strip lives INSIDE it so a press rebuilds both together.
     html += '<div class="tvh-digest-list">' + _renderDigestBody(data, cat) + '</div>';
     html += _renderCondensedActions();
-    // Last thing in the pane, under the actions it qualifies.
+    // Under the actions it qualifies.
     html += _renderFooter();
+    // …and the way into the full sheet is the very LAST thing in the pane (user
+    // request: "move this to the bottom of the sheet-condensed"), under the
+    // disclaimer — so the stack above stays the two safety actions.
+    html += _renderCondensedOpenFull();
     html += '</div>';
     return html;
   }
@@ -1463,21 +1467,27 @@
       _esc(_t('travelHelper.panel.activeFilters', 'Filters applied')) + '">' + items + '</div>';
   }
 
-  /** The digest's action stack, in priority order: the triage assistant, the
-   *  SOS action, then the quiet way into the full sheet. Triage leads because a
-   *  reader who opens this pane with a problem cannot name the category, which
-   *  is exactly the case the assistant exists for; SOS keeps the prominence it
-   *  has always had; Open Full is demoted to a quiet control, because it was a
-   *  full-width button competing with the safety actions (user request
-   *  2026-10-17). */
+  /** The digest's action stack, in priority order: the triage assistant, then
+   *  the SOS action. Triage leads because a reader who opens this pane with a
+   *  problem cannot name the category, which is exactly the case the assistant
+   *  exists for; SOS keeps the prominence it has always had. The quiet way into
+   *  the full sheet is NOT in this stack — it renders last of all, under the
+   *  footer (`_renderCondensedOpenFull`). */
   function _renderCondensedActions() {
     var html = '<div class="tvh-condensed-actions">';
     if (_triageApi()) html += _triageActionHtml('condensed');
     html += _renderSosBar();
-    html += '<button type="button" class="panel-open-full-btn" data-tvh-open-full>' +
+    return html + '</div>';
+  }
+
+  /** The quiet way into the full sheet, at the BOTTOM of the condensed pane
+   *  (user request). Its own builder so the renderer can append it after the
+   *  footer: it was a full-width button competing with the safety actions
+   *  (2026-10-17), and it now closes the glance instead of interrupting it. */
+  function _renderCondensedOpenFull() {
+    return '<button type="button" class="panel-open-full-btn" data-tvh-open-full>' +
       '<span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> ' +
       _esc(_t('travelHelper.panel.openFull', 'Open Full Travel Helper')) + '</button>';
-    return html + '</div>';
   }
 
   // ── View 2: the expanded sheet ──────────────────────────────────────────
