@@ -221,6 +221,11 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           originLon: (typeof state.originLon === 'number') ? state.originLon : null,
           tripName: state.tripName || '',
           tripNameAuto: state.tripNameAuto === true,
+          // The Details description is the TRIP description (user request):
+          // stored under `desc` — the field every description reader (journal
+          // hydration, the summary header, the PDF export) already looks at —
+          // and `notes` is kept for the drafts written before that contract.
+          desc: state.notes || '',
           notes: state.notes || '',
           destination: state.destination || '',
           destinationName: state.destinationName || '',

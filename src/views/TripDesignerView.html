@@ -10934,8 +10934,12 @@
     'designer.details.name': { en: 'Trip Name', es: 'Nombre del viaje' },
     'designer.details.distance': { en: 'Estimated distance', es: 'Distancia estimada' },
     'designer.details.weight': { en: 'Pack Weight', es: 'Peso del Equipo' },
-    'designer.details.additionalDescription': { en: 'Additional description', es: 'Descripción adicional' },
-    'designer.details.notesPh': { en: 'e.g. Resupply at White Pass, microspikes for the pass, start before 6am', es: 'p. ej. Reabastece en White Pass, microspikes para el paso, sal antes de las 6am' },
+    // The field IS the trip description (user request): it is drafted as the
+    // trip's description, shown in the journal's description box, and printed
+    // by the Trip Summary. The old "Additional description" / resupply copy
+    // described notes, which is what the field was mistaken for.
+    'designer.details.tripDescription': { en: 'Trip description', es: 'Descripción del viaje' },
+    'designer.details.descPh': { en: 'Trip objectives, strategy, resupply plan…', es: 'Objetivos del viaje, estrategia, plan de reabastecimiento…' },
     // The sub-label said "— Optional" while the section holds the trip name
     // (auto-derived, not optional) plus three genuinely optional fields — and
     // it was a bare literal, i.e. the only English-only label in the row

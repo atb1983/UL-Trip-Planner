@@ -185,6 +185,17 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     assert.strictEqual(hydrateJournalFromTrip(seeded).tripDesc,
       'Resupply at White Pass, microspikes for the pass.',
       'a stale composed seed is replaced by the drafted description');
+    // The trip's own description field (`desc`) is the canonical copy, and
+    // outranks the legacy `notes` alias the designer used to write.
+    global.window = makeWindow({
+      tripName: 'Sierra Loop',
+      desc: 'Three days along the ridge, resupply at White Pass.',
+      notes: 'Older note text.',
+      activity: 'hike', origin: 'Madrid', durationDays: 3
+    });
+    assert.strictEqual(hydrateJournalFromTrip(pristine()).tripDesc,
+      'Three days along the ridge, resupply at White Pass.',
+      'the trip description outranks the legacy notes alias');
     // Words the user typed are theirs, and always win.
     var edited = pristine();
     edited.tripDesc = 'My own words about this trip.';
@@ -197,7 +208,11 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
     assert.strictEqual(state.days.D0.plannedWeight, '8', 'planned pack weight seeded (kg)');
     assert.strictEqual(state.days.D2.plannedWeight, '8', 'planned weight applied to every day');
     assert.strictEqual(state.days.D0.electrolytes, '2 tabs', 'electrolytes plan seeded');
-    assert.strictEqual(state.days.D0.waterConsumed, '3.2', 'water seeded from the Hydration & Nutrition plan (L/day)');
+    // The TRIP's target, not the live scenario total: this is the figure the
+    // pack's Water Carry row is written from and the one the journal's own
+    // plan-vs-actual delta compares against (user report: 0.4 L in the pack vs
+    // 0.5 L in the journal).
+    assert.strictEqual(state.days.D0.waterConsumed, '4.4', 'water seeded from the trip water target (L/day)');
     assert.strictEqual(state.days.D0.nutritionCalories, '2400', 'calories seeded from the nutrition plan');
     assert.strictEqual(state.days.D0.nutritionProtein, '85', 'protein seeded from the nutrition plan');
     assert.strictEqual(state.days.D0.nutritionFoodKg, '1.15', 'food weight seeded from the nutrition plan');

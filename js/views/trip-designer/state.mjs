@@ -569,10 +569,10 @@ globalThis.DETAILS_TEMPLATE = `
         </div>
       </div>
       <div class="td-details-group">
-        <label class="td-field-label" for="td-notes" data-i18n="designer.details.additionalDescription">Additional description</label>
+        <label class="td-field-label" for="td-notes" data-i18n="designer.details.tripDescription">Trip description</label>
         <div class="td-input-wrap td-notes-wrap">
           <span class="td-input-icon" aria-hidden="true">📝</span>
-          <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.notesPh" placeholder="e.g. Resupply at White Pass, microspikes for the pass, start before 6am"></textarea>
+          <textarea id="td-notes" class="td-form-input td-notes-field" rows="3" maxlength="500" data-i18n-placeholder="designer.details.descPh" placeholder="Trip objectives, strategy, resupply plan…"></textarea>
         </div>
         <!-- Character counter (audit: maxlength=500 truncated a long note
              with no warning). The reading is DERIVED at the point of use —

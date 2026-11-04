@@ -10028,6 +10028,16 @@ async function runTests() {
       'details body uses the compact .td-details-grid wrapper');
     const notes = sb.canvas.querySelector('#td-notes');
     t.assert(notes !== null, 'notes textarea (#td-notes) present');
+    // The field IS the trip description (user request): labelled as such, and
+    // the deploy writes it as the trip's own description field.
+    // The i18n walker consumes the marker on mount, so assert the RENDERED
+    // label/placeholder (the keyed hooks are pinned in the dict test).
+    t.assert(sb.canvas._innerHTML.indexOf('Trip description') !== -1
+      && sb.canvas._innerHTML.indexOf('Trip objectives, strategy, resupply plan') !== -1,
+      'the field is labelled and placeholdered as the trip description');
+    const wiringSrcDesc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
+    t.assert(/desc:\s*state\.notes \|\| ''/.test(wiringSrcDesc),
+      'the deploy stores the description as draft.desc (the field every description reader reads)');
     t.assert(sb.canvas._innerHTML.indexOf('class="td-form-input td-notes-field"') !== -1,
       'notes textarea uses the td-notes-field class');
     t.assert(sb.canvas._innerHTML.indexOf('maxlength="500"') !== -1,
