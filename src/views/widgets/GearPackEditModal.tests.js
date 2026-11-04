@@ -1078,6 +1078,18 @@ assert(/No closet items were tagged/.test(nothingToast) && /2 flagged item\(s\)/
   && /not in your closet/.test(nothingToast) && /skipped/.test(nothingToast),
   'a press that tagged nothing states that, then the count it skipped and the reason (got: '
     + nothingToast + ')');
+// A plan-derived row (Water Carry / Electrolyte Tabs) is untaggable for a
+// DIFFERENT reason than a placeholder: the Hydration & Nutrition plan calculates
+// it, so "add it to your closet" is advice nobody can follow (user request: the
+// toast must say why a water row from the meal planner cannot be tagged).
+const planToast = context.closetTagToastBody(toastT, toastTFormat, { tagged: 0, notInCloset: 0, planDerived: 2 });
+assert(/No closet items were tagged/.test(planToast) && /Hydration & Nutrition plan/.test(planToast)
+  && /2 row\(s\)/.test(planToast) && /cannot be tagged/.test(planToast),
+  'a plan-calculated row is explained by the PLAN, not by a missing closet entry (got: ' + planToast + ')');
+assert(context.closetTagToastBody(toastT, toastTFormat, { tagged: 2, notInCloset: 0, planDerived: 0 })
+  .indexOf('Hydration & Nutrition plan') === -1,
+  '…and that clause appears only when the press actually met one');
+
 // The button reads the RESULT object, not a bare count.
 const tagHost = makeNode('div', false);
 const taggedClicks = [];

@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -999,7 +999,12 @@ function _tierWord(which) {
           // CLOSET" on the row and "In your closet" inside its own details.
           // Quick-add rows keep the badge: their subject is a closet candidate
           // by construction.
-          (it._ghost ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>'),
+          // A PLAN-DERIVED row (Water Carry / Electrolyte Tabs) has no closet
+          // record either: the plan calculates it, so "In your closet" beside
+          // "Calculated from your Hydration & Nutrition plan" contradicted
+          // itself one line later — and it is the exact row the closet tagger
+          // cannot tag.
+          ((it._ghost || it._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>'),
         fullHtml: readOnly
           ? ''
           : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">&#128203; Full Details</button>',
@@ -1952,8 +1957,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // row the planner draws as 💧 (user report: "the gear checklist's emoji
         // is wrong, the meal planner's row is the correct one (water drop)").
         // The row and its detail popover both read `planIco`, so they agree.
+        // The glyph table itself belongs to the pack's owner
+        // (`_derivedHydrationGlyph`), because the dead-weight tab and its popover
+        // resolve their visual through Core too — a second copy here is how the
+        // same row would draw 💧 on the checklist and 🍳 one tab over.
         if (!planIco && !g.icon && g._derivedHydration) {
-          planIco = { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' }[g._hydKey] || '';
+          planIco = _derivedHydrationGlyph(g._hydKey);
         }
         // …and HOW MANY of it the plan picked. A meal chosen twice is one row
         // weighing two servings, which the weight alone cannot say (user

@@ -4353,6 +4353,45 @@ function _scanTripTemps(dayArr, draft) {
   // `javascript:` or `data:` value cannot become an `<img src>` on this path.
   // `alt` stays empty: the visual is decorative here and the name is rendered
   // as text right beside it, so announcing it twice would double the row.
+  // The plan row's own glyph, by engine key (`HydrationScenario` writes
+  // `_hydKey`). ONE table: the checklist render imports this rather than
+  // carrying a copy, so a row's picture cannot differ between the tab that
+  // paints it and the popover that describes it.
+  function _derivedHydrationGlyph(hydKey) {
+    return { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' }[String(hydKey || '')] || '';
+  }
+
+  /* IS THIS NAME ONE THE HYDRATION & NUTRITION PLAN DERIVES?
+   *
+   * `HydrationScenario` names its rows after the amount they carry ("Water
+   * Carry 0.4L", "Electrolyte Tabs x2"), and those rows have no closet twin by
+   * construction — the plan calculates them; the user does not buy them. So the
+   * closet tagger cannot tag them, and "not in your closet" is the wrong
+   * explanation: nobody adds drinking water to a gear closet. Matched against
+   * the SAME base names the generator uses (the same `_t` keys) and only with
+   * the amount suffix it appends — "Water Carry Bottle" is a real item someone
+   * owns, and it is not this.
+   */
+  function _isDerivedHydrationName(name) {
+    var n = String(name || '').trim().toLowerCase();
+    if (!n) return false;
+    var amount = /^[\d.]+\s*(l|kg)$/;
+    var bases = [
+      [_t('widget.gearPack.waterCarry', 'Water Carry'), amount],
+      [_t('widget.gearPack.petWater', 'Pet Water'), amount],
+      [_t('widget.gearPack.petFood', 'Pet Food'), amount],
+      [_t('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'), /^x\s*\d+$/]
+    ];
+    for (var i = 0; i < bases.length; i++) {
+      var base = String(bases[i][0] || '').trim().toLowerCase();
+      if (!base) continue;
+      if (n === base) return true;
+      if (n.indexOf(base + ' ') !== 0) continue;
+      if (bases[i][1].test(n.slice(base.length + 1).trim())) return true;
+    }
+    return false;
+  }
+
   function _itemVisual(item, catKey, opts) {
     opts = opts || {};
     var it = item || {};
@@ -4362,7 +4401,17 @@ function _scanTripTemps(dayArr, draft) {
     // it exists for a row whose picture lives in another surface's record (a
     // plan meal's emoji is the meal library's, not the pack's), and it is still
     // below a real photo so an owned item keeps its picture.
-    var fallback = _esc(opts.icon || it.emoji || it.icon || _thumb(it) || _catIcon(catKey) || '📦');
+    // A PLAN-DERIVED hydration row has no item record of its own — nothing the
+    // user owns — so it has no emoji to read, and it fell through to the
+    // CATEGORY glyph: the pack drew 🍳 (Cook & Hydration) on the row the
+    // planner draws as 💧 (user report: "not showing the correct icon"). The
+    // engine KEY states which of the plan's rows this is, so the glyph is
+    // resolved from it here — ABOVE `_thumb`'s keyword guess, because an
+    // explicit key is more specific than a name match — and every surface that
+    // paints this row (checklist row, dead-weight row, detail popover) reads
+    // this one function.
+    var derivedIco = it._derivedHydration ? (_derivedHydrationGlyph(it._hydKey) || '') : '';
+    var fallback = _esc(opts.icon || it.emoji || it.icon || derivedIco || _thumb(it) || _catIcon(catKey) || '📦');
     if (photo) {
       return '<img class="' + _esc(cls) + '" src="' + _esc(photo) + '"'
         + ' data-visual-fallback="' + fallback + '" alt="" loading="lazy" />';
@@ -7055,15 +7104,25 @@ function _scanTripTemps(dayArr, draft) {
     // tagged nothing.
     var usedByKey = _usedKeyMap(_getUsedState());
     var packed = _packedKeySet(_getPackedState());
+    // Classified from the RAW map, because the two reasons are told apart by
+    // NAME: a plan-derived row ("Water Carry 0.4L") looks like nothing else the
+    // closet holds, and the normalised key has already eaten the shape that
+    // identifies it. `notInCloset` stays what it always was — placeholders the
+    // user could add — and plan rows get a reason of their own, because "add it
+    // to your closet" is advice nobody can follow for drinking water.
     var notInCloset = 0;
-    for (var uKey in usedByKey) {
-      if (!Object.prototype.hasOwnProperty.call(usedByKey, uKey)) continue;
-      if (usedByKey[uKey] !== false) continue;
-      if (!uKey || closetKeys[uKey]) continue;
-      if (packed && !_packedKeyHas(packed, uKey)) continue;
+    var planDerived = 0;
+    var usedRaw = _getUsedState() || {};
+    for (var uKey in usedRaw) {
+      if (!Object.prototype.hasOwnProperty.call(usedRaw, uKey)) continue;
+      if (usedRaw[uKey] !== false) continue;
+      var uNorm = _normGearName(uKey);
+      if (!uNorm || closetKeys[uNorm]) continue;
+      if (packed && !_packedKeyHas(packed, uNorm)) continue;
+      if (_isDerivedHydrationName(uKey)) { planDerived++; continue; }
       notInCloset++;
     }
-    var result = { tagged: 0, notInCloset: notInCloset, noted: 0 };
+    var result = { tagged: 0, notInCloset: notInCloset, planDerived: planDerived, noted: 0 };
     if (!closet.length) return result;
     var store = null;
     try { store = window.gearClosetStore || null; } catch (_) { store = null; }
@@ -7873,4 +7932,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
+export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate };
