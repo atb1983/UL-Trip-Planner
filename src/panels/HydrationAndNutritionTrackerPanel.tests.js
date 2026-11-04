@@ -2657,8 +2657,9 @@ tester.group('Add meal: the shared dialog validates and writes through the store
   // example shows one line per item instead of a dot-separated sentence.
   t.assert(body.indexOf('placeholder="60 g rolled oats\n2 tbsp nut butter"') !== -1,
     'the ingredients hint is a two-line list');
-  t.assert(body.indexOf('placeholder="Mix everything in a jar\nLeave overnight"') !== -1,
-    'and so is the method hint');
+  t.assert(body.indexOf('placeholder="Mix the dry parts\nPortion into bags"') !== -1,
+    'and so is the method hint, which no longer names a jar or an overnight soak '
+      + '(a no-cook meal follows neither)');
 });
 
 tester.group('the meal dialog takes digits only in the calorie and weight fields', (t) => {

@@ -1385,7 +1385,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // two-line list instead of a dot-separated sentence the field would store
     // as one ingredient.
     'panel.hydrationNutrition.fieldIngredientsHint': '60 g rolled oats\n2 tbsp nut butter',
-    'panel.hydrationNutrition.fieldStepsHint': 'Mix everything in a jar\nLeave overnight',
+    'panel.hydrationNutrition.fieldStepsHint': 'Mix the dry parts\nPortion into bags',
     // ── Consumption tracking (on-trip checkboxes, summary review) ─────────────
     'panel.hydrationNutrition.consumeCardTitle': 'Today\'s consumption',
     'panel.hydrationNutrition.consumeHistoryTitle': 'Consumption history',
@@ -10089,7 +10089,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.fieldIconMore': 'Más iconos',
     'panel.hydrationNutrition.useIconAria': 'Usar {icon} como icono de la comida',
     'panel.hydrationNutrition.fieldIngredientsHint': '60 g de avena\n2 cdas de crema de cacahuete',
-    'panel.hydrationNutrition.fieldStepsHint': 'Mezcla todo en un tarro\nDéjalo toda la noche',
+    'panel.hydrationNutrition.fieldStepsHint': 'Mezcla la parte seca\nReparte en bolsas',
     // ── Consumo (casillas de consumo durante el viaje, revisión del resumen) ──
     'panel.hydrationNutrition.consumeCardTitle': 'Consumo de hoy',
     'panel.hydrationNutrition.consumeHistoryTitle': 'Historial de consumo',
