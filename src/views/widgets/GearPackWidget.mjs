@@ -8196,6 +8196,10 @@ function _gpRunPackAll(names, opts) {
       '.gpa-tag { flex:none; font-size:9px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:99px; } ' +
       '.gpa-tag--drop { color:#fca5a5; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.30); } ' +
       '.gpa-tag--add { color:#6ee7b7; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.30); } ' +
+      // A SWAP is neither half: one slot trading its row for a lighter one. Its
+      // own tint keeps it from reading as "this pack gains an item" (green) or
+      // "this pack loses gear" (red) — the two ways the same row was misread.
+      '.gpa-tag--swap { color:#93c5fd; background:rgba(96,165,250,0.14); border:1px solid rgba(96,165,250,0.35); } ' +
       '.gpa-acts { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } ' +
       '.gpa-btn { margin:0; width:auto; min-height:44px; display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:9px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-primary,#f8fafc); font:inherit; font-size:11.5px; font-weight:700; cursor:pointer; } ' +
       '.gpa-btn:hover { background:rgba(255,255,255,0.10); } ' +
