@@ -684,6 +684,65 @@ async function runTests() {
       '…and each category header carries its taxonomy glyph');
   });
 
+  await tester.group('summary weather + hydration: the plan forecast loads and each metric is stated once', (t) => {
+    // User report: the Weather Reality card was three dashes over a finished trip
+    // ("the forecast is missing") and the Hydration card printed every number
+    // twice (reality rows, then a plan → reality block). The archive writes the
+    // forecast FLAT (`weather.tempLow/tempHigh`) and per day (`weather.days`), not
+    // as `weather.current`, which is the only shape the card used to read.
+    const trip = {
+      name: 'Weather Trip', activity: 'hike', locationName: 'Sierra',
+      missionParams: {
+        weather: { tempLow: 4, tempHigh: 18, days: [{ condition: 'Clear', low: 3, high: 17 }] },
+      },
+      days: {
+        D0: { distance: 12, waterConsumed: 1, electrolytes: 2, nutritionCalories: 2600, nutritionProtein: 80, nutritionFoodKg: 0.6 },
+      },
+      review: { hnp: { scenario: { totalWater: 1.2, electrolytes: 2, totalCalories: 2900, foodKg: 0.7, protein: 90 } } },
+    };
+    const sb = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // The resolver itself: the ONE place a plan forecast is read.
+    const wx = sb._jfWeatherForDay(trip, trip.missionParams, {}, 'D0');
+    t.assert(wx.hiP === 17 && wx.loP === 3 && wx.condP === 'Clear',
+      'the per-day plan forecast is read (got ' + JSON.stringify(wx) + ')');
+    const flat = sb._jfWeatherForDay({ weather: { tempLow: 4, tempHigh: 18, condition: 'Cloudy' } }, {}, {}, 'D0');
+    t.assert(flat.loP === 4 && flat.hiP === 18 && flat.condP === 'Cloudy',
+      '…and so are the flat trip-level fields the archive also writes');
+
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'journal' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Weather Reality') !== -1 && html.indexOf('17\u00b0C') !== -1
+      && html.indexOf('3\u00b0C') !== -1 && html.indexOf('Clear') !== -1,
+      'the card prints the forecast instead of three dashes');
+    t.assert(/dsc-val">-- /.test(html) === false, 'no date-less placeholder value survives in the card');
+
+    // One row per metric: the plain duplicate is gone, the plan → reality row stays.
+    t.assert(html.indexOf('<span class="dsc-lbl">\uD83E\uDD64 Water</span>') === -1,
+      'the Hydration card no longer repeats Water as a second, plain row');
+    t.assert(html.indexOf('1.2 \u2192 1 L') !== -1,
+      'Water states plan → reality on one row (got the card without it)');
+    const planRows = (html.match(/plan \u2192 reality/g) || []).length;
+    t.assert(planRows === 5,
+      'all five metrics carry their plan → reality row exactly once (got ' + planRows + ')');
+    t.assert(html.indexOf('2,900') === -1 && html.indexOf('2900 \u2192 2600 kcal') !== -1,
+      'calories compare the plan with the logged figure on the same row');
+
+    // Empty state: a day with neither a forecast nor a log says so, instead of
+    // printing three dashes the reader has to interpret.
+    const sbNone = buildSandbox({ globals: { globalIsPluginEnabled: function () { return true; } } });
+    vm.runInContext(stripEsm(mjsSrc), sbNone);
+    const slotNone = buildMockSlot();
+    sbNone.window.mountJournalFull(slotNone, {
+      mode: 'summary', readOnly: true,
+      trip: { name: 'Blank', activity: 'hike', days: { D0: { distance: 3 } } },
+      tab: 'journal',
+    });
+    t.assert(/No forecast or logged weather/.test(slotNone._innerHTML),
+      'a day with no weather at all states that plainly');
+  });
+
   await tester.group('journal plugin disabled → companion renders nothing', (t) => {
     // User request: the Trip Journal Companion (live editing surface) is the
     // journal plugin's surface — with the plugin disabled it must not render

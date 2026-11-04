@@ -842,6 +842,57 @@ function _jfFirstText() {
   return '';
 }
 
+/** WHICH WEATHER A DAY HAS: what was LOGGED, else what the plan FORECAST.
+ *
+ * The Weather Reality card used to read `weather.current` only, so a record whose
+ * forecast was stored flat (`weather.tempHigh` / `tempLow` / `condition`) or per
+ * day (`weather.days`) — which is how the planner and the archive write it —
+ * opened on three dashes (user report: "the forecast is missing"). This is the
+ * one resolver, with the alternates laid out in the order the sources know them:
+ * logged number → the record's own per-day entry → the plan's per-day forecast →
+ * the trip snapshot → the plan's flat fields.
+ */
+function _jfWeatherForDay(trip, mp, dayData, dayKey) {
+  mp = (mp && typeof mp === 'object') ? mp : {};
+  trip = (trip && typeof trip === 'object') ? trip : {};
+  var plan = (mp.weather && typeof mp.weather === 'object' && !Array.isArray(mp.weather)) ? mp.weather : {};
+  var rec = (trip.weather && typeof trip.weather === 'object' && !Array.isArray(trip.weather)) ? trip.weather : {};
+  var cur = plan.current || rec.current || plan;
+  var tripCur = (trip.weather && trip.weather.current) || {};
+  var bf = (mp.briefing && typeof mp.briefing === 'object' && !Array.isArray(mp.briefing)) ? mp.briefing : {};
+  var idx = /^D(\d+)$/.test(String(dayKey || '')) ? Number(String(dayKey).slice(1)) : 0;
+  function dayOf(src) {
+    if (!src || typeof src !== 'object') return {};
+    if (Array.isArray(src)) return (src[idx] && typeof src[idx] === 'object') ? src[idx] : {};
+    return (src[dayKey] && typeof src[dayKey] === 'object') ? src[dayKey] : {};
+  }
+  var fDay = dayOf(plan.days);
+  var bDay = dayOf(bf.days);
+  var d = (dayData && typeof dayData === 'object') ? dayData : {};
+  var logged = (trip.days && trip.days[dayKey] && typeof trip.days[dayKey] === 'object') ? trip.days[dayKey] : {};
+  return {
+    condA: _jfFirstText(d.weatherCondition, d.actualCondition, logged.actualCondition),
+    condP: _jfFirstText(
+      logged.predictedCondition,
+      fDay.condition, fDay.cond, fDay.desc, fDay.summary,
+      bDay.condition, bDay.cond, bDay.desc, bDay.summary,
+      cur.condition, tripCur.condition, plan.condition, rec.condition,
+      mp.condition, trip.condition),
+    loA: _jfFirstNum(d.actualMinTemp, logged.actualMinTemp),
+    hiA: _jfFirstNum(d.actualMaxTemp, logged.actualMaxTemp),
+    loP: _jfFirstNum(
+      logged.predictedMinTemp,
+      fDay.low, fDay.lo, fDay.min, fDay.tempMin, fDay.lowC,
+      bDay.low, bDay.lo, bDay.min,
+      cur.lo, plan.tempLow, rec.tempLow, mp.tempLow, trip.tempLow),
+    hiP: _jfFirstNum(
+      logged.predictedMaxTemp,
+      fDay.high, fDay.hi, fDay.max, fDay.tempMax, fDay.highC,
+      bDay.high, bDay.hi, bDay.max,
+      cur.temp, cur.hi, plan.tempHigh, rec.tempHigh, mp.tempHigh, trip.tempHigh)
+  };
+}
+
 /** The first FINITE number among the alternates — and `0` counts as a value,
  *  not as "absent" (an elevation gain of 0 m is a fact; `x || null` turned it
  *  into an em dash). */
@@ -3557,15 +3608,16 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         // the plan's weather but no logged observation — so the card now says
         // WHICH it is showing, and prints the difference wherever both exist,
         // which is the whole point of a "reality" card.
-        var _wd = (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days))
-          ? (trip.days[activeDayKey] || {}) : {};
-        var _ws = (mp.weather && mp.weather.current) || (trip && trip.weather && trip.weather.current) || {};
-        var _condA = _jfFirstText(dayData.weatherCondition, dayData.actualCondition);
-        var _condP = _jfFirstText(_wd.predictedCondition, _ws.condition);
-        var _loA = _jfFirstNum(dayData.actualMinTemp);
-        var _hiA = _jfFirstNum(dayData.actualMaxTemp);
-        var _loP = _jfFirstNum(_wd.predictedMinTemp, _ws.lo);
-        var _hiP = _jfFirstNum(_wd.predictedMaxTemp, _ws.temp, _ws.hi);
+        // ONE RESOLVER, THE SAME ONE THE OTHER WEATHER SURFACES USE
+        // (`_jfWeatherForDay`): `weather.current` alone answered three dashes on
+        // records whose forecast is stored flat or per day — see the function.
+        var _wx = _jfWeatherForDay(trip, mp, dayData, activeDayKey);
+        var _condA = _wx.condA;
+        var _condP = _wx.condP;
+        var _loA = _wx.loA;
+        var _hiA = _wx.hiA;
+        var _loP = _wx.loP;
+        var _hiP = _wx.hiP;
         function _wxTag(hasActual) {
           if (!hasActual && !_condP && _loP == null && _hiP == null) return '';
           return '<span class="jfd-src-tag">' + _esc(hasActual
@@ -3587,18 +3639,30 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
         var _condTxt = _condA || _condP;
         var _headTxt = _hiA != null ? Math.round(_hiA) + '\u00b0C'
           : (_hiP != null ? Math.round(_hiP) + '\u00b0C' : '--');
+        var _hasLo = _loA != null || _loP != null;
+        var _hasHi = _hiA != null || _hiP != null;
+        // A row with no number is not a reading — print the rows that have one,
+        // and say plainly when the record carries no weather at all.
+        var _wxRows = (_condTxt
+            ? '<div class="dsc-row"><span class="dsc-lbl">\ud83d\udcca Conditions</span><span class="dsc-val">' +
+              _esc(_condTxt) + ' ' + _wxTag(!!_condA) + '</span></div>'
+            : '') +
+          (_hasLo
+            ? '<div class="dsc-row"><span class="dsc-lbl">\u2744\ufe0f Night Low</span><span class="dsc-val">' +
+              _wxTemp(_loA, _loP) + _wxDelta(_loA, _loP, '\u00b0') + ' ' + _wxTag(_loA != null) + '</span></div>'
+            : '') +
+          (_hasHi
+            ? '<div class="dsc-row"><span class="dsc-lbl">\u2600\ufe0f Day High</span><span class="dsc-val">' +
+              _wxTemp(_hiA, _hiP) + _wxDelta(_hiA, _hiP, '\u00b0') + ' ' + _wxTag(_hiA != null) + '</span></div>'
+            : '');
         return '<div class="drawer-section-card weather jfs-collapsible">' +
           '<button type="button" class="dsc-head" data-jfs-collapse="1" aria-expanded="true">' +
             '<span class="dsc-title weather">🌤️ Weather Reality</span>' +
             '<span class="dsc-head-right"><span style="font-size:10.5px; color:var(--accent-cyan,#06b6d4); font-weight:700;">' + _headTxt + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
           '</button>' +
           '<div class="dsc-body">' +
-          '<div class="dsc-row"><span class="dsc-lbl">📊 Conditions</span><span class="dsc-val">' +
-            (_condTxt ? _esc(_condTxt) : '--') + ' ' + _wxTag(!!_condA) + '</span></div>' +
-          '<div class="dsc-row"><span class="dsc-lbl">❄️ Night Low</span><span class="dsc-val">' +
-            _wxTemp(_loA, _loP) + _wxDelta(_loA, _loP, '\u00b0') + ' ' + _wxTag(_loA != null) + '</span></div>' +
-          '<div class="dsc-row"><span class="dsc-lbl">☀️ Day High</span><span class="dsc-val">' +
-            _wxTemp(_hiA, _hiP) + _wxDelta(_hiA, _hiP, '\u00b0') + ' ' + _wxTag(_hiA != null) + '</span></div>' +
+          (_wxRows || '<div class="dsc-note">' + _esc(_jfT('widget.journal.weather.noForecast',
+            'No forecast or logged weather for this day.')) + '</div>') +
           (dayData.weatherNotes ? '<div class="dsc-note">' + _esc(dayData.weatherNotes) + '</div>' : '') +
           '</div>' +
         '</div>';
@@ -3631,39 +3695,44 @@ function _mountJournalFullSummary(slotEl, props, state, activeDayKey, dayData) {
           '<span class="dsc-head-right"><span style="font-size:10px; color:var(--text-muted);">' + (calNum != null ? calNum + ' kcal' : (waterNum != null ? waterNum + ' L' : '')) + '</span><span class="dsc-chev" aria-hidden="true">▾</span></span>' +
         '</button>' +
         '<div class="dsc-body">' +
-        '<div class="dsc-row"><span class="dsc-lbl">🥤 Water</span><span class="dsc-val">' + (waterNum != null ? waterNum + ' L' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🧂 Electrolytes</span><span class="dsc-val">' + (electroNum != null ? electroNum + ' tabs' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🔥 Calories</span><span class="dsc-val">' + (calNum != null ? calNum + ' kcal' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">💪 Protein</span><span class="dsc-val">' + (protNum != null ? protNum + ' g' : '--') + '</span></div>' +
-        '<div class="dsc-row"><span class="dsc-lbl">🍞 Food Weight</span><span class="dsc-val">' + (foodNum != null ? foodNum + ' kg' : '--') + '</span></div>' +
         (function () {
-          // PLAN → REALITY (user request: "should show the delta (reality)"). One
-          // row per metric, and only where the record carries BOTH numbers: a
+          // ONE ROW PER METRIC, PLAN → REALITY (user request: "simplify"). The
+          // card printed the same numbers twice — five reality rows, then a
+          // plan → reality block repeating water / electrolytes / calories /
+          // food — and a reader had to pair the halves up by hand. A metric with
+          // a planned figure now states plan → reality and its delta on ONE row;
+          // a metric with only the logged number states just that, because a
           // delta against a plan this trip never had is arithmetic about nothing.
           var _hp = null;
           try { _hp = _jfHydrationPayload(trip); } catch (_) { _hp = null; }
           var _sc = (_hp && _hp.scenario) ? _hp.scenario : null;
-          if (!_sc) return '';
           var _rows = '';
-          function _deltaRow(ico, label, actual, planned, unit, digits) {
+          function _fmtNum(v, digits) {
+            var n = digits ? Math.round(v * 10) / 10 : Math.round(v);
+            return String(n);
+          }
+          function _metric(ico, label, actual, planned, unit, digits) {
             var a = (actual == null || actual === '') ? null : Number(actual);
+            if (a == null || !isFinite(a)) return;
             var p = (planned == null || planned === '') ? null : Number(planned);
-            if (a == null || p == null || !isFinite(a) || !isFinite(p)) return;
+            if (p == null || !isFinite(p)) p = null;
+            if (p == null) {
+              _rows += '<div class="dsc-row"><span class="dsc-lbl">' + ico + ' ' + _esc(label) +
+                '</span><span class="dsc-val">' + _fmtNum(a, digits) + ' ' + _esc(unit) + '</span></div>';
+              return;
+            }
             var d = Math.round((a - p) * 10) / 10;
             var sign = d > 0 ? '+' : (d < 0 ? '\u2212' : '\u00b1');
-            function fmt(v) {
-              var n = digits ? Math.round(v * 10) / 10 : Math.round(v);
-              return String(n);
-            }
             _rows += '<div class="dsc-row"><span class="dsc-lbl">' + ico + ' ' + _esc(label) +
               ' <span class="jfd-src-tag">' + _esc(_jfT('widget.journal.records.planToReality', 'plan \u2192 reality')) + '</span></span>' +
-              '<span class="dsc-val">' + fmt(p) + ' \u2192 ' + fmt(a) + ' ' + _esc(unit) +
-              ' <span class="jfd-delta">' + sign + fmt(Math.abs(d)) + ' ' + _esc(unit) + '</span></span></div>';
+              '<span class="dsc-val">' + _fmtNum(p, digits) + ' \u2192 ' + _fmtNum(a, digits) + ' ' + _esc(unit) +
+              ' <span class="jfd-delta">' + sign + _fmtNum(Math.abs(d), digits) + ' ' + _esc(unit) + '</span></span></div>';
           }
-          _deltaRow('🥤', _jfT('widget.journal.records.water', 'Water'), waterNum, _sc.totalWater, 'L', true);
-          _deltaRow('🧂', _jfT('widget.journal.records.electro', 'Electrolytes'), electroNum, _sc.electrolytes, _jfT('widget.journal.records.tabs', 'tabs'), false);
-          _deltaRow('🔥', _jfT('widget.journal.records.calories', 'Calories'), calNum, _sc.totalCalories, 'kcal', false);
-          _deltaRow('🍞', _jfT('widget.journal.records.food', 'Food weight'), foodNum, _sc.foodKg, 'kg', true);
+          _metric('\uD83E\uDD64', _jfT('widget.journal.records.water', 'Water'), waterNum, _sc && _sc.totalWater, 'L', true);
+          _metric('\uD83E\uDDF2', _jfT('widget.journal.records.electro', 'Electrolytes'), electroNum, _sc && _sc.electrolytes, _jfT('widget.journal.records.tabs', 'tabs'), false);
+          _metric('\uD83D\uDD25', _jfT('widget.journal.records.calories', 'Calories'), calNum, _sc && _sc.totalCalories, 'kcal', false);
+          _metric('\uD83D\uDCAA', _jfT('widget.journal.records.protein', 'Protein'), protNum, _sc && _sc.protein, 'g', false);
+          _metric('\uD83C\uDF5E', _jfT('widget.journal.records.food', 'Food weight'), foodNum, _sc && _sc.foodKg, 'kg', true);
           return _rows;
         })() +
         (dayData.hydrationNotes ? '<div class="dsc-note">' + _esc(dayData.hydrationNotes) + '</div>' : '') +
